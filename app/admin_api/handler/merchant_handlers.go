@@ -1,0 +1,184 @@
+package handler
+
+import (
+	"encoding/json"
+	"net/http"
+	"strconv"
+
+	"github.com/zeromicro/go-zero/rest/pathvar"
+
+	"github.com/charliswen/trade_go/app/admin_api/svc"
+	"github.com/charliswen/trade_go/app/merchant/rpc/pb"
+	"github.com/charliswen/trade_go/pkg/adminauth"
+	"github.com/charliswen/trade_go/pkg/errx"
+)
+
+// listMerchantsHandler 处理商户分页筛选列表查询（GET /v1/merchants），透传至 merchant-rpc。
+func listMerchantsHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		resp, err := svcCtx.MerchantRpc.ListMerchants(r.Context(), &pb.ListMerchantsReq{
+			Page:         parseInt64(q.Get("page"), 1),
+			PageSize:     parseInt64(q.Get("page_size"), 20),
+			MerchantType: int32(parseInt64(q.Get("merchant_type"), 0)),
+			BusinessType: q.Get("business_type"),
+			CountryCode:  q.Get("country_code"),
+			Status:       int32(parseInt64(q.Get("status"), 0)),
+			AgentId:      uint64(parseInt64(q.Get("agent_id"), 0)),
+			Keyword:      q.Get("keyword"),
+			SortField:    q.Get("sort_field"),
+			SortOrder:    q.Get("sort_order"),
+		})
+		if err != nil {
+			errx.WriteError(w, r, errx.Internal("failed to list merchants", err))
+			return
+		}
+		writeJSON(w, http.StatusOK, resp)
+	}
+}
+
+// createMerchantHandler 处理新增商户/代理/介绍人请求（POST /v1/merchants），自动附带当前操作员 ID 与来源 IP。
+func createMerchantHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		ac, _ := adminauth.FromContext(r.Context())
+		var body struct {
+			MerchantNo      string `json:"merchant_no"`
+			MerchantName    string `json:"merchant_name"`
+			MerchantType    int32  `json:"merchant_type"`
+			BusinessType    string `json:"business_type"`
+			CountryCode     string `json:"country_code"`
+			Timezone        string `json:"timezone"`
+			Locale          string `json:"locale"`
+			Email           string `json:"email"`
+			PhoneCode       string `json:"phone_code"`
+			Phone           string `json:"phone"`
+			AgentID         uint64 `json:"agent_id"`
+			PayinEnabled    bool   `json:"payin_enabled"`
+			PayoutEnabled   bool   `json:"payout_enabled"`
+			WithdrawEnabled bool   `json:"withdraw_enabled"`
+			Remark          string `json:"remark"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			errx.WriteError(w, r, errx.BadRequest("invalid create merchant body"))
+			return
+		}
+		resp, err := svcCtx.MerchantRpc.CreateMerchant(r.Context(), &pb.CreateMerchantReq{
+			MerchantNo:      body.MerchantNo,
+			MerchantName:    body.MerchantName,
+			MerchantType:    body.MerchantType,
+			BusinessType:    body.BusinessType,
+			CountryCode:     body.CountryCode,
+			Timezone:        body.Timezone,
+			Locale:          body.Locale,
+			Email:           body.Email,
+			PhoneCode:       body.PhoneCode,
+			Phone:           body.Phone,
+			AgentId:         body.AgentID,
+			PayinEnabled:    body.PayinEnabled,
+			PayoutEnabled:   body.PayoutEnabled,
+			WithdrawEnabled: body.WithdrawEnabled,
+			Remark:          body.Remark,
+			CreateIp:        ac.ClientIP,
+			OperatorId:      ac.AccountID,
+		})
+		if err != nil {
+			errx.WriteError(w, r, errx.Internal("failed to create merchant", err))
+			return
+		}
+		writeJSON(w, http.StatusCreated, resp)
+	}
+}
+
+// getMerchantHandler 查询单个商户档案详情（GET /v1/merchants/:id）。
+func getMerchantHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		id, err := strconv.ParseUint(pathvar.Vars(r)["id"], 10, 64)
+		if err != nil || id == 0 {
+			errx.WriteError(w, r, errx.BadRequest("invalid merchant id"))
+			return
+		}
+		resp, err := svcCtx.MerchantRpc.GetMerchant(r.Context(), &pb.GetMerchantReq{Id: id})
+		if err != nil {
+			errx.WriteError(w, r, errx.NotFound("merchant not found"))
+			return
+		}
+		writeJSON(w, http.StatusOK, resp)
+	}
+}
+
+// updateMerchantStatusHandler 处理商户状态变更（启用/冻结/关闭等，POST /v1/merchants/:id/status）。
+func updateMerchantStatusHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		ac, _ := adminauth.FromContext(r.Context())
+		id, err := strconv.ParseUint(pathvar.Vars(r)["id"], 10, 64)
+		if err != nil || id == 0 {
+			errx.WriteError(w, r, errx.BadRequest("invalid merchant id"))
+			return
+		}
+		var body struct {
+			TargetStatus int32  `json:"target_status"`
+			Reason       string `json:"reason"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			errx.WriteError(w, r, errx.BadRequest("invalid status update body"))
+			return
+		}
+		resp, err := svcCtx.MerchantRpc.UpdateMerchantStatus(r.Context(), &pb.UpdateMerchantStatusReq{
+			MerchantId:   id,
+			TargetStatus: body.TargetStatus,
+			Reason:       body.Reason,
+			OperatorId:   ac.AccountID,
+			ClientIp:     ac.ClientIP,
+		})
+		if err != nil {
+			errx.WriteError(w, r, errx.Internal("failed to update merchant status", err))
+			return
+		}
+		writeJSON(w, http.StatusOK, resp)
+	}
+}
+
+// bindReferrerHandler 处理商户绑定介绍人/多级返佣关系（POST /v1/merchants/:id/referrers）。
+func bindReferrerHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		ac, _ := adminauth.FromContext(r.Context())
+		id, err := strconv.ParseUint(pathvar.Vars(r)["id"], 10, 64)
+		if err != nil || id == 0 {
+			errx.WriteError(w, r, errx.BadRequest("invalid merchant id"))
+			return
+		}
+		var body struct {
+			ReferrerID uint64 `json:"referrer_id"`
+			CoopMode   int32  `json:"coop_mode"`
+			Remark     string `json:"remark"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			errx.WriteError(w, r, errx.BadRequest("invalid bind referrer body"))
+			return
+		}
+		resp, err := svcCtx.MerchantRpc.BindReferrer(r.Context(), &pb.BindReferrerReq{
+			MerchantId: id,
+			ReferrerId: body.ReferrerID,
+			CoopMode:   body.CoopMode,
+			Remark:     body.Remark,
+			OperatorId: ac.AccountID,
+		})
+		if err != nil {
+			errx.WriteError(w, r, errx.Internal("failed to bind referrer", err))
+			return
+		}
+		writeJSON(w, http.StatusCreated, resp)
+	}
+}
+
+// parseInt64 将查询参数安全解析为 int64，为空或解析失败时返回默认值 def。
+func parseInt64(s string, def int64) int64 {
+	if s == "" {
+		return def
+	}
+	v, err := strconv.ParseInt(s, 10, 64)
+	if err != nil {
+		return def
+	}
+	return v
+}

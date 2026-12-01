@@ -1,0 +1,22 @@
+Name: trade-gateway
+Host: 0.0.0.0
+Port: 18091
+Timeout: 15000
+
+MerchantRpc:
+  Endpoints:
+    - 127.0.0.1:19001
+  NonBlock: true
+  Timeout: 3000
+
+PayinRpc:
+  Endpoints:
+    - 127.0.0.1:19004
+  NonBlock: true
+  Timeout: 10000
+
+PayoutRpc:
+  Endpoints:
+    - 127.0.0.1:19005
+  NonBlock: true
+  Timeout: 10000

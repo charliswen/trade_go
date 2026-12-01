@@ -1,0 +1,89 @@
+syntax = "proto3";
+
+package notify;
+
+option go_package = "./pb";
+
+message WebhookTaskInfo {
+  uint64 id = 1;
+  string notify_no = 2;
+  int32 biz_type = 3;
+  string event_type = 4;
+  string order_no = 5;
+  uint64 merchant_id = 6;
+  string notify_url = 7;
+  int32 status = 8;
+  uint32 retry_count = 9;
+  uint32 manual_resend_count = 10;
+  int32 last_http_status = 11;
+  string created_at = 12;
+}
+
+message EnqueueWebhookReq {
+  string trace_id = 1;
+  int32 biz_type = 2;
+  string event_type = 3;
+  string order_no = 4;
+  string merchant_order_no = 5;
+  uint64 merchant_id = 6;
+  uint64 app_id = 7;
+  string notify_url = 8;
+  string sign_type = 9;
+  string payload_json = 10;
+}
+
+message EnqueueWebhookResp {
+  string notify_no = 1;
+}
+
+message ResendWebhookReq {
+  string trace_id = 1;
+  string notify_no = 2;
+  uint64 operator_id = 3;
+  int32 trigger_type = 4; // 3:运营补发; 4:商户自助补发
+}
+
+message ResendWebhookResp {
+  bool accepted = 1;
+}
+
+message SendMockCallbackReq {
+  string trace_id = 1;
+  uint64 merchant_id = 2;
+  int32 biz_type = 3;
+  string mock_order_no = 4;
+  string mock_status = 5;
+  string target_url = 6;
+  string payload_json = 7;
+  uint64 operator_id = 8;
+  int32 operator_source = 9; // 1:运营后台; 2:商户沙箱
+  string client_ip = 10;
+  string reason = 11;
+}
+
+message SendMockCallbackResp {
+  string mock_no = 1;
+  int32 http_status = 2;
+  bool is_success = 3;
+  string response_body = 4;
+}
+
+message ListWebhookTasksReq {
+  int64 page = 1;
+  int64 page_size = 2;
+  uint64 merchant_id = 3;
+  string order_no = 4;
+  int32 status = 5;
+}
+
+message ListWebhookTasksResp {
+  int64 total = 1;
+  repeated WebhookTaskInfo items = 2;
+}
+
+service Notify {
+  rpc EnqueueWebhook(EnqueueWebhookReq) returns (EnqueueWebhookResp);
+  rpc ResendWebhook(ResendWebhookReq) returns (ResendWebhookResp);
+  rpc SendMockCallback(SendMockCallbackReq) returns (SendMockCallbackResp);
+  rpc ListWebhookTasks(ListWebhookTasksReq) returns (ListWebhookTasksResp);
+}

@@ -1,0 +1,83 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Build, Vet, Race Test & Guardrails
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Guardrail - Zero float64 in generated DB models
+        run: |
+          if grep -rn "float64" app/*/model/; then
+            echo "ERROR: float64 found in app/*/model/; use shopspring/decimal.Decimal"
+            exit 1
+          fi
+
+      - name: Guardrail - Zero broken Markdown links
+        run: |
+          python3 -c '
+          import glob, os, re, sys
+          md_files = ["README.md"] + sorted(glob.glob("docs/**/*.md", recursive=True))
+          broken = []
+          for f in md_files:
+              txt = open(f, encoding="utf-8").read()
+              for m in re.finditer(r"\[[^\]]+\]\(([^)]+)\)", txt):
+                  link = m.group(1)
+                  if link.startswith(("http://", "https://", "#", "mailto:")):
+                      continue
+                  if link.startswith("file://") or "/Users/" in link:
+                      broken.append((f, link))
+                      continue
+                  target = link.split("#")[0]
+                  resolved = os.path.normpath(os.path.join(os.path.dirname(f), target))
+                  if not os.path.exists(resolved):
+                      broken.append((f, link))
+          if broken:
+              print("Broken links:", broken)
+              sys.exit(1)
+          print(f"Verified {len(md_files)} markdown files with 0 broken links.")
+          '
+
+      - name: Guardrail - All *_test.go files must reside under test/
+        run: |
+          if find app pkg -name '*_test.go' | grep -q .; then
+            echo "ERROR: Found *_test.go outside test/:"
+            find app pkg -name '*_test.go'
+            exit 1
+          fi
+
+      - name: Go vet
+        run: go vet ./...
+
+      - name: Go test with race detector
+        run: go test -race -count=1 ./test/...
+
+      - name: Build all 13 services
+        run: |
+          mkdir -p bin
+          for svc in \
+            ./app/admin_api ./app/gateway ./app/portal ./app/webhook \
+            ./app/merchant/rpc ./app/channel/rpc ./app/ledger/rpc \
+            ./app/payin/rpc ./app/payout/rpc ./app/risk/rpc \
+            ./app/notify/rpc ./app/im/rpc ./app/analytics/rpc; do
+            echo "Building $svc ..."
+            go build -o /dev/null "$svc"
+          done

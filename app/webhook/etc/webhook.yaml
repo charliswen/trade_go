@@ -1,0 +1,28 @@
+Name: trade-webhook
+Host: 0.0.0.0
+Port: 18093
+Timeout: 15000
+
+ChannelRpc:
+  Endpoints:
+    - 127.0.0.1:19002
+  NonBlock: true
+  Timeout: 5000
+
+PayinRpc:
+  Endpoints:
+    - 127.0.0.1:19004
+  NonBlock: true
+  Timeout: 5000
+
+PayoutRpc:
+  Endpoints:
+    - 127.0.0.1:19005
+  NonBlock: true
+  Timeout: 5000
+
+ImRpc:
+  Endpoints:
+    - 127.0.0.1:19008
+  NonBlock: true
+  Timeout: 5000

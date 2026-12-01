@@ -1,0 +1,128 @@
+syntax = "proto3";
+
+package ledger;
+
+option go_package = "./pb";
+
+message AccountInfo {
+  uint64 id = 1;
+  string account_no = 2;
+  int32 owner_type = 3; // 1:商户; 2:代理; 3:平台; 4:介绍人
+  uint64 owner_id = 4;
+  string account_sub_type = 5;
+  string currency = 6;
+  string available_balance = 7;
+  string pending_balance = 8;
+  string frozen_balance = 9;
+  string rolling_reserve_balance = 10;
+  string fixed_reserve_balance = 11;
+  string advance_balance = 12;
+  int32 status = 13;
+}
+
+message GetAccountReq {
+  int32 owner_type = 1;
+  uint64 owner_id = 2;
+  string currency = 3;
+  string account_sub_type = 4;
+}
+
+message GetAccountResp {
+  AccountInfo account = 1;
+}
+
+message ListAccountsReq {
+  int64 page = 1;
+  int64 page_size = 2;
+  int32 owner_type = 3;
+  uint64 owner_id = 4;
+  string currency = 5;
+}
+
+message ListAccountsResp {
+  int64 total = 1;
+  repeated AccountInfo items = 2;
+}
+
+message CreditPayinReq {
+  string idempotency_key = 1;
+  string order_no = 2;
+  uint64 merchant_id = 3;
+  string currency = 4;
+  string order_amount = 5;
+  string merchant_fee = 6;
+  string trace_id = 7;
+}
+
+message CreditPayinResp {
+  string journal_no = 1;
+  string net_credit_amount = 2;
+  string rolling_reserve_amount = 3;
+  string advance_repaid_amount = 4;
+}
+
+message FreezeForPayoutReq {
+  string idempotency_key = 1;
+  string order_no = 2;
+  uint64 merchant_id = 3;
+  string currency = 4;
+  string freeze_amount = 5; // 含外扣手续费总额
+  string trace_id = 6;
+}
+
+message FreezeForPayoutResp {
+  string freeze_no = 1;
+  string journal_no = 2;
+}
+
+message SettlePayoutReq {
+  string idempotency_key = 1;
+  string order_no = 2;
+  uint64 merchant_id = 3;
+  string currency = 4;
+  string outcome = 5; // SUCCESS / FINAL_FAIL / PARTIAL_SUCCESS
+  string deduct_amount = 6;
+  string unfreeze_amount = 7;
+  string trace_id = 8;
+}
+
+message SettlePayoutResp {
+  string journal_no = 1;
+}
+
+message CommissionStatementInfo {
+  uint64 id = 1;
+  string statement_no = 2;
+  int32 beneficiary_type = 3; // 1:代理; 2:介绍人
+  uint64 beneficiary_id = 4;
+  int32 settle_cycle = 5;
+  string period_key = 6;
+  string currency = 7;
+  string net_payable_amount = 8;
+  int32 payout_mode = 9;
+  int32 status = 10;
+  string created_at = 11;
+}
+
+message ListCommissionStatementsReq {
+  int64 page = 1;
+  int64 page_size = 2;
+  int32 beneficiary_type = 3;
+  uint64 beneficiary_id = 4;
+  int32 status = 5;
+  string period_key = 6;
+}
+
+message ListCommissionStatementsResp {
+  int64 total = 1;
+  repeated CommissionStatementInfo items = 2;
+}
+
+service Ledger {
+  rpc GetAccount(GetAccountReq) returns (GetAccountResp);
+  rpc ListAccounts(ListAccountsReq) returns (ListAccountsResp);
+  rpc CreditPayin(CreditPayinReq) returns (CreditPayinResp);
+  rpc FreezeForPayout(FreezeForPayoutReq) returns (FreezeForPayoutResp);
+  rpc SettlePayout(SettlePayoutReq) returns (SettlePayoutResp);
+  rpc ListCommissionStatements(ListCommissionStatementsReq) returns (ListCommissionStatementsResp);
+}

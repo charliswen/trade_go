@@ -1,0 +1,77 @@
+syntax = "proto3";
+
+package analytics;
+
+option go_package = "./pb";
+
+message TrendPoint {
+  string bucket = 1; // YYYY-MM-DD HH:00 or YYYY-MM-DD
+  string dimension_key = 2;
+  string currency = 3;
+  uint64 total_count = 4;
+  uint64 success_count = 5;
+  string success_amount = 6;
+  string refund_amount = 7;
+  string final_profit = 8;
+}
+
+message GetTrendDashboardReq {
+  string dimension = 1; // total / channel / method / merchant / merchant_method
+  string range_type = 2; // yesterday / month / half_year / year
+  int32 biz_type = 3;    // 1:代收; 2:代付
+  string currency = 4;
+  uint64 merchant_id = 5;
+  string channel_code = 6;
+}
+
+message GetTrendDashboardResp {
+  repeated TrendPoint points = 1;
+}
+
+message DailyProfitItem {
+  string stat_date = 1;
+  int32 biz_type = 2;
+  string currency = 3;
+  string success_amount = 4;
+  string merchant_income = 5;
+  string channel_cost = 6;
+  string agent_comm = 7;
+  string channel_rebate = 8;
+  string final_profit = 9;
+  string final_profit_usd = 10;
+}
+
+message ListDailyProfitReq {
+  int64 page = 1;
+  int64 page_size = 2;
+  string start_date = 3;
+  string end_date = 4;
+  int32 biz_type = 5;
+  string currency = 6;
+  uint64 merchant_id = 7;
+}
+
+message ListDailyProfitResp {
+  int64 total = 1;
+  repeated DailyProfitItem items = 2;
+}
+
+message CreateExportTaskReq {
+  int32 requester_type = 1; // 1:运营; 2:商户门户
+  uint64 requester_id = 2;
+  uint64 merchant_id = 3;
+  string report_type = 4;
+  string file_format = 5; // xlsx / csv
+  string filter_params = 6;
+}
+
+message CreateExportTaskResp {
+  string export_no = 1;
+  int32 status = 2;
+}
+
+service Analytics {
+  rpc GetTrendDashboard(GetTrendDashboardReq) returns (GetTrendDashboardResp);
+  rpc ListDailyProfit(ListDailyProfitReq) returns (ListDailyProfitResp);
+  rpc CreateExportTask(CreateExportTaskReq) returns (CreateExportTaskResp);
+}

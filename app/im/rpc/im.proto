@@ -1,0 +1,70 @@
+syntax = "proto3";
+
+package im;
+
+option go_package = "./pb";
+
+message SendMessageReq {
+  string trace_id = 1;
+  string idempotency_key = 2;
+  string scene_code = 3;
+  int32 severity = 4; // 1:INFO; 2:WARN; 3:CRITICAL
+  string group_code = 5;
+  string biz_ref_no = 6;
+  string title = 7;
+  string content = 8;
+}
+
+message SendMessageResp {
+  string msg_no = 1;
+  int32 status = 2;
+}
+
+message HandleInboundEventReq {
+  string trace_id = 1;
+  int32 im_platform = 2; // 1:Telegram; 2:Lark; 3:Slack
+  string bot_code = 3;
+  string external_chat_id = 4;
+  string external_msg_id = 5;
+  string sender_user_id = 6;
+  string sender_username = 7;
+  string raw_text = 8;
+  bytes raw_payload = 9;
+}
+
+message HandleInboundEventResp {
+  string cmd_no = 1;
+  int32 exec_status = 2;
+  string reply_text = 3;
+}
+
+message IMGroupInfo {
+  uint64 id = 1;
+  string group_code = 2;
+  string group_name = 3;
+  int32 group_type = 4; // 1:内部运营告警群; 2:商户专属服务群; 3:通道对接群
+  int32 im_platform = 5;
+  string external_chat_id = 6;
+  uint64 merchant_id = 7;
+  string locale = 8;
+  int32 status = 9;
+}
+
+message ListGroupsReq {
+  int64 page = 1;
+  int64 page_size = 2;
+  int32 group_type = 3;
+  uint64 merchant_id = 4;
+  int32 status = 5;
+}
+
+message ListGroupsResp {
+  int64 total = 1;
+  repeated IMGroupInfo items = 2;
+}
+
+service Im {
+  rpc SendMessage(SendMessageReq) returns (SendMessageResp);
+  rpc HandleInboundEvent(HandleInboundEventReq) returns (HandleInboundEventResp);
+  rpc ListGroups(ListGroupsReq) returns (ListGroupsResp);
+}

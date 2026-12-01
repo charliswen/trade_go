@@ -1,0 +1,9 @@
+Name: notify.rpc
+ListenOn: 127.0.0.1:19007
+
+DB:
+  DataSource: "root:change_me@tcp(127.0.0.1:3306)/trade_notify?charset=utf8mb4&parseTime=true&loc=UTC"
+
+Cache:
+  - Host: 127.0.0.1:16379
+    Type: node

@@ -1,0 +1,135 @@
+// Package handler 实现公网 Webhook 边缘服务的路由分发，将上游渠道异步通知与 IM 机器人事件安全转发至内网 RPC。
+package handler
+
+import (
+	"io"
+	"net/http"
+	"strings"
+
+	"github.com/zeromicro/go-zero/rest"
+	"github.com/zeromicro/go-zero/rest/pathvar"
+
+	chpb "github.com/charliswen/trade_go/app/channel/rpc/pb"
+	impb "github.com/charliswen/trade_go/app/im/rpc/pb"
+	payinpb "github.com/charliswen/trade_go/app/payin/rpc/pb"
+	payoutpb "github.com/charliswen/trade_go/app/payout/rpc/pb"
+	"github.com/charliswen/trade_go/app/webhook/internal/svc"
+	"github.com/charliswen/trade_go/pkg/errx"
+	"github.com/charliswen/trade_go/pkg/trace"
+)
+
+// RegisterHandlers 注册上游 PSP 异步回调与 Telegram/Lark/Slack 机器人回调路由。
+// 边缘层只做报文转发与回执响应，所有验签、状态机流转和账务变更均委托内网领域 RPC 执行。
+func RegisterHandlers(server *rest.Server, svcCtx *svc.ServiceContext) {
+	server.AddRoutes([]rest.Route{
+		{Method: http.MethodGet, Path: "/livez", Handler: svcCtx.HealthProbe.LivezHandler},
+		{Method: http.MethodGet, Path: "/readyz", Handler: svcCtx.HealthProbe.ReadyzHandler},
+
+		// 上游支付渠道服务端异步回调：/webhook/channel/:biz/:channel/:token
+		{Method: http.MethodPost, Path: "/webhook/channel/:biz/:channel/:token", Handler: trace.Middleware(channelWebhookHandler(svcCtx))},
+
+		// Telegram / Lark / Slack 机器人入站事件回调：/webhook/im/:platform/:bot_code
+		{Method: http.MethodPost, Path: "/webhook/im/:platform/:bot_code", Handler: trace.Middleware(imWebhookHandler(svcCtx))},
+	})
+}
+
+// channelWebhookHandler 接收上游 PSP 回调：先交由 channel-rpc 验签并标准化，再按业务类型分发给 payin-rpc 或 payout-rpc，
+// 最终按上游渠道要求的 Content-Type 与回执报文返回 HTTP 200。
+func channelWebhookHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		vars := pathvar.Vars(r)
+		bizStr := strings.ToLower(vars["biz"])
+		channelCode := vars["channel"]
+		var bizType int32 = 1 // 1: 代收，2: 代付
+		if bizStr == "payout" {
+			bizType = 2
+		}
+
+		// 限制单次回调请求体最大 2MB，防止恶意大包攻击
+		body, err := io.ReadAll(io.LimitReader(r.Body, 2<<20))
+		if err != nil {
+			errx.WriteError(w, r, errx.BadRequest("failed to read callback body"))
+			return
+		}
+		hdrs := make(map[string]string, len(r.Header))
+		for k, vals := range r.Header {
+			hdrs[k] = strings.Join(vals, ",")
+		}
+		traceID := trace.FromContext(r.Context())
+
+		// 第一步：由 channel-rpc 统一验签、脱敏落库并解析出标准状态
+		parsed, err := svcCtx.ChannelRpc.ParseCallback(r.Context(), &chpb.ParseCallbackReq{
+			TraceId:     traceID,
+			BizType:     bizType,
+			ChannelCode: channelCode,
+			SourceIp:    r.RemoteAddr,
+			Headers:     hdrs,
+			RawBody:     body,
+		})
+		if err != nil {
+			errx.WriteError(w, r, errx.BadRequest("invalid upstream callback"))
+			return
+		}
+
+		// 第二步：通知对应交易域推进订单状态机与后续清结算
+		if bizType == 2 {
+			_, _ = svcCtx.PayoutRpc.HandleChannelCallback(r.Context(), &payoutpb.HandleChannelCallbackReq{
+				TraceId:        traceID,
+				OrderNo:        parsed.OrderNo,
+				ChannelOrderNo: parsed.ChannelOrderNo,
+				StandardStatus: parsed.StandardStatus,
+				SuccessAmount:  parsed.SuccessAmount,
+				ChannelLogId:   parsed.ChannelLogId,
+			})
+		} else {
+			_, _ = svcCtx.PayinRpc.HandleChannelCallback(r.Context(), &payinpb.HandleChannelCallbackReq{
+				TraceId:        traceID,
+				OrderNo:        parsed.OrderNo,
+				ChannelOrderNo: parsed.ChannelOrderNo,
+				StandardStatus: parsed.StandardStatus,
+				PaidAmount:     parsed.Amount,
+				ChannelLogId:   parsed.ChannelLogId,
+			})
+		}
+
+		if parsed.AckContentType != "" {
+			w.Header().Set("Content-Type", parsed.AckContentType)
+		}
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(parsed.AckBody))
+	}
+}
+
+// imWebhookHandler 接收 Telegram / Lark / Slack 机器人群指令与交互按钮回调，转发至 im-rpc 处理。
+func imWebhookHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		vars := pathvar.Vars(r)
+		var platform int32 = 1 // 1:Telegram 2:Lark/飞书 3:Slack
+		switch strings.ToLower(vars["platform"]) {
+		case "telegram", "tg":
+			platform = 1
+		case "lark", "feishu":
+			platform = 2
+		case "slack":
+			platform = 3
+		}
+		body, err := io.ReadAll(io.LimitReader(r.Body, 2<<20))
+		if err != nil {
+			errx.WriteError(w, r, errx.BadRequest("failed to read im webhook body"))
+			return
+		}
+
+		_, err = svcCtx.ImRpc.HandleInboundEvent(r.Context(), &impb.HandleInboundEventReq{
+			TraceId:    trace.FromContext(r.Context()),
+			ImPlatform: platform,
+			BotCode:    vars["bot_code"],
+			RawPayload: body,
+		})
+		if err != nil {
+			errx.WriteError(w, r, errx.Internal("handle im event failed", err))
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(`{"ok":true}`))
+	}
+}

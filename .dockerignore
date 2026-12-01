@@ -1,0 +1,15 @@
+.git/
+.github/
+.idea/
+.vscode/
+.DS_Store
+bin/
+dist/
+tmp/
+docs/
+sql/
+*.local.yaml
+*.secret.yaml
+*.test
+*.out
+coverage.html

@@ -1,0 +1,74 @@
+Name: trade-admin-api
+Host: 127.0.0.1
+Port: 18090
+Timeout: 30000
+
+GatewayAuth:
+  ExpectedBizDomain: acquiring
+  MaxClockSkewSeconds: 60
+  # 本地开发占位密钥；生产环境必须通过 KMS / Vault / 0600 密钥文件注入（>=32字节）
+  SigningKeys:
+    v1: "dev-only-change-me-32-bytes-minimum-key!"
+
+PlatformInternal:
+  Enabled: false
+  BaseURL: "http://127.0.0.1:18088"
+  Caller: "acquiring"
+  KeyVersion: "v1"
+  SigningKey: "dev-only-change-me-32-bytes-minimum-key!"
+  TimeoutMs: 3000
+  AccountCacheTTLSeconds: 300
+
+MerchantRpc:
+  Endpoints:
+    - 127.0.0.1:19001
+  NonBlock: true
+  Timeout: 5000
+
+ChannelRpc:
+  Endpoints:
+    - 127.0.0.1:19002
+  NonBlock: true
+  Timeout: 5000
+
+LedgerRpc:
+  Endpoints:
+    - 127.0.0.1:19003
+  NonBlock: true
+  Timeout: 5000
+
+PayinRpc:
+  Endpoints:
+    - 127.0.0.1:19004
+  NonBlock: true
+  Timeout: 5000
+
+PayoutRpc:
+  Endpoints:
+    - 127.0.0.1:19005
+  NonBlock: true
+  Timeout: 5000
+
+RiskRpc:
+  Endpoints:
+    - 127.0.0.1:19006
+  NonBlock: true
+  Timeout: 5000
+
+NotifyRpc:
+  Endpoints:
+    - 127.0.0.1:19007
+  NonBlock: true
+  Timeout: 5000
+
+ImRpc:
+  Endpoints:
+    - 127.0.0.1:19008
+  NonBlock: true
+  Timeout: 5000
+
+AnalyticsRpc:
+  Endpoints:
+    - 127.0.0.1:19009
+  NonBlock: true
+  Timeout: 10000

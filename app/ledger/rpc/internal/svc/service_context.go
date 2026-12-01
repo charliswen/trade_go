@@ -1,0 +1,49 @@
+// Package svc 组装 ledger-rpc 所需的六池托管账务、复式分录与返佣周期结算 Model。
+package svc
+
+import (
+	"github.com/zeromicro/go-zero/core/stores/sqlx"
+
+	"github.com/charliswen/trade_go/app/ledger/model"
+	"github.com/charliswen/trade_go/app/ledger/rpc/internal/config"
+	"github.com/charliswen/trade_go/pkg/idgen"
+)
+
+// ServiceContext 保存 ledger-rpc 全局共享依赖。
+type ServiceContext struct {
+	Config              config.Config
+	DB                  sqlx.SqlConn
+	IDGen               *idgen.Generator                     // 凭证与结算单号生成器（节点 ID=3）
+	AccountModel        model.TAccountModel                  // 商户六池资金账户 Model
+	AccountPolicyModel  model.TAccountPolicyModel            // 结算/保证金/预支策略 Model
+	JournalModel        model.TLedgerJournalModel            // 复式记账凭证主表 Model
+	EntryModel          model.TLedgerEntryModel              // 复式记账分录明细 Model
+	FreezeModel         model.TLedgerFreezeRecordModel       // 资金冻结/解冻记录 Model
+	CommissionModel     model.TLedgerCommissionModel         // 返佣计提明细 Model
+	CommissionPlanModel model.TLedgerCommissionPlanModel     // 返佣周期结算方案 Model
+	CommissionRuleModel model.TLedgerCommissionRuleModel     // 返佣费率规则 Model
+	StatementModel      model.TLedgerCommissionStatementModel // 返佣周期结算单 Model
+}
+
+// NewServiceContext 初始化 trade_ledger 数据库连接与账务域依赖。
+func NewServiceContext(c config.Config) *ServiceContext {
+	conn := sqlx.NewMysql(c.DB.DataSource)
+	gen, err := idgen.NewGenerator(3)
+	if err != nil {
+		panic(err)
+	}
+	return &ServiceContext{
+		Config:              c,
+		DB:                  conn,
+		IDGen:               gen,
+		AccountModel:        model.NewTAccountModel(conn, c.Cache),
+		AccountPolicyModel:  model.NewTAccountPolicyModel(conn, c.Cache),
+		JournalModel:        model.NewTLedgerJournalModel(conn, c.Cache),
+		EntryModel:          model.NewTLedgerEntryModel(conn, c.Cache),
+		FreezeModel:         model.NewTLedgerFreezeRecordModel(conn, c.Cache),
+		CommissionModel:     model.NewTLedgerCommissionModel(conn, c.Cache),
+		CommissionPlanModel: model.NewTLedgerCommissionPlanModel(conn, c.Cache),
+		CommissionRuleModel: model.NewTLedgerCommissionRuleModel(conn, c.Cache),
+		StatementModel:      model.NewTLedgerCommissionStatementModel(conn, c.Cache),
+	}
+}

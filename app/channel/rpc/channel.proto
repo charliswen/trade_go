@@ -1,0 +1,164 @@
+syntax = "proto3";
+
+package channel;
+
+option go_package = "./pb";
+
+message CurrencyInfo {
+  uint64 id = 1;
+  string code = 2;
+  string numeric_code = 3;
+  string name = 4;
+  string symbol = 5;
+  int32 minor_unit = 6;
+  int32 status = 7;
+}
+
+message ListCurrenciesReq {
+  int32 status = 1; // 0:全部; 1:启用; 2:禁用
+}
+
+message ListCurrenciesResp {
+  repeated CurrencyInfo items = 1;
+}
+
+message PaymentMethodInfo {
+  uint64 id = 1;
+  string method_code = 2;
+  string category = 3;
+  string name = 4;
+  string card_scheme = 5;
+  bool support_payin = 6;
+  bool support_payout = 7;
+  bool support_refund = 8;
+  bool support_3ds = 9;
+  int32 status = 10;
+}
+
+message ListPaymentMethodsReq {
+  int32 status = 1;
+  string category = 2;
+}
+
+message ListPaymentMethodsResp {
+  repeated PaymentMethodInfo items = 1;
+}
+
+message ChannelInfo {
+  uint64 id = 1;
+  string channel_code = 2;
+  string channel_name = 3;
+  int32 channel_type = 4;
+  string adapter_code = 5;
+  string country_code = 6;
+  string callback_domain = 7;
+  string return_domain = 8;
+  bool support_payin = 9;
+  bool support_payout = 10;
+  bool support_refund = 11;
+  bool support_partial_auto_refund = 12;
+  int32 status = 13;
+  string created_at = 14;
+}
+
+message ListChannelsReq {
+  int64 page = 1;
+  int64 page_size = 2;
+  int32 status = 3;
+  string country_code = 4;
+  string keyword = 5;
+}
+
+message ListChannelsResp {
+  int64 total = 1;
+  repeated ChannelInfo items = 2;
+}
+
+// Coarse-grained standard payin dispatch RPC called by payin-rpc.
+message CreatePayinReq {
+  string trace_id = 1;
+  string order_no = 2;
+  uint64 merchant_id = 3;
+  string channel_code = 4;
+  string account_code = 5;
+  string method_code = 6;
+  string country_code = 7;
+  string currency = 8;
+  int32 minor_unit = 9;
+  string amount = 10; // decimal string, never float
+  string client_ip = 11;
+  string return_url = 12;
+  string notify_url = 13;
+  int64 t1_unix_ms = 14;
+}
+
+message CreatePayinResp {
+  uint64 channel_log_id = 1;
+  string channel_order_no = 2;
+  string standard_status = 3; // PENDING / SUCCESS / FINAL_FAIL / UNKNOWN
+  string pay_url = 4;
+  string raw_code = 5;
+  string raw_message = 6;
+  int64 upstream_ms = 7;
+}
+
+// Coarse-grained standard payout dispatch RPC called by payout-rpc.
+message CreatePayoutReq {
+  string trace_id = 1;
+  string order_no = 2;
+  uint64 merchant_id = 3;
+  string channel_code = 4;
+  string account_code = 5;
+  string method_code = 6;
+  string country_code = 7;
+  string currency = 8;
+  int32 minor_unit = 9;
+  string amount = 10; // decimal string
+  string bank_code = 11;
+  string account_no = 12;
+  string account_name = 13;
+  string notify_url = 14;
+  int64 t1_unix_ms = 15;
+}
+
+message CreatePayoutResp {
+  uint64 channel_log_id = 1;
+  string channel_order_no = 2;
+  string standard_status = 3; // PENDING / SUCCESS / PARTIAL_SUCCESS / FINAL_FAIL / UNKNOWN
+  string raw_code = 4;
+  string raw_message = 5;
+  int64 upstream_ms = 6;
+}
+
+// Callback parsing RPC called by webhook edge gateway.
+message ParseCallbackReq {
+  string trace_id = 1;
+  int32 biz_type = 2; // 1:payin; 2:payout
+  string channel_code = 3;
+  string account_code = 4;
+  string source_ip = 5;
+  map<string, string> headers = 6;
+  bytes raw_body = 7;
+}
+
+message ParseCallbackResp {
+  uint64 channel_log_id = 1;
+  string order_no = 2;
+  string channel_order_no = 3;
+  string standard_status = 4;
+  string amount = 5;
+  string success_amount = 6;
+  string currency = 7;
+  string ack_body = 8;
+  string ack_content_type = 9;
+  int32 verify_status = 10;
+}
+
+service Channel {
+  rpc ListCurrencies(ListCurrenciesReq) returns (ListCurrenciesResp);
+  rpc ListPaymentMethods(ListPaymentMethodsReq) returns (ListPaymentMethodsResp);
+  rpc ListChannels(ListChannelsReq) returns (ListChannelsResp);
+  rpc CreatePayin(CreatePayinReq) returns (CreatePayinResp);
+  rpc CreatePayout(CreatePayoutReq) returns (CreatePayoutResp);
+  rpc ParseCallback(ParseCallbackReq) returns (ParseCallbackResp);
+}

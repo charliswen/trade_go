@@ -1,0 +1,115 @@
+syntax = "proto3";
+
+package merchant;
+
+option go_package = "./pb";
+
+message MerchantInfo {
+  uint64 id = 1;
+  string merchant_no = 2;
+  string merchant_name = 3;
+  int32 merchant_type = 4; // 1:代理; 2:商户; 3:介绍人
+  string business_type = 5;
+  string country_code = 6;
+  string timezone = 7;
+  string locale = 8;
+  string email = 9;
+  string phone_code = 10;
+  string phone = 11;
+  uint64 agent_id = 12;
+  string agent_ids = 13;
+  int32 status = 14; // 1:正常; 2:禁用; 3:冻结; 4:注销; 5:观察; 6:限流
+  bool payin_enabled = 15;
+  bool payout_enabled = 16;
+  bool withdraw_enabled = 17;
+  uint32 risk_level = 18;
+  string remark = 19;
+  string created_at = 20;
+  string updated_at = 21;
+}
+
+message CreateMerchantReq {
+  string merchant_no = 1;
+  string merchant_name = 2;
+  int32 merchant_type = 3; // 1:代理; 2:商户; 3:介绍人
+  string business_type = 4;
+  string country_code = 5;
+  string timezone = 6;
+  string locale = 7;
+  string email = 8;
+  string phone_code = 9;
+  string phone = 10;
+  uint64 agent_id = 11;
+  bool payin_enabled = 12;
+  bool payout_enabled = 13;
+  bool withdraw_enabled = 14;
+  string remark = 15;
+  string create_ip = 16;
+  uint64 operator_id = 17;
+}
+
+message CreateMerchantResp {
+  MerchantInfo merchant = 1;
+}
+
+message GetMerchantReq {
+  uint64 id = 1;
+  string merchant_no = 2;
+}
+
+message GetMerchantResp {
+  MerchantInfo merchant = 1;
+  repeated string currencies = 2;
+  repeated uint64 referrer_ids = 3;
+}
+
+message ListMerchantsReq {
+  int64 page = 1;
+  int64 page_size = 2;
+  int32 merchant_type = 3; // 0:全部
+  string business_type = 4;
+  string country_code = 5;
+  int32 status = 6;        // 0:全部
+  uint64 agent_id = 7;
+  string keyword = 8;      // 匹配 merchant_no / merchant_name / email
+  string sort_field = 9;
+  string sort_order = 10;
+}
+
+message ListMerchantsResp {
+  int64 total = 1;
+  repeated MerchantInfo items = 2;
+}
+
+message UpdateMerchantStatusReq {
+  uint64 merchant_id = 1;
+  int32 target_status = 2;
+  string reason = 3;
+  uint64 operator_id = 4;
+  string client_ip = 5;
+}
+
+message UpdateMerchantStatusResp {
+  int32 before_status = 1;
+  int32 after_status = 2;
+}
+
+message BindReferrerReq {
+  uint64 merchant_id = 1;
+  uint64 referrer_id = 2;
+  int32 coop_mode = 3; // 1:底价差价; 2:交易额固定比例+固定金额
+  string remark = 4;
+  uint64 operator_id = 5;
+}
+
+message BindReferrerResp {
+  uint64 binding_id = 1;
+}
+
+service Merchant {
+  rpc CreateMerchant(CreateMerchantReq) returns (CreateMerchantResp);
+  rpc GetMerchant(GetMerchantReq) returns (GetMerchantResp);
+  rpc ListMerchants(ListMerchantsReq) returns (ListMerchantsResp);
+  rpc UpdateMerchantStatus(UpdateMerchantStatusReq) returns (UpdateMerchantStatusResp);
+  rpc BindReferrer(BindReferrerReq) returns (BindReferrerResp);
+}

@@ -1,0 +1,27 @@
+Name: im.rpc
+ListenOn: 127.0.0.1:19008
+
+DB:
+  DataSource: "root:change_me@tcp(127.0.0.1:3306)/trade_im?charset=utf8mb4&parseTime=true&loc=UTC"
+
+Cache:
+  - Host: 127.0.0.1:16379
+    Type: node
+
+LedgerRpc:
+  Endpoints:
+    - 127.0.0.1:19003
+  NonBlock: true
+  Timeout: 5000
+
+PayinRpc:
+  Endpoints:
+    - 127.0.0.1:19004
+  NonBlock: true
+  Timeout: 5000
+
+PayoutRpc:
+  Endpoints:
+    - 127.0.0.1:19005
+  NonBlock: true
+  Timeout: 5000

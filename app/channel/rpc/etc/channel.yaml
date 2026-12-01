@@ -1,0 +1,12 @@
+Name: channel.rpc
+ListenOn: 127.0.0.1:19002
+
+DB:
+  # 启动时请通过本地覆盖配置或环境变量替换为实际连接串
+  DataSource: "root:change_me@tcp(127.0.0.1:3306)/trade_channel?charset=utf8mb4&parseTime=true&loc=UTC"
+
+Cache:
+  - Host: 127.0.0.1:16379
+    Type: node
+
+LatencyTimeoutThresholdMs: 5000

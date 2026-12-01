@@ -1,0 +1,86 @@
+syntax = "proto3";
+
+package risk;
+
+option go_package = "./pb";
+
+message EvaluateTransactionReq {
+  string trace_id = 1;
+  int32 biz_type = 2; // 1:代收; 2:代付
+  string order_no = 3;
+  uint64 merchant_id = 4;
+  string method_code = 5;
+  string country_code = 6;
+  string currency = 7;
+  string amount = 8;
+  string client_ip = 9;
+  string device_id = 10;
+  string card_fingerprint = 11;
+  string email_hash = 12;
+  string payout_account = 13;
+}
+
+message EvaluateTransactionResp {
+  string eval_no = 1;
+  int32 final_score = 2; // 0-99
+  int32 risk_level = 3;  // 1:低; 2:中; 3:高; 4:极高
+  int32 decision = 4;    // 1:放行; 2:强3DS; 3:人工复核; 4:拦截
+  bool is_degraded = 5;
+  string degrade_reason = 6;
+}
+
+message NameListItem {
+  uint64 id = 1;
+  int32 list_type = 2;   // 1:黑; 2:白; 3:灰
+  int32 entity_type = 3; // 1:IP; 2:设备; 3:邮箱; 4:卡指纹; 6:代付账号...
+  string entity_value = 4;
+  int32 biz_type = 5;
+  uint64 merchant_id = 6;
+  string reason = 7;
+  int32 status = 8;
+  string created_at = 9;
+}
+
+message ListNameListReq {
+  int64 page = 1;
+  int64 page_size = 2;
+  int32 list_type = 3;
+  int32 entity_type = 4;
+  string entity_value = 5;
+  uint64 merchant_id = 6;
+}
+
+message ListNameListResp {
+  int64 total = 1;
+  repeated NameListItem items = 2;
+}
+
+message AlertEventItem {
+  uint64 id = 1;
+  string alert_no = 2;
+  int32 alert_scene = 3;
+  int32 severity = 4;
+  string channel_code = 5;
+  uint64 merchant_id = 6;
+  string title = 7;
+  int32 status = 8;
+  string triggered_at = 9;
+}
+
+message ListAlertEventsReq {
+  int64 page = 1;
+  int64 page_size = 2;
+  int32 alert_scene = 3;
+  int32 status = 4;
+}
+
+message ListAlertEventsResp {
+  int64 total = 1;
+  repeated AlertEventItem items = 2;
+}
+
+service Risk {
+  rpc EvaluateTransaction(EvaluateTransactionReq) returns (EvaluateTransactionResp);
+  rpc ListNameList(ListNameListReq) returns (ListNameListResp);
+  rpc ListAlertEvents(ListAlertEventsReq) returns (ListAlertEventsResp);
+}

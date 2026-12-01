@@ -1,0 +1,104 @@
+syntax = "proto3";
+
+package payin;
+
+option go_package = "./pb";
+
+message PayinOrderInfo {
+  uint64 id = 1;
+  string order_no = 2;
+  string merchant_order_no = 3;
+  uint64 merchant_id = 4;
+  uint64 app_id = 5;
+  string method_code = 6;
+  string country_code = 7;
+  string currency = 8;
+  string amount = 9;
+  string merchant_fee = 10;
+  string channel_code = 11;
+  string channel_order_no = 12;
+  int32 status = 13;
+  int32 notify_status = 14;
+  string pay_url = 15;
+  string created_at = 16;
+}
+
+message CreatePayinOrderReq {
+  string trace_id = 1;
+  uint64 merchant_id = 2;
+  uint64 app_id = 3;
+  string merchant_order_no = 4;
+  string method_code = 5;
+  string country_code = 6;
+  string currency = 7;
+  string amount = 8;
+  string client_ip = 9;
+  string return_url = 10;
+  string notify_url = 11;
+}
+
+message CreatePayinOrderResp {
+  PayinOrderInfo order = 1;
+}
+
+message GetPayinOrderReq {
+  string order_no = 1;
+  uint64 merchant_id = 2;
+  string merchant_order_no = 3;
+}
+
+message GetPayinOrderResp {
+  PayinOrderInfo order = 1;
+}
+
+message ListPayinOrdersReq {
+  int64 page = 1;
+  int64 page_size = 2;
+  uint64 merchant_id = 3;
+  string channel_code = 4;
+  string currency = 5;
+  int32 status = 6;
+  string order_no = 7;
+}
+
+message ListPayinOrdersResp {
+  int64 total = 1;
+  repeated PayinOrderInfo items = 2;
+}
+
+message HandleChannelCallbackReq {
+  string trace_id = 1;
+  string order_no = 2;
+  string channel_order_no = 3;
+  string standard_status = 4;
+  string paid_amount = 5;
+  uint64 channel_log_id = 6;
+}
+
+message HandleChannelCallbackResp {
+  bool transitioned = 1;
+  int32 current_status = 2;
+}
+
+message CreateRefundReq {
+  string trace_id = 1;
+  string idempotent_key = 2;
+  string order_no = 3;
+  string refund_amount = 4;
+  int32 reason_type = 5;
+  string reason_detail = 6;
+  uint64 operator_id = 7;
+}
+
+message CreateRefundResp {
+  string refund_no = 1;
+  int32 status = 2;
+}
+
+service Payin {
+  rpc CreatePayinOrder(CreatePayinOrderReq) returns (CreatePayinOrderResp);
+  rpc GetPayinOrder(GetPayinOrderReq) returns (GetPayinOrderResp);
+  rpc ListPayinOrders(ListPayinOrdersReq) returns (ListPayinOrdersResp);
+  rpc HandleChannelCallback(HandleChannelCallbackReq) returns (HandleChannelCallbackResp);
+  rpc CreateRefund(CreateRefundReq) returns (CreateRefundResp);
+}

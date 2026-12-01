@@ -1,0 +1,9 @@
+Name: analytics.rpc
+ListenOn: 127.0.0.1:19009
+
+DB:
+  DataSource: "root:change_me@tcp(127.0.0.1:3306)/trade_analytics?charset=utf8mb4&parseTime=true&loc=UTC"
+
+Cache:
+  - Host: 127.0.0.1:16379
+    Type: node

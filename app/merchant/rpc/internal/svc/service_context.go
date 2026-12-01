@@ -1,0 +1,41 @@
+// Package svc 组装 merchant-rpc 所需的数据库连接、单号生成器与商户域核心 Model。
+package svc
+
+import (
+	"github.com/zeromicro/go-zero/core/stores/sqlx"
+
+	"github.com/charliswen/trade_go/app/merchant/model"
+	"github.com/charliswen/trade_go/app/merchant/rpc/internal/config"
+	"github.com/charliswen/trade_go/pkg/idgen"
+)
+
+// ServiceContext 保存 merchant-rpc 全局共享依赖。
+type ServiceContext struct {
+	Config         config.Config
+	DB             sqlx.SqlConn
+	IDGen          *idgen.Generator             // 分布式事件与业务单号生成器
+	MerchantModel  model.TMerchantModel         // 商户主表 Model
+	ReferrerModel  model.TMerchantReferrerModel // 商户介绍人绑定关系 Model
+	CurrencyModel  model.TMerchantCurrencyModel // 商户开通币种 Model
+	StatusLogModel model.TMerchantStatusLogModel // 商户状态变更审计日志 Model
+	OutboxModel    model.TOutboxEventModel      // 本地事务消息表 Model
+}
+
+// NewServiceContext 初始化 trade_merchant 数据库连接及商户域全部依赖。
+func NewServiceContext(c config.Config) *ServiceContext {
+	conn := sqlx.NewMysql(c.DB.DataSource)
+	gen, err := idgen.NewGenerator(1)
+	if err != nil {
+		panic(err)
+	}
+	return &ServiceContext{
+		Config:         c,
+		DB:             conn,
+		IDGen:          gen,
+		MerchantModel:  model.NewTMerchantModel(conn, c.Cache),
+		ReferrerModel:  model.NewTMerchantReferrerModel(conn, c.Cache),
+		CurrencyModel:  model.NewTMerchantCurrencyModel(conn, c.Cache),
+		StatusLogModel: model.NewTMerchantStatusLogModel(conn, c.Cache),
+		OutboxModel:    model.NewTOutboxEventModel(conn, c.Cache),
+	}
+}

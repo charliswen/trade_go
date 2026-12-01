@@ -1,0 +1,107 @@
+syntax = "proto3";
+
+package payout;
+
+option go_package = "./pb";
+
+message PayoutOrderInfo {
+  uint64 id = 1;
+  string order_no = 2;
+  string merchant_order_no = 3;
+  uint64 merchant_id = 4;
+  uint64 app_id = 5;
+  string method_code = 6;
+  string country_code = 7;
+  string currency = 8;
+  string apply_amount = 9;
+  string success_amount = 10;
+  string failed_amount = 11;
+  string merchant_fee = 12;
+  string channel_code = 13;
+  string channel_order_no = 14;
+  int32 status = 15;
+  int32 notify_status = 16;
+  string created_at = 17;
+}
+
+message CreatePayoutOrderReq {
+  string trace_id = 1;
+  uint64 merchant_id = 2;
+  uint64 app_id = 3;
+  string merchant_order_no = 4;
+  string method_code = 5;
+  string country_code = 6;
+  string currency = 7;
+  string apply_amount = 8;
+  string bank_code = 9;
+  string account_no = 10;
+  string account_name = 11;
+  string notify_url = 12;
+}
+
+message CreatePayoutOrderResp {
+  PayoutOrderInfo order = 1;
+  bool require_confirm = 2;
+}
+
+message GetPayoutOrderReq {
+  string order_no = 1;
+  uint64 merchant_id = 2;
+  string merchant_order_no = 3;
+}
+
+message GetPayoutOrderResp {
+  PayoutOrderInfo order = 1;
+}
+
+message ListPayoutOrdersReq {
+  int64 page = 1;
+  int64 page_size = 2;
+  uint64 merchant_id = 3;
+  string channel_code = 4;
+  string currency = 5;
+  int32 status = 6;
+  string order_no = 7;
+}
+
+message ListPayoutOrdersResp {
+  int64 total = 1;
+  repeated PayoutOrderInfo items = 2;
+}
+
+message ApproveConfirmReq {
+  string trace_id = 1;
+  string confirm_no = 2;
+  string order_no = 3;
+  bool approved = 4;
+  string confirmed_by = 5;
+  int32 source_channel = 6; // 1:运营后台; 2:Telegram; 3:Lark
+  string remark = 7;
+}
+
+message ApproveConfirmResp {
+  int32 confirm_status = 1;
+  int32 order_status = 2;
+}
+
+message HandleChannelCallbackReq {
+  string trace_id = 1;
+  string order_no = 2;
+  string channel_order_no = 3;
+  string standard_status = 4;
+  string success_amount = 5;
+  uint64 channel_log_id = 6;
+}
+
+message HandleChannelCallbackResp {
+  bool transitioned = 1;
+  int32 current_status = 2;
+}
+
+service Payout {
+  rpc CreatePayoutOrder(CreatePayoutOrderReq) returns (CreatePayoutOrderResp);
+  rpc GetPayoutOrder(GetPayoutOrderReq) returns (GetPayoutOrderResp);
+  rpc ListPayoutOrders(ListPayoutOrdersReq) returns (ListPayoutOrdersResp);
+  rpc ApproveConfirm(ApproveConfirmReq) returns (ApproveConfirmResp);
+  rpc HandleChannelCallback(HandleChannelCallbackReq) returns (HandleChannelCallbackResp);
+}

@@ -1,0 +1,40 @@
+Name: trade-portal
+Host: 0.0.0.0
+Port: 18092
+Timeout: 15000
+
+MerchantRpc:
+  Endpoints:
+    - 127.0.0.1:19001
+  NonBlock: true
+  Timeout: 5000
+
+ChannelRpc:
+  Endpoints:
+    - 127.0.0.1:19002
+  NonBlock: true
+  Timeout: 5000
+
+LedgerRpc:
+  Endpoints:
+    - 127.0.0.1:19003
+  NonBlock: true
+  Timeout: 5000
+
+PayinRpc:
+  Endpoints:
+    - 127.0.0.1:19004
+  NonBlock: true
+  Timeout: 5000
+
+PayoutRpc:
+  Endpoints:
+    - 127.0.0.1:19005
+  NonBlock: true
+  Timeout: 5000
+
+NotifyRpc:
+  Endpoints:
+    - 127.0.0.1:19007
+  NonBlock: true
+  Timeout: 5000

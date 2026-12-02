@@ -13,16 +13,21 @@ import (
 type ServiceContext struct {
 	Config              config.Config
 	DB                  sqlx.SqlConn
-	IDGen               *idgen.Generator                     // 凭证与结算单号生成器（节点 ID=3）
-	AccountModel        model.TAccountModel                  // 商户六池资金账户 Model
-	AccountPolicyModel  model.TAccountPolicyModel            // 结算/保证金/预支策略 Model
-	JournalModel        model.TLedgerJournalModel            // 复式记账凭证主表 Model
-	EntryModel          model.TLedgerEntryModel              // 复式记账分录明细 Model
-	FreezeModel         model.TLedgerFreezeRecordModel       // 资金冻结/解冻记录 Model
-	CommissionModel     model.TLedgerCommissionModel         // 返佣计提明细 Model
-	CommissionPlanModel model.TLedgerCommissionPlanModel     // 返佣周期结算方案 Model
-	CommissionRuleModel model.TLedgerCommissionRuleModel     // 返佣费率规则 Model
+	IDGen               *idgen.Generator                      // 凭证与结算单号生成器（节点 ID=3）
+	AccountModel        model.TAccountModel                   // 商户六池资金账户 Model
+	AccountPolicyModel  model.TAccountPolicyModel             // 结算/保证金/预支策略 Model
+	JournalModel        model.TLedgerJournalModel             // 复式记账凭证主表 Model
+	EntryModel          model.TLedgerEntryModel               // 复式记账分录明细 Model
+	FreezeModel         model.TLedgerFreezeRecordModel        // 资金冻结/解冻记录 Model
+	PendingItemModel    model.TLedgerPendingItemModel         // 待结算在途台账 Model
+	ReserveModel        model.TLedgerReserveRecordModel       // 滚动/定额保证金台账 Model
+	AdvanceModel        model.TLedgerAdvanceRecordModel       // 预支资金台账 Model
+	PendingDeductModel  model.TLedgerPendingDeductModel       // 余额不足待补扣队列 Model
+	CommissionModel     model.TLedgerCommissionModel          // 返佣计提明细 Model
+	CommissionPlanModel model.TLedgerCommissionPlanModel      // 返佣周期结算方案 Model
+	CommissionRuleModel model.TLedgerCommissionRuleModel      // 返佣费率规则 Model
 	StatementModel      model.TLedgerCommissionStatementModel // 返佣周期结算单 Model
+	OutboxModel         model.TOutboxEventModel               // 本地事务消息表 Model
 }
 
 // NewServiceContext 初始化 trade_ledger 数据库连接与账务域依赖。
@@ -41,9 +46,14 @@ func NewServiceContext(c config.Config) *ServiceContext {
 		JournalModel:        model.NewTLedgerJournalModel(conn, c.Cache),
 		EntryModel:          model.NewTLedgerEntryModel(conn, c.Cache),
 		FreezeModel:         model.NewTLedgerFreezeRecordModel(conn, c.Cache),
+		PendingItemModel:    model.NewTLedgerPendingItemModel(conn, c.Cache),
+		ReserveModel:        model.NewTLedgerReserveRecordModel(conn, c.Cache),
+		AdvanceModel:        model.NewTLedgerAdvanceRecordModel(conn, c.Cache),
+		PendingDeductModel:  model.NewTLedgerPendingDeductModel(conn, c.Cache),
 		CommissionModel:     model.NewTLedgerCommissionModel(conn, c.Cache),
 		CommissionPlanModel: model.NewTLedgerCommissionPlanModel(conn, c.Cache),
 		CommissionRuleModel: model.NewTLedgerCommissionRuleModel(conn, c.Cache),
 		StatementModel:      model.NewTLedgerCommissionStatementModel(conn, c.Cache),
+		OutboxModel:         model.NewTOutboxEventModel(conn, c.Cache),
 	}
 }

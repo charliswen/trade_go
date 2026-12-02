@@ -40,6 +40,7 @@ trade_go/
 │   ├── api/
 │   │   └── 商户OpenAPI接入规范.md        # 商户服务端 OpenAPI 协议规范（代收/代付独立加验签与回调）
 │   ├── dev/
+│   │   ├── 团队开发与协作规范.md           # 多人目录分工、Git/PR 流程、Go 编码与中文注释、Outbox 与测试规范
 │   │   └── 工程开发与通道接入指南.md       # 工程开发、本地联调、通道 Adapter 接入与 PR Review 指南
 │   ├── deploy/
 │   │   └── 部署与运维方案.md             # 三层网络与公网出站隔离、OpenResty/K8s 部署、密钥轮换与容灾备份
@@ -65,31 +66,7 @@ trade_go/
 │   ├── trade_im.sql                   # trade_im 完整建表脚本（6张表 + 基础IM模板）
 │   ├── trade_analytics.sql            # trade_analytics 完整建表脚本（7张表）
 │   └── migrations/
-│       ├── 001_optimize_trade_merchant.sql                # merchant: 现有8张表改造迁移
-│       ├── 002_add_trade_merchant_ext_tables.sql          # merchant: 新增5张商户域扩展表
-│       ├── 003_refine_merchant_user_and_drop_groups.sql   # merchant: 移除groups并完善子账号
-│       ├── 004_add_permission_table.sql                   # merchant: 新增商户端权限字典表
-│       ├── 005_align_ops_prd_merchant.sql                 # merchant: 对齐运营PRD(模板/批改/业务类型)
-│       ├── 006_add_merchant_outbox.sql                    # merchant: 新增本地消息表(Outbox)
-│       ├── 007_add_merchant_referrer.sql                  # merchant: 支持介绍人主体与商户-介绍人绑定表
-│       ├── 001_align_ops_prd_channel.sql                  # channel: 对齐运营PRD(余额/模板/T1-T4耗时)
-│       ├── 002_add_channel_return_domain.sql              # channel: t_channel新增同步跳转域名return_domain
-│       ├── 003_add_channel_product_dispute_costs.sql      # channel: 补充退款/预拒付上游单笔成本费
-│       ├── 004_split_channel_cost_rule.sql                # channel: 能力与定价分离，新增独立t_channel_cost_rule
-│       ├── 005_add_circuit_and_merchant_channel_policy.sql # channel: 新增自动熔断规则与商户专属通道策略
-│       ├── 006_add_channel_schedule.sql                   # channel: 新增通道维护与分时段切量计划表
-│       ├── 007_support_merchant_channel_pin.sql           # channel: 支持手动指定锁定商户通道(禁止自动切换)
-│       ├── 008_polish_channel_audit_and_limits.sql        # channel: 补齐限额币种时区、银行缩写与变更熔断审计日志
-│       ├── 009_integrate_legacy_channel.sql               # channel: 整合原系统(水位轮循/延迟拉单/域名与代理池)
-│       ├── 010_add_channel_outbox.sql                     # channel: 新增本地消息表(Outbox)
-│       ├── 011_split_channel_tx_log.sql                   # channel: 按代收/代付拆分交互日志并补齐回调排错字段
-│       ├── 001_align_ops_prd_ledger.sql                   # ledger: 对齐运营PRD(提现/内充/待补扣/节假日)
-│       ├── 002_integrate_legacy_ledger.sql                # ledger: 整合原系统(余额预警/提现基准汇率/群指令幂等)
-│       ├── 003_add_commission_settlement.sql              # ledger: 代理/介绍人定时返佣(底价差价+交易额比例固定额/周月结)
-│       ├── 001_integrate_legacy_payin.sql                 # payin: 整合原系统(延迟拉单/利润快照/协议版本)
-│       ├── 002_add_payin_order_log.sql                    # payin: 新增代收订单状态变更轨迹表
-│       ├── 001_add_payout_order_log.sql                   # payout: 新增代付订单状态变更轨迹表
-│       └── 001_split_im_from_notify.sql                   # notify: 剥离IM相关表至独立库trade_im
+│       └── .gitkeep                   # 基线定稿后的增量改表迁移脚本目录（前期演进已全量合入上述 9 份基线 DDL）
 └── README.md
 ```
 
@@ -98,6 +75,7 @@ trade_go/
 ### 产品需求与工程开发
 - [产品需求规格总纲（PRD）](docs/prd/产品需求规格总纲.md) — 整合运营/风控/老系统能力与 9 大业务域完整功能验收基线
 - [商户 OpenAPI 接入协议规范](docs/api/商户OpenAPI接入规范.md) — 代收/代付独立加验签、防重放、下单查单与平台 Webhook 回调重试规范
+- [团队开发与协作规范](docs/dev/团队开发与协作规范.md) — 多人领域分工与目录所有权、Git/PR 门禁、Go 编码与中文注释、错误脱敏、Outbox 与实库集成测试规范
 - [工程开发与通道接入指南](docs/dev/工程开发与通道接入指南.md) — 本地一键启动、`sqlx + squirrel + decimal + outbox` 编码范式、新通道 Adapter 接入与 PR 清单
 - [部署与运维方案](docs/deploy/部署与运维方案.md) — 三层网络与公网出站隔离、OpenResty/K8s 部署基线、多阶段镜像、最小权限 DB 账号、密钥轮换与容灾备份
 

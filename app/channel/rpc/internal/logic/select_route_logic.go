@@ -75,6 +75,7 @@ func (l *SelectRouteLogic) SelectRoute(in *pb.SelectRouteReq) (*pb.SelectRouteRe
 	}
 
 	// 3. 关联通道主表（含 supported_countries / supported_currencies）与 MID 子商户账号组装候选池
+	defaultDomains := l.svcCtx.ConfigCache.ResolveDefaultDomains(l.ctx, country)
 	chCache := make(map[int64]*model.TChannel, len(products))
 	accCache := make(map[int64]*model.TChannelAccount, len(products))
 	pool := make([]router.ProductCandidate, 0, len(products))
@@ -120,8 +121,8 @@ func (l *SelectRouteLogic) SelectRoute(in *pb.SelectRouteReq) (*pb.SelectRouteRe
 			ChannelCode:              ch.ChannelCode,
 			AccountCode:              acc.AccountCode,
 			AdapterCode:              ch.AdapterCode,
-			CallbackDomain:           ch.CallbackDomain,
-			ReturnDomain:             ch.ReturnDomain,
+			CallbackDomain:           svc.ResolveDomain(ch.CallbackDomain, defaultDomains.CallbackDomain),
+			ReturnDomain:             svc.ResolveDomain(ch.ReturnDomain, defaultDomains.ReturnDomain),
 			SupportPartialAutoRefund: ch.SupportPartialAutoRefund == 1,
 			SupportedCountriesCSV:    ch.SupportedCountries,
 			SupportedCurrenciesCSV:   ch.SupportedCurrencies,

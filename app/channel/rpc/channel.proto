@@ -195,6 +195,43 @@ message UpsertChannelProductResp {
   string product_code = 2;
 }
 
+// 通道域名池配置项（对应 t_channel_domain_pool，支持按国家与全局通用热更新，无需重启服务）。
+message ChannelDomainInfo {
+  uint64 id = 1;
+  string domain_name = 2;
+  int32 domain_type = 3;   // 1:异步回调callback; 2:同步跳转return; 3:收银台checkout; 4:商户API网关
+  string domain_url = 4;   // 完整域名（含 https://）
+  string country_code = 5; // 适用国家码（空表示全局默认兜底）
+  int32 status = 6;        // 1:启用; 2:停用
+  string remark = 7;
+  string created_at = 8;
+}
+
+message ListChannelDomainsReq {
+  int32 domain_type = 1;   // 0:全部; 1:callback; 2:return; 3:checkout; 4:gateway
+  string country_code = 2; // 可选按国家筛选
+  int32 status = 3;        // 0:全部; 1:启用; 2:停用
+}
+
+message ListChannelDomainsResp {
+  repeated ChannelDomainInfo items = 1;
+}
+
+// 新增或更新全局/分国家域名池配置，写库后自动触发全集群多副本毫秒级热更新（无需重启服务）。
+message UpsertChannelDomainReq {
+  string domain_name = 1;
+  int32 domain_type = 2;   // 1:callback; 2:return; 3:checkout; 4:gateway
+  string domain_url = 3;   // 完整域名（含 http:// 或 https://）
+  string country_code = 4; // 空串表示全局默认兜底域名；填写 2 位国家码表示该国专属兜底
+  int32 status = 5;        // 1:启用; 2:停用
+  string remark = 6;
+  uint64 operator_id = 7;
+}
+
+message UpsertChannelDomainResp {
+  ChannelDomainInfo domain = 1;
+}
+
 // Coarse-grained standard payin dispatch RPC called by payin-rpc.
 message CreatePayinReq {
   string trace_id = 1;
@@ -490,8 +527,6 @@ message ChannelCapabilities {
   bool supports_partial_payout = 9;
   bool supports_balance = 10;
   bool supports_reconcile = 11;
-  bool supports_quote = 12;
-  bool supports_usd_wrapping = 13;
 }
 
 // 单个已注册适配器的元数据定义。
@@ -532,20 +567,6 @@ message QueryBalanceResp {
   string total = 6;
 }
 
-// 平台基准汇率查询请求（供 ledger 换汇/提现与 analytics USD 折算使用）。
-message GetFxRateReq {
-  string base_currency = 1;
-  string quote_currency = 2;
-}
-
-message GetFxRateResp {
-  string base_currency = 1;
-  string quote_currency = 2;
-  string rate = 3; // DECIMAL(18,8) 字符串
-  string source = 4;
-  string effective_at = 5;
-}
-
 service Channel {
   rpc ListCurrencies(ListCurrenciesReq) returns (ListCurrenciesResp);
   rpc ListPaymentMethods(ListPaymentMethodsReq) returns (ListPaymentMethodsResp);
@@ -554,6 +575,8 @@ service Channel {
   rpc ListChannelAccounts(ListChannelAccountsReq) returns (ListChannelAccountsResp);
   rpc UpsertChannelAccount(UpsertChannelAccountReq) returns (UpsertChannelAccountResp);
   rpc UpsertChannelProduct(UpsertChannelProductReq) returns (UpsertChannelProductResp);
+  rpc ListChannelDomains(ListChannelDomainsReq) returns (ListChannelDomainsResp);
+  rpc UpsertChannelDomain(UpsertChannelDomainReq) returns (UpsertChannelDomainResp);
   rpc ListAdapterMetadata(ListAdapterMetadataReq) returns (ListAdapterMetadataResp);
   rpc SelectRoute(SelectRouteReq) returns (SelectRouteResp);
   rpc CreatePayin(CreatePayinReq) returns (CreatePayinResp);
@@ -566,5 +589,4 @@ service Channel {
   rpc GetPayoutReceipt(GetPayoutReceiptReq) returns (GetPayoutReceiptResp);
   rpc ParseCallback(ParseCallbackReq) returns (ParseCallbackResp);
   rpc QueryBalance(QueryBalanceReq) returns (QueryBalanceResp);
-  rpc GetFxRate(GetFxRateReq) returns (GetFxRateResp);
 }

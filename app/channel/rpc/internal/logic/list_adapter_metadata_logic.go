@@ -74,8 +74,6 @@ func (l *ListAdapterMetadataLogic) ListAdapterMetadata(_ *pb.ListAdapterMetadata
 				SupportsPartialPayout: m.Capabilities.SupportsPartialPayout,
 				SupportsBalance:       m.Capabilities.SupportsBalance,
 				SupportsReconcile:     m.Capabilities.SupportsReconcile,
-				SupportsQuote:         m.Capabilities.SupportsQuote,
-				SupportsUsdWrapping:   m.Capabilities.SupportsUSDWrapping,
 			},
 			SupportedMethods:    m.SupportedMethods,
 			SupportedCurrencies: m.SupportedCurrencies,

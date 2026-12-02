@@ -24,6 +24,8 @@ func channelRoutes(svcCtx *svc.ServiceContext) []RouteSpec {
 		{Method: http.MethodGet, Path: "/v1/channels/accounts", Auth: AuthPerm, Perms: []string{perm.ChannelView}, Handler: listChannelAccountsHandler(svcCtx)},
 		{Method: http.MethodPost, Path: "/v1/channels/accounts", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: upsertChannelAccountHandler(svcCtx)},
 		{Method: http.MethodPost, Path: "/v1/channels/products", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: upsertChannelProductHandler(svcCtx)},
+		{Method: http.MethodGet, Path: "/v1/channels/domains", Auth: AuthPerm, Perms: []string{perm.ChannelView}, Handler: listChannelDomainsHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/channels/domains", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: upsertChannelDomainHandler(svcCtx)},
 	}
 }
 
@@ -241,6 +243,56 @@ func upsertChannelProductHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 		})
 		if err != nil {
 			writeChannelRPCError(w, r, "failed to upsert channel product", err)
+			return
+		}
+		writeJSON(w, http.StatusOK, resp)
+	}
+}
+
+// listChannelDomainsHandler 查询通道全局/分国家域名池列表（GET /v1/channels/domains）。
+func listChannelDomainsHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		resp, err := svcCtx.ChannelRpc.ListChannelDomains(r.Context(), &chpb.ListChannelDomainsReq{
+			DomainType:  int32(parseInt64(q.Get("domain_type"), 0)),
+			CountryCode: q.Get("country_code"),
+			Status:      int32(parseInt64(q.Get("status"), 0)),
+		})
+		if err != nil {
+			writeChannelRPCError(w, r, "failed to list channel domains", err)
+			return
+		}
+		writeJSON(w, http.StatusOK, resp)
+	}
+}
+
+// upsertChannelDomainHandler 新增或更新全局/分国家兜底域名配置（POST /v1/channels/domains），落库即热更新生效。
+func upsertChannelDomainHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		ac, _ := adminauth.FromContext(r.Context())
+		var body struct {
+			DomainName  string `json:"domain_name"`
+			DomainType  int32  `json:"domain_type"`
+			DomainUrl   string `json:"domain_url"`
+			CountryCode string `json:"country_code"`
+			Status      int32  `json:"status"`
+			Remark      string `json:"remark"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			errx.WriteError(w, r, errx.BadRequest("invalid upsert channel domain body"))
+			return
+		}
+		resp, err := svcCtx.ChannelRpc.UpsertChannelDomain(r.Context(), &chpb.UpsertChannelDomainReq{
+			DomainName:  body.DomainName,
+			DomainType:  body.DomainType,
+			DomainUrl:   body.DomainUrl,
+			CountryCode: body.CountryCode,
+			Status:      body.Status,
+			Remark:      body.Remark,
+			OperatorId:  operatorAccountID(ac),
+		})
+		if err != nil {
+			writeChannelRPCError(w, r, "failed to upsert channel domain", err)
 			return
 		}
 		writeJSON(w, http.StatusOK, resp)

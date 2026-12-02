@@ -58,6 +58,16 @@ func (s *ChannelServer) UpsertChannelProduct(ctx context.Context, in *pb.UpsertC
 	return l.UpsertChannelProduct(in)
 }
 
+func (s *ChannelServer) ListChannelDomains(ctx context.Context, in *pb.ListChannelDomainsReq) (*pb.ListChannelDomainsResp, error) {
+	l := logic.NewListChannelDomainsLogic(ctx, s.svcCtx)
+	return l.ListChannelDomains(in)
+}
+
+func (s *ChannelServer) UpsertChannelDomain(ctx context.Context, in *pb.UpsertChannelDomainReq) (*pb.UpsertChannelDomainResp, error) {
+	l := logic.NewUpsertChannelDomainLogic(ctx, s.svcCtx)
+	return l.UpsertChannelDomain(in)
+}
+
 func (s *ChannelServer) ListAdapterMetadata(ctx context.Context, in *pb.ListAdapterMetadataReq) (*pb.ListAdapterMetadataResp, error) {
 	l := logic.NewListAdapterMetadataLogic(ctx, s.svcCtx)
 	return l.ListAdapterMetadata(in)
@@ -116,9 +126,4 @@ func (s *ChannelServer) ParseCallback(ctx context.Context, in *pb.ParseCallbackR
 func (s *ChannelServer) QueryBalance(ctx context.Context, in *pb.QueryBalanceReq) (*pb.QueryBalanceResp, error) {
 	l := logic.NewQueryBalanceLogic(ctx, s.svcCtx)
 	return l.QueryBalance(in)
-}
-
-func (s *ChannelServer) GetFxRate(ctx context.Context, in *pb.GetFxRateReq) (*pb.GetFxRateResp, error) {
-	l := logic.NewGetFxRateLogic(ctx, s.svcCtx)
-	return l.GetFxRate(in)
 }

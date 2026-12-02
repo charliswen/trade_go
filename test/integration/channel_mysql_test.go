@@ -3,7 +3,7 @@ package integration_test
 import (
 	"context"
 	"database/sql"
-	"encoding/base64"
+	"encoding/json"
 	"fmt"
 	"net"
 	"os"
@@ -22,10 +22,10 @@ import (
 	"github.com/charliswen/trade_go/app/channel/rpc/pb"
 )
 
-// TestChannelRPCEndToEndWithMySQL 启动真实 channel_rpc 服务连接本地 MySQL trade_channel 实库，
-// 端到端验证：适配器元数据自声明 -> 通道主表增改（含支持国家/币种配置与精确筛选）-> 子商户 MID AES-256-GCM 加密入库
-// -> 通道产品范围一致性校验 -> 智能路由选路与排除 -> 沙盒通道代收/查单/退款/代付/回执(URL+PNG)/取消/余额全链路
-// -> 基准汇率直查/倒数/USD 交叉换算，并在测试结束后自动清理全部测试数据。
+// TestChannelRPCEndToEndWithMySQL 启动真实 channel_rpc 服务连接本地 MySQL trade_channel 实库与 Redis，
+// 端到端验证：适配器元数据 -> 通道配置（支持国家/币种配置与筛选）-> 零配置子商户 MID 入库
+// -> 通道产品范围一致性校验 -> 智能路由选路与排除 -> 沙盒代收(PENDING + 收银台链接)/收银台成功回调/退款
+// -> 沙盒代付(PENDING)/手动部分成功回调/取消/回执单/余额全链路，并在测试结束后自动清理全部测试数据。
 // 当未设置 TRADE_CHANNEL_TEST_DSN 环境变量时自动跳过（保障无库 CI 稳定通过）。
 func TestChannelRPCEndToEndWithMySQL(t *testing.T) {
 	dsn := os.Getenv("TRADE_CHANNEL_TEST_DSN")
@@ -50,18 +50,15 @@ func TestChannelRPCEndToEndWithMySQL(t *testing.T) {
 	prodPayin := "IT_PROD_PIX_IN_" + runTag
 	prodPayout := "IT_PROD_PIX_OUT_" + runTag
 	kwPrefix := "IT_SBX_"
-	// 使用 ISO 4217 保留测试币种码 XTS / XBA（纯 3 位大写字母，避免污染真实币种汇率）
-	fxBase1 := "XTS"
-	fxBase2 := "XBA"
 
 	cleanup := func() {
 		_, _ = db.Exec("DELETE FROM t_channel_payin_log WHERE channel_code LIKE 'IT_SBX_%'")
 		_, _ = db.Exec("DELETE FROM t_channel_payout_log WHERE channel_code LIKE 'IT_SBX_%'")
-		_, _ = db.Exec("DELETE FROM t_channel_audit_log WHERE channel_code LIKE 'IT_SBX_%'")
+		_, _ = db.Exec("DELETE FROM t_channel_audit_log WHERE channel_code LIKE 'IT_SBX_%' OR channel_code = 'GLOBAL_DOMAIN_POOL'")
+		_, _ = db.Exec("DELETE FROM t_channel_domain_pool WHERE domain_name LIKE 'IT_DOM_%'")
 		_, _ = db.Exec("DELETE FROM t_channel_product WHERE product_code LIKE 'IT_PROD_%'")
 		_, _ = db.Exec("DELETE FROM t_channel_account WHERE account_code LIKE 'IT_SBX_%'")
 		_, _ = db.Exec("DELETE FROM t_channel WHERE channel_code LIKE 'IT_SBX_%'")
-		_, _ = db.Exec("DELETE FROM t_fx_rate WHERE quote_currency IN (?, ?) OR base_currency IN (?, ?)", fxBase1, fxBase2, fxBase1, fxBase2)
 	}
 	cleanup()
 	defer cleanup()
@@ -83,13 +80,11 @@ func TestChannelRPCEndToEndWithMySQL(t *testing.T) {
 		t.Fatalf("bin/channel_rpc not found (run make build-all first): %v", err)
 	}
 
-	// 默认连接本地 Redis（支持通过 TRADE_CHANNEL_TEST_REDIS 覆盖，同步验证 L2 缓存与 Pub/Sub 热更新）
 	redisHost := strings.TrimSpace(os.Getenv("TRADE_CHANNEL_TEST_REDIS"))
 	if redisHost == "" {
 		redisHost = "127.0.0.1:6379"
 	}
 
-	// 32 字节（64 位 hex）测试专用 AES-256-GCM 主密钥，仅用于本次集成测试进程
 	const testKeyHex = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 	cfgFile := filepath.Join(t.TempDir(), "channel_test.yaml")
 	cfgYAML := fmt.Sprintf(`Name: channel.rpc.test
@@ -141,38 +136,50 @@ HotCache:
 	}))
 	ctx := context.Background()
 
-	// 1. 验证适配器元数据自声明（应包含 sandbox_psp 与完整 ConfigSchema）
+	// 1. 验证适配器元数据仅包含极简零配置 sandbox
 	metaResp, err := cli.ListAdapterMetadata(ctx, &pb.ListAdapterMetadataReq{})
 	if err != nil {
 		t.Fatalf("ListAdapterMetadata failed: %v", err)
 	}
 	foundSandbox := false
 	for _, it := range metaResp.Items {
-		if it.Code == "sandbox_psp" && len(it.ConfigSchema) > 0 && it.Capabilities.SupportsPayoutReceipt {
+		if it.Code == "sandbox" && len(it.ConfigSchema) == 0 && it.Capabilities.SupportsPartialPayout {
 			foundSandbox = true
 		}
 	}
 	if !foundSandbox {
-		t.Fatalf("sandbox_psp metadata missing or incomplete: %+v", metaResp.Items)
+		t.Fatalf("expected zero-config sandbox metadata, got %+v", metaResp.Items)
 	}
 
-	// 2. 新增两个通道：区域限定（BR,MX / BRL,MXN,USD）与全球通配（* / *）
+	// 2. 新增两个通道：校验非法白名单 IP 被拒绝；LATAM 配置回调白名单 10.99.0.0/16，留空域名以验证域名池热更新
+	if _, err := cli.UpsertChannel(ctx, &pb.UpsertChannelReq{
+		ChannelCode:        "IT_SBX_BAD_WL",
+		ChannelName:        "Bad Whitelist",
+		AdapterCode:        "sandbox",
+		WebhookIpWhitelist: "192.168.1.999",
+		Env:                1,
+		Status:             1,
+	}); status.Code(err) != codes.InvalidArgument {
+		t.Fatalf("expected InvalidArgument for malformed webhook_ip_whitelist, got %v", err)
+	}
+
 	upLatam, err := cli.UpsertChannel(ctx, &pb.UpsertChannelReq{
 		ChannelCode:         chLatam,
 		ChannelName:         "Integration Sandbox LATAM",
 		ChannelType:         4,
-		AdapterCode:         "sandbox_psp",
+		AdapterCode:         "sandbox",
 		SupportedCountries:  []string{"br", "mx"},
 		SupportedCurrencies: []string{"brl", "mxn", "usd"},
+		WebhookIpWhitelist:  "10.99.1.5/16",
 		Env:                 1,
-		ApiBaseUrl:          "https://sandbox.local/latam",
-		CallbackDomain:      "https://cb.local",
-		ReturnDomain:        "https://ret.local",
 		Status:              1,
 		OperatorId:          1001,
 	})
 	if err != nil {
 		t.Fatalf("UpsertChannel LATAM failed: %v", err)
+	}
+	if upLatam.Channel.WebhookIpWhitelist != "10.99.0.0/16" {
+		t.Fatalf("expected canonical CIDR 10.99.0.0/16, got %q", upLatam.Channel.WebhookIpWhitelist)
 	}
 	if strings.Join(upLatam.Channel.SupportedCountries, ",") != "BR,MX" ||
 		strings.Join(upLatam.Channel.SupportedCurrencies, ",") != "BRL,MXN,USD" {
@@ -183,7 +190,7 @@ HotCache:
 		ChannelCode:         chGlobal,
 		ChannelName:         "Integration Sandbox Global",
 		ChannelType:         4,
-		AdapterCode:         "sandbox_psp",
+		AdapterCode:         "sandbox",
 		SupportedCountries:  []string{"*"},
 		SupportedCurrencies: []string{"*"},
 		Env:                 1,
@@ -193,55 +200,32 @@ HotCache:
 		t.Fatalf("UpsertChannel GLOBAL failed: %v", err)
 	}
 
-	// 3. 验证 ListChannels 按国家 + 币种筛选：BR+BRL 命中 LATAM 与 GLOBAL，JP+JPY 仅命中 GLOBAL（排除 LATAM）
+	// 3. 验证 ListChannels 按国家 + 币种筛选
 	brResp, err := cli.ListChannels(ctx, &pb.ListChannelsReq{
 		Page: 1, PageSize: 50, Status: 1, CountryCode: "BR", Currency: "BRL", Keyword: kwPrefix,
 	})
-	if err != nil {
-		t.Fatalf("ListChannels BR/BRL failed: %v", err)
-	}
-	if len(brResp.Items) != 2 {
-		t.Fatalf("expected 2 channels for BR/BRL, got %d (%+v)", len(brResp.Items), brResp.Items)
+	if err != nil || len(brResp.Items) != 2 {
+		t.Fatalf("expected 2 channels for BR/BRL, got resp=%+v err=%v", brResp, err)
 	}
 
 	jpResp, err := cli.ListChannels(ctx, &pb.ListChannelsReq{
 		Page: 1, PageSize: 50, Status: 1, CountryCode: "JP", Currency: "JPY", Keyword: kwPrefix,
 	})
-	if err != nil {
-		t.Fatalf("ListChannels JP/JPY failed: %v", err)
-	}
-	if len(jpResp.Items) != 1 || jpResp.Items[0].ChannelCode != chGlobal {
-		t.Fatalf("expected only %s for JP/JPY, got %+v", chGlobal, jpResp.Items)
+	if err != nil || len(jpResp.Items) != 1 || jpResp.Items[0].ChannelCode != chGlobal {
+		t.Fatalf("expected only %s for JP/JPY, got resp=%+v err=%v", chGlobal, jpResp, err)
 	}
 
-	// 4. 新增子商户 MID 并验证敏感字段经 AES-256-GCM 加密落库且列表接口不泄漏明文
-	const secretAPIKey = "sbx_live_secret_key_998877"
-	const secretWebhook = "sbx_wh_secret_554433"
-	cfgJSON := fmt.Sprintf(`{"merchant_no":"M_IT_01","api_key":%q,"webhook_secret":%q,"default_scenario":"PENDING"}`, secretAPIKey, secretWebhook)
-	accResp, err := cli.UpsertChannelAccount(ctx, &pb.UpsertChannelAccountReq{
+	// 4. 零配置新增沙盒子商户 MID（无需传 config_json）
+	if _, err := cli.UpsertChannelAccount(ctx, &pb.UpsertChannelAccountReq{
 		AccountCode:        acctLatam,
 		ChannelCode:        chLatam,
 		AccountName:        "LATAM Sandbox MID 01",
-		Mid:                "M_IT_01",
-		ConfigJson:         cfgJSON,
-		SettlementCurrency: "USD",
+		SettlementCurrency: "BRL",
 		Weight:             150,
 		Status:             1,
 		OperatorId:         1001,
-	})
-	if err != nil {
+	}); err != nil {
 		t.Fatalf("UpsertChannelAccount failed: %v", err)
-	}
-	if !accResp.Account.HasCredentials {
-		t.Fatalf("expected HasCredentials=true, got %+v", accResp.Account)
-	}
-
-	var dbCipher, dbExtra string
-	if err := db.QueryRow("SELECT COALESCE(credentials_ciphertext,''), COALESCE(extra_config,'') FROM t_channel_account WHERE account_code = ?", acctLatam).Scan(&dbCipher, &dbExtra); err != nil {
-		t.Fatalf("inspect db ciphertext: %v", err)
-	}
-	if !strings.HasPrefix(dbCipher, "v1:") || strings.Contains(dbCipher, secretAPIKey) || strings.Contains(dbExtra, secretAPIKey) {
-		t.Fatalf("credentials not properly encrypted! cipher=%q extra=%q", dbCipher, dbExtra)
 	}
 
 	acctsResp, err := cli.ListChannelAccounts(ctx, &pb.ListChannelAccountsReq{ChannelCode: chLatam, Status: 1})
@@ -292,16 +276,13 @@ HotCache:
 		t.Fatalf("UpsertChannelProduct payout failed: %v", err)
 	}
 
-	// 6. 智能路由选路验证（命中、超限过滤、排除通道）
+	// 6. 智能路由选路与排除验证（通道与域名池均未配域名时为空，配置域名池后热更生效）
 	routeResp, err := cli.SelectRoute(ctx, &pb.SelectRouteReq{
 		TraceId: "tr-route-1", BizType: 1, MerchantId: 990001, MethodCode: "PIX",
 		CountryCode: "BR", Currency: "BRL", Amount: "100.00",
 	})
-	if err != nil {
-		t.Fatalf("SelectRoute failed: %v", err)
-	}
-	if len(routeResp.Candidates) == 0 || routeResp.Candidates[0].AccountCode != acctLatam {
-		t.Fatalf("expected %s to be routed, got %+v", acctLatam, routeResp.Candidates)
+	if err != nil || len(routeResp.Candidates) == 0 || routeResp.Candidates[0].AccountCode != acctLatam {
+		t.Fatalf("expected %s to be routed, got resp=%+v err=%v", acctLatam, routeResp, err)
 	}
 
 	routeEx, err := cli.SelectRoute(ctx, &pb.SelectRouteReq{
@@ -313,80 +294,82 @@ HotCache:
 	}
 	for _, c := range routeEx.Candidates {
 		if c.ChannelCode == chLatam {
-			t.Fatalf("excluded channel %s still returned in %+v", chLatam, routeEx.Candidates)
+			t.Fatalf("excluded channel %s still returned", chLatam)
 		}
 	}
 
-	// 7. 沙盒通道真实加密凭据调度全链路：代收(尾数 .01 秒成功) -> 查单 -> 退款 -> 查退款
+	// 7. 沙盒代收全链路：未配置域名池时返回相对路径 -> 收银台按钮触发成功回调 -> 退款
 	piResp, err := cli.CreatePayin(ctx, &pb.CreatePayinReq{
 		TraceId: "tr-pi-1", OrderNo: "PI_CH_IT_01", MerchantId: 990001,
 		ChannelCode: chLatam, AccountCode: acctLatam, MethodCode: "PIX",
 		CountryCode: "BR", Currency: "BRL", MinorUnit: 2, Amount: "100.01",
 		ClientIp: "203.0.113.10", ReturnUrl: "https://ret.local/ok", NotifyUrl: "https://cb.local/pi",
 	})
-	if err != nil || piResp.StandardStatus != "SUCCESS" || piResp.ChannelLogId == 0 {
+	if err != nil || piResp.StandardStatus != "PENDING" || !strings.HasSuffix(piResp.PayUrl, "/sandbox/payin/PI_CH_IT_01") || piResp.ChannelLogId == 0 {
 		t.Fatalf("CreatePayin unexpected result: resp=%+v err=%v", piResp, err)
 	}
 
-	qpiResp, err := cli.QueryPayin(ctx, &pb.QueryPayinReq{
-		TraceId: "tr-qpi-1", OrderNo: "PI_CH_IT_01", ChannelOrderNo: piResp.ChannelOrderNo,
-		ChannelCode: chLatam, AccountCode: acctLatam, Currency: "BRL",
+	payinCbBody, _ := json.Marshal(map[string]any{
+		"biz_type": 1, "order_no": "PI_CH_IT_01", "status": "SUCCESS", "currency": "BRL", "amount": "100.01",
 	})
-	if err != nil || qpiResp.StandardStatus != "SUCCESS" {
-		t.Fatalf("QueryPayin unexpected result: resp=%+v err=%v", qpiResp, err)
+	// 非白名单 IP 必须被统一拦截返回 PermissionDenied
+	if _, err := cli.ParseCallback(ctx, &pb.ParseCallbackReq{
+		TraceId: "tr-cb-pi-deny", BizType: 1, ChannelCode: chLatam, AccountCode: acctLatam,
+		SourceIp: "203.0.113.5", RawBody: payinCbBody,
+	}); status.Code(err) != codes.PermissionDenied {
+		t.Fatalf("expected PermissionDenied for unlisted webhook IP, got %v", err)
+	}
+	payinCbResp, err := cli.ParseCallback(ctx, &pb.ParseCallbackReq{
+		TraceId: "tr-cb-pi", BizType: 1, ChannelCode: chLatam, AccountCode: acctLatam,
+		SourceIp: "10.99.2.8", RawBody: payinCbBody,
+	})
+	if err != nil || payinCbResp.StandardStatus != "SUCCESS" || payinCbResp.AckBody != "SUCCESS" {
+		t.Fatalf("ParseCallback payin failed: resp=%+v err=%v", payinCbResp, err)
 	}
 
 	rfResp, err := cli.CreateRefund(ctx, &pb.CreateRefundReq{
 		TraceId: "tr-rf-1", RefundNo: "RF_CH_IT_01", OrderNo: "PI_CH_IT_01",
 		ChannelOrderNo: piResp.ChannelOrderNo, ChannelCode: chLatam, AccountCode: acctLatam,
-		Currency: "BRL", MinorUnit: 2, Amount: "50.01", Reason: "it test",
+		Currency: "BRL", MinorUnit: 2, Amount: "50.00", Reason: "it test",
 	})
-	if err != nil || rfResp.StandardStatus != "SUCCESS" {
+	if err != nil || rfResp.StandardStatus != "PENDING" {
 		t.Fatalf("CreateRefund unexpected result: resp=%+v err=%v", rfResp, err)
 	}
-	qrfResp, err := cli.QueryRefund(ctx, &pb.QueryRefundReq{
-		TraceId: "tr-qrf-1", RefundNo: "RF_CH_IT_01", ChannelRefundNo: rfResp.ChannelRefundNo,
-		OrderNo: "PI_CH_IT_01", ChannelOrderNo: piResp.ChannelOrderNo,
-		ChannelCode: chLatam, AccountCode: acctLatam, Currency: "BRL",
-	})
-	if err != nil || qrfResp.StandardStatus != "SUCCESS" {
-		t.Fatalf("QueryRefund unexpected result: resp=%+v err=%v", qrfResp, err)
-	}
 
-	// 8. 沙盒代付：成功单回执(URL & PNG Base64) + 处理中单取消 + 余额查询
-	poSucc, err := cli.CreatePayout(ctx, &pb.CreatePayoutReq{
+	// 8. 沙盒代付全链路：拉单返回 PENDING -> 后台手动模拟部分成功回调 -> 回执单 -> 取消 -> 余额
+	poResp, err := cli.CreatePayout(ctx, &pb.CreatePayoutReq{
 		TraceId: "tr-po-1", OrderNo: "PO_CH_IT_01", MerchantId: 990001,
 		ChannelCode: chLatam, AccountCode: acctLatam, MethodCode: "PIX",
-		CountryCode: "BR", Currency: "BRL", MinorUnit: 2, Amount: "200.01",
+		CountryCode: "BR", Currency: "BRL", MinorUnit: 2, Amount: "500.00",
 		BankCode: "PIX", AccountNo: "12345678901", AccountName: "Alice", NotifyUrl: "https://cb.local/po",
 	})
-	if err != nil || poSucc.StandardStatus != "SUCCESS" {
-		t.Fatalf("CreatePayout success case failed: resp=%+v err=%v", poSucc, err)
-	}
-	rcptImg, err := cli.GetPayoutReceipt(ctx, &pb.GetPayoutReceiptReq{
-		TraceId: "tr-rcpt-1", OrderNo: "PO_CH_IT_01", ChannelOrderNo: poSucc.ChannelOrderNo,
-		ChannelCode: chLatam, AccountCode: acctLatam, Currency: "BRL", Format: "IMAGE",
-	})
-	if err != nil || rcptImg.ReceiptType != "BASE64" || rcptImg.ContentType != "image/png" {
-		t.Fatalf("GetPayoutReceipt IMAGE failed: resp=%+v err=%v", rcptImg, err)
-	}
-	pngBytes, decErr := base64.StdEncoding.DecodeString(rcptImg.ContentBase64)
-	if decErr != nil || len(pngBytes) < 8 || string(pngBytes[:4]) != "\x89PNG" {
-		t.Fatalf("receipt base64 is not valid PNG: err=%v len=%d", decErr, len(pngBytes))
+	if err != nil || poResp.StandardStatus != "PENDING" || !poResp.Cancelable {
+		t.Fatalf("CreatePayout unexpected result: resp=%+v err=%v", poResp, err)
 	}
 
-	poPend, err := cli.CreatePayout(ctx, &pb.CreatePayoutReq{
-		TraceId: "tr-po-2", OrderNo: "PO_CH_IT_02", MerchantId: 990001,
-		ChannelCode: chLatam, AccountCode: acctLatam, MethodCode: "PIX",
-		CountryCode: "BR", Currency: "BRL", MinorUnit: 2, Amount: "120.00",
-		BankCode: "PIX", AccountNo: "12345678901", AccountName: "Bob", NotifyUrl: "https://cb.local/po",
+	payoutCbBody, _ := json.Marshal(map[string]any{
+		"biz_type": 2, "order_no": "PO_CH_IT_01", "status": "PARTIAL_SUCCESS",
+		"currency": "BRL", "amount": "500.00", "success_amount": "300.00", "bank_reference_no": "UTR_IT_01",
 	})
-	if err != nil || poPend.StandardStatus != "PENDING" {
-		t.Fatalf("CreatePayout pending case failed: resp=%+v err=%v", poPend, err)
+	payoutCbResp, err := cli.ParseCallback(ctx, &pb.ParseCallbackReq{
+		TraceId: "tr-cb-po", BizType: 2, ChannelCode: chLatam, AccountCode: acctLatam,
+		SourceIp: "10.99.2.8", RawBody: payoutCbBody,
+	})
+	if err != nil || payoutCbResp.StandardStatus != "PARTIAL_SUCCESS" || payoutCbResp.SuccessAmount != "300" {
+		t.Fatalf("ParseCallback partial payout failed: resp=%+v err=%v", payoutCbResp, err)
 	}
+
+	rcptResp, err := cli.GetPayoutReceipt(ctx, &pb.GetPayoutReceiptReq{
+		TraceId: "tr-rcpt-1", OrderNo: "PO_CH_IT_01", ChannelOrderNo: poResp.ChannelOrderNo,
+		ChannelCode: chLatam, AccountCode: acctLatam, Currency: "BRL",
+	})
+	if err != nil || rcptResp.ReceiptType != "URL" || !strings.Contains(rcptResp.ReceiptUrl, "/sandbox/receipt/PO_CH_IT_01") {
+		t.Fatalf("GetPayoutReceipt failed: resp=%+v err=%v", rcptResp, err)
+	}
+
 	cancelResp, err := cli.CancelPayout(ctx, &pb.CancelPayoutReq{
-		TraceId: "tr-cancel-1", OrderNo: "PO_CH_IT_02", ChannelOrderNo: poPend.ChannelOrderNo,
-		ChannelCode: chLatam, AccountCode: acctLatam, Currency: "BRL", Reason: "user cancelled", OperatorId: 1001,
+		TraceId: "tr-cancel-1", OrderNo: "PO_CH_IT_02", ChannelCode: chLatam, AccountCode: acctLatam,
+		Currency: "BRL", Reason: "manual cancel", OperatorId: 1001,
 	})
 	if err != nil || !cancelResp.Cancelled || cancelResp.StandardStatus != "FINAL_FAIL" {
 		t.Fatalf("CancelPayout failed: resp=%+v err=%v", cancelResp, err)
@@ -399,29 +382,38 @@ HotCache:
 		t.Fatalf("QueryBalance failed: resp=%+v err=%v", balResp, err)
 	}
 
-	// 9. 基准汇率查询（同币种、直查、倒数、USD 交叉汇率）
-	nowUTC := time.Now().UTC().Format("2006-01-02 15:04:05")
-	if _, err := db.Exec(
-		"INSERT INTO t_fx_rate (base_currency, quote_currency, rate, source, effective_at, status) VALUES ('USD',?,5.00000000,'MANUAL',?,1), ('USD',?,2.50000000,'MANUAL',?,1)",
-		fxBase1, nowUTC, fxBase2, nowUTC,
-	); err != nil {
-		t.Fatalf("seed t_fx_rate: %v", err)
+	// 9. 验证数据库域名池零重启热更新（v1 -> v2 在不重启 channel_rpc 情况下毫秒级生效）
+	domName := "IT_DOM_CHK_" + runTag
+	if _, err := cli.UpsertChannelDomain(ctx, &pb.UpsertChannelDomainReq{
+		DomainName: domName, DomainType: 3, DomainUrl: "https://db-hot-v1.tradego.test", Status: 1, OperatorId: 1001,
+	}); err != nil {
+		t.Fatalf("UpsertChannelDomain v1 failed: %v", err)
+	}
+	domList, err := cli.ListChannelDomains(ctx, &pb.ListChannelDomainsReq{DomainType: 3, Status: 1})
+	if err != nil || len(domList.Items) == 0 {
+		t.Fatalf("ListChannelDomains failed: resp=%+v err=%v", domList, err)
+	}
+	piHot1, err := cli.CreatePayin(ctx, &pb.CreatePayinReq{
+		TraceId: "tr-hot-1", OrderNo: "PI_CH_HOT_01", MerchantId: 990001,
+		ChannelCode: chLatam, AccountCode: acctLatam, MethodCode: "PIX",
+		CountryCode: "BR", Currency: "BRL", MinorUnit: 2, Amount: "88.00",
+	})
+	if err != nil || piHot1.PayUrl != "https://db-hot-v1.tradego.test/sandbox/payin/PI_CH_HOT_01" {
+		t.Fatalf("expected DB hot domain v1 immediately without restart, got resp=%+v err=%v", piHot1, err)
 	}
 
-	fxIdent, err := cli.GetFxRate(ctx, &pb.GetFxRateReq{BaseCurrency: "USD", QuoteCurrency: "USD"})
-	if err != nil || fxIdent.Rate != "1.00000000" {
-		t.Fatalf("GetFxRate identity failed: resp=%+v err=%v", fxIdent, err)
+	// 再次修改域名为 v2，验证无需重启再次即时切换
+	if _, err := cli.UpsertChannelDomain(ctx, &pb.UpsertChannelDomainReq{
+		DomainName: domName, DomainType: 3, DomainUrl: "https://db-hot-v2.tradego.test", Status: 1, OperatorId: 1001,
+	}); err != nil {
+		t.Fatalf("UpsertChannelDomain v2 failed: %v", err)
 	}
-	fxDirect, err := cli.GetFxRate(ctx, &pb.GetFxRateReq{BaseCurrency: "USD", QuoteCurrency: fxBase1})
-	if err != nil || fxDirect.Rate != "5.00000000" {
-		t.Fatalf("GetFxRate direct failed: resp=%+v err=%v", fxDirect, err)
-	}
-	fxInv, err := cli.GetFxRate(ctx, &pb.GetFxRateReq{BaseCurrency: fxBase1, QuoteCurrency: "USD"})
-	if err != nil || fxInv.Rate != "0.20000000" {
-		t.Fatalf("GetFxRate inverse failed: resp=%+v err=%v", fxInv, err)
-	}
-	fxCross, err := cli.GetFxRate(ctx, &pb.GetFxRateReq{BaseCurrency: fxBase1, QuoteCurrency: fxBase2})
-	if err != nil || fxCross.Rate != "0.50000000" || fxCross.Source != "USD_CROSS" {
-		t.Fatalf("GetFxRate cross pivot failed: resp=%+v err=%v", fxCross, err)
+	piHot2, err := cli.CreatePayin(ctx, &pb.CreatePayinReq{
+		TraceId: "tr-hot-2", OrderNo: "PI_CH_HOT_02", MerchantId: 990001,
+		ChannelCode: chLatam, AccountCode: acctLatam, MethodCode: "PIX",
+		CountryCode: "BR", Currency: "BRL", MinorUnit: 2, Amount: "99.00",
+	})
+	if err != nil || piHot2.PayUrl != "https://db-hot-v2.tradego.test/sandbox/payin/PI_CH_HOT_02" {
+		t.Fatalf("expected DB hot domain v2 immediately without restart, got resp=%+v err=%v", piHot2, err)
 	}
 }

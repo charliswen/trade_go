@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"github.com/shopspring/decimal"
+
+	"github.com/charliswen/trade_go/pkg/httpx"
 )
 
 // 通道抽象层统一哨兵错误，便于 channel-rpc 将适配器错误稳定映射为标准业务码。
@@ -144,8 +146,6 @@ type ChannelCapabilities struct {
 	SupportsPartialPayout bool // 是否可能产生部分代付成功
 	SupportsBalance       bool // 是否支持上游渠道账户余额查询
 	SupportsReconcile     bool // 是否支持对账单下载（实现 ReconcileAdapter）
-	SupportsQuote         bool // 是否支持实时汇率查询（实现 QuoteAdapter）
-	SupportsUSDWrapping   bool // 是否支持 USD 计价/本币支付的跨币种包装能力
 }
 
 // ConfigFieldType 定义通道自声明配置项在管理后台表单中的输入控件类型。
@@ -208,6 +208,7 @@ type AccountCredentials struct {
 	CallbackURL        string         // 平台接收上游异步回调的公网地址
 	CallbackToken      string         // 防猜测回调路径随机 Token（对应 t_channel.callback_token）
 	ReturnURL          string         // 付款完成后的默认同步前端回跳地址
+	CheckoutDomain     string         // 收银台域名（沙盒收银台与自建收银台拼接基准地址）
 	WebhookIPWhitelist string         // 回调来源 IP/CIDR 白名单（逗号分隔，为空则不限制）
 	EgressProxy        string         // 可选出站代理地址（支持 http/https/socks5）
 	TimeoutMs          int64          // 单次上游请求超时阈值（毫秒，<=0 时采用适配器默认超时）
@@ -222,6 +223,25 @@ type TransportMeta struct {
 	MaskedHeaders  string // 已脱敏的请求头 JSON
 	MaskedRequest  string // 已脱敏的请求报文（大字段需截断）
 	MaskedResponse string // 已脱敏的响应报文（大体积回执 Base64 需截断摘要）
+}
+
+// TransportMetaFromHTTP 将 pkg/httpx.Response 转换为通道标准审计元信息 TransportMeta。
+func TransportMetaFromHTTP(res *httpx.Response, endpoint string) TransportMeta {
+	if res == nil {
+		return TransportMeta{Endpoint: endpoint}
+	}
+	ep := endpoint
+	if ep == "" {
+		ep = res.Endpoint
+	}
+	return TransportMeta{
+		HTTPStatus:     res.StatusCode,
+		UpstreamMs:     res.DurationMs,
+		Endpoint:       ep,
+		MaskedHeaders:  res.MaskedHeaders,
+		MaskedRequest:  res.MaskedRequest,
+		MaskedResponse: res.MaskedResponse,
+	}
 }
 
 // NormalizedError 将上游异构错误码映射为平台统一的错误归因模型。
@@ -302,13 +322,6 @@ type CheckoutAction struct {
 	Params        map[string]any    // 其他渠道扩展前端参数
 }
 
-// FXInfo 记录跨币种/USD 包装支付时的实际支付币种与汇率换算结果。
-type FXInfo struct {
-	OriginalCurrency string          // 终端用户实际支付币种（如 IDR）
-	OriginalAmount   decimal.Decimal // 终端用户实际支付金额
-	ExchangeRate     decimal.Decimal // 实际成交汇率
-}
-
 // PayinRequest 统一下单代收请求参数。
 type PayinRequest struct {
 	OrderNo         string          // 平台代收订单号（PI 开头）
@@ -316,8 +329,7 @@ type PayinRequest struct {
 	PaymentMethods  []string        // 聚合收银台允许展示的支付方式有序列表（与 MethodCode 互斥或补充）
 	IntegrationMode IntegrationMode // 集成模式（HOSTED / COMPONENT / DIRECT_API / SDK）
 	CountryCode     string          // 两位 ISO 国家码（大写）
-	Currency        string          // 订单定价与结算币种（三位 ISO 大写，如 USD / BRL）
-	PayCurrency     string          // 可选：指定用户实际支付币种（跨币种换汇场景）
+	Currency        string          // 订单币种（三位 ISO 大写，如 USD / BRL；通道仅处理自身支持的原币种）
 	MinorUnit       int32           // 币种最小精度位数（如 USD=2，JPY=0）
 	Amount          decimal.Decimal // 交易金额（主币种单位，严禁使用 float64）
 	Preauth         bool            // 是否发起预授权冻结（仅支持预授权的国际卡通道有效）
@@ -344,7 +356,6 @@ type PayinResponse struct {
 	ActualAmount   decimal.Decimal  // 实际到账/实收金额（用于校验部分收款或超额收款）
 	FeeAmount      decimal.Decimal  // 上游通道手续费（若返回）
 	Currency       string           // 订单币种
-	FX             *FXInfo          // 跨币种汇率换算信息（如有）
 	Checkout       *CheckoutAction  // 收银台动作与前端指引信息
 	CardMasked     string           // 脱敏卡号（前六后四或后四位，卡交易可选返回）
 	PaymentToken   string           // 支付令牌（MIT 复购场景可选返回）
@@ -556,7 +567,6 @@ type CallbackResult struct {
 	FailedAmount     decimal.Decimal // 明确失败金额（部分成功场景）
 	FeeAmount        decimal.Decimal // 通道手续费
 	Currency         string          // 币种
-	FX               *FXInfo         // 跨币种换算信息（如有）
 	BankReferenceNo  string          // 银行参考号 / UTR / 交易 Hash
 	CardMasked       string          // 脱敏卡号（卡交易可选）
 	PaymentToken     string          // MIT 支付令牌（卡交易可选）
@@ -617,22 +627,4 @@ type BillResponse struct {
 	FileURL       string        // 对账文件临时下载地址（如 HaiPay /common/document/download 返回）
 	FileExpiresAt *time.Time    // 对账文件链接过期时间（UTC）
 	Transport     TransportMeta // 传输审计元信息
-}
-
-// QuoteRequest 统一实时汇率查询请求参数（面向实现 QuoteAdapter 的通道）。
-type QuoteRequest struct {
-	SourceCurrency string         // 源币种（如 USD）
-	TargetCurrency string         // 目标币种（如 BRL / IDR）
-	BizType        BizType        // 汇率方向所属业务类型（BizPayin 充值汇率 / BizPayout 提现汇率）
-	Extra          map[string]any // 渠道扩展参数
-}
-
-// QuoteResponse 统一实时汇率查询响应结果。
-type QuoteResponse struct {
-	SourceCurrency string          // 源币种
-	TargetCurrency string          // 目标币种
-	ExchangeRate   decimal.Decimal // 实时汇率（1 单位 SourceCurrency = ExchangeRate 单位 TargetCurrency）
-	UpdatedAt      *time.Time      // 汇率更新时间（UTC）
-	ExpiresAt      *time.Time      // 报价有效期（可选）
-	Transport      TransportMeta   // 传输审计元信息
 }

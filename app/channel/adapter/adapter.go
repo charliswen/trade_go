@@ -51,10 +51,3 @@ type ReconcileAdapter interface {
 	// DownloadBill 按日拉取对账明细或获取对账文件临时下载链接。
 	DownloadBill(ctx context.Context, cred AccountCredentials, req BillRequest) (*BillResponse, error)
 }
-
-// QuoteAdapter 是面向支持跨币种/USD 计价通道的可选扩展接口，提供实时汇率查询能力。
-type QuoteAdapter interface {
-	ChannelAdapter
-	// QueryExchangeRate 查询上游渠道当前实时充值或提现参考汇率。
-	QueryExchangeRate(ctx context.Context, cred AccountCredentials, req QuoteRequest) (*QuoteResponse, error)
-}

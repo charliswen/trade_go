@@ -15,6 +15,7 @@ import (
 	"github.com/charliswen/trade_go/app/channel/rpc/internal/svc"
 	"github.com/charliswen/trade_go/app/channel/rpc/pb"
 	"github.com/charliswen/trade_go/pkg/crypto"
+	"github.com/charliswen/trade_go/pkg/payutil"
 )
 
 // UpsertChannelLogic 处理管理后台新增或更新上游通道主配置（含支持的国家与币种归一化），
@@ -68,6 +69,11 @@ func (l *UpsertChannelLogic) UpsertChannel(in *pb.UpsertChannelReq) (*pb.UpsertC
 		return nil, status.Errorf(codes.InvalidArgument, "invalid supported_currencies: %v", err)
 	}
 
+	whitelistCSV, err := payutil.NormalizeIPWhitelist(in.WebhookIpWhitelist)
+	if err != nil {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid webhook_ip_whitelist: %v", err)
+	}
+
 	chType := int64(in.ChannelType)
 	if chType <= 0 {
 		chType = 4 // 默认综合 PSP
@@ -116,7 +122,7 @@ func (l *UpsertChannelLogic) UpsertChannel(in *pb.UpsertChannelReq) (*pb.UpsertC
 		CallbackToken:            cbToken,
 		ReturnDomain:             strings.TrimSpace(in.ReturnDomain),
 		CheckoutDomain:           strings.TrimSpace(in.CheckoutDomain),
-		WebhookIpWhitelist:       nullString(strings.TrimSpace(in.WebhookIpWhitelist)),
+		WebhookIpWhitelist:       nullString(whitelistCSV),
 		TimeoutMs:                timeoutMs,
 		SupportPartialAutoRefund: boolToInt64(in.SupportPartialAutoRefund),
 		SyncOrder:                boolToInt64(in.SyncOrder),

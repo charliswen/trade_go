@@ -69,7 +69,7 @@ func TestEvaluateRouteScopeBoundsAndExclude(t *testing.T) {
 			AccountID:              11,
 			ChannelCode:            "CH_LATAM",
 			AccountCode:            "LATAM_MID1",
-			AdapterCode:            "sandbox_psp",
+			AdapterCode:            "sandbox",
 			SupportedCountriesCSV:  "BR,MX",
 			SupportedCurrenciesCSV: "BRL,MXN",
 			MethodCode:             "PIX",
@@ -87,7 +87,7 @@ func TestEvaluateRouteScopeBoundsAndExclude(t *testing.T) {
 			AccountID:              12,
 			ChannelCode:            "CH_GLOBAL",
 			AccountCode:            "GLOBAL_MID1",
-			AdapterCode:            "sandbox_psp",
+			AdapterCode:            "sandbox",
 			SupportedCountriesCSV:  "*",
 			SupportedCurrenciesCSV: "*",
 			MethodCode:             "PIX",
@@ -106,7 +106,7 @@ func TestEvaluateRouteScopeBoundsAndExclude(t *testing.T) {
 			AccountID:              13,
 			ChannelCode:            "CH_DISABLED",
 			AccountCode:            "DIS_MID1",
-			AdapterCode:            "sandbox_psp",
+			AdapterCode:            "sandbox",
 			SupportedCountriesCSV:  "*",
 			SupportedCurrenciesCSV: "*",
 			MethodCode:             "PIX",
@@ -173,12 +173,12 @@ func TestEvaluateRouteScopeBoundsAndExclude(t *testing.T) {
 func TestEvaluateRouteMerchantPoliciesAndRulePriority(t *testing.T) {
 	pool := []router.ProductCandidate{
 		{
-			ProductID: 1, AccountID: 101, ChannelCode: "CH_A", AccountCode: "A_MID1", AdapterCode: "sandbox_psp",
+			ProductID: 1, AccountID: 101, ChannelCode: "CH_A", AccountCode: "A_MID1", AdapterCode: "sandbox",
 			SupportedCountriesCSV: "US", SupportedCurrenciesCSV: "USD", MethodCode: "CARD", CountryCode: "US", Currency: "USD",
 			DefaultWeight: 100, ChannelEnabled: true, AccountEnabled: true, ProductEnabled: true,
 		},
 		{
-			ProductID: 2, AccountID: 102, ChannelCode: "CH_B", AccountCode: "B_MID1", AdapterCode: "sandbox_psp",
+			ProductID: 2, AccountID: 102, ChannelCode: "CH_B", AccountCode: "B_MID1", AdapterCode: "sandbox",
 			SupportedCountriesCSV: "US", SupportedCurrenciesCSV: "USD", MethodCode: "CARD", CountryCode: "US", Currency: "USD",
 			DefaultWeight: 100, ChannelEnabled: true, AccountEnabled: true, ProductEnabled: true,
 		},
@@ -231,25 +231,5 @@ func TestEvaluateRouteMerchantPoliciesAndRulePriority(t *testing.T) {
 	}, rules)
 	if len(blacklisted) != 1 || blacklisted[0].ChannelCode != "CH_B" {
 		t.Fatalf("expected only CH_B after blacklisting CH_A, got %+v", blacklisted)
-	}
-}
-
-// TestFxRateInverseAndCrossPivot 验证倒数汇率与 USD 锚定交叉汇率高精度计算及非正数拦截。
-func TestFxRateInverseAndCrossPivot(t *testing.T) {
-	inv, err := router.ComputeInverseRate(decimal.RequireFromString("5.00000000"))
-	if err != nil || inv.StringFixed(8) != "0.20000000" {
-		t.Fatalf("unexpected inverse rate: %s err=%v", inv.StringFixed(8), err)
-	}
-	if _, err := router.ComputeInverseRate(decimal.Zero); err == nil {
-		t.Fatalf("expected error for zero fx rate")
-	}
-
-	// 1 USD = 0.80 EUR, 1 USD = 5.00 BRL => 1 EUR = 6.25 BRL
-	cross, err := router.ComputeCrossRateViaPivot(
-		decimal.RequireFromString("0.80"),
-		decimal.RequireFromString("5.00"),
-	)
-	if err != nil || cross.StringFixed(8) != "6.25000000" {
-		t.Fatalf("unexpected cross rate: %s err=%v", cross.StringFixed(8), err)
 	}
 }

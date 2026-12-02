@@ -19,6 +19,7 @@ type (
 	CancelPayoutResp         = pb.CancelPayoutResp
 	ChannelAccountInfo       = pb.ChannelAccountInfo
 	ChannelCapabilities      = pb.ChannelCapabilities
+	ChannelDomainInfo        = pb.ChannelDomainInfo
 	ChannelInfo              = pb.ChannelInfo
 	ConfigFieldSpec          = pb.ConfigFieldSpec
 	CreatePayinReq           = pb.CreatePayinReq
@@ -28,14 +29,14 @@ type (
 	CreateRefundReq          = pb.CreateRefundReq
 	CreateRefundResp         = pb.CreateRefundResp
 	CurrencyInfo             = pb.CurrencyInfo
-	GetFxRateReq             = pb.GetFxRateReq
-	GetFxRateResp            = pb.GetFxRateResp
 	GetPayoutReceiptReq      = pb.GetPayoutReceiptReq
 	GetPayoutReceiptResp     = pb.GetPayoutReceiptResp
 	ListAdapterMetadataReq   = pb.ListAdapterMetadataReq
 	ListAdapterMetadataResp  = pb.ListAdapterMetadataResp
 	ListChannelAccountsReq   = pb.ListChannelAccountsReq
 	ListChannelAccountsResp  = pb.ListChannelAccountsResp
+	ListChannelDomainsReq    = pb.ListChannelDomainsReq
+	ListChannelDomainsResp   = pb.ListChannelDomainsResp
 	ListChannelsReq          = pb.ListChannelsReq
 	ListChannelsResp         = pb.ListChannelsResp
 	ListCurrenciesReq        = pb.ListCurrenciesReq
@@ -59,6 +60,8 @@ type (
 	TradeWaySpec             = pb.TradeWaySpec
 	UpsertChannelAccountReq  = pb.UpsertChannelAccountReq
 	UpsertChannelAccountResp = pb.UpsertChannelAccountResp
+	UpsertChannelDomainReq   = pb.UpsertChannelDomainReq
+	UpsertChannelDomainResp  = pb.UpsertChannelDomainResp
 	UpsertChannelProductReq  = pb.UpsertChannelProductReq
 	UpsertChannelProductResp = pb.UpsertChannelProductResp
 	UpsertChannelReq         = pb.UpsertChannelReq
@@ -72,6 +75,8 @@ type (
 		ListChannelAccounts(ctx context.Context, in *ListChannelAccountsReq, opts ...grpc.CallOption) (*ListChannelAccountsResp, error)
 		UpsertChannelAccount(ctx context.Context, in *UpsertChannelAccountReq, opts ...grpc.CallOption) (*UpsertChannelAccountResp, error)
 		UpsertChannelProduct(ctx context.Context, in *UpsertChannelProductReq, opts ...grpc.CallOption) (*UpsertChannelProductResp, error)
+		ListChannelDomains(ctx context.Context, in *ListChannelDomainsReq, opts ...grpc.CallOption) (*ListChannelDomainsResp, error)
+		UpsertChannelDomain(ctx context.Context, in *UpsertChannelDomainReq, opts ...grpc.CallOption) (*UpsertChannelDomainResp, error)
 		ListAdapterMetadata(ctx context.Context, in *ListAdapterMetadataReq, opts ...grpc.CallOption) (*ListAdapterMetadataResp, error)
 		SelectRoute(ctx context.Context, in *SelectRouteReq, opts ...grpc.CallOption) (*SelectRouteResp, error)
 		CreatePayin(ctx context.Context, in *CreatePayinReq, opts ...grpc.CallOption) (*CreatePayinResp, error)
@@ -84,7 +89,6 @@ type (
 		GetPayoutReceipt(ctx context.Context, in *GetPayoutReceiptReq, opts ...grpc.CallOption) (*GetPayoutReceiptResp, error)
 		ParseCallback(ctx context.Context, in *ParseCallbackReq, opts ...grpc.CallOption) (*ParseCallbackResp, error)
 		QueryBalance(ctx context.Context, in *QueryBalanceReq, opts ...grpc.CallOption) (*QueryBalanceResp, error)
-		GetFxRate(ctx context.Context, in *GetFxRateReq, opts ...grpc.CallOption) (*GetFxRateResp, error)
 	}
 
 	defaultChannel struct {
@@ -131,6 +135,16 @@ func (m *defaultChannel) UpsertChannelAccount(ctx context.Context, in *UpsertCha
 func (m *defaultChannel) UpsertChannelProduct(ctx context.Context, in *UpsertChannelProductReq, opts ...grpc.CallOption) (*UpsertChannelProductResp, error) {
 	client := pb.NewChannelClient(m.cli.Conn())
 	return client.UpsertChannelProduct(ctx, in, opts...)
+}
+
+func (m *defaultChannel) ListChannelDomains(ctx context.Context, in *ListChannelDomainsReq, opts ...grpc.CallOption) (*ListChannelDomainsResp, error) {
+	client := pb.NewChannelClient(m.cli.Conn())
+	return client.ListChannelDomains(ctx, in, opts...)
+}
+
+func (m *defaultChannel) UpsertChannelDomain(ctx context.Context, in *UpsertChannelDomainReq, opts ...grpc.CallOption) (*UpsertChannelDomainResp, error) {
+	client := pb.NewChannelClient(m.cli.Conn())
+	return client.UpsertChannelDomain(ctx, in, opts...)
 }
 
 func (m *defaultChannel) ListAdapterMetadata(ctx context.Context, in *ListAdapterMetadataReq, opts ...grpc.CallOption) (*ListAdapterMetadataResp, error) {
@@ -191,9 +205,4 @@ func (m *defaultChannel) ParseCallback(ctx context.Context, in *ParseCallbackReq
 func (m *defaultChannel) QueryBalance(ctx context.Context, in *QueryBalanceReq, opts ...grpc.CallOption) (*QueryBalanceResp, error) {
 	client := pb.NewChannelClient(m.cli.Conn())
 	return client.QueryBalance(ctx, in, opts...)
-}
-
-func (m *defaultChannel) GetFxRate(ctx context.Context, in *GetFxRateReq, opts ...grpc.CallOption) (*GetFxRateResp, error) {
-	client := pb.NewChannelClient(m.cli.Conn())
-	return client.GetFxRate(ctx, in, opts...)
 }

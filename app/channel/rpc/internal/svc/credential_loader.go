@@ -13,6 +13,7 @@ import (
 	"github.com/charliswen/trade_go/app/channel/model"
 	"github.com/charliswen/trade_go/app/channel/rpc/internal/config"
 	"github.com/charliswen/trade_go/pkg/crypto"
+	"github.com/charliswen/trade_go/pkg/httpx"
 )
 
 // DBCredentialLoader 实现 adapter.CredentialLoader 接口，按自定义通道编码（account_code 或 channel_code）
@@ -23,9 +24,10 @@ type DBCredentialLoader struct {
 	accountModel model.TChannelAccountModel
 	registry     *adapter.Registry
 	aead         *crypto.VersionedAEAD
+	configCache  *ChannelConfigCache
 }
 
-// NewDBCredentialLoader 创建基于数据库与版本化 AEAD 的通道配置自动加载器。
+// NewDBCredentialLoader 创建基于数据库与版本化 AEAD 的通道配置自动加载器，支持域名池热更新兜底。
 func NewDBCredentialLoader(
 	channelModel model.TChannelModel,
 	accountModel model.TChannelAccountModel,
@@ -38,6 +40,18 @@ func NewDBCredentialLoader(
 		registry:     registry,
 		aead:         aead,
 	}
+}
+
+// SetConfigCache 注入通道二级热更新缓存，使域名池变更可零重启即时生效于所有通道调用。
+func (l *DBCredentialLoader) SetConfigCache(cc *ChannelConfigCache) {
+	l.configCache = cc
+}
+
+func (l *DBCredentialLoader) effectiveDefaultDomains(ctx context.Context, countryCode string) EffectiveDomains {
+	if l.configCache != nil {
+		return l.configCache.ResolveDefaultDomains(ctx, countryCode)
+	}
+	return EffectiveDomains{}
 }
 
 // LoadAccount 按自定义编码自动加载通道配置：
@@ -78,16 +92,20 @@ func (l *DBCredentialLoader) LoadAccount(ctx context.Context, code string, check
 		}
 	}
 
-	// 数据库均未配置时，仅允许对内置沙盒/模拟适配器做零配置降级（便于本地开发与自动化测试）
+	// 数据库均未配置时，仅允许对内置沙盒适配器做零配置降级（自动继承域名池/全局默认兜底域名）
 	if ch == nil {
 		if l.registry != nil {
 			if adp, ok := l.registry.Get(trimmed); ok && adp.Metadata().ChannelType == adapter.ChannelTypeSandbox {
+				defaults := l.effectiveDefaultDomains(ctx, "")
 				return &adapter.ResolvedAccount{
 					AdapterCode: adp.Code(),
 					Credentials: adapter.AccountCredentials{
-						ChannelCode: adp.Code(),
-						AccountCode: trimmed,
-						Environment: "sandbox",
+						ChannelCode:    adp.Code(),
+						AccountCode:    trimmed,
+						Environment:    "sandbox",
+						CallbackURL:    buildCallbackURL(defaults.CallbackDomain, "", adp.Code()),
+						ReturnURL:      defaults.ReturnDomain,
+						CheckoutDomain: defaults.CheckoutDomain,
 					},
 				}, nil
 			}
@@ -109,13 +127,19 @@ func (l *DBCredentialLoader) LoadAccount(ctx context.Context, code string, check
 		envName = "sandbox"
 	}
 
+	defaults := l.effectiveDefaultDomains(ctx, "")
+	cbDomain := ResolveDomain(ch.CallbackDomain, defaults.CallbackDomain)
+	retDomain := ResolveDomain(ch.ReturnDomain, defaults.ReturnDomain)
+	chkDomain := ResolveDomain(ch.CheckoutDomain, defaults.CheckoutDomain)
+
 	cred := adapter.AccountCredentials{
 		ChannelCode:        ch.ChannelCode,
 		Environment:        envName,
 		APIBaseURL:         ch.ApiBaseUrl,
 		CallbackToken:      ch.CallbackToken,
-		CallbackURL:        buildCallbackURL(ch.CallbackDomain, ch.CallbackToken, ch.ChannelCode),
-		ReturnURL:          strings.TrimRight(strings.TrimSpace(ch.ReturnDomain), "/"),
+		CallbackURL:        buildCallbackURL(cbDomain, ch.CallbackToken, ch.ChannelCode),
+		ReturnURL:          retDomain,
+		CheckoutDomain:     chkDomain,
 		WebhookIPWhitelist: ch.WebhookIpWhitelist.String,
 		TimeoutMs:          ch.TimeoutMs,
 	}
@@ -126,7 +150,7 @@ func (l *DBCredentialLoader) LoadAccount(ctx context.Context, code string, check
 		cred.EgressProxy = acc.EgressProxy
 
 		if acc.ExtraConfig.Valid && strings.TrimSpace(acc.ExtraConfig.String) != "" {
-			extra, jErr := adapter.DecodeJSONMap([]byte(acc.ExtraConfig.String))
+			extra, jErr := httpx.DecodeJSONMap([]byte(acc.ExtraConfig.String))
 			if jErr != nil {
 				return nil, fmt.Errorf("%w: invalid extra_config for account %q: %v", adapter.ErrInvalidCredentials, acc.AccountCode, jErr)
 			}
@@ -205,8 +229,20 @@ func decodeAES256Key(raw string) ([]byte, error) {
 	return nil, crypto.ErrInvalidKey
 }
 
+// ResolveDomain 按「通道专属域名 -> 平台全局默认兜底域名」优先级解析最终生效域名（自动剔除末尾斜杠）。
+func ResolveDomain(channelDomain, defaultDomain string) string {
+	if d := normalizeDomain(channelDomain); d != "" {
+		return d
+	}
+	return normalizeDomain(defaultDomain)
+}
+
+func normalizeDomain(raw string) string {
+	return strings.TrimRight(strings.TrimSpace(raw), "/")
+}
+
 func buildCallbackURL(domain, token, channelCode string) string {
-	d := strings.TrimRight(strings.TrimSpace(domain), "/")
+	d := normalizeDomain(domain)
 	if d == "" {
 		return ""
 	}

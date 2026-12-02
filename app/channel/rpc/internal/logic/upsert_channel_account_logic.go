@@ -15,6 +15,7 @@ import (
 	"github.com/charliswen/trade_go/app/channel/model"
 	"github.com/charliswen/trade_go/app/channel/rpc/internal/svc"
 	"github.com/charliswen/trade_go/app/channel/rpc/pb"
+	"github.com/charliswen/trade_go/pkg/httpx"
 	"github.com/charliswen/trade_go/pkg/money"
 	"github.com/charliswen/trade_go/pkg/payutil"
 )
@@ -72,7 +73,7 @@ func (l *UpsertChannelAccountLogic) UpsertChannelAccount(in *pb.UpsertChannelAcc
 	)
 	rawCfgStr := strings.TrimSpace(in.ConfigJson)
 	if rawCfgStr != "" {
-		inputMap, decErr := adapter.DecodeJSONMap([]byte(rawCfgStr))
+		inputMap, decErr := httpx.DecodeJSONMap([]byte(rawCfgStr))
 		if decErr != nil {
 			return nil, status.Errorf(codes.InvalidArgument, "invalid config_json: %v", decErr)
 		}

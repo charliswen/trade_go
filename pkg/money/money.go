@@ -77,3 +77,20 @@ func CalcRollingReserve(txAmount, rate, currentReserve, capAmount decimal.Decima
 	}
 	return target
 }
+
+// InverseRate 计算正向汇率的精确倒数（保留 DBRateScale=8 位小数，与 DECIMAL(18,8) 字段精度一致）。
+func InverseRate(directRate decimal.Decimal) (decimal.Decimal, error) {
+	if directRate.LessThanOrEqual(decimal.Zero) {
+		return decimal.Zero, fmt.Errorf("money: fx rate must be positive, got %s", directRate)
+	}
+	return decimal.NewFromInt(1).DivRound(directRate, DBRateScale), nil
+}
+
+// CrossRateViaPivot 通过锚定币种（如 USD）计算 base->quote 交叉汇率：
+// 若 1 pivot = basePerPivot base 且 1 pivot = quotePerPivot quote，则 1 base = (quotePerPivot / basePerPivot) quote。
+func CrossRateViaPivot(basePerPivot, quotePerPivot decimal.Decimal) (decimal.Decimal, error) {
+	if basePerPivot.LessThanOrEqual(decimal.Zero) || quotePerPivot.LessThanOrEqual(decimal.Zero) {
+		return decimal.Zero, fmt.Errorf("money: pivot rates must be positive")
+	}
+	return quotePerPivot.DivRound(basePerPivot, DBRateScale), nil
+}

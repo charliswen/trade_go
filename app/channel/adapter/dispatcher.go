@@ -3,8 +3,12 @@ package adapter
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"strings"
 	"sync"
+
+	"github.com/charliswen/trade_go/pkg/httpx"
+	"github.com/charliswen/trade_go/pkg/payutil"
 )
 
 // ResolvedAccount 表示按自定义通道编码（channel_code 或 account_code）自动加载并解密后的可执行上下文。
@@ -190,11 +194,23 @@ func (d *Dispatcher) GetPayoutReceipt(ctx context.Context, code string, req Payo
 	return adp.GetPayoutReceipt(ctx, cred, req)
 }
 
-// ParseCallback 仅凭自定义通道编码自动加载配置（含白名单与验签密钥）并解析上游异步通知。
+// ParseCallback 仅凭自定义通道编码自动加载配置并解析上游异步通知：
+// 在调用具体适配器前，框架层统一强制执行回调来源 IP 白名单校验（只要通道配置了 WebhookIPWhitelist 就必检），
+// 避免任一上游适配器遗漏白名单校验导致伪造回调穿透。
 func (d *Dispatcher) ParseCallback(ctx context.Context, code string, req CallbackRequest) (*CallbackResult, error) {
 	adp, cred, err := d.Resolve(ctx, code, false)
 	if err != nil {
 		return nil, err
+	}
+	if strings.TrimSpace(cred.WebhookIPWhitelist) != "" && !payutil.VerifyIPWhitelist(req.SourceIP, cred.WebhookIPWhitelist) {
+		return &CallbackResult{
+			VerifyStatus:     VerifyIPRejected,
+			BizType:          req.BizType,
+			AckHTTPStatus:    http.StatusForbidden,
+			AckBody:          "FORBIDDEN",
+			AckContentType:   "text/plain; charset=utf-8",
+			MaskedRawPayload: httpx.MaskJSONBytes(req.RawBody),
+		}, fmt.Errorf("%w: source ip %q not in channel %q whitelist", ErrWebhookIPDenied, req.SourceIP, cred.ChannelCode)
 	}
 	return adp.ParseCallback(ctx, cred, req)
 }
@@ -219,19 +235,6 @@ func (d *Dispatcher) DownloadBill(ctx context.Context, code string, req BillRequ
 		return nil, fmt.Errorf("%w: %s does not support reconcile bill download", ErrNotSupported, adp.Code())
 	}
 	return ra.DownloadBill(ctx, cred, req)
-}
-
-// QueryExchangeRate 仅凭自定义通道编码自动加载配置并查询实时汇率（要求通道实现 QuoteAdapter）。
-func (d *Dispatcher) QueryExchangeRate(ctx context.Context, code string, req QuoteRequest) (*QuoteResponse, error) {
-	adp, cred, err := d.Resolve(ctx, code, false)
-	if err != nil {
-		return nil, err
-	}
-	qa, ok := adp.(QuoteAdapter)
-	if !ok {
-		return nil, fmt.Errorf("%w: %s does not support exchange rate quote", ErrNotSupported, adp.Code())
-	}
-	return qa.QueryExchangeRate(ctx, cred, req)
 }
 
 // StaticAccountEntry 用于内存配置加载器的单条自定义通道配置记录。

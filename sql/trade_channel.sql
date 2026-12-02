@@ -437,22 +437,6 @@ CREATE TABLE IF NOT EXISTS `t_currency` (
   KEY `idx_status_sort` (`status`,`sort`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='币种元数据表';
 
-CREATE TABLE IF NOT EXISTS `t_fx_rate` (
-  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT COMMENT '主键ID',
-  `base_currency` varchar(16) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '基础币种(如USD)',
-  `quote_currency` varchar(16) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '目标币种(如EUR)',
-  `rate` decimal(18,8) NOT NULL COMMENT '基准汇率(1 base_currency = rate quote_currency)',
-  `source` varchar(32) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'MANUAL' COMMENT '汇率源(ECB/XE/PROVIDER/MANUAL)',
-  `effective_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '生效时间(UTC)',
-  `expired_at` datetime DEFAULT NULL COMMENT '失效时间(UTC, NULL表示持续有效)',
-  `status` tinyint(4) NOT NULL DEFAULT '1' COMMENT '状态(1:生效; 2:禁用)',
-  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间(UTC)',
-  `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间(UTC)',
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_currency_pair` (`base_currency`,`quote_currency`),
-  KEY `idx_status_effective` (`status`,`effective_at`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='平台实时汇率表';
-
 CREATE TABLE IF NOT EXISTS `t_merchant_channel_policy` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT COMMENT '主键ID',
   `biz_type` tinyint(4) NOT NULL COMMENT '业务类型(1:代收Payin; 2:代付Payout)',

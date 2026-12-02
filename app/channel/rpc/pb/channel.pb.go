@@ -1723,6 +1723,348 @@ func (x *UpsertChannelProductResp) GetProductCode() string {
 	return ""
 }
 
+// 通道域名池配置项（对应 t_channel_domain_pool，支持按国家与全局通用热更新，无需重启服务）。
+type ChannelDomainInfo struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            uint64                 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	DomainName    string                 `protobuf:"bytes,2,opt,name=domain_name,json=domainName,proto3" json:"domain_name,omitempty"`
+	DomainType    int32                  `protobuf:"varint,3,opt,name=domain_type,json=domainType,proto3" json:"domain_type,omitempty"`   // 1:异步回调callback; 2:同步跳转return; 3:收银台checkout; 4:商户API网关
+	DomainUrl     string                 `protobuf:"bytes,4,opt,name=domain_url,json=domainUrl,proto3" json:"domain_url,omitempty"`       // 完整域名（含 https://）
+	CountryCode   string                 `protobuf:"bytes,5,opt,name=country_code,json=countryCode,proto3" json:"country_code,omitempty"` // 适用国家码（空表示全局默认兜底）
+	Status        int32                  `protobuf:"varint,6,opt,name=status,proto3" json:"status,omitempty"`                             // 1:启用; 2:停用
+	Remark        string                 `protobuf:"bytes,7,opt,name=remark,proto3" json:"remark,omitempty"`
+	CreatedAt     string                 `protobuf:"bytes,8,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChannelDomainInfo) Reset() {
+	*x = ChannelDomainInfo{}
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChannelDomainInfo) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChannelDomainInfo) ProtoMessage() {}
+
+func (x *ChannelDomainInfo) ProtoReflect() protoreflect.Message {
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChannelDomainInfo.ProtoReflect.Descriptor instead.
+func (*ChannelDomainInfo) Descriptor() ([]byte, []int) {
+	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *ChannelDomainInfo) GetId() uint64 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+func (x *ChannelDomainInfo) GetDomainName() string {
+	if x != nil {
+		return x.DomainName
+	}
+	return ""
+}
+
+func (x *ChannelDomainInfo) GetDomainType() int32 {
+	if x != nil {
+		return x.DomainType
+	}
+	return 0
+}
+
+func (x *ChannelDomainInfo) GetDomainUrl() string {
+	if x != nil {
+		return x.DomainUrl
+	}
+	return ""
+}
+
+func (x *ChannelDomainInfo) GetCountryCode() string {
+	if x != nil {
+		return x.CountryCode
+	}
+	return ""
+}
+
+func (x *ChannelDomainInfo) GetStatus() int32 {
+	if x != nil {
+		return x.Status
+	}
+	return 0
+}
+
+func (x *ChannelDomainInfo) GetRemark() string {
+	if x != nil {
+		return x.Remark
+	}
+	return ""
+}
+
+func (x *ChannelDomainInfo) GetCreatedAt() string {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return ""
+}
+
+type ListChannelDomainsReq struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	DomainType    int32                  `protobuf:"varint,1,opt,name=domain_type,json=domainType,proto3" json:"domain_type,omitempty"`   // 0:全部; 1:callback; 2:return; 3:checkout; 4:gateway
+	CountryCode   string                 `protobuf:"bytes,2,opt,name=country_code,json=countryCode,proto3" json:"country_code,omitempty"` // 可选按国家筛选
+	Status        int32                  `protobuf:"varint,3,opt,name=status,proto3" json:"status,omitempty"`                             // 0:全部; 1:启用; 2:停用
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListChannelDomainsReq) Reset() {
+	*x = ListChannelDomainsReq{}
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListChannelDomainsReq) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListChannelDomainsReq) ProtoMessage() {}
+
+func (x *ListChannelDomainsReq) ProtoReflect() protoreflect.Message {
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListChannelDomainsReq.ProtoReflect.Descriptor instead.
+func (*ListChannelDomainsReq) Descriptor() ([]byte, []int) {
+	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *ListChannelDomainsReq) GetDomainType() int32 {
+	if x != nil {
+		return x.DomainType
+	}
+	return 0
+}
+
+func (x *ListChannelDomainsReq) GetCountryCode() string {
+	if x != nil {
+		return x.CountryCode
+	}
+	return ""
+}
+
+func (x *ListChannelDomainsReq) GetStatus() int32 {
+	if x != nil {
+		return x.Status
+	}
+	return 0
+}
+
+type ListChannelDomainsResp struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Items         []*ChannelDomainInfo   `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListChannelDomainsResp) Reset() {
+	*x = ListChannelDomainsResp{}
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListChannelDomainsResp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListChannelDomainsResp) ProtoMessage() {}
+
+func (x *ListChannelDomainsResp) ProtoReflect() protoreflect.Message {
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListChannelDomainsResp.ProtoReflect.Descriptor instead.
+func (*ListChannelDomainsResp) Descriptor() ([]byte, []int) {
+	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *ListChannelDomainsResp) GetItems() []*ChannelDomainInfo {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+// 新增或更新全局/分国家域名池配置，写库后自动触发全集群多副本毫秒级热更新（无需重启服务）。
+type UpsertChannelDomainReq struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	DomainName    string                 `protobuf:"bytes,1,opt,name=domain_name,json=domainName,proto3" json:"domain_name,omitempty"`
+	DomainType    int32                  `protobuf:"varint,2,opt,name=domain_type,json=domainType,proto3" json:"domain_type,omitempty"`   // 1:callback; 2:return; 3:checkout; 4:gateway
+	DomainUrl     string                 `protobuf:"bytes,3,opt,name=domain_url,json=domainUrl,proto3" json:"domain_url,omitempty"`       // 完整域名（含 http:// 或 https://）
+	CountryCode   string                 `protobuf:"bytes,4,opt,name=country_code,json=countryCode,proto3" json:"country_code,omitempty"` // 空串表示全局默认兜底域名；填写 2 位国家码表示该国专属兜底
+	Status        int32                  `protobuf:"varint,5,opt,name=status,proto3" json:"status,omitempty"`                             // 1:启用; 2:停用
+	Remark        string                 `protobuf:"bytes,6,opt,name=remark,proto3" json:"remark,omitempty"`
+	OperatorId    uint64                 `protobuf:"varint,7,opt,name=operator_id,json=operatorId,proto3" json:"operator_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpsertChannelDomainReq) Reset() {
+	*x = UpsertChannelDomainReq{}
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpsertChannelDomainReq) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpsertChannelDomainReq) ProtoMessage() {}
+
+func (x *UpsertChannelDomainReq) ProtoReflect() protoreflect.Message {
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpsertChannelDomainReq.ProtoReflect.Descriptor instead.
+func (*UpsertChannelDomainReq) Descriptor() ([]byte, []int) {
+	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *UpsertChannelDomainReq) GetDomainName() string {
+	if x != nil {
+		return x.DomainName
+	}
+	return ""
+}
+
+func (x *UpsertChannelDomainReq) GetDomainType() int32 {
+	if x != nil {
+		return x.DomainType
+	}
+	return 0
+}
+
+func (x *UpsertChannelDomainReq) GetDomainUrl() string {
+	if x != nil {
+		return x.DomainUrl
+	}
+	return ""
+}
+
+func (x *UpsertChannelDomainReq) GetCountryCode() string {
+	if x != nil {
+		return x.CountryCode
+	}
+	return ""
+}
+
+func (x *UpsertChannelDomainReq) GetStatus() int32 {
+	if x != nil {
+		return x.Status
+	}
+	return 0
+}
+
+func (x *UpsertChannelDomainReq) GetRemark() string {
+	if x != nil {
+		return x.Remark
+	}
+	return ""
+}
+
+func (x *UpsertChannelDomainReq) GetOperatorId() uint64 {
+	if x != nil {
+		return x.OperatorId
+	}
+	return 0
+}
+
+type UpsertChannelDomainResp struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Domain        *ChannelDomainInfo     `protobuf:"bytes,1,opt,name=domain,proto3" json:"domain,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpsertChannelDomainResp) Reset() {
+	*x = UpsertChannelDomainResp{}
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpsertChannelDomainResp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpsertChannelDomainResp) ProtoMessage() {}
+
+func (x *UpsertChannelDomainResp) ProtoReflect() protoreflect.Message {
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpsertChannelDomainResp.ProtoReflect.Descriptor instead.
+func (*UpsertChannelDomainResp) Descriptor() ([]byte, []int) {
+	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *UpsertChannelDomainResp) GetDomain() *ChannelDomainInfo {
+	if x != nil {
+		return x.Domain
+	}
+	return nil
+}
+
 // Coarse-grained standard payin dispatch RPC called by payin-rpc.
 type CreatePayinReq struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -1746,7 +2088,7 @@ type CreatePayinReq struct {
 
 func (x *CreatePayinReq) Reset() {
 	*x = CreatePayinReq{}
-	mi := &file_app_channel_rpc_channel_proto_msgTypes[18]
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1758,7 +2100,7 @@ func (x *CreatePayinReq) String() string {
 func (*CreatePayinReq) ProtoMessage() {}
 
 func (x *CreatePayinReq) ProtoReflect() protoreflect.Message {
-	mi := &file_app_channel_rpc_channel_proto_msgTypes[18]
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1771,7 +2113,7 @@ func (x *CreatePayinReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreatePayinReq.ProtoReflect.Descriptor instead.
 func (*CreatePayinReq) Descriptor() ([]byte, []int) {
-	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{18}
+	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *CreatePayinReq) GetTraceId() string {
@@ -1887,7 +2229,7 @@ type CreatePayinResp struct {
 
 func (x *CreatePayinResp) Reset() {
 	*x = CreatePayinResp{}
-	mi := &file_app_channel_rpc_channel_proto_msgTypes[19]
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1899,7 +2241,7 @@ func (x *CreatePayinResp) String() string {
 func (*CreatePayinResp) ProtoMessage() {}
 
 func (x *CreatePayinResp) ProtoReflect() protoreflect.Message {
-	mi := &file_app_channel_rpc_channel_proto_msgTypes[19]
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1912,7 +2254,7 @@ func (x *CreatePayinResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreatePayinResp.ProtoReflect.Descriptor instead.
 func (*CreatePayinResp) Descriptor() ([]byte, []int) {
-	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{19}
+	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *CreatePayinResp) GetChannelLogId() uint64 {
@@ -1988,7 +2330,7 @@ type CreatePayoutReq struct {
 
 func (x *CreatePayoutReq) Reset() {
 	*x = CreatePayoutReq{}
-	mi := &file_app_channel_rpc_channel_proto_msgTypes[20]
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2000,7 +2342,7 @@ func (x *CreatePayoutReq) String() string {
 func (*CreatePayoutReq) ProtoMessage() {}
 
 func (x *CreatePayoutReq) ProtoReflect() protoreflect.Message {
-	mi := &file_app_channel_rpc_channel_proto_msgTypes[20]
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2013,7 +2355,7 @@ func (x *CreatePayoutReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreatePayoutReq.ProtoReflect.Descriptor instead.
 func (*CreatePayoutReq) Descriptor() ([]byte, []int) {
-	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{20}
+	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *CreatePayoutReq) GetTraceId() string {
@@ -2140,7 +2482,7 @@ type CreatePayoutResp struct {
 
 func (x *CreatePayoutResp) Reset() {
 	*x = CreatePayoutResp{}
-	mi := &file_app_channel_rpc_channel_proto_msgTypes[21]
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2152,7 +2494,7 @@ func (x *CreatePayoutResp) String() string {
 func (*CreatePayoutResp) ProtoMessage() {}
 
 func (x *CreatePayoutResp) ProtoReflect() protoreflect.Message {
-	mi := &file_app_channel_rpc_channel_proto_msgTypes[21]
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2165,7 +2507,7 @@ func (x *CreatePayoutResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreatePayoutResp.ProtoReflect.Descriptor instead.
 func (*CreatePayoutResp) Descriptor() ([]byte, []int) {
-	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{21}
+	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *CreatePayoutResp) GetChannelLogId() uint64 {
@@ -2261,7 +2603,7 @@ type ParseCallbackReq struct {
 
 func (x *ParseCallbackReq) Reset() {
 	*x = ParseCallbackReq{}
-	mi := &file_app_channel_rpc_channel_proto_msgTypes[22]
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2273,7 +2615,7 @@ func (x *ParseCallbackReq) String() string {
 func (*ParseCallbackReq) ProtoMessage() {}
 
 func (x *ParseCallbackReq) ProtoReflect() protoreflect.Message {
-	mi := &file_app_channel_rpc_channel_proto_msgTypes[22]
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2286,7 +2628,7 @@ func (x *ParseCallbackReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ParseCallbackReq.ProtoReflect.Descriptor instead.
 func (*ParseCallbackReq) Descriptor() ([]byte, []int) {
-	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{22}
+	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *ParseCallbackReq) GetTraceId() string {
@@ -2359,7 +2701,7 @@ type ParseCallbackResp struct {
 
 func (x *ParseCallbackResp) Reset() {
 	*x = ParseCallbackResp{}
-	mi := &file_app_channel_rpc_channel_proto_msgTypes[23]
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2371,7 +2713,7 @@ func (x *ParseCallbackResp) String() string {
 func (*ParseCallbackResp) ProtoMessage() {}
 
 func (x *ParseCallbackResp) ProtoReflect() protoreflect.Message {
-	mi := &file_app_channel_rpc_channel_proto_msgTypes[23]
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2384,7 +2726,7 @@ func (x *ParseCallbackResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ParseCallbackResp.ProtoReflect.Descriptor instead.
 func (*ParseCallbackResp) Descriptor() ([]byte, []int) {
-	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{23}
+	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *ParseCallbackResp) GetChannelLogId() uint64 {
@@ -2497,7 +2839,7 @@ type SelectRouteReq struct {
 
 func (x *SelectRouteReq) Reset() {
 	*x = SelectRouteReq{}
-	mi := &file_app_channel_rpc_channel_proto_msgTypes[24]
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2509,7 +2851,7 @@ func (x *SelectRouteReq) String() string {
 func (*SelectRouteReq) ProtoMessage() {}
 
 func (x *SelectRouteReq) ProtoReflect() protoreflect.Message {
-	mi := &file_app_channel_rpc_channel_proto_msgTypes[24]
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2522,7 +2864,7 @@ func (x *SelectRouteReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SelectRouteReq.ProtoReflect.Descriptor instead.
 func (*SelectRouteReq) Descriptor() ([]byte, []int) {
-	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{24}
+	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *SelectRouteReq) GetTraceId() string {
@@ -2611,7 +2953,7 @@ type RouteCandidate struct {
 
 func (x *RouteCandidate) Reset() {
 	*x = RouteCandidate{}
-	mi := &file_app_channel_rpc_channel_proto_msgTypes[25]
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2623,7 +2965,7 @@ func (x *RouteCandidate) String() string {
 func (*RouteCandidate) ProtoMessage() {}
 
 func (x *RouteCandidate) ProtoReflect() protoreflect.Message {
-	mi := &file_app_channel_rpc_channel_proto_msgTypes[25]
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2636,7 +2978,7 @@ func (x *RouteCandidate) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RouteCandidate.ProtoReflect.Descriptor instead.
 func (*RouteCandidate) Descriptor() ([]byte, []int) {
-	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{25}
+	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *RouteCandidate) GetChannelCode() string {
@@ -2704,7 +3046,7 @@ type SelectRouteResp struct {
 
 func (x *SelectRouteResp) Reset() {
 	*x = SelectRouteResp{}
-	mi := &file_app_channel_rpc_channel_proto_msgTypes[26]
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2716,7 +3058,7 @@ func (x *SelectRouteResp) String() string {
 func (*SelectRouteResp) ProtoMessage() {}
 
 func (x *SelectRouteResp) ProtoReflect() protoreflect.Message {
-	mi := &file_app_channel_rpc_channel_proto_msgTypes[26]
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2729,7 +3071,7 @@ func (x *SelectRouteResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SelectRouteResp.ProtoReflect.Descriptor instead.
 func (*SelectRouteResp) Descriptor() ([]byte, []int) {
-	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{26}
+	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *SelectRouteResp) GetCandidates() []*RouteCandidate {
@@ -2756,7 +3098,7 @@ type QueryPayinReq struct {
 
 func (x *QueryPayinReq) Reset() {
 	*x = QueryPayinReq{}
-	mi := &file_app_channel_rpc_channel_proto_msgTypes[27]
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2768,7 +3110,7 @@ func (x *QueryPayinReq) String() string {
 func (*QueryPayinReq) ProtoMessage() {}
 
 func (x *QueryPayinReq) ProtoReflect() protoreflect.Message {
-	mi := &file_app_channel_rpc_channel_proto_msgTypes[27]
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2781,7 +3123,7 @@ func (x *QueryPayinReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QueryPayinReq.ProtoReflect.Descriptor instead.
 func (*QueryPayinReq) Descriptor() ([]byte, []int) {
-	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{27}
+	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *QueryPayinReq) GetTraceId() string {
@@ -2853,7 +3195,7 @@ type QueryPayinResp struct {
 
 func (x *QueryPayinResp) Reset() {
 	*x = QueryPayinResp{}
-	mi := &file_app_channel_rpc_channel_proto_msgTypes[28]
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2865,7 +3207,7 @@ func (x *QueryPayinResp) String() string {
 func (*QueryPayinResp) ProtoMessage() {}
 
 func (x *QueryPayinResp) ProtoReflect() protoreflect.Message {
-	mi := &file_app_channel_rpc_channel_proto_msgTypes[28]
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2878,7 +3220,7 @@ func (x *QueryPayinResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QueryPayinResp.ProtoReflect.Descriptor instead.
 func (*QueryPayinResp) Descriptor() ([]byte, []int) {
-	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{28}
+	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *QueryPayinResp) GetChannelLogId() uint64 {
@@ -2935,7 +3277,7 @@ type CreateRefundReq struct {
 
 func (x *CreateRefundReq) Reset() {
 	*x = CreateRefundReq{}
-	mi := &file_app_channel_rpc_channel_proto_msgTypes[29]
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2947,7 +3289,7 @@ func (x *CreateRefundReq) String() string {
 func (*CreateRefundReq) ProtoMessage() {}
 
 func (x *CreateRefundReq) ProtoReflect() protoreflect.Message {
-	mi := &file_app_channel_rpc_channel_proto_msgTypes[29]
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2960,7 +3302,7 @@ func (x *CreateRefundReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateRefundReq.ProtoReflect.Descriptor instead.
 func (*CreateRefundReq) Descriptor() ([]byte, []int) {
-	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{29}
+	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *CreateRefundReq) GetTraceId() string {
@@ -3046,7 +3388,7 @@ type CreateRefundResp struct {
 
 func (x *CreateRefundResp) Reset() {
 	*x = CreateRefundResp{}
-	mi := &file_app_channel_rpc_channel_proto_msgTypes[30]
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3058,7 +3400,7 @@ func (x *CreateRefundResp) String() string {
 func (*CreateRefundResp) ProtoMessage() {}
 
 func (x *CreateRefundResp) ProtoReflect() protoreflect.Message {
-	mi := &file_app_channel_rpc_channel_proto_msgTypes[30]
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3071,7 +3413,7 @@ func (x *CreateRefundResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateRefundResp.ProtoReflect.Descriptor instead.
 func (*CreateRefundResp) Descriptor() ([]byte, []int) {
-	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{30}
+	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *CreateRefundResp) GetChannelLogId() uint64 {
@@ -3126,7 +3468,7 @@ type QueryPayoutReq struct {
 
 func (x *QueryPayoutReq) Reset() {
 	*x = QueryPayoutReq{}
-	mi := &file_app_channel_rpc_channel_proto_msgTypes[31]
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3138,7 +3480,7 @@ func (x *QueryPayoutReq) String() string {
 func (*QueryPayoutReq) ProtoMessage() {}
 
 func (x *QueryPayoutReq) ProtoReflect() protoreflect.Message {
-	mi := &file_app_channel_rpc_channel_proto_msgTypes[31]
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3151,7 +3493,7 @@ func (x *QueryPayoutReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QueryPayoutReq.ProtoReflect.Descriptor instead.
 func (*QueryPayoutReq) Descriptor() ([]byte, []int) {
-	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{31}
+	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *QueryPayoutReq) GetTraceId() string {
@@ -3230,7 +3572,7 @@ type QueryPayoutResp struct {
 
 func (x *QueryPayoutResp) Reset() {
 	*x = QueryPayoutResp{}
-	mi := &file_app_channel_rpc_channel_proto_msgTypes[32]
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3242,7 +3584,7 @@ func (x *QueryPayoutResp) String() string {
 func (*QueryPayoutResp) ProtoMessage() {}
 
 func (x *QueryPayoutResp) ProtoReflect() protoreflect.Message {
-	mi := &file_app_channel_rpc_channel_proto_msgTypes[32]
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3255,7 +3597,7 @@ func (x *QueryPayoutResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QueryPayoutResp.ProtoReflect.Descriptor instead.
 func (*QueryPayoutResp) Descriptor() ([]byte, []int) {
-	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{32}
+	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *QueryPayoutResp) GetChannelLogId() uint64 {
@@ -3359,7 +3701,7 @@ type QueryRefundReq struct {
 
 func (x *QueryRefundReq) Reset() {
 	*x = QueryRefundReq{}
-	mi := &file_app_channel_rpc_channel_proto_msgTypes[33]
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3371,7 +3713,7 @@ func (x *QueryRefundReq) String() string {
 func (*QueryRefundReq) ProtoMessage() {}
 
 func (x *QueryRefundReq) ProtoReflect() protoreflect.Message {
-	mi := &file_app_channel_rpc_channel_proto_msgTypes[33]
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3384,7 +3726,7 @@ func (x *QueryRefundReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QueryRefundReq.ProtoReflect.Descriptor instead.
 func (*QueryRefundReq) Descriptor() ([]byte, []int) {
-	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{33}
+	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *QueryRefundReq) GetTraceId() string {
@@ -3459,7 +3801,7 @@ type QueryRefundResp struct {
 
 func (x *QueryRefundResp) Reset() {
 	*x = QueryRefundResp{}
-	mi := &file_app_channel_rpc_channel_proto_msgTypes[34]
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3471,7 +3813,7 @@ func (x *QueryRefundResp) String() string {
 func (*QueryRefundResp) ProtoMessage() {}
 
 func (x *QueryRefundResp) ProtoReflect() protoreflect.Message {
-	mi := &file_app_channel_rpc_channel_proto_msgTypes[34]
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3484,7 +3826,7 @@ func (x *QueryRefundResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QueryRefundResp.ProtoReflect.Descriptor instead.
 func (*QueryRefundResp) Descriptor() ([]byte, []int) {
-	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{34}
+	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *QueryRefundResp) GetChannelLogId() uint64 {
@@ -3560,7 +3902,7 @@ type CancelPayoutReq struct {
 
 func (x *CancelPayoutReq) Reset() {
 	*x = CancelPayoutReq{}
-	mi := &file_app_channel_rpc_channel_proto_msgTypes[35]
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3572,7 +3914,7 @@ func (x *CancelPayoutReq) String() string {
 func (*CancelPayoutReq) ProtoMessage() {}
 
 func (x *CancelPayoutReq) ProtoReflect() protoreflect.Message {
-	mi := &file_app_channel_rpc_channel_proto_msgTypes[35]
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3585,7 +3927,7 @@ func (x *CancelPayoutReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelPayoutReq.ProtoReflect.Descriptor instead.
 func (*CancelPayoutReq) Descriptor() ([]byte, []int) {
-	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{35}
+	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *CancelPayoutReq) GetTraceId() string {
@@ -3658,7 +4000,7 @@ type CancelPayoutResp struct {
 
 func (x *CancelPayoutResp) Reset() {
 	*x = CancelPayoutResp{}
-	mi := &file_app_channel_rpc_channel_proto_msgTypes[36]
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3670,7 +4012,7 @@ func (x *CancelPayoutResp) String() string {
 func (*CancelPayoutResp) ProtoMessage() {}
 
 func (x *CancelPayoutResp) ProtoReflect() protoreflect.Message {
-	mi := &file_app_channel_rpc_channel_proto_msgTypes[36]
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3683,7 +4025,7 @@ func (x *CancelPayoutResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelPayoutResp.ProtoReflect.Descriptor instead.
 func (*CancelPayoutResp) Descriptor() ([]byte, []int) {
-	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{36}
+	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *CancelPayoutResp) GetChannelLogId() uint64 {
@@ -3748,7 +4090,7 @@ type GetPayoutReceiptReq struct {
 
 func (x *GetPayoutReceiptReq) Reset() {
 	*x = GetPayoutReceiptReq{}
-	mi := &file_app_channel_rpc_channel_proto_msgTypes[37]
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3760,7 +4102,7 @@ func (x *GetPayoutReceiptReq) String() string {
 func (*GetPayoutReceiptReq) ProtoMessage() {}
 
 func (x *GetPayoutReceiptReq) ProtoReflect() protoreflect.Message {
-	mi := &file_app_channel_rpc_channel_proto_msgTypes[37]
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3773,7 +4115,7 @@ func (x *GetPayoutReceiptReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetPayoutReceiptReq.ProtoReflect.Descriptor instead.
 func (*GetPayoutReceiptReq) Descriptor() ([]byte, []int) {
-	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{37}
+	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *GetPayoutReceiptReq) GetTraceId() string {
@@ -3874,7 +4216,7 @@ type GetPayoutReceiptResp struct {
 
 func (x *GetPayoutReceiptResp) Reset() {
 	*x = GetPayoutReceiptResp{}
-	mi := &file_app_channel_rpc_channel_proto_msgTypes[38]
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3886,7 +4228,7 @@ func (x *GetPayoutReceiptResp) String() string {
 func (*GetPayoutReceiptResp) ProtoMessage() {}
 
 func (x *GetPayoutReceiptResp) ProtoReflect() protoreflect.Message {
-	mi := &file_app_channel_rpc_channel_proto_msgTypes[38]
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3899,7 +4241,7 @@ func (x *GetPayoutReceiptResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetPayoutReceiptResp.ProtoReflect.Descriptor instead.
 func (*GetPayoutReceiptResp) Descriptor() ([]byte, []int) {
-	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{38}
+	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *GetPayoutReceiptResp) GetChannelOrderNo() string {
@@ -4010,7 +4352,7 @@ type ConfigFieldSpec struct {
 
 func (x *ConfigFieldSpec) Reset() {
 	*x = ConfigFieldSpec{}
-	mi := &file_app_channel_rpc_channel_proto_msgTypes[39]
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4022,7 +4364,7 @@ func (x *ConfigFieldSpec) String() string {
 func (*ConfigFieldSpec) ProtoMessage() {}
 
 func (x *ConfigFieldSpec) ProtoReflect() protoreflect.Message {
-	mi := &file_app_channel_rpc_channel_proto_msgTypes[39]
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4035,7 +4377,7 @@ func (x *ConfigFieldSpec) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfigFieldSpec.ProtoReflect.Descriptor instead.
 func (*ConfigFieldSpec) Descriptor() ([]byte, []int) {
-	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{39}
+	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *ConfigFieldSpec) GetKey() string {
@@ -4108,7 +4450,7 @@ type TradeWaySpec struct {
 
 func (x *TradeWaySpec) Reset() {
 	*x = TradeWaySpec{}
-	mi := &file_app_channel_rpc_channel_proto_msgTypes[40]
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4120,7 +4462,7 @@ func (x *TradeWaySpec) String() string {
 func (*TradeWaySpec) ProtoMessage() {}
 
 func (x *TradeWaySpec) ProtoReflect() protoreflect.Message {
-	mi := &file_app_channel_rpc_channel_proto_msgTypes[40]
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4133,7 +4475,7 @@ func (x *TradeWaySpec) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TradeWaySpec.ProtoReflect.Descriptor instead.
 func (*TradeWaySpec) Descriptor() ([]byte, []int) {
-	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{40}
+	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *TradeWaySpec) GetBizType() int32 {
@@ -4185,15 +4527,13 @@ type ChannelCapabilities struct {
 	SupportsPartialPayout bool                   `protobuf:"varint,9,opt,name=supports_partial_payout,json=supportsPartialPayout,proto3" json:"supports_partial_payout,omitempty"`
 	SupportsBalance       bool                   `protobuf:"varint,10,opt,name=supports_balance,json=supportsBalance,proto3" json:"supports_balance,omitempty"`
 	SupportsReconcile     bool                   `protobuf:"varint,11,opt,name=supports_reconcile,json=supportsReconcile,proto3" json:"supports_reconcile,omitempty"`
-	SupportsQuote         bool                   `protobuf:"varint,12,opt,name=supports_quote,json=supportsQuote,proto3" json:"supports_quote,omitempty"`
-	SupportsUsdWrapping   bool                   `protobuf:"varint,13,opt,name=supports_usd_wrapping,json=supportsUsdWrapping,proto3" json:"supports_usd_wrapping,omitempty"`
 	unknownFields         protoimpl.UnknownFields
 	sizeCache             protoimpl.SizeCache
 }
 
 func (x *ChannelCapabilities) Reset() {
 	*x = ChannelCapabilities{}
-	mi := &file_app_channel_rpc_channel_proto_msgTypes[41]
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4205,7 +4545,7 @@ func (x *ChannelCapabilities) String() string {
 func (*ChannelCapabilities) ProtoMessage() {}
 
 func (x *ChannelCapabilities) ProtoReflect() protoreflect.Message {
-	mi := &file_app_channel_rpc_channel_proto_msgTypes[41]
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4218,7 +4558,7 @@ func (x *ChannelCapabilities) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChannelCapabilities.ProtoReflect.Descriptor instead.
 func (*ChannelCapabilities) Descriptor() ([]byte, []int) {
-	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{41}
+	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *ChannelCapabilities) GetSupportsPayin() bool {
@@ -4298,20 +4638,6 @@ func (x *ChannelCapabilities) GetSupportsReconcile() bool {
 	return false
 }
 
-func (x *ChannelCapabilities) GetSupportsQuote() bool {
-	if x != nil {
-		return x.SupportsQuote
-	}
-	return false
-}
-
-func (x *ChannelCapabilities) GetSupportsUsdWrapping() bool {
-	if x != nil {
-		return x.SupportsUsdWrapping
-	}
-	return false
-}
-
 // 单个已注册适配器的元数据定义。
 type AdapterMetadataInfo struct {
 	state               protoimpl.MessageState `protogen:"open.v1"`
@@ -4331,7 +4657,7 @@ type AdapterMetadataInfo struct {
 
 func (x *AdapterMetadataInfo) Reset() {
 	*x = AdapterMetadataInfo{}
-	mi := &file_app_channel_rpc_channel_proto_msgTypes[42]
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4343,7 +4669,7 @@ func (x *AdapterMetadataInfo) String() string {
 func (*AdapterMetadataInfo) ProtoMessage() {}
 
 func (x *AdapterMetadataInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_app_channel_rpc_channel_proto_msgTypes[42]
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4356,7 +4682,7 @@ func (x *AdapterMetadataInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdapterMetadataInfo.ProtoReflect.Descriptor instead.
 func (*AdapterMetadataInfo) Descriptor() ([]byte, []int) {
-	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{42}
+	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *AdapterMetadataInfo) GetCode() string {
@@ -4437,7 +4763,7 @@ type ListAdapterMetadataReq struct {
 
 func (x *ListAdapterMetadataReq) Reset() {
 	*x = ListAdapterMetadataReq{}
-	mi := &file_app_channel_rpc_channel_proto_msgTypes[43]
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4449,7 +4775,7 @@ func (x *ListAdapterMetadataReq) String() string {
 func (*ListAdapterMetadataReq) ProtoMessage() {}
 
 func (x *ListAdapterMetadataReq) ProtoReflect() protoreflect.Message {
-	mi := &file_app_channel_rpc_channel_proto_msgTypes[43]
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4462,7 +4788,7 @@ func (x *ListAdapterMetadataReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAdapterMetadataReq.ProtoReflect.Descriptor instead.
 func (*ListAdapterMetadataReq) Descriptor() ([]byte, []int) {
-	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{43}
+	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{48}
 }
 
 type ListAdapterMetadataResp struct {
@@ -4474,7 +4800,7 @@ type ListAdapterMetadataResp struct {
 
 func (x *ListAdapterMetadataResp) Reset() {
 	*x = ListAdapterMetadataResp{}
-	mi := &file_app_channel_rpc_channel_proto_msgTypes[44]
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4486,7 +4812,7 @@ func (x *ListAdapterMetadataResp) String() string {
 func (*ListAdapterMetadataResp) ProtoMessage() {}
 
 func (x *ListAdapterMetadataResp) ProtoReflect() protoreflect.Message {
-	mi := &file_app_channel_rpc_channel_proto_msgTypes[44]
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4499,7 +4825,7 @@ func (x *ListAdapterMetadataResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAdapterMetadataResp.ProtoReflect.Descriptor instead.
 func (*ListAdapterMetadataResp) Descriptor() ([]byte, []int) {
-	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{44}
+	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *ListAdapterMetadataResp) GetItems() []*AdapterMetadataInfo {
@@ -4523,7 +4849,7 @@ type QueryBalanceReq struct {
 
 func (x *QueryBalanceReq) Reset() {
 	*x = QueryBalanceReq{}
-	mi := &file_app_channel_rpc_channel_proto_msgTypes[45]
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4535,7 +4861,7 @@ func (x *QueryBalanceReq) String() string {
 func (*QueryBalanceReq) ProtoMessage() {}
 
 func (x *QueryBalanceReq) ProtoReflect() protoreflect.Message {
-	mi := &file_app_channel_rpc_channel_proto_msgTypes[45]
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4548,7 +4874,7 @@ func (x *QueryBalanceReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QueryBalanceReq.ProtoReflect.Descriptor instead.
 func (*QueryBalanceReq) Descriptor() ([]byte, []int) {
-	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{45}
+	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *QueryBalanceReq) GetTraceId() string {
@@ -4600,7 +4926,7 @@ type QueryBalanceResp struct {
 
 func (x *QueryBalanceResp) Reset() {
 	*x = QueryBalanceResp{}
-	mi := &file_app_channel_rpc_channel_proto_msgTypes[46]
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4612,7 +4938,7 @@ func (x *QueryBalanceResp) String() string {
 func (*QueryBalanceResp) ProtoMessage() {}
 
 func (x *QueryBalanceResp) ProtoReflect() protoreflect.Message {
-	mi := &file_app_channel_rpc_channel_proto_msgTypes[46]
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4625,7 +4951,7 @@ func (x *QueryBalanceResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QueryBalanceResp.ProtoReflect.Descriptor instead.
 func (*QueryBalanceResp) Descriptor() ([]byte, []int) {
-	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{46}
+	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *QueryBalanceResp) GetCurrency() string {
@@ -4666,135 +4992,6 @@ func (x *QueryBalanceResp) GetRefreshedAt() string {
 func (x *QueryBalanceResp) GetTotal() string {
 	if x != nil {
 		return x.Total
-	}
-	return ""
-}
-
-// 平台基准汇率查询请求（供 ledger 换汇/提现与 analytics USD 折算使用）。
-type GetFxRateReq struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	BaseCurrency  string                 `protobuf:"bytes,1,opt,name=base_currency,json=baseCurrency,proto3" json:"base_currency,omitempty"`
-	QuoteCurrency string                 `protobuf:"bytes,2,opt,name=quote_currency,json=quoteCurrency,proto3" json:"quote_currency,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GetFxRateReq) Reset() {
-	*x = GetFxRateReq{}
-	mi := &file_app_channel_rpc_channel_proto_msgTypes[47]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GetFxRateReq) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetFxRateReq) ProtoMessage() {}
-
-func (x *GetFxRateReq) ProtoReflect() protoreflect.Message {
-	mi := &file_app_channel_rpc_channel_proto_msgTypes[47]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GetFxRateReq.ProtoReflect.Descriptor instead.
-func (*GetFxRateReq) Descriptor() ([]byte, []int) {
-	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{47}
-}
-
-func (x *GetFxRateReq) GetBaseCurrency() string {
-	if x != nil {
-		return x.BaseCurrency
-	}
-	return ""
-}
-
-func (x *GetFxRateReq) GetQuoteCurrency() string {
-	if x != nil {
-		return x.QuoteCurrency
-	}
-	return ""
-}
-
-type GetFxRateResp struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	BaseCurrency  string                 `protobuf:"bytes,1,opt,name=base_currency,json=baseCurrency,proto3" json:"base_currency,omitempty"`
-	QuoteCurrency string                 `protobuf:"bytes,2,opt,name=quote_currency,json=quoteCurrency,proto3" json:"quote_currency,omitempty"`
-	Rate          string                 `protobuf:"bytes,3,opt,name=rate,proto3" json:"rate,omitempty"` // DECIMAL(18,8) 字符串
-	Source        string                 `protobuf:"bytes,4,opt,name=source,proto3" json:"source,omitempty"`
-	EffectiveAt   string                 `protobuf:"bytes,5,opt,name=effective_at,json=effectiveAt,proto3" json:"effective_at,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GetFxRateResp) Reset() {
-	*x = GetFxRateResp{}
-	mi := &file_app_channel_rpc_channel_proto_msgTypes[48]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GetFxRateResp) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetFxRateResp) ProtoMessage() {}
-
-func (x *GetFxRateResp) ProtoReflect() protoreflect.Message {
-	mi := &file_app_channel_rpc_channel_proto_msgTypes[48]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GetFxRateResp.ProtoReflect.Descriptor instead.
-func (*GetFxRateResp) Descriptor() ([]byte, []int) {
-	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{48}
-}
-
-func (x *GetFxRateResp) GetBaseCurrency() string {
-	if x != nil {
-		return x.BaseCurrency
-	}
-	return ""
-}
-
-func (x *GetFxRateResp) GetQuoteCurrency() string {
-	if x != nil {
-		return x.QuoteCurrency
-	}
-	return ""
-}
-
-func (x *GetFxRateResp) GetRate() string {
-	if x != nil {
-		return x.Rate
-	}
-	return ""
-}
-
-func (x *GetFxRateResp) GetSource() string {
-	if x != nil {
-		return x.Source
-	}
-	return ""
-}
-
-func (x *GetFxRateResp) GetEffectiveAt() string {
-	if x != nil {
-		return x.EffectiveAt
 	}
 	return ""
 }
@@ -4982,7 +5179,41 @@ const file_app_channel_rpc_channel_proto_rawDesc = "" +
 	"operatorId\"M\n" +
 	"\x18UpsertChannelProductResp\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12!\n" +
-	"\fproduct_code\x18\x02 \x01(\tR\vproductCode\"\xbd\x03\n" +
+	"\fproduct_code\x18\x02 \x01(\tR\vproductCode\"\xf6\x01\n" +
+	"\x11ChannelDomainInfo\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x1f\n" +
+	"\vdomain_name\x18\x02 \x01(\tR\n" +
+	"domainName\x12\x1f\n" +
+	"\vdomain_type\x18\x03 \x01(\x05R\n" +
+	"domainType\x12\x1d\n" +
+	"\n" +
+	"domain_url\x18\x04 \x01(\tR\tdomainUrl\x12!\n" +
+	"\fcountry_code\x18\x05 \x01(\tR\vcountryCode\x12\x16\n" +
+	"\x06status\x18\x06 \x01(\x05R\x06status\x12\x16\n" +
+	"\x06remark\x18\a \x01(\tR\x06remark\x12\x1d\n" +
+	"\n" +
+	"created_at\x18\b \x01(\tR\tcreatedAt\"s\n" +
+	"\x15ListChannelDomainsReq\x12\x1f\n" +
+	"\vdomain_type\x18\x01 \x01(\x05R\n" +
+	"domainType\x12!\n" +
+	"\fcountry_code\x18\x02 \x01(\tR\vcountryCode\x12\x16\n" +
+	"\x06status\x18\x03 \x01(\x05R\x06status\"J\n" +
+	"\x16ListChannelDomainsResp\x120\n" +
+	"\x05items\x18\x01 \x03(\v2\x1a.channel.ChannelDomainInfoR\x05items\"\xed\x01\n" +
+	"\x16UpsertChannelDomainReq\x12\x1f\n" +
+	"\vdomain_name\x18\x01 \x01(\tR\n" +
+	"domainName\x12\x1f\n" +
+	"\vdomain_type\x18\x02 \x01(\x05R\n" +
+	"domainType\x12\x1d\n" +
+	"\n" +
+	"domain_url\x18\x03 \x01(\tR\tdomainUrl\x12!\n" +
+	"\fcountry_code\x18\x04 \x01(\tR\vcountryCode\x12\x16\n" +
+	"\x06status\x18\x05 \x01(\x05R\x06status\x12\x16\n" +
+	"\x06remark\x18\x06 \x01(\tR\x06remark\x12\x1f\n" +
+	"\voperator_id\x18\a \x01(\x04R\n" +
+	"operatorId\"M\n" +
+	"\x17UpsertChannelDomainResp\x122\n" +
+	"\x06domain\x18\x01 \x01(\v2\x1a.channel.ChannelDomainInfoR\x06domain\"\xbd\x03\n" +
 	"\x0eCreatePayinReq\x12\x19\n" +
 	"\btrace_id\x18\x01 \x01(\tR\atraceId\x12\x19\n" +
 	"\border_no\x18\x02 \x01(\tR\aorderNo\x12\x1f\n" +
@@ -5261,7 +5492,7 @@ const file_app_channel_rpc_channel_proto_rawDesc = "" +
 	"methodCode\x12\x12\n" +
 	"\x04name\x18\x03 \x01(\tR\x04name\x12!\n" +
 	"\fdisplay_name\x18\x04 \x01(\tR\vdisplayName\x12.\n" +
-	"\x13requires_claim_link\x18\x05 \x01(\bR\x11requiresClaimLink\"\xf7\x04\n" +
+	"\x13requires_claim_link\x18\x05 \x01(\bR\x11requiresClaimLink\"\x9c\x04\n" +
 	"\x13ChannelCapabilities\x12%\n" +
 	"\x0esupports_payin\x18\x01 \x01(\bR\rsupportsPayin\x12'\n" +
 	"\x0fsupports_payout\x18\x02 \x01(\bR\x0esupportsPayout\x124\n" +
@@ -5274,9 +5505,7 @@ const file_app_channel_rpc_channel_proto_rawDesc = "" +
 	"\x17supports_partial_payout\x18\t \x01(\bR\x15supportsPartialPayout\x12)\n" +
 	"\x10supports_balance\x18\n" +
 	" \x01(\bR\x0fsupportsBalance\x12-\n" +
-	"\x12supports_reconcile\x18\v \x01(\bR\x11supportsReconcile\x12%\n" +
-	"\x0esupports_quote\x18\f \x01(\bR\rsupportsQuote\x122\n" +
-	"\x15supports_usd_wrapping\x18\r \x01(\bR\x13supportsUsdWrapping\"\xca\x03\n" +
+	"\x12supports_reconcile\x18\v \x01(\bR\x11supportsReconcile\"\xca\x03\n" +
 	"\x13AdapterMetadataInfo\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\tR\x04code\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12!\n" +
@@ -5306,16 +5535,7 @@ const file_app_channel_rpc_channel_proto_rawDesc = "" +
 	"\x06frozen\x18\x03 \x01(\tR\x06frozen\x12\x18\n" +
 	"\apending\x18\x04 \x01(\tR\apending\x12!\n" +
 	"\frefreshed_at\x18\x05 \x01(\tR\vrefreshedAt\x12\x14\n" +
-	"\x05total\x18\x06 \x01(\tR\x05total\"Z\n" +
-	"\fGetFxRateReq\x12#\n" +
-	"\rbase_currency\x18\x01 \x01(\tR\fbaseCurrency\x12%\n" +
-	"\x0equote_currency\x18\x02 \x01(\tR\rquoteCurrency\"\xaa\x01\n" +
-	"\rGetFxRateResp\x12#\n" +
-	"\rbase_currency\x18\x01 \x01(\tR\fbaseCurrency\x12%\n" +
-	"\x0equote_currency\x18\x02 \x01(\tR\rquoteCurrency\x12\x12\n" +
-	"\x04rate\x18\x03 \x01(\tR\x04rate\x12\x16\n" +
-	"\x06source\x18\x04 \x01(\tR\x06source\x12!\n" +
-	"\feffective_at\x18\x05 \x01(\tR\veffectiveAt2\xd6\v\n" +
+	"\x05total\x18\x06 \x01(\tR\x05total2\xcb\f\n" +
 	"\aChannel\x12I\n" +
 	"\x0eListCurrencies\x12\x1a.channel.ListCurrenciesReq\x1a\x1b.channel.ListCurrenciesResp\x12U\n" +
 	"\x12ListPaymentMethods\x12\x1e.channel.ListPaymentMethodsReq\x1a\x1f.channel.ListPaymentMethodsResp\x12C\n" +
@@ -5323,7 +5543,9 @@ const file_app_channel_rpc_channel_proto_rawDesc = "" +
 	"\rUpsertChannel\x12\x19.channel.UpsertChannelReq\x1a\x1a.channel.UpsertChannelResp\x12X\n" +
 	"\x13ListChannelAccounts\x12\x1f.channel.ListChannelAccountsReq\x1a .channel.ListChannelAccountsResp\x12[\n" +
 	"\x14UpsertChannelAccount\x12 .channel.UpsertChannelAccountReq\x1a!.channel.UpsertChannelAccountResp\x12[\n" +
-	"\x14UpsertChannelProduct\x12 .channel.UpsertChannelProductReq\x1a!.channel.UpsertChannelProductResp\x12X\n" +
+	"\x14UpsertChannelProduct\x12 .channel.UpsertChannelProductReq\x1a!.channel.UpsertChannelProductResp\x12U\n" +
+	"\x12ListChannelDomains\x12\x1e.channel.ListChannelDomainsReq\x1a\x1f.channel.ListChannelDomainsResp\x12X\n" +
+	"\x13UpsertChannelDomain\x12\x1f.channel.UpsertChannelDomainReq\x1a .channel.UpsertChannelDomainResp\x12X\n" +
 	"\x13ListAdapterMetadata\x12\x1f.channel.ListAdapterMetadataReq\x1a .channel.ListAdapterMetadataResp\x12@\n" +
 	"\vSelectRoute\x12\x17.channel.SelectRouteReq\x1a\x18.channel.SelectRouteResp\x12@\n" +
 	"\vCreatePayin\x12\x17.channel.CreatePayinReq\x1a\x18.channel.CreatePayinResp\x12=\n" +
@@ -5336,8 +5558,7 @@ const file_app_channel_rpc_channel_proto_rawDesc = "" +
 	"\fCancelPayout\x12\x18.channel.CancelPayoutReq\x1a\x19.channel.CancelPayoutResp\x12O\n" +
 	"\x10GetPayoutReceipt\x12\x1c.channel.GetPayoutReceiptReq\x1a\x1d.channel.GetPayoutReceiptResp\x12F\n" +
 	"\rParseCallback\x12\x19.channel.ParseCallbackReq\x1a\x1a.channel.ParseCallbackResp\x12C\n" +
-	"\fQueryBalance\x12\x18.channel.QueryBalanceReq\x1a\x19.channel.QueryBalanceResp\x12:\n" +
-	"\tGetFxRate\x12\x15.channel.GetFxRateReq\x1a\x16.channel.GetFxRateRespB\x06Z\x04./pbb\x06proto3"
+	"\fQueryBalance\x12\x18.channel.QueryBalanceReq\x1a\x19.channel.QueryBalanceRespB\x06Z\x04./pbb\x06proto3"
 
 var (
 	file_app_channel_rpc_channel_proto_rawDescOnce sync.Once
@@ -5351,7 +5572,7 @@ func file_app_channel_rpc_channel_proto_rawDescGZIP() []byte {
 	return file_app_channel_rpc_channel_proto_rawDescData
 }
 
-var file_app_channel_rpc_channel_proto_msgTypes = make([]protoimpl.MessageInfo, 50)
+var file_app_channel_rpc_channel_proto_msgTypes = make([]protoimpl.MessageInfo, 53)
 var file_app_channel_rpc_channel_proto_goTypes = []any{
 	(*CurrencyInfo)(nil),             // 0: channel.CurrencyInfo
 	(*ListCurrenciesReq)(nil),        // 1: channel.ListCurrenciesReq
@@ -5371,38 +5592,41 @@ var file_app_channel_rpc_channel_proto_goTypes = []any{
 	(*UpsertChannelAccountResp)(nil), // 15: channel.UpsertChannelAccountResp
 	(*UpsertChannelProductReq)(nil),  // 16: channel.UpsertChannelProductReq
 	(*UpsertChannelProductResp)(nil), // 17: channel.UpsertChannelProductResp
-	(*CreatePayinReq)(nil),           // 18: channel.CreatePayinReq
-	(*CreatePayinResp)(nil),          // 19: channel.CreatePayinResp
-	(*CreatePayoutReq)(nil),          // 20: channel.CreatePayoutReq
-	(*CreatePayoutResp)(nil),         // 21: channel.CreatePayoutResp
-	(*ParseCallbackReq)(nil),         // 22: channel.ParseCallbackReq
-	(*ParseCallbackResp)(nil),        // 23: channel.ParseCallbackResp
-	(*SelectRouteReq)(nil),           // 24: channel.SelectRouteReq
-	(*RouteCandidate)(nil),           // 25: channel.RouteCandidate
-	(*SelectRouteResp)(nil),          // 26: channel.SelectRouteResp
-	(*QueryPayinReq)(nil),            // 27: channel.QueryPayinReq
-	(*QueryPayinResp)(nil),           // 28: channel.QueryPayinResp
-	(*CreateRefundReq)(nil),          // 29: channel.CreateRefundReq
-	(*CreateRefundResp)(nil),         // 30: channel.CreateRefundResp
-	(*QueryPayoutReq)(nil),           // 31: channel.QueryPayoutReq
-	(*QueryPayoutResp)(nil),          // 32: channel.QueryPayoutResp
-	(*QueryRefundReq)(nil),           // 33: channel.QueryRefundReq
-	(*QueryRefundResp)(nil),          // 34: channel.QueryRefundResp
-	(*CancelPayoutReq)(nil),          // 35: channel.CancelPayoutReq
-	(*CancelPayoutResp)(nil),         // 36: channel.CancelPayoutResp
-	(*GetPayoutReceiptReq)(nil),      // 37: channel.GetPayoutReceiptReq
-	(*GetPayoutReceiptResp)(nil),     // 38: channel.GetPayoutReceiptResp
-	(*ConfigFieldSpec)(nil),          // 39: channel.ConfigFieldSpec
-	(*TradeWaySpec)(nil),             // 40: channel.TradeWaySpec
-	(*ChannelCapabilities)(nil),      // 41: channel.ChannelCapabilities
-	(*AdapterMetadataInfo)(nil),      // 42: channel.AdapterMetadataInfo
-	(*ListAdapterMetadataReq)(nil),   // 43: channel.ListAdapterMetadataReq
-	(*ListAdapterMetadataResp)(nil),  // 44: channel.ListAdapterMetadataResp
-	(*QueryBalanceReq)(nil),          // 45: channel.QueryBalanceReq
-	(*QueryBalanceResp)(nil),         // 46: channel.QueryBalanceResp
-	(*GetFxRateReq)(nil),             // 47: channel.GetFxRateReq
-	(*GetFxRateResp)(nil),            // 48: channel.GetFxRateResp
-	nil,                              // 49: channel.ParseCallbackReq.HeadersEntry
+	(*ChannelDomainInfo)(nil),        // 18: channel.ChannelDomainInfo
+	(*ListChannelDomainsReq)(nil),    // 19: channel.ListChannelDomainsReq
+	(*ListChannelDomainsResp)(nil),   // 20: channel.ListChannelDomainsResp
+	(*UpsertChannelDomainReq)(nil),   // 21: channel.UpsertChannelDomainReq
+	(*UpsertChannelDomainResp)(nil),  // 22: channel.UpsertChannelDomainResp
+	(*CreatePayinReq)(nil),           // 23: channel.CreatePayinReq
+	(*CreatePayinResp)(nil),          // 24: channel.CreatePayinResp
+	(*CreatePayoutReq)(nil),          // 25: channel.CreatePayoutReq
+	(*CreatePayoutResp)(nil),         // 26: channel.CreatePayoutResp
+	(*ParseCallbackReq)(nil),         // 27: channel.ParseCallbackReq
+	(*ParseCallbackResp)(nil),        // 28: channel.ParseCallbackResp
+	(*SelectRouteReq)(nil),           // 29: channel.SelectRouteReq
+	(*RouteCandidate)(nil),           // 30: channel.RouteCandidate
+	(*SelectRouteResp)(nil),          // 31: channel.SelectRouteResp
+	(*QueryPayinReq)(nil),            // 32: channel.QueryPayinReq
+	(*QueryPayinResp)(nil),           // 33: channel.QueryPayinResp
+	(*CreateRefundReq)(nil),          // 34: channel.CreateRefundReq
+	(*CreateRefundResp)(nil),         // 35: channel.CreateRefundResp
+	(*QueryPayoutReq)(nil),           // 36: channel.QueryPayoutReq
+	(*QueryPayoutResp)(nil),          // 37: channel.QueryPayoutResp
+	(*QueryRefundReq)(nil),           // 38: channel.QueryRefundReq
+	(*QueryRefundResp)(nil),          // 39: channel.QueryRefundResp
+	(*CancelPayoutReq)(nil),          // 40: channel.CancelPayoutReq
+	(*CancelPayoutResp)(nil),         // 41: channel.CancelPayoutResp
+	(*GetPayoutReceiptReq)(nil),      // 42: channel.GetPayoutReceiptReq
+	(*GetPayoutReceiptResp)(nil),     // 43: channel.GetPayoutReceiptResp
+	(*ConfigFieldSpec)(nil),          // 44: channel.ConfigFieldSpec
+	(*TradeWaySpec)(nil),             // 45: channel.TradeWaySpec
+	(*ChannelCapabilities)(nil),      // 46: channel.ChannelCapabilities
+	(*AdapterMetadataInfo)(nil),      // 47: channel.AdapterMetadataInfo
+	(*ListAdapterMetadataReq)(nil),   // 48: channel.ListAdapterMetadataReq
+	(*ListAdapterMetadataResp)(nil),  // 49: channel.ListAdapterMetadataResp
+	(*QueryBalanceReq)(nil),          // 50: channel.QueryBalanceReq
+	(*QueryBalanceResp)(nil),         // 51: channel.QueryBalanceResp
+	nil,                              // 52: channel.ParseCallbackReq.HeadersEntry
 }
 var file_app_channel_rpc_channel_proto_depIdxs = []int32{
 	0,  // 0: channel.ListCurrenciesResp.items:type_name -> channel.CurrencyInfo
@@ -5411,57 +5635,61 @@ var file_app_channel_rpc_channel_proto_depIdxs = []int32{
 	6,  // 3: channel.UpsertChannelResp.channel:type_name -> channel.ChannelInfo
 	11, // 4: channel.ListChannelAccountsResp.items:type_name -> channel.ChannelAccountInfo
 	11, // 5: channel.UpsertChannelAccountResp.account:type_name -> channel.ChannelAccountInfo
-	49, // 6: channel.ParseCallbackReq.headers:type_name -> channel.ParseCallbackReq.HeadersEntry
-	25, // 7: channel.SelectRouteResp.candidates:type_name -> channel.RouteCandidate
-	41, // 8: channel.AdapterMetadataInfo.capabilities:type_name -> channel.ChannelCapabilities
-	39, // 9: channel.AdapterMetadataInfo.config_schema:type_name -> channel.ConfigFieldSpec
-	40, // 10: channel.AdapterMetadataInfo.trade_ways:type_name -> channel.TradeWaySpec
-	42, // 11: channel.ListAdapterMetadataResp.items:type_name -> channel.AdapterMetadataInfo
-	1,  // 12: channel.Channel.ListCurrencies:input_type -> channel.ListCurrenciesReq
-	4,  // 13: channel.Channel.ListPaymentMethods:input_type -> channel.ListPaymentMethodsReq
-	7,  // 14: channel.Channel.ListChannels:input_type -> channel.ListChannelsReq
-	9,  // 15: channel.Channel.UpsertChannel:input_type -> channel.UpsertChannelReq
-	12, // 16: channel.Channel.ListChannelAccounts:input_type -> channel.ListChannelAccountsReq
-	14, // 17: channel.Channel.UpsertChannelAccount:input_type -> channel.UpsertChannelAccountReq
-	16, // 18: channel.Channel.UpsertChannelProduct:input_type -> channel.UpsertChannelProductReq
-	43, // 19: channel.Channel.ListAdapterMetadata:input_type -> channel.ListAdapterMetadataReq
-	24, // 20: channel.Channel.SelectRoute:input_type -> channel.SelectRouteReq
-	18, // 21: channel.Channel.CreatePayin:input_type -> channel.CreatePayinReq
-	27, // 22: channel.Channel.QueryPayin:input_type -> channel.QueryPayinReq
-	29, // 23: channel.Channel.CreateRefund:input_type -> channel.CreateRefundReq
-	33, // 24: channel.Channel.QueryRefund:input_type -> channel.QueryRefundReq
-	20, // 25: channel.Channel.CreatePayout:input_type -> channel.CreatePayoutReq
-	31, // 26: channel.Channel.QueryPayout:input_type -> channel.QueryPayoutReq
-	35, // 27: channel.Channel.CancelPayout:input_type -> channel.CancelPayoutReq
-	37, // 28: channel.Channel.GetPayoutReceipt:input_type -> channel.GetPayoutReceiptReq
-	22, // 29: channel.Channel.ParseCallback:input_type -> channel.ParseCallbackReq
-	45, // 30: channel.Channel.QueryBalance:input_type -> channel.QueryBalanceReq
-	47, // 31: channel.Channel.GetFxRate:input_type -> channel.GetFxRateReq
-	2,  // 32: channel.Channel.ListCurrencies:output_type -> channel.ListCurrenciesResp
-	5,  // 33: channel.Channel.ListPaymentMethods:output_type -> channel.ListPaymentMethodsResp
-	8,  // 34: channel.Channel.ListChannels:output_type -> channel.ListChannelsResp
-	10, // 35: channel.Channel.UpsertChannel:output_type -> channel.UpsertChannelResp
-	13, // 36: channel.Channel.ListChannelAccounts:output_type -> channel.ListChannelAccountsResp
-	15, // 37: channel.Channel.UpsertChannelAccount:output_type -> channel.UpsertChannelAccountResp
-	17, // 38: channel.Channel.UpsertChannelProduct:output_type -> channel.UpsertChannelProductResp
-	44, // 39: channel.Channel.ListAdapterMetadata:output_type -> channel.ListAdapterMetadataResp
-	26, // 40: channel.Channel.SelectRoute:output_type -> channel.SelectRouteResp
-	19, // 41: channel.Channel.CreatePayin:output_type -> channel.CreatePayinResp
-	28, // 42: channel.Channel.QueryPayin:output_type -> channel.QueryPayinResp
-	30, // 43: channel.Channel.CreateRefund:output_type -> channel.CreateRefundResp
-	34, // 44: channel.Channel.QueryRefund:output_type -> channel.QueryRefundResp
-	21, // 45: channel.Channel.CreatePayout:output_type -> channel.CreatePayoutResp
-	32, // 46: channel.Channel.QueryPayout:output_type -> channel.QueryPayoutResp
-	36, // 47: channel.Channel.CancelPayout:output_type -> channel.CancelPayoutResp
-	38, // 48: channel.Channel.GetPayoutReceipt:output_type -> channel.GetPayoutReceiptResp
-	23, // 49: channel.Channel.ParseCallback:output_type -> channel.ParseCallbackResp
-	46, // 50: channel.Channel.QueryBalance:output_type -> channel.QueryBalanceResp
-	48, // 51: channel.Channel.GetFxRate:output_type -> channel.GetFxRateResp
-	32, // [32:52] is the sub-list for method output_type
-	12, // [12:32] is the sub-list for method input_type
-	12, // [12:12] is the sub-list for extension type_name
-	12, // [12:12] is the sub-list for extension extendee
-	0,  // [0:12] is the sub-list for field type_name
+	18, // 6: channel.ListChannelDomainsResp.items:type_name -> channel.ChannelDomainInfo
+	18, // 7: channel.UpsertChannelDomainResp.domain:type_name -> channel.ChannelDomainInfo
+	52, // 8: channel.ParseCallbackReq.headers:type_name -> channel.ParseCallbackReq.HeadersEntry
+	30, // 9: channel.SelectRouteResp.candidates:type_name -> channel.RouteCandidate
+	46, // 10: channel.AdapterMetadataInfo.capabilities:type_name -> channel.ChannelCapabilities
+	44, // 11: channel.AdapterMetadataInfo.config_schema:type_name -> channel.ConfigFieldSpec
+	45, // 12: channel.AdapterMetadataInfo.trade_ways:type_name -> channel.TradeWaySpec
+	47, // 13: channel.ListAdapterMetadataResp.items:type_name -> channel.AdapterMetadataInfo
+	1,  // 14: channel.Channel.ListCurrencies:input_type -> channel.ListCurrenciesReq
+	4,  // 15: channel.Channel.ListPaymentMethods:input_type -> channel.ListPaymentMethodsReq
+	7,  // 16: channel.Channel.ListChannels:input_type -> channel.ListChannelsReq
+	9,  // 17: channel.Channel.UpsertChannel:input_type -> channel.UpsertChannelReq
+	12, // 18: channel.Channel.ListChannelAccounts:input_type -> channel.ListChannelAccountsReq
+	14, // 19: channel.Channel.UpsertChannelAccount:input_type -> channel.UpsertChannelAccountReq
+	16, // 20: channel.Channel.UpsertChannelProduct:input_type -> channel.UpsertChannelProductReq
+	19, // 21: channel.Channel.ListChannelDomains:input_type -> channel.ListChannelDomainsReq
+	21, // 22: channel.Channel.UpsertChannelDomain:input_type -> channel.UpsertChannelDomainReq
+	48, // 23: channel.Channel.ListAdapterMetadata:input_type -> channel.ListAdapterMetadataReq
+	29, // 24: channel.Channel.SelectRoute:input_type -> channel.SelectRouteReq
+	23, // 25: channel.Channel.CreatePayin:input_type -> channel.CreatePayinReq
+	32, // 26: channel.Channel.QueryPayin:input_type -> channel.QueryPayinReq
+	34, // 27: channel.Channel.CreateRefund:input_type -> channel.CreateRefundReq
+	38, // 28: channel.Channel.QueryRefund:input_type -> channel.QueryRefundReq
+	25, // 29: channel.Channel.CreatePayout:input_type -> channel.CreatePayoutReq
+	36, // 30: channel.Channel.QueryPayout:input_type -> channel.QueryPayoutReq
+	40, // 31: channel.Channel.CancelPayout:input_type -> channel.CancelPayoutReq
+	42, // 32: channel.Channel.GetPayoutReceipt:input_type -> channel.GetPayoutReceiptReq
+	27, // 33: channel.Channel.ParseCallback:input_type -> channel.ParseCallbackReq
+	50, // 34: channel.Channel.QueryBalance:input_type -> channel.QueryBalanceReq
+	2,  // 35: channel.Channel.ListCurrencies:output_type -> channel.ListCurrenciesResp
+	5,  // 36: channel.Channel.ListPaymentMethods:output_type -> channel.ListPaymentMethodsResp
+	8,  // 37: channel.Channel.ListChannels:output_type -> channel.ListChannelsResp
+	10, // 38: channel.Channel.UpsertChannel:output_type -> channel.UpsertChannelResp
+	13, // 39: channel.Channel.ListChannelAccounts:output_type -> channel.ListChannelAccountsResp
+	15, // 40: channel.Channel.UpsertChannelAccount:output_type -> channel.UpsertChannelAccountResp
+	17, // 41: channel.Channel.UpsertChannelProduct:output_type -> channel.UpsertChannelProductResp
+	20, // 42: channel.Channel.ListChannelDomains:output_type -> channel.ListChannelDomainsResp
+	22, // 43: channel.Channel.UpsertChannelDomain:output_type -> channel.UpsertChannelDomainResp
+	49, // 44: channel.Channel.ListAdapterMetadata:output_type -> channel.ListAdapterMetadataResp
+	31, // 45: channel.Channel.SelectRoute:output_type -> channel.SelectRouteResp
+	24, // 46: channel.Channel.CreatePayin:output_type -> channel.CreatePayinResp
+	33, // 47: channel.Channel.QueryPayin:output_type -> channel.QueryPayinResp
+	35, // 48: channel.Channel.CreateRefund:output_type -> channel.CreateRefundResp
+	39, // 49: channel.Channel.QueryRefund:output_type -> channel.QueryRefundResp
+	26, // 50: channel.Channel.CreatePayout:output_type -> channel.CreatePayoutResp
+	37, // 51: channel.Channel.QueryPayout:output_type -> channel.QueryPayoutResp
+	41, // 52: channel.Channel.CancelPayout:output_type -> channel.CancelPayoutResp
+	43, // 53: channel.Channel.GetPayoutReceipt:output_type -> channel.GetPayoutReceiptResp
+	28, // 54: channel.Channel.ParseCallback:output_type -> channel.ParseCallbackResp
+	51, // 55: channel.Channel.QueryBalance:output_type -> channel.QueryBalanceResp
+	35, // [35:56] is the sub-list for method output_type
+	14, // [14:35] is the sub-list for method input_type
+	14, // [14:14] is the sub-list for extension type_name
+	14, // [14:14] is the sub-list for extension extendee
+	0,  // [0:14] is the sub-list for field type_name
 }
 
 func init() { file_app_channel_rpc_channel_proto_init() }
@@ -5475,7 +5703,7 @@ func file_app_channel_rpc_channel_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_app_channel_rpc_channel_proto_rawDesc), len(file_app_channel_rpc_channel_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   50,
+			NumMessages:   53,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

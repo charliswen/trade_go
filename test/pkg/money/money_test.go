@@ -43,3 +43,23 @@ func TestMinorUnitsAndProfitAndReserve(t *testing.T) {
 		t.Fatalf("unexpected capped reserve: %s", got.String())
 	}
 }
+
+// TestInverseAndCrossRateViaPivot 验证基准汇率 8 位高精度倒数与 USD 锚定交叉汇率换算及非正数拦截。
+func TestInverseAndCrossRateViaPivot(t *testing.T) {
+	five, _ := money.Parse("5.00000000")
+	inv, err := money.InverseRate(five)
+	if err != nil || inv.StringFixed(8) != "0.20000000" {
+		t.Fatalf("unexpected inverse rate: %s err=%v", inv.StringFixed(8), err)
+	}
+	zero, _ := money.Parse("0")
+	if _, err := money.InverseRate(zero); err == nil {
+		t.Fatalf("expected error for zero fx rate")
+	}
+
+	eurPerUSD, _ := money.Parse("0.80")
+	brlPerUSD, _ := money.Parse("5.00")
+	cross, err := money.CrossRateViaPivot(eurPerUSD, brlPerUSD)
+	if err != nil || cross.StringFixed(8) != "6.25000000" {
+		t.Fatalf("unexpected cross rate: %s err=%v", cross.StringFixed(8), err)
+	}
+}

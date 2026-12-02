@@ -10,7 +10,6 @@ import (
 	"github.com/zeromicro/go-zero/core/stores/sqlx"
 
 	"github.com/charliswen/trade_go/app/channel/adapter"
-	"github.com/charliswen/trade_go/app/channel/adapter/mock"
 	"github.com/charliswen/trade_go/app/channel/adapter/sandbox"
 	"github.com/charliswen/trade_go/app/channel/model"
 	"github.com/charliswen/trade_go/app/channel/rpc/internal/config"
@@ -27,10 +26,11 @@ type ServiceContext struct {
 	Dispatcher     *adapter.Dispatcher        // 按自定义通道/账号编码自动加载配置（含 L1 热更缓存）并路由的统一调度门面
 	CacheManager   *hotcache.Manager          // 多副本热更新协调器（订阅 Redis Pub/Sub 毫秒级淘汰 L1）
 	ConfigCache    *ChannelConfigCache        // 高频多行配置二级缓存（成本规则/产品/路由/错误码/银行映射）
-	ChannelModel   model.TChannelModel        // 通道主表 Model
-	AccountModel   model.TChannelAccountModel // 通道子商户 MID Model
-	ProductModel   model.TChannelProductModel // 通道产品 Model
-	AuditLogModel  model.TChannelAuditLogModel // 通道变更与熔断审计日志 Model
+	ChannelModel    model.TChannelModel           // 通道主表 Model
+	AccountModel    model.TChannelAccountModel    // 通道子商户 MID Model
+	ProductModel    model.TChannelProductModel    // 通道产品 Model
+	DomainPoolModel model.TChannelDomainPoolModel // 通道域名池配置 Model（支持热更新）
+	AuditLogModel   model.TChannelAuditLogModel   // 通道变更与熔断审计日志 Model
 	CurrencyModel  model.TCurrencyModel       // 币种字典 Model
 	MethodModel    model.TPaymentMethodModel  // 支付方式字典 Model
 	PayinLogModel  model.TChannelPayinLogModel  // 代收通道报文与耗时日志 Model
@@ -41,11 +41,8 @@ type ServiceContext struct {
 func NewServiceContext(c config.Config) *ServiceContext {
 	conn := sqlx.NewMysql(c.DB.DataSource)
 	reg := adapter.NewRegistry()
-	// 注册内置沙盒测试通道（sandbox_psp）与极简模拟通道（mock_psp），新接入真实 PSP 时在此统一注册
+	// 注册内置唯一沙盒测试通道（sandbox），新接入真实 PSP 时在此统一注册
 	if err := reg.Register(sandbox.New()); err != nil {
-		panic(err)
-	}
-	if err := reg.Register(mock.New()); err != nil {
 		panic(err)
 	}
 
@@ -91,21 +88,23 @@ func NewServiceContext(c config.Config) *ServiceContext {
 	cachedLoader := adapter.NewCachedCredentialLoader(dbLoader, accountTTL)
 	cacheMgr := hotcache.NewManager(broadcaster)
 	configCache := NewChannelConfigCache(conn, l2Store, cacheMgr, cachedLoader, ruleTTL, redisTTL)
-	// 启动后台 Pub/Sub 热更新订阅，任一副本修改通道配置或成本规则后本机毫秒级失效 L1
+	dbLoader.SetConfigCache(configCache)
+	// 启动后台 Pub/Sub 热更新订阅，任一副本修改通道配置、域名池或成本规则后本机毫秒级失效 L1
 	cacheMgr.Start(context.Background())
 
 	return &ServiceContext{
-		Config:         c,
-		DB:             conn,
-		AEAD:           aead,
-		Adapters:       reg,
-		Dispatcher:     adapter.NewDispatcher(reg, cachedLoader),
-		CacheManager:   cacheMgr,
-		ConfigCache:    configCache,
-		ChannelModel:   channelModel,
-		AccountModel:   accountModel,
-		ProductModel:   model.NewTChannelProductModel(conn, c.Cache),
-		AuditLogModel:  model.NewTChannelAuditLogModel(conn, c.Cache),
+		Config:          c,
+		DB:              conn,
+		AEAD:            aead,
+		Adapters:        reg,
+		Dispatcher:      adapter.NewDispatcher(reg, cachedLoader),
+		CacheManager:    cacheMgr,
+		ConfigCache:     configCache,
+		ChannelModel:    channelModel,
+		AccountModel:    accountModel,
+		ProductModel:    model.NewTChannelProductModel(conn, c.Cache),
+		DomainPoolModel: model.NewTChannelDomainPoolModel(conn, c.Cache),
+		AuditLogModel:   model.NewTChannelAuditLogModel(conn, c.Cache),
 		CurrencyModel:  model.NewTCurrencyModel(conn, c.Cache),
 		MethodModel:    model.NewTPaymentMethodModel(conn, c.Cache),
 		PayinLogModel:  model.NewTChannelPayinLogModel(conn, c.Cache),

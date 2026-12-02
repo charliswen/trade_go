@@ -3,6 +3,7 @@
 package payutil
 
 import (
+	"fmt"
 	"net"
 	"net/http"
 	"net/mail"
@@ -218,6 +219,44 @@ func VerifyIPWhitelist(sourceIP, whitelist string) bool {
 		}
 	}
 	return false
+}
+
+// NormalizeIPWhitelist 校验并归一化白名单配置（支持逗号、分号、换行分隔的 IPv4/IPv6 与 CIDR）。
+// 任何非法 IP 或网段格式都会返回明确错误，防止配置拼写错误导致线上回调被静默拦截。
+func NormalizeIPWhitelist(whitelist string) (string, error) {
+	wl := strings.TrimSpace(whitelist)
+	if wl == "" {
+		return "", nil
+	}
+	normalized := strings.NewReplacer("\r\n", ",", "\n", ",", ";", ",").Replace(wl)
+	seen := make(map[string]struct{})
+	out := make([]string, 0)
+	for _, item := range strings.Split(normalized, ",") {
+		entry := strings.TrimSpace(item)
+		if entry == "" {
+			continue
+		}
+		var canonical string
+		if strings.Contains(entry, "/") {
+			prefix, err := netip.ParsePrefix(entry)
+			if err != nil {
+				return "", fmt.Errorf("payutil: invalid CIDR %q: %w", entry, err)
+			}
+			canonical = prefix.Masked().String()
+		} else {
+			addr, err := netip.ParseAddr(entry)
+			if err != nil {
+				return "", fmt.Errorf("payutil: invalid IP %q: %w", entry, err)
+			}
+			canonical = addr.Unmap().String()
+		}
+		if _, dup := seen[canonical]; dup {
+			continue
+		}
+		seen[canonical] = struct{}{}
+		out = append(out, canonical)
+	}
+	return strings.Join(out, ","), nil
 }
 
 func stripPort(hostport string) string {

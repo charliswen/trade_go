@@ -26,6 +26,8 @@ const (
 	Channel_ListChannelAccounts_FullMethodName  = "/channel.Channel/ListChannelAccounts"
 	Channel_UpsertChannelAccount_FullMethodName = "/channel.Channel/UpsertChannelAccount"
 	Channel_UpsertChannelProduct_FullMethodName = "/channel.Channel/UpsertChannelProduct"
+	Channel_ListChannelDomains_FullMethodName   = "/channel.Channel/ListChannelDomains"
+	Channel_UpsertChannelDomain_FullMethodName  = "/channel.Channel/UpsertChannelDomain"
 	Channel_ListAdapterMetadata_FullMethodName  = "/channel.Channel/ListAdapterMetadata"
 	Channel_SelectRoute_FullMethodName          = "/channel.Channel/SelectRoute"
 	Channel_CreatePayin_FullMethodName          = "/channel.Channel/CreatePayin"
@@ -38,7 +40,6 @@ const (
 	Channel_GetPayoutReceipt_FullMethodName     = "/channel.Channel/GetPayoutReceipt"
 	Channel_ParseCallback_FullMethodName        = "/channel.Channel/ParseCallback"
 	Channel_QueryBalance_FullMethodName         = "/channel.Channel/QueryBalance"
-	Channel_GetFxRate_FullMethodName            = "/channel.Channel/GetFxRate"
 )
 
 // ChannelClient is the client API for Channel service.
@@ -52,6 +53,8 @@ type ChannelClient interface {
 	ListChannelAccounts(ctx context.Context, in *ListChannelAccountsReq, opts ...grpc.CallOption) (*ListChannelAccountsResp, error)
 	UpsertChannelAccount(ctx context.Context, in *UpsertChannelAccountReq, opts ...grpc.CallOption) (*UpsertChannelAccountResp, error)
 	UpsertChannelProduct(ctx context.Context, in *UpsertChannelProductReq, opts ...grpc.CallOption) (*UpsertChannelProductResp, error)
+	ListChannelDomains(ctx context.Context, in *ListChannelDomainsReq, opts ...grpc.CallOption) (*ListChannelDomainsResp, error)
+	UpsertChannelDomain(ctx context.Context, in *UpsertChannelDomainReq, opts ...grpc.CallOption) (*UpsertChannelDomainResp, error)
 	ListAdapterMetadata(ctx context.Context, in *ListAdapterMetadataReq, opts ...grpc.CallOption) (*ListAdapterMetadataResp, error)
 	SelectRoute(ctx context.Context, in *SelectRouteReq, opts ...grpc.CallOption) (*SelectRouteResp, error)
 	CreatePayin(ctx context.Context, in *CreatePayinReq, opts ...grpc.CallOption) (*CreatePayinResp, error)
@@ -64,7 +67,6 @@ type ChannelClient interface {
 	GetPayoutReceipt(ctx context.Context, in *GetPayoutReceiptReq, opts ...grpc.CallOption) (*GetPayoutReceiptResp, error)
 	ParseCallback(ctx context.Context, in *ParseCallbackReq, opts ...grpc.CallOption) (*ParseCallbackResp, error)
 	QueryBalance(ctx context.Context, in *QueryBalanceReq, opts ...grpc.CallOption) (*QueryBalanceResp, error)
-	GetFxRate(ctx context.Context, in *GetFxRateReq, opts ...grpc.CallOption) (*GetFxRateResp, error)
 }
 
 type channelClient struct {
@@ -139,6 +141,26 @@ func (c *channelClient) UpsertChannelProduct(ctx context.Context, in *UpsertChan
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(UpsertChannelProductResp)
 	err := c.cc.Invoke(ctx, Channel_UpsertChannelProduct_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *channelClient) ListChannelDomains(ctx context.Context, in *ListChannelDomainsReq, opts ...grpc.CallOption) (*ListChannelDomainsResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListChannelDomainsResp)
+	err := c.cc.Invoke(ctx, Channel_ListChannelDomains_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *channelClient) UpsertChannelDomain(ctx context.Context, in *UpsertChannelDomainReq, opts ...grpc.CallOption) (*UpsertChannelDomainResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpsertChannelDomainResp)
+	err := c.cc.Invoke(ctx, Channel_UpsertChannelDomain_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -265,16 +287,6 @@ func (c *channelClient) QueryBalance(ctx context.Context, in *QueryBalanceReq, o
 	return out, nil
 }
 
-func (c *channelClient) GetFxRate(ctx context.Context, in *GetFxRateReq, opts ...grpc.CallOption) (*GetFxRateResp, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(GetFxRateResp)
-	err := c.cc.Invoke(ctx, Channel_GetFxRate_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
 // ChannelServer is the server API for Channel service.
 // All implementations must embed UnimplementedChannelServer
 // for forward compatibility.
@@ -286,6 +298,8 @@ type ChannelServer interface {
 	ListChannelAccounts(context.Context, *ListChannelAccountsReq) (*ListChannelAccountsResp, error)
 	UpsertChannelAccount(context.Context, *UpsertChannelAccountReq) (*UpsertChannelAccountResp, error)
 	UpsertChannelProduct(context.Context, *UpsertChannelProductReq) (*UpsertChannelProductResp, error)
+	ListChannelDomains(context.Context, *ListChannelDomainsReq) (*ListChannelDomainsResp, error)
+	UpsertChannelDomain(context.Context, *UpsertChannelDomainReq) (*UpsertChannelDomainResp, error)
 	ListAdapterMetadata(context.Context, *ListAdapterMetadataReq) (*ListAdapterMetadataResp, error)
 	SelectRoute(context.Context, *SelectRouteReq) (*SelectRouteResp, error)
 	CreatePayin(context.Context, *CreatePayinReq) (*CreatePayinResp, error)
@@ -298,7 +312,6 @@ type ChannelServer interface {
 	GetPayoutReceipt(context.Context, *GetPayoutReceiptReq) (*GetPayoutReceiptResp, error)
 	ParseCallback(context.Context, *ParseCallbackReq) (*ParseCallbackResp, error)
 	QueryBalance(context.Context, *QueryBalanceReq) (*QueryBalanceResp, error)
-	GetFxRate(context.Context, *GetFxRateReq) (*GetFxRateResp, error)
 	mustEmbedUnimplementedChannelServer()
 }
 
@@ -329,6 +342,12 @@ func (UnimplementedChannelServer) UpsertChannelAccount(context.Context, *UpsertC
 }
 func (UnimplementedChannelServer) UpsertChannelProduct(context.Context, *UpsertChannelProductReq) (*UpsertChannelProductResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method UpsertChannelProduct not implemented")
+}
+func (UnimplementedChannelServer) ListChannelDomains(context.Context, *ListChannelDomainsReq) (*ListChannelDomainsResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListChannelDomains not implemented")
+}
+func (UnimplementedChannelServer) UpsertChannelDomain(context.Context, *UpsertChannelDomainReq) (*UpsertChannelDomainResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpsertChannelDomain not implemented")
 }
 func (UnimplementedChannelServer) ListAdapterMetadata(context.Context, *ListAdapterMetadataReq) (*ListAdapterMetadataResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListAdapterMetadata not implemented")
@@ -365,9 +384,6 @@ func (UnimplementedChannelServer) ParseCallback(context.Context, *ParseCallbackR
 }
 func (UnimplementedChannelServer) QueryBalance(context.Context, *QueryBalanceReq) (*QueryBalanceResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method QueryBalance not implemented")
-}
-func (UnimplementedChannelServer) GetFxRate(context.Context, *GetFxRateReq) (*GetFxRateResp, error) {
-	return nil, status.Error(codes.Unimplemented, "method GetFxRate not implemented")
 }
 func (UnimplementedChannelServer) mustEmbedUnimplementedChannelServer() {}
 func (UnimplementedChannelServer) testEmbeddedByValue()                 {}
@@ -512,6 +528,42 @@ func _Channel_UpsertChannelProduct_Handler(srv interface{}, ctx context.Context,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(ChannelServer).UpsertChannelProduct(ctx, req.(*UpsertChannelProductReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Channel_ListChannelDomains_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListChannelDomainsReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ChannelServer).ListChannelDomains(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Channel_ListChannelDomains_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ChannelServer).ListChannelDomains(ctx, req.(*ListChannelDomainsReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Channel_UpsertChannelDomain_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpsertChannelDomainReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ChannelServer).UpsertChannelDomain(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Channel_UpsertChannelDomain_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ChannelServer).UpsertChannelDomain(ctx, req.(*UpsertChannelDomainReq))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -732,24 +784,6 @@ func _Channel_QueryBalance_Handler(srv interface{}, ctx context.Context, dec fun
 	return interceptor(ctx, in, info, handler)
 }
 
-func _Channel_GetFxRate_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(GetFxRateReq)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(ChannelServer).GetFxRate(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: Channel_GetFxRate_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(ChannelServer).GetFxRate(ctx, req.(*GetFxRateReq))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
 // Channel_ServiceDesc is the grpc.ServiceDesc for Channel service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -784,6 +818,14 @@ var Channel_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "UpsertChannelProduct",
 			Handler:    _Channel_UpsertChannelProduct_Handler,
+		},
+		{
+			MethodName: "ListChannelDomains",
+			Handler:    _Channel_ListChannelDomains_Handler,
+		},
+		{
+			MethodName: "UpsertChannelDomain",
+			Handler:    _Channel_UpsertChannelDomain_Handler,
 		},
 		{
 			MethodName: "ListAdapterMetadata",
@@ -832,10 +874,6 @@ var Channel_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "QueryBalance",
 			Handler:    _Channel_QueryBalance_Handler,
-		},
-		{
-			MethodName: "GetFxRate",
-			Handler:    _Channel_GetFxRate_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

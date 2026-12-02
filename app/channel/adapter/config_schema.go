@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+
+	"github.com/charliswen/trade_go/pkg/httpx"
 )
 
 // MergedConfigs 合并 AccountCredentials 中的非敏感扩展配置（ExtraConfig）与解密后的敏感凭据（ConfigJSON）。
@@ -15,7 +17,7 @@ func (c AccountCredentials) MergedConfigs() map[string]any {
 		out[k] = v
 	}
 	if len(c.ConfigJSON) > 0 {
-		if m, err := DecodeJSONMap(c.ConfigJSON); err == nil {
+		if m, err := httpx.DecodeJSONMap(c.ConfigJSON); err == nil {
 			for k, v := range m {
 				out[k] = v
 			}

@@ -70,16 +70,6 @@ func (r *Registry) GetReconcile(code string) (ReconcileAdapter, bool) {
 	return ra, ok
 }
 
-// GetQuote 查找已注册且具备实时汇率查询扩展能力的适配器。
-func (r *Registry) GetQuote(code string) (QuoteAdapter, bool) {
-	a, ok := r.Get(code)
-	if !ok {
-		return nil, false
-	}
-	qa, ok := a.(QuoteAdapter)
-	return qa, ok
-}
-
 // ListMetadata 返回所有已注册通道适配器的元数据快照（按 Code 升序稳定排序）。
 func (r *Registry) ListMetadata() []ChannelMetadata {
 	r.mu.RLock()

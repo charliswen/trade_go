@@ -1,7 +1,6 @@
-// Package router 提供渠道域纯内存、零外部 I/O、零 float64 的核心领域算法：
+// Package router 提供渠道域纯内存、零外部 I/O、零 float64 的核心选路算法：
 // 1. 通道支持的国家与币种列表归一化与精确匹配（含 "*" 全局通配符）；
-// 2. 智能路由候选筛选、商户黑白名单/锁定策略叠加、路由规则匹配与多维排序；
-// 3. 基准汇率直查、倒数换算与 USD 交叉汇率高精度计算。
+// 2. 智能路由候选筛选、商户黑白名单/锁定策略叠加、路由规则匹配与多维排序。
 package router
 
 import (
@@ -373,23 +372,6 @@ func EvaluateRoute(
 		out = append(out, it.cand)
 	}
 	return out
-}
-
-// ComputeInverseRate 计算正向汇率的精确倒数（保留 8 位小数，与 t_fx_rate.rate DECIMAL(18,8) 一致）。
-func ComputeInverseRate(directRate decimal.Decimal) (decimal.Decimal, error) {
-	if directRate.LessThanOrEqual(decimal.Zero) {
-		return decimal.Zero, fmt.Errorf("router: fx rate must be positive, got %s", directRate)
-	}
-	return decimal.NewFromInt(1).DivRound(directRate, 8), nil
-}
-
-// ComputeCrossRateViaPivot 通过锚定币种（如 USD）计算 base->quote 交叉汇率：
-// 若 1 pivot = basePerPivot base 且 1 pivot = quotePerPivot quote，则 1 base = (quotePerPivot / basePerPivot) quote。
-func ComputeCrossRateViaPivot(basePerPivot, quotePerPivot decimal.Decimal) (decimal.Decimal, error) {
-	if basePerPivot.LessThanOrEqual(decimal.Zero) || quotePerPivot.LessThanOrEqual(decimal.Zero) {
-		return decimal.Zero, fmt.Errorf("router: pivot rates must be positive")
-	}
-	return quotePerPivot.DivRound(basePerPivot, 8), nil
 }
 
 func amountInRange(amount, minAmt, maxAmt decimal.Decimal, fixedCSV string) bool {

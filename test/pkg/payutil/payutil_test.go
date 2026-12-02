@@ -98,3 +98,20 @@ func TestTrustedClientIPAndCloudflare(t *testing.T) {
 		t.Fatalf("expected CF-Connecting-IP when hop is Cloudflare, got %q", got)
 	}
 }
+
+// TestNormalizeIPWhitelist 验证回调白名单配置的归一化、去重及非法 IP/CIDR 拦截。
+func TestNormalizeIPWhitelist(t *testing.T) {
+	got, err := payutil.NormalizeIPWhitelist(" 203.0.113.10 ;\n 10.99.1.5/16 , 203.0.113.10 ")
+	if err != nil {
+		t.Fatalf("NormalizeIPWhitelist failed: %v", err)
+	}
+	if got != "203.0.113.10,10.99.0.0/16" {
+		t.Fatalf("unexpected normalized whitelist: %q", got)
+	}
+	if _, err := payutil.NormalizeIPWhitelist("192.168.1.999"); err == nil {
+		t.Fatal("expected error for invalid IP")
+	}
+	if _, err := payutil.NormalizeIPWhitelist("10.0.0.0/99"); err == nil {
+		t.Fatal("expected error for invalid CIDR")
+	}
+}

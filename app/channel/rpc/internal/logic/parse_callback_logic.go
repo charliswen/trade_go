@@ -15,6 +15,7 @@ import (
 	"github.com/charliswen/trade_go/app/channel/model"
 	"github.com/charliswen/trade_go/app/channel/rpc/internal/svc"
 	"github.com/charliswen/trade_go/app/channel/rpc/pb"
+	"github.com/charliswen/trade_go/pkg/httpx"
 	"github.com/charliswen/trade_go/pkg/mask"
 )
 
@@ -105,6 +106,12 @@ func (l *ParseCallbackLogic) ParseCallback(in *pb.ParseCallbackReq) (*pb.ParseCa
 		}
 	}
 
+	// 落库报文脱敏保护（防止回调体包含敏感字段直接明文入库）
+	maskedBody := httpx.MaskJSONBytes(in.RawBody)
+	if res != nil && res.MaskedRawPayload != "" {
+		maskedBody = res.MaskedRawPayload
+	}
+
 	// 按业务类型分表落库（biz_type=2 写入代付日志表，其余写入代收日志表），保障回调可追溯
 	var logID uint64
 	if in.BizType == 2 {
@@ -120,7 +127,7 @@ func (l *ParseCallbackLogic) ParseCallback(in *pb.ParseCallbackReq) (*pb.ParseCa
 			SourceIp:       in.SourceIp,
 			VerifyStatus:   verifyStatus,
 			ReqHeaders:     sql.NullString{String: string(maskedHeaderBytes), Valid: true},
-			ReqPayload:     sql.NullString{String: string(in.RawBody), Valid: len(in.RawBody) > 0},
+			ReqPayload:     sql.NullString{String: maskedBody, Valid: maskedBody != ""},
 			RawCode:        rawCode,
 			StdCode:        stdStatus,
 			ErrorMsg:       errMsg,
@@ -138,7 +145,7 @@ func (l *ParseCallbackLogic) ParseCallback(in *pb.ParseCallbackReq) (*pb.ParseCa
 			SourceIp:       in.SourceIp,
 			VerifyStatus:   verifyStatus,
 			ReqHeaders:     sql.NullString{String: string(maskedHeaderBytes), Valid: true},
-			ReqPayload:     sql.NullString{String: string(in.RawBody), Valid: len(in.RawBody) > 0},
+			ReqPayload:     sql.NullString{String: maskedBody, Valid: maskedBody != ""},
 			RawCode:        rawCode,
 			StdCode:        stdStatus,
 			ErrorMsg:       errMsg,
@@ -146,6 +153,9 @@ func (l *ParseCallbackLogic) ParseCallback(in *pb.ParseCallbackReq) (*pb.ParseCa
 	}
 
 	if parseErr != nil {
+		if errors.Is(parseErr, adapter.ErrWebhookIPDenied) {
+			return nil, status.Errorf(codes.PermissionDenied, "webhook source ip denied: %v", parseErr)
+		}
 		return nil, status.Errorf(codes.InvalidArgument, "parse callback failed: %v", parseErr)
 	}
 

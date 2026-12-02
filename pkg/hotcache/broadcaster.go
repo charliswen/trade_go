@@ -10,6 +10,8 @@ import (
 	red "github.com/redis/go-redis/v9"
 	"github.com/zeromicro/go-zero/core/logx"
 	zredis "github.com/zeromicro/go-zero/core/stores/redis"
+
+	"github.com/charliswen/trade_go/pkg/crypto"
 )
 
 const (
@@ -19,10 +21,11 @@ const (
 
 // InvalidationEvent 表示跨副本广播的缓存热更新失效消息。
 type InvalidationEvent struct {
-	Scope    string `json:"scope"`      // 缓存域标识（如 account / channel / cost_rule / route / all）
-	Key      string `json:"key"`        // 精确键名（为空时表示清空整个 Scope 域）
-	Reason   string `json:"reason"`     // 触发原因（如 admin_update / key_rotate / disable_channel）
-	AtUnixMs int64  `json:"at_unix_ms"` // 广播发出的 UTC 毫秒时间戳
+	SenderID string `json:"sender_id,omitempty"` // 发布实例唯一标识，订阅端用于忽略自身回环广播避免重复淘汰
+	Scope    string `json:"scope"`               // 缓存域标识（如 account / channel / cost_rule / route / all）
+	Key      string `json:"key"`                 // 精确键名（为空时表示清空整个 Scope 域）
+	Reason   string `json:"reason"`              // 触发原因（如 admin_update / key_rotate / disable_channel）
+	AtUnixMs int64  `json:"at_unix_ms"`          // 广播发出的 UTC 毫秒时间戳
 }
 
 // Broadcaster 抽象跨实例缓存失效广播通道（生产环境使用 Redis Pub/Sub，测试环境使用 MemoryBroadcaster）。
@@ -36,6 +39,7 @@ type Broadcaster interface {
 // 确保后台修改通道配置、密钥、成本或路由后，所有服务副本毫秒级淘汰旧缓存。
 type Manager struct {
 	mu          sync.RWMutex
+	instanceID  string
 	scopes      map[string][]Invalidatable
 	broadcaster Broadcaster
 	cancel      context.CancelFunc
@@ -44,7 +48,9 @@ type Manager struct {
 
 // NewManager 创建热更新缓存协调器；broadcaster 可为 nil（退化为单机本地失效）。
 func NewManager(broadcaster Broadcaster) *Manager {
+	id, _ := crypto.RandomHex(8)
 	return &Manager{
+		instanceID:  id,
 		scopes:      make(map[string][]Invalidatable),
 		broadcaster: broadcaster,
 	}
@@ -74,7 +80,14 @@ func (m *Manager) Start(parentCtx context.Context) {
 	m.wg.Add(1)
 	go func() {
 		defer m.wg.Done()
-		if err := m.broadcaster.Subscribe(ctx, m.ApplyLocal); err != nil && ctx.Err() == nil {
+		err := m.broadcaster.Subscribe(ctx, func(evt InvalidationEvent) {
+			// 忽略本实例自己发出的回环广播（NotifyChange 已同步执行过 ApplyLocal，防止二次误淘汰刚回源的新缓存）
+			if evt.SenderID != "" && evt.SenderID == m.instanceID {
+				return
+			}
+			m.ApplyLocal(evt)
+		})
+		if err != nil && ctx.Err() == nil {
 			logx.Errorf("hotcache: subscriber exited with error: %v", err)
 		}
 	}()
@@ -127,6 +140,7 @@ func (m *Manager) ApplyLocal(evt InvalidationEvent) {
 // NotifyChange 先立即淘汰本机 L1 缓存，再通过 Broadcaster 向集群内所有其他副本广播失效事件。
 func (m *Manager) NotifyChange(ctx context.Context, scope, key, reason string) error {
 	evt := InvalidationEvent{
+		SenderID: m.instanceID,
 		Scope:    strings.ToLower(strings.TrimSpace(scope)),
 		Key:      strings.TrimSpace(key),
 		Reason:   reason,

@@ -81,9 +81,37 @@ message ListWebhookTasksResp {
   repeated WebhookTaskInfo items = 2;
 }
 
+message WebhookLogInfo {
+  uint64 id = 1;
+  string notify_no = 2;
+  string order_no = 3;
+  uint32 attempt_no = 4;
+  int32 trigger_type = 5; // 1:首次自动; 2:阶梯重试; 3:运营补发; 4:商户自助补发
+  int32 http_status = 6;
+  bool is_success = 7;
+  string response_body = 8;
+  string error_msg = 9;
+  uint32 cost_ms = 10;
+  string created_at = 11;
+}
+
+// 查询某条通知任务或订单的历次 HTTP 投递明细日志。
+message ListWebhookLogsReq {
+  int64 page = 1;
+  int64 page_size = 2;
+  string notify_no = 3;
+  string order_no = 4;
+}
+
+message ListWebhookLogsResp {
+  int64 total = 1;
+  repeated WebhookLogInfo items = 2;
+}
+
 service Notify {
   rpc EnqueueWebhook(EnqueueWebhookReq) returns (EnqueueWebhookResp);
   rpc ResendWebhook(ResendWebhookReq) returns (ResendWebhookResp);
   rpc SendMockCallback(SendMockCallbackReq) returns (SendMockCallbackResp);
   rpc ListWebhookTasks(ListWebhookTasksReq) returns (ListWebhookTasksResp);
+  rpc ListWebhookLogs(ListWebhookLogsReq) returns (ListWebhookLogsResp);
 }

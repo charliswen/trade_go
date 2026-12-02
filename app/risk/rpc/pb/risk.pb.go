@@ -717,6 +717,312 @@ func (x *ListAlertEventsResp) GetItems() []*AlertEventItem {
 	return nil
 }
 
+// 维护统一风控黑白灰名单（供运营后台与拒付自动拉黑使用）。
+type UpsertNameListReq struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ListType      int32                  `protobuf:"varint,1,opt,name=list_type,json=listType,proto3" json:"list_type,omitempty"`       // 1:黑; 2:白; 3:灰
+	EntityType    int32                  `protobuf:"varint,2,opt,name=entity_type,json=entityType,proto3" json:"entity_type,omitempty"` // 1:IP; 2:设备; 3:邮箱; 4:卡指纹; 6:代付账号
+	EntityValue   string                 `protobuf:"bytes,3,opt,name=entity_value,json=entityValue,proto3" json:"entity_value,omitempty"`
+	BizType       int32                  `protobuf:"varint,4,opt,name=biz_type,json=bizType,proto3" json:"biz_type,omitempty"`          // 0:全部; 1:代收; 2:代付
+	MerchantId    uint64                 `protobuf:"varint,5,opt,name=merchant_id,json=merchantId,proto3" json:"merchant_id,omitempty"` // 0:平台全局
+	Reason        string                 `protobuf:"bytes,6,opt,name=reason,proto3" json:"reason,omitempty"`
+	ExpireAt      string                 `protobuf:"bytes,7,opt,name=expire_at,json=expireAt,proto3" json:"expire_at,omitempty"` // UTC RFC3339，空表示永久
+	Status        int32                  `protobuf:"varint,8,opt,name=status,proto3" json:"status,omitempty"`                    // 1:启用; 2:禁用
+	OperatorId    uint64                 `protobuf:"varint,9,opt,name=operator_id,json=operatorId,proto3" json:"operator_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpsertNameListReq) Reset() {
+	*x = UpsertNameListReq{}
+	mi := &file_app_risk_rpc_risk_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpsertNameListReq) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpsertNameListReq) ProtoMessage() {}
+
+func (x *UpsertNameListReq) ProtoReflect() protoreflect.Message {
+	mi := &file_app_risk_rpc_risk_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpsertNameListReq.ProtoReflect.Descriptor instead.
+func (*UpsertNameListReq) Descriptor() ([]byte, []int) {
+	return file_app_risk_rpc_risk_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *UpsertNameListReq) GetListType() int32 {
+	if x != nil {
+		return x.ListType
+	}
+	return 0
+}
+
+func (x *UpsertNameListReq) GetEntityType() int32 {
+	if x != nil {
+		return x.EntityType
+	}
+	return 0
+}
+
+func (x *UpsertNameListReq) GetEntityValue() string {
+	if x != nil {
+		return x.EntityValue
+	}
+	return ""
+}
+
+func (x *UpsertNameListReq) GetBizType() int32 {
+	if x != nil {
+		return x.BizType
+	}
+	return 0
+}
+
+func (x *UpsertNameListReq) GetMerchantId() uint64 {
+	if x != nil {
+		return x.MerchantId
+	}
+	return 0
+}
+
+func (x *UpsertNameListReq) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *UpsertNameListReq) GetExpireAt() string {
+	if x != nil {
+		return x.ExpireAt
+	}
+	return ""
+}
+
+func (x *UpsertNameListReq) GetStatus() int32 {
+	if x != nil {
+		return x.Status
+	}
+	return 0
+}
+
+func (x *UpsertNameListReq) GetOperatorId() uint64 {
+	if x != nil {
+		return x.OperatorId
+	}
+	return 0
+}
+
+type UpsertNameListResp struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            uint64                 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpsertNameListResp) Reset() {
+	*x = UpsertNameListResp{}
+	mi := &file_app_risk_rpc_risk_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpsertNameListResp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpsertNameListResp) ProtoMessage() {}
+
+func (x *UpsertNameListResp) ProtoReflect() protoreflect.Message {
+	mi := &file_app_risk_rpc_risk_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpsertNameListResp.ProtoReflect.Descriptor instead.
+func (*UpsertNameListResp) Descriptor() ([]byte, []int) {
+	return file_app_risk_rpc_risk_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *UpsertNameListResp) GetId() uint64 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+// 上报运行期预警信号（连续创建失败、上游拉单超时、退款转争议、余额低水位）。
+type ReportAlertSignalReq struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	TraceId       string                 `protobuf:"bytes,1,opt,name=trace_id,json=traceId,proto3" json:"trace_id,omitempty"`
+	AlertScene    int32                  `protobuf:"varint,2,opt,name=alert_scene,json=alertScene,proto3" json:"alert_scene,omitempty"` // 1:创建失败; 2:通道耗时超时; 3:余额预警; 4:拒付率红线; 5:退款转争议
+	BizType       int32                  `protobuf:"varint,3,opt,name=biz_type,json=bizType,proto3" json:"biz_type,omitempty"`
+	ChannelCode   string                 `protobuf:"bytes,4,opt,name=channel_code,json=channelCode,proto3" json:"channel_code,omitempty"`
+	MerchantId    uint64                 `protobuf:"varint,5,opt,name=merchant_id,json=merchantId,proto3" json:"merchant_id,omitempty"`
+	BizRefNo      string                 `protobuf:"bytes,6,opt,name=biz_ref_no,json=bizRefNo,proto3" json:"biz_ref_no,omitempty"`
+	MetricValue   string                 `protobuf:"bytes,7,opt,name=metric_value,json=metricValue,proto3" json:"metric_value,omitempty"`
+	Detail        string                 `protobuf:"bytes,8,opt,name=detail,proto3" json:"detail,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReportAlertSignalReq) Reset() {
+	*x = ReportAlertSignalReq{}
+	mi := &file_app_risk_rpc_risk_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReportAlertSignalReq) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReportAlertSignalReq) ProtoMessage() {}
+
+func (x *ReportAlertSignalReq) ProtoReflect() protoreflect.Message {
+	mi := &file_app_risk_rpc_risk_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReportAlertSignalReq.ProtoReflect.Descriptor instead.
+func (*ReportAlertSignalReq) Descriptor() ([]byte, []int) {
+	return file_app_risk_rpc_risk_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *ReportAlertSignalReq) GetTraceId() string {
+	if x != nil {
+		return x.TraceId
+	}
+	return ""
+}
+
+func (x *ReportAlertSignalReq) GetAlertScene() int32 {
+	if x != nil {
+		return x.AlertScene
+	}
+	return 0
+}
+
+func (x *ReportAlertSignalReq) GetBizType() int32 {
+	if x != nil {
+		return x.BizType
+	}
+	return 0
+}
+
+func (x *ReportAlertSignalReq) GetChannelCode() string {
+	if x != nil {
+		return x.ChannelCode
+	}
+	return ""
+}
+
+func (x *ReportAlertSignalReq) GetMerchantId() uint64 {
+	if x != nil {
+		return x.MerchantId
+	}
+	return 0
+}
+
+func (x *ReportAlertSignalReq) GetBizRefNo() string {
+	if x != nil {
+		return x.BizRefNo
+	}
+	return ""
+}
+
+func (x *ReportAlertSignalReq) GetMetricValue() string {
+	if x != nil {
+		return x.MetricValue
+	}
+	return ""
+}
+
+func (x *ReportAlertSignalReq) GetDetail() string {
+	if x != nil {
+		return x.Detail
+	}
+	return ""
+}
+
+type ReportAlertSignalResp struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Triggered     bool                   `protobuf:"varint,1,opt,name=triggered,proto3" json:"triggered,omitempty"`
+	AlertNo       string                 `protobuf:"bytes,2,opt,name=alert_no,json=alertNo,proto3" json:"alert_no,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReportAlertSignalResp) Reset() {
+	*x = ReportAlertSignalResp{}
+	mi := &file_app_risk_rpc_risk_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReportAlertSignalResp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReportAlertSignalResp) ProtoMessage() {}
+
+func (x *ReportAlertSignalResp) ProtoReflect() protoreflect.Message {
+	mi := &file_app_risk_rpc_risk_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReportAlertSignalResp.ProtoReflect.Descriptor instead.
+func (*ReportAlertSignalResp) Descriptor() ([]byte, []int) {
+	return file_app_risk_rpc_risk_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *ReportAlertSignalResp) GetTriggered() bool {
+	if x != nil {
+		return x.Triggered
+	}
+	return false
+}
+
+func (x *ReportAlertSignalResp) GetAlertNo() string {
+	if x != nil {
+		return x.AlertNo
+	}
+	return ""
+}
+
 var File_app_risk_rpc_risk_proto protoreflect.FileDescriptor
 
 const file_app_risk_rpc_risk_proto_rawDesc = "" +
@@ -795,11 +1101,43 @@ const file_app_risk_rpc_risk_proto_rawDesc = "" +
 	"\x06status\x18\x04 \x01(\x05R\x06status\"W\n" +
 	"\x13ListAlertEventsResp\x12\x14\n" +
 	"\x05total\x18\x01 \x01(\x03R\x05total\x12*\n" +
-	"\x05items\x18\x02 \x03(\v2\x14.risk.AlertEventItemR\x05items2\xe1\x01\n" +
+	"\x05items\x18\x02 \x03(\v2\x14.risk.AlertEventItemR\x05items\"\x9e\x02\n" +
+	"\x11UpsertNameListReq\x12\x1b\n" +
+	"\tlist_type\x18\x01 \x01(\x05R\blistType\x12\x1f\n" +
+	"\ventity_type\x18\x02 \x01(\x05R\n" +
+	"entityType\x12!\n" +
+	"\fentity_value\x18\x03 \x01(\tR\ventityValue\x12\x19\n" +
+	"\bbiz_type\x18\x04 \x01(\x05R\abizType\x12\x1f\n" +
+	"\vmerchant_id\x18\x05 \x01(\x04R\n" +
+	"merchantId\x12\x16\n" +
+	"\x06reason\x18\x06 \x01(\tR\x06reason\x12\x1b\n" +
+	"\texpire_at\x18\a \x01(\tR\bexpireAt\x12\x16\n" +
+	"\x06status\x18\b \x01(\x05R\x06status\x12\x1f\n" +
+	"\voperator_id\x18\t \x01(\x04R\n" +
+	"operatorId\"$\n" +
+	"\x12UpsertNameListResp\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\x04R\x02id\"\x8a\x02\n" +
+	"\x14ReportAlertSignalReq\x12\x19\n" +
+	"\btrace_id\x18\x01 \x01(\tR\atraceId\x12\x1f\n" +
+	"\valert_scene\x18\x02 \x01(\x05R\n" +
+	"alertScene\x12\x19\n" +
+	"\bbiz_type\x18\x03 \x01(\x05R\abizType\x12!\n" +
+	"\fchannel_code\x18\x04 \x01(\tR\vchannelCode\x12\x1f\n" +
+	"\vmerchant_id\x18\x05 \x01(\x04R\n" +
+	"merchantId\x12\x1c\n" +
+	"\n" +
+	"biz_ref_no\x18\x06 \x01(\tR\bbizRefNo\x12!\n" +
+	"\fmetric_value\x18\a \x01(\tR\vmetricValue\x12\x16\n" +
+	"\x06detail\x18\b \x01(\tR\x06detail\"P\n" +
+	"\x15ReportAlertSignalResp\x12\x1c\n" +
+	"\ttriggered\x18\x01 \x01(\bR\ttriggered\x12\x19\n" +
+	"\balert_no\x18\x02 \x01(\tR\aalertNo2\xf4\x02\n" +
 	"\x04Risk\x12R\n" +
 	"\x13EvaluateTransaction\x12\x1c.risk.EvaluateTransactionReq\x1a\x1d.risk.EvaluateTransactionResp\x12=\n" +
-	"\fListNameList\x12\x15.risk.ListNameListReq\x1a\x16.risk.ListNameListResp\x12F\n" +
-	"\x0fListAlertEvents\x12\x18.risk.ListAlertEventsReq\x1a\x19.risk.ListAlertEventsRespB\x06Z\x04./pbb\x06proto3"
+	"\fListNameList\x12\x15.risk.ListNameListReq\x1a\x16.risk.ListNameListResp\x12C\n" +
+	"\x0eUpsertNameList\x12\x17.risk.UpsertNameListReq\x1a\x18.risk.UpsertNameListResp\x12F\n" +
+	"\x0fListAlertEvents\x12\x18.risk.ListAlertEventsReq\x1a\x19.risk.ListAlertEventsResp\x12L\n" +
+	"\x11ReportAlertSignal\x12\x1a.risk.ReportAlertSignalReq\x1a\x1b.risk.ReportAlertSignalRespB\x06Z\x04./pbb\x06proto3"
 
 var (
 	file_app_risk_rpc_risk_proto_rawDescOnce sync.Once
@@ -813,7 +1151,7 @@ func file_app_risk_rpc_risk_proto_rawDescGZIP() []byte {
 	return file_app_risk_rpc_risk_proto_rawDescData
 }
 
-var file_app_risk_rpc_risk_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
+var file_app_risk_rpc_risk_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
 var file_app_risk_rpc_risk_proto_goTypes = []any{
 	(*EvaluateTransactionReq)(nil),  // 0: risk.EvaluateTransactionReq
 	(*EvaluateTransactionResp)(nil), // 1: risk.EvaluateTransactionResp
@@ -823,21 +1161,29 @@ var file_app_risk_rpc_risk_proto_goTypes = []any{
 	(*AlertEventItem)(nil),          // 5: risk.AlertEventItem
 	(*ListAlertEventsReq)(nil),      // 6: risk.ListAlertEventsReq
 	(*ListAlertEventsResp)(nil),     // 7: risk.ListAlertEventsResp
+	(*UpsertNameListReq)(nil),       // 8: risk.UpsertNameListReq
+	(*UpsertNameListResp)(nil),      // 9: risk.UpsertNameListResp
+	(*ReportAlertSignalReq)(nil),    // 10: risk.ReportAlertSignalReq
+	(*ReportAlertSignalResp)(nil),   // 11: risk.ReportAlertSignalResp
 }
 var file_app_risk_rpc_risk_proto_depIdxs = []int32{
-	2, // 0: risk.ListNameListResp.items:type_name -> risk.NameListItem
-	5, // 1: risk.ListAlertEventsResp.items:type_name -> risk.AlertEventItem
-	0, // 2: risk.Risk.EvaluateTransaction:input_type -> risk.EvaluateTransactionReq
-	3, // 3: risk.Risk.ListNameList:input_type -> risk.ListNameListReq
-	6, // 4: risk.Risk.ListAlertEvents:input_type -> risk.ListAlertEventsReq
-	1, // 5: risk.Risk.EvaluateTransaction:output_type -> risk.EvaluateTransactionResp
-	4, // 6: risk.Risk.ListNameList:output_type -> risk.ListNameListResp
-	7, // 7: risk.Risk.ListAlertEvents:output_type -> risk.ListAlertEventsResp
-	5, // [5:8] is the sub-list for method output_type
-	2, // [2:5] is the sub-list for method input_type
-	2, // [2:2] is the sub-list for extension type_name
-	2, // [2:2] is the sub-list for extension extendee
-	0, // [0:2] is the sub-list for field type_name
+	2,  // 0: risk.ListNameListResp.items:type_name -> risk.NameListItem
+	5,  // 1: risk.ListAlertEventsResp.items:type_name -> risk.AlertEventItem
+	0,  // 2: risk.Risk.EvaluateTransaction:input_type -> risk.EvaluateTransactionReq
+	3,  // 3: risk.Risk.ListNameList:input_type -> risk.ListNameListReq
+	8,  // 4: risk.Risk.UpsertNameList:input_type -> risk.UpsertNameListReq
+	6,  // 5: risk.Risk.ListAlertEvents:input_type -> risk.ListAlertEventsReq
+	10, // 6: risk.Risk.ReportAlertSignal:input_type -> risk.ReportAlertSignalReq
+	1,  // 7: risk.Risk.EvaluateTransaction:output_type -> risk.EvaluateTransactionResp
+	4,  // 8: risk.Risk.ListNameList:output_type -> risk.ListNameListResp
+	9,  // 9: risk.Risk.UpsertNameList:output_type -> risk.UpsertNameListResp
+	7,  // 10: risk.Risk.ListAlertEvents:output_type -> risk.ListAlertEventsResp
+	11, // 11: risk.Risk.ReportAlertSignal:output_type -> risk.ReportAlertSignalResp
+	7,  // [7:12] is the sub-list for method output_type
+	2,  // [2:7] is the sub-list for method input_type
+	2,  // [2:2] is the sub-list for extension type_name
+	2,  // [2:2] is the sub-list for extension extendee
+	0,  // [0:2] is the sub-list for field type_name
 }
 
 func init() { file_app_risk_rpc_risk_proto_init() }
@@ -851,7 +1197,7 @@ func file_app_risk_rpc_risk_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_app_risk_rpc_risk_proto_rawDesc), len(file_app_risk_rpc_risk_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   8,
+			NumMessages:   12,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -16,12 +16,15 @@ import (
 type (
 	EnqueueWebhookReq    = pb.EnqueueWebhookReq
 	EnqueueWebhookResp   = pb.EnqueueWebhookResp
+	ListWebhookLogsReq   = pb.ListWebhookLogsReq
+	ListWebhookLogsResp  = pb.ListWebhookLogsResp
 	ListWebhookTasksReq  = pb.ListWebhookTasksReq
 	ListWebhookTasksResp = pb.ListWebhookTasksResp
 	ResendWebhookReq     = pb.ResendWebhookReq
 	ResendWebhookResp    = pb.ResendWebhookResp
 	SendMockCallbackReq  = pb.SendMockCallbackReq
 	SendMockCallbackResp = pb.SendMockCallbackResp
+	WebhookLogInfo       = pb.WebhookLogInfo
 	WebhookTaskInfo      = pb.WebhookTaskInfo
 
 	Notify interface {
@@ -29,6 +32,7 @@ type (
 		ResendWebhook(ctx context.Context, in *ResendWebhookReq, opts ...grpc.CallOption) (*ResendWebhookResp, error)
 		SendMockCallback(ctx context.Context, in *SendMockCallbackReq, opts ...grpc.CallOption) (*SendMockCallbackResp, error)
 		ListWebhookTasks(ctx context.Context, in *ListWebhookTasksReq, opts ...grpc.CallOption) (*ListWebhookTasksResp, error)
+		ListWebhookLogs(ctx context.Context, in *ListWebhookLogsReq, opts ...grpc.CallOption) (*ListWebhookLogsResp, error)
 	}
 
 	defaultNotify struct {
@@ -60,4 +64,9 @@ func (m *defaultNotify) SendMockCallback(ctx context.Context, in *SendMockCallba
 func (m *defaultNotify) ListWebhookTasks(ctx context.Context, in *ListWebhookTasksReq, opts ...grpc.CallOption) (*ListWebhookTasksResp, error) {
 	client := pb.NewNotifyClient(m.cli.Conn())
 	return client.ListWebhookTasks(ctx, in, opts...)
+}
+
+func (m *defaultNotify) ListWebhookLogs(ctx context.Context, in *ListWebhookLogsReq, opts ...grpc.CallOption) (*ListWebhookLogsResp, error) {
+	client := pb.NewNotifyClient(m.cli.Conn())
+	return client.ListWebhookLogs(ctx, in, opts...)
 }

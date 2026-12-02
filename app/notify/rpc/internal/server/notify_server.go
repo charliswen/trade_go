@@ -42,3 +42,8 @@ func (s *NotifyServer) ListWebhookTasks(ctx context.Context, in *pb.ListWebhookT
 	l := logic.NewListWebhookTasksLogic(ctx, s.svcCtx)
 	return l.ListWebhookTasks(in)
 }
+
+func (s *NotifyServer) ListWebhookLogs(ctx context.Context, in *pb.ListWebhookLogsReq) (*pb.ListWebhookLogsResp, error) {
+	l := logic.NewListWebhookLogsLogic(ctx, s.svcCtx)
+	return l.ListWebhookLogs(in)
+}

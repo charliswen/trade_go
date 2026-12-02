@@ -7,11 +7,23 @@ import (
 
 	"github.com/zeromicro/go-zero/rest/pathvar"
 
+	"github.com/charliswen/trade_go/app/admin_api/perm"
 	"github.com/charliswen/trade_go/app/admin_api/svc"
 	"github.com/charliswen/trade_go/app/merchant/rpc/pb"
 	"github.com/charliswen/trade_go/pkg/adminauth"
 	"github.com/charliswen/trade_go/pkg/errx"
 )
+
+// merchantRoutes 声明商户管理域全部后台路由（转发至 merchant-rpc）。
+func merchantRoutes(svcCtx *svc.ServiceContext) []RouteSpec {
+	return []RouteSpec{
+		{Method: http.MethodGet, Path: "/v1/merchants", Auth: AuthPerm, Perms: []string{perm.MerchantView, perm.FinanceView}, Handler: listMerchantsHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/merchants", Auth: AuthPerm, Perms: []string{perm.MerchantCreate}, Handler: createMerchantHandler(svcCtx)},
+		{Method: http.MethodGet, Path: "/v1/merchants/:id", Auth: AuthPerm, Perms: []string{perm.MerchantView, perm.FinanceView}, Handler: getMerchantHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/merchants/:id/status", Auth: AuthPerm, Perms: []string{perm.MerchantStatus}, Handler: updateMerchantStatusHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/merchants/:id/referrers", Auth: AuthPerm, Perms: []string{perm.MerchantEdit, perm.FinanceCommissionManage}, Handler: bindReferrerHandler(svcCtx)},
+	}
+}
 
 // listMerchantsHandler 处理商户分页筛选列表查询（GET /v1/merchants），透传至 merchant-rpc。
 func listMerchantsHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
@@ -169,16 +181,4 @@ func bindReferrerHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 		}
 		writeJSON(w, http.StatusCreated, resp)
 	}
-}
-
-// parseInt64 将查询参数安全解析为 int64，为空或解析失败时返回默认值 def。
-func parseInt64(s string, def int64) int64 {
-	if s == "" {
-		return def
-	}
-	v, err := strconv.ParseInt(s, 10, 64)
-	if err != nil {
-		return def
-	}
-	return v
 }

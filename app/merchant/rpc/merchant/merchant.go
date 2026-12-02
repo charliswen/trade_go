@@ -22,9 +22,14 @@ type (
 	GetMerchantResp          = pb.GetMerchantResp
 	ListMerchantsReq         = pb.ListMerchantsReq
 	ListMerchantsResp        = pb.ListMerchantsResp
+	ListReferrersReq         = pb.ListReferrersReq
+	ListReferrersResp        = pb.ListReferrersResp
 	MerchantInfo             = pb.MerchantInfo
+	ReferrerBindingInfo      = pb.ReferrerBindingInfo
 	UpdateMerchantStatusReq  = pb.UpdateMerchantStatusReq
 	UpdateMerchantStatusResp = pb.UpdateMerchantStatusResp
+	VerifyMerchantAccessReq  = pb.VerifyMerchantAccessReq
+	VerifyMerchantAccessResp = pb.VerifyMerchantAccessResp
 
 	Merchant interface {
 		CreateMerchant(ctx context.Context, in *CreateMerchantReq, opts ...grpc.CallOption) (*CreateMerchantResp, error)
@@ -32,6 +37,8 @@ type (
 		ListMerchants(ctx context.Context, in *ListMerchantsReq, opts ...grpc.CallOption) (*ListMerchantsResp, error)
 		UpdateMerchantStatus(ctx context.Context, in *UpdateMerchantStatusReq, opts ...grpc.CallOption) (*UpdateMerchantStatusResp, error)
 		BindReferrer(ctx context.Context, in *BindReferrerReq, opts ...grpc.CallOption) (*BindReferrerResp, error)
+		VerifyMerchantAccess(ctx context.Context, in *VerifyMerchantAccessReq, opts ...grpc.CallOption) (*VerifyMerchantAccessResp, error)
+		ListReferrers(ctx context.Context, in *ListReferrersReq, opts ...grpc.CallOption) (*ListReferrersResp, error)
 	}
 
 	defaultMerchant struct {
@@ -68,4 +75,14 @@ func (m *defaultMerchant) UpdateMerchantStatus(ctx context.Context, in *UpdateMe
 func (m *defaultMerchant) BindReferrer(ctx context.Context, in *BindReferrerReq, opts ...grpc.CallOption) (*BindReferrerResp, error) {
 	client := pb.NewMerchantClient(m.cli.Conn())
 	return client.BindReferrer(ctx, in, opts...)
+}
+
+func (m *defaultMerchant) VerifyMerchantAccess(ctx context.Context, in *VerifyMerchantAccessReq, opts ...grpc.CallOption) (*VerifyMerchantAccessResp, error) {
+	client := pb.NewMerchantClient(m.cli.Conn())
+	return client.VerifyMerchantAccess(ctx, in, opts...)
+}
+
+func (m *defaultMerchant) ListReferrers(ctx context.Context, in *ListReferrersReq, opts ...grpc.CallOption) (*ListReferrersResp, error) {
+	client := pb.NewMerchantClient(m.cli.Conn())
+	return client.ListReferrers(ctx, in, opts...)
 }

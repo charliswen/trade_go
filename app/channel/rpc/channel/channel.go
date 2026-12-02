@@ -19,7 +19,11 @@ type (
 	CreatePayinResp        = pb.CreatePayinResp
 	CreatePayoutReq        = pb.CreatePayoutReq
 	CreatePayoutResp       = pb.CreatePayoutResp
+	CreateRefundReq        = pb.CreateRefundReq
+	CreateRefundResp       = pb.CreateRefundResp
 	CurrencyInfo           = pb.CurrencyInfo
+	GetFxRateReq           = pb.GetFxRateReq
+	GetFxRateResp          = pb.GetFxRateResp
 	ListChannelsReq        = pb.ListChannelsReq
 	ListChannelsResp       = pb.ListChannelsResp
 	ListCurrenciesReq      = pb.ListCurrenciesReq
@@ -29,14 +33,29 @@ type (
 	ParseCallbackReq       = pb.ParseCallbackReq
 	ParseCallbackResp      = pb.ParseCallbackResp
 	PaymentMethodInfo      = pb.PaymentMethodInfo
+	QueryBalanceReq        = pb.QueryBalanceReq
+	QueryBalanceResp       = pb.QueryBalanceResp
+	QueryPayinReq          = pb.QueryPayinReq
+	QueryPayinResp         = pb.QueryPayinResp
+	QueryPayoutReq         = pb.QueryPayoutReq
+	QueryPayoutResp        = pb.QueryPayoutResp
+	RouteCandidate         = pb.RouteCandidate
+	SelectRouteReq         = pb.SelectRouteReq
+	SelectRouteResp        = pb.SelectRouteResp
 
 	Channel interface {
 		ListCurrencies(ctx context.Context, in *ListCurrenciesReq, opts ...grpc.CallOption) (*ListCurrenciesResp, error)
 		ListPaymentMethods(ctx context.Context, in *ListPaymentMethodsReq, opts ...grpc.CallOption) (*ListPaymentMethodsResp, error)
 		ListChannels(ctx context.Context, in *ListChannelsReq, opts ...grpc.CallOption) (*ListChannelsResp, error)
+		SelectRoute(ctx context.Context, in *SelectRouteReq, opts ...grpc.CallOption) (*SelectRouteResp, error)
 		CreatePayin(ctx context.Context, in *CreatePayinReq, opts ...grpc.CallOption) (*CreatePayinResp, error)
+		QueryPayin(ctx context.Context, in *QueryPayinReq, opts ...grpc.CallOption) (*QueryPayinResp, error)
+		CreateRefund(ctx context.Context, in *CreateRefundReq, opts ...grpc.CallOption) (*CreateRefundResp, error)
 		CreatePayout(ctx context.Context, in *CreatePayoutReq, opts ...grpc.CallOption) (*CreatePayoutResp, error)
+		QueryPayout(ctx context.Context, in *QueryPayoutReq, opts ...grpc.CallOption) (*QueryPayoutResp, error)
 		ParseCallback(ctx context.Context, in *ParseCallbackReq, opts ...grpc.CallOption) (*ParseCallbackResp, error)
+		QueryBalance(ctx context.Context, in *QueryBalanceReq, opts ...grpc.CallOption) (*QueryBalanceResp, error)
+		GetFxRate(ctx context.Context, in *GetFxRateReq, opts ...grpc.CallOption) (*GetFxRateResp, error)
 	}
 
 	defaultChannel struct {
@@ -65,9 +84,24 @@ func (m *defaultChannel) ListChannels(ctx context.Context, in *ListChannelsReq, 
 	return client.ListChannels(ctx, in, opts...)
 }
 
+func (m *defaultChannel) SelectRoute(ctx context.Context, in *SelectRouteReq, opts ...grpc.CallOption) (*SelectRouteResp, error) {
+	client := pb.NewChannelClient(m.cli.Conn())
+	return client.SelectRoute(ctx, in, opts...)
+}
+
 func (m *defaultChannel) CreatePayin(ctx context.Context, in *CreatePayinReq, opts ...grpc.CallOption) (*CreatePayinResp, error) {
 	client := pb.NewChannelClient(m.cli.Conn())
 	return client.CreatePayin(ctx, in, opts...)
+}
+
+func (m *defaultChannel) QueryPayin(ctx context.Context, in *QueryPayinReq, opts ...grpc.CallOption) (*QueryPayinResp, error) {
+	client := pb.NewChannelClient(m.cli.Conn())
+	return client.QueryPayin(ctx, in, opts...)
+}
+
+func (m *defaultChannel) CreateRefund(ctx context.Context, in *CreateRefundReq, opts ...grpc.CallOption) (*CreateRefundResp, error) {
+	client := pb.NewChannelClient(m.cli.Conn())
+	return client.CreateRefund(ctx, in, opts...)
 }
 
 func (m *defaultChannel) CreatePayout(ctx context.Context, in *CreatePayoutReq, opts ...grpc.CallOption) (*CreatePayoutResp, error) {
@@ -75,7 +109,22 @@ func (m *defaultChannel) CreatePayout(ctx context.Context, in *CreatePayoutReq, 
 	return client.CreatePayout(ctx, in, opts...)
 }
 
+func (m *defaultChannel) QueryPayout(ctx context.Context, in *QueryPayoutReq, opts ...grpc.CallOption) (*QueryPayoutResp, error) {
+	client := pb.NewChannelClient(m.cli.Conn())
+	return client.QueryPayout(ctx, in, opts...)
+}
+
 func (m *defaultChannel) ParseCallback(ctx context.Context, in *ParseCallbackReq, opts ...grpc.CallOption) (*ParseCallbackResp, error) {
 	client := pb.NewChannelClient(m.cli.Conn())
 	return client.ParseCallback(ctx, in, opts...)
+}
+
+func (m *defaultChannel) QueryBalance(ctx context.Context, in *QueryBalanceReq, opts ...grpc.CallOption) (*QueryBalanceResp, error) {
+	client := pb.NewChannelClient(m.cli.Conn())
+	return client.QueryBalance(ctx, in, opts...)
+}
+
+func (m *defaultChannel) GetFxRate(ctx context.Context, in *GetFxRateReq, opts ...grpc.CallOption) (*GetFxRateResp, error) {
+	client := pb.NewChannelClient(m.cli.Conn())
+	return client.GetFxRate(ctx, in, opts...)
 }

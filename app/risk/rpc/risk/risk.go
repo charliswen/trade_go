@@ -22,11 +22,17 @@ type (
 	ListNameListReq         = pb.ListNameListReq
 	ListNameListResp        = pb.ListNameListResp
 	NameListItem            = pb.NameListItem
+	ReportAlertSignalReq    = pb.ReportAlertSignalReq
+	ReportAlertSignalResp   = pb.ReportAlertSignalResp
+	UpsertNameListReq       = pb.UpsertNameListReq
+	UpsertNameListResp      = pb.UpsertNameListResp
 
 	Risk interface {
 		EvaluateTransaction(ctx context.Context, in *EvaluateTransactionReq, opts ...grpc.CallOption) (*EvaluateTransactionResp, error)
 		ListNameList(ctx context.Context, in *ListNameListReq, opts ...grpc.CallOption) (*ListNameListResp, error)
+		UpsertNameList(ctx context.Context, in *UpsertNameListReq, opts ...grpc.CallOption) (*UpsertNameListResp, error)
 		ListAlertEvents(ctx context.Context, in *ListAlertEventsReq, opts ...grpc.CallOption) (*ListAlertEventsResp, error)
+		ReportAlertSignal(ctx context.Context, in *ReportAlertSignalReq, opts ...grpc.CallOption) (*ReportAlertSignalResp, error)
 	}
 
 	defaultRisk struct {
@@ -50,7 +56,17 @@ func (m *defaultRisk) ListNameList(ctx context.Context, in *ListNameListReq, opt
 	return client.ListNameList(ctx, in, opts...)
 }
 
+func (m *defaultRisk) UpsertNameList(ctx context.Context, in *UpsertNameListReq, opts ...grpc.CallOption) (*UpsertNameListResp, error) {
+	client := pb.NewRiskClient(m.cli.Conn())
+	return client.UpsertNameList(ctx, in, opts...)
+}
+
 func (m *defaultRisk) ListAlertEvents(ctx context.Context, in *ListAlertEventsReq, opts ...grpc.CallOption) (*ListAlertEventsResp, error) {
 	client := pb.NewRiskClient(m.cli.Conn())
 	return client.ListAlertEvents(ctx, in, opts...)
+}
+
+func (m *defaultRisk) ReportAlertSignal(ctx context.Context, in *ReportAlertSignalReq, opts ...grpc.CallOption) (*ReportAlertSignalResp, error) {
+	client := pb.NewRiskClient(m.cli.Conn())
+	return client.ReportAlertSignal(ctx, in, opts...)
 }

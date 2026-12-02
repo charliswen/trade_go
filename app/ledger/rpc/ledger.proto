@@ -80,14 +80,71 @@ message SettlePayoutReq {
   string order_no = 2;
   uint64 merchant_id = 3;
   string currency = 4;
-  string outcome = 5; // SUCCESS / FINAL_FAIL / PARTIAL_SUCCESS
+  string outcome = 5; // SUCCESS / FINAL_FAIL / PARTIAL_SUCCESS（严禁传入 UNKNOWN）
   string deduct_amount = 6;
   string unfreeze_amount = 7;
   string trace_id = 8;
+  string merchant_fee = 9; // 从 deduct_amount 中拆出归属 PLATFORM_FEE 的手续费
+  uint32 sub_seq = 10;     // 同单多次结算子序号（默认 1，部分成功人工退回阶段传 2）
 }
 
 message SettlePayoutResp {
   string journal_no = 1;
+}
+
+// 退款 / 预拒付 / 正式拒付资金冻结或扣减请求（余额不足部分自动进入待补扣队列）。
+message DeductForDisputeReq {
+  string idempotency_key = 1;
+  int32 source_type = 2; // 1:退款本金; 2:退款费; 3:预拒付费; 4:拒付本金; 5:拒付费; 6:退款转争议补扣费
+  string biz_no = 3;
+  uint64 merchant_id = 4;
+  string currency = 5;
+  string amount = 6;
+  string fee_amount = 7;
+  bool allow_pending_deduct = 8; // 余额不足时是否允许转入 t_ledger_pending_deduct
+  string trace_id = 9;
+}
+
+message DeductForDisputeResp {
+  string journal_no = 1;
+  string deducted_amount = 2;
+  string pending_deduct_amount = 3;
+  string pending_deduct_no = 4;
+}
+
+message LedgerEntryInfo {
+  uint64 id = 1;
+  string entry_no = 2;
+  string journal_no = 3;
+  uint64 account_id = 4;
+  int32 owner_type = 5;
+  uint64 owner_id = 6;
+  string currency = 7;
+  int32 pool_type = 8;
+  int32 direction = 9; // 1:增加; 2:减少
+  string biz_type = 10;
+  string biz_no = 11;
+  string amount = 12;
+  string balance_before = 13;
+  string balance_after = 14;
+  string remark = 15;
+  string created_at = 16;
+}
+
+message ListLedgerEntriesReq {
+  int64 page = 1;
+  int64 page_size = 2;
+  uint64 account_id = 3;
+  int32 owner_type = 4;
+  uint64 owner_id = 5;
+  string currency = 6;
+  string biz_type = 7;
+  string biz_no = 8;
+}
+
+message ListLedgerEntriesResp {
+  int64 total = 1;
+  repeated LedgerEntryInfo items = 2;
 }
 
 message CommissionStatementInfo {
@@ -124,5 +181,7 @@ service Ledger {
   rpc CreditPayin(CreditPayinReq) returns (CreditPayinResp);
   rpc FreezeForPayout(FreezeForPayoutReq) returns (FreezeForPayoutResp);
   rpc SettlePayout(SettlePayoutReq) returns (SettlePayoutResp);
+  rpc DeductForDispute(DeductForDisputeReq) returns (DeductForDisputeResp);
+  rpc ListLedgerEntries(ListLedgerEntriesReq) returns (ListLedgerEntriesResp);
   rpc ListCommissionStatements(ListCommissionStatementsReq) returns (ListCommissionStatementsResp);
 }

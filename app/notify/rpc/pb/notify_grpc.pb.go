@@ -23,6 +23,7 @@ const (
 	Notify_ResendWebhook_FullMethodName    = "/notify.Notify/ResendWebhook"
 	Notify_SendMockCallback_FullMethodName = "/notify.Notify/SendMockCallback"
 	Notify_ListWebhookTasks_FullMethodName = "/notify.Notify/ListWebhookTasks"
+	Notify_ListWebhookLogs_FullMethodName  = "/notify.Notify/ListWebhookLogs"
 )
 
 // NotifyClient is the client API for Notify service.
@@ -33,6 +34,7 @@ type NotifyClient interface {
 	ResendWebhook(ctx context.Context, in *ResendWebhookReq, opts ...grpc.CallOption) (*ResendWebhookResp, error)
 	SendMockCallback(ctx context.Context, in *SendMockCallbackReq, opts ...grpc.CallOption) (*SendMockCallbackResp, error)
 	ListWebhookTasks(ctx context.Context, in *ListWebhookTasksReq, opts ...grpc.CallOption) (*ListWebhookTasksResp, error)
+	ListWebhookLogs(ctx context.Context, in *ListWebhookLogsReq, opts ...grpc.CallOption) (*ListWebhookLogsResp, error)
 }
 
 type notifyClient struct {
@@ -83,6 +85,16 @@ func (c *notifyClient) ListWebhookTasks(ctx context.Context, in *ListWebhookTask
 	return out, nil
 }
 
+func (c *notifyClient) ListWebhookLogs(ctx context.Context, in *ListWebhookLogsReq, opts ...grpc.CallOption) (*ListWebhookLogsResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListWebhookLogsResp)
+	err := c.cc.Invoke(ctx, Notify_ListWebhookLogs_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // NotifyServer is the server API for Notify service.
 // All implementations must embed UnimplementedNotifyServer
 // for forward compatibility.
@@ -91,6 +103,7 @@ type NotifyServer interface {
 	ResendWebhook(context.Context, *ResendWebhookReq) (*ResendWebhookResp, error)
 	SendMockCallback(context.Context, *SendMockCallbackReq) (*SendMockCallbackResp, error)
 	ListWebhookTasks(context.Context, *ListWebhookTasksReq) (*ListWebhookTasksResp, error)
+	ListWebhookLogs(context.Context, *ListWebhookLogsReq) (*ListWebhookLogsResp, error)
 	mustEmbedUnimplementedNotifyServer()
 }
 
@@ -112,6 +125,9 @@ func (UnimplementedNotifyServer) SendMockCallback(context.Context, *SendMockCall
 }
 func (UnimplementedNotifyServer) ListWebhookTasks(context.Context, *ListWebhookTasksReq) (*ListWebhookTasksResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListWebhookTasks not implemented")
+}
+func (UnimplementedNotifyServer) ListWebhookLogs(context.Context, *ListWebhookLogsReq) (*ListWebhookLogsResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListWebhookLogs not implemented")
 }
 func (UnimplementedNotifyServer) mustEmbedUnimplementedNotifyServer() {}
 func (UnimplementedNotifyServer) testEmbeddedByValue()                {}
@@ -206,6 +222,24 @@ func _Notify_ListWebhookTasks_Handler(srv interface{}, ctx context.Context, dec 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Notify_ListWebhookLogs_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListWebhookLogsReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(NotifyServer).ListWebhookLogs(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Notify_ListWebhookLogs_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(NotifyServer).ListWebhookLogs(ctx, req.(*ListWebhookLogsReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // Notify_ServiceDesc is the grpc.ServiceDesc for Notify service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -228,6 +262,10 @@ var Notify_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ListWebhookTasks",
 			Handler:    _Notify_ListWebhookTasks_Handler,
+		},
+		{
+			MethodName: "ListWebhookLogs",
+			Handler:    _Notify_ListWebhookLogs_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

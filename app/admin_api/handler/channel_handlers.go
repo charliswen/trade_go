@@ -3,10 +3,18 @@ package handler
 import (
 	"net/http"
 
+	"github.com/charliswen/trade_go/app/admin_api/perm"
 	"github.com/charliswen/trade_go/app/admin_api/svc"
 	chpb "github.com/charliswen/trade_go/app/channel/rpc/pb"
 	"github.com/charliswen/trade_go/pkg/errx"
 )
+
+// channelRoutes 声明渠道与路由域全部后台路由（转发至 channel-rpc）。
+func channelRoutes(svcCtx *svc.ServiceContext) []RouteSpec {
+	return []RouteSpec{
+		{Method: http.MethodGet, Path: "/v1/channels", Auth: AuthPerm, Perms: []string{perm.ChannelView}, Handler: listChannelsHandler(svcCtx)},
+	}
+}
 
 // listChannelsHandler 处理上游通道分页查询（GET /v1/channels），透传至 channel-rpc。
 func listChannelsHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {

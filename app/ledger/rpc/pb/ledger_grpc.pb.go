@@ -24,6 +24,8 @@ const (
 	Ledger_CreditPayin_FullMethodName              = "/ledger.Ledger/CreditPayin"
 	Ledger_FreezeForPayout_FullMethodName          = "/ledger.Ledger/FreezeForPayout"
 	Ledger_SettlePayout_FullMethodName             = "/ledger.Ledger/SettlePayout"
+	Ledger_DeductForDispute_FullMethodName         = "/ledger.Ledger/DeductForDispute"
+	Ledger_ListLedgerEntries_FullMethodName        = "/ledger.Ledger/ListLedgerEntries"
 	Ledger_ListCommissionStatements_FullMethodName = "/ledger.Ledger/ListCommissionStatements"
 )
 
@@ -36,6 +38,8 @@ type LedgerClient interface {
 	CreditPayin(ctx context.Context, in *CreditPayinReq, opts ...grpc.CallOption) (*CreditPayinResp, error)
 	FreezeForPayout(ctx context.Context, in *FreezeForPayoutReq, opts ...grpc.CallOption) (*FreezeForPayoutResp, error)
 	SettlePayout(ctx context.Context, in *SettlePayoutReq, opts ...grpc.CallOption) (*SettlePayoutResp, error)
+	DeductForDispute(ctx context.Context, in *DeductForDisputeReq, opts ...grpc.CallOption) (*DeductForDisputeResp, error)
+	ListLedgerEntries(ctx context.Context, in *ListLedgerEntriesReq, opts ...grpc.CallOption) (*ListLedgerEntriesResp, error)
 	ListCommissionStatements(ctx context.Context, in *ListCommissionStatementsReq, opts ...grpc.CallOption) (*ListCommissionStatementsResp, error)
 }
 
@@ -97,6 +101,26 @@ func (c *ledgerClient) SettlePayout(ctx context.Context, in *SettlePayoutReq, op
 	return out, nil
 }
 
+func (c *ledgerClient) DeductForDispute(ctx context.Context, in *DeductForDisputeReq, opts ...grpc.CallOption) (*DeductForDisputeResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeductForDisputeResp)
+	err := c.cc.Invoke(ctx, Ledger_DeductForDispute_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *ledgerClient) ListLedgerEntries(ctx context.Context, in *ListLedgerEntriesReq, opts ...grpc.CallOption) (*ListLedgerEntriesResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListLedgerEntriesResp)
+	err := c.cc.Invoke(ctx, Ledger_ListLedgerEntries_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *ledgerClient) ListCommissionStatements(ctx context.Context, in *ListCommissionStatementsReq, opts ...grpc.CallOption) (*ListCommissionStatementsResp, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ListCommissionStatementsResp)
@@ -116,6 +140,8 @@ type LedgerServer interface {
 	CreditPayin(context.Context, *CreditPayinReq) (*CreditPayinResp, error)
 	FreezeForPayout(context.Context, *FreezeForPayoutReq) (*FreezeForPayoutResp, error)
 	SettlePayout(context.Context, *SettlePayoutReq) (*SettlePayoutResp, error)
+	DeductForDispute(context.Context, *DeductForDisputeReq) (*DeductForDisputeResp, error)
+	ListLedgerEntries(context.Context, *ListLedgerEntriesReq) (*ListLedgerEntriesResp, error)
 	ListCommissionStatements(context.Context, *ListCommissionStatementsReq) (*ListCommissionStatementsResp, error)
 	mustEmbedUnimplementedLedgerServer()
 }
@@ -141,6 +167,12 @@ func (UnimplementedLedgerServer) FreezeForPayout(context.Context, *FreezeForPayo
 }
 func (UnimplementedLedgerServer) SettlePayout(context.Context, *SettlePayoutReq) (*SettlePayoutResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method SettlePayout not implemented")
+}
+func (UnimplementedLedgerServer) DeductForDispute(context.Context, *DeductForDisputeReq) (*DeductForDisputeResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeductForDispute not implemented")
+}
+func (UnimplementedLedgerServer) ListLedgerEntries(context.Context, *ListLedgerEntriesReq) (*ListLedgerEntriesResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListLedgerEntries not implemented")
 }
 func (UnimplementedLedgerServer) ListCommissionStatements(context.Context, *ListCommissionStatementsReq) (*ListCommissionStatementsResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListCommissionStatements not implemented")
@@ -256,6 +288,42 @@ func _Ledger_SettlePayout_Handler(srv interface{}, ctx context.Context, dec func
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Ledger_DeductForDispute_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeductForDisputeReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LedgerServer).DeductForDispute(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Ledger_DeductForDispute_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LedgerServer).DeductForDispute(ctx, req.(*DeductForDisputeReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Ledger_ListLedgerEntries_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListLedgerEntriesReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LedgerServer).ListLedgerEntries(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Ledger_ListLedgerEntries_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LedgerServer).ListLedgerEntries(ctx, req.(*ListLedgerEntriesReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _Ledger_ListCommissionStatements_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ListCommissionStatementsReq)
 	if err := dec(in); err != nil {
@@ -300,6 +368,14 @@ var Ledger_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "SettlePayout",
 			Handler:    _Ledger_SettlePayout_Handler,
+		},
+		{
+			MethodName: "DeductForDispute",
+			Handler:    _Ledger_DeductForDispute_Handler,
+		},
+		{
+			MethodName: "ListLedgerEntries",
+			Handler:    _Ledger_ListLedgerEntries_Handler,
 		},
 		{
 			MethodName: "ListCommissionStatements",

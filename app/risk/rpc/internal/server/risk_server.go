@@ -33,7 +33,17 @@ func (s *RiskServer) ListNameList(ctx context.Context, in *pb.ListNameListReq) (
 	return l.ListNameList(in)
 }
 
+func (s *RiskServer) UpsertNameList(ctx context.Context, in *pb.UpsertNameListReq) (*pb.UpsertNameListResp, error) {
+	l := logic.NewUpsertNameListLogic(ctx, s.svcCtx)
+	return l.UpsertNameList(in)
+}
+
 func (s *RiskServer) ListAlertEvents(ctx context.Context, in *pb.ListAlertEventsReq) (*pb.ListAlertEventsResp, error) {
 	l := logic.NewListAlertEventsLogic(ctx, s.svcCtx)
 	return l.ListAlertEvents(in)
+}
+
+func (s *RiskServer) ReportAlertSignal(ctx context.Context, in *pb.ReportAlertSignalReq) (*pb.ReportAlertSignalResp, error) {
+	l := logic.NewReportAlertSignalLogic(ctx, s.svcCtx)
+	return l.ReportAlertSignal(in)
 }

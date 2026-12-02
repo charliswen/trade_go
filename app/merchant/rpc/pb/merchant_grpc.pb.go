@@ -24,6 +24,8 @@ const (
 	Merchant_ListMerchants_FullMethodName        = "/merchant.Merchant/ListMerchants"
 	Merchant_UpdateMerchantStatus_FullMethodName = "/merchant.Merchant/UpdateMerchantStatus"
 	Merchant_BindReferrer_FullMethodName         = "/merchant.Merchant/BindReferrer"
+	Merchant_VerifyMerchantAccess_FullMethodName = "/merchant.Merchant/VerifyMerchantAccess"
+	Merchant_ListReferrers_FullMethodName        = "/merchant.Merchant/ListReferrers"
 )
 
 // MerchantClient is the client API for Merchant service.
@@ -35,6 +37,8 @@ type MerchantClient interface {
 	ListMerchants(ctx context.Context, in *ListMerchantsReq, opts ...grpc.CallOption) (*ListMerchantsResp, error)
 	UpdateMerchantStatus(ctx context.Context, in *UpdateMerchantStatusReq, opts ...grpc.CallOption) (*UpdateMerchantStatusResp, error)
 	BindReferrer(ctx context.Context, in *BindReferrerReq, opts ...grpc.CallOption) (*BindReferrerResp, error)
+	VerifyMerchantAccess(ctx context.Context, in *VerifyMerchantAccessReq, opts ...grpc.CallOption) (*VerifyMerchantAccessResp, error)
+	ListReferrers(ctx context.Context, in *ListReferrersReq, opts ...grpc.CallOption) (*ListReferrersResp, error)
 }
 
 type merchantClient struct {
@@ -95,6 +99,26 @@ func (c *merchantClient) BindReferrer(ctx context.Context, in *BindReferrerReq, 
 	return out, nil
 }
 
+func (c *merchantClient) VerifyMerchantAccess(ctx context.Context, in *VerifyMerchantAccessReq, opts ...grpc.CallOption) (*VerifyMerchantAccessResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(VerifyMerchantAccessResp)
+	err := c.cc.Invoke(ctx, Merchant_VerifyMerchantAccess_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *merchantClient) ListReferrers(ctx context.Context, in *ListReferrersReq, opts ...grpc.CallOption) (*ListReferrersResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListReferrersResp)
+	err := c.cc.Invoke(ctx, Merchant_ListReferrers_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // MerchantServer is the server API for Merchant service.
 // All implementations must embed UnimplementedMerchantServer
 // for forward compatibility.
@@ -104,6 +128,8 @@ type MerchantServer interface {
 	ListMerchants(context.Context, *ListMerchantsReq) (*ListMerchantsResp, error)
 	UpdateMerchantStatus(context.Context, *UpdateMerchantStatusReq) (*UpdateMerchantStatusResp, error)
 	BindReferrer(context.Context, *BindReferrerReq) (*BindReferrerResp, error)
+	VerifyMerchantAccess(context.Context, *VerifyMerchantAccessReq) (*VerifyMerchantAccessResp, error)
+	ListReferrers(context.Context, *ListReferrersReq) (*ListReferrersResp, error)
 	mustEmbedUnimplementedMerchantServer()
 }
 
@@ -128,6 +154,12 @@ func (UnimplementedMerchantServer) UpdateMerchantStatus(context.Context, *Update
 }
 func (UnimplementedMerchantServer) BindReferrer(context.Context, *BindReferrerReq) (*BindReferrerResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method BindReferrer not implemented")
+}
+func (UnimplementedMerchantServer) VerifyMerchantAccess(context.Context, *VerifyMerchantAccessReq) (*VerifyMerchantAccessResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method VerifyMerchantAccess not implemented")
+}
+func (UnimplementedMerchantServer) ListReferrers(context.Context, *ListReferrersReq) (*ListReferrersResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListReferrers not implemented")
 }
 func (UnimplementedMerchantServer) mustEmbedUnimplementedMerchantServer() {}
 func (UnimplementedMerchantServer) testEmbeddedByValue()                  {}
@@ -240,6 +272,42 @@ func _Merchant_BindReferrer_Handler(srv interface{}, ctx context.Context, dec fu
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Merchant_VerifyMerchantAccess_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(VerifyMerchantAccessReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MerchantServer).VerifyMerchantAccess(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Merchant_VerifyMerchantAccess_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MerchantServer).VerifyMerchantAccess(ctx, req.(*VerifyMerchantAccessReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Merchant_ListReferrers_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListReferrersReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MerchantServer).ListReferrers(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Merchant_ListReferrers_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MerchantServer).ListReferrers(ctx, req.(*ListReferrersReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // Merchant_ServiceDesc is the grpc.ServiceDesc for Merchant service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -266,6 +334,14 @@ var Merchant_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "BindReferrer",
 			Handler:    _Merchant_BindReferrer_Handler,
+		},
+		{
+			MethodName: "VerifyMerchantAccess",
+			Handler:    _Merchant_VerifyMerchantAccess_Handler,
+		},
+		{
+			MethodName: "ListReferrers",
+			Handler:    _Merchant_ListReferrers_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

@@ -154,11 +154,139 @@ message ParseCallbackResp {
   int32 verify_status = 10;
 }
 
+// 智能路由选通道请求（供 payin-rpc / payout-rpc 下单前选路）。
+message SelectRouteReq {
+  string trace_id = 1;
+  int32 biz_type = 2; // 1:代收; 2:代付
+  uint64 merchant_id = 3;
+  string business_type = 4;
+  string method_code = 5;
+  string country_code = 6;
+  string currency = 7;
+  string amount = 8; // decimal 字符串
+  string card_bin = 9;
+  repeated string exclude_channels = 10; // 级联重试时排除已失败通道
+}
+
+message RouteCandidate {
+  string channel_code = 1;
+  string account_code = 2;
+  string adapter_code = 3;
+  string callback_domain = 4;
+  string return_domain = 5;
+  bool support_partial_auto_refund = 6;
+  bool allow_failover = 7;
+  int32 minor_unit = 8;
+}
+
+message SelectRouteResp {
+  repeated RouteCandidate candidates = 1;
+}
+
+// 上游代收主动查单请求。
+message QueryPayinReq {
+  string trace_id = 1;
+  string order_no = 2;
+  string channel_order_no = 3;
+  string channel_code = 4;
+  string account_code = 5;
+  int32 trigger_type = 6; // 1:定时查单; 3:人工同步
+  uint64 operator_id = 7;
+}
+
+message QueryPayinResp {
+  uint64 channel_log_id = 1;
+  string channel_order_no = 2;
+  string standard_status = 3; // PENDING / SUCCESS / FINAL_FAIL / UNKNOWN
+  string raw_code = 4;
+  string raw_message = 5;
+}
+
+// 上游代收退款派发请求。
+message CreateRefundReq {
+  string trace_id = 1;
+  string refund_no = 2;
+  string order_no = 3;
+  string channel_order_no = 4;
+  string channel_code = 5;
+  string account_code = 6;
+  string currency = 7;
+  int32 minor_unit = 8;
+  string amount = 9; // decimal 字符串
+  string reason = 10;
+}
+
+message CreateRefundResp {
+  uint64 channel_log_id = 1;
+  string channel_refund_no = 2;
+  string standard_status = 3; // PENDING / SUCCESS / FINAL_FAIL / UNKNOWN
+  string raw_code = 4;
+  string raw_message = 5;
+}
+
+// 上游代付主动查单请求（核实 UNKNOWN / PENDING 终态的关键接口）。
+message QueryPayoutReq {
+  string trace_id = 1;
+  string order_no = 2;
+  string channel_order_no = 3;
+  string channel_code = 4;
+  string account_code = 5;
+  int32 trigger_type = 6; // 1:定时查单; 3:人工核实
+  uint64 operator_id = 7;
+}
+
+message QueryPayoutResp {
+  uint64 channel_log_id = 1;
+  string channel_order_no = 2;
+  string standard_status = 3; // PENDING / SUCCESS / PARTIAL_SUCCESS / FINAL_FAIL / UNKNOWN
+  string success_amount = 4;
+  string failed_amount = 5;
+  string raw_code = 6;
+  string raw_message = 7;
+}
+
+// 上游渠道账户余额实时查询请求。
+message QueryBalanceReq {
+  string trace_id = 1;
+  string channel_code = 2;
+  string account_code = 3;
+  string currency = 4;
+  uint64 operator_id = 5;
+}
+
+message QueryBalanceResp {
+  string currency = 1;
+  string available = 2;
+  string frozen = 3;
+  string pending = 4;
+  string refreshed_at = 5;
+}
+
+// 平台基准汇率查询请求（供 ledger 换汇/提现与 analytics USD 折算使用）。
+message GetFxRateReq {
+  string base_currency = 1;
+  string quote_currency = 2;
+}
+
+message GetFxRateResp {
+  string base_currency = 1;
+  string quote_currency = 2;
+  string rate = 3; // DECIMAL(18,8) 字符串
+  string source = 4;
+  string effective_at = 5;
+}
+
 service Channel {
   rpc ListCurrencies(ListCurrenciesReq) returns (ListCurrenciesResp);
   rpc ListPaymentMethods(ListPaymentMethodsReq) returns (ListPaymentMethodsResp);
   rpc ListChannels(ListChannelsReq) returns (ListChannelsResp);
+  rpc SelectRoute(SelectRouteReq) returns (SelectRouteResp);
   rpc CreatePayin(CreatePayinReq) returns (CreatePayinResp);
+  rpc QueryPayin(QueryPayinReq) returns (QueryPayinResp);
+  rpc CreateRefund(CreateRefundReq) returns (CreateRefundResp);
   rpc CreatePayout(CreatePayoutReq) returns (CreatePayoutResp);
+  rpc QueryPayout(QueryPayoutReq) returns (QueryPayoutResp);
   rpc ParseCallback(ParseCallbackReq) returns (ParseCallbackResp);
+  rpc QueryBalance(QueryBalanceReq) returns (QueryBalanceResp);
+  rpc GetFxRate(GetFxRateReq) returns (GetFxRateResp);
 }

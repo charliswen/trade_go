@@ -1,10 +1,12 @@
-// Package handler 实现 admin_api 的声明式路由表、启动期权限防漏检校验及 HTTP 接口处理函数。
+// Package handler 实现 admin_api 的声明式分域路由表、启动期权限防漏检校验及 HTTP 接口处理函数。
+// 各业务域的路由与处理函数按 *_handlers.go 独立分文件维护，避免多人并行开发时在 routes.go 产生冲突。
 package handler
 
 import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/zeromicro/go-zero/rest"
@@ -38,8 +40,33 @@ type RouteSpec struct {
 	Handler http.HandlerFunc // 业务处理函数
 }
 
-// BuildRouteSpecs 返回 admin_api 的完整声明式路由表；新增后台接口必须统一登记于此。
+// BuildRouteSpecs 汇总所有业务域的声明式路由表。
+// 新增接口请直接在对应域的 *_handlers.go（如 finance_handlers.go / trade_handlers.go）中追加，无需改动本文件。
 func BuildRouteSpecs(svcCtx *svc.ServiceContext) []RouteSpec {
+	groups := [][]RouteSpec{
+		commonRoutes(svcCtx),
+		analyticsRoutes(svcCtx),
+		merchantRoutes(svcCtx),
+		channelRoutes(svcCtx),
+		financeRoutes(svcCtx),
+		tradeRoutes(svcCtx),
+		riskRoutes(svcCtx),
+		notifyRoutes(svcCtx),
+		imRoutes(svcCtx),
+	}
+	total := 0
+	for _, g := range groups {
+		total += len(g)
+	}
+	specs := make([]RouteSpec, 0, total)
+	for _, g := range groups {
+		specs = append(specs, g...)
+	}
+	return specs
+}
+
+// commonRoutes 注册容器健康探针、platform_admin 内部角色删除回调、登录身份查询及公共字典接口。
+func commonRoutes(svcCtx *svc.ServiceContext) []RouteSpec {
 	return []RouteSpec{
 		// 1. 标准容器健康探针
 		{Method: http.MethodGet, Path: "/livez", Auth: AuthProbe, Handler: svcCtx.HealthProbe.LivezHandler},
@@ -52,19 +79,6 @@ func BuildRouteSpecs(svcCtx *svc.ServiceContext) []RouteSpec {
 		{Method: http.MethodGet, Path: "/v1/me", Auth: AuthLoginOnly, Handler: meHandler},
 		{Method: http.MethodGet, Path: "/v1/dictionaries/currencies", Auth: AuthLoginOnly, Handler: listCurrenciesHandler(svcCtx)},
 		{Method: http.MethodGet, Path: "/v1/dictionaries/payment-methods", Auth: AuthLoginOnly, Handler: listPaymentMethodsHandler(svcCtx)},
-
-		// 4. 数据看板域
-		{Method: http.MethodGet, Path: "/v1/dashboard/ping", Auth: AuthPerm, Perms: []string{perm.DashboardView}, Handler: dashboardPingHandler},
-
-		// 5. 商户管理域（转发至 merchant-rpc）
-		{Method: http.MethodGet, Path: "/v1/merchants", Auth: AuthPerm, Perms: []string{perm.MerchantView, perm.FinanceView}, Handler: listMerchantsHandler(svcCtx)},
-		{Method: http.MethodPost, Path: "/v1/merchants", Auth: AuthPerm, Perms: []string{perm.MerchantCreate}, Handler: createMerchantHandler(svcCtx)},
-		{Method: http.MethodGet, Path: "/v1/merchants/:id", Auth: AuthPerm, Perms: []string{perm.MerchantView, perm.FinanceView}, Handler: getMerchantHandler(svcCtx)},
-		{Method: http.MethodPost, Path: "/v1/merchants/:id/status", Auth: AuthPerm, Perms: []string{perm.MerchantStatus}, Handler: updateMerchantStatusHandler(svcCtx)},
-		{Method: http.MethodPost, Path: "/v1/merchants/:id/referrers", Auth: AuthPerm, Perms: []string{perm.MerchantEdit, perm.FinanceCommissionManage}, Handler: bindReferrerHandler(svcCtx)},
-
-		// 6. 通道管理域（转发至 channel-rpc）
-		{Method: http.MethodGet, Path: "/v1/channels", Auth: AuthPerm, Perms: []string{perm.ChannelView}, Handler: listChannelsHandler(svcCtx)},
 	}
 }
 
@@ -172,18 +186,21 @@ func meHandler(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// dashboardPingHandler 看板连通性探活接口，用于联调验证权限码校验链路。
-func dashboardPingHandler(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]any{
-		"status":   "ok",
-		"service":  "trade-admin-api",
-		"trace_id": trace.FromContext(r.Context()),
-	})
-}
-
 // writeJSON 输出标准 UTF-8 JSON 响应。
 func writeJSON(w http.ResponseWriter, status int, payload any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(payload)
+}
+
+// parseInt64 将查询参数安全解析为 int64，为空或解析失败时返回默认值 def。
+func parseInt64(s string, def int64) int64 {
+	if s == "" {
+		return def
+	}
+	v, err := strconv.ParseInt(s, 10, 64)
+	if err != nil {
+		return def
+	}
+	return v
 }

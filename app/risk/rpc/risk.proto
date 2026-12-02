@@ -79,8 +79,44 @@ message ListAlertEventsResp {
   repeated AlertEventItem items = 2;
 }
 
+// 维护统一风控黑白灰名单（供运营后台与拒付自动拉黑使用）。
+message UpsertNameListReq {
+  int32 list_type = 1;   // 1:黑; 2:白; 3:灰
+  int32 entity_type = 2; // 1:IP; 2:设备; 3:邮箱; 4:卡指纹; 6:代付账号
+  string entity_value = 3;
+  int32 biz_type = 4;    // 0:全部; 1:代收; 2:代付
+  uint64 merchant_id = 5; // 0:平台全局
+  string reason = 6;
+  string expire_at = 7;  // UTC RFC3339，空表示永久
+  int32 status = 8;      // 1:启用; 2:禁用
+  uint64 operator_id = 9;
+}
+
+message UpsertNameListResp {
+  uint64 id = 1;
+}
+
+// 上报运行期预警信号（连续创建失败、上游拉单超时、退款转争议、余额低水位）。
+message ReportAlertSignalReq {
+  string trace_id = 1;
+  int32 alert_scene = 2; // 1:创建失败; 2:通道耗时超时; 3:余额预警; 4:拒付率红线; 5:退款转争议
+  int32 biz_type = 3;
+  string channel_code = 4;
+  uint64 merchant_id = 5;
+  string biz_ref_no = 6;
+  string metric_value = 7;
+  string detail = 8;
+}
+
+message ReportAlertSignalResp {
+  bool triggered = 1;
+  string alert_no = 2;
+}
+
 service Risk {
   rpc EvaluateTransaction(EvaluateTransactionReq) returns (EvaluateTransactionResp);
   rpc ListNameList(ListNameListReq) returns (ListNameListResp);
+  rpc UpsertNameList(UpsertNameListReq) returns (UpsertNameListResp);
   rpc ListAlertEvents(ListAlertEventsReq) returns (ListAlertEventsResp);
+  rpc ReportAlertSignal(ReportAlertSignalReq) returns (ReportAlertSignalResp);
 }

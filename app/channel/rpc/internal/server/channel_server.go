@@ -38,9 +38,24 @@ func (s *ChannelServer) ListChannels(ctx context.Context, in *pb.ListChannelsReq
 	return l.ListChannels(in)
 }
 
+func (s *ChannelServer) SelectRoute(ctx context.Context, in *pb.SelectRouteReq) (*pb.SelectRouteResp, error) {
+	l := logic.NewSelectRouteLogic(ctx, s.svcCtx)
+	return l.SelectRoute(in)
+}
+
 func (s *ChannelServer) CreatePayin(ctx context.Context, in *pb.CreatePayinReq) (*pb.CreatePayinResp, error) {
 	l := logic.NewCreatePayinLogic(ctx, s.svcCtx)
 	return l.CreatePayin(in)
+}
+
+func (s *ChannelServer) QueryPayin(ctx context.Context, in *pb.QueryPayinReq) (*pb.QueryPayinResp, error) {
+	l := logic.NewQueryPayinLogic(ctx, s.svcCtx)
+	return l.QueryPayin(in)
+}
+
+func (s *ChannelServer) CreateRefund(ctx context.Context, in *pb.CreateRefundReq) (*pb.CreateRefundResp, error) {
+	l := logic.NewCreateRefundLogic(ctx, s.svcCtx)
+	return l.CreateRefund(in)
 }
 
 func (s *ChannelServer) CreatePayout(ctx context.Context, in *pb.CreatePayoutReq) (*pb.CreatePayoutResp, error) {
@@ -48,7 +63,22 @@ func (s *ChannelServer) CreatePayout(ctx context.Context, in *pb.CreatePayoutReq
 	return l.CreatePayout(in)
 }
 
+func (s *ChannelServer) QueryPayout(ctx context.Context, in *pb.QueryPayoutReq) (*pb.QueryPayoutResp, error) {
+	l := logic.NewQueryPayoutLogic(ctx, s.svcCtx)
+	return l.QueryPayout(in)
+}
+
 func (s *ChannelServer) ParseCallback(ctx context.Context, in *pb.ParseCallbackReq) (*pb.ParseCallbackResp, error) {
 	l := logic.NewParseCallbackLogic(ctx, s.svcCtx)
 	return l.ParseCallback(in)
+}
+
+func (s *ChannelServer) QueryBalance(ctx context.Context, in *pb.QueryBalanceReq) (*pb.QueryBalanceResp, error) {
+	l := logic.NewQueryBalanceLogic(ctx, s.svcCtx)
+	return l.QueryBalance(in)
+}
+
+func (s *ChannelServer) GetFxRate(ctx context.Context, in *pb.GetFxRateReq) (*pb.GetFxRateResp, error) {
+	l := logic.NewGetFxRateLogic(ctx, s.svcCtx)
+	return l.GetFxRate(in)
 }

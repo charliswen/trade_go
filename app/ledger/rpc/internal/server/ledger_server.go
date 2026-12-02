@@ -48,6 +48,16 @@ func (s *LedgerServer) SettlePayout(ctx context.Context, in *pb.SettlePayoutReq)
 	return l.SettlePayout(in)
 }
 
+func (s *LedgerServer) DeductForDispute(ctx context.Context, in *pb.DeductForDisputeReq) (*pb.DeductForDisputeResp, error) {
+	l := logic.NewDeductForDisputeLogic(ctx, s.svcCtx)
+	return l.DeductForDispute(in)
+}
+
+func (s *LedgerServer) ListLedgerEntries(ctx context.Context, in *pb.ListLedgerEntriesReq) (*pb.ListLedgerEntriesResp, error) {
+	l := logic.NewListLedgerEntriesLogic(ctx, s.svcCtx)
+	return l.ListLedgerEntries(in)
+}
+
 func (s *LedgerServer) ListCommissionStatements(ctx context.Context, in *pb.ListCommissionStatementsReq) (*pb.ListCommissionStatementsResp, error) {
 	l := logic.NewListCommissionStatementsLogic(ctx, s.svcCtx)
 	return l.ListCommissionStatements(in)

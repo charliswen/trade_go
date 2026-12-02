@@ -21,7 +21,9 @@ const _ = grpc.SupportPackageIsVersion9
 const (
 	Risk_EvaluateTransaction_FullMethodName = "/risk.Risk/EvaluateTransaction"
 	Risk_ListNameList_FullMethodName        = "/risk.Risk/ListNameList"
+	Risk_UpsertNameList_FullMethodName      = "/risk.Risk/UpsertNameList"
 	Risk_ListAlertEvents_FullMethodName     = "/risk.Risk/ListAlertEvents"
+	Risk_ReportAlertSignal_FullMethodName   = "/risk.Risk/ReportAlertSignal"
 )
 
 // RiskClient is the client API for Risk service.
@@ -30,7 +32,9 @@ const (
 type RiskClient interface {
 	EvaluateTransaction(ctx context.Context, in *EvaluateTransactionReq, opts ...grpc.CallOption) (*EvaluateTransactionResp, error)
 	ListNameList(ctx context.Context, in *ListNameListReq, opts ...grpc.CallOption) (*ListNameListResp, error)
+	UpsertNameList(ctx context.Context, in *UpsertNameListReq, opts ...grpc.CallOption) (*UpsertNameListResp, error)
 	ListAlertEvents(ctx context.Context, in *ListAlertEventsReq, opts ...grpc.CallOption) (*ListAlertEventsResp, error)
+	ReportAlertSignal(ctx context.Context, in *ReportAlertSignalReq, opts ...grpc.CallOption) (*ReportAlertSignalResp, error)
 }
 
 type riskClient struct {
@@ -61,10 +65,30 @@ func (c *riskClient) ListNameList(ctx context.Context, in *ListNameListReq, opts
 	return out, nil
 }
 
+func (c *riskClient) UpsertNameList(ctx context.Context, in *UpsertNameListReq, opts ...grpc.CallOption) (*UpsertNameListResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpsertNameListResp)
+	err := c.cc.Invoke(ctx, Risk_UpsertNameList_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *riskClient) ListAlertEvents(ctx context.Context, in *ListAlertEventsReq, opts ...grpc.CallOption) (*ListAlertEventsResp, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ListAlertEventsResp)
 	err := c.cc.Invoke(ctx, Risk_ListAlertEvents_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *riskClient) ReportAlertSignal(ctx context.Context, in *ReportAlertSignalReq, opts ...grpc.CallOption) (*ReportAlertSignalResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ReportAlertSignalResp)
+	err := c.cc.Invoke(ctx, Risk_ReportAlertSignal_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -77,7 +101,9 @@ func (c *riskClient) ListAlertEvents(ctx context.Context, in *ListAlertEventsReq
 type RiskServer interface {
 	EvaluateTransaction(context.Context, *EvaluateTransactionReq) (*EvaluateTransactionResp, error)
 	ListNameList(context.Context, *ListNameListReq) (*ListNameListResp, error)
+	UpsertNameList(context.Context, *UpsertNameListReq) (*UpsertNameListResp, error)
 	ListAlertEvents(context.Context, *ListAlertEventsReq) (*ListAlertEventsResp, error)
+	ReportAlertSignal(context.Context, *ReportAlertSignalReq) (*ReportAlertSignalResp, error)
 	mustEmbedUnimplementedRiskServer()
 }
 
@@ -94,8 +120,14 @@ func (UnimplementedRiskServer) EvaluateTransaction(context.Context, *EvaluateTra
 func (UnimplementedRiskServer) ListNameList(context.Context, *ListNameListReq) (*ListNameListResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListNameList not implemented")
 }
+func (UnimplementedRiskServer) UpsertNameList(context.Context, *UpsertNameListReq) (*UpsertNameListResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpsertNameList not implemented")
+}
 func (UnimplementedRiskServer) ListAlertEvents(context.Context, *ListAlertEventsReq) (*ListAlertEventsResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListAlertEvents not implemented")
+}
+func (UnimplementedRiskServer) ReportAlertSignal(context.Context, *ReportAlertSignalReq) (*ReportAlertSignalResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method ReportAlertSignal not implemented")
 }
 func (UnimplementedRiskServer) mustEmbedUnimplementedRiskServer() {}
 func (UnimplementedRiskServer) testEmbeddedByValue()              {}
@@ -154,6 +186,24 @@ func _Risk_ListNameList_Handler(srv interface{}, ctx context.Context, dec func(i
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Risk_UpsertNameList_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpsertNameListReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(RiskServer).UpsertNameList(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Risk_UpsertNameList_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(RiskServer).UpsertNameList(ctx, req.(*UpsertNameListReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _Risk_ListAlertEvents_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ListAlertEventsReq)
 	if err := dec(in); err != nil {
@@ -168,6 +218,24 @@ func _Risk_ListAlertEvents_Handler(srv interface{}, ctx context.Context, dec fun
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(RiskServer).ListAlertEvents(ctx, req.(*ListAlertEventsReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Risk_ReportAlertSignal_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ReportAlertSignalReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(RiskServer).ReportAlertSignal(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Risk_ReportAlertSignal_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(RiskServer).ReportAlertSignal(ctx, req.(*ReportAlertSignalReq))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -188,8 +256,16 @@ var Risk_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _Risk_ListNameList_Handler,
 		},
 		{
+			MethodName: "UpsertNameList",
+			Handler:    _Risk_UpsertNameList_Handler,
+		},
+		{
 			MethodName: "ListAlertEvents",
 			Handler:    _Risk_ListAlertEvents_Handler,
+		},
+		{
+			MethodName: "ReportAlertSignal",
+			Handler:    _Risk_ReportAlertSignal_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

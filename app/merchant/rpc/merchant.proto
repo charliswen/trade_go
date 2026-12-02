@@ -106,10 +106,46 @@ message BindReferrerResp {
   uint64 binding_id = 1;
 }
 
+// 供 gateway / payin / payout 校验商户基础状态、业务开关与应用归属。
+message VerifyMerchantAccessReq {
+  uint64 merchant_id = 1;
+  string merchant_no = 2;
+  uint64 app_id = 3;
+  int32 biz_type = 4; // 1:代收; 2:代付
+}
+
+message VerifyMerchantAccessResp {
+  bool allowed = 1;
+  string deny_reason = 2;
+  MerchantInfo merchant = 3;
+}
+
+message ReferrerBindingInfo {
+  uint64 id = 1;
+  uint64 merchant_id = 2;
+  uint64 referrer_id = 3;
+  int32 coop_mode = 4; // 1:底价差价; 2:交易额固定比例+固定金额
+  int32 status = 5;
+  string effective_at = 6;
+  string expire_at = 7;
+}
+
+// 供 ledger 计佣引擎与运营后台查询商户生效中的介绍人绑定列表。
+message ListReferrersReq {
+  uint64 merchant_id = 1;
+  bool only_active = 2;
+}
+
+message ListReferrersResp {
+  repeated ReferrerBindingInfo items = 1;
+}
+
 service Merchant {
   rpc CreateMerchant(CreateMerchantReq) returns (CreateMerchantResp);
   rpc GetMerchant(GetMerchantReq) returns (GetMerchantResp);
   rpc ListMerchants(ListMerchantsReq) returns (ListMerchantsResp);
   rpc UpdateMerchantStatus(UpdateMerchantStatusReq) returns (UpdateMerchantStatusResp);
   rpc BindReferrer(BindReferrerReq) returns (BindReferrerResp);
+  rpc VerifyMerchantAccess(VerifyMerchantAccessReq) returns (VerifyMerchantAccessResp);
+  rpc ListReferrers(ListReferrersReq) returns (ListReferrersResp);
 }

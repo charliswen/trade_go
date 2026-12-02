@@ -745,6 +745,251 @@ func (x *ListWebhookTasksResp) GetItems() []*WebhookTaskInfo {
 	return nil
 }
 
+type WebhookLogInfo struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            uint64                 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	NotifyNo      string                 `protobuf:"bytes,2,opt,name=notify_no,json=notifyNo,proto3" json:"notify_no,omitempty"`
+	OrderNo       string                 `protobuf:"bytes,3,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"`
+	AttemptNo     uint32                 `protobuf:"varint,4,opt,name=attempt_no,json=attemptNo,proto3" json:"attempt_no,omitempty"`
+	TriggerType   int32                  `protobuf:"varint,5,opt,name=trigger_type,json=triggerType,proto3" json:"trigger_type,omitempty"` // 1:首次自动; 2:阶梯重试; 3:运营补发; 4:商户自助补发
+	HttpStatus    int32                  `protobuf:"varint,6,opt,name=http_status,json=httpStatus,proto3" json:"http_status,omitempty"`
+	IsSuccess     bool                   `protobuf:"varint,7,opt,name=is_success,json=isSuccess,proto3" json:"is_success,omitempty"`
+	ResponseBody  string                 `protobuf:"bytes,8,opt,name=response_body,json=responseBody,proto3" json:"response_body,omitempty"`
+	ErrorMsg      string                 `protobuf:"bytes,9,opt,name=error_msg,json=errorMsg,proto3" json:"error_msg,omitempty"`
+	CostMs        uint32                 `protobuf:"varint,10,opt,name=cost_ms,json=costMs,proto3" json:"cost_ms,omitempty"`
+	CreatedAt     string                 `protobuf:"bytes,11,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WebhookLogInfo) Reset() {
+	*x = WebhookLogInfo{}
+	mi := &file_app_notify_rpc_notify_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WebhookLogInfo) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WebhookLogInfo) ProtoMessage() {}
+
+func (x *WebhookLogInfo) ProtoReflect() protoreflect.Message {
+	mi := &file_app_notify_rpc_notify_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WebhookLogInfo.ProtoReflect.Descriptor instead.
+func (*WebhookLogInfo) Descriptor() ([]byte, []int) {
+	return file_app_notify_rpc_notify_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *WebhookLogInfo) GetId() uint64 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+func (x *WebhookLogInfo) GetNotifyNo() string {
+	if x != nil {
+		return x.NotifyNo
+	}
+	return ""
+}
+
+func (x *WebhookLogInfo) GetOrderNo() string {
+	if x != nil {
+		return x.OrderNo
+	}
+	return ""
+}
+
+func (x *WebhookLogInfo) GetAttemptNo() uint32 {
+	if x != nil {
+		return x.AttemptNo
+	}
+	return 0
+}
+
+func (x *WebhookLogInfo) GetTriggerType() int32 {
+	if x != nil {
+		return x.TriggerType
+	}
+	return 0
+}
+
+func (x *WebhookLogInfo) GetHttpStatus() int32 {
+	if x != nil {
+		return x.HttpStatus
+	}
+	return 0
+}
+
+func (x *WebhookLogInfo) GetIsSuccess() bool {
+	if x != nil {
+		return x.IsSuccess
+	}
+	return false
+}
+
+func (x *WebhookLogInfo) GetResponseBody() string {
+	if x != nil {
+		return x.ResponseBody
+	}
+	return ""
+}
+
+func (x *WebhookLogInfo) GetErrorMsg() string {
+	if x != nil {
+		return x.ErrorMsg
+	}
+	return ""
+}
+
+func (x *WebhookLogInfo) GetCostMs() uint32 {
+	if x != nil {
+		return x.CostMs
+	}
+	return 0
+}
+
+func (x *WebhookLogInfo) GetCreatedAt() string {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return ""
+}
+
+// 查询某条通知任务或订单的历次 HTTP 投递明细日志。
+type ListWebhookLogsReq struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Page          int64                  `protobuf:"varint,1,opt,name=page,proto3" json:"page,omitempty"`
+	PageSize      int64                  `protobuf:"varint,2,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	NotifyNo      string                 `protobuf:"bytes,3,opt,name=notify_no,json=notifyNo,proto3" json:"notify_no,omitempty"`
+	OrderNo       string                 `protobuf:"bytes,4,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListWebhookLogsReq) Reset() {
+	*x = ListWebhookLogsReq{}
+	mi := &file_app_notify_rpc_notify_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListWebhookLogsReq) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListWebhookLogsReq) ProtoMessage() {}
+
+func (x *ListWebhookLogsReq) ProtoReflect() protoreflect.Message {
+	mi := &file_app_notify_rpc_notify_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListWebhookLogsReq.ProtoReflect.Descriptor instead.
+func (*ListWebhookLogsReq) Descriptor() ([]byte, []int) {
+	return file_app_notify_rpc_notify_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *ListWebhookLogsReq) GetPage() int64 {
+	if x != nil {
+		return x.Page
+	}
+	return 0
+}
+
+func (x *ListWebhookLogsReq) GetPageSize() int64 {
+	if x != nil {
+		return x.PageSize
+	}
+	return 0
+}
+
+func (x *ListWebhookLogsReq) GetNotifyNo() string {
+	if x != nil {
+		return x.NotifyNo
+	}
+	return ""
+}
+
+func (x *ListWebhookLogsReq) GetOrderNo() string {
+	if x != nil {
+		return x.OrderNo
+	}
+	return ""
+}
+
+type ListWebhookLogsResp struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Total         int64                  `protobuf:"varint,1,opt,name=total,proto3" json:"total,omitempty"`
+	Items         []*WebhookLogInfo      `protobuf:"bytes,2,rep,name=items,proto3" json:"items,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListWebhookLogsResp) Reset() {
+	*x = ListWebhookLogsResp{}
+	mi := &file_app_notify_rpc_notify_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListWebhookLogsResp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListWebhookLogsResp) ProtoMessage() {}
+
+func (x *ListWebhookLogsResp) ProtoReflect() protoreflect.Message {
+	mi := &file_app_notify_rpc_notify_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListWebhookLogsResp.ProtoReflect.Descriptor instead.
+func (*ListWebhookLogsResp) Descriptor() ([]byte, []int) {
+	return file_app_notify_rpc_notify_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *ListWebhookLogsResp) GetTotal() int64 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
+}
+
+func (x *ListWebhookLogsResp) GetItems() []*WebhookLogInfo {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
 var File_app_notify_rpc_notify_proto protoreflect.FileDescriptor
 
 const file_app_notify_rpc_notify_proto_rawDesc = "" +
@@ -827,12 +1072,38 @@ const file_app_notify_rpc_notify_proto_rawDesc = "" +
 	"\x06status\x18\x05 \x01(\x05R\x06status\"[\n" +
 	"\x14ListWebhookTasksResp\x12\x14\n" +
 	"\x05total\x18\x01 \x01(\x03R\x05total\x12-\n" +
-	"\x05items\x18\x02 \x03(\v2\x17.notify.WebhookTaskInfoR\x05items2\xb5\x02\n" +
+	"\x05items\x18\x02 \x03(\v2\x17.notify.WebhookTaskInfoR\x05items\"\xd4\x02\n" +
+	"\x0eWebhookLogInfo\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x1b\n" +
+	"\tnotify_no\x18\x02 \x01(\tR\bnotifyNo\x12\x19\n" +
+	"\border_no\x18\x03 \x01(\tR\aorderNo\x12\x1d\n" +
+	"\n" +
+	"attempt_no\x18\x04 \x01(\rR\tattemptNo\x12!\n" +
+	"\ftrigger_type\x18\x05 \x01(\x05R\vtriggerType\x12\x1f\n" +
+	"\vhttp_status\x18\x06 \x01(\x05R\n" +
+	"httpStatus\x12\x1d\n" +
+	"\n" +
+	"is_success\x18\a \x01(\bR\tisSuccess\x12#\n" +
+	"\rresponse_body\x18\b \x01(\tR\fresponseBody\x12\x1b\n" +
+	"\terror_msg\x18\t \x01(\tR\berrorMsg\x12\x17\n" +
+	"\acost_ms\x18\n" +
+	" \x01(\rR\x06costMs\x12\x1d\n" +
+	"\n" +
+	"created_at\x18\v \x01(\tR\tcreatedAt\"}\n" +
+	"\x12ListWebhookLogsReq\x12\x12\n" +
+	"\x04page\x18\x01 \x01(\x03R\x04page\x12\x1b\n" +
+	"\tpage_size\x18\x02 \x01(\x03R\bpageSize\x12\x1b\n" +
+	"\tnotify_no\x18\x03 \x01(\tR\bnotifyNo\x12\x19\n" +
+	"\border_no\x18\x04 \x01(\tR\aorderNo\"Y\n" +
+	"\x13ListWebhookLogsResp\x12\x14\n" +
+	"\x05total\x18\x01 \x01(\x03R\x05total\x12,\n" +
+	"\x05items\x18\x02 \x03(\v2\x16.notify.WebhookLogInfoR\x05items2\x81\x03\n" +
 	"\x06Notify\x12G\n" +
 	"\x0eEnqueueWebhook\x12\x19.notify.EnqueueWebhookReq\x1a\x1a.notify.EnqueueWebhookResp\x12D\n" +
 	"\rResendWebhook\x12\x18.notify.ResendWebhookReq\x1a\x19.notify.ResendWebhookResp\x12M\n" +
 	"\x10SendMockCallback\x12\x1b.notify.SendMockCallbackReq\x1a\x1c.notify.SendMockCallbackResp\x12M\n" +
-	"\x10ListWebhookTasks\x12\x1b.notify.ListWebhookTasksReq\x1a\x1c.notify.ListWebhookTasksRespB\x06Z\x04./pbb\x06proto3"
+	"\x10ListWebhookTasks\x12\x1b.notify.ListWebhookTasksReq\x1a\x1c.notify.ListWebhookTasksResp\x12J\n" +
+	"\x0fListWebhookLogs\x12\x1a.notify.ListWebhookLogsReq\x1a\x1b.notify.ListWebhookLogsRespB\x06Z\x04./pbb\x06proto3"
 
 var (
 	file_app_notify_rpc_notify_proto_rawDescOnce sync.Once
@@ -846,7 +1117,7 @@ func file_app_notify_rpc_notify_proto_rawDescGZIP() []byte {
 	return file_app_notify_rpc_notify_proto_rawDescData
 }
 
-var file_app_notify_rpc_notify_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
+var file_app_notify_rpc_notify_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
 var file_app_notify_rpc_notify_proto_goTypes = []any{
 	(*WebhookTaskInfo)(nil),      // 0: notify.WebhookTaskInfo
 	(*EnqueueWebhookReq)(nil),    // 1: notify.EnqueueWebhookReq
@@ -857,22 +1128,28 @@ var file_app_notify_rpc_notify_proto_goTypes = []any{
 	(*SendMockCallbackResp)(nil), // 6: notify.SendMockCallbackResp
 	(*ListWebhookTasksReq)(nil),  // 7: notify.ListWebhookTasksReq
 	(*ListWebhookTasksResp)(nil), // 8: notify.ListWebhookTasksResp
+	(*WebhookLogInfo)(nil),       // 9: notify.WebhookLogInfo
+	(*ListWebhookLogsReq)(nil),   // 10: notify.ListWebhookLogsReq
+	(*ListWebhookLogsResp)(nil),  // 11: notify.ListWebhookLogsResp
 }
 var file_app_notify_rpc_notify_proto_depIdxs = []int32{
-	0, // 0: notify.ListWebhookTasksResp.items:type_name -> notify.WebhookTaskInfo
-	1, // 1: notify.Notify.EnqueueWebhook:input_type -> notify.EnqueueWebhookReq
-	3, // 2: notify.Notify.ResendWebhook:input_type -> notify.ResendWebhookReq
-	5, // 3: notify.Notify.SendMockCallback:input_type -> notify.SendMockCallbackReq
-	7, // 4: notify.Notify.ListWebhookTasks:input_type -> notify.ListWebhookTasksReq
-	2, // 5: notify.Notify.EnqueueWebhook:output_type -> notify.EnqueueWebhookResp
-	4, // 6: notify.Notify.ResendWebhook:output_type -> notify.ResendWebhookResp
-	6, // 7: notify.Notify.SendMockCallback:output_type -> notify.SendMockCallbackResp
-	8, // 8: notify.Notify.ListWebhookTasks:output_type -> notify.ListWebhookTasksResp
-	5, // [5:9] is the sub-list for method output_type
-	1, // [1:5] is the sub-list for method input_type
-	1, // [1:1] is the sub-list for extension type_name
-	1, // [1:1] is the sub-list for extension extendee
-	0, // [0:1] is the sub-list for field type_name
+	0,  // 0: notify.ListWebhookTasksResp.items:type_name -> notify.WebhookTaskInfo
+	9,  // 1: notify.ListWebhookLogsResp.items:type_name -> notify.WebhookLogInfo
+	1,  // 2: notify.Notify.EnqueueWebhook:input_type -> notify.EnqueueWebhookReq
+	3,  // 3: notify.Notify.ResendWebhook:input_type -> notify.ResendWebhookReq
+	5,  // 4: notify.Notify.SendMockCallback:input_type -> notify.SendMockCallbackReq
+	7,  // 5: notify.Notify.ListWebhookTasks:input_type -> notify.ListWebhookTasksReq
+	10, // 6: notify.Notify.ListWebhookLogs:input_type -> notify.ListWebhookLogsReq
+	2,  // 7: notify.Notify.EnqueueWebhook:output_type -> notify.EnqueueWebhookResp
+	4,  // 8: notify.Notify.ResendWebhook:output_type -> notify.ResendWebhookResp
+	6,  // 9: notify.Notify.SendMockCallback:output_type -> notify.SendMockCallbackResp
+	8,  // 10: notify.Notify.ListWebhookTasks:output_type -> notify.ListWebhookTasksResp
+	11, // 11: notify.Notify.ListWebhookLogs:output_type -> notify.ListWebhookLogsResp
+	7,  // [7:12] is the sub-list for method output_type
+	2,  // [2:7] is the sub-list for method input_type
+	2,  // [2:2] is the sub-list for extension type_name
+	2,  // [2:2] is the sub-list for extension extendee
+	0,  // [0:2] is the sub-list for field type_name
 }
 
 func init() { file_app_notify_rpc_notify_proto_init() }
@@ -886,7 +1163,7 @@ func file_app_notify_rpc_notify_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_app_notify_rpc_notify_proto_rawDesc), len(file_app_notify_rpc_notify_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   9,
+			NumMessages:   12,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -969,6 +969,324 @@ func (x *BindReferrerResp) GetBindingId() uint64 {
 	return 0
 }
 
+// 供 gateway / payin / payout 校验商户基础状态、业务开关与应用归属。
+type VerifyMerchantAccessReq struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	MerchantId    uint64                 `protobuf:"varint,1,opt,name=merchant_id,json=merchantId,proto3" json:"merchant_id,omitempty"`
+	MerchantNo    string                 `protobuf:"bytes,2,opt,name=merchant_no,json=merchantNo,proto3" json:"merchant_no,omitempty"`
+	AppId         uint64                 `protobuf:"varint,3,opt,name=app_id,json=appId,proto3" json:"app_id,omitempty"`
+	BizType       int32                  `protobuf:"varint,4,opt,name=biz_type,json=bizType,proto3" json:"biz_type,omitempty"` // 1:代收; 2:代付
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *VerifyMerchantAccessReq) Reset() {
+	*x = VerifyMerchantAccessReq{}
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *VerifyMerchantAccessReq) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*VerifyMerchantAccessReq) ProtoMessage() {}
+
+func (x *VerifyMerchantAccessReq) ProtoReflect() protoreflect.Message {
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use VerifyMerchantAccessReq.ProtoReflect.Descriptor instead.
+func (*VerifyMerchantAccessReq) Descriptor() ([]byte, []int) {
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *VerifyMerchantAccessReq) GetMerchantId() uint64 {
+	if x != nil {
+		return x.MerchantId
+	}
+	return 0
+}
+
+func (x *VerifyMerchantAccessReq) GetMerchantNo() string {
+	if x != nil {
+		return x.MerchantNo
+	}
+	return ""
+}
+
+func (x *VerifyMerchantAccessReq) GetAppId() uint64 {
+	if x != nil {
+		return x.AppId
+	}
+	return 0
+}
+
+func (x *VerifyMerchantAccessReq) GetBizType() int32 {
+	if x != nil {
+		return x.BizType
+	}
+	return 0
+}
+
+type VerifyMerchantAccessResp struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Allowed       bool                   `protobuf:"varint,1,opt,name=allowed,proto3" json:"allowed,omitempty"`
+	DenyReason    string                 `protobuf:"bytes,2,opt,name=deny_reason,json=denyReason,proto3" json:"deny_reason,omitempty"`
+	Merchant      *MerchantInfo          `protobuf:"bytes,3,opt,name=merchant,proto3" json:"merchant,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *VerifyMerchantAccessResp) Reset() {
+	*x = VerifyMerchantAccessResp{}
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *VerifyMerchantAccessResp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*VerifyMerchantAccessResp) ProtoMessage() {}
+
+func (x *VerifyMerchantAccessResp) ProtoReflect() protoreflect.Message {
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use VerifyMerchantAccessResp.ProtoReflect.Descriptor instead.
+func (*VerifyMerchantAccessResp) Descriptor() ([]byte, []int) {
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *VerifyMerchantAccessResp) GetAllowed() bool {
+	if x != nil {
+		return x.Allowed
+	}
+	return false
+}
+
+func (x *VerifyMerchantAccessResp) GetDenyReason() string {
+	if x != nil {
+		return x.DenyReason
+	}
+	return ""
+}
+
+func (x *VerifyMerchantAccessResp) GetMerchant() *MerchantInfo {
+	if x != nil {
+		return x.Merchant
+	}
+	return nil
+}
+
+type ReferrerBindingInfo struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            uint64                 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	MerchantId    uint64                 `protobuf:"varint,2,opt,name=merchant_id,json=merchantId,proto3" json:"merchant_id,omitempty"`
+	ReferrerId    uint64                 `protobuf:"varint,3,opt,name=referrer_id,json=referrerId,proto3" json:"referrer_id,omitempty"`
+	CoopMode      int32                  `protobuf:"varint,4,opt,name=coop_mode,json=coopMode,proto3" json:"coop_mode,omitempty"` // 1:底价差价; 2:交易额固定比例+固定金额
+	Status        int32                  `protobuf:"varint,5,opt,name=status,proto3" json:"status,omitempty"`
+	EffectiveAt   string                 `protobuf:"bytes,6,opt,name=effective_at,json=effectiveAt,proto3" json:"effective_at,omitempty"`
+	ExpireAt      string                 `protobuf:"bytes,7,opt,name=expire_at,json=expireAt,proto3" json:"expire_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReferrerBindingInfo) Reset() {
+	*x = ReferrerBindingInfo{}
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReferrerBindingInfo) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReferrerBindingInfo) ProtoMessage() {}
+
+func (x *ReferrerBindingInfo) ProtoReflect() protoreflect.Message {
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReferrerBindingInfo.ProtoReflect.Descriptor instead.
+func (*ReferrerBindingInfo) Descriptor() ([]byte, []int) {
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *ReferrerBindingInfo) GetId() uint64 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+func (x *ReferrerBindingInfo) GetMerchantId() uint64 {
+	if x != nil {
+		return x.MerchantId
+	}
+	return 0
+}
+
+func (x *ReferrerBindingInfo) GetReferrerId() uint64 {
+	if x != nil {
+		return x.ReferrerId
+	}
+	return 0
+}
+
+func (x *ReferrerBindingInfo) GetCoopMode() int32 {
+	if x != nil {
+		return x.CoopMode
+	}
+	return 0
+}
+
+func (x *ReferrerBindingInfo) GetStatus() int32 {
+	if x != nil {
+		return x.Status
+	}
+	return 0
+}
+
+func (x *ReferrerBindingInfo) GetEffectiveAt() string {
+	if x != nil {
+		return x.EffectiveAt
+	}
+	return ""
+}
+
+func (x *ReferrerBindingInfo) GetExpireAt() string {
+	if x != nil {
+		return x.ExpireAt
+	}
+	return ""
+}
+
+// 供 ledger 计佣引擎与运营后台查询商户生效中的介绍人绑定列表。
+type ListReferrersReq struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	MerchantId    uint64                 `protobuf:"varint,1,opt,name=merchant_id,json=merchantId,proto3" json:"merchant_id,omitempty"`
+	OnlyActive    bool                   `protobuf:"varint,2,opt,name=only_active,json=onlyActive,proto3" json:"only_active,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListReferrersReq) Reset() {
+	*x = ListReferrersReq{}
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListReferrersReq) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListReferrersReq) ProtoMessage() {}
+
+func (x *ListReferrersReq) ProtoReflect() protoreflect.Message {
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListReferrersReq.ProtoReflect.Descriptor instead.
+func (*ListReferrersReq) Descriptor() ([]byte, []int) {
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *ListReferrersReq) GetMerchantId() uint64 {
+	if x != nil {
+		return x.MerchantId
+	}
+	return 0
+}
+
+func (x *ListReferrersReq) GetOnlyActive() bool {
+	if x != nil {
+		return x.OnlyActive
+	}
+	return false
+}
+
+type ListReferrersResp struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Items         []*ReferrerBindingInfo `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListReferrersResp) Reset() {
+	*x = ListReferrersResp{}
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListReferrersResp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListReferrersResp) ProtoMessage() {}
+
+func (x *ListReferrersResp) ProtoReflect() protoreflect.Message {
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListReferrersResp.ProtoReflect.Descriptor instead.
+func (*ListReferrersResp) Descriptor() ([]byte, []int) {
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *ListReferrersResp) GetItems() []*ReferrerBindingInfo {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
 var File_app_merchant_rpc_merchant_proto protoreflect.FileDescriptor
 
 const file_app_merchant_rpc_merchant_proto_rawDesc = "" +
@@ -1075,13 +1393,44 @@ const file_app_merchant_rpc_merchant_proto_rawDesc = "" +
 	"operatorId\"1\n" +
 	"\x10BindReferrerResp\x12\x1d\n" +
 	"\n" +
-	"binding_id\x18\x01 \x01(\x04R\tbindingId2\x8b\x03\n" +
+	"binding_id\x18\x01 \x01(\x04R\tbindingId\"\x8d\x01\n" +
+	"\x17VerifyMerchantAccessReq\x12\x1f\n" +
+	"\vmerchant_id\x18\x01 \x01(\x04R\n" +
+	"merchantId\x12\x1f\n" +
+	"\vmerchant_no\x18\x02 \x01(\tR\n" +
+	"merchantNo\x12\x15\n" +
+	"\x06app_id\x18\x03 \x01(\x04R\x05appId\x12\x19\n" +
+	"\bbiz_type\x18\x04 \x01(\x05R\abizType\"\x89\x01\n" +
+	"\x18VerifyMerchantAccessResp\x12\x18\n" +
+	"\aallowed\x18\x01 \x01(\bR\aallowed\x12\x1f\n" +
+	"\vdeny_reason\x18\x02 \x01(\tR\n" +
+	"denyReason\x122\n" +
+	"\bmerchant\x18\x03 \x01(\v2\x16.merchant.MerchantInfoR\bmerchant\"\xdc\x01\n" +
+	"\x13ReferrerBindingInfo\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x1f\n" +
+	"\vmerchant_id\x18\x02 \x01(\x04R\n" +
+	"merchantId\x12\x1f\n" +
+	"\vreferrer_id\x18\x03 \x01(\x04R\n" +
+	"referrerId\x12\x1b\n" +
+	"\tcoop_mode\x18\x04 \x01(\x05R\bcoopMode\x12\x16\n" +
+	"\x06status\x18\x05 \x01(\x05R\x06status\x12!\n" +
+	"\feffective_at\x18\x06 \x01(\tR\veffectiveAt\x12\x1b\n" +
+	"\texpire_at\x18\a \x01(\tR\bexpireAt\"T\n" +
+	"\x10ListReferrersReq\x12\x1f\n" +
+	"\vmerchant_id\x18\x01 \x01(\x04R\n" +
+	"merchantId\x12\x1f\n" +
+	"\vonly_active\x18\x02 \x01(\bR\n" +
+	"onlyActive\"H\n" +
+	"\x11ListReferrersResp\x123\n" +
+	"\x05items\x18\x01 \x03(\v2\x1d.merchant.ReferrerBindingInfoR\x05items2\xb4\x04\n" +
 	"\bMerchant\x12K\n" +
 	"\x0eCreateMerchant\x12\x1b.merchant.CreateMerchantReq\x1a\x1c.merchant.CreateMerchantResp\x12B\n" +
 	"\vGetMerchant\x12\x18.merchant.GetMerchantReq\x1a\x19.merchant.GetMerchantResp\x12H\n" +
 	"\rListMerchants\x12\x1a.merchant.ListMerchantsReq\x1a\x1b.merchant.ListMerchantsResp\x12]\n" +
 	"\x14UpdateMerchantStatus\x12!.merchant.UpdateMerchantStatusReq\x1a\".merchant.UpdateMerchantStatusResp\x12E\n" +
-	"\fBindReferrer\x12\x19.merchant.BindReferrerReq\x1a\x1a.merchant.BindReferrerRespB\x06Z\x04./pbb\x06proto3"
+	"\fBindReferrer\x12\x19.merchant.BindReferrerReq\x1a\x1a.merchant.BindReferrerResp\x12]\n" +
+	"\x14VerifyMerchantAccess\x12!.merchant.VerifyMerchantAccessReq\x1a\".merchant.VerifyMerchantAccessResp\x12H\n" +
+	"\rListReferrers\x12\x1a.merchant.ListReferrersReq\x1a\x1b.merchant.ListReferrersRespB\x06Z\x04./pbb\x06proto3"
 
 var (
 	file_app_merchant_rpc_merchant_proto_rawDescOnce sync.Once
@@ -1095,7 +1444,7 @@ func file_app_merchant_rpc_merchant_proto_rawDescGZIP() []byte {
 	return file_app_merchant_rpc_merchant_proto_rawDescData
 }
 
-var file_app_merchant_rpc_merchant_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
+var file_app_merchant_rpc_merchant_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
 var file_app_merchant_rpc_merchant_proto_goTypes = []any{
 	(*MerchantInfo)(nil),             // 0: merchant.MerchantInfo
 	(*CreateMerchantReq)(nil),        // 1: merchant.CreateMerchantReq
@@ -1108,26 +1457,37 @@ var file_app_merchant_rpc_merchant_proto_goTypes = []any{
 	(*UpdateMerchantStatusResp)(nil), // 8: merchant.UpdateMerchantStatusResp
 	(*BindReferrerReq)(nil),          // 9: merchant.BindReferrerReq
 	(*BindReferrerResp)(nil),         // 10: merchant.BindReferrerResp
+	(*VerifyMerchantAccessReq)(nil),  // 11: merchant.VerifyMerchantAccessReq
+	(*VerifyMerchantAccessResp)(nil), // 12: merchant.VerifyMerchantAccessResp
+	(*ReferrerBindingInfo)(nil),      // 13: merchant.ReferrerBindingInfo
+	(*ListReferrersReq)(nil),         // 14: merchant.ListReferrersReq
+	(*ListReferrersResp)(nil),        // 15: merchant.ListReferrersResp
 }
 var file_app_merchant_rpc_merchant_proto_depIdxs = []int32{
 	0,  // 0: merchant.CreateMerchantResp.merchant:type_name -> merchant.MerchantInfo
 	0,  // 1: merchant.GetMerchantResp.merchant:type_name -> merchant.MerchantInfo
 	0,  // 2: merchant.ListMerchantsResp.items:type_name -> merchant.MerchantInfo
-	1,  // 3: merchant.Merchant.CreateMerchant:input_type -> merchant.CreateMerchantReq
-	3,  // 4: merchant.Merchant.GetMerchant:input_type -> merchant.GetMerchantReq
-	5,  // 5: merchant.Merchant.ListMerchants:input_type -> merchant.ListMerchantsReq
-	7,  // 6: merchant.Merchant.UpdateMerchantStatus:input_type -> merchant.UpdateMerchantStatusReq
-	9,  // 7: merchant.Merchant.BindReferrer:input_type -> merchant.BindReferrerReq
-	2,  // 8: merchant.Merchant.CreateMerchant:output_type -> merchant.CreateMerchantResp
-	4,  // 9: merchant.Merchant.GetMerchant:output_type -> merchant.GetMerchantResp
-	6,  // 10: merchant.Merchant.ListMerchants:output_type -> merchant.ListMerchantsResp
-	8,  // 11: merchant.Merchant.UpdateMerchantStatus:output_type -> merchant.UpdateMerchantStatusResp
-	10, // 12: merchant.Merchant.BindReferrer:output_type -> merchant.BindReferrerResp
-	8,  // [8:13] is the sub-list for method output_type
-	3,  // [3:8] is the sub-list for method input_type
-	3,  // [3:3] is the sub-list for extension type_name
-	3,  // [3:3] is the sub-list for extension extendee
-	0,  // [0:3] is the sub-list for field type_name
+	0,  // 3: merchant.VerifyMerchantAccessResp.merchant:type_name -> merchant.MerchantInfo
+	13, // 4: merchant.ListReferrersResp.items:type_name -> merchant.ReferrerBindingInfo
+	1,  // 5: merchant.Merchant.CreateMerchant:input_type -> merchant.CreateMerchantReq
+	3,  // 6: merchant.Merchant.GetMerchant:input_type -> merchant.GetMerchantReq
+	5,  // 7: merchant.Merchant.ListMerchants:input_type -> merchant.ListMerchantsReq
+	7,  // 8: merchant.Merchant.UpdateMerchantStatus:input_type -> merchant.UpdateMerchantStatusReq
+	9,  // 9: merchant.Merchant.BindReferrer:input_type -> merchant.BindReferrerReq
+	11, // 10: merchant.Merchant.VerifyMerchantAccess:input_type -> merchant.VerifyMerchantAccessReq
+	14, // 11: merchant.Merchant.ListReferrers:input_type -> merchant.ListReferrersReq
+	2,  // 12: merchant.Merchant.CreateMerchant:output_type -> merchant.CreateMerchantResp
+	4,  // 13: merchant.Merchant.GetMerchant:output_type -> merchant.GetMerchantResp
+	6,  // 14: merchant.Merchant.ListMerchants:output_type -> merchant.ListMerchantsResp
+	8,  // 15: merchant.Merchant.UpdateMerchantStatus:output_type -> merchant.UpdateMerchantStatusResp
+	10, // 16: merchant.Merchant.BindReferrer:output_type -> merchant.BindReferrerResp
+	12, // 17: merchant.Merchant.VerifyMerchantAccess:output_type -> merchant.VerifyMerchantAccessResp
+	15, // 18: merchant.Merchant.ListReferrers:output_type -> merchant.ListReferrersResp
+	12, // [12:19] is the sub-list for method output_type
+	5,  // [5:12] is the sub-list for method input_type
+	5,  // [5:5] is the sub-list for extension type_name
+	5,  // [5:5] is the sub-list for extension extendee
+	0,  // [0:5] is the sub-list for field type_name
 }
 
 func init() { file_app_merchant_rpc_merchant_proto_init() }
@@ -1141,7 +1501,7 @@ func file_app_merchant_rpc_merchant_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_app_merchant_rpc_merchant_proto_rawDesc), len(file_app_merchant_rpc_merchant_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   11,
+			NumMessages:   16,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

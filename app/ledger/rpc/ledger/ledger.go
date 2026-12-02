@@ -18,14 +18,19 @@ type (
 	CommissionStatementInfo      = pb.CommissionStatementInfo
 	CreditPayinReq               = pb.CreditPayinReq
 	CreditPayinResp              = pb.CreditPayinResp
+	DeductForDisputeReq          = pb.DeductForDisputeReq
+	DeductForDisputeResp         = pb.DeductForDisputeResp
 	FreezeForPayoutReq           = pb.FreezeForPayoutReq
 	FreezeForPayoutResp          = pb.FreezeForPayoutResp
 	GetAccountReq                = pb.GetAccountReq
 	GetAccountResp               = pb.GetAccountResp
+	LedgerEntryInfo              = pb.LedgerEntryInfo
 	ListAccountsReq              = pb.ListAccountsReq
 	ListAccountsResp             = pb.ListAccountsResp
 	ListCommissionStatementsReq  = pb.ListCommissionStatementsReq
 	ListCommissionStatementsResp = pb.ListCommissionStatementsResp
+	ListLedgerEntriesReq         = pb.ListLedgerEntriesReq
+	ListLedgerEntriesResp        = pb.ListLedgerEntriesResp
 	SettlePayoutReq              = pb.SettlePayoutReq
 	SettlePayoutResp             = pb.SettlePayoutResp
 
@@ -35,6 +40,8 @@ type (
 		CreditPayin(ctx context.Context, in *CreditPayinReq, opts ...grpc.CallOption) (*CreditPayinResp, error)
 		FreezeForPayout(ctx context.Context, in *FreezeForPayoutReq, opts ...grpc.CallOption) (*FreezeForPayoutResp, error)
 		SettlePayout(ctx context.Context, in *SettlePayoutReq, opts ...grpc.CallOption) (*SettlePayoutResp, error)
+		DeductForDispute(ctx context.Context, in *DeductForDisputeReq, opts ...grpc.CallOption) (*DeductForDisputeResp, error)
+		ListLedgerEntries(ctx context.Context, in *ListLedgerEntriesReq, opts ...grpc.CallOption) (*ListLedgerEntriesResp, error)
 		ListCommissionStatements(ctx context.Context, in *ListCommissionStatementsReq, opts ...grpc.CallOption) (*ListCommissionStatementsResp, error)
 	}
 
@@ -72,6 +79,16 @@ func (m *defaultLedger) FreezeForPayout(ctx context.Context, in *FreezeForPayout
 func (m *defaultLedger) SettlePayout(ctx context.Context, in *SettlePayoutReq, opts ...grpc.CallOption) (*SettlePayoutResp, error) {
 	client := pb.NewLedgerClient(m.cli.Conn())
 	return client.SettlePayout(ctx, in, opts...)
+}
+
+func (m *defaultLedger) DeductForDispute(ctx context.Context, in *DeductForDisputeReq, opts ...grpc.CallOption) (*DeductForDisputeResp, error) {
+	client := pb.NewLedgerClient(m.cli.Conn())
+	return client.DeductForDispute(ctx, in, opts...)
+}
+
+func (m *defaultLedger) ListLedgerEntries(ctx context.Context, in *ListLedgerEntriesReq, opts ...grpc.CallOption) (*ListLedgerEntriesResp, error) {
+	client := pb.NewLedgerClient(m.cli.Conn())
+	return client.ListLedgerEntries(ctx, in, opts...)
 }
 
 func (m *defaultLedger) ListCommissionStatements(ctx context.Context, in *ListCommissionStatementsReq, opts ...grpc.CallOption) (*ListCommissionStatementsResp, error) {

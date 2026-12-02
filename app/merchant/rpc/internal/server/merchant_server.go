@@ -47,3 +47,13 @@ func (s *MerchantServer) BindReferrer(ctx context.Context, in *pb.BindReferrerRe
 	l := logic.NewBindReferrerLogic(ctx, s.svcCtx)
 	return l.BindReferrer(in)
 }
+
+func (s *MerchantServer) VerifyMerchantAccess(ctx context.Context, in *pb.VerifyMerchantAccessReq) (*pb.VerifyMerchantAccessResp, error) {
+	l := logic.NewVerifyMerchantAccessLogic(ctx, s.svcCtx)
+	return l.VerifyMerchantAccess(in)
+}
+
+func (s *MerchantServer) ListReferrers(ctx context.Context, in *pb.ListReferrersReq) (*pb.ListReferrersResp, error) {
+	l := logic.NewListReferrersLogic(ctx, s.svcCtx)
+	return l.ListReferrers(in)
+}

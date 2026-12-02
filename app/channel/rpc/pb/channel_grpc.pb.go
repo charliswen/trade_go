@@ -22,9 +22,15 @@ const (
 	Channel_ListCurrencies_FullMethodName     = "/channel.Channel/ListCurrencies"
 	Channel_ListPaymentMethods_FullMethodName = "/channel.Channel/ListPaymentMethods"
 	Channel_ListChannels_FullMethodName       = "/channel.Channel/ListChannels"
+	Channel_SelectRoute_FullMethodName        = "/channel.Channel/SelectRoute"
 	Channel_CreatePayin_FullMethodName        = "/channel.Channel/CreatePayin"
+	Channel_QueryPayin_FullMethodName         = "/channel.Channel/QueryPayin"
+	Channel_CreateRefund_FullMethodName       = "/channel.Channel/CreateRefund"
 	Channel_CreatePayout_FullMethodName       = "/channel.Channel/CreatePayout"
+	Channel_QueryPayout_FullMethodName        = "/channel.Channel/QueryPayout"
 	Channel_ParseCallback_FullMethodName      = "/channel.Channel/ParseCallback"
+	Channel_QueryBalance_FullMethodName       = "/channel.Channel/QueryBalance"
+	Channel_GetFxRate_FullMethodName          = "/channel.Channel/GetFxRate"
 )
 
 // ChannelClient is the client API for Channel service.
@@ -34,9 +40,15 @@ type ChannelClient interface {
 	ListCurrencies(ctx context.Context, in *ListCurrenciesReq, opts ...grpc.CallOption) (*ListCurrenciesResp, error)
 	ListPaymentMethods(ctx context.Context, in *ListPaymentMethodsReq, opts ...grpc.CallOption) (*ListPaymentMethodsResp, error)
 	ListChannels(ctx context.Context, in *ListChannelsReq, opts ...grpc.CallOption) (*ListChannelsResp, error)
+	SelectRoute(ctx context.Context, in *SelectRouteReq, opts ...grpc.CallOption) (*SelectRouteResp, error)
 	CreatePayin(ctx context.Context, in *CreatePayinReq, opts ...grpc.CallOption) (*CreatePayinResp, error)
+	QueryPayin(ctx context.Context, in *QueryPayinReq, opts ...grpc.CallOption) (*QueryPayinResp, error)
+	CreateRefund(ctx context.Context, in *CreateRefundReq, opts ...grpc.CallOption) (*CreateRefundResp, error)
 	CreatePayout(ctx context.Context, in *CreatePayoutReq, opts ...grpc.CallOption) (*CreatePayoutResp, error)
+	QueryPayout(ctx context.Context, in *QueryPayoutReq, opts ...grpc.CallOption) (*QueryPayoutResp, error)
 	ParseCallback(ctx context.Context, in *ParseCallbackReq, opts ...grpc.CallOption) (*ParseCallbackResp, error)
+	QueryBalance(ctx context.Context, in *QueryBalanceReq, opts ...grpc.CallOption) (*QueryBalanceResp, error)
+	GetFxRate(ctx context.Context, in *GetFxRateReq, opts ...grpc.CallOption) (*GetFxRateResp, error)
 }
 
 type channelClient struct {
@@ -77,10 +89,40 @@ func (c *channelClient) ListChannels(ctx context.Context, in *ListChannelsReq, o
 	return out, nil
 }
 
+func (c *channelClient) SelectRoute(ctx context.Context, in *SelectRouteReq, opts ...grpc.CallOption) (*SelectRouteResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SelectRouteResp)
+	err := c.cc.Invoke(ctx, Channel_SelectRoute_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *channelClient) CreatePayin(ctx context.Context, in *CreatePayinReq, opts ...grpc.CallOption) (*CreatePayinResp, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(CreatePayinResp)
 	err := c.cc.Invoke(ctx, Channel_CreatePayin_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *channelClient) QueryPayin(ctx context.Context, in *QueryPayinReq, opts ...grpc.CallOption) (*QueryPayinResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(QueryPayinResp)
+	err := c.cc.Invoke(ctx, Channel_QueryPayin_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *channelClient) CreateRefund(ctx context.Context, in *CreateRefundReq, opts ...grpc.CallOption) (*CreateRefundResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CreateRefundResp)
+	err := c.cc.Invoke(ctx, Channel_CreateRefund_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -97,10 +139,40 @@ func (c *channelClient) CreatePayout(ctx context.Context, in *CreatePayoutReq, o
 	return out, nil
 }
 
+func (c *channelClient) QueryPayout(ctx context.Context, in *QueryPayoutReq, opts ...grpc.CallOption) (*QueryPayoutResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(QueryPayoutResp)
+	err := c.cc.Invoke(ctx, Channel_QueryPayout_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *channelClient) ParseCallback(ctx context.Context, in *ParseCallbackReq, opts ...grpc.CallOption) (*ParseCallbackResp, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ParseCallbackResp)
 	err := c.cc.Invoke(ctx, Channel_ParseCallback_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *channelClient) QueryBalance(ctx context.Context, in *QueryBalanceReq, opts ...grpc.CallOption) (*QueryBalanceResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(QueryBalanceResp)
+	err := c.cc.Invoke(ctx, Channel_QueryBalance_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *channelClient) GetFxRate(ctx context.Context, in *GetFxRateReq, opts ...grpc.CallOption) (*GetFxRateResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetFxRateResp)
+	err := c.cc.Invoke(ctx, Channel_GetFxRate_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -114,9 +186,15 @@ type ChannelServer interface {
 	ListCurrencies(context.Context, *ListCurrenciesReq) (*ListCurrenciesResp, error)
 	ListPaymentMethods(context.Context, *ListPaymentMethodsReq) (*ListPaymentMethodsResp, error)
 	ListChannels(context.Context, *ListChannelsReq) (*ListChannelsResp, error)
+	SelectRoute(context.Context, *SelectRouteReq) (*SelectRouteResp, error)
 	CreatePayin(context.Context, *CreatePayinReq) (*CreatePayinResp, error)
+	QueryPayin(context.Context, *QueryPayinReq) (*QueryPayinResp, error)
+	CreateRefund(context.Context, *CreateRefundReq) (*CreateRefundResp, error)
 	CreatePayout(context.Context, *CreatePayoutReq) (*CreatePayoutResp, error)
+	QueryPayout(context.Context, *QueryPayoutReq) (*QueryPayoutResp, error)
 	ParseCallback(context.Context, *ParseCallbackReq) (*ParseCallbackResp, error)
+	QueryBalance(context.Context, *QueryBalanceReq) (*QueryBalanceResp, error)
+	GetFxRate(context.Context, *GetFxRateReq) (*GetFxRateResp, error)
 	mustEmbedUnimplementedChannelServer()
 }
 
@@ -136,14 +214,32 @@ func (UnimplementedChannelServer) ListPaymentMethods(context.Context, *ListPayme
 func (UnimplementedChannelServer) ListChannels(context.Context, *ListChannelsReq) (*ListChannelsResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListChannels not implemented")
 }
+func (UnimplementedChannelServer) SelectRoute(context.Context, *SelectRouteReq) (*SelectRouteResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method SelectRoute not implemented")
+}
 func (UnimplementedChannelServer) CreatePayin(context.Context, *CreatePayinReq) (*CreatePayinResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method CreatePayin not implemented")
+}
+func (UnimplementedChannelServer) QueryPayin(context.Context, *QueryPayinReq) (*QueryPayinResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method QueryPayin not implemented")
+}
+func (UnimplementedChannelServer) CreateRefund(context.Context, *CreateRefundReq) (*CreateRefundResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method CreateRefund not implemented")
 }
 func (UnimplementedChannelServer) CreatePayout(context.Context, *CreatePayoutReq) (*CreatePayoutResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method CreatePayout not implemented")
 }
+func (UnimplementedChannelServer) QueryPayout(context.Context, *QueryPayoutReq) (*QueryPayoutResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method QueryPayout not implemented")
+}
 func (UnimplementedChannelServer) ParseCallback(context.Context, *ParseCallbackReq) (*ParseCallbackResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method ParseCallback not implemented")
+}
+func (UnimplementedChannelServer) QueryBalance(context.Context, *QueryBalanceReq) (*QueryBalanceResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method QueryBalance not implemented")
+}
+func (UnimplementedChannelServer) GetFxRate(context.Context, *GetFxRateReq) (*GetFxRateResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetFxRate not implemented")
 }
 func (UnimplementedChannelServer) mustEmbedUnimplementedChannelServer() {}
 func (UnimplementedChannelServer) testEmbeddedByValue()                 {}
@@ -220,6 +316,24 @@ func _Channel_ListChannels_Handler(srv interface{}, ctx context.Context, dec fun
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Channel_SelectRoute_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SelectRouteReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ChannelServer).SelectRoute(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Channel_SelectRoute_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ChannelServer).SelectRoute(ctx, req.(*SelectRouteReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _Channel_CreatePayin_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(CreatePayinReq)
 	if err := dec(in); err != nil {
@@ -234,6 +348,42 @@ func _Channel_CreatePayin_Handler(srv interface{}, ctx context.Context, dec func
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(ChannelServer).CreatePayin(ctx, req.(*CreatePayinReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Channel_QueryPayin_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(QueryPayinReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ChannelServer).QueryPayin(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Channel_QueryPayin_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ChannelServer).QueryPayin(ctx, req.(*QueryPayinReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Channel_CreateRefund_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CreateRefundReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ChannelServer).CreateRefund(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Channel_CreateRefund_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ChannelServer).CreateRefund(ctx, req.(*CreateRefundReq))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -256,6 +406,24 @@ func _Channel_CreatePayout_Handler(srv interface{}, ctx context.Context, dec fun
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Channel_QueryPayout_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(QueryPayoutReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ChannelServer).QueryPayout(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Channel_QueryPayout_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ChannelServer).QueryPayout(ctx, req.(*QueryPayoutReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _Channel_ParseCallback_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ParseCallbackReq)
 	if err := dec(in); err != nil {
@@ -270,6 +438,42 @@ func _Channel_ParseCallback_Handler(srv interface{}, ctx context.Context, dec fu
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(ChannelServer).ParseCallback(ctx, req.(*ParseCallbackReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Channel_QueryBalance_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(QueryBalanceReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ChannelServer).QueryBalance(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Channel_QueryBalance_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ChannelServer).QueryBalance(ctx, req.(*QueryBalanceReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Channel_GetFxRate_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetFxRateReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ChannelServer).GetFxRate(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Channel_GetFxRate_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ChannelServer).GetFxRate(ctx, req.(*GetFxRateReq))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -294,16 +498,40 @@ var Channel_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _Channel_ListChannels_Handler,
 		},
 		{
+			MethodName: "SelectRoute",
+			Handler:    _Channel_SelectRoute_Handler,
+		},
+		{
 			MethodName: "CreatePayin",
 			Handler:    _Channel_CreatePayin_Handler,
+		},
+		{
+			MethodName: "QueryPayin",
+			Handler:    _Channel_QueryPayin_Handler,
+		},
+		{
+			MethodName: "CreateRefund",
+			Handler:    _Channel_CreateRefund_Handler,
 		},
 		{
 			MethodName: "CreatePayout",
 			Handler:    _Channel_CreatePayout_Handler,
 		},
 		{
+			MethodName: "QueryPayout",
+			Handler:    _Channel_QueryPayout_Handler,
+		},
+		{
 			MethodName: "ParseCallback",
 			Handler:    _Channel_ParseCallback_Handler,
+		},
+		{
+			MethodName: "QueryBalance",
+			Handler:    _Channel_QueryBalance_Handler,
+		},
+		{
+			MethodName: "GetFxRate",
+			Handler:    _Channel_GetFxRate_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

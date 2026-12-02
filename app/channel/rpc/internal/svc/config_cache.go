@@ -22,6 +22,7 @@ const (
 	CacheScopeErrorMapping = "error_mapping" // 上游错误码映射（t_channel_error_mapping）
 	CacheScopeBankMapping  = "bank_mapping"  // 通道银行编码映射（t_channel_bank）
 	CacheScopeRoute        = "route"         // 路由规则与目标权重（t_route_rule + t_route_rule_target）
+	CacheScopeFxRate       = "fx_rate"       // 平台基准汇率（t_fx_rate）
 )
 
 // RouteRuleWithTargets 聚合单条启用中的路由规则及其按顺序排列的候选通道目标，便于路由引擎直接缓存与评分。
@@ -41,6 +42,7 @@ type ChannelConfigCache struct {
 	errorMappings *hotcache.Cache[map[string]model.TChannelErrorMapping]
 	bankMappings  *hotcache.Cache[map[string]string]
 	routeRules    *hotcache.Cache[[]RouteRuleWithTargets]
+	fxRates       *hotcache.Cache[*model.TFxRate]
 }
 
 // NewChannelConfigCache 初始化通道高频配置二级缓存并自动向 hotcache.Manager 注册各作用域。
@@ -92,6 +94,12 @@ func NewChannelConfigCache(
 			L2Prefix: "hotcache:channel:route:",
 			L2:       l2,
 		}),
+		fxRates: hotcache.New[*model.TFxRate](hotcache.Options{
+			L1TTL:    minTTL(ruleL1TTL, 60*time.Second),
+			L2TTL:    minTTL(l2TTL, 5*time.Minute),
+			L2Prefix: "hotcache:channel:fx:",
+			L2:       l2,
+		}),
 	}
 
 	if manager != nil {
@@ -104,6 +112,7 @@ func NewChannelConfigCache(
 		manager.Register(CacheScopeErrorMapping, cc.errorMappings)
 		manager.Register(CacheScopeBankMapping, cc.bankMappings)
 		manager.Register(CacheScopeRoute, cc.routeRules)
+		manager.Register(CacheScopeFxRate, cc.fxRates)
 	}
 	return cc
 }
@@ -271,6 +280,31 @@ func (c *ChannelConfigCache) InvalidateRoutes(ctx context.Context, bizType int64
 		_ = c.routeRules.Delete(ctx, key)
 	}
 	return c.notify(ctx, CacheScopeRoute, "", reason)
+}
+
+// GetFxRate 获取指定币种对当前生效的基准汇率记录（带 L1+L2 缓存，未命中或已失效返回 nil）。
+func (c *ChannelConfigCache) GetFxRate(ctx context.Context, baseCurrency, quoteCurrency string) (*model.TFxRate, error) {
+	base := strings.ToUpper(strings.TrimSpace(baseCurrency))
+	quote := strings.ToUpper(strings.TrimSpace(quoteCurrency))
+	key := base + ":" + quote
+	return c.fxRates.GetOrLoad(ctx, key, func(loadCtx context.Context) (*model.TFxRate, error) {
+		var row model.TFxRate
+		const q = "SELECT `id`,`base_currency`,`quote_currency`,`rate`,`source`,`effective_at`,`expired_at`,`status`,`created_at`,`updated_at` " +
+			"FROM `t_fx_rate` WHERE `base_currency` = ? AND `quote_currency` = ? AND `status` = 1 " +
+			"AND (`expired_at` IS NULL OR `expired_at` > UTC_TIMESTAMP()) LIMIT 1"
+		err := c.db.QueryRowCtx(loadCtx, &row, q, base, quote)
+		if err != nil {
+			return nil, err
+		}
+		return &row, nil
+	})
+}
+
+// InvalidateFxRate 淘汰指定币种对的汇率 L2 与全集群 L1 缓存。
+func (c *ChannelConfigCache) InvalidateFxRate(ctx context.Context, baseCurrency, quoteCurrency, reason string) error {
+	key := strings.ToUpper(strings.TrimSpace(baseCurrency)) + ":" + strings.ToUpper(strings.TrimSpace(quoteCurrency))
+	_ = c.fxRates.Delete(ctx, key)
+	return c.notify(ctx, CacheScopeFxRate, key, reason)
 }
 
 // InvalidateAll 清空通道域全部 L1 缓存并向全集群广播热更新。

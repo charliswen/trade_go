@@ -29,6 +29,8 @@ type ServiceContext struct {
 	ConfigCache    *ChannelConfigCache        // 高频多行配置二级缓存（成本规则/产品/路由/错误码/银行映射）
 	ChannelModel   model.TChannelModel        // 通道主表 Model
 	AccountModel   model.TChannelAccountModel // 通道子商户 MID Model
+	ProductModel   model.TChannelProductModel // 通道产品 Model
+	AuditLogModel  model.TChannelAuditLogModel // 通道变更与熔断审计日志 Model
 	CurrencyModel  model.TCurrencyModel       // 币种字典 Model
 	MethodModel    model.TPaymentMethodModel  // 支付方式字典 Model
 	PayinLogModel  model.TChannelPayinLogModel  // 代收通道报文与耗时日志 Model
@@ -102,6 +104,8 @@ func NewServiceContext(c config.Config) *ServiceContext {
 		ConfigCache:    configCache,
 		ChannelModel:   channelModel,
 		AccountModel:   accountModel,
+		ProductModel:   model.NewTChannelProductModel(conn, c.Cache),
+		AuditLogModel:  model.NewTChannelAuditLogModel(conn, c.Cache),
 		CurrencyModel:  model.NewTCurrencyModel(conn, c.Cache),
 		MethodModel:    model.NewTPaymentMethodModel(conn, c.Cache),
 		PayinLogModel:  model.NewTChannelPayinLogModel(conn, c.Cache),

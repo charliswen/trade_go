@@ -38,6 +38,26 @@ func (s *ChannelServer) ListChannels(ctx context.Context, in *pb.ListChannelsReq
 	return l.ListChannels(in)
 }
 
+func (s *ChannelServer) UpsertChannel(ctx context.Context, in *pb.UpsertChannelReq) (*pb.UpsertChannelResp, error) {
+	l := logic.NewUpsertChannelLogic(ctx, s.svcCtx)
+	return l.UpsertChannel(in)
+}
+
+func (s *ChannelServer) ListChannelAccounts(ctx context.Context, in *pb.ListChannelAccountsReq) (*pb.ListChannelAccountsResp, error) {
+	l := logic.NewListChannelAccountsLogic(ctx, s.svcCtx)
+	return l.ListChannelAccounts(in)
+}
+
+func (s *ChannelServer) UpsertChannelAccount(ctx context.Context, in *pb.UpsertChannelAccountReq) (*pb.UpsertChannelAccountResp, error) {
+	l := logic.NewUpsertChannelAccountLogic(ctx, s.svcCtx)
+	return l.UpsertChannelAccount(in)
+}
+
+func (s *ChannelServer) UpsertChannelProduct(ctx context.Context, in *pb.UpsertChannelProductReq) (*pb.UpsertChannelProductResp, error) {
+	l := logic.NewUpsertChannelProductLogic(ctx, s.svcCtx)
+	return l.UpsertChannelProduct(in)
+}
+
 func (s *ChannelServer) ListAdapterMetadata(ctx context.Context, in *pb.ListAdapterMetadataReq) (*pb.ListAdapterMetadataResp, error) {
 	l := logic.NewListAdapterMetadataLogic(ctx, s.svcCtx)
 	return l.ListAdapterMetadata(in)

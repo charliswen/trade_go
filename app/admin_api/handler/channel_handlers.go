@@ -1,11 +1,17 @@
 package handler
 
 import (
+	"encoding/json"
 	"net/http"
+	"strings"
+
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	"github.com/charliswen/trade_go/app/admin_api/perm"
 	"github.com/charliswen/trade_go/app/admin_api/svc"
 	chpb "github.com/charliswen/trade_go/app/channel/rpc/pb"
+	"github.com/charliswen/trade_go/pkg/adminauth"
 	"github.com/charliswen/trade_go/pkg/errx"
 )
 
@@ -13,7 +19,11 @@ import (
 func channelRoutes(svcCtx *svc.ServiceContext) []RouteSpec {
 	return []RouteSpec{
 		{Method: http.MethodGet, Path: "/v1/channels", Auth: AuthPerm, Perms: []string{perm.ChannelView}, Handler: listChannelsHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/channels", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: upsertChannelHandler(svcCtx)},
 		{Method: http.MethodGet, Path: "/v1/channels/adapters", Auth: AuthPerm, Perms: []string{perm.ChannelView}, Handler: listAdapterMetadataHandler(svcCtx)},
+		{Method: http.MethodGet, Path: "/v1/channels/accounts", Auth: AuthPerm, Perms: []string{perm.ChannelView}, Handler: listChannelAccountsHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/channels/accounts", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: upsertChannelAccountHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/channels/products", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: upsertChannelProductHandler(svcCtx)},
 	}
 }
 
@@ -23,14 +33,14 @@ func listAdapterMetadataHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		resp, err := svcCtx.ChannelRpc.ListAdapterMetadata(r.Context(), &chpb.ListAdapterMetadataReq{})
 		if err != nil {
-			errx.WriteError(w, r, errx.Internal("failed to list adapter metadata", err))
+			writeChannelRPCError(w, r, "failed to list adapter metadata", err)
 			return
 		}
 		writeJSON(w, http.StatusOK, resp)
 	}
 }
 
-// listChannelsHandler 处理上游通道分页查询（GET /v1/channels），透传至 channel-rpc。
+// listChannelsHandler 处理上游通道分页查询（GET /v1/channels），支持按国家码、币种、状态与关键词筛选。
 func listChannelsHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
@@ -40,9 +50,197 @@ func listChannelsHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 			Status:      int32(parseInt64(q.Get("status"), 0)),
 			CountryCode: q.Get("country_code"),
 			Keyword:     q.Get("keyword"),
+			Currency:    q.Get("currency"),
 		})
 		if err != nil {
-			errx.WriteError(w, r, errx.Internal("failed to list channels", err))
+			writeChannelRPCError(w, r, "failed to list channels", err)
+			return
+		}
+		writeJSON(w, http.StatusOK, resp)
+	}
+}
+
+// upsertChannelHandler 新增或更新上游通道主配置（POST /v1/channels），含支持的国家与币种列表。
+func upsertChannelHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		ac, _ := adminauth.FromContext(r.Context())
+		var body struct {
+			ChannelCode              string   `json:"channel_code"`
+			ChannelName              string   `json:"channel_name"`
+			ChannelType              int32    `json:"channel_type"`
+			AdapterCode              string   `json:"adapter_code"`
+			SupportedCountries       []string `json:"supported_countries"`
+			SupportedCurrencies      []string `json:"supported_currencies"`
+			Env                      int32    `json:"env"`
+			ApiBaseUrl               string   `json:"api_base_url"`
+			CallbackDomain           string   `json:"callback_domain"`
+			CallbackToken            string   `json:"callback_token"`
+			ReturnDomain             string   `json:"return_domain"`
+			CheckoutDomain           string   `json:"checkout_domain"`
+			WebhookIpWhitelist       string   `json:"webhook_ip_whitelist"`
+			TimeoutMs                int64    `json:"timeout_ms"`
+			SupportPartialAutoRefund bool     `json:"support_partial_auto_refund"`
+			SyncOrder                bool     `json:"sync_order"`
+			CheckBill                bool     `json:"check_bill"`
+			CheckBillTime            string   `json:"check_bill_time"`
+			Status                   int32    `json:"status"`
+			Remark                   string   `json:"remark"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			errx.WriteError(w, r, errx.BadRequest("invalid upsert channel body"))
+			return
+		}
+		resp, err := svcCtx.ChannelRpc.UpsertChannel(r.Context(), &chpb.UpsertChannelReq{
+			ChannelCode:              body.ChannelCode,
+			ChannelName:              body.ChannelName,
+			ChannelType:              body.ChannelType,
+			AdapterCode:              body.AdapterCode,
+			SupportedCountries:       body.SupportedCountries,
+			SupportedCurrencies:      body.SupportedCurrencies,
+			Env:                      body.Env,
+			ApiBaseUrl:               body.ApiBaseUrl,
+			CallbackDomain:           body.CallbackDomain,
+			CallbackToken:            body.CallbackToken,
+			ReturnDomain:             body.ReturnDomain,
+			CheckoutDomain:           body.CheckoutDomain,
+			WebhookIpWhitelist:       body.WebhookIpWhitelist,
+			TimeoutMs:                body.TimeoutMs,
+			SupportPartialAutoRefund: body.SupportPartialAutoRefund,
+			SyncOrder:                body.SyncOrder,
+			CheckBill:                body.CheckBill,
+			CheckBillTime:            body.CheckBillTime,
+			Status:                   body.Status,
+			Remark:                   body.Remark,
+			OperatorId:               operatorAccountID(ac),
+		})
+		if err != nil {
+			writeChannelRPCError(w, r, "failed to upsert channel", err)
+			return
+		}
+		writeJSON(w, http.StatusOK, resp)
+	}
+}
+
+// listChannelAccountsHandler 查询通道子商户（MID）列表（GET /v1/channels/accounts），严禁返回明文凭据。
+func listChannelAccountsHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		resp, err := svcCtx.ChannelRpc.ListChannelAccounts(r.Context(), &chpb.ListChannelAccountsReq{
+			ChannelCode: q.Get("channel_code"),
+			Status:      int32(parseInt64(q.Get("status"), 0)),
+		})
+		if err != nil {
+			writeChannelRPCError(w, r, "failed to list channel accounts", err)
+			return
+		}
+		writeJSON(w, http.StatusOK, resp)
+	}
+}
+
+// upsertChannelAccountHandler 新增或更新通道子商户 MID 配置（POST /v1/channels/accounts），
+// 兼容前端传入 JSON 对象 `config` 或字符串 `config_json`。
+func upsertChannelAccountHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		ac, _ := adminauth.FromContext(r.Context())
+		var body struct {
+			AccountCode        string          `json:"account_code"`
+			ChannelCode        string          `json:"channel_code"`
+			AccountName        string          `json:"account_name"`
+			Mid                string          `json:"mid"`
+			Config             json.RawMessage `json:"config"`
+			ConfigJson         string          `json:"config_json"`
+			EgressProxy        string          `json:"egress_proxy"`
+			SettlementCurrency string          `json:"settlement_currency"`
+			DailyLimit         string          `json:"daily_limit"`
+			MonthlyLimit       string          `json:"monthly_limit"`
+			LimitCurrency      string          `json:"limit_currency"`
+			LimitTimezone      string          `json:"limit_timezone"`
+			Weight             int64           `json:"weight"`
+			Status             int32           `json:"status"`
+			Remark             string          `json:"remark"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			errx.WriteError(w, r, errx.BadRequest("invalid upsert channel account body"))
+			return
+		}
+		cfgJSON := strings.TrimSpace(body.ConfigJson)
+		if cfgJSON == "" && len(body.Config) > 0 && string(body.Config) != "null" {
+			cfgJSON = string(body.Config)
+		}
+		resp, err := svcCtx.ChannelRpc.UpsertChannelAccount(r.Context(), &chpb.UpsertChannelAccountReq{
+			AccountCode:        body.AccountCode,
+			ChannelCode:        body.ChannelCode,
+			AccountName:        body.AccountName,
+			Mid:                body.Mid,
+			ConfigJson:         cfgJSON,
+			EgressProxy:        body.EgressProxy,
+			SettlementCurrency: body.SettlementCurrency,
+			DailyLimit:         body.DailyLimit,
+			MonthlyLimit:       body.MonthlyLimit,
+			LimitCurrency:      body.LimitCurrency,
+			LimitTimezone:      body.LimitTimezone,
+			Weight:             body.Weight,
+			Status:             body.Status,
+			Remark:             body.Remark,
+			OperatorId:         operatorAccountID(ac),
+		})
+		if err != nil {
+			writeChannelRPCError(w, r, "failed to upsert channel account", err)
+			return
+		}
+		writeJSON(w, http.StatusOK, resp)
+	}
+}
+
+// upsertChannelProductHandler 新增或更新通道开通产品（POST /v1/channels/products）。
+func upsertChannelProductHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		ac, _ := adminauth.FromContext(r.Context())
+		var body struct {
+			ProductCode       string `json:"product_code"`
+			AccountCode       string `json:"account_code"`
+			BizType           int32  `json:"biz_type"`
+			MethodCode        string `json:"method_code"`
+			CountryCode       string `json:"country_code"`
+			Currency          string `json:"currency"`
+			ChannelMethodCode string `json:"channel_method_code"`
+			IntegrationMode   int32  `json:"integration_mode"`
+			MinAmount         string `json:"min_amount"`
+			MaxAmount         string `json:"max_amount"`
+			FixedAmounts      string `json:"fixed_amounts"`
+			Support3DS        bool   `json:"support_3ds"`
+			SupportPreauth    bool   `json:"support_preauth"`
+			SupportRefund     bool   `json:"support_refund"`
+			SettleDays        int32  `json:"settle_days"`
+			Status            int32  `json:"status"`
+			Remark            string `json:"remark"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			errx.WriteError(w, r, errx.BadRequest("invalid upsert channel product body"))
+			return
+		}
+		resp, err := svcCtx.ChannelRpc.UpsertChannelProduct(r.Context(), &chpb.UpsertChannelProductReq{
+			ProductCode:       body.ProductCode,
+			AccountCode:       body.AccountCode,
+			BizType:           body.BizType,
+			MethodCode:        body.MethodCode,
+			CountryCode:       body.CountryCode,
+			Currency:          body.Currency,
+			ChannelMethodCode: body.ChannelMethodCode,
+			IntegrationMode:   body.IntegrationMode,
+			MinAmount:         body.MinAmount,
+			MaxAmount:         body.MaxAmount,
+			FixedAmounts:      body.FixedAmounts,
+			Support_3Ds:       body.Support3DS,
+			SupportPreauth:    body.SupportPreauth,
+			SupportRefund:     body.SupportRefund,
+			SettleDays:        body.SettleDays,
+			Status:            body.Status,
+			Remark:            body.Remark,
+			OperatorId:        operatorAccountID(ac),
+		})
+		if err != nil {
+			writeChannelRPCError(w, r, "failed to upsert channel product", err)
 			return
 		}
 		writeJSON(w, http.StatusOK, resp)
@@ -57,7 +255,7 @@ func listCurrenciesHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 			Status: int32(parseInt64(q.Get("status"), 1)),
 		})
 		if err != nil {
-			errx.WriteError(w, r, errx.Internal("failed to list currencies", err))
+			writeChannelRPCError(w, r, "failed to list currencies", err)
 			return
 		}
 		writeJSON(w, http.StatusOK, resp)
@@ -73,9 +271,33 @@ func listPaymentMethodsHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 			Category: q.Get("category"),
 		})
 		if err != nil {
-			errx.WriteError(w, r, errx.Internal("failed to list payment methods", err))
+			writeChannelRPCError(w, r, "failed to list payment methods", err)
 			return
 		}
 		writeJSON(w, http.StatusOK, resp)
 	}
+}
+
+// operatorAccountID 从管理员上下文安全提取操作员账号 ID（上下文缺失时返回 0）。
+func operatorAccountID(ac *adminauth.AdminContext) uint64 {
+	if ac == nil {
+		return 0
+	}
+	return ac.AccountID
+}
+
+// writeChannelRPCError 将 channel-rpc 返回的 gRPC 错误码精准映射为后台 REST 语义状态码（400/404/500）。
+func writeChannelRPCError(w http.ResponseWriter, r *http.Request, fallbackMsg string, err error) {
+	st, ok := status.FromError(err)
+	if ok {
+		switch st.Code() {
+		case codes.InvalidArgument, codes.FailedPrecondition:
+			errx.WriteError(w, r, errx.BadRequest(st.Message()))
+			return
+		case codes.NotFound:
+			errx.WriteError(w, r, errx.NotFound(st.Message()))
+			return
+		}
+	}
+	errx.WriteError(w, r, errx.Internal(fallbackMsg, err))
 }

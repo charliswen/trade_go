@@ -59,6 +59,14 @@ message ChannelInfo {
   bool support_partial_auto_refund = 12;
   int32 status = 13;
   string created_at = 14;
+  repeated string supported_countries = 15;  // 配置的支持国家码列表（["*"] 表示全球不限）
+  repeated string supported_currencies = 16; // 配置的支持币种码列表（["*"] 表示不限）
+  int32 env = 17;                            // 环境（1:Sandbox; 2:Production）
+  string api_base_url = 18;
+  string checkout_domain = 19;
+  string webhook_ip_whitelist = 20;
+  int64 timeout_ms = 21;
+  string remark = 22;
 }
 
 message ListChannelsReq {
@@ -67,11 +75,124 @@ message ListChannelsReq {
   int32 status = 3;
   string country_code = 4;
   string keyword = 5;
+  string currency = 6; // 按支持币种筛选（精确匹配或命中通配符 *）
 }
 
 message ListChannelsResp {
   int64 total = 1;
   repeated ChannelInfo items = 2;
+}
+
+// 新增或更新上游通道主配置（写后自动触发多副本热更新并记录审计日志）。
+message UpsertChannelReq {
+  string channel_code = 1;
+  string channel_name = 2;
+  int32 channel_type = 3;
+  string adapter_code = 4;
+  repeated string supported_countries = 5;  // 支持的国家码列表（ISO 2位大写，["*"] 表示全球不限）
+  repeated string supported_currencies = 6; // 支持的币种码列表（ISO 3位大写，["*"] 表示不限）
+  int32 env = 7;                            // 1:Sandbox; 2:Production
+  string api_base_url = 8;
+  string callback_domain = 9;
+  string callback_token = 10;               // 留空新增时自动生成随机防猜测 Token
+  string return_domain = 11;
+  string checkout_domain = 12;
+  string webhook_ip_whitelist = 13;
+  int64 timeout_ms = 14;
+  bool support_partial_auto_refund = 15;
+  bool sync_order = 16;
+  bool check_bill = 17;
+  string check_bill_time = 18;
+  int32 status = 19; // 1:启用; 2:维护中; 3:禁用
+  string remark = 20;
+  uint64 operator_id = 21;
+}
+
+message UpsertChannelResp {
+  ChannelInfo channel = 1;
+}
+
+// 通道子商户账号（MID）信息（严禁返回明文密钥）。
+message ChannelAccountInfo {
+  uint64 id = 1;
+  string account_code = 2;
+  uint64 channel_id = 3;
+  string channel_code = 4;
+  string account_name = 5;
+  string mid = 6;
+  bool has_credentials = 7; // 是否已配置加密凭据
+  string extra_config_json = 8;
+  string egress_proxy = 9;
+  string settlement_currency = 10;
+  string daily_limit = 11;
+  string monthly_limit = 12;
+  string limit_currency = 13;
+  string limit_timezone = 14;
+  int64 weight = 15;
+  int32 status = 16;
+  string remark = 17;
+  string created_at = 18;
+}
+
+message ListChannelAccountsReq {
+  string channel_code = 1;
+  int32 status = 2;
+}
+
+message ListChannelAccountsResp {
+  repeated ChannelAccountInfo items = 1;
+}
+
+// 新增或更新通道子商户 MID 配置：
+// 后端依据绑定适配器的 ConfigSchema 自动校验必填项，将 Secret 字段经 AES-256-GCM 加密写入 credentials_ciphertext，
+// 非敏感字段写入 extra_config，并广播全集群热更新。
+message UpsertChannelAccountReq {
+  string account_code = 1;
+  string channel_code = 2;
+  string account_name = 3;
+  string mid = 4;
+  string config_json = 5; // 前端表单提交的完整配置项 JSON（自动按适配器 ConfigSchema 校验与敏感拆分）
+  string egress_proxy = 6;
+  string settlement_currency = 7;
+  string daily_limit = 8;
+  string monthly_limit = 9;
+  string limit_currency = 10;
+  string limit_timezone = 11;
+  int64 weight = 12;
+  int32 status = 13; // 1:启用; 2:熔断降级; 3:禁用
+  string remark = 14;
+  uint64 operator_id = 15;
+}
+
+message UpsertChannelAccountResp {
+  ChannelAccountInfo account = 1;
+}
+
+// 新增或更新通道开通产品（用于智能路由按国家/币种/支付方式/金额范围匹配）。
+message UpsertChannelProductReq {
+  string product_code = 1;
+  string account_code = 2;
+  int32 biz_type = 3; // 1:代收; 2:代付
+  string method_code = 4;
+  string country_code = 5; // 空串表示全球不限
+  string currency = 6;
+  string channel_method_code = 7;
+  int32 integration_mode = 8;
+  string min_amount = 9;
+  string max_amount = 10;
+  string fixed_amounts = 11;
+  bool support_3ds = 12;
+  bool support_preauth = 13;
+  bool support_refund = 14;
+  int32 settle_days = 15;
+  int32 status = 16; // 1:启用; 2:维护暂停; 3:禁用
+  string remark = 17;
+  uint64 operator_id = 18;
+}
+
+message UpsertChannelProductResp {
+  uint64 id = 1;
+  string product_code = 2;
 }
 
 // Coarse-grained standard payin dispatch RPC called by payin-rpc.
@@ -429,6 +550,10 @@ service Channel {
   rpc ListCurrencies(ListCurrenciesReq) returns (ListCurrenciesResp);
   rpc ListPaymentMethods(ListPaymentMethodsReq) returns (ListPaymentMethodsResp);
   rpc ListChannels(ListChannelsReq) returns (ListChannelsResp);
+  rpc UpsertChannel(UpsertChannelReq) returns (UpsertChannelResp);
+  rpc ListChannelAccounts(ListChannelAccountsReq) returns (ListChannelAccountsResp);
+  rpc UpsertChannelAccount(UpsertChannelAccountReq) returns (UpsertChannelAccountResp);
+  rpc UpsertChannelProduct(UpsertChannelProductReq) returns (UpsertChannelProductResp);
   rpc ListAdapterMetadata(ListAdapterMetadataReq) returns (ListAdapterMetadataResp);
   rpc SelectRoute(SelectRouteReq) returns (SelectRouteResp);
   rpc CreatePayin(CreatePayinReq) returns (CreatePayinResp);

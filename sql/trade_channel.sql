@@ -33,6 +33,8 @@ CREATE TABLE IF NOT EXISTS `t_channel` (
   `channel_name` varchar(128) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '通道名称',
   `channel_type` tinyint(4) NOT NULL DEFAULT '4' COMMENT '通道类型(1:卡收单行/卡组PSP; 2:本地支付聚合商; 3:银行直连; 4:综合PSP)',
   `adapter_code` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'Go侧通道适配器插件标识',
+  `supported_countries` varchar(512) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '支持的国家码列表(ISO 3166-1 alpha-2, 逗号分隔, 如US,GB,BR; *或空表示全球不限)',
+  `supported_currencies` varchar(512) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '支持的币种码列表(ISO 4217, 逗号分隔, 如USD,BRL,EUR; *或空表示不限)',
   `env` tinyint(4) NOT NULL DEFAULT '2' COMMENT '环境(1:Sandbox; 2:Production)',
   `api_base_url` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '上游API基础地址',
   `callback_domain` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '异步回调域名(Server-to-Server Webhook)',

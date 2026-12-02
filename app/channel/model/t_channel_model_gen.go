@@ -48,6 +48,8 @@ type (
 		ChannelName              string         `db:"channel_name"`                // 通道名称
 		ChannelType              int64          `db:"channel_type"`                // 通道类型(1:卡收单行/卡组PSP; 2:本地支付聚合商; 3:银行直连; 4:综合PSP)
 		AdapterCode              string         `db:"adapter_code"`                // Go侧通道适配器插件标识
+		SupportedCountries       string         `db:"supported_countries"`         // 支持的国家码列表(ISO 3166-1 alpha-2, 逗号分隔, 如US,GB,BR; *或空表示全球不限)
+		SupportedCurrencies      string         `db:"supported_currencies"`        // 支持的币种码列表(ISO 4217, 逗号分隔, 如USD,BRL,EUR; *或空表示不限)
 		Env                      int64          `db:"env"`                         // 环境(1:Sandbox; 2:Production)
 		ApiBaseUrl               string         `db:"api_base_url"`                // 上游API基础地址
 		CallbackDomain           string         `db:"callback_domain"`             // 异步回调域名(Server-to-Server Webhook)
@@ -130,8 +132,8 @@ func (m *defaultTChannelModel) Insert(ctx context.Context, data *TChannel) (sql.
 	tChannelChannelCodeKey := fmt.Sprintf("%s%v", cacheTChannelChannelCodePrefix, data.ChannelCode)
 	tChannelIdKey := fmt.Sprintf("%s%v", cacheTChannelIdPrefix, data.Id)
 	ret, err := m.ExecCtx(ctx, func(ctx context.Context, conn sqlx.SqlConn) (result sql.Result, err error) {
-		query := fmt.Sprintf("insert into %s (%s) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", m.table, tChannelRowsExpectAutoSet)
-		return conn.ExecCtx(ctx, query, data.ChannelCode, data.ChannelName, data.ChannelType, data.AdapterCode, data.Env, data.ApiBaseUrl, data.CallbackDomain, data.CallbackToken, data.ReturnDomain, data.CheckoutDomain, data.WebhookIpWhitelist, data.TimeoutMs, data.SupportPartialAutoRefund, data.SyncOrder, data.CheckBill, data.CheckBillTime, data.Status, data.Remark)
+		query := fmt.Sprintf("insert into %s (%s) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", m.table, tChannelRowsExpectAutoSet)
+		return conn.ExecCtx(ctx, query, data.ChannelCode, data.ChannelName, data.ChannelType, data.AdapterCode, data.SupportedCountries, data.SupportedCurrencies, data.Env, data.ApiBaseUrl, data.CallbackDomain, data.CallbackToken, data.ReturnDomain, data.CheckoutDomain, data.WebhookIpWhitelist, data.TimeoutMs, data.SupportPartialAutoRefund, data.SyncOrder, data.CheckBill, data.CheckBillTime, data.Status, data.Remark)
 	}, tChannelChannelCodeKey, tChannelIdKey)
 	return ret, err
 }
@@ -146,7 +148,7 @@ func (m *defaultTChannelModel) Update(ctx context.Context, newData *TChannel) er
 	tChannelIdKey := fmt.Sprintf("%s%v", cacheTChannelIdPrefix, data.Id)
 	_, err = m.ExecCtx(ctx, func(ctx context.Context, conn sqlx.SqlConn) (result sql.Result, err error) {
 		query := fmt.Sprintf("update %s set %s where `id` = ?", m.table, tChannelRowsWithPlaceHolder)
-		return conn.ExecCtx(ctx, query, newData.ChannelCode, newData.ChannelName, newData.ChannelType, newData.AdapterCode, newData.Env, newData.ApiBaseUrl, newData.CallbackDomain, newData.CallbackToken, newData.ReturnDomain, newData.CheckoutDomain, newData.WebhookIpWhitelist, newData.TimeoutMs, newData.SupportPartialAutoRefund, newData.SyncOrder, newData.CheckBill, newData.CheckBillTime, newData.Status, newData.Remark, newData.Id)
+		return conn.ExecCtx(ctx, query, newData.ChannelCode, newData.ChannelName, newData.ChannelType, newData.AdapterCode, newData.SupportedCountries, newData.SupportedCurrencies, newData.Env, newData.ApiBaseUrl, newData.CallbackDomain, newData.CallbackToken, newData.ReturnDomain, newData.CheckoutDomain, newData.WebhookIpWhitelist, newData.TimeoutMs, newData.SupportPartialAutoRefund, newData.SyncOrder, newData.CheckBill, newData.CheckBillTime, newData.Status, newData.Remark, newData.Id)
 	}, tChannelChannelCodeKey, tChannelIdKey)
 	return err
 }

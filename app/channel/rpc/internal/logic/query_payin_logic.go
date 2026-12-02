@@ -2,19 +2,28 @@ package logic
 
 import (
 	"context"
-
-	"github.com/charliswen/trade_go/app/channel/rpc/internal/svc"
-	"github.com/charliswen/trade_go/app/channel/rpc/pb"
+	"database/sql"
+	"strings"
+	"time"
 
 	"github.com/zeromicro/go-zero/core/logx"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+
+	"github.com/charliswen/trade_go/app/channel/adapter"
+	"github.com/charliswen/trade_go/app/channel/model"
+	"github.com/charliswen/trade_go/app/channel/rpc/internal/svc"
+	"github.com/charliswen/trade_go/app/channel/rpc/pb"
 )
 
+// QueryPayinLogic 负责通过 Dispatcher 自动加载通道配置并主动向上游查询代收订单状态。
 type QueryPayinLogic struct {
 	ctx    context.Context
 	svcCtx *svc.ServiceContext
 	logx.Logger
 }
 
+// NewQueryPayinLogic 创建上游代收主动查单处理器。
 func NewQueryPayinLogic(ctx context.Context, svcCtx *svc.ServiceContext) *QueryPayinLogic {
 	return &QueryPayinLogic{
 		ctx:    ctx,
@@ -23,8 +32,81 @@ func NewQueryPayinLogic(ctx context.Context, svcCtx *svc.ServiceContext) *QueryP
 	}
 }
 
+// QueryPayin 按自定义通道/账号编码自动加载配置并查询代收终态，同步记录脱敏查询日志。
 func (l *QueryPayinLogic) QueryPayin(in *pb.QueryPayinReq) (*pb.QueryPayinResp, error) {
-	// todo: add your logic here and delete this line
+	targetCode := resolveTargetCode(in.AccountCode, in.ChannelCode)
+	if targetCode == "" {
+		return nil, status.Error(codes.InvalidArgument, "channel_code or account_code is required")
+	}
 
-	return &pb.QueryPayinResp{}, nil
+	t2 := time.Now().UTC()
+	resp, callErr := l.svcCtx.Dispatcher.QueryPayin(l.ctx, targetCode, adapter.QueryPayinRequest{
+		OrderNo:        in.OrderNo,
+		ChannelOrderNo: in.ChannelOrderNo,
+		Currency:       strings.ToUpper(strings.TrimSpace(in.Currency)),
+	})
+	if grpcErr := mapAdapterErr(targetCode, callErr); grpcErr != nil {
+		return nil, grpcErr
+	}
+	t3 := time.Now().UTC()
+	upstreamMs := maxInt64(t3.Sub(t2).Milliseconds(), 0)
+
+	stdStatus := adapter.StatusUnknown
+	var (
+		chOrderNo   = in.ChannelOrderNo
+		rawCode     string
+		rawMsg      string
+		reqPayload  string
+		respPayload string
+		errMsg      string
+		httpStatus  int64
+	)
+	if callErr != nil {
+		errMsg = callErr.Error()
+	} else if resp != nil {
+		if resp.ChannelOrderNo != "" {
+			chOrderNo = resp.ChannelOrderNo
+		}
+		stdStatus = resp.Status
+		if resp.Error != nil {
+			rawCode = resp.Error.RawCode
+			rawMsg = resp.Error.RawMessage
+		}
+		reqPayload = resp.Transport.MaskedRequest
+		respPayload = resp.Transport.MaskedResponse
+		httpStatus = int64(resp.Transport.HTTPStatus)
+	}
+
+	triggerType := int64(in.TriggerType)
+	if triggerType <= 0 {
+		triggerType = 1
+	}
+	logID := insertPayinLogSafe(l.ctx, l.Logger, l.svcCtx, &model.TChannelPayinLog{
+		TraceId:        in.TraceId,
+		OrderNo:        in.OrderNo,
+		ChannelOrderNo: chOrderNo,
+		ChannelCode:    in.ChannelCode,
+		AccountCode:    in.AccountCode,
+		Currency:       strings.ToUpper(strings.TrimSpace(in.Currency)),
+		Action:         "QUERY",
+		TriggerType:    triggerType,
+		HttpStatus:     httpStatus,
+		ConsumeMs:      upstreamMs,
+		T2At:           sql.NullTime{Time: t2, Valid: true},
+		T3At:           sql.NullTime{Time: t3, Valid: callErr == nil},
+		UpstreamMs:     upstreamMs,
+		ReqPayload:     nullString(reqPayload),
+		RespPayload:    nullString(respPayload),
+		RawCode:        rawCode,
+		StdCode:        string(stdStatus),
+		ErrorMsg:       errMsg,
+	})
+
+	return &pb.QueryPayinResp{
+		ChannelLogId:   logID,
+		ChannelOrderNo: chOrderNo,
+		StandardStatus: string(stdStatus),
+		RawCode:        rawCode,
+		RawMessage:     rawMsg,
+	}, nil
 }

@@ -38,6 +38,11 @@ func (s *ChannelServer) ListChannels(ctx context.Context, in *pb.ListChannelsReq
 	return l.ListChannels(in)
 }
 
+func (s *ChannelServer) ListAdapterMetadata(ctx context.Context, in *pb.ListAdapterMetadataReq) (*pb.ListAdapterMetadataResp, error) {
+	l := logic.NewListAdapterMetadataLogic(ctx, s.svcCtx)
+	return l.ListAdapterMetadata(in)
+}
+
 func (s *ChannelServer) SelectRoute(ctx context.Context, in *pb.SelectRouteReq) (*pb.SelectRouteResp, error) {
 	l := logic.NewSelectRouteLogic(ctx, s.svcCtx)
 	return l.SelectRoute(in)
@@ -58,6 +63,11 @@ func (s *ChannelServer) CreateRefund(ctx context.Context, in *pb.CreateRefundReq
 	return l.CreateRefund(in)
 }
 
+func (s *ChannelServer) QueryRefund(ctx context.Context, in *pb.QueryRefundReq) (*pb.QueryRefundResp, error) {
+	l := logic.NewQueryRefundLogic(ctx, s.svcCtx)
+	return l.QueryRefund(in)
+}
+
 func (s *ChannelServer) CreatePayout(ctx context.Context, in *pb.CreatePayoutReq) (*pb.CreatePayoutResp, error) {
 	l := logic.NewCreatePayoutLogic(ctx, s.svcCtx)
 	return l.CreatePayout(in)
@@ -66,6 +76,16 @@ func (s *ChannelServer) CreatePayout(ctx context.Context, in *pb.CreatePayoutReq
 func (s *ChannelServer) QueryPayout(ctx context.Context, in *pb.QueryPayoutReq) (*pb.QueryPayoutResp, error) {
 	l := logic.NewQueryPayoutLogic(ctx, s.svcCtx)
 	return l.QueryPayout(in)
+}
+
+func (s *ChannelServer) CancelPayout(ctx context.Context, in *pb.CancelPayoutReq) (*pb.CancelPayoutResp, error) {
+	l := logic.NewCancelPayoutLogic(ctx, s.svcCtx)
+	return l.CancelPayout(in)
+}
+
+func (s *ChannelServer) GetPayoutReceipt(ctx context.Context, in *pb.GetPayoutReceiptReq) (*pb.GetPayoutReceiptResp, error) {
+	l := logic.NewGetPayoutReceiptLogic(ctx, s.svcCtx)
+	return l.GetPayoutReceipt(in)
 }
 
 func (s *ChannelServer) ParseCallback(ctx context.Context, in *pb.ParseCallbackReq) (*pb.ParseCallbackResp, error) {

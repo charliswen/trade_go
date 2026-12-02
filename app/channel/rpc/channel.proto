@@ -128,6 +128,11 @@ message CreatePayoutResp {
   string raw_code = 4;
   string raw_message = 5;
   int64 upstream_ms = 6;
+  string bank_reference_no = 7;
+  string claim_url = 8;
+  string claim_token = 9;
+  bool unclaimed = 10;
+  bool cancelable = 11;
 }
 
 // Callback parsing RPC called by webhook edge gateway.
@@ -152,6 +157,9 @@ message ParseCallbackResp {
   string ack_body = 8;
   string ack_content_type = 9;
   int32 verify_status = 10;
+  bool is_confirm = 11;
+  string claim_token = 12;
+  string bank_reference_no = 13;
 }
 
 // 智能路由选通道请求（供 payin-rpc / payout-rpc 下单前选路）。
@@ -192,6 +200,7 @@ message QueryPayinReq {
   string account_code = 5;
   int32 trigger_type = 6; // 1:定时查单; 3:人工同步
   uint64 operator_id = 7;
+  string currency = 8;
 }
 
 message QueryPayinResp {
@@ -233,6 +242,7 @@ message QueryPayoutReq {
   string account_code = 5;
   int32 trigger_type = 6; // 1:定时查单; 3:人工核实
   uint64 operator_id = 7;
+  string currency = 8;
 }
 
 message QueryPayoutResp {
@@ -243,6 +253,144 @@ message QueryPayoutResp {
   string failed_amount = 5;
   string raw_code = 6;
   string raw_message = 7;
+  string bank_reference_no = 8;
+  string claim_url = 9;
+  string claim_token = 10;
+  bool unclaimed = 11;
+  bool cancelable = 12;
+}
+
+// 上游退款主动查单请求。
+message QueryRefundReq {
+  string trace_id = 1;
+  string refund_no = 2;
+  string channel_refund_no = 3;
+  string order_no = 4;
+  string channel_order_no = 5;
+  string channel_code = 6;
+  string account_code = 7;
+  string currency = 8;
+}
+
+message QueryRefundResp {
+  uint64 channel_log_id = 1;
+  string channel_refund_no = 2;
+  string standard_status = 3; // PENDING / SUCCESS / FINAL_FAIL / UNKNOWN
+  string refund_amount = 4;
+  string currency = 5;
+  string payment_reference = 6;
+  string raw_code = 7;
+  string raw_message = 8;
+}
+
+// 上游代付取消订单请求（严守超时 UNKNOWN 不误释放资金铁律）。
+message CancelPayoutReq {
+  string trace_id = 1;
+  string order_no = 2;
+  string channel_order_no = 3;
+  string channel_code = 4;
+  string account_code = 5;
+  string currency = 6;
+  string reason = 7;
+  uint64 operator_id = 8;
+}
+
+message CancelPayoutResp {
+  uint64 channel_log_id = 1;
+  string channel_order_no = 2;
+  string standard_status = 3; // FINAL_FAIL / SUCCESS / UNKNOWN
+  bool cancelled = 4;
+  string raw_code = 5;
+  string raw_message = 6;
+}
+
+// 上游代付回执单获取请求（支持 URL / 图像或 PDF Base64 / HTML / 结构化 JSON）。
+message GetPayoutReceiptReq {
+  string trace_id = 1;
+  string order_no = 2;
+  string channel_order_no = 3;
+  string channel_code = 4;
+  string account_code = 5;
+  string currency = 6;
+  string format = 7; // 可选：URL / BASE64 / IMAGE / PDF / HTML / STRUCTURED
+  string lang = 8;   // 可选：zh / en
+  bool show_fee = 9;
+  bool show_remark = 10;
+  bool use_actual_amount = 11;
+}
+
+message GetPayoutReceiptResp {
+  string channel_order_no = 1;
+  string bank_reference_no = 2;
+  string receipt_type = 3;   // URL / BASE64 / HTML / STRUCTURED
+  string content_type = 4;   // 如 image/png / application/pdf / text/html
+  string file_name = 5;
+  string receipt_url = 6;
+  string url_expires_at = 7;
+  string content_base64 = 8; // 纯 Base64 载荷（不含 data: 前缀）
+  string html_content = 9;
+  string structured_json = 10; // 结构化回执字段 JSON
+  string issued_at = 11;
+  string raw_code = 12;
+  string raw_message = 13;
+}
+
+// 通道配置表单字段声明（供管理后台动态渲染通道配置表单）。
+message ConfigFieldSpec {
+  string key = 1;
+  string name = 2;
+  string field_type = 3;
+  bool required = 4;
+  bool secret = 5;
+  bool display = 6;
+  string default_value = 7;
+  string description = 8;
+}
+
+// 通道交易方式声明。
+message TradeWaySpec {
+  int32 biz_type = 1; // 1:代收; 2:代付
+  string method_code = 2;
+  string name = 3;
+  string display_name = 4;
+  bool requires_claim_link = 5;
+}
+
+// 通道能力矩阵声明。
+message ChannelCapabilities {
+  bool supports_payin = 1;
+  bool supports_payout = 2;
+  bool supports_payout_cancel = 3;
+  bool supports_payout_receipt = 4;
+  bool supports_refund = 5;
+  bool supports_preauth = 6;
+  bool supports_partial_payin = 7;
+  bool supports_overpaid = 8;
+  bool supports_partial_payout = 9;
+  bool supports_balance = 10;
+  bool supports_reconcile = 11;
+  bool supports_quote = 12;
+  bool supports_usd_wrapping = 13;
+}
+
+// 单个已注册适配器的元数据定义。
+message AdapterMetadataInfo {
+  string code = 1;
+  string name = 2;
+  string channel_type = 3;
+  string description = 4;
+  ChannelCapabilities capabilities = 5;
+  repeated string supported_methods = 6;
+  repeated string supported_currencies = 7;
+  repeated string supported_countries = 8;
+  repeated ConfigFieldSpec config_schema = 9;
+  repeated TradeWaySpec trade_ways = 10;
+}
+
+message ListAdapterMetadataReq {}
+
+message ListAdapterMetadataResp {
+  repeated AdapterMetadataInfo items = 1;
 }
 
 // 上游渠道账户余额实时查询请求。
@@ -260,6 +408,7 @@ message QueryBalanceResp {
   string frozen = 3;
   string pending = 4;
   string refreshed_at = 5;
+  string total = 6;
 }
 
 // 平台基准汇率查询请求（供 ledger 换汇/提现与 analytics USD 折算使用）。
@@ -280,12 +429,16 @@ service Channel {
   rpc ListCurrencies(ListCurrenciesReq) returns (ListCurrenciesResp);
   rpc ListPaymentMethods(ListPaymentMethodsReq) returns (ListPaymentMethodsResp);
   rpc ListChannels(ListChannelsReq) returns (ListChannelsResp);
+  rpc ListAdapterMetadata(ListAdapterMetadataReq) returns (ListAdapterMetadataResp);
   rpc SelectRoute(SelectRouteReq) returns (SelectRouteResp);
   rpc CreatePayin(CreatePayinReq) returns (CreatePayinResp);
   rpc QueryPayin(QueryPayinReq) returns (QueryPayinResp);
   rpc CreateRefund(CreateRefundReq) returns (CreateRefundResp);
+  rpc QueryRefund(QueryRefundReq) returns (QueryRefundResp);
   rpc CreatePayout(CreatePayoutReq) returns (CreatePayoutResp);
   rpc QueryPayout(QueryPayoutReq) returns (QueryPayoutResp);
+  rpc CancelPayout(CancelPayoutReq) returns (CancelPayoutResp);
+  rpc GetPayoutReceipt(GetPayoutReceiptReq) returns (GetPayoutReceiptResp);
   rpc ParseCallback(ParseCallbackReq) returns (ParseCallbackResp);
   rpc QueryBalance(QueryBalanceReq) returns (QueryBalanceResp);
   rpc GetFxRate(GetFxRateReq) returns (GetFxRateResp);

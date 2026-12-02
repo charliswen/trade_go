@@ -13,6 +13,20 @@ import (
 func channelRoutes(svcCtx *svc.ServiceContext) []RouteSpec {
 	return []RouteSpec{
 		{Method: http.MethodGet, Path: "/v1/channels", Auth: AuthPerm, Perms: []string{perm.ChannelView}, Handler: listChannelsHandler(svcCtx)},
+		{Method: http.MethodGet, Path: "/v1/channels/adapters", Auth: AuthPerm, Perms: []string{perm.ChannelView}, Handler: listAdapterMetadataHandler(svcCtx)},
+	}
+}
+
+// listAdapterMetadataHandler 查询所有已注册上游适配器的能力与配置表单 Schema（GET /v1/channels/adapters），
+// 供管理后台前端在新增或编辑通道时动态渲染专属配置项表单。
+func listAdapterMetadataHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		resp, err := svcCtx.ChannelRpc.ListAdapterMetadata(r.Context(), &chpb.ListAdapterMetadataReq{})
+		if err != nil {
+			errx.WriteError(w, r, errx.Internal("failed to list adapter metadata", err))
+			return
+		}
+		writeJSON(w, http.StatusOK, resp)
 	}
 }
 

@@ -1,0 +1,293 @@
+package svc
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/zeromicro/go-zero/core/stores/sqlx"
+
+	"github.com/charliswen/trade_go/app/channel/adapter"
+	"github.com/charliswen/trade_go/app/channel/model"
+	"github.com/charliswen/trade_go/pkg/hotcache"
+)
+
+// 渠道域热更新缓存域（Scope）常量，写库后按精确域广播淘汰，避免无关缓存抖动。
+const (
+	CacheScopeAccount      = "account"       // 子商户 MID 凭据与账号状态缓存
+	CacheScopeChannel      = "channel"       // 通道主表变更（联动清空全部账号 L1 缓存）
+	CacheScopeCostRule     = "cost_rule"     // 通道成本与返佣规则（t_channel_cost_rule）
+	CacheScopeProduct      = "product"       // 通道开通产品（t_channel_product）
+	CacheScopeErrorMapping = "error_mapping" // 上游错误码映射（t_channel_error_mapping）
+	CacheScopeBankMapping  = "bank_mapping"  // 通道银行编码映射（t_channel_bank）
+	CacheScopeRoute        = "route"         // 路由规则与目标权重（t_route_rule + t_route_rule_target）
+)
+
+// RouteRuleWithTargets 聚合单条启用中的路由规则及其按顺序排列的候选通道目标，便于路由引擎直接缓存与评分。
+type RouteRuleWithTargets struct {
+	Rule    model.TRouteRule          `json:"rule"`
+	Targets []model.TRouteRuleTarget  `json:"targets"`
+}
+
+// ChannelConfigCache 统一托管通道域全部高频多行配置（成本、产品、路由、错误码映射、银行映射）的
+// 「L1 进程内缓存 + SingleFlight + L2 Redis + Pub/Sub 跨副本热更新」。
+type ChannelConfigCache struct {
+	db            sqlx.SqlConn
+	manager       *hotcache.Manager
+	credLoader    *adapter.CachedCredentialLoader
+	costRules     *hotcache.Cache[[]model.TChannelCostRule]
+	products      *hotcache.Cache[[]model.TChannelProduct]
+	errorMappings *hotcache.Cache[map[string]model.TChannelErrorMapping]
+	bankMappings  *hotcache.Cache[map[string]string]
+	routeRules    *hotcache.Cache[[]RouteRuleWithTargets]
+}
+
+// NewChannelConfigCache 初始化通道高频配置二级缓存并自动向 hotcache.Manager 注册各作用域。
+func NewChannelConfigCache(
+	db sqlx.SqlConn,
+	l2 hotcache.L2Store,
+	manager *hotcache.Manager,
+	credLoader *adapter.CachedCredentialLoader,
+	ruleL1TTL, l2TTL time.Duration,
+) *ChannelConfigCache {
+	if ruleL1TTL <= 0 {
+		ruleL1TTL = 60 * time.Second
+	}
+	if l2TTL <= 0 {
+		l2TTL = 5 * time.Minute
+	}
+
+	cc := &ChannelConfigCache{
+		db:         db,
+		manager:    manager,
+		credLoader: credLoader,
+		costRules: hotcache.New[[]model.TChannelCostRule](hotcache.Options{
+			L1TTL:    ruleL1TTL,
+			L2TTL:    l2TTL,
+			L2Prefix: "hotcache:channel:cost:",
+			L2:       l2,
+		}),
+		products: hotcache.New[[]model.TChannelProduct](hotcache.Options{
+			L1TTL:    ruleL1TTL,
+			L2TTL:    l2TTL,
+			L2Prefix: "hotcache:channel:product:",
+			L2:       l2,
+		}),
+		errorMappings: hotcache.New[map[string]model.TChannelErrorMapping](hotcache.Options{
+			L1TTL:    ruleL1TTL,
+			L2TTL:    l2TTL,
+			L2Prefix: "hotcache:channel:errmsg:",
+			L2:       l2,
+		}),
+		bankMappings: hotcache.New[map[string]string](hotcache.Options{
+			L1TTL:    ruleL1TTL,
+			L2TTL:    l2TTL,
+			L2Prefix: "hotcache:channel:bank:",
+			L2:       l2,
+		}),
+		routeRules: hotcache.New[[]RouteRuleWithTargets](hotcache.Options{
+			L1TTL:    minTTL(ruleL1TTL, 30*time.Second),
+			L2TTL:    minTTL(l2TTL, 3*time.Minute),
+			L2Prefix: "hotcache:channel:route:",
+			L2:       l2,
+		}),
+	}
+
+	if manager != nil {
+		if credLoader != nil {
+			manager.Register(CacheScopeAccount, credLoader)
+			manager.Register(CacheScopeChannel, credLoader)
+		}
+		manager.Register(CacheScopeCostRule, cc.costRules)
+		manager.Register(CacheScopeProduct, cc.products)
+		manager.Register(CacheScopeErrorMapping, cc.errorMappings)
+		manager.Register(CacheScopeBankMapping, cc.bankMappings)
+		manager.Register(CacheScopeRoute, cc.routeRules)
+	}
+	return cc
+}
+
+// GetCostRules 获取指定通道与业务类型下所有启用中的上游成本与返佣规则（按 priority ASC 排序）。
+func (c *ChannelConfigCache) GetCostRules(ctx context.Context, channelCode string, bizType int64) ([]model.TChannelCostRule, error) {
+	ch := strings.TrimSpace(channelCode)
+	key := fmt.Sprintf("%s:%d", strings.ToLower(ch), bizType)
+	return c.costRules.GetOrLoad(ctx, key, func(loadCtx context.Context) ([]model.TChannelCostRule, error) {
+		var rows []model.TChannelCostRule
+		const q = "SELECT `id`,`rule_code`,`channel_product_id`,`channel_id`,`channel_code`,`channel_account_id`,`biz_type`,`fee_scene`," +
+			"`card_scope`,`is_commercial`,`tier_type`,`tier_min_amount`,`tier_max_amount`,`calc_mode`,`rate`,`fixed_fee`,`min_fee`,`max_fee`," +
+			"`fee_currency`,`priority`,`effective_at`,`expired_at`,`version`,`status`,`remark`,`created_at`,`updated_at` " +
+			"FROM `t_channel_cost_rule` WHERE `channel_code` = ? AND `biz_type` = ? AND `status` = 1 ORDER BY `priority` ASC, `id` ASC"
+		if err := c.db.QueryRowsCtx(loadCtx, &rows, q, ch, bizType); err != nil {
+			return nil, err
+		}
+		return rows, nil
+	})
+}
+
+// GetChannelProducts 获取指定业务类型、国家码与币种下所有启用中的通道产品列表（兼容 country_code='' 的全球产品）。
+func (c *ChannelConfigCache) GetChannelProducts(ctx context.Context, bizType int64, countryCode, currency string) ([]model.TChannelProduct, error) {
+	country := strings.ToUpper(strings.TrimSpace(countryCode))
+	ccy := strings.ToUpper(strings.TrimSpace(currency))
+	key := fmt.Sprintf("%d:%s:%s", bizType, country, ccy)
+	return c.products.GetOrLoad(ctx, key, func(loadCtx context.Context) ([]model.TChannelProduct, error) {
+		var rows []model.TChannelProduct
+		const q = "SELECT `id`,`product_code`,`channel_id`,`channel_code`,`channel_account_id`,`account_code`,`biz_type`,`method_code`," +
+			"`country_code`,`currency`,`channel_method_code`,`integration_mode`,`defer_pay`,`min_amount`,`max_amount`,`fixed_amounts`," +
+			"`support_3ds`,`support_preauth`,`support_refund`,`settle_days`,`status`,`remark`,`created_at`,`updated_at` " +
+			"FROM `t_channel_product` WHERE `biz_type` = ? AND `currency` = ? AND (`country_code` = ? OR `country_code` = '') AND `status` = 1 ORDER BY `id` ASC"
+		if err := c.db.QueryRowsCtx(loadCtx, &rows, q, bizType, ccy, country); err != nil {
+			return nil, err
+		}
+		return rows, nil
+	})
+}
+
+// GetErrorMappings 获取指定通道与业务类型的上游原始错误码映射表（key=raw_code），实现 O(1) 错误归一化。
+func (c *ChannelConfigCache) GetErrorMappings(ctx context.Context, channelCode string, bizType int64) (map[string]model.TChannelErrorMapping, error) {
+	ch := strings.TrimSpace(channelCode)
+	key := fmt.Sprintf("%s:%d", strings.ToLower(ch), bizType)
+	return c.errorMappings.GetOrLoad(ctx, key, func(loadCtx context.Context) (map[string]model.TChannelErrorMapping, error) {
+		var rows []model.TChannelErrorMapping
+		// biz_type=3 表示通用错误码映射，特定业务类型映射优先级高于通用映射
+		const q = "SELECT `id`,`channel_code`,`biz_type`,`raw_code`,`std_code`,`error_category`,`is_final_fail`,`allow_failover`,`i18n_key`,`remark`,`created_at`,`updated_at` " +
+			"FROM `t_channel_error_mapping` WHERE `channel_code` = ? AND `biz_type` IN (?, 3) ORDER BY `biz_type` DESC"
+		if err := c.db.QueryRowsCtx(loadCtx, &rows, q, ch, bizType); err != nil {
+			return nil, err
+		}
+		out := make(map[string]model.TChannelErrorMapping, len(rows))
+		for _, r := range rows {
+			out[r.RawCode] = r
+		}
+		return out, nil
+	})
+}
+
+// GetBankMappings 获取指定通道在某国家的银行编码映射（key=平台标准 bank_code，value=上游 channel_bank_code）。
+func (c *ChannelConfigCache) GetBankMappings(ctx context.Context, channelCode, countryCode string) (map[string]string, error) {
+	ch := strings.TrimSpace(channelCode)
+	country := strings.ToUpper(strings.TrimSpace(countryCode))
+	key := fmt.Sprintf("%s:%s", strings.ToLower(ch), country)
+	return c.bankMappings.GetOrLoad(ctx, key, func(loadCtx context.Context) (map[string]string, error) {
+		var rows []model.TChannelBank
+		const q = "SELECT `id`,`country_code`,`bank_code`,`bank_name`,`bank_short_name`,`swift_bic`,`channel_code`,`channel_bank_code`,`support_payin`,`support_payout`,`status`,`created_at`,`updated_at` " +
+			"FROM `t_channel_bank` WHERE `channel_code` = ? AND `country_code` = ? AND `status` = 1"
+		if err := c.db.QueryRowsCtx(loadCtx, &rows, q, ch, country); err != nil {
+			return nil, err
+		}
+		out := make(map[string]string, len(rows))
+		for _, r := range rows {
+			out[r.BankCode] = r.ChannelBankCode
+		}
+		return out, nil
+	})
+}
+
+// GetRouteRules 获取指定业务类型、国家与币种下所有启用中的路由规则及其目标候选通道。
+func (c *ChannelConfigCache) GetRouteRules(ctx context.Context, bizType int64, countryCode, currency string) ([]RouteRuleWithTargets, error) {
+	country := strings.ToUpper(strings.TrimSpace(countryCode))
+	ccy := strings.ToUpper(strings.TrimSpace(currency))
+	key := fmt.Sprintf("%d:%s:%s", bizType, country, ccy)
+	return c.routeRules.GetOrLoad(ctx, key, func(loadCtx context.Context) ([]RouteRuleWithTargets, error) {
+		var rules []model.TRouteRule
+		const qRules = "SELECT `id`,`rule_code`,`rule_name`,`biz_type`,`target_type`,`target_id`,`method_code`,`country_code`,`currency`," +
+			"`mcc`,`card_bin_prefix`,`min_amount`,`max_amount`,`strategy`,`enable_failover`,`priority`,`status`,`remark`,`created_at`,`updated_at` " +
+			"FROM `t_route_rule` WHERE `biz_type` = ? AND `status` = 1 AND (`country_code` = ? OR `country_code` = '') AND (`currency` = ? OR `currency` = '') " +
+			"ORDER BY `priority` ASC, `id` ASC"
+		if err := c.db.QueryRowsCtx(loadCtx, &rules, qRules, bizType, country, ccy); err != nil {
+			return nil, err
+		}
+		result := make([]RouteRuleWithTargets, 0, len(rules))
+		const qTargets = "SELECT `id`,`rule_id`,`channel_product_id`,`channel_account_id`,`channel_code`,`weight`,`sort`,`status`,`created_at`,`updated_at` " +
+			"FROM `t_route_rule_target` WHERE `rule_id` = ? AND `status` = 1 ORDER BY `sort` ASC, `id` ASC"
+		for _, r := range rules {
+			var targets []model.TRouteRuleTarget
+			if err := c.db.QueryRowsCtx(loadCtx, &targets, qTargets, r.Id); err != nil {
+				return nil, err
+			}
+			result = append(result, RouteRuleWithTargets{
+				Rule:    r,
+				Targets: targets,
+			})
+		}
+		return result, nil
+	})
+}
+
+// --- 热更新精准失效入口（写库成功后调用，同步清理 L2 Redis 并广播所有副本淘汰 L1 缓存）---
+
+// InvalidateAccount 淘汰指定自定义通道/子商户账号编码的解密凭据 L1 缓存并广播全集群。
+func (c *ChannelConfigCache) InvalidateAccount(ctx context.Context, code, reason string) error {
+	return c.notify(ctx, CacheScopeAccount, strings.ToLower(strings.TrimSpace(code)), reason)
+}
+
+// InvalidateChannel 通道主表（域名/白名单/停用状态）变更时，清空全部账号 L1 缓存并广播全集群。
+func (c *ChannelConfigCache) InvalidateChannel(ctx context.Context, reason string) error {
+	return c.notify(ctx, CacheScopeChannel, "", reason)
+}
+
+// InvalidateCostRules 淘汰指定通道代收/代付成本规则的 L2 Redis 与全集群 L1 缓存。
+func (c *ChannelConfigCache) InvalidateCostRules(ctx context.Context, channelCode, reason string) error {
+	ch := strings.ToLower(strings.TrimSpace(channelCode))
+	if ch != "" {
+		_ = c.costRules.Delete(ctx, fmt.Sprintf("%s:1", ch))
+		_ = c.costRules.Delete(ctx, fmt.Sprintf("%s:2", ch))
+	}
+	return c.notify(ctx, CacheScopeCostRule, "", reason)
+}
+
+// InvalidateProducts 淘汰通道产品缓存并广播全集群。
+func (c *ChannelConfigCache) InvalidateProducts(ctx context.Context, bizType int64, countryCode, currency, reason string) error {
+	if currency != "" {
+		key := fmt.Sprintf("%d:%s:%s", bizType, strings.ToUpper(strings.TrimSpace(countryCode)), strings.ToUpper(strings.TrimSpace(currency)))
+		_ = c.products.Delete(ctx, key)
+	}
+	return c.notify(ctx, CacheScopeProduct, "", reason)
+}
+
+// InvalidateErrorMappings 淘汰指定通道错误码映射的 L2 与全集群 L1 缓存。
+func (c *ChannelConfigCache) InvalidateErrorMappings(ctx context.Context, channelCode, reason string) error {
+	ch := strings.ToLower(strings.TrimSpace(channelCode))
+	if ch != "" {
+		_ = c.errorMappings.Delete(ctx, fmt.Sprintf("%s:1", ch))
+		_ = c.errorMappings.Delete(ctx, fmt.Sprintf("%s:2", ch))
+	}
+	return c.notify(ctx, CacheScopeErrorMapping, "", reason)
+}
+
+// InvalidateBanks 淘汰指定通道与国家的银行映射缓存并广播全集群。
+func (c *ChannelConfigCache) InvalidateBanks(ctx context.Context, channelCode, countryCode, reason string) error {
+	if channelCode != "" && countryCode != "" {
+		key := fmt.Sprintf("%s:%s", strings.ToLower(strings.TrimSpace(channelCode)), strings.ToUpper(strings.TrimSpace(countryCode)))
+		_ = c.bankMappings.Delete(ctx, key)
+	}
+	return c.notify(ctx, CacheScopeBankMapping, "", reason)
+}
+
+// InvalidateRoutes 淘汰路由规则缓存并广播全集群。
+func (c *ChannelConfigCache) InvalidateRoutes(ctx context.Context, bizType int64, countryCode, currency, reason string) error {
+	if currency != "" {
+		key := fmt.Sprintf("%d:%s:%s", bizType, strings.ToUpper(strings.TrimSpace(countryCode)), strings.ToUpper(strings.TrimSpace(currency)))
+		_ = c.routeRules.Delete(ctx, key)
+	}
+	return c.notify(ctx, CacheScopeRoute, "", reason)
+}
+
+// InvalidateAll 清空通道域全部 L1 缓存并向全集群广播热更新。
+func (c *ChannelConfigCache) InvalidateAll(ctx context.Context, reason string) error {
+	return c.notify(ctx, hotcache.ScopeAll, "", reason)
+}
+
+func (c *ChannelConfigCache) notify(ctx context.Context, scope, key, reason string) error {
+	if c == nil || c.manager == nil {
+		return nil
+	}
+	return c.manager.NotifyChange(ctx, scope, key, reason)
+}
+
+func minTTL(a, b time.Duration) time.Duration {
+	if a < b {
+		return a
+	}
+	return b
+}

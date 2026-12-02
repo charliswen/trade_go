@@ -40,9 +40,9 @@ func (l *CreatePayoutLogic) CreatePayout(in *pb.CreatePayoutReq) (*pb.CreatePayo
 		return nil, status.Errorf(codes.InvalidArgument, "invalid amount: %v", err)
 	}
 
-	adp, ok := l.svcCtx.Adapters.Get(in.ChannelCode)
-	if !ok {
-		return nil, status.Errorf(codes.NotFound, "channel adapter %q not registered", in.ChannelCode)
+	targetCode := resolveTargetCode(in.AccountCode, in.ChannelCode)
+	if targetCode == "" {
+		return nil, status.Error(codes.InvalidArgument, "channel_code or account_code is required")
 	}
 
 	// 记录分段耗时锚点：T1 接单时刻，T2 发起上游请求时刻
@@ -52,22 +52,24 @@ func (l *CreatePayoutLogic) CreatePayout(in *pb.CreatePayoutReq) (*pb.CreatePayo
 	}
 	t2 := time.Now().UTC()
 
-	resp, callErr := adp.CreatePayout(l.ctx, adapter.AccountCredentials{
-		ChannelCode: in.ChannelCode,
-		AccountCode: in.AccountCode,
-		CallbackURL: in.NotifyUrl,
-	}, adapter.PayoutRequest{
+	// 仅传入自定义通道/账号编码，由 Dispatcher 自动查库、校验启用状态、解密密钥并路由到对应适配器
+	resp, callErr := l.svcCtx.Dispatcher.CreatePayout(l.ctx, targetCode, adapter.PayoutRequest{
 		OrderNo:     in.OrderNo,
 		MethodCode:  in.MethodCode,
 		CountryCode: strings.ToUpper(in.CountryCode),
 		Currency:    strings.ToUpper(in.Currency),
 		MinorUnit:   in.MinorUnit,
 		Amount:      amt,
-		BankCode:    in.BankCode,
-		AccountNo:   in.AccountNo,
-		AccountName: in.AccountName,
 		NotifyURL:   in.NotifyUrl,
+		Beneficiary: adapter.BeneficiaryInfo{
+			BankCode:    in.BankCode,
+			AccountNo:   in.AccountNo,
+			AccountName: in.AccountName,
+		},
 	})
+	if grpcErr := mapAdapterErr(targetCode, callErr); grpcErr != nil {
+		return nil, grpcErr
+	}
 
 	t3 := time.Now().UTC()
 	upstreamMs := t3.Sub(t2).Milliseconds()
@@ -76,6 +78,8 @@ func (l *CreatePayoutLogic) CreatePayout(in *pb.CreatePayoutReq) (*pb.CreatePayo
 	stdStatus := adapter.StatusUnknown
 	var (
 		chOrderNo, rawCode, rawMsg, reqPayload, respPayload, errMsg string
+		bankRefNo, claimURL, claimToken                             string
+		unclaimed, cancelable                                       bool
 		httpStatus                                                  int64
 	)
 	if callErr != nil {
@@ -85,11 +89,18 @@ func (l *CreatePayoutLogic) CreatePayout(in *pb.CreatePayoutReq) (*pb.CreatePayo
 	} else if resp != nil {
 		chOrderNo = resp.ChannelOrderNo
 		stdStatus = resp.Status
-		rawCode = resp.RawCode
-		rawMsg = resp.RawMessage
-		reqPayload = resp.RawRequest
-		respPayload = resp.RawResponse
-		httpStatus = int64(resp.HTTPStatus)
+		bankRefNo = resp.BankReferenceNo
+		claimURL = resp.ClaimURL
+		claimToken = resp.ClaimToken
+		unclaimed = resp.Unclaimed
+		cancelable = resp.Cancelable
+		if resp.Error != nil {
+			rawCode = resp.Error.RawCode
+			rawMsg = resp.Error.RawMessage
+		}
+		reqPayload = resp.Transport.MaskedRequest
+		respPayload = resp.Transport.MaskedResponse
+		httpStatus = int64(resp.Transport.HTTPStatus)
 	}
 
 	t4 := time.Now().UTC()
@@ -129,21 +140,19 @@ func (l *CreatePayoutLogic) CreatePayout(in *pb.CreatePayoutReq) (*pb.CreatePayo
 		ErrorMsg:       errMsg,
 	}
 
-	var logID uint64
-	if res, insertErr := l.svcCtx.PayoutLogModel.Insert(l.ctx, logRec); insertErr == nil {
-		if id, err := res.LastInsertId(); err == nil {
-			logID = uint64(id)
-		}
-	} else {
-		l.Errorf("insert t_channel_payout_log failed for order=%s: %v", in.OrderNo, insertErr)
-	}
+	logID := insertPayoutLogSafe(l.ctx, l.Logger, l.svcCtx, logRec)
 
 	return &pb.CreatePayoutResp{
-		ChannelLogId:   logID,
-		ChannelOrderNo: chOrderNo,
-		StandardStatus: string(stdStatus),
-		RawCode:        rawCode,
-		RawMessage:     rawMsg,
-		UpstreamMs:     upstreamMs,
+		ChannelLogId:    logID,
+		ChannelOrderNo:  chOrderNo,
+		StandardStatus:  string(stdStatus),
+		RawCode:         rawCode,
+		RawMessage:      rawMsg,
+		UpstreamMs:      upstreamMs,
+		BankReferenceNo: bankRefNo,
+		ClaimUrl:        claimURL,
+		ClaimToken:      claimToken,
+		Unclaimed:       unclaimed,
+		Cancelable:      cancelable,
 	}, nil
 }

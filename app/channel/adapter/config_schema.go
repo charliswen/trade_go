@@ -1,0 +1,240 @@
+package adapter
+
+import (
+	"encoding/json"
+	"fmt"
+	"strconv"
+	"strings"
+)
+
+// MergedConfigs 合并 AccountCredentials 中的非敏感扩展配置（ExtraConfig）与解密后的敏感凭据（ConfigJSON）。
+// 合并优先级：ConfigJSON 覆盖 ExtraConfig 同名键，保证密钥与显式配置生效。
+func (c AccountCredentials) MergedConfigs() map[string]any {
+	out := make(map[string]any, len(c.ExtraConfig)+4)
+	for k, v := range c.ExtraConfig {
+		out[k] = v
+	}
+	if len(c.ConfigJSON) > 0 {
+		if m, err := DecodeJSONMap(c.ConfigJSON); err == nil {
+			for k, v := range m {
+				out[k] = v
+			}
+		}
+	}
+	return out
+}
+
+// GetConfig 按键名读取通道配置项字符串值（对标 trade 的 get_channel_config），自动兼容 ConfigJSON 与 ExtraConfig。
+func (c AccountCredentials) GetConfig(key string) string {
+	merged := c.MergedConfigs()
+	v, ok := merged[key]
+	if !ok || v == nil {
+		return ""
+	}
+	switch tv := v.(type) {
+	case string:
+		return strings.TrimSpace(tv)
+	case json.Number:
+		return tv.String()
+	default:
+		return strings.TrimSpace(fmt.Sprint(tv))
+	}
+}
+
+// GetConfigBool 按键名读取布尔型通道配置项，未配置或无法解析时返回 defaultVal。
+func (c AccountCredentials) GetConfigBool(key string, defaultVal bool) bool {
+	merged := c.MergedConfigs()
+	v, ok := merged[key]
+	if !ok || v == nil {
+		return defaultVal
+	}
+	switch tv := v.(type) {
+	case bool:
+		return tv
+	case string:
+		if b, err := strconv.ParseBool(strings.TrimSpace(tv)); err == nil {
+			return b
+		}
+	case json.Number:
+		if i, err := tv.Int64(); err == nil {
+			return i != 0
+		}
+	}
+	return defaultVal
+}
+
+// GetConfigInt64 按键名读取整型通道配置项，未配置或无法解析时返回 defaultVal。
+func (c AccountCredentials) GetConfigInt64(key string, defaultVal int64) int64 {
+	merged := c.MergedConfigs()
+	v, ok := merged[key]
+	if !ok || v == nil {
+		return defaultVal
+	}
+	switch tv := v.(type) {
+	case json.Number:
+		if i, err := tv.Int64(); err == nil {
+			return i
+		}
+	case string:
+		if i, err := strconv.ParseInt(strings.TrimSpace(tv), 10, 64); err == nil {
+			return i
+		}
+	case int:
+		return int64(tv)
+	case int64:
+		return tv
+	}
+	return defaultVal
+}
+
+// ValidateAndSplitConfig 依据通道自声明的 ConfigSchema 校验运营后台提交的配置项，
+// 自动过滤未声明的非法键，并将 Secret=true 的敏感字段拆入 secretJSON（加密落 credentials_ciphertext），
+// 其余非敏感字段拆入 extraJSON（落 extra_config）。
+func ValidateAndSplitConfig(schema []ConfigFieldSpec, input map[string]any) (secretJSON []byte, extraJSON []byte, err error) {
+	secretMap := make(map[string]any)
+	extraMap := make(map[string]any)
+
+	for _, field := range schema {
+		key := strings.TrimSpace(field.Key)
+		if key == "" {
+			continue
+		}
+		var rawVal any
+		var exists bool
+		if input != nil {
+			rawVal, exists = input[key]
+		}
+		if !exists || isEmptyConfigValue(rawVal) {
+			if field.DefaultValue != "" {
+				rawVal = parseDefaultFieldValue(field.FieldType, field.DefaultValue)
+			} else if field.Required {
+				label := field.Name
+				if label == "" {
+					label = key
+				}
+				return nil, nil, fmt.Errorf("%w: missing required channel config %q (%s)", ErrInvalidCredentials, key, label)
+			} else {
+				continue
+			}
+		}
+
+		// 按字段声明类型做规范化与合法性校验（兼容前端表单以字符串传递 int / bool / json）
+		switch field.FieldType {
+		case FieldTypeInt:
+			normalized, nErr := normalizeIntValue(rawVal)
+			if nErr != nil {
+				return nil, nil, fmt.Errorf("%w: invalid integer for config %q: %v", ErrInvalidCredentials, key, nErr)
+			}
+			rawVal = normalized
+		case FieldTypeBool:
+			normalized, nErr := normalizeBoolValue(rawVal)
+			if nErr != nil {
+				return nil, nil, fmt.Errorf("%w: invalid bool for config %q: %v", ErrInvalidCredentials, key, nErr)
+			}
+			rawVal = normalized
+		case FieldTypeJSON:
+			if s, ok := rawVal.(string); ok {
+				trimmed := strings.TrimSpace(s)
+				if trimmed != "" {
+					var parsed any
+					if jErr := json.Unmarshal([]byte(trimmed), &parsed); jErr != nil {
+						return nil, nil, fmt.Errorf("%w: invalid json for config %q: %v", ErrInvalidCredentials, key, jErr)
+					}
+					rawVal = parsed
+				}
+			}
+		}
+
+		if field.Secret {
+			secretMap[key] = rawVal
+		} else {
+			extraMap[key] = rawVal
+		}
+	}
+
+	if len(secretMap) > 0 {
+		secretJSON, err = json.Marshal(secretMap)
+		if err != nil {
+			return nil, nil, fmt.Errorf("adapter: marshal secret config: %w", err)
+		}
+	} else {
+		secretJSON = []byte("{}")
+	}
+
+	if len(extraMap) > 0 {
+		extraJSON, err = json.Marshal(extraMap)
+		if err != nil {
+			return nil, nil, fmt.Errorf("adapter: marshal extra config: %w", err)
+		}
+	} else {
+		extraJSON = []byte("{}")
+	}
+	return secretJSON, extraJSON, nil
+}
+
+func isEmptyConfigValue(v any) bool {
+	if v == nil {
+		return true
+	}
+	if s, ok := v.(string); ok {
+		return strings.TrimSpace(s) == ""
+	}
+	return false
+}
+
+func normalizeIntValue(v any) (int64, error) {
+	switch tv := v.(type) {
+	case int:
+		return int64(tv), nil
+	case int32:
+		return int64(tv), nil
+	case int64:
+		return tv, nil
+	case json.Number:
+		return tv.Int64()
+	case string:
+		return strconv.ParseInt(strings.TrimSpace(tv), 10, 64)
+	default:
+		return 0, fmt.Errorf("unexpected type %T", v)
+	}
+}
+
+func normalizeBoolValue(v any) (bool, error) {
+	switch tv := v.(type) {
+	case bool:
+		return tv, nil
+	case int:
+		return tv != 0, nil
+	case int64:
+		return tv != 0, nil
+	case json.Number:
+		i, err := tv.Int64()
+		if err != nil {
+			return false, err
+		}
+		return i != 0, nil
+	case string:
+		return strconv.ParseBool(strings.TrimSpace(tv))
+	default:
+		return false, fmt.Errorf("unexpected type %T", v)
+	}
+}
+
+func parseDefaultFieldValue(ft ConfigFieldType, def string) any {
+	switch ft {
+	case FieldTypeBool:
+		if b, err := strconv.ParseBool(strings.TrimSpace(def)); err == nil {
+			return b
+		}
+	case FieldTypeInt:
+		if i, err := strconv.ParseInt(strings.TrimSpace(def), 10, 64); err == nil {
+			return i
+		}
+	case FieldTypeJSON:
+		var parsed any
+		if err := json.Unmarshal([]byte(def), &parsed); err == nil {
+			return parsed
+		}
+	}
+	return def
+}

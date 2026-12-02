@@ -40,9 +40,9 @@ func (l *CreatePayinLogic) CreatePayin(in *pb.CreatePayinReq) (*pb.CreatePayinRe
 		return nil, status.Errorf(codes.InvalidArgument, "invalid amount: %v", err)
 	}
 
-	adp, ok := l.svcCtx.Adapters.Get(in.ChannelCode)
-	if !ok {
-		return nil, status.Errorf(codes.NotFound, "channel adapter %q not registered", in.ChannelCode)
+	targetCode := resolveTargetCode(in.AccountCode, in.ChannelCode)
+	if targetCode == "" {
+		return nil, status.Error(codes.InvalidArgument, "channel_code or account_code is required")
 	}
 
 	// T1: 网关接单时刻（由上游调用方透传）；T2: 发起上游 HTTP 请求前时刻
@@ -52,12 +52,8 @@ func (l *CreatePayinLogic) CreatePayin(in *pb.CreatePayinReq) (*pb.CreatePayinRe
 	}
 	t2 := time.Now().UTC()
 
-	resp, callErr := adp.CreatePayin(l.ctx, adapter.AccountCredentials{
-		ChannelCode: in.ChannelCode,
-		AccountCode: in.AccountCode,
-		CallbackURL: in.NotifyUrl,
-		ReturnURL:   in.ReturnUrl,
-	}, adapter.PayinRequest{
+	// 仅传入自定义通道/账号编码，由 Dispatcher 自动查库、校验启用状态、解密密钥并路由到对应适配器
+	resp, callErr := l.svcCtx.Dispatcher.CreatePayin(l.ctx, targetCode, adapter.PayinRequest{
 		OrderNo:     in.OrderNo,
 		MethodCode:  in.MethodCode,
 		CountryCode: strings.ToUpper(in.CountryCode),
@@ -68,6 +64,9 @@ func (l *CreatePayinLogic) CreatePayin(in *pb.CreatePayinReq) (*pb.CreatePayinRe
 		ReturnURL:   in.ReturnUrl,
 		NotifyURL:   in.NotifyUrl,
 	})
+	if grpcErr := mapAdapterErr(targetCode, callErr); grpcErr != nil {
+		return nil, grpcErr
+	}
 
 	// T3: 收到上游响应时刻；分别统计内部前置耗时 preMs 与上游网络耗时 upstreamMs
 	t3 := time.Now().UTC()
@@ -86,12 +85,19 @@ func (l *CreatePayinLogic) CreatePayin(in *pb.CreatePayinReq) (*pb.CreatePayinRe
 	} else if resp != nil {
 		chOrderNo = resp.ChannelOrderNo
 		stdStatus = resp.Status
-		payURL = resp.PayURL
-		rawCode = resp.RawCode
-		rawMsg = resp.RawMessage
-		reqPayload = resp.RawRequest
-		respPayload = resp.RawResponse
-		httpStatus = int64(resp.HTTPStatus)
+		if resp.Checkout != nil {
+			payURL = resp.Checkout.RedirectURL
+			if payURL == "" {
+				payURL = resp.Checkout.QRCode
+			}
+		}
+		if resp.Error != nil {
+			rawCode = resp.Error.RawCode
+			rawMsg = resp.Error.RawMessage
+		}
+		reqPayload = resp.Transport.MaskedRequest
+		respPayload = resp.Transport.MaskedResponse
+		httpStatus = int64(resp.Transport.HTTPStatus)
 	}
 
 	// T4: 响应解析完成时刻；若上游耗时达到阈值则标记 is_timeout=1 供监控告警使用
@@ -133,14 +139,7 @@ func (l *CreatePayinLogic) CreatePayin(in *pb.CreatePayinReq) (*pb.CreatePayinRe
 	}
 
 	// 报文日志落库失败仅记录错误日志，不阻断主交易结果返回
-	var logID uint64
-	if res, insertErr := l.svcCtx.PayinLogModel.Insert(l.ctx, logRec); insertErr == nil {
-		if id, err := res.LastInsertId(); err == nil {
-			logID = uint64(id)
-		}
-	} else {
-		l.Errorf("insert t_channel_payin_log failed for order=%s: %v", in.OrderNo, insertErr)
-	}
+	logID := insertPayinLogSafe(l.ctx, l.Logger, l.svcCtx, logRec)
 
 	return &pb.CreatePayinResp{
 		ChannelLogId:   logID,
@@ -151,12 +150,4 @@ func (l *CreatePayinLogic) CreatePayin(in *pb.CreatePayinReq) (*pb.CreatePayinRe
 		RawMessage:     rawMsg,
 		UpstreamMs:     upstreamMs,
 	}, nil
-}
-
-// maxInt64 返回两个 int64 中的较大值，用于防止时钟误差产生负耗时。
-func maxInt64(a, b int64) int64 {
-	if a > b {
-		return a
-	}
-	return b
 }

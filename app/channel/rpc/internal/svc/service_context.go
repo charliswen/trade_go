@@ -1,20 +1,32 @@
-// Package svc 组装 channel-rpc 所需的数据库连接、上游适配器注册表及核心数据表 Model。
+// Package svc 组装 channel-rpc 所需的数据库连接、上游适配器注册表、二级热更新缓存与自动配置调度门面。
 package svc
 
 import (
+	"context"
+	"strings"
+	"time"
+
+	zredis "github.com/zeromicro/go-zero/core/stores/redis"
 	"github.com/zeromicro/go-zero/core/stores/sqlx"
 
 	"github.com/charliswen/trade_go/app/channel/adapter"
 	"github.com/charliswen/trade_go/app/channel/adapter/mock"
+	"github.com/charliswen/trade_go/app/channel/adapter/sandbox"
 	"github.com/charliswen/trade_go/app/channel/model"
 	"github.com/charliswen/trade_go/app/channel/rpc/internal/config"
+	"github.com/charliswen/trade_go/pkg/crypto"
+	"github.com/charliswen/trade_go/pkg/hotcache"
 )
 
 // ServiceContext 保存 channel-rpc 全局共享依赖。
 type ServiceContext struct {
 	Config         config.Config
 	DB             sqlx.SqlConn
+	AEAD           *crypto.VersionedAEAD      // 通道敏感凭据版本化 AES-256-GCM 加解密器
 	Adapters       *adapter.Registry          // 上游 PSP 适配器注册表
+	Dispatcher     *adapter.Dispatcher        // 按自定义通道/账号编码自动加载配置（含 L1 热更缓存）并路由的统一调度门面
+	CacheManager   *hotcache.Manager          // 多副本热更新协调器（订阅 Redis Pub/Sub 毫秒级淘汰 L1）
+	ConfigCache    *ChannelConfigCache        // 高频多行配置二级缓存（成本规则/产品/路由/错误码/银行映射）
 	ChannelModel   model.TChannelModel        // 通道主表 Model
 	AccountModel   model.TChannelAccountModel // 通道子商户 MID Model
 	CurrencyModel  model.TCurrencyModel       // 币种字典 Model
@@ -23,24 +35,83 @@ type ServiceContext struct {
 	PayoutLogModel model.TChannelPayoutLogModel // 代付通道报文与耗时日志 Model
 }
 
-// NewServiceContext 初始化 trade_channel 数据库连接并注册所有可用的上游渠道适配器。
+// NewServiceContext 初始化 trade_channel 数据库连接、凭据密钥环、适配器注册表、二级缓存热更新与调度门面。
 func NewServiceContext(c config.Config) *ServiceContext {
 	conn := sqlx.NewMysql(c.DB.DataSource)
 	reg := adapter.NewRegistry()
-	// 注册默认模拟适配器，新接入真实 PSP 适配器时在此统一注册
+	// 注册内置沙盒测试通道（sandbox_psp）与极简模拟通道（mock_psp），新接入真实 PSP 时在此统一注册
+	if err := reg.Register(sandbox.New()); err != nil {
+		panic(err)
+	}
 	if err := reg.Register(mock.New()); err != nil {
 		panic(err)
 	}
 
+	aead, err := buildVersionedAEAD(c.CredentialCrypto)
+	if err != nil {
+		panic(err)
+	}
+
+	channelModel := model.NewTChannelModel(conn, c.Cache)
+	accountModel := model.NewTChannelAccountModel(conn, c.Cache)
+	dbLoader := NewDBCredentialLoader(channelModel, accountModel, reg, aead)
+
+	accountTTL := time.Duration(c.HotCache.AccountTTLSeconds) * time.Second
+	if accountTTL <= 0 {
+		accountTTL = 30 * time.Second
+	}
+	ruleTTL := time.Duration(c.HotCache.RuleTTLSeconds) * time.Second
+	if ruleTTL <= 0 {
+		ruleTTL = 60 * time.Second
+	}
+	redisTTL := time.Duration(c.HotCache.RedisTTLSeconds) * time.Second
+	if redisTTL <= 0 {
+		redisTTL = 5 * time.Minute
+	}
+
+	// 初始化 L2 Redis 存储与 Redis Pub/Sub 跨副本热更新广播器（复用 c.Cache 首个节点配置）
+	var (
+		l2Store     hotcache.L2Store
+		broadcaster hotcache.Broadcaster
+	)
+	if len(c.Cache) > 0 && strings.TrimSpace(c.Cache[0].Host) != "" {
+		node := c.Cache[0]
+		if rds, rErr := zredis.NewRedis(node.RedisConf); rErr == nil {
+			l2Store = hotcache.NewGoZeroRedisStore(rds)
+		}
+		addrs := strings.Split(node.Host, ",")
+		for i := range addrs {
+			addrs[i] = strings.TrimSpace(addrs[i])
+		}
+		broadcaster = hotcache.NewRedisPubSubBroadcaster(addrs, node.Pass, c.HotCache.PubSubChannel)
+	}
+
+	cachedLoader := adapter.NewCachedCredentialLoader(dbLoader, accountTTL)
+	cacheMgr := hotcache.NewManager(broadcaster)
+	configCache := NewChannelConfigCache(conn, l2Store, cacheMgr, cachedLoader, ruleTTL, redisTTL)
+	// 启动后台 Pub/Sub 热更新订阅，任一副本修改通道配置或成本规则后本机毫秒级失效 L1
+	cacheMgr.Start(context.Background())
+
 	return &ServiceContext{
 		Config:         c,
 		DB:             conn,
+		AEAD:           aead,
 		Adapters:       reg,
-		ChannelModel:   model.NewTChannelModel(conn, c.Cache),
-		AccountModel:   model.NewTChannelAccountModel(conn, c.Cache),
+		Dispatcher:     adapter.NewDispatcher(reg, cachedLoader),
+		CacheManager:   cacheMgr,
+		ConfigCache:    configCache,
+		ChannelModel:   channelModel,
+		AccountModel:   accountModel,
 		CurrencyModel:  model.NewTCurrencyModel(conn, c.Cache),
 		MethodModel:    model.NewTPaymentMethodModel(conn, c.Cache),
 		PayinLogModel:  model.NewTChannelPayinLogModel(conn, c.Cache),
 		PayoutLogModel: model.NewTChannelPayoutLogModel(conn, c.Cache),
+	}
+}
+
+// Close 优雅关闭热更新 Pub/Sub 订阅协程及底层 Redis 连接。
+func (s *ServiceContext) Close() {
+	if s != nil && s.CacheManager != nil {
+		s.CacheManager.Stop()
 	}
 }

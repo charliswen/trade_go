@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"net/http"
 
 	"github.com/zeromicro/go-zero/core/logx"
@@ -35,9 +36,9 @@ func NewParseCallbackLogic(ctx context.Context, svcCtx *svc.ServiceContext) *Par
 
 // ParseCallback 调用对应渠道适配器解析回调内容，无论验签成功或失败均先写入脱敏后的通道回调日志。
 func (l *ParseCallbackLogic) ParseCallback(in *pb.ParseCallbackReq) (*pb.ParseCallbackResp, error) {
-	adp, ok := l.svcCtx.Adapters.Get(in.ChannelCode)
-	if !ok {
-		return nil, status.Errorf(codes.NotFound, "channel adapter %q not registered", in.ChannelCode)
+	targetCode := resolveTargetCode(in.AccountCode, in.ChannelCode)
+	if targetCode == "" {
+		return nil, status.Error(codes.InvalidArgument, "channel_code or account_code is required")
 	}
 
 	// 对回调请求头做敏感字段脱敏后再序列化落库
@@ -49,13 +50,19 @@ func (l *ParseCallbackLogic) ParseCallback(in *pb.ParseCallbackReq) (*pb.ParseCa
 	}
 	maskedHeaderBytes, _ := json.Marshal(mask.SanitizeMap(sanitizedMap))
 
-	res, parseErr := adp.ParseCallback(l.ctx, adapter.AccountCredentials{
-		ChannelCode: in.ChannelCode,
-		AccountCode: in.AccountCode,
-	}, headers, in.RawBody)
+	// 自动按自定义编码加载白名单与回调验签密钥（回调场景不拦截已停用通道）
+	res, parseErr := l.svcCtx.Dispatcher.ParseCallback(l.ctx, targetCode, adapter.CallbackRequest{
+		BizType:  adapter.BizType(in.BizType),
+		SourceIP: in.SourceIp,
+		Headers:  headers,
+		RawBody:  in.RawBody,
+	})
+	if errors.Is(parseErr, adapter.ErrOrderNotFound) || errors.Is(parseErr, adapter.ErrAdapterNotFound) {
+		return nil, status.Errorf(codes.NotFound, "channel %q unavailable: %v", targetCode, parseErr)
+	}
 
 	var (
-		verifyStatus   int64 = 1 // 1: 验签与白名单通过
+		verifyStatus   int64 = int64(adapter.VerifyPassed) // 1: 验签与白名单通过
 		orderNo        string
 		channelOrderNo string
 		stdStatus      string
@@ -64,13 +71,22 @@ func (l *ParseCallbackLogic) ParseCallback(in *pb.ParseCallbackReq) (*pb.ParseCa
 		amountStr      string
 		successAmtStr  string
 		currency       string
+		isConfirm      bool
+		claimToken     string
+		bankRefNo      string
 		ackBody        = "SUCCESS"
 		ackContentType = "text/plain; charset=utf-8"
 	)
 	if parseErr != nil {
-		verifyStatus = 3 // 3: 验签或报文解析失败
+		verifyStatus = int64(adapter.VerifySignFailed) // 默认 3: 验签或报文解析失败
+		if res != nil && res.VerifyStatus != 0 {
+			verifyStatus = int64(res.VerifyStatus)
+		}
 		errMsg = parseErr.Error()
 	} else if res != nil {
+		if res.VerifyStatus != 0 {
+			verifyStatus = int64(res.VerifyStatus)
+		}
 		orderNo = res.OrderNo
 		channelOrderNo = res.ChannelOrderNo
 		stdStatus = string(res.Status)
@@ -78,6 +94,9 @@ func (l *ParseCallbackLogic) ParseCallback(in *pb.ParseCallbackReq) (*pb.ParseCa
 		amountStr = res.Amount.String()
 		successAmtStr = res.SuccessAmount.String()
 		currency = res.Currency
+		isConfirm = res.IsConfirm
+		claimToken = res.ClaimToken
+		bankRefNo = res.BankReferenceNo
 		if res.AckBody != "" {
 			ackBody = res.AckBody
 		}
@@ -89,7 +108,7 @@ func (l *ParseCallbackLogic) ParseCallback(in *pb.ParseCallbackReq) (*pb.ParseCa
 	// 按业务类型分表落库（biz_type=2 写入代付日志表，其余写入代收日志表），保障回调可追溯
 	var logID uint64
 	if in.BizType == 2 {
-		if r, err := l.svcCtx.PayoutLogModel.Insert(l.ctx, &model.TChannelPayoutLog{
+		logID = insertPayoutLogSafe(l.ctx, l.Logger, l.svcCtx, &model.TChannelPayoutLog{
 			TraceId:        in.TraceId,
 			OrderNo:        orderNo,
 			ChannelOrderNo: channelOrderNo,
@@ -105,13 +124,9 @@ func (l *ParseCallbackLogic) ParseCallback(in *pb.ParseCallbackReq) (*pb.ParseCa
 			RawCode:        rawCode,
 			StdCode:        stdStatus,
 			ErrorMsg:       errMsg,
-		}); err == nil {
-			if id, err := r.LastInsertId(); err == nil {
-				logID = uint64(id)
-			}
-		}
+		})
 	} else {
-		if r, err := l.svcCtx.PayinLogModel.Insert(l.ctx, &model.TChannelPayinLog{
+		logID = insertPayinLogSafe(l.ctx, l.Logger, l.svcCtx, &model.TChannelPayinLog{
 			TraceId:        in.TraceId,
 			OrderNo:        orderNo,
 			ChannelOrderNo: channelOrderNo,
@@ -127,11 +142,7 @@ func (l *ParseCallbackLogic) ParseCallback(in *pb.ParseCallbackReq) (*pb.ParseCa
 			RawCode:        rawCode,
 			StdCode:        stdStatus,
 			ErrorMsg:       errMsg,
-		}); err == nil {
-			if id, err := r.LastInsertId(); err == nil {
-				logID = uint64(id)
-			}
-		}
+		})
 	}
 
 	if parseErr != nil {
@@ -139,15 +150,18 @@ func (l *ParseCallbackLogic) ParseCallback(in *pb.ParseCallbackReq) (*pb.ParseCa
 	}
 
 	return &pb.ParseCallbackResp{
-		ChannelLogId:   logID,
-		OrderNo:        orderNo,
-		ChannelOrderNo: channelOrderNo,
-		StandardStatus: stdStatus,
-		Amount:         amountStr,
-		SuccessAmount:  successAmtStr,
-		Currency:       currency,
-		AckBody:        ackBody,
-		AckContentType: ackContentType,
-		VerifyStatus:   int32(verifyStatus),
+		ChannelLogId:    logID,
+		OrderNo:         orderNo,
+		ChannelOrderNo:  channelOrderNo,
+		StandardStatus:  stdStatus,
+		Amount:          amountStr,
+		SuccessAmount:   successAmtStr,
+		Currency:        currency,
+		AckBody:         ackBody,
+		AckContentType:  ackContentType,
+		VerifyStatus:    int32(verifyStatus),
+		IsConfirm:       isConfirm,
+		ClaimToken:      claimToken,
+		BankReferenceNo: bankRefNo,
 	}, nil
 }

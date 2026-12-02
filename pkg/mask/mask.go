@@ -101,7 +101,8 @@ func sanitizeSlice(src []any) []any {
 }
 
 func isSensitiveKey(k string) bool {
-	lk := strings.ToLower(strings.TrimSpace(k))
+	// 将连字符统一归一化为下划线，确保 HTTP 请求头（如 X-Api-Key / X-Access-Key）与 JSON 键名一致触发脱敏
+	lk := strings.ReplaceAll(strings.ToLower(strings.TrimSpace(k)), "-", "_")
 	for _, s := range sensitiveKeys {
 		if strings.Contains(lk, s) {
 			return true

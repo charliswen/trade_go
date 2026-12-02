@@ -14,45 +14,61 @@ import (
 )
 
 type (
-	ChannelInfo            = pb.ChannelInfo
-	CreatePayinReq         = pb.CreatePayinReq
-	CreatePayinResp        = pb.CreatePayinResp
-	CreatePayoutReq        = pb.CreatePayoutReq
-	CreatePayoutResp       = pb.CreatePayoutResp
-	CreateRefundReq        = pb.CreateRefundReq
-	CreateRefundResp       = pb.CreateRefundResp
-	CurrencyInfo           = pb.CurrencyInfo
-	GetFxRateReq           = pb.GetFxRateReq
-	GetFxRateResp          = pb.GetFxRateResp
-	ListChannelsReq        = pb.ListChannelsReq
-	ListChannelsResp       = pb.ListChannelsResp
-	ListCurrenciesReq      = pb.ListCurrenciesReq
-	ListCurrenciesResp     = pb.ListCurrenciesResp
-	ListPaymentMethodsReq  = pb.ListPaymentMethodsReq
-	ListPaymentMethodsResp = pb.ListPaymentMethodsResp
-	ParseCallbackReq       = pb.ParseCallbackReq
-	ParseCallbackResp      = pb.ParseCallbackResp
-	PaymentMethodInfo      = pb.PaymentMethodInfo
-	QueryBalanceReq        = pb.QueryBalanceReq
-	QueryBalanceResp       = pb.QueryBalanceResp
-	QueryPayinReq          = pb.QueryPayinReq
-	QueryPayinResp         = pb.QueryPayinResp
-	QueryPayoutReq         = pb.QueryPayoutReq
-	QueryPayoutResp        = pb.QueryPayoutResp
-	RouteCandidate         = pb.RouteCandidate
-	SelectRouteReq         = pb.SelectRouteReq
-	SelectRouteResp        = pb.SelectRouteResp
+	AdapterMetadataInfo     = pb.AdapterMetadataInfo
+	CancelPayoutReq         = pb.CancelPayoutReq
+	CancelPayoutResp        = pb.CancelPayoutResp
+	ChannelCapabilities     = pb.ChannelCapabilities
+	ChannelInfo             = pb.ChannelInfo
+	ConfigFieldSpec         = pb.ConfigFieldSpec
+	CreatePayinReq          = pb.CreatePayinReq
+	CreatePayinResp         = pb.CreatePayinResp
+	CreatePayoutReq         = pb.CreatePayoutReq
+	CreatePayoutResp        = pb.CreatePayoutResp
+	CreateRefundReq         = pb.CreateRefundReq
+	CreateRefundResp        = pb.CreateRefundResp
+	CurrencyInfo            = pb.CurrencyInfo
+	GetFxRateReq            = pb.GetFxRateReq
+	GetFxRateResp           = pb.GetFxRateResp
+	GetPayoutReceiptReq     = pb.GetPayoutReceiptReq
+	GetPayoutReceiptResp    = pb.GetPayoutReceiptResp
+	ListAdapterMetadataReq  = pb.ListAdapterMetadataReq
+	ListAdapterMetadataResp = pb.ListAdapterMetadataResp
+	ListChannelsReq         = pb.ListChannelsReq
+	ListChannelsResp        = pb.ListChannelsResp
+	ListCurrenciesReq       = pb.ListCurrenciesReq
+	ListCurrenciesResp      = pb.ListCurrenciesResp
+	ListPaymentMethodsReq   = pb.ListPaymentMethodsReq
+	ListPaymentMethodsResp  = pb.ListPaymentMethodsResp
+	ParseCallbackReq        = pb.ParseCallbackReq
+	ParseCallbackResp       = pb.ParseCallbackResp
+	PaymentMethodInfo       = pb.PaymentMethodInfo
+	QueryBalanceReq         = pb.QueryBalanceReq
+	QueryBalanceResp        = pb.QueryBalanceResp
+	QueryPayinReq           = pb.QueryPayinReq
+	QueryPayinResp          = pb.QueryPayinResp
+	QueryPayoutReq          = pb.QueryPayoutReq
+	QueryPayoutResp         = pb.QueryPayoutResp
+	QueryRefundReq          = pb.QueryRefundReq
+	QueryRefundResp         = pb.QueryRefundResp
+	RouteCandidate          = pb.RouteCandidate
+	SelectRouteReq          = pb.SelectRouteReq
+	SelectRouteResp         = pb.SelectRouteResp
+	TradeWaySpec            = pb.TradeWaySpec
 
 	Channel interface {
 		ListCurrencies(ctx context.Context, in *ListCurrenciesReq, opts ...grpc.CallOption) (*ListCurrenciesResp, error)
 		ListPaymentMethods(ctx context.Context, in *ListPaymentMethodsReq, opts ...grpc.CallOption) (*ListPaymentMethodsResp, error)
 		ListChannels(ctx context.Context, in *ListChannelsReq, opts ...grpc.CallOption) (*ListChannelsResp, error)
+		ListAdapterMetadata(ctx context.Context, in *ListAdapterMetadataReq, opts ...grpc.CallOption) (*ListAdapterMetadataResp, error)
 		SelectRoute(ctx context.Context, in *SelectRouteReq, opts ...grpc.CallOption) (*SelectRouteResp, error)
 		CreatePayin(ctx context.Context, in *CreatePayinReq, opts ...grpc.CallOption) (*CreatePayinResp, error)
 		QueryPayin(ctx context.Context, in *QueryPayinReq, opts ...grpc.CallOption) (*QueryPayinResp, error)
 		CreateRefund(ctx context.Context, in *CreateRefundReq, opts ...grpc.CallOption) (*CreateRefundResp, error)
+		QueryRefund(ctx context.Context, in *QueryRefundReq, opts ...grpc.CallOption) (*QueryRefundResp, error)
 		CreatePayout(ctx context.Context, in *CreatePayoutReq, opts ...grpc.CallOption) (*CreatePayoutResp, error)
 		QueryPayout(ctx context.Context, in *QueryPayoutReq, opts ...grpc.CallOption) (*QueryPayoutResp, error)
+		CancelPayout(ctx context.Context, in *CancelPayoutReq, opts ...grpc.CallOption) (*CancelPayoutResp, error)
+		GetPayoutReceipt(ctx context.Context, in *GetPayoutReceiptReq, opts ...grpc.CallOption) (*GetPayoutReceiptResp, error)
 		ParseCallback(ctx context.Context, in *ParseCallbackReq, opts ...grpc.CallOption) (*ParseCallbackResp, error)
 		QueryBalance(ctx context.Context, in *QueryBalanceReq, opts ...grpc.CallOption) (*QueryBalanceResp, error)
 		GetFxRate(ctx context.Context, in *GetFxRateReq, opts ...grpc.CallOption) (*GetFxRateResp, error)
@@ -84,6 +100,11 @@ func (m *defaultChannel) ListChannels(ctx context.Context, in *ListChannelsReq, 
 	return client.ListChannels(ctx, in, opts...)
 }
 
+func (m *defaultChannel) ListAdapterMetadata(ctx context.Context, in *ListAdapterMetadataReq, opts ...grpc.CallOption) (*ListAdapterMetadataResp, error) {
+	client := pb.NewChannelClient(m.cli.Conn())
+	return client.ListAdapterMetadata(ctx, in, opts...)
+}
+
 func (m *defaultChannel) SelectRoute(ctx context.Context, in *SelectRouteReq, opts ...grpc.CallOption) (*SelectRouteResp, error) {
 	client := pb.NewChannelClient(m.cli.Conn())
 	return client.SelectRoute(ctx, in, opts...)
@@ -104,6 +125,11 @@ func (m *defaultChannel) CreateRefund(ctx context.Context, in *CreateRefundReq, 
 	return client.CreateRefund(ctx, in, opts...)
 }
 
+func (m *defaultChannel) QueryRefund(ctx context.Context, in *QueryRefundReq, opts ...grpc.CallOption) (*QueryRefundResp, error) {
+	client := pb.NewChannelClient(m.cli.Conn())
+	return client.QueryRefund(ctx, in, opts...)
+}
+
 func (m *defaultChannel) CreatePayout(ctx context.Context, in *CreatePayoutReq, opts ...grpc.CallOption) (*CreatePayoutResp, error) {
 	client := pb.NewChannelClient(m.cli.Conn())
 	return client.CreatePayout(ctx, in, opts...)
@@ -112,6 +138,16 @@ func (m *defaultChannel) CreatePayout(ctx context.Context, in *CreatePayoutReq, 
 func (m *defaultChannel) QueryPayout(ctx context.Context, in *QueryPayoutReq, opts ...grpc.CallOption) (*QueryPayoutResp, error) {
 	client := pb.NewChannelClient(m.cli.Conn())
 	return client.QueryPayout(ctx, in, opts...)
+}
+
+func (m *defaultChannel) CancelPayout(ctx context.Context, in *CancelPayoutReq, opts ...grpc.CallOption) (*CancelPayoutResp, error) {
+	client := pb.NewChannelClient(m.cli.Conn())
+	return client.CancelPayout(ctx, in, opts...)
+}
+
+func (m *defaultChannel) GetPayoutReceipt(ctx context.Context, in *GetPayoutReceiptReq, opts ...grpc.CallOption) (*GetPayoutReceiptResp, error) {
+	client := pb.NewChannelClient(m.cli.Conn())
+	return client.GetPayoutReceipt(ctx, in, opts...)
 }
 
 func (m *defaultChannel) ParseCallback(ctx context.Context, in *ParseCallbackReq, opts ...grpc.CallOption) (*ParseCallbackResp, error) {

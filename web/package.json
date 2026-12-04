@@ -1,0 +1,20 @@
+{
+  "name": "trade-go-web",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "admin",
+    "portal",
+    "checkout"
+  ],
+  "scripts": {
+    "dev:admin": "npm --workspace=@trade/admin run dev",
+    "dev:portal": "npm --workspace=@trade/portal run dev",
+    "dev:checkout": "npm --workspace=@trade/checkout run dev",
+    "build": "npm run build:admin && npm run build:portal && npm run build:checkout",
+    "build:admin": "npm --workspace=@trade/admin run build",
+    "build:portal": "npm --workspace=@trade/portal run build",
+    "build:checkout": "npm --workspace=@trade/checkout run build",
+    "typecheck": "npm --workspaces --if-present run typecheck"
+  }
+}

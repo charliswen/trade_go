@@ -8,6 +8,7 @@ dist/
 tmp/
 docs/
 sql/
+web/
 *.local.yaml
 *.secret.yaml
 *.test

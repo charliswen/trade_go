@@ -4,7 +4,9 @@
 
 ## 架构概览
 
-- **技术栈**：Go、`go-zero` 微服务框架、MySQL 5.7+（生产推荐 8.0，`InnoDB` / `utf8mb4_unicode_ci`）、Redis 7.x、Kafka + Asynq
+- **技术栈**：
+  - 后端：Go、`go-zero` 微服务框架、MySQL 5.7+（生产推荐 8.0，`InnoDB` / `utf8mb4_unicode_ci`）、Redis 7.x、Kafka + Asynq
+  - 前端（`web/`）：React 19 + Vite 6 + TypeScript + Tailwind CSS v4 + npm workspaces（轻量极简三端：`admin` 运营后台、`portal` 商户门户、`checkout` 收银台）
 - **多库隔离策略**：按核心业务域拆分 8 个独立业务数据库 + 1 个统计聚合库（共 9 库 118 表），各业务域鉴权凭据与核心配置彼此隔离；收单全量后端（4 接入网关含 `admin_api` + 8 核心微服务 + 统计聚合层）统一在 `trade_go` 单仓开发，运营端通过独立公共仓 `platform_admin` 统一入口网关接入：
 
 | 数据库 | 所属领域 | 核心职责 | 状态 |
@@ -67,6 +69,12 @@ trade_go/
 │   ├── trade_analytics.sql            # trade_analytics 完整建表脚本（7张表）
 │   └── migrations/
 │       └── .gitkeep                   # 基线定稿后的增量改表迁移脚本目录（前期演进已全量合入上述 9 份基线 DDL）
+├── web/
+│   ├── package.json                   # 前端 Monorepo Workspace 配置（admin / portal / checkout / shared）
+│   ├── packages/shared/               # 三端共享轻量库（原生 fetch 封装、errx 解析、字符串金额格式化）
+│   ├── admin/                         # 运营管理后台（对接 app/admin_api，含一页式上游商户通道配置）
+│   ├── portal/                        # 商户与代理自助后台（对接 app/portal）
+│   └── checkout/                      # 托管收银台 / 沙盒联调收银台 / H5 领取页
 └── README.md
 ```
 
@@ -116,4 +124,17 @@ goctl model mysql ddl \
   --dir ./app/merchant/model \
   --cache \
   --style go_zero
+```
+
+### 3. 启动前端开发与三端构建
+
+```bash
+# 安装前端依赖（Node >= 20.19，推荐 22/26 LTS）
+npm --prefix web install
+
+# 启动运营管理后台（http://localhost:5173，本地 dev 代理自动签名转发至 127.0.0.1:18090）
+npm --prefix web run dev:admin
+
+# 全量类型检查与三端生产构建（admin / portal / checkout）
+npm --prefix web run build
 ```

@@ -24,6 +24,8 @@ const (
 	CacheScopeRoute        = "route"         // 路由规则与目标权重（t_route_rule + t_route_rule_target）
 	CacheScopeDomain       = "domain"        // 全局/分国家域名池配置（t_channel_domain_pool）
 	CacheScopePolicy       = "policy"        // 多主体（商户/商户组/代理）通道产品策略（t_merchant_channel_policy）
+	CacheScopeCircuitRule  = "circuit_rule"  // 通道自动熔断规则（t_channel_circuit_rule）
+	CacheScopeSchedule     = "schedule"      // 通道定时维护/营业窗口（t_channel_schedule）
 )
 
 // RouteRuleWithTargets 聚合单条启用中的路由规则及其按顺序排列的候选通道目标，便于路由引擎直接缓存与评分。
@@ -32,7 +34,7 @@ type RouteRuleWithTargets struct {
 	Targets []model.TRouteRuleTarget  `json:"targets"`
 }
 
-// ChannelConfigCache 统一托管通道域全部高频多行配置（成本、产品、路由、错误码映射、银行映射）的
+// ChannelConfigCache 统一托管通道域全部高频多行配置（成本、产品、路由、错误码映射、银行映射、域名池、策略、熔断规则、维护窗口）的
 // 「L1 进程内缓存 + SingleFlight + L2 Redis + Pub/Sub 跨副本热更新」。
 type ChannelConfigCache struct {
 	db            sqlx.SqlConn
@@ -45,6 +47,8 @@ type ChannelConfigCache struct {
 	routeRules    *hotcache.Cache[[]RouteRuleWithTargets]
 	domains       *hotcache.Cache[[]model.TChannelDomainPool]
 	policies      *hotcache.Cache[[]model.TMerchantChannelPolicy]
+	circuitRules  *hotcache.Cache[[]model.TChannelCircuitRule]
+	schedules     *hotcache.Cache[[]model.TChannelSchedule]
 }
 
 // NewChannelConfigCache 初始化通道高频配置二级缓存并自动向 hotcache.Manager 注册各作用域。
@@ -108,6 +112,18 @@ func NewChannelConfigCache(
 			L2Prefix: "hotcache:channel:policy:",
 			L2:       l2,
 		}),
+		circuitRules: hotcache.New[[]model.TChannelCircuitRule](hotcache.Options{
+			L1TTL:    minTTL(ruleL1TTL, 30*time.Second),
+			L2TTL:    minTTL(l2TTL, 3*time.Minute),
+			L2Prefix: "hotcache:channel:circuit:",
+			L2:       l2,
+		}),
+		schedules: hotcache.New[[]model.TChannelSchedule](hotcache.Options{
+			L1TTL:    minTTL(ruleL1TTL, 30*time.Second),
+			L2TTL:    minTTL(l2TTL, 3*time.Minute),
+			L2Prefix: "hotcache:channel:schedule:",
+			L2:       l2,
+		}),
 	}
 
 	if manager != nil {
@@ -122,6 +138,8 @@ func NewChannelConfigCache(
 		manager.Register(CacheScopeRoute, cc.routeRules)
 		manager.Register(CacheScopeDomain, cc.domains)
 		manager.Register(CacheScopePolicy, cc.policies)
+		manager.Register(CacheScopeCircuitRule, cc.circuitRules)
+		manager.Register(CacheScopeSchedule, cc.schedules)
 	}
 	return cc
 }
@@ -400,6 +418,59 @@ func (c *ChannelConfigCache) InvalidatePolicies(ctx context.Context, targetType 
 		}
 	}
 	return c.notify(ctx, CacheScopePolicy, "", reason)
+}
+
+// GetCircuitRules 获取指定业务类型下所有启用中的通道自动熔断规则（L1+L2 热更缓存）。
+func (c *ChannelConfigCache) GetCircuitRules(ctx context.Context, bizType int64) ([]model.TChannelCircuitRule, error) {
+	if c == nil || c.circuitRules == nil {
+		return nil, nil
+	}
+	key := fmt.Sprintf("%d", bizType)
+	return c.circuitRules.GetOrLoad(ctx, key, func(loadCtx context.Context) ([]model.TChannelCircuitRule, error) {
+		var rows []model.TChannelCircuitRule
+		const q = "SELECT `id`,`rule_code`,`rule_name`,`biz_type`,`channel_code`,`channel_account_id`,`window_seconds`,`min_requests`," +
+			"`min_success_rate`,`max_consec_fails`,`max_avg_latency_ms`,`trigger_mode`,`action_type`,`degrade_weight`,`cooldown_seconds`," +
+			"`half_open_probes`,`auto_recover`,`notify_enabled`,`status`,`remark`,`created_at`,`updated_at` " +
+			"FROM `t_channel_circuit_rule` WHERE `biz_type` = ? AND `status` = 1 ORDER BY `id` ASC"
+		if err := c.db.QueryRowsCtx(loadCtx, &rows, q, bizType); err != nil {
+			return nil, err
+		}
+		return rows, nil
+	})
+}
+
+// InvalidateCircuitRules 淘汰代收/代付熔断规则缓存并广播全集群热更新。
+func (c *ChannelConfigCache) InvalidateCircuitRules(ctx context.Context, reason string) error {
+	if c != nil && c.circuitRules != nil {
+		_ = c.circuitRules.Delete(ctx, "1")
+		_ = c.circuitRules.Delete(ctx, "2")
+	}
+	return c.notify(ctx, CacheScopeCircuitRule, "", reason)
+}
+
+// GetActiveSchedules 获取所有启用中的通道维护/营业计划窗口（L1+L2 热更缓存）。
+func (c *ChannelConfigCache) GetActiveSchedules(ctx context.Context) ([]model.TChannelSchedule, error) {
+	if c == nil || c.schedules == nil {
+		return nil, nil
+	}
+	return c.schedules.GetOrLoad(ctx, "active", func(loadCtx context.Context) ([]model.TChannelSchedule, error) {
+		var rows []model.TChannelSchedule
+		const q = "SELECT `id`,`schedule_code`,`schedule_name`,`scope_type`,`scope_id`,`action_type`,`target_weight`,`schedule_type`," +
+			"`timezone`,`weekdays`,`start_time`,`end_time`,`start_at`,`end_at`,`status`,`remark`,`created_at`,`updated_at` " +
+			"FROM `t_channel_schedule` WHERE `status` = 1 ORDER BY `id` ASC"
+		if err := c.db.QueryRowsCtx(loadCtx, &rows, q); err != nil {
+			return nil, err
+		}
+		return rows, nil
+	})
+}
+
+// InvalidateSchedules 淘汰通道维护/营业计划缓存并广播全集群热更新。
+func (c *ChannelConfigCache) InvalidateSchedules(ctx context.Context, reason string) error {
+	if c != nil && c.schedules != nil {
+		_ = c.schedules.Delete(ctx, "active")
+	}
+	return c.notify(ctx, CacheScopeSchedule, "", reason)
 }
 
 // InvalidateAll 清空通道域全部 L1 缓存并向全集群广播热更新。

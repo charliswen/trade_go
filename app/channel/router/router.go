@@ -149,8 +149,17 @@ type RouteInput struct {
 	ExcludeChannels []string
 }
 
+// 路由规则调度策略常量（与 t_route_rule.strategy 严格对齐）。
+const (
+	RouteStrategyPriority    int64 = 1 // 优先级容灾（Sort ASC -> Priority ASC -> Weight DESC）
+	RouteStrategyWeighted    int64 = 2 // 加权分流（EffectiveWeight DESC -> Sort ASC）
+	RouteStrategyLowestCost  int64 = 3 // 成本最低优先（EstimatedFee ASC -> Sort ASC）
+	RouteStrategySuccessRate int64 = 4 // 成功率优先（SuccessRate DESC -> Sort ASC）
+)
+
 // ProductCandidate 描述一个已启用且待评估的“通道 + MID 账号 + 产品档位”候选单元。
 type ProductCandidate struct {
+	ChannelID                int64
 	ProductID                int64
 	ProductCode              string
 	ProductName              string
@@ -171,6 +180,9 @@ type ProductCandidate struct {
 	MaxAmount                decimal.Decimal
 	FixedAmountsCSV          string
 	DefaultWeight            int64
+	ForcedWeight             *int64          // 非 nil 时由维护/熔断降权强制覆写权重（高于规则与策略权重）
+	EstimatedFee             decimal.Decimal // 预估通道单笔成本（仅策略 3 成本优先使用）
+	SuccessRate              decimal.Decimal // 近期成功率 0~1（仅策略 4 成功率优先使用，零值视为 1）
 	ChannelEnabled           bool
 	AccountEnabled           bool
 	ProductEnabled           bool
@@ -202,6 +214,7 @@ type RouteRuleTargetSpec struct {
 
 // RouteRuleSpec 描述单条启用中的路由规则及其目标池。
 type RouteRuleSpec struct {
+	RuleID         int64
 	RuleCode       string
 	TargetType     int64 // 1:全局 2:分组 3:商户 4:应用
 	TargetID       int64
@@ -211,6 +224,7 @@ type RouteRuleSpec struct {
 	CardBINPrefix  string
 	MinAmount      decimal.Decimal
 	MaxAmount      decimal.Decimal
+	Strategy       int64 // 1:优先级容灾; 2:加权分流; 3:成本最低优先; 4:成功率优先
 	EnableFailover bool
 	Priority       int64
 	Targets        []RouteRuleTargetSpec
@@ -358,6 +372,9 @@ func EvaluateRoute(
 		cand          SelectedCandidate
 		productID     int64
 		accountID     int64
+		forcedWeight  *int64
+		estimatedFee  decimal.Decimal
+		successRate   decimal.Decimal
 		locked        bool
 		ruleMatched   bool
 		policyApplied bool
@@ -436,6 +453,10 @@ func EvaluateRoute(
 			}
 		}
 
+		succRate := c.SuccessRate
+		if !succRate.IsPositive() {
+			succRate = decimal.NewFromInt(1)
+		}
 		items = append(items, scored{
 			cand: SelectedCandidate{
 				ProductID:                c.ProductID,
@@ -455,6 +476,9 @@ func EvaluateRoute(
 			},
 			productID:     c.ProductID,
 			accountID:     c.AccountID,
+			forcedWeight:  c.ForcedWeight,
+			estimatedFee:  c.EstimatedFee,
+			successRate:   succRate,
 			locked:        lockedMatch,
 			policyApplied: policySetFailover,
 		})
@@ -464,30 +488,57 @@ func EvaluateRoute(
 	}
 
 	// 3. 查找最精准匹配的路由规则（按生效维度特异性降序、priority 升序）
+	strategy := RouteStrategyPriority
 	matchedRule := findBestRule(in, method, country, currency, cardBIN, rules)
-	if matchedRule != nil && len(matchedRule.Targets) > 0 {
-		for i := range items {
-			for _, t := range matchedRule.Targets {
-				if targetMatches(t, items[i].productID, items[i].accountID, items[i].cand.ChannelCode) {
-					items[i].ruleMatched = true
-					items[i].cand.MatchedRuleCode = matchedRule.RuleCode
-					items[i].cand.SortOrder = t.Sort
-					if t.Weight > 0 && !items[i].policyApplied {
-						items[i].cand.EffectiveWeight = t.Weight
+	if matchedRule != nil {
+		if matchedRule.Strategy >= RouteStrategyPriority && matchedRule.Strategy <= RouteStrategySuccessRate {
+			strategy = matchedRule.Strategy
+		}
+		if len(matchedRule.Targets) > 0 {
+			for i := range items {
+				for _, t := range matchedRule.Targets {
+					if targetMatches(t, items[i].productID, items[i].accountID, items[i].cand.ChannelCode) {
+						items[i].ruleMatched = true
+						items[i].cand.MatchedRuleCode = matchedRule.RuleCode
+						items[i].cand.SortOrder = t.Sort
+						if t.Weight > 0 && !items[i].policyApplied {
+							items[i].cand.EffectiveWeight = t.Weight
+						}
+						if !items[i].locked && !items[i].policyApplied {
+							items[i].cand.AllowFailover = matchedRule.EnableFailover
+						}
+						break
 					}
-					if !items[i].locked && !items[i].policyApplied {
-						items[i].cand.AllowFailover = matchedRule.EnableFailover
-					}
-					break
 				}
 			}
 		}
 	}
 
-	// 4. 稳定排序：命中规则优先 -> SortOrder 升序 -> ProductPriority 升序 -> EffectiveWeight 降序 -> ProductCode/AccountCode 升序
+	// 定时降权/熔断降权具有最高权重约束效力
+	for i := range items {
+		if items[i].forcedWeight != nil {
+			items[i].cand.EffectiveWeight = *items[i].forcedWeight
+		}
+	}
+
+	// 4. 按命中路由规则策略稳定排序（全链路零 float64）
 	sort.SliceStable(items, func(i, j int) bool {
 		if items[i].ruleMatched != items[j].ruleMatched {
 			return items[i].ruleMatched
+		}
+		switch strategy {
+		case RouteStrategyWeighted:
+			if items[i].cand.EffectiveWeight != items[j].cand.EffectiveWeight {
+				return items[i].cand.EffectiveWeight > items[j].cand.EffectiveWeight
+			}
+		case RouteStrategyLowestCost:
+			if !items[i].estimatedFee.Equal(items[j].estimatedFee) {
+				return items[i].estimatedFee.LessThan(items[j].estimatedFee)
+			}
+		case RouteStrategySuccessRate:
+			if !items[i].successRate.Equal(items[j].successRate) {
+				return items[i].successRate.GreaterThan(items[j].successRate)
+			}
 		}
 		if items[i].cand.SortOrder != items[j].cand.SortOrder {
 			return items[i].cand.SortOrder < items[j].cand.SortOrder

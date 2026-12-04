@@ -1,0 +1,301 @@
+package logic
+
+import (
+	"context"
+	"encoding/json"
+	"strings"
+	"time"
+
+	"github.com/shopspring/decimal"
+	"github.com/zeromicro/go-zero/core/logx"
+
+	"github.com/charliswen/trade_go/app/channel/adapter"
+	"github.com/charliswen/trade_go/app/channel/governor"
+	"github.com/charliswen/trade_go/app/channel/model"
+	"github.com/charliswen/trade_go/app/channel/rpc/internal/svc"
+	"github.com/charliswen/trade_go/pkg/outbox"
+)
+
+// normalizedUpstreamErr 汇总经 t_channel_error_mapping 归一后的错误码与容灾控制标志。
+type normalizedUpstreamErr struct {
+	StdCode       string
+	ErrorCategory int32
+	IsFinalFail   bool
+	AllowFailover bool
+	I18nKey       string
+	Matched       bool
+}
+
+// normalizeUpstreamError 按通道与业务类型查询 t_channel_error_mapping（自动兼容 biz_type=3 通用映射），
+// 输出标准错误码、归因分类、是否明确终态失败与是否允许级联切换备通道。
+// 资金安全铁律：若为代付（bizType=2）且映射明确标注 is_final_fail=0，强制将 FINAL_FAIL 降级为 UNKNOWN，严禁误退资金。
+func normalizeUpstreamError(
+	ctx context.Context,
+	svcCtx *svc.ServiceContext,
+	channelCode string,
+	bizType int64,
+	rawCode string,
+	currentStatus adapter.StandardStatus,
+	adapterErr *adapter.NormalizedError,
+) (adapter.StandardStatus, normalizedUpstreamErr) {
+	res := normalizedUpstreamErr{
+		StdCode:     string(currentStatus),
+		IsFinalFail: currentStatus == adapter.StatusFinalFail,
+	}
+	if adapterErr != nil {
+		if adapterErr.StdCode != "" {
+			res.StdCode = adapterErr.StdCode
+		}
+		res.ErrorCategory = mapAdapterErrCategory(adapterErr.Category)
+		res.IsFinalFail = adapterErr.IsFinalFail
+		res.AllowFailover = adapterErr.AllowFailover
+	}
+
+	code := strings.TrimSpace(rawCode)
+	if code == "" || svcCtx == nil || svcCtx.ConfigCache == nil || strings.TrimSpace(channelCode) == "" {
+		return currentStatus, res
+	}
+	mappings, err := svcCtx.ConfigCache.GetErrorMappings(ctx, channelCode, bizType)
+	if err != nil || len(mappings) == 0 {
+		return currentStatus, res
+	}
+	m, ok := mappings[code]
+	if !ok {
+		return currentStatus, res
+	}
+
+	res.Matched = true
+	if m.StdCode != "" {
+		res.StdCode = m.StdCode
+	}
+	res.ErrorCategory = int32(m.ErrorCategory)
+	res.IsFinalFail = m.IsFinalFail == 1
+	res.AllowFailover = m.AllowFailover == 1
+	res.I18nKey = m.I18nKey
+
+	// 资金安全护栏：映射明确指示非终态失败（如疑似超时/上游状态不确定）时，绝不可对外宣称 FINAL_FAIL
+	if !res.IsFinalFail && currentStatus == adapter.StatusFinalFail {
+		currentStatus = adapter.StatusUnknown
+	}
+	return currentStatus, res
+}
+
+func mapAdapterErrCategory(cat adapter.ErrorCategory) int32 {
+	switch cat {
+	case adapter.ErrCategoryUser:
+		return 1
+	case adapter.ErrCategoryRisk:
+		return 2
+	case adapter.ErrCategoryChannel, adapter.ErrCategoryAuth:
+		return 3
+	case adapter.ErrCategoryParam:
+		return 4
+	default:
+		return 0
+	}
+}
+
+// resolveUpstreamBankCode 通过 t_channel_bank 二级缓存将平台标准银行码自动映射为上游渠道银行码；
+// 若未配置专属映射则返回原始 bankCode 透传给适配器。
+func resolveUpstreamBankCode(ctx context.Context, svcCtx *svc.ServiceContext, channelCode, countryCode, bankCode string) string {
+	orig := strings.TrimSpace(bankCode)
+	if orig == "" || svcCtx == nil || svcCtx.ConfigCache == nil {
+		return orig
+	}
+	ch := strings.TrimSpace(channelCode)
+	country := strings.ToUpper(strings.TrimSpace(countryCode))
+	if ch == "" || country == "" {
+		return orig
+	}
+	mappings, err := svcCtx.ConfigCache.GetBankMappings(ctx, ch, country)
+	if err != nil || len(mappings) == 0 {
+		return orig
+	}
+	if mapped, ok := mappings[orig]; ok && strings.TrimSpace(mapped) != "" {
+		return strings.TrimSpace(mapped)
+	}
+	if mapped, ok := mappings[strings.ToUpper(orig)]; ok && strings.TrimSpace(mapped) != "" {
+		return strings.TrimSpace(mapped)
+	}
+	return orig
+}
+
+// isChannelCallHealthy 判断一次上游通道调用是否视为通道健康（不计入熔断失败）。
+// 用户/风控/参数类拒付属于业务正常拒付，不应触发通道熔断；仅通道通信超时、UNKNOWN 或通道级异常计为失败。
+func isChannelCallHealthy(callErr error, status adapter.StandardStatus, normErr normalizedUpstreamErr) bool {
+	if callErr != nil || status == adapter.StatusUnknown {
+		return false
+	}
+	if status == adapter.StatusFinalFail && normErr.ErrorCategory == 3 {
+		return false
+	}
+	return true
+}
+
+// recordCircuitOutcome 上报通道调用结果至滑动窗口熔断器；发生状态迁移时自动落库审计日志并发送 Outbox 运维告警。
+func recordCircuitOutcome(
+	ctx context.Context,
+	logger logx.Logger,
+	svcCtx *svc.ServiceContext,
+	bizType int64,
+	channelCode, accountCode string,
+	healthy bool,
+	latencyMs int64,
+) {
+	if svcCtx == nil || svcCtx.CircuitBreaker == nil || svcCtx.ConfigCache == nil {
+		return
+	}
+	chCode := strings.TrimSpace(channelCode)
+	var accountID int64
+	if strings.TrimSpace(accountCode) != "" && svcCtx.AccountModel != nil {
+		if acc, err := svcCtx.AccountModel.FindOneByAccountCode(ctx, strings.TrimSpace(accountCode)); err == nil && acc != nil {
+			accountID = acc.Id
+			if chCode == "" {
+				chCode = acc.ChannelCode
+			}
+		}
+	}
+	if chCode == "" {
+		return
+	}
+
+	ruleRows, err := svcCtx.ConfigCache.GetCircuitRules(ctx, bizType)
+	if err != nil || len(ruleRows) == 0 {
+		return
+	}
+	specs := convertCircuitRuleSpecs(ruleRows)
+	tr := svcCtx.CircuitBreaker.RecordOutcome(bizType, chCode, accountID, healthy, latencyMs, specs)
+	if !tr.Changed {
+		return
+	}
+
+	action := "CIRCUIT_OPEN"
+	if tr.ToState == governor.CircuitClosed {
+		action = "CIRCUIT_RECOVER"
+	}
+	afterSnap, _ := json.Marshal(tr)
+	if svcCtx.AuditLogModel != nil {
+		_, _ = svcCtx.AuditLogModel.Insert(ctx, &model.TChannelAuditLog{
+			TargetType:    5, // 5: 路由/熔断/商户策略/计划
+			TargetId:      accountID,
+			ChannelCode:   chCode,
+			Action:        action,
+			AfterData:     nullString(string(afterSnap)),
+			TriggerSource: 1, // 1: 系统自动熔断/恢复
+			OperatorId:    0,
+			Reason:        tr.Reason,
+		})
+	}
+	if tr.NotifyEnabled && svcCtx.DB != nil && svcCtx.IDGen != nil {
+		eventID := svcCtx.IDGen.Next("EV")
+		if oErr := outbox.InsertSessionTx(ctx, svcCtx.DB, eventID, "trade.channel.circuit_changed", chCode, map[string]any{
+			"action":         action,
+			"biz_type":       bizType,
+			"channel_code":   chCode,
+			"account_id":     accountID,
+			"account_code":   accountCode,
+			"rule_code":      tr.RuleCode,
+			"from_state":     string(tr.FromState),
+			"to_state":       string(tr.ToState),
+			"reason":         tr.Reason,
+			"success_rate":   tr.SuccessRate.String(),
+			"avg_latency_ms": tr.AvgLatencyMs,
+			"consec_fails":   tr.ConsecFails,
+			"sample_count":   tr.SampleCount,
+		}); oErr != nil && logger != nil {
+			logger.Errorf("insert circuit outbox event failed: channel=%s err=%v", chCode, oErr)
+		}
+	}
+}
+
+// recordAcceptedQuotaUsage 在通道受理（PENDING/SUCCESS/PARTIAL_SUCCESS）后按子商户账号时区实时累加日/月已用限额。
+func recordAcceptedQuotaUsage(
+	ctx context.Context,
+	logger logx.Logger,
+	svcCtx *svc.ServiceContext,
+	accountCode string,
+	status adapter.StandardStatus,
+	amount decimal.Decimal,
+) {
+	if svcCtx == nil || svcCtx.QuotaTracker == nil || svcCtx.AccountModel == nil {
+		return
+	}
+	if !amount.IsPositive() {
+		return
+	}
+	// 明确终态失败的请求不消耗渠道日/月成功额度
+	if status != adapter.StatusPending && status != adapter.StatusSuccess && status != adapter.StatusPartialSuccess {
+		return
+	}
+	accCode := strings.TrimSpace(accountCode)
+	if accCode == "" {
+		return
+	}
+	acc, err := svcCtx.AccountModel.FindOneByAccountCode(ctx, accCode)
+	if err != nil || acc == nil {
+		return
+	}
+	if !acc.DailyLimit.IsPositive() && !acc.MonthlyLimit.IsPositive() {
+		return
+	}
+	if err := svcCtx.QuotaTracker.RecordUsage(ctx, governor.QuotaScopeAccount, acc.Id, acc.LimitTimezone, amount); err != nil && logger != nil {
+		logger.Errorf("record channel account quota usage failed: account=%s err=%v", accCode, err)
+	}
+}
+
+func convertCircuitRuleSpecs(rows []model.TChannelCircuitRule) []governor.CircuitRuleSpec {
+	out := make([]governor.CircuitRuleSpec, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, governor.CircuitRuleSpec{
+			RuleCode:         r.RuleCode,
+			RuleName:         r.RuleName,
+			BizType:          r.BizType,
+			ChannelCode:      r.ChannelCode,
+			ChannelAccountID: r.ChannelAccountId,
+			WindowSeconds:    r.WindowSeconds,
+			MinRequests:      r.MinRequests,
+			MinSuccessRate:   r.MinSuccessRate,
+			MaxConsecFails:   r.MaxConsecFails,
+			MaxAvgLatencyMs:  r.MaxAvgLatencyMs,
+			TriggerMode:      r.TriggerMode,
+			ActionType:       r.ActionType,
+			DegradeWeight:    r.DegradeWeight,
+			CooldownSeconds:  r.CooldownSeconds,
+			HalfOpenProbes:   r.HalfOpenProbes,
+			AutoRecover:      r.AutoRecover == 1,
+			NotifyEnabled:    r.NotifyEnabled == 1,
+		})
+	}
+	return out
+}
+
+func convertScheduleSpecs(rows []model.TChannelSchedule) []governor.ScheduleSpec {
+	out := make([]governor.ScheduleSpec, 0, len(rows))
+	for _, r := range rows {
+		var startAt, endAt *time.Time
+		if r.StartAt.Valid {
+			t := r.StartAt.Time.UTC()
+			startAt = &t
+		}
+		if r.EndAt.Valid {
+			t := r.EndAt.Time.UTC()
+			endAt = &t
+		}
+		out = append(out, governor.ScheduleSpec{
+			ScheduleCode: r.ScheduleCode,
+			ScheduleName: r.ScheduleName,
+			ScopeType:    r.ScopeType,
+			ScopeID:      r.ScopeId,
+			ActionType:   r.ActionType,
+			TargetWeight: r.TargetWeight,
+			ScheduleType: r.ScheduleType,
+			Timezone:     r.Timezone,
+			Weekdays:     r.Weekdays,
+			StartTime:    r.StartTime,
+			EndTime:      r.EndTime,
+			StartAt:      startAt,
+			EndAt:        endAt,
+		})
+	}
+	return out
+}

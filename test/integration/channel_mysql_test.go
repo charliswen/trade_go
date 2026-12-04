@@ -57,7 +57,13 @@ func TestChannelRPCEndToEndWithMySQL(t *testing.T) {
 	cleanup := func() {
 		_, _ = db.Exec("DELETE FROM t_channel_payin_log WHERE channel_code LIKE 'IT_SBX_%'")
 		_, _ = db.Exec("DELETE FROM t_channel_payout_log WHERE channel_code LIKE 'IT_SBX_%'")
-		_, _ = db.Exec("DELETE FROM t_channel_audit_log WHERE channel_code LIKE 'IT_SBX_%' OR channel_code IN ('GLOBAL_DOMAIN_POOL','POLICY_CLEAR')")
+		_, _ = db.Exec("DELETE FROM t_channel_audit_log WHERE channel_code LIKE 'IT_SBX_%' OR channel_code IN ('GLOBAL_DOMAIN_POOL','POLICY_CLEAR','')")
+		_, _ = db.Exec("DELETE FROM t_route_rule_target WHERE rule_id IN (SELECT id FROM t_route_rule WHERE rule_code LIKE 'IT_RR_%')")
+		_, _ = db.Exec("DELETE FROM t_route_rule WHERE rule_code LIKE 'IT_RR_%'")
+		_, _ = db.Exec("DELETE FROM t_channel_schedule WHERE schedule_code LIKE 'IT_SCH_%'")
+		_, _ = db.Exec("DELETE FROM t_channel_circuit_rule WHERE rule_code LIKE 'IT_CIR_%'")
+		_, _ = db.Exec("DELETE FROM t_channel_error_mapping WHERE channel_code LIKE 'IT_SBX_%'")
+		_, _ = db.Exec("DELETE FROM t_channel_bank WHERE channel_code LIKE 'IT_SBX_%'")
 		_, _ = db.Exec("DELETE FROM t_merchant_channel_policy WHERE target_id IN (8801, 8802, 7701, 990002, 990003)")
 		_, _ = db.Exec("DELETE FROM t_channel_domain_pool WHERE domain_name LIKE 'IT_DOM_%'")
 		_, _ = db.Exec("DELETE FROM t_channel_product WHERE product_code LIKE 'IT_PROD_%'")
@@ -568,5 +574,132 @@ HotCache:
 	})
 	if err != nil || piHot2.PayUrl != "https://db-hot-v2.tradego.test/sandbox/payin/PI_CH_HOT_02" {
 		t.Fatalf("expected DB hot domain v2 immediately without restart, got resp=%+v err=%v", piHot2, err)
+	}
+
+	// 10. 验证 P0 治理闭环：定时维护热拦截 -> 路由规则排序 -> 熔断规则与人工恢复 -> 错误码映射 -> 代付银行码自动转换
+	// (a) 创建覆盖当前时刻的一次性维护窗口锁定 pSmallResp.Id -> SelectRoute 自动摘除该产品，删除后即时恢复
+	schCode := "IT_SCH_" + runTag
+	nowUTC := time.Now().UTC()
+	if _, err := cli.UpsertChannelSchedule(ctx, &pb.UpsertChannelScheduleReq{
+		ScheduleCode: schCode,
+		ScheduleName: "临时维护演练",
+		ScopeType:    3, // 产品级
+		ScopeId:      pSmallResp.Id,
+		ActionType:   1, // 窗口内停用跳过
+		ScheduleType: 3, // 一次性
+		Timezone:     "UTC",
+		StartAt:      nowUTC.Add(-5 * time.Minute).Format(time.RFC3339),
+		EndAt:        nowUTC.Add(15 * time.Minute).Format(time.RFC3339),
+		Status:       1,
+		OperatorId:   1001,
+	}); err != nil {
+		t.Fatalf("UpsertChannelSchedule failed: %v", err)
+	}
+	rDuringMaint, err := cli.SelectRoute(ctx, &pb.SelectRouteReq{
+		TraceId: "tr-maint-1", BizType: 1, MerchantId: 990001,
+		MethodCode: "PIX", CountryCode: "BR", Currency: "BRL", Amount: "100.00",
+	})
+	if err != nil {
+		t.Fatalf("SelectRoute during maint failed: %v", err)
+	}
+	for _, c := range rDuringMaint.Candidates {
+		if c.ProductCode == prodPayin {
+			t.Fatalf("expected product %s to be skipped during active maintenance window", prodPayin)
+		}
+	}
+	if _, err := cli.DeleteChannelSchedule(ctx, &pb.DeleteChannelScheduleReq{ScheduleCode: schCode, OperatorId: 1001}); err != nil {
+		t.Fatalf("DeleteChannelSchedule failed: %v", err)
+	}
+
+	// (b) 路由规则 CRUD：将 prodPayinGlobal 排在 prodPayin 前面，验证 SelectRoute 按规则 Sort 生效后清理
+	rrCode := "IT_RR_" + runTag
+	if _, err := cli.UpsertRouteRule(ctx, &pb.UpsertRouteRuleReq{
+		RuleCode: rrCode, RuleName: "巴西PIX全局优先规则",
+		BizType: 1, TargetType: 1, MethodCode: "PIX", CountryCode: "BR", Currency: "BRL",
+		Strategy: 1, EnableFailover: true, Priority: 5, Status: 1, OperatorId: 1001,
+		Targets: []*pb.RouteRuleTargetInfo{
+			{ChannelProductId: pGlobalResp.Id, Weight: 100, Sort: 1, Status: 1},
+			{ChannelProductId: pSmallResp.Id, Weight: 100, Sort: 2, Status: 1},
+		},
+	}); err != nil {
+		t.Fatalf("UpsertRouteRule failed: %v", err)
+	}
+	rByRule, err := cli.SelectRoute(ctx, &pb.SelectRouteReq{
+		TraceId: "tr-rr-1", BizType: 1, MerchantId: 990001,
+		MethodCode: "PIX", CountryCode: "BR", Currency: "BRL", Amount: "100.00",
+	})
+	if err != nil || len(rByRule.Candidates) < 2 || rByRule.Candidates[0].ProductCode != prodPayinGlobal {
+		t.Fatalf("expected route rule to promote %s first, got resp=%+v err=%v", prodPayinGlobal, rByRule, err)
+	}
+	if _, err := cli.DeleteRouteRule(ctx, &pb.DeleteRouteRuleReq{RuleCode: rrCode, OperatorId: 1001}); err != nil {
+		t.Fatalf("DeleteRouteRule failed: %v", err)
+	}
+
+	// (c) 熔断规则 CRUD & 人工恢复接口校验
+	cirCode := "IT_CIR_" + runTag
+	if _, err := cli.UpsertCircuitRule(ctx, &pb.UpsertCircuitRuleReq{
+		RuleCode: cirCode, RuleName: "拉美代收熔断规则", BizType: 1, ChannelCode: chLatam,
+		WindowSeconds: 120, MinRequests: 10, MinSuccessRate: "0.70", MaxConsecFails: 5,
+		TriggerMode: 1, ActionType: 1, CooldownSeconds: 60, HalfOpenProbes: 2,
+		AutoRecover: true, NotifyEnabled: true, Status: 1, OperatorId: 1001,
+	}); err != nil {
+		t.Fatalf("UpsertCircuitRule failed: %v", err)
+	}
+	if _, err := cli.ResetCircuitState(ctx, &pb.ResetCircuitStateReq{
+		BizType: 1, ChannelCode: chLatam, Reason: "it check", OperatorId: 1001,
+	}); err != nil {
+		t.Fatalf("ResetCircuitState failed: %v", err)
+	}
+
+	// (d) 错误码映射与银行编码映射 CRUD + 代付银行码实时自动转换校验
+	emResp, err := cli.UpsertErrorMapping(ctx, &pb.UpsertErrorMappingReq{
+		ChannelCode: chLatam, BizType: 2, RawCode: "UP_TIMEOUT_99", StdCode: "CHANNEL_TIMEOUT",
+		ErrorCategory: 3, IsFinalFail: false, AllowFailover: false, I18NKey: "err.channel.timeout", OperatorId: 1001,
+	})
+	if err != nil || emResp.Mapping == nil || emResp.Mapping.StdCode != "CHANNEL_TIMEOUT" {
+		t.Fatalf("UpsertErrorMapping failed: resp=%+v err=%v", emResp, err)
+	}
+	bkResp, err := cli.UpsertChannelBank(ctx, &pb.UpsertChannelBankReq{
+		CountryCode: "BR", BankCode: "BR_ITAU", BankName: "Itau Unibanco", BankShortName: "ITAU",
+		ChannelCode: chLatam, ChannelBankCode: "ITAU_341", SupportPayout: true, Status: 1, OperatorId: 1001,
+	})
+	if err != nil || bkResp.Bank == nil || bkResp.Bank.ChannelBankCode != "ITAU_341" {
+		t.Fatalf("UpsertChannelBank failed: resp=%+v err=%v", bkResp, err)
+	}
+	poMapped, err := cli.CreatePayout(ctx, &pb.CreatePayoutReq{
+		TraceId: "tr-po-bk", OrderNo: "PO_CH_BK_01", MerchantId: 990001,
+		ChannelCode: chLatam, AccountCode: acctLatam, MethodCode: "PIX",
+		CountryCode: "BR", Currency: "BRL", MinorUnit: 2, Amount: "200.00",
+		BankCode: "BR_ITAU", AccountNo: "123456", AccountName: "Bob",
+	})
+	if err != nil || poMapped.MappedBankCode != "ITAU_341" {
+		t.Fatalf("expected CreatePayout to translate BR_ITAU -> ITAU_341, got resp=%+v err=%v", poMapped, err)
+	}
+
+	// (e) 通道子商户账号日限额实时累计与自动切通道校验：给 acctLatam 设置 250.00 日限额 -> 再下单 150.00 后（累计>=250）路由自动过滤 acctLatam
+	if _, err := cli.UpsertChannelAccount(ctx, &pb.UpsertChannelAccountReq{
+		AccountCode: acctLatam, ChannelCode: chLatam, AccountName: "拉美限额测试MID", Mid: "MID_LATAM_001",
+		DailyLimit: "250.00", LimitCurrency: "BRL", LimitTimezone: "UTC", Weight: 100, Status: 1, OperatorId: 1001,
+	}); err != nil {
+		t.Fatalf("UpsertChannelAccount set daily_limit failed: %v", err)
+	}
+	if _, err := cli.CreatePayin(ctx, &pb.CreatePayinReq{
+		TraceId: "tr-quota-1", OrderNo: "PI_CH_QT_01", MerchantId: 990001,
+		ChannelCode: chLatam, AccountCode: acctLatam, MethodCode: "PIX",
+		CountryCode: "BR", Currency: "BRL", MinorUnit: 2, Amount: "200.00",
+	}); err != nil {
+		t.Fatalf("CreatePayin quota consume failed: %v", err)
+	}
+	rQuota, err := cli.SelectRoute(ctx, &pb.SelectRouteReq{
+		TraceId: "tr-quota-2", BizType: 1, MerchantId: 990001,
+		MethodCode: "PIX", CountryCode: "BR", Currency: "BRL", Amount: "100.00",
+	})
+	if err != nil {
+		t.Fatalf("SelectRoute after quota consume failed: %v", err)
+	}
+	for _, c := range rQuota.Candidates {
+		if c.AccountCode == acctLatam {
+			t.Fatalf("expected %s (used 200 + req 100 > daily_limit 250) to be filtered out by QuotaTracker", acctLatam)
+		}
 	}
 }

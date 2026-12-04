@@ -1,0 +1,101 @@
+package logic
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"strings"
+
+	"github.com/zeromicro/go-zero/core/logx"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+
+	"github.com/charliswen/trade_go/app/channel/governor"
+	"github.com/charliswen/trade_go/app/channel/model"
+	"github.com/charliswen/trade_go/app/channel/rpc/internal/svc"
+	"github.com/charliswen/trade_go/app/channel/rpc/pb"
+)
+
+// ResetCircuitStateLogic 负责运营后台人工解除指定通道/子商户账号的熔断状态，并可选同步恢复数据库 MID 状态。
+type ResetCircuitStateLogic struct {
+	ctx    context.Context
+	svcCtx *svc.ServiceContext
+	logx.Logger
+}
+
+// NewResetCircuitStateLogic 创建人工熔断恢复处理器。
+func NewResetCircuitStateLogic(ctx context.Context, svcCtx *svc.ServiceContext) *ResetCircuitStateLogic {
+	return &ResetCircuitStateLogic{
+		ctx:    ctx,
+		svcCtx: svcCtx,
+		Logger: logx.WithContext(ctx),
+	}
+}
+
+// ResetCircuitState 清除熔断器状态（恢复为 CLOSED）并记录人工恢复审计日志。
+func (l *ResetCircuitStateLogic) ResetCircuitState(in *pb.ResetCircuitStateReq) (*pb.ResetCircuitStateResp, error) {
+	if in.BizType != 1 && in.BizType != 2 {
+		return nil, status.Error(codes.InvalidArgument, "biz_type must be 1 or 2")
+	}
+	chCode := strings.TrimSpace(in.ChannelCode)
+	if chCode == "" && in.ChannelAccountId == 0 {
+		return nil, status.Error(codes.InvalidArgument, "channel_code or channel_account_id is required")
+	}
+
+	var acc *model.TChannelAccount
+	if in.ChannelAccountId > 0 && l.svcCtx.AccountModel != nil {
+		loaded, err := l.svcCtx.AccountModel.FindOne(l.ctx, int64(in.ChannelAccountId))
+		if err != nil && !errors.Is(err, model.ErrNotFound) {
+			return nil, status.Errorf(codes.Internal, "load channel account failed: %v", err)
+		}
+		acc = loaded
+		if acc != nil && chCode == "" {
+			chCode = acc.ChannelCode
+		}
+	}
+
+	prevState := string(governor.CircuitClosed)
+	if l.svcCtx.CircuitBreaker != nil {
+		tr := l.svcCtx.CircuitBreaker.Reset(int64(in.BizType), chCode, int64(in.ChannelAccountId), strings.TrimSpace(in.Reason))
+		if tr.Changed {
+			prevState = string(tr.FromState)
+		}
+	}
+
+	// 可选将处于熔断降级（status=2）的数据库 MID 账号同步恢复为启用（status=1）并热更缓存
+	if in.RecoverAccountStatus && acc != nil && acc.Status == 2 {
+		acc.Status = 1
+		if err := l.svcCtx.AccountModel.Update(l.ctx, acc); err != nil {
+			return nil, status.Errorf(codes.Internal, "recover account status failed: %v", err)
+		}
+		if l.svcCtx.ConfigCache != nil {
+			_ = l.svcCtx.ConfigCache.InvalidateAccount(l.ctx, acc.AccountCode, "manual_circuit_recover")
+		}
+	}
+
+	if l.svcCtx.AuditLogModel != nil {
+		afterSnap, _ := json.Marshal(map[string]any{
+			"biz_type":               in.BizType,
+			"channel_code":           chCode,
+			"channel_account_id":     in.ChannelAccountId,
+			"previous_state":         prevState,
+			"current_state":          string(governor.CircuitClosed),
+			"recover_account_status": in.RecoverAccountStatus,
+		})
+		_, _ = l.svcCtx.AuditLogModel.Insert(l.ctx, &model.TChannelAuditLog{
+			TargetType:    5,
+			TargetId:      int64(in.ChannelAccountId),
+			ChannelCode:   chCode,
+			Action:        "CIRCUIT_RECOVER",
+			AfterData:     nullString(string(afterSnap)),
+			TriggerSource: 2, // 2: 运营人工
+			OperatorId:    int64(in.OperatorId),
+			Reason:        strings.TrimSpace(in.Reason),
+		})
+	}
+
+	return &pb.ResetCircuitStateResp{
+		PreviousState: prevState,
+		CurrentState:  string(governor.CircuitClosed),
+	}, nil
+}

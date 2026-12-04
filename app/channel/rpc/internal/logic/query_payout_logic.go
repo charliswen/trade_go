@@ -67,6 +67,7 @@ func (l *QueryPayoutLogic) QueryPayout(in *pb.QueryPayoutReq) (*pb.QueryPayoutRe
 		respPayload string
 		errMsg      string
 		httpStatus  int64
+		adapterErr  *adapter.NormalizedError
 	)
 	if callErr != nil {
 		errMsg = callErr.Error()
@@ -83,6 +84,7 @@ func (l *QueryPayoutLogic) QueryPayout(in *pb.QueryPayoutReq) (*pb.QueryPayoutRe
 		unclaimed = resp.Unclaimed
 		cancelable = resp.Cancelable
 		if resp.Error != nil {
+			adapterErr = resp.Error
 			rawCode = resp.Error.RawCode
 			rawMsg = resp.Error.RawMessage
 		}
@@ -90,6 +92,8 @@ func (l *QueryPayoutLogic) QueryPayout(in *pb.QueryPayoutReq) (*pb.QueryPayoutRe
 		respPayload = resp.Transport.MaskedResponse
 		httpStatus = int64(resp.Transport.HTTPStatus)
 	}
+
+	stdStatus, normErr := normalizeUpstreamError(l.ctx, l.svcCtx, in.ChannelCode, 2, rawCode, stdStatus, adapterErr)
 
 	triggerType := int64(in.TriggerType)
 	if triggerType <= 0 {
@@ -112,7 +116,7 @@ func (l *QueryPayoutLogic) QueryPayout(in *pb.QueryPayoutReq) (*pb.QueryPayoutRe
 		ReqPayload:     nullString(reqPayload),
 		RespPayload:    nullString(respPayload),
 		RawCode:        rawCode,
-		StdCode:        string(stdStatus),
+		StdCode:        normErr.StdCode,
 		ErrorMsg:       errMsg,
 	})
 
@@ -129,5 +133,10 @@ func (l *QueryPayoutLogic) QueryPayout(in *pb.QueryPayoutReq) (*pb.QueryPayoutRe
 		ClaimToken:      claimToken,
 		Unclaimed:       unclaimed,
 		Cancelable:      cancelable,
+		StdCode:         normErr.StdCode,
+		ErrorCategory:   normErr.ErrorCategory,
+		IsFinalFail:     normErr.IsFinalFail,
+		AllowFailover:   normErr.AllowFailover,
+		I18NKey:         normErr.I18nKey,
 	}, nil
 }

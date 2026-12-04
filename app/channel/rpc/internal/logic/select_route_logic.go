@@ -5,12 +5,15 @@ import (
 	"database/sql"
 	"errors"
 	"strings"
+	"time"
 
+	"github.com/shopspring/decimal"
 	"github.com/zeromicro/go-zero/core/logx"
 	"github.com/zeromicro/go-zero/core/stores/sqlx"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	"github.com/charliswen/trade_go/app/channel/governor"
 	"github.com/charliswen/trade_go/app/channel/model"
 	"github.com/charliswen/trade_go/app/channel/router"
 	"github.com/charliswen/trade_go/app/channel/rpc/internal/svc"
@@ -74,7 +77,13 @@ func (l *SelectRouteLogic) SelectRoute(in *pb.SelectRouteReq) (*pb.SelectRouteRe
 		return &pb.SelectRouteResp{}, nil
 	}
 
-	// 3. 关联通道主表（含 supported_countries / supported_currencies）与 MID 子商户账号组装候选池
+	// 3. 关联通道主表、MID 子商户账号，并叠加定时维护窗口、滑动窗口熔断与日/月限额过滤组装候选池
+	now := time.Now().UTC()
+	var scheduleSpecs []governor.ScheduleSpec
+	if schedRows, sErr := l.svcCtx.ConfigCache.GetActiveSchedules(l.ctx); sErr == nil && len(schedRows) > 0 {
+		scheduleSpecs = convertScheduleSpecs(schedRows)
+	}
+
 	defaultDomains := l.svcCtx.ConfigCache.ResolveDefaultDomains(l.ctx, country)
 	chCache := make(map[int64]*model.TChannel, len(products))
 	accCache := make(map[int64]*model.TChannelAccount, len(products))
@@ -115,7 +124,58 @@ func (l *SelectRouteLogic) SelectRoute(in *pb.SelectRouteReq) (*pb.SelectRouteRe
 			continue
 		}
 
+		// 3.1 定时维护/营业窗口校验（自动处理 IANA 时区与跨午夜）
+		var forcedWeight *int64
+		if len(scheduleSpecs) > 0 {
+			sDec := governor.EvaluateCandidateSchedules(now, scheduleSpecs, ch.Id, acc.Id, prod.Id)
+			if sDec.Blocked {
+				continue
+			}
+			if sDec.DegradeWeight != nil {
+				w := *sDec.DegradeWeight
+				forcedWeight = &w
+			}
+		}
+
+		// 3.2 滑动窗口自动熔断与半开探活检查
+		succRate := decimal.NewFromInt(1)
+		if l.svcCtx.CircuitBreaker != nil {
+			cDec := l.svcCtx.CircuitBreaker.Evaluate(int64(in.BizType), ch.ChannelCode, acc.Id)
+			if cDec.Blocked {
+				continue
+			}
+			if cDec.DegradeWeight != nil {
+				w := *cDec.DegradeWeight
+				if forcedWeight == nil || w < *forcedWeight {
+					forcedWeight = &w
+				}
+			}
+			snap := l.svcCtx.CircuitBreaker.Snapshot(int64(in.BizType), ch.ChannelCode, acc.Id)
+			if snap.SampleCount > 0 {
+				succRate = snap.SuccessRate
+			}
+		}
+
+		// 3.3 通道子商户账号日/月限额实时校验（按 account.LimitTimezone 切日/切月，超限自动切下一候选）
+		if l.svcCtx.QuotaTracker != nil && (acc.DailyLimit.IsPositive() || acc.MonthlyLimit.IsPositive()) {
+			okLimit, _, qErr := l.svcCtx.QuotaTracker.CheckLimits(
+				l.ctx,
+				governor.QuotaScopeAccount,
+				acc.Id,
+				acc.LimitTimezone,
+				acc.DailyLimit,
+				acc.MonthlyLimit,
+				amount,
+			)
+			if qErr != nil {
+				l.Errorf("check account quota failed (degraded allow): account=%s err=%v", acc.AccountCode, qErr)
+			} else if !okLimit {
+				continue
+			}
+		}
+
 		pool = append(pool, router.ProductCandidate{
+			ChannelID:                ch.Id,
 			ProductID:                prod.Id,
 			ProductCode:              prod.ProductCode,
 			ProductName:              prod.ProductName,
@@ -136,6 +196,8 @@ func (l *SelectRouteLogic) SelectRoute(in *pb.SelectRouteReq) (*pb.SelectRouteRe
 			MaxAmount:                prod.MaxAmount,
 			FixedAmountsCSV:          prod.FixedAmounts,
 			DefaultWeight:            acc.Weight,
+			ForcedWeight:             forcedWeight,
+			SuccessRate:              succRate,
 			ChannelEnabled:           ch.Status == 1,
 			AccountEnabled:           acc.Status == 1,
 			ProductEnabled:           prod.Status == 1,
@@ -151,13 +213,16 @@ func (l *SelectRouteLogic) SelectRoute(in *pb.SelectRouteReq) (*pb.SelectRouteRe
 		return nil, status.Errorf(codes.Internal, "load scoped channel policies failed: %v", err)
 	}
 
-	// 5. 加载启用中的路由规则及其候选目标池
+	// 5. 加载启用中的路由规则及其候选目标池（自动过滤受计划窗口暂停的路由规则）
 	ruleRows, err := l.svcCtx.ConfigCache.GetRouteRules(l.ctx, int64(in.BizType), country, currency)
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "load route rules failed: %v", err)
 	}
 	rules := make([]router.RouteRuleSpec, 0, len(ruleRows))
 	for _, rw := range ruleRows {
+		if len(scheduleSpecs) > 0 && governor.IsRouteRuleBlockedBySchedules(now, scheduleSpecs, rw.Rule.Id) {
+			continue
+		}
 		targets := make([]router.RouteRuleTargetSpec, 0, len(rw.Targets))
 		for _, t := range rw.Targets {
 			targets = append(targets, router.RouteRuleTargetSpec{
@@ -169,6 +234,7 @@ func (l *SelectRouteLogic) SelectRoute(in *pb.SelectRouteReq) (*pb.SelectRouteRe
 			})
 		}
 		rules = append(rules, router.RouteRuleSpec{
+			RuleID:         rw.Rule.Id,
 			RuleCode:       rw.Rule.RuleCode,
 			TargetType:     rw.Rule.TargetType,
 			TargetID:       rw.Rule.TargetId,
@@ -178,6 +244,7 @@ func (l *SelectRouteLogic) SelectRoute(in *pb.SelectRouteReq) (*pb.SelectRouteRe
 			CardBINPrefix:  rw.Rule.CardBinPrefix,
 			MinAmount:      rw.Rule.MinAmount,
 			MaxAmount:      rw.Rule.MaxAmount,
+			Strategy:       rw.Rule.Strategy,
 			EnableFailover: rw.Rule.EnableFailover == 1,
 			Priority:       rw.Rule.Priority,
 			Targets:        targets,

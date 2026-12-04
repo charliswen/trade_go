@@ -1,0 +1,488 @@
+package handler
+
+import (
+	"encoding/json"
+	"net/http"
+	"strconv"
+	"strings"
+
+	"github.com/zeromicro/go-zero/rest/pathvar"
+
+	"github.com/charliswen/trade_go/app/admin_api/svc"
+	chpb "github.com/charliswen/trade_go/app/channel/rpc/pb"
+	"github.com/charliswen/trade_go/pkg/adminauth"
+	"github.com/charliswen/trade_go/pkg/errx"
+)
+
+// --- 1. 通道自动熔断规则与人工恢复 ---
+
+func listCircuitRulesHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		resp, err := svcCtx.ChannelRpc.ListCircuitRules(r.Context(), &chpb.ListCircuitRulesReq{
+			BizType:     int32(parseInt64(q.Get("biz_type"), 0)),
+			ChannelCode: q.Get("channel_code"),
+			Status:      int32(parseInt64(q.Get("status"), 0)),
+		})
+		if err != nil {
+			writeChannelRPCError(w, r, "failed to list circuit rules", err)
+			return
+		}
+		writeJSON(w, http.StatusOK, resp)
+	}
+}
+
+func upsertCircuitRuleHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+	type reqBody struct {
+		RuleCode         string `json:"rule_code"`
+		RuleName         string `json:"rule_name"`
+		BizType          int32  `json:"biz_type"`
+		ChannelCode      string `json:"channel_code"`
+		ChannelAccountID uint64 `json:"channel_account_id"`
+		WindowSeconds    int64  `json:"window_seconds"`
+		MinRequests      int64  `json:"min_requests"`
+		MinSuccessRate   string `json:"min_success_rate"`
+		MaxConsecFails   int64  `json:"max_consec_fails"`
+		MaxAvgLatencyMs  int64  `json:"max_avg_latency_ms"`
+		TriggerMode      int32  `json:"trigger_mode"`
+		ActionType       int32  `json:"action_type"`
+		DegradeWeight    int64  `json:"degrade_weight"`
+		CooldownSeconds  int64  `json:"cooldown_seconds"`
+		HalfOpenProbes   int64  `json:"half_open_probes"`
+		AutoRecover      bool   `json:"auto_recover"`
+		NotifyEnabled    bool   `json:"notify_enabled"`
+		Status           int32  `json:"status"`
+		Remark           string `json:"remark"`
+	}
+	return func(w http.ResponseWriter, r *http.Request) {
+		var req reqBody
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			errx.WriteError(w, r, errx.BadRequest("invalid JSON body"))
+			return
+		}
+		ac, _ := adminauth.FromContext(r.Context())
+		resp, err := svcCtx.ChannelRpc.UpsertCircuitRule(r.Context(), &chpb.UpsertCircuitRuleReq{
+			RuleCode:         req.RuleCode,
+			RuleName:         req.RuleName,
+			BizType:          req.BizType,
+			ChannelCode:      req.ChannelCode,
+			ChannelAccountId: req.ChannelAccountID,
+			WindowSeconds:    req.WindowSeconds,
+			MinRequests:      req.MinRequests,
+			MinSuccessRate:   req.MinSuccessRate,
+			MaxConsecFails:   req.MaxConsecFails,
+			MaxAvgLatencyMs:  req.MaxAvgLatencyMs,
+			TriggerMode:      req.TriggerMode,
+			ActionType:       req.ActionType,
+			DegradeWeight:    req.DegradeWeight,
+			CooldownSeconds:  req.CooldownSeconds,
+			HalfOpenProbes:   req.HalfOpenProbes,
+			AutoRecover:      req.AutoRecover,
+			NotifyEnabled:    req.NotifyEnabled,
+			Status:           req.Status,
+			Remark:           req.Remark,
+			OperatorId:       operatorAccountID(ac),
+		})
+		if err != nil {
+			writeChannelRPCError(w, r, "failed to upsert circuit rule", err)
+			return
+		}
+		writeJSON(w, http.StatusOK, resp)
+	}
+}
+
+func resetCircuitStateHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+	type reqBody struct {
+		BizType              int32  `json:"biz_type"`
+		ChannelCode          string `json:"channel_code"`
+		ChannelAccountID     uint64 `json:"channel_account_id"`
+		RecoverAccountStatus bool   `json:"recover_account_status"`
+		Reason               string `json:"reason"`
+	}
+	return func(w http.ResponseWriter, r *http.Request) {
+		var req reqBody
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			errx.WriteError(w, r, errx.BadRequest("invalid JSON body"))
+			return
+		}
+		ac, _ := adminauth.FromContext(r.Context())
+		resp, err := svcCtx.ChannelRpc.ResetCircuitState(r.Context(), &chpb.ResetCircuitStateReq{
+			BizType:              req.BizType,
+			ChannelCode:          req.ChannelCode,
+			ChannelAccountId:     req.ChannelAccountID,
+			RecoverAccountStatus: req.RecoverAccountStatus,
+			Reason:               req.Reason,
+			OperatorId:           operatorAccountID(ac),
+		})
+		if err != nil {
+			writeChannelRPCError(w, r, "failed to reset circuit state", err)
+			return
+		}
+		writeJSON(w, http.StatusOK, resp)
+	}
+}
+
+// --- 2. 通道定时维护/营业窗口计划 ---
+
+func listChannelSchedulesHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		resp, err := svcCtx.ChannelRpc.ListChannelSchedules(r.Context(), &chpb.ListChannelSchedulesReq{
+			ScopeType: int32(parseInt64(q.Get("scope_type"), 0)),
+			ScopeId:   uint64(parseInt64(q.Get("scope_id"), 0)),
+			Status:    int32(parseInt64(q.Get("status"), 0)),
+		})
+		if err != nil {
+			writeChannelRPCError(w, r, "failed to list channel schedules", err)
+			return
+		}
+		writeJSON(w, http.StatusOK, resp)
+	}
+}
+
+func upsertChannelScheduleHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+	type reqBody struct {
+		ScheduleCode string `json:"schedule_code"`
+		ScheduleName string `json:"schedule_name"`
+		ScopeType    int32  `json:"scope_type"`
+		ScopeID      uint64 `json:"scope_id"`
+		ActionType   int32  `json:"action_type"`
+		TargetWeight int64  `json:"target_weight"`
+		ScheduleType int32  `json:"schedule_type"`
+		Timezone     string `json:"timezone"`
+		Weekdays     string `json:"weekdays"`
+		StartTime    string `json:"start_time"`
+		EndTime      string `json:"end_time"`
+		StartAt      string `json:"start_at"`
+		EndAt        string `json:"end_at"`
+		Status       int32  `json:"status"`
+		Remark       string `json:"remark"`
+	}
+	return func(w http.ResponseWriter, r *http.Request) {
+		var req reqBody
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			errx.WriteError(w, r, errx.BadRequest("invalid JSON body"))
+			return
+		}
+		ac, _ := adminauth.FromContext(r.Context())
+		resp, err := svcCtx.ChannelRpc.UpsertChannelSchedule(r.Context(), &chpb.UpsertChannelScheduleReq{
+			ScheduleCode: req.ScheduleCode,
+			ScheduleName: req.ScheduleName,
+			ScopeType:    req.ScopeType,
+			ScopeId:      req.ScopeID,
+			ActionType:   req.ActionType,
+			TargetWeight: req.TargetWeight,
+			ScheduleType: req.ScheduleType,
+			Timezone:     req.Timezone,
+			Weekdays:     req.Weekdays,
+			StartTime:    req.StartTime,
+			EndTime:      req.EndTime,
+			StartAt:      req.StartAt,
+			EndAt:        req.EndAt,
+			Status:       req.Status,
+			Remark:       req.Remark,
+			OperatorId:   operatorAccountID(ac),
+		})
+		if err != nil {
+			writeChannelRPCError(w, r, "failed to upsert channel schedule", err)
+			return
+		}
+		writeJSON(w, http.StatusOK, resp)
+	}
+}
+
+func deleteChannelScheduleHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		code := strings.TrimSpace(pathvar.Vars(r)["code"])
+		if code == "" {
+			errx.WriteError(w, r, errx.BadRequest("schedule code is required"))
+			return
+		}
+		ac, _ := adminauth.FromContext(r.Context())
+		resp, err := svcCtx.ChannelRpc.DeleteChannelSchedule(r.Context(), &chpb.DeleteChannelScheduleReq{
+			ScheduleCode: code,
+			OperatorId:   operatorAccountID(ac),
+			Reason:       r.URL.Query().Get("reason"),
+		})
+		if err != nil {
+			writeChannelRPCError(w, r, "failed to delete channel schedule", err)
+			return
+		}
+		writeJSON(w, http.StatusOK, resp)
+	}
+}
+
+// --- 3. 全局/分组/商户路由规则管理 ---
+
+func listRouteRulesHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		resp, err := svcCtx.ChannelRpc.ListRouteRules(r.Context(), &chpb.ListRouteRulesReq{
+			BizType:     int32(parseInt64(q.Get("biz_type"), 0)),
+			TargetType:  int32(parseInt64(q.Get("target_type"), 0)),
+			TargetId:    uint64(parseInt64(q.Get("target_id"), 0)),
+			CountryCode: q.Get("country_code"),
+			Currency:    q.Get("currency"),
+			Status:      int32(parseInt64(q.Get("status"), 0)),
+		})
+		if err != nil {
+			writeChannelRPCError(w, r, "failed to list route rules", err)
+			return
+		}
+		writeJSON(w, http.StatusOK, resp)
+	}
+}
+
+func upsertRouteRuleHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+	type targetBody struct {
+		ChannelProductID uint64 `json:"channel_product_id"`
+		ChannelAccountID uint64 `json:"channel_account_id"`
+		ChannelCode      string `json:"channel_code"`
+		Weight           int64  `json:"weight"`
+		Sort             int64  `json:"sort"`
+		Status           int32  `json:"status"`
+	}
+	type reqBody struct {
+		RuleCode       string       `json:"rule_code"`
+		RuleName       string       `json:"rule_name"`
+		BizType        int32        `json:"biz_type"`
+		TargetType     int32        `json:"target_type"`
+		TargetID       uint64       `json:"target_id"`
+		MethodCode     string       `json:"method_code"`
+		CountryCode    string       `json:"country_code"`
+		Currency       string       `json:"currency"`
+		MCC            string       `json:"mcc"`
+		CardBinPrefix  string       `json:"card_bin_prefix"`
+		MinAmount      string       `json:"min_amount"`
+		MaxAmount      string       `json:"max_amount"`
+		Strategy       int32        `json:"strategy"`
+		EnableFailover bool         `json:"enable_failover"`
+		Priority       int64        `json:"priority"`
+		Status         int32        `json:"status"`
+		Remark         string       `json:"remark"`
+		Targets        []targetBody `json:"targets"`
+	}
+	return func(w http.ResponseWriter, r *http.Request) {
+		var req reqBody
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			errx.WriteError(w, r, errx.BadRequest("invalid JSON body"))
+			return
+		}
+		pbTargets := make([]*chpb.RouteRuleTargetInfo, 0, len(req.Targets))
+		for _, t := range req.Targets {
+			pbTargets = append(pbTargets, &chpb.RouteRuleTargetInfo{
+				ChannelProductId: t.ChannelProductID,
+				ChannelAccountId: t.ChannelAccountID,
+				ChannelCode:      t.ChannelCode,
+				Weight:           t.Weight,
+				Sort:             t.Sort,
+				Status:           t.Status,
+			})
+		}
+		ac, _ := adminauth.FromContext(r.Context())
+		resp, err := svcCtx.ChannelRpc.UpsertRouteRule(r.Context(), &chpb.UpsertRouteRuleReq{
+			RuleCode:       req.RuleCode,
+			RuleName:       req.RuleName,
+			BizType:        req.BizType,
+			TargetType:     req.TargetType,
+			TargetId:       req.TargetID,
+			MethodCode:     req.MethodCode,
+			CountryCode:    req.CountryCode,
+			Currency:       req.Currency,
+			Mcc:            req.MCC,
+			CardBinPrefix:  req.CardBinPrefix,
+			MinAmount:      req.MinAmount,
+			MaxAmount:      req.MaxAmount,
+			Strategy:       req.Strategy,
+			EnableFailover: req.EnableFailover,
+			Priority:       req.Priority,
+			Status:         req.Status,
+			Remark:         req.Remark,
+			Targets:        pbTargets,
+			OperatorId:     operatorAccountID(ac),
+		})
+		if err != nil {
+			writeChannelRPCError(w, r, "failed to upsert route rule", err)
+			return
+		}
+		writeJSON(w, http.StatusOK, resp)
+	}
+}
+
+func deleteRouteRuleHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		code := strings.TrimSpace(pathvar.Vars(r)["code"])
+		if code == "" {
+			errx.WriteError(w, r, errx.BadRequest("rule code is required"))
+			return
+		}
+		ac, _ := adminauth.FromContext(r.Context())
+		resp, err := svcCtx.ChannelRpc.DeleteRouteRule(r.Context(), &chpb.DeleteRouteRuleReq{
+			RuleCode:   code,
+			OperatorId: operatorAccountID(ac),
+			Reason:     r.URL.Query().Get("reason"),
+		})
+		if err != nil {
+			writeChannelRPCError(w, r, "failed to delete route rule", err)
+			return
+		}
+		writeJSON(w, http.StatusOK, resp)
+	}
+}
+
+// --- 4. 上游错误码标准化映射 ---
+
+func listErrorMappingsHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		resp, err := svcCtx.ChannelRpc.ListErrorMappings(r.Context(), &chpb.ListErrorMappingsReq{
+			ChannelCode: q.Get("channel_code"),
+			BizType:     int32(parseInt64(q.Get("biz_type"), 0)),
+			RawCode:     q.Get("raw_code"),
+		})
+		if err != nil {
+			writeChannelRPCError(w, r, "failed to list error mappings", err)
+			return
+		}
+		writeJSON(w, http.StatusOK, resp)
+	}
+}
+
+func upsertErrorMappingHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+	type reqBody struct {
+		ChannelCode   string `json:"channel_code"`
+		BizType       int32  `json:"biz_type"`
+		RawCode       string `json:"raw_code"`
+		StdCode       string `json:"std_code"`
+		ErrorCategory int32  `json:"error_category"`
+		IsFinalFail   bool   `json:"is_final_fail"`
+		AllowFailover bool   `json:"allow_failover"`
+		I18nKey       string `json:"i18n_key"`
+		Remark        string `json:"remark"`
+	}
+	return func(w http.ResponseWriter, r *http.Request) {
+		var req reqBody
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			errx.WriteError(w, r, errx.BadRequest("invalid JSON body"))
+			return
+		}
+		ac, _ := adminauth.FromContext(r.Context())
+		resp, err := svcCtx.ChannelRpc.UpsertErrorMapping(r.Context(), &chpb.UpsertErrorMappingReq{
+			ChannelCode:   req.ChannelCode,
+			BizType:       req.BizType,
+			RawCode:       req.RawCode,
+			StdCode:       req.StdCode,
+			ErrorCategory: req.ErrorCategory,
+			IsFinalFail:   req.IsFinalFail,
+			AllowFailover: req.AllowFailover,
+			I18NKey:       req.I18nKey,
+			Remark:        req.Remark,
+			OperatorId:    operatorAccountID(ac),
+		})
+		if err != nil {
+			writeChannelRPCError(w, r, "failed to upsert error mapping", err)
+			return
+		}
+		writeJSON(w, http.StatusOK, resp)
+	}
+}
+
+func deleteErrorMappingHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		id, err := strconv.ParseUint(pathvar.Vars(r)["id"], 10, 64)
+		if err != nil || id == 0 {
+			errx.WriteError(w, r, errx.BadRequest("invalid error mapping id"))
+			return
+		}
+		ac, _ := adminauth.FromContext(r.Context())
+		resp, err := svcCtx.ChannelRpc.DeleteErrorMapping(r.Context(), &chpb.DeleteErrorMappingReq{
+			Id:         id,
+			OperatorId: operatorAccountID(ac),
+		})
+		if err != nil {
+			writeChannelRPCError(w, r, "failed to delete error mapping", err)
+			return
+		}
+		writeJSON(w, http.StatusOK, resp)
+	}
+}
+
+// --- 5. 平台与上游通道银行编码映射 ---
+
+func listChannelBanksHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		resp, err := svcCtx.ChannelRpc.ListChannelBanks(r.Context(), &chpb.ListChannelBanksReq{
+			CountryCode: q.Get("country_code"),
+			ChannelCode: q.Get("channel_code"),
+			BankCode:    q.Get("bank_code"),
+			Status:      int32(parseInt64(q.Get("status"), 0)),
+		})
+		if err != nil {
+			writeChannelRPCError(w, r, "failed to list channel banks", err)
+			return
+		}
+		writeJSON(w, http.StatusOK, resp)
+	}
+}
+
+func upsertChannelBankHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+	type reqBody struct {
+		CountryCode     string `json:"country_code"`
+		BankCode        string `json:"bank_code"`
+		BankName        string `json:"bank_name"`
+		BankShortName   string `json:"bank_short_name"`
+		SwiftBIC        string `json:"swift_bic"`
+		ChannelCode     string `json:"channel_code"`
+		ChannelBankCode string `json:"channel_bank_code"`
+		SupportPayin    bool   `json:"support_payin"`
+		SupportPayout   bool   `json:"support_payout"`
+		Status          int32  `json:"status"`
+	}
+	return func(w http.ResponseWriter, r *http.Request) {
+		var req reqBody
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			errx.WriteError(w, r, errx.BadRequest("invalid JSON body"))
+			return
+		}
+		ac, _ := adminauth.FromContext(r.Context())
+		resp, err := svcCtx.ChannelRpc.UpsertChannelBank(r.Context(), &chpb.UpsertChannelBankReq{
+			CountryCode:     req.CountryCode,
+			BankCode:        req.BankCode,
+			BankName:        req.BankName,
+			BankShortName:   req.BankShortName,
+			SwiftBic:        req.SwiftBIC,
+			ChannelCode:     req.ChannelCode,
+			ChannelBankCode: req.ChannelBankCode,
+			SupportPayin:    req.SupportPayin,
+			SupportPayout:   req.SupportPayout,
+			Status:          req.Status,
+			OperatorId:      operatorAccountID(ac),
+		})
+		if err != nil {
+			writeChannelRPCError(w, r, "failed to upsert channel bank", err)
+			return
+		}
+		writeJSON(w, http.StatusOK, resp)
+	}
+}
+
+func deleteChannelBankHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		id, err := strconv.ParseUint(pathvar.Vars(r)["id"], 10, 64)
+		if err != nil || id == 0 {
+			errx.WriteError(w, r, errx.BadRequest("invalid channel bank id"))
+			return
+		}
+		ac, _ := adminauth.FromContext(r.Context())
+		resp, err := svcCtx.ChannelRpc.DeleteChannelBank(r.Context(), &chpb.DeleteChannelBankReq{
+			Id:         id,
+			OperatorId: operatorAccountID(ac),
+		})
+		if err != nil {
+			writeChannelRPCError(w, r, "failed to delete channel bank", err)
+			return
+		}
+		writeJSON(w, http.StatusOK, resp)
+	}
+}

@@ -77,6 +77,7 @@ func (l *CreatePayinLogic) CreatePayin(in *pb.CreatePayinReq) (*pb.CreatePayinRe
 	var (
 		chOrderNo, payURL, rawCode, rawMsg, reqPayload, respPayload, errMsg string
 		httpStatus                                                          int64
+		adapterErr                                                          *adapter.NormalizedError
 	)
 	if callErr != nil {
 		// 资金安全铁律：上游网络超时或传输错误一律映射为 UNKNOWN，严禁直接判为 FINAL_FAIL
@@ -92,6 +93,7 @@ func (l *CreatePayinLogic) CreatePayin(in *pb.CreatePayinReq) (*pb.CreatePayinRe
 			}
 		}
 		if resp.Error != nil {
+			adapterErr = resp.Error
 			rawCode = resp.Error.RawCode
 			rawMsg = resp.Error.RawMessage
 		}
@@ -99,6 +101,12 @@ func (l *CreatePayinLogic) CreatePayin(in *pb.CreatePayinReq) (*pb.CreatePayinRe
 		respPayload = resp.Transport.MaskedResponse
 		httpStatus = int64(resp.Transport.HTTPStatus)
 	}
+
+	// 通过 t_channel_error_mapping 归一化上游错误码与容灾控制标记，并同步驱动熔断统计与日/月限额累计
+	stdStatus, normErr := normalizeUpstreamError(l.ctx, l.svcCtx, in.ChannelCode, 1, rawCode, stdStatus, adapterErr)
+	healthy := isChannelCallHealthy(callErr, stdStatus, normErr)
+	recordCircuitOutcome(l.ctx, l.Logger, l.svcCtx, 1, in.ChannelCode, in.AccountCode, healthy, upstreamMs)
+	recordAcceptedQuotaUsage(l.ctx, l.Logger, l.svcCtx, in.AccountCode, stdStatus, amt)
 
 	// T4: 响应解析完成时刻；若上游耗时达到阈值则标记 is_timeout=1 供监控告警使用
 	t4 := time.Now().UTC()
@@ -134,7 +142,7 @@ func (l *CreatePayinLogic) CreatePayin(in *pb.CreatePayinReq) (*pb.CreatePayinRe
 		ReqPayload:     sql.NullString{String: reqPayload, Valid: reqPayload != ""},
 		RespPayload:    sql.NullString{String: respPayload, Valid: respPayload != ""},
 		RawCode:        rawCode,
-		StdCode:        string(stdStatus),
+		StdCode:        normErr.StdCode,
 		ErrorMsg:       errMsg,
 	}
 
@@ -149,5 +157,10 @@ func (l *CreatePayinLogic) CreatePayin(in *pb.CreatePayinReq) (*pb.CreatePayinRe
 		RawCode:        rawCode,
 		RawMessage:     rawMsg,
 		UpstreamMs:     upstreamMs,
+		StdCode:        normErr.StdCode,
+		ErrorCategory:  normErr.ErrorCategory,
+		IsFinalFail:    normErr.IsFinalFail,
+		AllowFailover:  normErr.AllowFailover,
+		I18NKey:        normErr.I18nKey,
 	}, nil
 }

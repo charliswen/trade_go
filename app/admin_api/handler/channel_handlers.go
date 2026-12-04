@@ -30,6 +30,21 @@ func channelRoutes(svcCtx *svc.ServiceContext) []RouteSpec {
 		{Method: http.MethodPost, Path: "/v1/channels/policies/clear", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: clearChannelPoliciesHandler(svcCtx)},
 		{Method: http.MethodGet, Path: "/v1/channels/domains", Auth: AuthPerm, Perms: []string{perm.ChannelView}, Handler: listChannelDomainsHandler(svcCtx)},
 		{Method: http.MethodPost, Path: "/v1/channels/domains", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: upsertChannelDomainHandler(svcCtx)},
+		{Method: http.MethodGet, Path: "/v1/channels/circuit-rules", Auth: AuthPerm, Perms: []string{perm.ChannelView}, Handler: listCircuitRulesHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/channels/circuit-rules", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: upsertCircuitRuleHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/channels/circuit-rules/reset", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: resetCircuitStateHandler(svcCtx)},
+		{Method: http.MethodGet, Path: "/v1/channels/schedules", Auth: AuthPerm, Perms: []string{perm.ChannelView}, Handler: listChannelSchedulesHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/channels/schedules", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: upsertChannelScheduleHandler(svcCtx)},
+		{Method: http.MethodDelete, Path: "/v1/channels/schedules/:code", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: deleteChannelScheduleHandler(svcCtx)},
+		{Method: http.MethodGet, Path: "/v1/channels/route-rules", Auth: AuthPerm, Perms: []string{perm.ChannelView}, Handler: listRouteRulesHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/channels/route-rules", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: upsertRouteRuleHandler(svcCtx)},
+		{Method: http.MethodDelete, Path: "/v1/channels/route-rules/:code", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: deleteRouteRuleHandler(svcCtx)},
+		{Method: http.MethodGet, Path: "/v1/channels/error-mappings", Auth: AuthPerm, Perms: []string{perm.ChannelView}, Handler: listErrorMappingsHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/channels/error-mappings", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: upsertErrorMappingHandler(svcCtx)},
+		{Method: http.MethodDelete, Path: "/v1/channels/error-mappings/:id", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: deleteErrorMappingHandler(svcCtx)},
+		{Method: http.MethodGet, Path: "/v1/channels/banks", Auth: AuthPerm, Perms: []string{perm.ChannelView}, Handler: listChannelBanksHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/channels/banks", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: upsertChannelBankHandler(svcCtx)},
+		{Method: http.MethodDelete, Path: "/v1/channels/banks/:id", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: deleteChannelBankHandler(svcCtx)},
 	}
 }
 

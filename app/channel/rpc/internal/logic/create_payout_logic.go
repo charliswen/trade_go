@@ -52,6 +52,9 @@ func (l *CreatePayoutLogic) CreatePayout(in *pb.CreatePayoutReq) (*pb.CreatePayo
 	}
 	t2 := time.Now().UTC()
 
+	// 派发前通过 t_channel_bank 自动将平台标准银行码转换为上游渠道银行码
+	mappedBankCode := resolveUpstreamBankCode(l.ctx, l.svcCtx, in.ChannelCode, in.CountryCode, in.BankCode)
+
 	// 仅传入自定义通道/账号编码，由 Dispatcher 自动查库、校验启用状态、解密密钥并路由到对应适配器
 	resp, callErr := l.svcCtx.Dispatcher.CreatePayout(l.ctx, targetCode, adapter.PayoutRequest{
 		OrderNo:     in.OrderNo,
@@ -62,7 +65,7 @@ func (l *CreatePayoutLogic) CreatePayout(in *pb.CreatePayoutReq) (*pb.CreatePayo
 		Amount:      amt,
 		NotifyURL:   in.NotifyUrl,
 		Beneficiary: adapter.BeneficiaryInfo{
-			BankCode:    in.BankCode,
+			BankCode:    mappedBankCode,
 			AccountNo:   in.AccountNo,
 			AccountName: in.AccountName,
 		},
@@ -81,6 +84,7 @@ func (l *CreatePayoutLogic) CreatePayout(in *pb.CreatePayoutReq) (*pb.CreatePayo
 		bankRefNo, claimURL, claimToken                             string
 		unclaimed, cancelable                                       bool
 		httpStatus                                                  int64
+		adapterErr                                                  *adapter.NormalizedError
 	)
 	if callErr != nil {
 		// 资金安全铁律：代付传输失败/超时绝不可触发自动解冻退回，必须保留 UNKNOWN 由查单任务核实终态
@@ -95,6 +99,7 @@ func (l *CreatePayoutLogic) CreatePayout(in *pb.CreatePayoutReq) (*pb.CreatePayo
 		unclaimed = resp.Unclaimed
 		cancelable = resp.Cancelable
 		if resp.Error != nil {
+			adapterErr = resp.Error
 			rawCode = resp.Error.RawCode
 			rawMsg = resp.Error.RawMessage
 		}
@@ -102,6 +107,13 @@ func (l *CreatePayoutLogic) CreatePayout(in *pb.CreatePayoutReq) (*pb.CreatePayo
 		respPayload = resp.Transport.MaskedResponse
 		httpStatus = int64(resp.Transport.HTTPStatus)
 	}
+
+	// 通过 t_channel_error_mapping 归一化代付错误码（若映射指示非终态失败，强制降级 UNKNOWN 保资金安全），
+	// 并同步驱动滑动窗口熔断统计与日/月限额累计
+	stdStatus, normErr := normalizeUpstreamError(l.ctx, l.svcCtx, in.ChannelCode, 2, rawCode, stdStatus, adapterErr)
+	healthy := isChannelCallHealthy(callErr, stdStatus, normErr)
+	recordCircuitOutcome(l.ctx, l.Logger, l.svcCtx, 2, in.ChannelCode, in.AccountCode, healthy, upstreamMs)
+	recordAcceptedQuotaUsage(l.ctx, l.Logger, l.svcCtx, in.AccountCode, stdStatus, amt)
 
 	t4 := time.Now().UTC()
 	postMs := maxInt64(t4.Sub(t3).Milliseconds(), 0)
@@ -136,7 +148,7 @@ func (l *CreatePayoutLogic) CreatePayout(in *pb.CreatePayoutReq) (*pb.CreatePayo
 		ReqPayload:     sql.NullString{String: reqPayload, Valid: reqPayload != ""},
 		RespPayload:    sql.NullString{String: respPayload, Valid: respPayload != ""},
 		RawCode:        rawCode,
-		StdCode:        string(stdStatus),
+		StdCode:        normErr.StdCode,
 		ErrorMsg:       errMsg,
 	}
 
@@ -154,5 +166,11 @@ func (l *CreatePayoutLogic) CreatePayout(in *pb.CreatePayoutReq) (*pb.CreatePayo
 		ClaimToken:      claimToken,
 		Unclaimed:       unclaimed,
 		Cancelable:      cancelable,
+		StdCode:         normErr.StdCode,
+		ErrorCategory:   normErr.ErrorCategory,
+		IsFinalFail:     normErr.IsFinalFail,
+		AllowFailover:   normErr.AllowFailover,
+		I18NKey:         normErr.I18nKey,
+		MappedBankCode:  mappedBankCode,
 	}, nil
 }

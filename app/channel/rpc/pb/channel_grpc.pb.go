@@ -32,6 +32,21 @@ const (
 	Channel_ClearChannelPolicies_FullMethodName       = "/channel.Channel/ClearChannelPolicies"
 	Channel_ListChannelDomains_FullMethodName         = "/channel.Channel/ListChannelDomains"
 	Channel_UpsertChannelDomain_FullMethodName        = "/channel.Channel/UpsertChannelDomain"
+	Channel_ListCircuitRules_FullMethodName           = "/channel.Channel/ListCircuitRules"
+	Channel_UpsertCircuitRule_FullMethodName          = "/channel.Channel/UpsertCircuitRule"
+	Channel_ResetCircuitState_FullMethodName          = "/channel.Channel/ResetCircuitState"
+	Channel_ListChannelSchedules_FullMethodName       = "/channel.Channel/ListChannelSchedules"
+	Channel_UpsertChannelSchedule_FullMethodName      = "/channel.Channel/UpsertChannelSchedule"
+	Channel_DeleteChannelSchedule_FullMethodName      = "/channel.Channel/DeleteChannelSchedule"
+	Channel_ListRouteRules_FullMethodName             = "/channel.Channel/ListRouteRules"
+	Channel_UpsertRouteRule_FullMethodName            = "/channel.Channel/UpsertRouteRule"
+	Channel_DeleteRouteRule_FullMethodName            = "/channel.Channel/DeleteRouteRule"
+	Channel_ListErrorMappings_FullMethodName          = "/channel.Channel/ListErrorMappings"
+	Channel_UpsertErrorMapping_FullMethodName         = "/channel.Channel/UpsertErrorMapping"
+	Channel_DeleteErrorMapping_FullMethodName         = "/channel.Channel/DeleteErrorMapping"
+	Channel_ListChannelBanks_FullMethodName           = "/channel.Channel/ListChannelBanks"
+	Channel_UpsertChannelBank_FullMethodName          = "/channel.Channel/UpsertChannelBank"
+	Channel_DeleteChannelBank_FullMethodName          = "/channel.Channel/DeleteChannelBank"
 	Channel_ListAdapterMetadata_FullMethodName        = "/channel.Channel/ListAdapterMetadata"
 	Channel_SelectRoute_FullMethodName                = "/channel.Channel/SelectRoute"
 	Channel_CreatePayin_FullMethodName                = "/channel.Channel/CreatePayin"
@@ -63,6 +78,21 @@ type ChannelClient interface {
 	ClearChannelPolicies(ctx context.Context, in *ClearChannelPoliciesReq, opts ...grpc.CallOption) (*ClearChannelPoliciesResp, error)
 	ListChannelDomains(ctx context.Context, in *ListChannelDomainsReq, opts ...grpc.CallOption) (*ListChannelDomainsResp, error)
 	UpsertChannelDomain(ctx context.Context, in *UpsertChannelDomainReq, opts ...grpc.CallOption) (*UpsertChannelDomainResp, error)
+	ListCircuitRules(ctx context.Context, in *ListCircuitRulesReq, opts ...grpc.CallOption) (*ListCircuitRulesResp, error)
+	UpsertCircuitRule(ctx context.Context, in *UpsertCircuitRuleReq, opts ...grpc.CallOption) (*UpsertCircuitRuleResp, error)
+	ResetCircuitState(ctx context.Context, in *ResetCircuitStateReq, opts ...grpc.CallOption) (*ResetCircuitStateResp, error)
+	ListChannelSchedules(ctx context.Context, in *ListChannelSchedulesReq, opts ...grpc.CallOption) (*ListChannelSchedulesResp, error)
+	UpsertChannelSchedule(ctx context.Context, in *UpsertChannelScheduleReq, opts ...grpc.CallOption) (*UpsertChannelScheduleResp, error)
+	DeleteChannelSchedule(ctx context.Context, in *DeleteChannelScheduleReq, opts ...grpc.CallOption) (*DeleteChannelScheduleResp, error)
+	ListRouteRules(ctx context.Context, in *ListRouteRulesReq, opts ...grpc.CallOption) (*ListRouteRulesResp, error)
+	UpsertRouteRule(ctx context.Context, in *UpsertRouteRuleReq, opts ...grpc.CallOption) (*UpsertRouteRuleResp, error)
+	DeleteRouteRule(ctx context.Context, in *DeleteRouteRuleReq, opts ...grpc.CallOption) (*DeleteRouteRuleResp, error)
+	ListErrorMappings(ctx context.Context, in *ListErrorMappingsReq, opts ...grpc.CallOption) (*ListErrorMappingsResp, error)
+	UpsertErrorMapping(ctx context.Context, in *UpsertErrorMappingReq, opts ...grpc.CallOption) (*UpsertErrorMappingResp, error)
+	DeleteErrorMapping(ctx context.Context, in *DeleteErrorMappingReq, opts ...grpc.CallOption) (*DeleteErrorMappingResp, error)
+	ListChannelBanks(ctx context.Context, in *ListChannelBanksReq, opts ...grpc.CallOption) (*ListChannelBanksResp, error)
+	UpsertChannelBank(ctx context.Context, in *UpsertChannelBankReq, opts ...grpc.CallOption) (*UpsertChannelBankResp, error)
+	DeleteChannelBank(ctx context.Context, in *DeleteChannelBankReq, opts ...grpc.CallOption) (*DeleteChannelBankResp, error)
 	ListAdapterMetadata(ctx context.Context, in *ListAdapterMetadataReq, opts ...grpc.CallOption) (*ListAdapterMetadataResp, error)
 	SelectRoute(ctx context.Context, in *SelectRouteReq, opts ...grpc.CallOption) (*SelectRouteResp, error)
 	CreatePayin(ctx context.Context, in *CreatePayinReq, opts ...grpc.CallOption) (*CreatePayinResp, error)
@@ -215,6 +245,156 @@ func (c *channelClient) UpsertChannelDomain(ctx context.Context, in *UpsertChann
 	return out, nil
 }
 
+func (c *channelClient) ListCircuitRules(ctx context.Context, in *ListCircuitRulesReq, opts ...grpc.CallOption) (*ListCircuitRulesResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListCircuitRulesResp)
+	err := c.cc.Invoke(ctx, Channel_ListCircuitRules_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *channelClient) UpsertCircuitRule(ctx context.Context, in *UpsertCircuitRuleReq, opts ...grpc.CallOption) (*UpsertCircuitRuleResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpsertCircuitRuleResp)
+	err := c.cc.Invoke(ctx, Channel_UpsertCircuitRule_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *channelClient) ResetCircuitState(ctx context.Context, in *ResetCircuitStateReq, opts ...grpc.CallOption) (*ResetCircuitStateResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ResetCircuitStateResp)
+	err := c.cc.Invoke(ctx, Channel_ResetCircuitState_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *channelClient) ListChannelSchedules(ctx context.Context, in *ListChannelSchedulesReq, opts ...grpc.CallOption) (*ListChannelSchedulesResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListChannelSchedulesResp)
+	err := c.cc.Invoke(ctx, Channel_ListChannelSchedules_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *channelClient) UpsertChannelSchedule(ctx context.Context, in *UpsertChannelScheduleReq, opts ...grpc.CallOption) (*UpsertChannelScheduleResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpsertChannelScheduleResp)
+	err := c.cc.Invoke(ctx, Channel_UpsertChannelSchedule_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *channelClient) DeleteChannelSchedule(ctx context.Context, in *DeleteChannelScheduleReq, opts ...grpc.CallOption) (*DeleteChannelScheduleResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteChannelScheduleResp)
+	err := c.cc.Invoke(ctx, Channel_DeleteChannelSchedule_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *channelClient) ListRouteRules(ctx context.Context, in *ListRouteRulesReq, opts ...grpc.CallOption) (*ListRouteRulesResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListRouteRulesResp)
+	err := c.cc.Invoke(ctx, Channel_ListRouteRules_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *channelClient) UpsertRouteRule(ctx context.Context, in *UpsertRouteRuleReq, opts ...grpc.CallOption) (*UpsertRouteRuleResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpsertRouteRuleResp)
+	err := c.cc.Invoke(ctx, Channel_UpsertRouteRule_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *channelClient) DeleteRouteRule(ctx context.Context, in *DeleteRouteRuleReq, opts ...grpc.CallOption) (*DeleteRouteRuleResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteRouteRuleResp)
+	err := c.cc.Invoke(ctx, Channel_DeleteRouteRule_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *channelClient) ListErrorMappings(ctx context.Context, in *ListErrorMappingsReq, opts ...grpc.CallOption) (*ListErrorMappingsResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListErrorMappingsResp)
+	err := c.cc.Invoke(ctx, Channel_ListErrorMappings_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *channelClient) UpsertErrorMapping(ctx context.Context, in *UpsertErrorMappingReq, opts ...grpc.CallOption) (*UpsertErrorMappingResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpsertErrorMappingResp)
+	err := c.cc.Invoke(ctx, Channel_UpsertErrorMapping_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *channelClient) DeleteErrorMapping(ctx context.Context, in *DeleteErrorMappingReq, opts ...grpc.CallOption) (*DeleteErrorMappingResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteErrorMappingResp)
+	err := c.cc.Invoke(ctx, Channel_DeleteErrorMapping_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *channelClient) ListChannelBanks(ctx context.Context, in *ListChannelBanksReq, opts ...grpc.CallOption) (*ListChannelBanksResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListChannelBanksResp)
+	err := c.cc.Invoke(ctx, Channel_ListChannelBanks_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *channelClient) UpsertChannelBank(ctx context.Context, in *UpsertChannelBankReq, opts ...grpc.CallOption) (*UpsertChannelBankResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpsertChannelBankResp)
+	err := c.cc.Invoke(ctx, Channel_UpsertChannelBank_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *channelClient) DeleteChannelBank(ctx context.Context, in *DeleteChannelBankReq, opts ...grpc.CallOption) (*DeleteChannelBankResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteChannelBankResp)
+	err := c.cc.Invoke(ctx, Channel_DeleteChannelBank_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *channelClient) ListAdapterMetadata(ctx context.Context, in *ListAdapterMetadataReq, opts ...grpc.CallOption) (*ListAdapterMetadataResp, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ListAdapterMetadataResp)
@@ -352,6 +532,21 @@ type ChannelServer interface {
 	ClearChannelPolicies(context.Context, *ClearChannelPoliciesReq) (*ClearChannelPoliciesResp, error)
 	ListChannelDomains(context.Context, *ListChannelDomainsReq) (*ListChannelDomainsResp, error)
 	UpsertChannelDomain(context.Context, *UpsertChannelDomainReq) (*UpsertChannelDomainResp, error)
+	ListCircuitRules(context.Context, *ListCircuitRulesReq) (*ListCircuitRulesResp, error)
+	UpsertCircuitRule(context.Context, *UpsertCircuitRuleReq) (*UpsertCircuitRuleResp, error)
+	ResetCircuitState(context.Context, *ResetCircuitStateReq) (*ResetCircuitStateResp, error)
+	ListChannelSchedules(context.Context, *ListChannelSchedulesReq) (*ListChannelSchedulesResp, error)
+	UpsertChannelSchedule(context.Context, *UpsertChannelScheduleReq) (*UpsertChannelScheduleResp, error)
+	DeleteChannelSchedule(context.Context, *DeleteChannelScheduleReq) (*DeleteChannelScheduleResp, error)
+	ListRouteRules(context.Context, *ListRouteRulesReq) (*ListRouteRulesResp, error)
+	UpsertRouteRule(context.Context, *UpsertRouteRuleReq) (*UpsertRouteRuleResp, error)
+	DeleteRouteRule(context.Context, *DeleteRouteRuleReq) (*DeleteRouteRuleResp, error)
+	ListErrorMappings(context.Context, *ListErrorMappingsReq) (*ListErrorMappingsResp, error)
+	UpsertErrorMapping(context.Context, *UpsertErrorMappingReq) (*UpsertErrorMappingResp, error)
+	DeleteErrorMapping(context.Context, *DeleteErrorMappingReq) (*DeleteErrorMappingResp, error)
+	ListChannelBanks(context.Context, *ListChannelBanksReq) (*ListChannelBanksResp, error)
+	UpsertChannelBank(context.Context, *UpsertChannelBankReq) (*UpsertChannelBankResp, error)
+	DeleteChannelBank(context.Context, *DeleteChannelBankReq) (*DeleteChannelBankResp, error)
 	ListAdapterMetadata(context.Context, *ListAdapterMetadataReq) (*ListAdapterMetadataResp, error)
 	SelectRoute(context.Context, *SelectRouteReq) (*SelectRouteResp, error)
 	CreatePayin(context.Context, *CreatePayinReq) (*CreatePayinResp, error)
@@ -412,6 +607,51 @@ func (UnimplementedChannelServer) ListChannelDomains(context.Context, *ListChann
 }
 func (UnimplementedChannelServer) UpsertChannelDomain(context.Context, *UpsertChannelDomainReq) (*UpsertChannelDomainResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method UpsertChannelDomain not implemented")
+}
+func (UnimplementedChannelServer) ListCircuitRules(context.Context, *ListCircuitRulesReq) (*ListCircuitRulesResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListCircuitRules not implemented")
+}
+func (UnimplementedChannelServer) UpsertCircuitRule(context.Context, *UpsertCircuitRuleReq) (*UpsertCircuitRuleResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpsertCircuitRule not implemented")
+}
+func (UnimplementedChannelServer) ResetCircuitState(context.Context, *ResetCircuitStateReq) (*ResetCircuitStateResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method ResetCircuitState not implemented")
+}
+func (UnimplementedChannelServer) ListChannelSchedules(context.Context, *ListChannelSchedulesReq) (*ListChannelSchedulesResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListChannelSchedules not implemented")
+}
+func (UnimplementedChannelServer) UpsertChannelSchedule(context.Context, *UpsertChannelScheduleReq) (*UpsertChannelScheduleResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpsertChannelSchedule not implemented")
+}
+func (UnimplementedChannelServer) DeleteChannelSchedule(context.Context, *DeleteChannelScheduleReq) (*DeleteChannelScheduleResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteChannelSchedule not implemented")
+}
+func (UnimplementedChannelServer) ListRouteRules(context.Context, *ListRouteRulesReq) (*ListRouteRulesResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListRouteRules not implemented")
+}
+func (UnimplementedChannelServer) UpsertRouteRule(context.Context, *UpsertRouteRuleReq) (*UpsertRouteRuleResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpsertRouteRule not implemented")
+}
+func (UnimplementedChannelServer) DeleteRouteRule(context.Context, *DeleteRouteRuleReq) (*DeleteRouteRuleResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteRouteRule not implemented")
+}
+func (UnimplementedChannelServer) ListErrorMappings(context.Context, *ListErrorMappingsReq) (*ListErrorMappingsResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListErrorMappings not implemented")
+}
+func (UnimplementedChannelServer) UpsertErrorMapping(context.Context, *UpsertErrorMappingReq) (*UpsertErrorMappingResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpsertErrorMapping not implemented")
+}
+func (UnimplementedChannelServer) DeleteErrorMapping(context.Context, *DeleteErrorMappingReq) (*DeleteErrorMappingResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteErrorMapping not implemented")
+}
+func (UnimplementedChannelServer) ListChannelBanks(context.Context, *ListChannelBanksReq) (*ListChannelBanksResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListChannelBanks not implemented")
+}
+func (UnimplementedChannelServer) UpsertChannelBank(context.Context, *UpsertChannelBankReq) (*UpsertChannelBankResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpsertChannelBank not implemented")
+}
+func (UnimplementedChannelServer) DeleteChannelBank(context.Context, *DeleteChannelBankReq) (*DeleteChannelBankResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteChannelBank not implemented")
 }
 func (UnimplementedChannelServer) ListAdapterMetadata(context.Context, *ListAdapterMetadataReq) (*ListAdapterMetadataResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListAdapterMetadata not implemented")
@@ -704,6 +944,276 @@ func _Channel_UpsertChannelDomain_Handler(srv interface{}, ctx context.Context, 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Channel_ListCircuitRules_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListCircuitRulesReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ChannelServer).ListCircuitRules(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Channel_ListCircuitRules_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ChannelServer).ListCircuitRules(ctx, req.(*ListCircuitRulesReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Channel_UpsertCircuitRule_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpsertCircuitRuleReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ChannelServer).UpsertCircuitRule(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Channel_UpsertCircuitRule_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ChannelServer).UpsertCircuitRule(ctx, req.(*UpsertCircuitRuleReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Channel_ResetCircuitState_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ResetCircuitStateReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ChannelServer).ResetCircuitState(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Channel_ResetCircuitState_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ChannelServer).ResetCircuitState(ctx, req.(*ResetCircuitStateReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Channel_ListChannelSchedules_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListChannelSchedulesReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ChannelServer).ListChannelSchedules(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Channel_ListChannelSchedules_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ChannelServer).ListChannelSchedules(ctx, req.(*ListChannelSchedulesReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Channel_UpsertChannelSchedule_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpsertChannelScheduleReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ChannelServer).UpsertChannelSchedule(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Channel_UpsertChannelSchedule_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ChannelServer).UpsertChannelSchedule(ctx, req.(*UpsertChannelScheduleReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Channel_DeleteChannelSchedule_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteChannelScheduleReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ChannelServer).DeleteChannelSchedule(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Channel_DeleteChannelSchedule_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ChannelServer).DeleteChannelSchedule(ctx, req.(*DeleteChannelScheduleReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Channel_ListRouteRules_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListRouteRulesReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ChannelServer).ListRouteRules(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Channel_ListRouteRules_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ChannelServer).ListRouteRules(ctx, req.(*ListRouteRulesReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Channel_UpsertRouteRule_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpsertRouteRuleReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ChannelServer).UpsertRouteRule(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Channel_UpsertRouteRule_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ChannelServer).UpsertRouteRule(ctx, req.(*UpsertRouteRuleReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Channel_DeleteRouteRule_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteRouteRuleReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ChannelServer).DeleteRouteRule(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Channel_DeleteRouteRule_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ChannelServer).DeleteRouteRule(ctx, req.(*DeleteRouteRuleReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Channel_ListErrorMappings_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListErrorMappingsReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ChannelServer).ListErrorMappings(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Channel_ListErrorMappings_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ChannelServer).ListErrorMappings(ctx, req.(*ListErrorMappingsReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Channel_UpsertErrorMapping_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpsertErrorMappingReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ChannelServer).UpsertErrorMapping(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Channel_UpsertErrorMapping_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ChannelServer).UpsertErrorMapping(ctx, req.(*UpsertErrorMappingReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Channel_DeleteErrorMapping_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteErrorMappingReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ChannelServer).DeleteErrorMapping(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Channel_DeleteErrorMapping_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ChannelServer).DeleteErrorMapping(ctx, req.(*DeleteErrorMappingReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Channel_ListChannelBanks_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListChannelBanksReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ChannelServer).ListChannelBanks(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Channel_ListChannelBanks_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ChannelServer).ListChannelBanks(ctx, req.(*ListChannelBanksReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Channel_UpsertChannelBank_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpsertChannelBankReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ChannelServer).UpsertChannelBank(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Channel_UpsertChannelBank_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ChannelServer).UpsertChannelBank(ctx, req.(*UpsertChannelBankReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Channel_DeleteChannelBank_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteChannelBankReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ChannelServer).DeleteChannelBank(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Channel_DeleteChannelBank_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ChannelServer).DeleteChannelBank(ctx, req.(*DeleteChannelBankReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _Channel_ListAdapterMetadata_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ListAdapterMetadataReq)
 	if err := dec(in); err != nil {
@@ -978,6 +1488,66 @@ var Channel_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "UpsertChannelDomain",
 			Handler:    _Channel_UpsertChannelDomain_Handler,
+		},
+		{
+			MethodName: "ListCircuitRules",
+			Handler:    _Channel_ListCircuitRules_Handler,
+		},
+		{
+			MethodName: "UpsertCircuitRule",
+			Handler:    _Channel_UpsertCircuitRule_Handler,
+		},
+		{
+			MethodName: "ResetCircuitState",
+			Handler:    _Channel_ResetCircuitState_Handler,
+		},
+		{
+			MethodName: "ListChannelSchedules",
+			Handler:    _Channel_ListChannelSchedules_Handler,
+		},
+		{
+			MethodName: "UpsertChannelSchedule",
+			Handler:    _Channel_UpsertChannelSchedule_Handler,
+		},
+		{
+			MethodName: "DeleteChannelSchedule",
+			Handler:    _Channel_DeleteChannelSchedule_Handler,
+		},
+		{
+			MethodName: "ListRouteRules",
+			Handler:    _Channel_ListRouteRules_Handler,
+		},
+		{
+			MethodName: "UpsertRouteRule",
+			Handler:    _Channel_UpsertRouteRule_Handler,
+		},
+		{
+			MethodName: "DeleteRouteRule",
+			Handler:    _Channel_DeleteRouteRule_Handler,
+		},
+		{
+			MethodName: "ListErrorMappings",
+			Handler:    _Channel_ListErrorMappings_Handler,
+		},
+		{
+			MethodName: "UpsertErrorMapping",
+			Handler:    _Channel_UpsertErrorMapping_Handler,
+		},
+		{
+			MethodName: "DeleteErrorMapping",
+			Handler:    _Channel_DeleteErrorMapping_Handler,
+		},
+		{
+			MethodName: "ListChannelBanks",
+			Handler:    _Channel_ListChannelBanks_Handler,
+		},
+		{
+			MethodName: "UpsertChannelBank",
+			Handler:    _Channel_UpsertChannelBank_Handler,
+		},
+		{
+			MethodName: "DeleteChannelBank",
+			Handler:    _Channel_DeleteChannelBank_Handler,
 		},
 		{
 			MethodName: "ListAdapterMetadata",

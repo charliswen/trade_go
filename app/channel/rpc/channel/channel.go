@@ -20,11 +20,15 @@ type (
 	CancelPayoutReq                = pb.CancelPayoutReq
 	CancelPayoutResp               = pb.CancelPayoutResp
 	ChannelAccountInfo             = pb.ChannelAccountInfo
+	ChannelBankInfo                = pb.ChannelBankInfo
 	ChannelCapabilities            = pb.ChannelCapabilities
 	ChannelDomainInfo              = pb.ChannelDomainInfo
+	ChannelErrorMappingInfo        = pb.ChannelErrorMappingInfo
 	ChannelInfo                    = pb.ChannelInfo
 	ChannelPolicyInfo              = pb.ChannelPolicyInfo
 	ChannelProductInfo             = pb.ChannelProductInfo
+	ChannelScheduleInfo            = pb.ChannelScheduleInfo
+	CircuitRuleInfo                = pb.CircuitRuleInfo
 	ClearChannelPoliciesReq        = pb.ClearChannelPoliciesReq
 	ClearChannelPoliciesResp       = pb.ClearChannelPoliciesResp
 	ConfigFieldSpec                = pb.ConfigFieldSpec
@@ -35,24 +39,42 @@ type (
 	CreateRefundReq                = pb.CreateRefundReq
 	CreateRefundResp               = pb.CreateRefundResp
 	CurrencyInfo                   = pb.CurrencyInfo
+	DeleteChannelBankReq           = pb.DeleteChannelBankReq
+	DeleteChannelBankResp          = pb.DeleteChannelBankResp
+	DeleteChannelScheduleReq       = pb.DeleteChannelScheduleReq
+	DeleteChannelScheduleResp      = pb.DeleteChannelScheduleResp
+	DeleteErrorMappingReq          = pb.DeleteErrorMappingReq
+	DeleteErrorMappingResp         = pb.DeleteErrorMappingResp
+	DeleteRouteRuleReq             = pb.DeleteRouteRuleReq
+	DeleteRouteRuleResp            = pb.DeleteRouteRuleResp
 	GetPayoutReceiptReq            = pb.GetPayoutReceiptReq
 	GetPayoutReceiptResp           = pb.GetPayoutReceiptResp
 	ListAdapterMetadataReq         = pb.ListAdapterMetadataReq
 	ListAdapterMetadataResp        = pb.ListAdapterMetadataResp
 	ListChannelAccountsReq         = pb.ListChannelAccountsReq
 	ListChannelAccountsResp        = pb.ListChannelAccountsResp
+	ListChannelBanksReq            = pb.ListChannelBanksReq
+	ListChannelBanksResp           = pb.ListChannelBanksResp
 	ListChannelDomainsReq          = pb.ListChannelDomainsReq
 	ListChannelDomainsResp         = pb.ListChannelDomainsResp
 	ListChannelPoliciesReq         = pb.ListChannelPoliciesReq
 	ListChannelPoliciesResp        = pb.ListChannelPoliciesResp
 	ListChannelProductsReq         = pb.ListChannelProductsReq
 	ListChannelProductsResp        = pb.ListChannelProductsResp
+	ListChannelSchedulesReq        = pb.ListChannelSchedulesReq
+	ListChannelSchedulesResp       = pb.ListChannelSchedulesResp
 	ListChannelsReq                = pb.ListChannelsReq
 	ListChannelsResp               = pb.ListChannelsResp
+	ListCircuitRulesReq            = pb.ListCircuitRulesReq
+	ListCircuitRulesResp           = pb.ListCircuitRulesResp
 	ListCurrenciesReq              = pb.ListCurrenciesReq
 	ListCurrenciesResp             = pb.ListCurrenciesResp
+	ListErrorMappingsReq           = pb.ListErrorMappingsReq
+	ListErrorMappingsResp          = pb.ListErrorMappingsResp
 	ListPaymentMethodsReq          = pb.ListPaymentMethodsReq
 	ListPaymentMethodsResp         = pb.ListPaymentMethodsResp
+	ListRouteRulesReq              = pb.ListRouteRulesReq
+	ListRouteRulesResp             = pb.ListRouteRulesResp
 	ParseCallbackReq               = pb.ParseCallbackReq
 	ParseCallbackResp              = pb.ParseCallbackResp
 	PaymentMethodInfo              = pb.PaymentMethodInfo
@@ -64,18 +86,32 @@ type (
 	QueryPayoutResp                = pb.QueryPayoutResp
 	QueryRefundReq                 = pb.QueryRefundReq
 	QueryRefundResp                = pb.QueryRefundResp
+	ResetCircuitStateReq           = pb.ResetCircuitStateReq
+	ResetCircuitStateResp          = pb.ResetCircuitStateResp
 	RouteCandidate                 = pb.RouteCandidate
+	RouteRuleInfo                  = pb.RouteRuleInfo
+	RouteRuleTargetInfo            = pb.RouteRuleTargetInfo
 	SelectRouteReq                 = pb.SelectRouteReq
 	SelectRouteResp                = pb.SelectRouteResp
 	TradeWaySpec                   = pb.TradeWaySpec
 	UpsertChannelAccountReq        = pb.UpsertChannelAccountReq
 	UpsertChannelAccountResp       = pb.UpsertChannelAccountResp
+	UpsertChannelBankReq           = pb.UpsertChannelBankReq
+	UpsertChannelBankResp          = pb.UpsertChannelBankResp
 	UpsertChannelDomainReq         = pb.UpsertChannelDomainReq
 	UpsertChannelDomainResp        = pb.UpsertChannelDomainResp
 	UpsertChannelProductReq        = pb.UpsertChannelProductReq
 	UpsertChannelProductResp       = pb.UpsertChannelProductResp
 	UpsertChannelReq               = pb.UpsertChannelReq
 	UpsertChannelResp              = pb.UpsertChannelResp
+	UpsertChannelScheduleReq       = pb.UpsertChannelScheduleReq
+	UpsertChannelScheduleResp      = pb.UpsertChannelScheduleResp
+	UpsertCircuitRuleReq           = pb.UpsertCircuitRuleReq
+	UpsertCircuitRuleResp          = pb.UpsertCircuitRuleResp
+	UpsertErrorMappingReq          = pb.UpsertErrorMappingReq
+	UpsertErrorMappingResp         = pb.UpsertErrorMappingResp
+	UpsertRouteRuleReq             = pb.UpsertRouteRuleReq
+	UpsertRouteRuleResp            = pb.UpsertRouteRuleResp
 
 	Channel interface {
 		ListCurrencies(ctx context.Context, in *ListCurrenciesReq, opts ...grpc.CallOption) (*ListCurrenciesResp, error)
@@ -91,6 +127,21 @@ type (
 		ClearChannelPolicies(ctx context.Context, in *ClearChannelPoliciesReq, opts ...grpc.CallOption) (*ClearChannelPoliciesResp, error)
 		ListChannelDomains(ctx context.Context, in *ListChannelDomainsReq, opts ...grpc.CallOption) (*ListChannelDomainsResp, error)
 		UpsertChannelDomain(ctx context.Context, in *UpsertChannelDomainReq, opts ...grpc.CallOption) (*UpsertChannelDomainResp, error)
+		ListCircuitRules(ctx context.Context, in *ListCircuitRulesReq, opts ...grpc.CallOption) (*ListCircuitRulesResp, error)
+		UpsertCircuitRule(ctx context.Context, in *UpsertCircuitRuleReq, opts ...grpc.CallOption) (*UpsertCircuitRuleResp, error)
+		ResetCircuitState(ctx context.Context, in *ResetCircuitStateReq, opts ...grpc.CallOption) (*ResetCircuitStateResp, error)
+		ListChannelSchedules(ctx context.Context, in *ListChannelSchedulesReq, opts ...grpc.CallOption) (*ListChannelSchedulesResp, error)
+		UpsertChannelSchedule(ctx context.Context, in *UpsertChannelScheduleReq, opts ...grpc.CallOption) (*UpsertChannelScheduleResp, error)
+		DeleteChannelSchedule(ctx context.Context, in *DeleteChannelScheduleReq, opts ...grpc.CallOption) (*DeleteChannelScheduleResp, error)
+		ListRouteRules(ctx context.Context, in *ListRouteRulesReq, opts ...grpc.CallOption) (*ListRouteRulesResp, error)
+		UpsertRouteRule(ctx context.Context, in *UpsertRouteRuleReq, opts ...grpc.CallOption) (*UpsertRouteRuleResp, error)
+		DeleteRouteRule(ctx context.Context, in *DeleteRouteRuleReq, opts ...grpc.CallOption) (*DeleteRouteRuleResp, error)
+		ListErrorMappings(ctx context.Context, in *ListErrorMappingsReq, opts ...grpc.CallOption) (*ListErrorMappingsResp, error)
+		UpsertErrorMapping(ctx context.Context, in *UpsertErrorMappingReq, opts ...grpc.CallOption) (*UpsertErrorMappingResp, error)
+		DeleteErrorMapping(ctx context.Context, in *DeleteErrorMappingReq, opts ...grpc.CallOption) (*DeleteErrorMappingResp, error)
+		ListChannelBanks(ctx context.Context, in *ListChannelBanksReq, opts ...grpc.CallOption) (*ListChannelBanksResp, error)
+		UpsertChannelBank(ctx context.Context, in *UpsertChannelBankReq, opts ...grpc.CallOption) (*UpsertChannelBankResp, error)
+		DeleteChannelBank(ctx context.Context, in *DeleteChannelBankReq, opts ...grpc.CallOption) (*DeleteChannelBankResp, error)
 		ListAdapterMetadata(ctx context.Context, in *ListAdapterMetadataReq, opts ...grpc.CallOption) (*ListAdapterMetadataResp, error)
 		SelectRoute(ctx context.Context, in *SelectRouteReq, opts ...grpc.CallOption) (*SelectRouteResp, error)
 		CreatePayin(ctx context.Context, in *CreatePayinReq, opts ...grpc.CallOption) (*CreatePayinResp, error)
@@ -179,6 +230,81 @@ func (m *defaultChannel) ListChannelDomains(ctx context.Context, in *ListChannel
 func (m *defaultChannel) UpsertChannelDomain(ctx context.Context, in *UpsertChannelDomainReq, opts ...grpc.CallOption) (*UpsertChannelDomainResp, error) {
 	client := pb.NewChannelClient(m.cli.Conn())
 	return client.UpsertChannelDomain(ctx, in, opts...)
+}
+
+func (m *defaultChannel) ListCircuitRules(ctx context.Context, in *ListCircuitRulesReq, opts ...grpc.CallOption) (*ListCircuitRulesResp, error) {
+	client := pb.NewChannelClient(m.cli.Conn())
+	return client.ListCircuitRules(ctx, in, opts...)
+}
+
+func (m *defaultChannel) UpsertCircuitRule(ctx context.Context, in *UpsertCircuitRuleReq, opts ...grpc.CallOption) (*UpsertCircuitRuleResp, error) {
+	client := pb.NewChannelClient(m.cli.Conn())
+	return client.UpsertCircuitRule(ctx, in, opts...)
+}
+
+func (m *defaultChannel) ResetCircuitState(ctx context.Context, in *ResetCircuitStateReq, opts ...grpc.CallOption) (*ResetCircuitStateResp, error) {
+	client := pb.NewChannelClient(m.cli.Conn())
+	return client.ResetCircuitState(ctx, in, opts...)
+}
+
+func (m *defaultChannel) ListChannelSchedules(ctx context.Context, in *ListChannelSchedulesReq, opts ...grpc.CallOption) (*ListChannelSchedulesResp, error) {
+	client := pb.NewChannelClient(m.cli.Conn())
+	return client.ListChannelSchedules(ctx, in, opts...)
+}
+
+func (m *defaultChannel) UpsertChannelSchedule(ctx context.Context, in *UpsertChannelScheduleReq, opts ...grpc.CallOption) (*UpsertChannelScheduleResp, error) {
+	client := pb.NewChannelClient(m.cli.Conn())
+	return client.UpsertChannelSchedule(ctx, in, opts...)
+}
+
+func (m *defaultChannel) DeleteChannelSchedule(ctx context.Context, in *DeleteChannelScheduleReq, opts ...grpc.CallOption) (*DeleteChannelScheduleResp, error) {
+	client := pb.NewChannelClient(m.cli.Conn())
+	return client.DeleteChannelSchedule(ctx, in, opts...)
+}
+
+func (m *defaultChannel) ListRouteRules(ctx context.Context, in *ListRouteRulesReq, opts ...grpc.CallOption) (*ListRouteRulesResp, error) {
+	client := pb.NewChannelClient(m.cli.Conn())
+	return client.ListRouteRules(ctx, in, opts...)
+}
+
+func (m *defaultChannel) UpsertRouteRule(ctx context.Context, in *UpsertRouteRuleReq, opts ...grpc.CallOption) (*UpsertRouteRuleResp, error) {
+	client := pb.NewChannelClient(m.cli.Conn())
+	return client.UpsertRouteRule(ctx, in, opts...)
+}
+
+func (m *defaultChannel) DeleteRouteRule(ctx context.Context, in *DeleteRouteRuleReq, opts ...grpc.CallOption) (*DeleteRouteRuleResp, error) {
+	client := pb.NewChannelClient(m.cli.Conn())
+	return client.DeleteRouteRule(ctx, in, opts...)
+}
+
+func (m *defaultChannel) ListErrorMappings(ctx context.Context, in *ListErrorMappingsReq, opts ...grpc.CallOption) (*ListErrorMappingsResp, error) {
+	client := pb.NewChannelClient(m.cli.Conn())
+	return client.ListErrorMappings(ctx, in, opts...)
+}
+
+func (m *defaultChannel) UpsertErrorMapping(ctx context.Context, in *UpsertErrorMappingReq, opts ...grpc.CallOption) (*UpsertErrorMappingResp, error) {
+	client := pb.NewChannelClient(m.cli.Conn())
+	return client.UpsertErrorMapping(ctx, in, opts...)
+}
+
+func (m *defaultChannel) DeleteErrorMapping(ctx context.Context, in *DeleteErrorMappingReq, opts ...grpc.CallOption) (*DeleteErrorMappingResp, error) {
+	client := pb.NewChannelClient(m.cli.Conn())
+	return client.DeleteErrorMapping(ctx, in, opts...)
+}
+
+func (m *defaultChannel) ListChannelBanks(ctx context.Context, in *ListChannelBanksReq, opts ...grpc.CallOption) (*ListChannelBanksResp, error) {
+	client := pb.NewChannelClient(m.cli.Conn())
+	return client.ListChannelBanks(ctx, in, opts...)
+}
+
+func (m *defaultChannel) UpsertChannelBank(ctx context.Context, in *UpsertChannelBankReq, opts ...grpc.CallOption) (*UpsertChannelBankResp, error) {
+	client := pb.NewChannelClient(m.cli.Conn())
+	return client.UpsertChannelBank(ctx, in, opts...)
+}
+
+func (m *defaultChannel) DeleteChannelBank(ctx context.Context, in *DeleteChannelBankReq, opts ...grpc.CallOption) (*DeleteChannelBankResp, error) {
+	client := pb.NewChannelClient(m.cli.Conn())
+	return client.DeleteChannelBank(ctx, in, opts...)
 }
 
 func (m *defaultChannel) ListAdapterMetadata(ctx context.Context, in *ListAdapterMetadataReq, opts ...grpc.CallOption) (*ListAdapterMetadataResp, error) {

@@ -60,6 +60,7 @@ func (l *QueryPayinLogic) QueryPayin(in *pb.QueryPayinReq) (*pb.QueryPayinResp, 
 		respPayload string
 		errMsg      string
 		httpStatus  int64
+		adapterErr  *adapter.NormalizedError
 	)
 	if callErr != nil {
 		errMsg = callErr.Error()
@@ -69,6 +70,7 @@ func (l *QueryPayinLogic) QueryPayin(in *pb.QueryPayinReq) (*pb.QueryPayinResp, 
 		}
 		stdStatus = resp.Status
 		if resp.Error != nil {
+			adapterErr = resp.Error
 			rawCode = resp.Error.RawCode
 			rawMsg = resp.Error.RawMessage
 		}
@@ -76,6 +78,8 @@ func (l *QueryPayinLogic) QueryPayin(in *pb.QueryPayinReq) (*pb.QueryPayinResp, 
 		respPayload = resp.Transport.MaskedResponse
 		httpStatus = int64(resp.Transport.HTTPStatus)
 	}
+
+	stdStatus, normErr := normalizeUpstreamError(l.ctx, l.svcCtx, in.ChannelCode, 1, rawCode, stdStatus, adapterErr)
 
 	triggerType := int64(in.TriggerType)
 	if triggerType <= 0 {
@@ -98,7 +102,7 @@ func (l *QueryPayinLogic) QueryPayin(in *pb.QueryPayinReq) (*pb.QueryPayinResp, 
 		ReqPayload:     nullString(reqPayload),
 		RespPayload:    nullString(respPayload),
 		RawCode:        rawCode,
-		StdCode:        string(stdStatus),
+		StdCode:        normErr.StdCode,
 		ErrorMsg:       errMsg,
 	})
 
@@ -108,5 +112,10 @@ func (l *QueryPayinLogic) QueryPayin(in *pb.QueryPayinReq) (*pb.QueryPayinResp, 
 		StandardStatus: string(stdStatus),
 		RawCode:        rawCode,
 		RawMessage:     rawMsg,
+		StdCode:        normErr.StdCode,
+		ErrorCategory:  normErr.ErrorCategory,
+		IsFinalFail:    normErr.IsFinalFail,
+		AllowFailover:  normErr.AllowFailover,
+		I18NKey:        normErr.I18nKey,
 	}, nil
 }

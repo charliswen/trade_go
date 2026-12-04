@@ -88,6 +88,81 @@ func (s *ChannelServer) UpsertChannelDomain(ctx context.Context, in *pb.UpsertCh
 	return l.UpsertChannelDomain(in)
 }
 
+func (s *ChannelServer) ListCircuitRules(ctx context.Context, in *pb.ListCircuitRulesReq) (*pb.ListCircuitRulesResp, error) {
+	l := logic.NewListCircuitRulesLogic(ctx, s.svcCtx)
+	return l.ListCircuitRules(in)
+}
+
+func (s *ChannelServer) UpsertCircuitRule(ctx context.Context, in *pb.UpsertCircuitRuleReq) (*pb.UpsertCircuitRuleResp, error) {
+	l := logic.NewUpsertCircuitRuleLogic(ctx, s.svcCtx)
+	return l.UpsertCircuitRule(in)
+}
+
+func (s *ChannelServer) ResetCircuitState(ctx context.Context, in *pb.ResetCircuitStateReq) (*pb.ResetCircuitStateResp, error) {
+	l := logic.NewResetCircuitStateLogic(ctx, s.svcCtx)
+	return l.ResetCircuitState(in)
+}
+
+func (s *ChannelServer) ListChannelSchedules(ctx context.Context, in *pb.ListChannelSchedulesReq) (*pb.ListChannelSchedulesResp, error) {
+	l := logic.NewListChannelSchedulesLogic(ctx, s.svcCtx)
+	return l.ListChannelSchedules(in)
+}
+
+func (s *ChannelServer) UpsertChannelSchedule(ctx context.Context, in *pb.UpsertChannelScheduleReq) (*pb.UpsertChannelScheduleResp, error) {
+	l := logic.NewUpsertChannelScheduleLogic(ctx, s.svcCtx)
+	return l.UpsertChannelSchedule(in)
+}
+
+func (s *ChannelServer) DeleteChannelSchedule(ctx context.Context, in *pb.DeleteChannelScheduleReq) (*pb.DeleteChannelScheduleResp, error) {
+	l := logic.NewDeleteChannelScheduleLogic(ctx, s.svcCtx)
+	return l.DeleteChannelSchedule(in)
+}
+
+func (s *ChannelServer) ListRouteRules(ctx context.Context, in *pb.ListRouteRulesReq) (*pb.ListRouteRulesResp, error) {
+	l := logic.NewListRouteRulesLogic(ctx, s.svcCtx)
+	return l.ListRouteRules(in)
+}
+
+func (s *ChannelServer) UpsertRouteRule(ctx context.Context, in *pb.UpsertRouteRuleReq) (*pb.UpsertRouteRuleResp, error) {
+	l := logic.NewUpsertRouteRuleLogic(ctx, s.svcCtx)
+	return l.UpsertRouteRule(in)
+}
+
+func (s *ChannelServer) DeleteRouteRule(ctx context.Context, in *pb.DeleteRouteRuleReq) (*pb.DeleteRouteRuleResp, error) {
+	l := logic.NewDeleteRouteRuleLogic(ctx, s.svcCtx)
+	return l.DeleteRouteRule(in)
+}
+
+func (s *ChannelServer) ListErrorMappings(ctx context.Context, in *pb.ListErrorMappingsReq) (*pb.ListErrorMappingsResp, error) {
+	l := logic.NewListErrorMappingsLogic(ctx, s.svcCtx)
+	return l.ListErrorMappings(in)
+}
+
+func (s *ChannelServer) UpsertErrorMapping(ctx context.Context, in *pb.UpsertErrorMappingReq) (*pb.UpsertErrorMappingResp, error) {
+	l := logic.NewUpsertErrorMappingLogic(ctx, s.svcCtx)
+	return l.UpsertErrorMapping(in)
+}
+
+func (s *ChannelServer) DeleteErrorMapping(ctx context.Context, in *pb.DeleteErrorMappingReq) (*pb.DeleteErrorMappingResp, error) {
+	l := logic.NewDeleteErrorMappingLogic(ctx, s.svcCtx)
+	return l.DeleteErrorMapping(in)
+}
+
+func (s *ChannelServer) ListChannelBanks(ctx context.Context, in *pb.ListChannelBanksReq) (*pb.ListChannelBanksResp, error) {
+	l := logic.NewListChannelBanksLogic(ctx, s.svcCtx)
+	return l.ListChannelBanks(in)
+}
+
+func (s *ChannelServer) UpsertChannelBank(ctx context.Context, in *pb.UpsertChannelBankReq) (*pb.UpsertChannelBankResp, error) {
+	l := logic.NewUpsertChannelBankLogic(ctx, s.svcCtx)
+	return l.UpsertChannelBank(in)
+}
+
+func (s *ChannelServer) DeleteChannelBank(ctx context.Context, in *pb.DeleteChannelBankReq) (*pb.DeleteChannelBankResp, error) {
+	l := logic.NewDeleteChannelBankLogic(ctx, s.svcCtx)
+	return l.DeleteChannelBank(in)
+}
+
 func (s *ChannelServer) ListAdapterMetadata(ctx context.Context, in *pb.ListAdapterMetadataReq) (*pb.ListAdapterMetadataResp, error) {
 	l := logic.NewListAdapterMetadataLogic(ctx, s.svcCtx)
 	return l.ListAdapterMetadata(in)

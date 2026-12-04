@@ -381,6 +381,11 @@ message CreatePayinResp {
   string raw_code = 5;
   string raw_message = 6;
   int64 upstream_ms = 7;
+  string std_code = 8;       // 经 t_channel_error_mapping 归一化后的平台标准错误码
+  int32 error_category = 9;  // 归因(1:用户; 2:风控; 3:通道; 4:商户参数)
+  bool is_final_fail = 10;   // 是否明确终态失败
+  bool allow_failover = 11;  // 是否允许级联切备通道
+  string i18n_key = 12;      // 多语言错误提示 Key
 }
 
 // Coarse-grained standard payout dispatch RPC called by payout-rpc.
@@ -414,6 +419,12 @@ message CreatePayoutResp {
   string claim_token = 9;
   bool unclaimed = 10;
   bool cancelable = 11;
+  string std_code = 12;        // 经 t_channel_error_mapping 归一化后的平台标准错误码
+  int32 error_category = 13;   // 归因(1:用户; 2:风控; 3:通道; 4:商户参数)
+  bool is_final_fail = 14;     // 是否明确终态失败（为 false 时严禁直接解冻退回代付资金）
+  bool allow_failover = 15;    // 是否允许级联切备通道
+  string i18n_key = 16;        // 多语言错误提示 Key
+  string mapped_bank_code = 17; // 经 t_channel_bank 自动转换后的上游银行码
 }
 
 // Callback parsing RPC called by webhook edge gateway.
@@ -497,6 +508,11 @@ message QueryPayinResp {
   string standard_status = 3; // PENDING / SUCCESS / FINAL_FAIL / UNKNOWN
   string raw_code = 4;
   string raw_message = 5;
+  string std_code = 6;
+  int32 error_category = 7;
+  bool is_final_fail = 8;
+  bool allow_failover = 9;
+  string i18n_key = 10;
 }
 
 // 上游代收退款派发请求。
@@ -546,6 +562,11 @@ message QueryPayoutResp {
   string claim_token = 10;
   bool unclaimed = 11;
   bool cancelable = 12;
+  string std_code = 13;
+  int32 error_category = 14;
+  bool is_final_fail = 15;
+  bool allow_failover = 16;
+  string i18n_key = 17;
 }
 
 // 上游退款主动查单请求。
@@ -697,6 +718,336 @@ message QueryBalanceResp {
   string total = 6;
 }
 
+// --- P0: 通道自动熔断规则与定时维护/营业窗口（t_channel_circuit_rule + t_channel_schedule）---
+
+message CircuitRuleInfo {
+  uint64 id = 1;
+  string rule_code = 2;
+  string rule_name = 3;
+  int32 biz_type = 4;            // 1:代收; 2:代付
+  string channel_code = 5;       // 空串表示全局默认规则
+  uint64 channel_account_id = 6; // 0表示通道级
+  int64 window_seconds = 7;
+  int64 min_requests = 8;
+  string min_success_rate = 9;   // decimal 字符串，如 "0.6000"
+  int64 max_consec_fails = 10;
+  int64 max_avg_latency_ms = 11;
+  int32 trigger_mode = 12;       // 1:任一启用阈值满足; 2:全部满足
+  int32 action_type = 13;        // 1:全量熔断; 2:降权; 3:仅告警
+  int64 degrade_weight = 14;
+  int64 cooldown_seconds = 15;
+  int64 half_open_probes = 16;
+  bool auto_recover = 17;
+  bool notify_enabled = 18;
+  int32 status = 19;             // 1:启用; 2:禁用
+  string remark = 20;
+  string created_at = 21;
+}
+
+message ListCircuitRulesReq {
+  int32 biz_type = 1;
+  string channel_code = 2;
+  int32 status = 3;
+}
+
+message ListCircuitRulesResp {
+  repeated CircuitRuleInfo items = 1;
+}
+
+message UpsertCircuitRuleReq {
+  string rule_code = 1;
+  string rule_name = 2;
+  int32 biz_type = 3;
+  string channel_code = 4;
+  uint64 channel_account_id = 5;
+  int64 window_seconds = 6;
+  int64 min_requests = 7;
+  string min_success_rate = 8;
+  int64 max_consec_fails = 9;
+  int64 max_avg_latency_ms = 10;
+  int32 trigger_mode = 11;
+  int32 action_type = 12;
+  int64 degrade_weight = 13;
+  int64 cooldown_seconds = 14;
+  int64 half_open_probes = 15;
+  bool auto_recover = 16;
+  bool notify_enabled = 17;
+  int32 status = 18;
+  string remark = 19;
+  uint64 operator_id = 20;
+}
+
+message UpsertCircuitRuleResp {
+  CircuitRuleInfo rule = 1;
+}
+
+// 人工恢复指定通道账号的熔断器状态并可选将数据库 MID 状态恢复为启用。
+message ResetCircuitStateReq {
+  int32 biz_type = 1;            // 1:代收; 2:代付
+  string channel_code = 2;
+  uint64 channel_account_id = 3;
+  bool recover_account_status = 4; // true 时若账号处于熔断降级(2)则同步恢复为启用(1)
+  string reason = 5;
+  uint64 operator_id = 6;
+}
+
+message ResetCircuitStateResp {
+  string previous_state = 1;
+  string current_state = 2;
+}
+
+message ChannelScheduleInfo {
+  uint64 id = 1;
+  string schedule_code = 2;
+  string schedule_name = 3;
+  int32 scope_type = 4;     // 1:通道; 2:MID账号; 3:通道产品; 4:路由规则
+  uint64 scope_id = 5;
+  int32 action_type = 6;    // 1:窗口内停用跳过; 2:窗口内降权; 3:仅窗口内生效
+  int64 target_weight = 7;
+  int32 schedule_type = 8;  // 1:每日; 2:每周; 3:一次性
+  string timezone = 9;      // IANA 时区
+  string weekdays = 10;     // 1..7 逗号分隔
+  string start_time = 11;   // HH:mm
+  string end_time = 12;     // HH:mm
+  string start_at = 13;     // RFC3339 UTC
+  string end_at = 14;       // RFC3339 UTC
+  int32 status = 15;        // 1:启用; 2:停用
+  string remark = 16;
+  string created_at = 17;
+}
+
+message ListChannelSchedulesReq {
+  int32 scope_type = 1;
+  uint64 scope_id = 2;
+  int32 status = 3;
+}
+
+message ListChannelSchedulesResp {
+  repeated ChannelScheduleInfo items = 1;
+}
+
+message UpsertChannelScheduleReq {
+  string schedule_code = 1;
+  string schedule_name = 2;
+  int32 scope_type = 3;
+  uint64 scope_id = 4;
+  int32 action_type = 5;
+  int64 target_weight = 6;
+  int32 schedule_type = 7;
+  string timezone = 8;
+  string weekdays = 9;
+  string start_time = 10;
+  string end_time = 11;
+  string start_at = 12;
+  string end_at = 13;
+  int32 status = 14;
+  string remark = 15;
+  uint64 operator_id = 16;
+}
+
+message UpsertChannelScheduleResp {
+  ChannelScheduleInfo schedule = 1;
+}
+
+message DeleteChannelScheduleReq {
+  string schedule_code = 1;
+  uint64 operator_id = 2;
+  string reason = 3;
+}
+
+message DeleteChannelScheduleResp {
+  bool deleted = 1;
+}
+
+// --- P0: 全局/分组/商户路由规则管理（t_route_rule + t_route_rule_target）---
+
+message RouteRuleTargetInfo {
+  uint64 id = 1;
+  uint64 channel_product_id = 2;
+  uint64 channel_account_id = 3;
+  string channel_code = 4;
+  int64 weight = 5;
+  int64 sort = 6;
+  int32 status = 7;
+}
+
+message RouteRuleInfo {
+  uint64 id = 1;
+  string rule_code = 2;
+  string rule_name = 3;
+  int32 biz_type = 4;       // 1:代收; 2:代付
+  int32 target_type = 5;    // 1:全局; 2:商户组; 3:指定商户; 4:应用
+  uint64 target_id = 6;
+  string method_code = 7;
+  string country_code = 8;
+  string currency = 9;
+  string mcc = 10;
+  string card_bin_prefix = 11;
+  string min_amount = 12;
+  string max_amount = 13;
+  int32 strategy = 14;      // 1:优先级容灾; 2:加权分流; 3:成本最低; 4:成功率优先
+  bool enable_failover = 15;
+  int64 priority = 16;
+  int32 status = 17;        // 1:启用; 2:禁用
+  string remark = 18;
+  repeated RouteRuleTargetInfo targets = 19;
+  string created_at = 20;
+}
+
+message ListRouteRulesReq {
+  int32 biz_type = 1;
+  int32 target_type = 2;
+  uint64 target_id = 3;
+  string country_code = 4;
+  string currency = 5;
+  int32 status = 6;
+}
+
+message ListRouteRulesResp {
+  repeated RouteRuleInfo items = 1;
+}
+
+message UpsertRouteRuleReq {
+  string rule_code = 1;
+  string rule_name = 2;
+  int32 biz_type = 3;
+  int32 target_type = 4;
+  uint64 target_id = 5;
+  string method_code = 6;
+  string country_code = 7;
+  string currency = 8;
+  string mcc = 9;
+  string card_bin_prefix = 10;
+  string min_amount = 11;
+  string max_amount = 12;
+  int32 strategy = 13;
+  bool enable_failover = 14;
+  int64 priority = 15;
+  int32 status = 16;
+  string remark = 17;
+  repeated RouteRuleTargetInfo targets = 18;
+  uint64 operator_id = 19;
+}
+
+message UpsertRouteRuleResp {
+  RouteRuleInfo rule = 1;
+}
+
+message DeleteRouteRuleReq {
+  string rule_code = 1;
+  uint64 operator_id = 2;
+  string reason = 3;
+}
+
+message DeleteRouteRuleResp {
+  bool deleted = 1;
+}
+
+// --- P0: 上游错误码标准化映射 & 银行编码映射（t_channel_error_mapping + t_channel_bank）---
+
+message ChannelErrorMappingInfo {
+  uint64 id = 1;
+  string channel_code = 2;
+  int32 biz_type = 3;        // 1:代收; 2:代付; 3:通用
+  string raw_code = 4;
+  string std_code = 5;
+  int32 error_category = 6;  // 1:用户; 2:风控; 3:通道异常; 4:商户参数
+  bool is_final_fail = 7;
+  bool allow_failover = 8;
+  string i18n_key = 9;
+  string remark = 10;
+  string created_at = 11;
+}
+
+message ListErrorMappingsReq {
+  string channel_code = 1;
+  int32 biz_type = 2;
+  string raw_code = 3;
+}
+
+message ListErrorMappingsResp {
+  repeated ChannelErrorMappingInfo items = 1;
+}
+
+message UpsertErrorMappingReq {
+  string channel_code = 1;
+  int32 biz_type = 2;
+  string raw_code = 3;
+  string std_code = 4;
+  int32 error_category = 5;
+  bool is_final_fail = 6;
+  bool allow_failover = 7;
+  string i18n_key = 8;
+  string remark = 9;
+  uint64 operator_id = 10;
+}
+
+message UpsertErrorMappingResp {
+  ChannelErrorMappingInfo mapping = 1;
+}
+
+message DeleteErrorMappingReq {
+  uint64 id = 1;
+  uint64 operator_id = 2;
+}
+
+message DeleteErrorMappingResp {
+  bool deleted = 1;
+}
+
+message ChannelBankInfo {
+  uint64 id = 1;
+  string country_code = 2;
+  string bank_code = 3;
+  string bank_name = 4;
+  string bank_short_name = 5;
+  string swift_bic = 6;
+  string channel_code = 7;      // 空串表示平台主字典，非空表示上游通道映射
+  string channel_bank_code = 8; // 上游渠道侧银行码
+  bool support_payin = 9;
+  bool support_payout = 10;
+  int32 status = 11;
+  string created_at = 12;
+}
+
+message ListChannelBanksReq {
+  string country_code = 1;
+  string channel_code = 2;
+  string bank_code = 3;
+  int32 status = 4;
+}
+
+message ListChannelBanksResp {
+  repeated ChannelBankInfo items = 1;
+}
+
+message UpsertChannelBankReq {
+  string country_code = 2;
+  string bank_code = 3;
+  string bank_name = 4;
+  string bank_short_name = 5;
+  string swift_bic = 6;
+  string channel_code = 7;
+  string channel_bank_code = 8;
+  bool support_payin = 9;
+  bool support_payout = 10;
+  int32 status = 11;
+  uint64 operator_id = 12;
+}
+
+message UpsertChannelBankResp {
+  ChannelBankInfo bank = 1;
+}
+
+message DeleteChannelBankReq {
+  uint64 id = 1;
+  uint64 operator_id = 2;
+}
+
+message DeleteChannelBankResp {
+  bool deleted = 1;
+}
+
 service Channel {
   rpc ListCurrencies(ListCurrenciesReq) returns (ListCurrenciesResp);
   rpc ListPaymentMethods(ListPaymentMethodsReq) returns (ListPaymentMethodsResp);
@@ -711,6 +1062,21 @@ service Channel {
   rpc ClearChannelPolicies(ClearChannelPoliciesReq) returns (ClearChannelPoliciesResp);
   rpc ListChannelDomains(ListChannelDomainsReq) returns (ListChannelDomainsResp);
   rpc UpsertChannelDomain(UpsertChannelDomainReq) returns (UpsertChannelDomainResp);
+  rpc ListCircuitRules(ListCircuitRulesReq) returns (ListCircuitRulesResp);
+  rpc UpsertCircuitRule(UpsertCircuitRuleReq) returns (UpsertCircuitRuleResp);
+  rpc ResetCircuitState(ResetCircuitStateReq) returns (ResetCircuitStateResp);
+  rpc ListChannelSchedules(ListChannelSchedulesReq) returns (ListChannelSchedulesResp);
+  rpc UpsertChannelSchedule(UpsertChannelScheduleReq) returns (UpsertChannelScheduleResp);
+  rpc DeleteChannelSchedule(DeleteChannelScheduleReq) returns (DeleteChannelScheduleResp);
+  rpc ListRouteRules(ListRouteRulesReq) returns (ListRouteRulesResp);
+  rpc UpsertRouteRule(UpsertRouteRuleReq) returns (UpsertRouteRuleResp);
+  rpc DeleteRouteRule(DeleteRouteRuleReq) returns (DeleteRouteRuleResp);
+  rpc ListErrorMappings(ListErrorMappingsReq) returns (ListErrorMappingsResp);
+  rpc UpsertErrorMapping(UpsertErrorMappingReq) returns (UpsertErrorMappingResp);
+  rpc DeleteErrorMapping(DeleteErrorMappingReq) returns (DeleteErrorMappingResp);
+  rpc ListChannelBanks(ListChannelBanksReq) returns (ListChannelBanksResp);
+  rpc UpsertChannelBank(UpsertChannelBankReq) returns (UpsertChannelBankResp);
+  rpc DeleteChannelBank(DeleteChannelBankReq) returns (DeleteChannelBankResp);
   rpc ListAdapterMetadata(ListAdapterMetadataReq) returns (ListAdapterMetadataResp);
   rpc SelectRoute(SelectRouteReq) returns (SelectRouteResp);
   rpc CreatePayin(CreatePayinReq) returns (CreatePayinResp);

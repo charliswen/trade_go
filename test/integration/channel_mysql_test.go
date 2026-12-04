@@ -47,14 +47,18 @@ func TestChannelRPCEndToEndWithMySQL(t *testing.T) {
 	chLatam := "IT_SBX_LATAM_" + runTag
 	chGlobal := "IT_SBX_GLOBAL_" + runTag
 	acctLatam := "IT_SBX_MID_" + runTag
-	prodPayin := "IT_PROD_PIX_IN_" + runTag
+	acctGlobal := "IT_SBX_GMID_" + runTag
+	prodPayin := "IT_PROD_PIX_SMALL_" + runTag
+	prodPayinLarge := "IT_PROD_PIX_LARGE_" + runTag
+	prodPayinGlobal := "IT_PROD_PIX_GLB_" + runTag
 	prodPayout := "IT_PROD_PIX_OUT_" + runTag
 	kwPrefix := "IT_SBX_"
 
 	cleanup := func() {
 		_, _ = db.Exec("DELETE FROM t_channel_payin_log WHERE channel_code LIKE 'IT_SBX_%'")
 		_, _ = db.Exec("DELETE FROM t_channel_payout_log WHERE channel_code LIKE 'IT_SBX_%'")
-		_, _ = db.Exec("DELETE FROM t_channel_audit_log WHERE channel_code LIKE 'IT_SBX_%' OR channel_code = 'GLOBAL_DOMAIN_POOL'")
+		_, _ = db.Exec("DELETE FROM t_channel_audit_log WHERE channel_code LIKE 'IT_SBX_%' OR channel_code IN ('GLOBAL_DOMAIN_POOL','POLICY_CLEAR')")
+		_, _ = db.Exec("DELETE FROM t_merchant_channel_policy WHERE target_id IN (8801, 8802, 7701, 990002, 990003)")
 		_, _ = db.Exec("DELETE FROM t_channel_domain_pool WHERE domain_name LIKE 'IT_DOM_%'")
 		_, _ = db.Exec("DELETE FROM t_channel_product WHERE product_code LIKE 'IT_PROD_%'")
 		_, _ = db.Exec("DELETE FROM t_channel_account WHERE account_code LIKE 'IT_SBX_%'")
@@ -225,7 +229,18 @@ HotCache:
 		Status:             1,
 		OperatorId:         1001,
 	}); err != nil {
-		t.Fatalf("UpsertChannelAccount failed: %v", err)
+		t.Fatalf("UpsertChannelAccount LATAM failed: %v", err)
+	}
+	if _, err := cli.UpsertChannelAccount(ctx, &pb.UpsertChannelAccountReq{
+		AccountCode:        acctGlobal,
+		ChannelCode:        chGlobal,
+		AccountName:        "Global Sandbox MID 01",
+		SettlementCurrency: "BRL",
+		Weight:             100,
+		Status:             1,
+		OperatorId:         1001,
+	}); err != nil {
+		t.Fatalf("UpsertChannelAccount GLOBAL failed: %v", err)
 	}
 
 	acctsResp, err := cli.ListChannelAccounts(ctx, &pb.ListChannelAccountsReq{ChannelCode: chLatam, Status: 1})
@@ -246,23 +261,67 @@ HotCache:
 		t.Fatalf("expected InvalidArgument for unsupported country JP on LATAM channel, got %v", err)
 	}
 
-	if _, err := cli.UpsertChannelProduct(ctx, &pb.UpsertChannelProductReq{
+	pSmallResp, err := cli.UpsertChannelProduct(ctx, &pb.UpsertChannelProductReq{
 		ProductCode:   prodPayin,
+		ProductName:   "PIX 小额档(10-500)",
 		AccountCode:   acctLatam,
 		BizType:       1,
 		MethodCode:    "PIX",
 		CountryCode:   "BR",
 		Currency:      "BRL",
 		MinAmount:     "10.00",
-		MaxAmount:     "5000.00",
+		MaxAmount:     "500.00",
 		SupportRefund: true,
+		Priority:      10,
 		Status:        1,
 		OperatorId:    1001,
-	}); err != nil {
-		t.Fatalf("UpsertChannelProduct payin failed: %v", err)
+	})
+	if err != nil {
+		t.Fatalf("UpsertChannelProduct payin small failed: %v", err)
+	}
+	// 同通道同 MID 同支付方式再配置第二档大额产品（验证已解除唯一键限制）
+	pLargeResp, err := cli.UpsertChannelProduct(ctx, &pb.UpsertChannelProductReq{
+		ProductCode:   prodPayinLarge,
+		ProductName:   "PIX 大额档(500.01-5000)",
+		AccountCode:   acctLatam,
+		BizType:       1,
+		MethodCode:    "PIX",
+		CountryCode:   "BR",
+		Currency:      "BRL",
+		MinAmount:     "500.01",
+		MaxAmount:     "5000.00",
+		SupportRefund: true,
+		Priority:      20,
+		Status:        1,
+		OperatorId:    1001,
+	})
+	if err != nil {
+		t.Fatalf("UpsertChannelProduct payin large failed: %v", err)
+	}
+	pGlobalResp, err := cli.UpsertChannelProduct(ctx, &pb.UpsertChannelProductReq{
+		ProductCode: prodPayinGlobal,
+		ProductName: "Global PIX 通道",
+		AccountCode: acctGlobal,
+		BizType:     1,
+		MethodCode:  "PIX",
+		CountryCode: "BR",
+		Currency:    "BRL",
+		MinAmount:   "10.00",
+		MaxAmount:   "5000.00",
+		Priority:    30,
+		Status:      1,
+		OperatorId:  1001,
+	})
+	if err != nil {
+		t.Fatalf("UpsertChannelProduct payin global failed: %v", err)
+	}
+	listProds, err := cli.ListChannelProducts(ctx, &pb.ListChannelProductsReq{AccountCode: acctLatam, BizType: 1, MethodCode: "PIX", Currency: "BRL"})
+	if err != nil || len(listProds.Items) != 2 {
+		t.Fatalf("expected 2 PIX limit tiers on %s, got resp=%+v err=%v", acctLatam, listProds, err)
 	}
 	if _, err := cli.UpsertChannelProduct(ctx, &pb.UpsertChannelProductReq{
 		ProductCode: prodPayout,
+		ProductName: "PIX 代付",
 		AccountCode: acctLatam,
 		BizType:     2,
 		MethodCode:  "PIX",
@@ -274,6 +333,100 @@ HotCache:
 		OperatorId:  1001,
 	}); err != nil {
 		t.Fatalf("UpsertChannelProduct payout failed: %v", err)
+	}
+
+	// 5.1 批量配置与分级继承（代理 -> 商户组 -> 商户覆盖 -> 清空恢复继承）实库热更新验证
+	// (a) 给代理 8801 绑定 LATAM 的小额 + 大额两个同方式产品 -> 下级商户 990002 自动继承代理配置并按金额分档切换
+	if _, err := cli.BatchAssignChannelPolicies(ctx, &pb.BatchAssignChannelPoliciesReq{
+		TargetType:    3, // 代理
+		TargetIds:     []uint64{8801},
+		ProductIds:    []uint64{pSmallResp.Id, pLargeResp.Id},
+		PolicyType:    1,
+		Mode:          "REPLACE",
+		AllowFailover: true,
+		OperatorId:    1001,
+	}); err != nil {
+		t.Fatalf("BatchAssignChannelPolicies agent failed: %v", err)
+	}
+	rAgentSmall, err := cli.SelectRoute(ctx, &pb.SelectRouteReq{
+		TraceId: "tr-ag-s", BizType: 1, MerchantId: 990002, AgentChain: []uint64{8802, 8801},
+		MethodCode: "PIX", CountryCode: "BR", Currency: "BRL", Amount: "100.00",
+	})
+	if err != nil || len(rAgentSmall.Candidates) != 1 || rAgentSmall.Candidates[0].ProductCode != prodPayin || rAgentSmall.Candidates[0].PolicyScope != "AGENT" {
+		t.Fatalf("expected sub-merchant to inherit agent small tier %s, got resp=%+v err=%v", prodPayin, rAgentSmall, err)
+	}
+	rAgentLarge, err := cli.SelectRoute(ctx, &pb.SelectRouteReq{
+		TraceId: "tr-ag-l", BizType: 1, MerchantId: 990002, AgentChain: []uint64{8802, 8801},
+		MethodCode: "PIX", CountryCode: "BR", Currency: "BRL", Amount: "1000.00",
+	})
+	if err != nil || len(rAgentLarge.Candidates) != 1 || rAgentLarge.Candidates[0].ProductCode != prodPayinLarge || rAgentLarge.Candidates[0].PolicyScope != "AGENT" {
+		t.Fatalf("expected sub-merchant to inherit agent large tier %s, got resp=%+v err=%v", prodPayinLarge, rAgentLarge, err)
+	}
+
+	// (b) 给商户组 7701 绑定 Global PIX -> 商户组优先级高于代理链
+	if _, err := cli.BatchAssignChannelPolicies(ctx, &pb.BatchAssignChannelPoliciesReq{
+		TargetType:    2, // 商户组
+		TargetIds:     []uint64{7701},
+		ProductIds:    []uint64{pGlobalResp.Id},
+		PolicyType:    1,
+		Mode:          "REPLACE",
+		AllowFailover: true,
+		OperatorId:    1001,
+	}); err != nil {
+		t.Fatalf("BatchAssignChannelPolicies group failed: %v", err)
+	}
+	rGroup, err := cli.SelectRoute(ctx, &pb.SelectRouteReq{
+		TraceId: "tr-grp", BizType: 1, MerchantId: 990002, GroupIds: []uint64{7701}, AgentChain: []uint64{8802, 8801},
+		MethodCode: "PIX", CountryCode: "BR", Currency: "BRL", Amount: "100.00",
+	})
+	if err != nil || len(rGroup.Candidates) != 1 || rGroup.Candidates[0].ProductCode != prodPayinGlobal || rGroup.Candidates[0].PolicyScope != "GROUP" {
+		t.Fatalf("expected group policy %s to override agent, got resp=%+v err=%v", prodPayinGlobal, rGroup, err)
+	}
+
+	// (c) 批量给商户 [990002, 990003] 单独绑定 PIX 小额档 -> 商户自身覆盖组与代理，且 1000.00 严格隔离不外泄
+	assignResp, err := cli.BatchAssignChannelPolicies(ctx, &pb.BatchAssignChannelPoliciesReq{
+		TargetType:    1, // 指定商户
+		TargetIds:     []uint64{990002, 990003},
+		ProductIds:    []uint64{pSmallResp.Id},
+		PolicyType:    1,
+		Mode:          "REPLACE",
+		AllowFailover: true,
+		OperatorId:    1001,
+	})
+	if err != nil || assignResp.AffectedCount != 2 {
+		t.Fatalf("BatchAssignChannelPolicies merchants failed: resp=%+v err=%v", assignResp, err)
+	}
+	rMerch, err := cli.SelectRoute(ctx, &pb.SelectRouteReq{
+		TraceId: "tr-m1", BizType: 1, MerchantId: 990002, GroupIds: []uint64{7701}, AgentChain: []uint64{8802, 8801},
+		MethodCode: "PIX", CountryCode: "BR", Currency: "BRL", Amount: "100.00",
+	})
+	if err != nil || len(rMerch.Candidates) != 1 || rMerch.Candidates[0].ProductCode != prodPayin || rMerch.Candidates[0].PolicyScope != "MERCHANT" {
+		t.Fatalf("expected merchant override %s, got resp=%+v err=%v", prodPayin, rMerch, err)
+	}
+	rMerchBlocked, err := cli.SelectRoute(ctx, &pb.SelectRouteReq{
+		TraceId: "tr-m2", BizType: 1, MerchantId: 990002, GroupIds: []uint64{7701}, AgentChain: []uint64{8802, 8801},
+		MethodCode: "PIX", CountryCode: "BR", Currency: "BRL", Amount: "1000.00",
+	})
+	if err != nil || len(rMerchBlocked.Candidates) != 0 {
+		t.Fatalf("expected 0 candidates when merchant only bound small tier, got resp=%+v err=%v", rMerchBlocked, err)
+	}
+
+	// (d) 清空商户 990002 专属配置 -> 零重启立即恢复继承商户组 7701 配置
+	if _, err := cli.ClearChannelPolicies(ctx, &pb.ClearChannelPoliciesReq{
+		TargetType: 1, TargetIds: []uint64{990002}, BizType: 1, MethodCode: "PIX", Currency: "BRL", OperatorId: 1001,
+	}); err != nil {
+		t.Fatalf("ClearChannelPolicies failed: %v", err)
+	}
+	rRestored, err := cli.SelectRoute(ctx, &pb.SelectRouteReq{
+		TraceId: "tr-m3", BizType: 1, MerchantId: 990002, GroupIds: []uint64{7701}, AgentChain: []uint64{8802, 8801},
+		MethodCode: "PIX", CountryCode: "BR", Currency: "BRL", Amount: "100.00",
+	})
+	if err != nil || len(rRestored.Candidates) != 1 || rRestored.Candidates[0].ProductCode != prodPayinGlobal || rRestored.Candidates[0].PolicyScope != "GROUP" {
+		t.Fatalf("expected merchant to restore GROUP inheritance immediately after clear, got resp=%+v err=%v", rRestored, err)
+	}
+	polList, err := cli.ListChannelPolicies(ctx, &pb.ListChannelPoliciesReq{TargetType: 3, TargetId: 8801, BizType: 1})
+	if err != nil || len(polList.Items) != 2 {
+		t.Fatalf("expected 2 agent policies in ListChannelPolicies, got resp=%+v err=%v", polList, err)
 	}
 
 	// 6. 智能路由选路与排除验证（通道与域名池均未配域名时为空，配置域名池后热更生效）

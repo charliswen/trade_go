@@ -233,3 +233,155 @@ func TestEvaluateRouteMerchantPoliciesAndRulePriority(t *testing.T) {
 		t.Fatalf("expected only CH_B after blacklisting CH_A, got %+v", blacklisted)
 	}
 }
+
+// TestParseAgentChain 验证代理链解析：从直属代理到顶层代理（由近及远）有序去重。
+func TestParseAgentChain(t *testing.T) {
+	chain := router.ParseAgentChain(12, ",1,5,12,")
+	if len(chain) != 3 || chain[0] != 12 || chain[1] != 5 || chain[2] != 1 {
+		t.Fatalf("expected [12 5 1], got %v", chain)
+	}
+	empty := router.ParseAgentChain(0, "")
+	if len(empty) != 0 {
+		t.Fatalf("expected empty agent chain, got %v", empty)
+	}
+}
+
+// TestEvaluateRouteSameChannelMultipleLimitProducts 验证同通道同 MID 同支付方式配置多个不同限额档位产品，
+// 并同时将其中多个档位绑定到指定商户时，按交易金额精准命中对应档位且严禁外泄至未绑定档位。
+func TestEvaluateRouteSameChannelMultipleLimitProducts(t *testing.T) {
+	pool := []router.ProductCandidate{
+		{
+			ProductID: 101, ProductCode: "SBX_PIX_SMALL", ProductName: "PIX小额(10-500)", ProductPriority: 20,
+			AccountID: 1, ChannelCode: "SBX", AccountCode: "SBX_MID1", AdapterCode: "sandbox",
+			SupportedCountriesCSV: "BR", SupportedCurrenciesCSV: "BRL", MethodCode: "PIX", CountryCode: "BR", Currency: "BRL",
+			MinAmount: decimal.RequireFromString("10"), MaxAmount: decimal.RequireFromString("500"),
+			DefaultWeight: 100, ChannelEnabled: true, AccountEnabled: true, ProductEnabled: true,
+		},
+		{
+			ProductID: 102, ProductCode: "SBX_PIX_LARGE", ProductName: "PIX大额(500.01-50000)", ProductPriority: 30,
+			AccountID: 1, ChannelCode: "SBX", AccountCode: "SBX_MID1", AdapterCode: "sandbox",
+			SupportedCountriesCSV: "BR", SupportedCurrenciesCSV: "BRL", MethodCode: "PIX", CountryCode: "BR", Currency: "BRL",
+			MinAmount: decimal.RequireFromString("500.01"), MaxAmount: decimal.RequireFromString("50000"),
+			DefaultWeight: 100, ChannelEnabled: true, AccountEnabled: true, ProductEnabled: true,
+		},
+		{
+			ProductID: 103, ProductCode: "SBX_PIX_VIP", ProductName: "PIX VIP未授权档位", ProductPriority: 10,
+			AccountID: 1, ChannelCode: "SBX", AccountCode: "SBX_MID1", AdapterCode: "sandbox",
+			SupportedCountriesCSV: "BR", SupportedCurrenciesCSV: "BRL", MethodCode: "PIX", CountryCode: "BR", Currency: "BRL",
+			MinAmount: decimal.RequireFromString("100"), MaxAmount: decimal.RequireFromString("100000"),
+			DefaultWeight: 500, ChannelEnabled: true, AccountEnabled: true, ProductEnabled: true,
+		},
+	}
+
+	// 将同一通道/MID 下的小额 + 大额两个 PIX 产品同时绑定到商户 1001（不绑定 VIP 档位）
+	policies := []router.MerchantPolicy{
+		{TargetType: router.PolicyTargetMerchant, TargetID: 1001, ChannelProductID: 101, ChannelCode: "SBX", MethodCode: "PIX", Currency: "BRL", PolicyType: 1, AllowFailover: true, WeightOverride: -1},
+		{TargetType: router.PolicyTargetMerchant, TargetID: 1001, ChannelProductID: 102, ChannelCode: "SBX", MethodCode: "PIX", Currency: "BRL", PolicyType: 1, AllowFailover: true, WeightOverride: -1},
+	}
+
+	// 1. 金额 200 -> 精准命中 SBX_PIX_SMALL（不外泄到更高优先级的 SBX_PIX_VIP）
+	rSmall := router.EvaluateRoute(router.RouteInput{
+		BizType: 1, MerchantID: 1001, MethodCode: "PIX", CountryCode: "BR", Currency: "BRL", Amount: decimal.RequireFromString("200"),
+	}, pool, policies, nil)
+	if len(rSmall) != 1 || rSmall[0].ProductCode != "SBX_PIX_SMALL" || rSmall[0].PolicyScope != router.PolicyScopeMerchant {
+		t.Fatalf("expected SBX_PIX_SMALL under MERCHANT scope, got %+v", rSmall)
+	}
+
+	// 2. 金额 2000 -> 精准命中 SBX_PIX_LARGE
+	rLarge := router.EvaluateRoute(router.RouteInput{
+		BizType: 1, MerchantID: 1001, MethodCode: "PIX", CountryCode: "BR", Currency: "BRL", Amount: decimal.RequireFromString("2000"),
+	}, pool, policies, nil)
+	if len(rLarge) != 1 || rLarge[0].ProductCode != "SBX_PIX_LARGE" || rLarge[0].PolicyScope != router.PolicyScopeMerchant {
+		t.Fatalf("expected SBX_PIX_LARGE under MERCHANT scope, got %+v", rLarge)
+	}
+
+	// 3. 金额 60000 超出商户已绑定的两个档位上限，虽在未授权 SBX_PIX_VIP 范围内也绝不外泄
+	rOverflow := router.EvaluateRoute(router.RouteInput{
+		BizType: 1, MerchantID: 1001, MethodCode: "PIX", CountryCode: "BR", Currency: "BRL", Amount: decimal.RequireFromString("60000"),
+	}, pool, policies, nil)
+	if len(rOverflow) != 0 {
+		t.Fatalf("expected strict isolation (0 candidates) for amount 60000, got %+v", rOverflow)
+	}
+}
+
+// TestEvaluateRouteHierarchicalInheritanceAndOverride 验证分级继承与覆盖优先级：
+// 商户自身 > 商户组 > 直属代理 > 上级代理（由近及远） > 全局默认，且按「业务类型 + 支付方式 + 币种」独立继承。
+func TestEvaluateRouteHierarchicalInheritanceAndOverride(t *testing.T) {
+	pool := []router.ProductCandidate{
+		{ProductID: 1, ProductCode: "PIX_A", AccountID: 11, ChannelCode: "CH_A", AccountCode: "A1", AdapterCode: "sandbox", SupportedCountriesCSV: "BR", SupportedCurrenciesCSV: "BRL", MethodCode: "PIX", CountryCode: "BR", Currency: "BRL", DefaultWeight: 100, ChannelEnabled: true, AccountEnabled: true, ProductEnabled: true},
+		{ProductID: 2, ProductCode: "PIX_B", AccountID: 12, ChannelCode: "CH_B", AccountCode: "B1", AdapterCode: "sandbox", SupportedCountriesCSV: "BR", SupportedCurrenciesCSV: "BRL", MethodCode: "PIX", CountryCode: "BR", Currency: "BRL", DefaultWeight: 100, ChannelEnabled: true, AccountEnabled: true, ProductEnabled: true},
+		{ProductID: 3, ProductCode: "PIX_C", AccountID: 13, ChannelCode: "CH_C", AccountCode: "C1", AdapterCode: "sandbox", SupportedCountriesCSV: "BR", SupportedCurrenciesCSV: "BRL", MethodCode: "PIX", CountryCode: "BR", Currency: "BRL", DefaultWeight: 100, ChannelEnabled: true, AccountEnabled: true, ProductEnabled: true},
+		{ProductID: 4, ProductCode: "PIX_D", AccountID: 14, ChannelCode: "CH_D", AccountCode: "D1", AdapterCode: "sandbox", SupportedCountriesCSV: "BR", SupportedCurrenciesCSV: "BRL", MethodCode: "PIX", CountryCode: "BR", Currency: "BRL", DefaultWeight: 100, ChannelEnabled: true, AccountEnabled: true, ProductEnabled: true},
+		{ProductID: 5, ProductCode: "CARD_A", AccountID: 15, ChannelCode: "CH_CARD", AccountCode: "CARD1", AdapterCode: "sandbox", SupportedCountriesCSV: "BR", SupportedCurrenciesCSV: "BRL", MethodCode: "CARD", CountryCode: "BR", Currency: "BRL", DefaultWeight: 100, ChannelEnabled: true, AccountEnabled: true, ProductEnabled: true},
+	}
+
+	// 顶层代理 10 配置了 PIX->PIX_A 与 CARD->CARD_A
+	rootAgentPolicies := []router.MerchantPolicy{
+		{TargetType: router.PolicyTargetAgent, TargetID: 10, ChannelProductID: 1, ChannelCode: "CH_A", MethodCode: "PIX", Currency: "BRL", PolicyType: 1, AllowFailover: true, WeightOverride: -1},
+		{TargetType: router.PolicyTargetAgent, TargetID: 10, ChannelProductID: 5, ChannelCode: "CH_CARD", MethodCode: "CARD", Currency: "BRL", PolicyType: 1, AllowFailover: true, WeightOverride: -1},
+	}
+
+	// 1. 仅顶层代理 10 有配置 -> 直属代理 20 与商户 1001 均无配置 -> 商户自动继承顶层代理 10
+	r1 := router.EvaluateRoute(router.RouteInput{
+		BizType: 1, MerchantID: 1001, AgentChain: []uint64{20, 10}, MethodCode: "PIX", CountryCode: "BR", Currency: "BRL", Amount: decimal.RequireFromString("100"),
+	}, pool, rootAgentPolicies, nil)
+	if len(r1) != 1 || r1[0].ProductCode != "PIX_A" || r1[0].PolicyScope != router.PolicyScopeAgent {
+		t.Fatalf("expected merchant to inherit root agent PIX_A, got %+v", r1)
+	}
+
+	// 2. 直属二级代理 20 单独配置 PIX->PIX_B -> 下级商户 PIX 优先继承直属代理 20，CARD 仍继承顶层代理 10
+	withSubAgent := append(append([]router.MerchantPolicy{}, rootAgentPolicies...), router.MerchantPolicy{
+		TargetType: router.PolicyTargetAgent, TargetID: 20, ChannelProductID: 2, ChannelCode: "CH_B", MethodCode: "PIX", Currency: "BRL", PolicyType: 1, AllowFailover: true, WeightOverride: -1,
+	})
+	r2Pix := router.EvaluateRoute(router.RouteInput{
+		BizType: 1, MerchantID: 1001, AgentChain: []uint64{20, 10}, MethodCode: "PIX", CountryCode: "BR", Currency: "BRL", Amount: decimal.RequireFromString("100"),
+	}, pool, withSubAgent, nil)
+	if len(r2Pix) != 1 || r2Pix[0].ProductCode != "PIX_B" || r2Pix[0].PolicyScope != router.PolicyScopeAgent {
+		t.Fatalf("expected direct sub-agent PIX_B to override root agent, got %+v", r2Pix)
+	}
+	r2Card := router.EvaluateRoute(router.RouteInput{
+		BizType: 1, MerchantID: 1001, AgentChain: []uint64{20, 10}, MethodCode: "CARD", CountryCode: "BR", Currency: "BRL", Amount: decimal.RequireFromString("100"),
+	}, pool, withSubAgent, nil)
+	if len(r2Card) != 1 || r2Card[0].ProductCode != "CARD_A" || r2Card[0].PolicyScope != router.PolicyScopeAgent {
+		t.Fatalf("expected CARD to still inherit root agent CARD_A, got %+v", r2Card)
+	}
+
+	// 3. 商户组 30 配置 PIX->PIX_C -> 商户组优先级高于代理链
+	withGroup := append(append([]router.MerchantPolicy{}, withSubAgent...), router.MerchantPolicy{
+		TargetType: router.PolicyTargetGroup, TargetID: 30, ChannelProductID: 3, ChannelCode: "CH_C", MethodCode: "PIX", Currency: "BRL", PolicyType: 1, AllowFailover: true, WeightOverride: -1,
+	})
+	r3 := router.EvaluateRoute(router.RouteInput{
+		BizType: 1, MerchantID: 1001, GroupIDs: []uint64{30}, AgentChain: []uint64{20, 10}, MethodCode: "PIX", CountryCode: "BR", Currency: "BRL", Amount: decimal.RequireFromString("100"),
+	}, pool, withGroup, nil)
+	if len(r3) != 1 || r3[0].ProductCode != "PIX_C" || r3[0].PolicyScope != router.PolicyScopeGroup {
+		t.Fatalf("expected group PIX_C to override agent chain, got %+v", r3)
+	}
+
+	// 4. 商户 1001 自身配置 PIX->PIX_D -> 商户自身最高优先级覆盖商户组与代理链，同时 CARD 仍继承代理
+	withMerchant := append(append([]router.MerchantPolicy{}, withGroup...), router.MerchantPolicy{
+		TargetType: router.PolicyTargetMerchant, TargetID: 1001, ChannelProductID: 4, ChannelCode: "CH_D", MethodCode: "PIX", Currency: "BRL", PolicyType: 1, AllowFailover: true, WeightOverride: -1,
+	})
+	r4Pix := router.EvaluateRoute(router.RouteInput{
+		BizType: 1, MerchantID: 1001, GroupIDs: []uint64{30}, AgentChain: []uint64{20, 10}, MethodCode: "PIX", CountryCode: "BR", Currency: "BRL", Amount: decimal.RequireFromString("100"),
+	}, pool, withMerchant, nil)
+	if len(r4Pix) != 1 || r4Pix[0].ProductCode != "PIX_D" || r4Pix[0].PolicyScope != router.PolicyScopeMerchant {
+		t.Fatalf("expected merchant PIX_D to override group & agent, got %+v", r4Pix)
+	}
+	r4Card := router.EvaluateRoute(router.RouteInput{
+		BizType: 1, MerchantID: 1001, GroupIDs: []uint64{30}, AgentChain: []uint64{20, 10}, MethodCode: "CARD", CountryCode: "BR", Currency: "BRL", Amount: decimal.RequireFromString("100"),
+	}, pool, withMerchant, nil)
+	if len(r4Card) != 1 || r4Card[0].ProductCode != "CARD_A" || r4Card[0].PolicyScope != router.PolicyScopeAgent {
+		t.Fatalf("expected CARD to keep inheriting agent CARD_A even after merchant overrode PIX, got %+v", r4Card)
+	}
+
+	// 5. 顶层代理拉黑 CH_D (PolicyType=2) -> 黑名单全链路叠加生效，商户即使自选也不可穿透
+	withBlacklist := append(append([]router.MerchantPolicy{}, withMerchant...), router.MerchantPolicy{
+		TargetType: router.PolicyTargetAgent, TargetID: 10, ChannelCode: "CH_D", MethodCode: "PIX", Currency: "BRL", PolicyType: 2, WeightOverride: -1,
+	})
+	r5 := router.EvaluateRoute(router.RouteInput{
+		BizType: 1, MerchantID: 1001, GroupIDs: []uint64{30}, AgentChain: []uint64{20, 10}, MethodCode: "PIX", CountryCode: "BR", Currency: "BRL", Amount: decimal.RequireFromString("100"),
+	}, pool, withBlacklist, nil)
+	if len(r5) != 0 {
+		t.Fatalf("expected root agent blacklist to block CH_D across hierarchy, got %+v", r5)
+	}
+}

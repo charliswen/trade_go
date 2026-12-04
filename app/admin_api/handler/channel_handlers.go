@@ -23,7 +23,11 @@ func channelRoutes(svcCtx *svc.ServiceContext) []RouteSpec {
 		{Method: http.MethodGet, Path: "/v1/channels/adapters", Auth: AuthPerm, Perms: []string{perm.ChannelView}, Handler: listAdapterMetadataHandler(svcCtx)},
 		{Method: http.MethodGet, Path: "/v1/channels/accounts", Auth: AuthPerm, Perms: []string{perm.ChannelView}, Handler: listChannelAccountsHandler(svcCtx)},
 		{Method: http.MethodPost, Path: "/v1/channels/accounts", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: upsertChannelAccountHandler(svcCtx)},
+		{Method: http.MethodGet, Path: "/v1/channels/products", Auth: AuthPerm, Perms: []string{perm.ChannelView}, Handler: listChannelProductsHandler(svcCtx)},
 		{Method: http.MethodPost, Path: "/v1/channels/products", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: upsertChannelProductHandler(svcCtx)},
+		{Method: http.MethodGet, Path: "/v1/channels/policies", Auth: AuthPerm, Perms: []string{perm.ChannelView}, Handler: listChannelPoliciesHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/channels/policies/batch", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: batchAssignChannelPoliciesHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/channels/policies/clear", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: clearChannelPoliciesHandler(svcCtx)},
 		{Method: http.MethodGet, Path: "/v1/channels/domains", Auth: AuthPerm, Perms: []string{perm.ChannelView}, Handler: listChannelDomainsHandler(svcCtx)},
 		{Method: http.MethodPost, Path: "/v1/channels/domains", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: upsertChannelDomainHandler(svcCtx)},
 	}
@@ -194,12 +198,34 @@ func upsertChannelAccountHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	}
 }
 
-// upsertChannelProductHandler 新增或更新通道开通产品（POST /v1/channels/products）。
+// listChannelProductsHandler 查询通道产品档位列表（GET /v1/channels/products），支持按通道/MID/方式/国家/币种筛选。
+func listChannelProductsHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		resp, err := svcCtx.ChannelRpc.ListChannelProducts(r.Context(), &chpb.ListChannelProductsReq{
+			ChannelCode: q.Get("channel_code"),
+			AccountCode: q.Get("account_code"),
+			BizType:     int32(parseInt64(q.Get("biz_type"), 0)),
+			MethodCode:  q.Get("method_code"),
+			CountryCode: q.Get("country_code"),
+			Currency:    q.Get("currency"),
+			Status:      int32(parseInt64(q.Get("status"), 0)),
+		})
+		if err != nil {
+			writeChannelRPCError(w, r, "failed to list channel products", err)
+			return
+		}
+		writeJSON(w, http.StatusOK, resp)
+	}
+}
+
+// upsertChannelProductHandler 新增或更新通道开通产品档位（POST /v1/channels/products），支持同方式配置多个不同限额档位。
 func upsertChannelProductHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ac, _ := adminauth.FromContext(r.Context())
 		var body struct {
 			ProductCode       string `json:"product_code"`
+			ProductName       string `json:"product_name"`
 			AccountCode       string `json:"account_code"`
 			BizType           int32  `json:"biz_type"`
 			MethodCode        string `json:"method_code"`
@@ -214,6 +240,7 @@ func upsertChannelProductHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 			SupportPreauth    bool   `json:"support_preauth"`
 			SupportRefund     bool   `json:"support_refund"`
 			SettleDays        int32  `json:"settle_days"`
+			Priority          int32  `json:"priority"`
 			Status            int32  `json:"status"`
 			Remark            string `json:"remark"`
 		}
@@ -223,6 +250,7 @@ func upsertChannelProductHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 		}
 		resp, err := svcCtx.ChannelRpc.UpsertChannelProduct(r.Context(), &chpb.UpsertChannelProductReq{
 			ProductCode:       body.ProductCode,
+			ProductName:       body.ProductName,
 			AccountCode:       body.AccountCode,
 			BizType:           body.BizType,
 			MethodCode:        body.MethodCode,
@@ -237,12 +265,112 @@ func upsertChannelProductHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 			SupportPreauth:    body.SupportPreauth,
 			SupportRefund:     body.SupportRefund,
 			SettleDays:        body.SettleDays,
+			Priority:          body.Priority,
 			Status:            body.Status,
 			Remark:            body.Remark,
 			OperatorId:        operatorAccountID(ac),
 		})
 		if err != nil {
 			writeChannelRPCError(w, r, "failed to upsert channel product", err)
+			return
+		}
+		writeJSON(w, http.StatusOK, resp)
+	}
+}
+
+// listChannelPoliciesHandler 查询多主体（商户 / 商户组 / 代理）专属通道产品绑定列表（GET /v1/channels/policies）。
+func listChannelPoliciesHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		resp, err := svcCtx.ChannelRpc.ListChannelPolicies(r.Context(), &chpb.ListChannelPoliciesReq{
+			TargetType:       int32(parseInt64(q.Get("target_type"), 0)),
+			TargetId:         uint64(parseInt64(q.Get("target_id"), 0)),
+			BizType:          int32(parseInt64(q.Get("biz_type"), 0)),
+			MethodCode:       q.Get("method_code"),
+			Currency:         q.Get("currency"),
+			ChannelProductId: uint64(parseInt64(q.Get("channel_product_id"), 0)),
+			Status:           int32(parseInt64(q.Get("status"), 0)),
+		})
+		if err != nil {
+			writeChannelRPCError(w, r, "failed to list channel policies", err)
+			return
+		}
+		writeJSON(w, http.StatusOK, resp)
+	}
+}
+
+// batchAssignChannelPoliciesHandler 批量给多个商户/商户组/代理指派多个通道产品（POST /v1/channels/policies/batch）。
+func batchAssignChannelPoliciesHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		ac, _ := adminauth.FromContext(r.Context())
+		var body struct {
+			TargetType     int32    `json:"target_type"`
+			TargetIDs      []uint64 `json:"target_ids"`
+			AppID          uint64   `json:"app_id"`
+			ProductIDs     []uint64 `json:"product_ids"`
+			PolicyType     int32    `json:"policy_type"`
+			Mode           string   `json:"mode"`
+			AllowFailover  bool     `json:"allow_failover"`
+			WeightOverride int64    `json:"weight_override"`
+			DailyLimit     string   `json:"daily_limit"`
+			MonthlyLimit   string   `json:"monthly_limit"`
+			Remark         string   `json:"remark"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			errx.WriteError(w, r, errx.BadRequest("invalid batch assign channel policies body"))
+			return
+		}
+		resp, err := svcCtx.ChannelRpc.BatchAssignChannelPolicies(r.Context(), &chpb.BatchAssignChannelPoliciesReq{
+			TargetType:     body.TargetType,
+			TargetIds:      body.TargetIDs,
+			AppId:          body.AppID,
+			ProductIds:     body.ProductIDs,
+			PolicyType:     body.PolicyType,
+			Mode:           body.Mode,
+			AllowFailover:  body.AllowFailover,
+			WeightOverride: body.WeightOverride,
+			DailyLimit:     body.DailyLimit,
+			MonthlyLimit:   body.MonthlyLimit,
+			Remark:         body.Remark,
+			OperatorId:     operatorAccountID(ac),
+		})
+		if err != nil {
+			writeChannelRPCError(w, r, "failed to batch assign channel policies", err)
+			return
+		}
+		writeJSON(w, http.StatusOK, resp)
+	}
+}
+
+// clearChannelPoliciesHandler 清空指定商户/商户组/代理的专属通道策略（POST /v1/channels/policies/clear），使其恢复继承上级配置。
+func clearChannelPoliciesHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		ac, _ := adminauth.FromContext(r.Context())
+		var body struct {
+			TargetType int32    `json:"target_type"`
+			TargetIDs  []uint64 `json:"target_ids"`
+			BizType    int32    `json:"biz_type"`
+			MethodCode string   `json:"method_code"`
+			Currency   string   `json:"currency"`
+			PolicyType int32    `json:"policy_type"`
+			Remark     string   `json:"remark"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			errx.WriteError(w, r, errx.BadRequest("invalid clear channel policies body"))
+			return
+		}
+		resp, err := svcCtx.ChannelRpc.ClearChannelPolicies(r.Context(), &chpb.ClearChannelPoliciesReq{
+			TargetType: body.TargetType,
+			TargetIds:  body.TargetIDs,
+			BizType:    body.BizType,
+			MethodCode: body.MethodCode,
+			Currency:   body.Currency,
+			PolicyType: body.PolicyType,
+			OperatorId: operatorAccountID(ac),
+			Remark:     body.Remark,
+		})
+		if err != nil {
+			writeChannelRPCError(w, r, "failed to clear channel policies", err)
 			return
 		}
 		writeJSON(w, http.StatusOK, resp)

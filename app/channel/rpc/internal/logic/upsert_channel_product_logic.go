@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"strings"
+	"time"
 
 	"github.com/zeromicro/go-zero/core/logx"
 	"google.golang.org/grpc/codes"
@@ -19,9 +20,9 @@ import (
 	"github.com/charliswen/trade_go/pkg/payutil"
 )
 
-// UpsertChannelProductLogic 处理管理后台新增或更新通道开通产品（t_channel_product），
-// 校验产品国家/币种是否位于所属上游通道配置的 supported_countries / supported_currencies 范围内，
-// 落库后广播淘汰产品缓存并写入审计日志。
+// UpsertChannelProductLogic 处理管理后台新增或更新通道开通产品（t_channel_product）：
+// 支持同一通道/MID 下针对同一种代收/代付方式配置多个不同限额档位（以 product_code 唯一区分），
+// 校验国家/币种处于所属通道配置范围内，落库后广播淘汰产品缓存并写入审计日志。
 type UpsertChannelProductLogic struct {
 	ctx    context.Context
 	svcCtx *svc.ServiceContext
@@ -37,7 +38,7 @@ func NewUpsertChannelProductLogic(ctx context.Context, svcCtx *svc.ServiceContex
 	}
 }
 
-// UpsertChannelProduct 新增或更新单个通道产品记录。
+// UpsertChannelProduct 新增或更新单个通道产品档位记录。
 func (l *UpsertChannelProductLogic) UpsertChannelProduct(in *pb.UpsertChannelProductReq) (*pb.UpsertChannelProductResp, error) {
 	productCode := strings.TrimSpace(in.ProductCode)
 	acctCode := strings.TrimSpace(in.AccountCode)
@@ -123,6 +124,14 @@ func (l *UpsertChannelProductLogic) UpsertChannelProduct(in *pb.UpsertChannelPro
 	if settleDays < 0 {
 		settleDays = 0
 	}
+	priority := int64(in.Priority)
+	if priority <= 0 {
+		priority = 100
+	}
+	productName := strings.TrimSpace(in.ProductName)
+	if productName == "" {
+		productName = productCode
+	}
 
 	existing, findErr := l.svcCtx.ProductModel.FindOneByProductCode(l.ctx, productCode)
 	if findErr != nil && !errors.Is(findErr, model.ErrNotFound) {
@@ -136,6 +145,7 @@ func (l *UpsertChannelProductLogic) UpsertChannelProduct(in *pb.UpsertChannelPro
 
 	row := &model.TChannelProduct{
 		ProductCode:       productCode,
+		ProductName:       productName,
 		ChannelId:         ch.Id,
 		ChannelCode:       ch.ChannelCode,
 		ChannelAccountId:  acc.Id,
@@ -154,6 +164,7 @@ func (l *UpsertChannelProductLogic) UpsertChannelProduct(in *pb.UpsertChannelPro
 		SupportPreauth:    boolToInt64(in.SupportPreauth),
 		SupportRefund:     boolToInt64(in.SupportRefund),
 		SettleDays:        settleDays,
+		Priority:          priority,
 		Status:            st,
 		Remark:            strings.TrimSpace(in.Remark),
 	}
@@ -202,8 +213,44 @@ func (l *UpsertChannelProductLogic) UpsertChannelProduct(in *pb.UpsertChannelPro
 		})
 	}
 
+	if reloaded, err := l.svcCtx.ProductModel.FindOneByProductCode(l.ctx, productCode); err == nil && reloaded != nil {
+		row = reloaded
+	}
 	return &pb.UpsertChannelProductResp{
 		Id:          uint64(row.Id),
 		ProductCode: row.ProductCode,
+		Product:     buildChannelProductInfo(row),
 	}, nil
+}
+
+func buildChannelProductInfo(row *model.TChannelProduct) *pb.ChannelProductInfo {
+	if row == nil {
+		return nil
+	}
+	return &pb.ChannelProductInfo{
+		Id:                uint64(row.Id),
+		ProductCode:       row.ProductCode,
+		ProductName:       row.ProductName,
+		ChannelId:         uint64(row.ChannelId),
+		ChannelCode:       row.ChannelCode,
+		ChannelAccountId:  uint64(row.ChannelAccountId),
+		AccountCode:       row.AccountCode,
+		BizType:           int32(row.BizType),
+		MethodCode:        row.MethodCode,
+		CountryCode:       row.CountryCode,
+		Currency:          row.Currency,
+		ChannelMethodCode: row.ChannelMethodCode,
+		IntegrationMode:   int32(row.IntegrationMode),
+		MinAmount:         row.MinAmount.StringFixed(6),
+		MaxAmount:         row.MaxAmount.StringFixed(6),
+		FixedAmounts:      row.FixedAmounts,
+		Support_3Ds:       row.Support3Ds == 1,
+		SupportPreauth:    row.SupportPreauth == 1,
+		SupportRefund:     row.SupportRefund == 1,
+		SettleDays:        int32(row.SettleDays),
+		Priority:          int32(row.Priority),
+		Status:            int32(row.Status),
+		Remark:            row.Remark,
+		CreatedAt:         row.CreatedAt.UTC().Format(time.RFC3339),
+	}
 }

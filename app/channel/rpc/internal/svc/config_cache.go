@@ -23,6 +23,7 @@ const (
 	CacheScopeBankMapping  = "bank_mapping"  // 通道银行编码映射（t_channel_bank）
 	CacheScopeRoute        = "route"         // 路由规则与目标权重（t_route_rule + t_route_rule_target）
 	CacheScopeDomain       = "domain"        // 全局/分国家域名池配置（t_channel_domain_pool）
+	CacheScopePolicy       = "policy"        // 多主体（商户/商户组/代理）通道产品策略（t_merchant_channel_policy）
 )
 
 // RouteRuleWithTargets 聚合单条启用中的路由规则及其按顺序排列的候选通道目标，便于路由引擎直接缓存与评分。
@@ -43,6 +44,7 @@ type ChannelConfigCache struct {
 	bankMappings  *hotcache.Cache[map[string]string]
 	routeRules    *hotcache.Cache[[]RouteRuleWithTargets]
 	domains       *hotcache.Cache[[]model.TChannelDomainPool]
+	policies      *hotcache.Cache[[]model.TMerchantChannelPolicy]
 }
 
 // NewChannelConfigCache 初始化通道高频配置二级缓存并自动向 hotcache.Manager 注册各作用域。
@@ -100,6 +102,12 @@ func NewChannelConfigCache(
 			L2Prefix: "hotcache:channel:domain:",
 			L2:       l2,
 		}),
+		policies: hotcache.New[[]model.TMerchantChannelPolicy](hotcache.Options{
+			L1TTL:    minTTL(ruleL1TTL, 30*time.Second),
+			L2TTL:    minTTL(l2TTL, 3*time.Minute),
+			L2Prefix: "hotcache:channel:policy:",
+			L2:       l2,
+		}),
 	}
 
 	if manager != nil {
@@ -113,6 +121,7 @@ func NewChannelConfigCache(
 		manager.Register(CacheScopeBankMapping, cc.bankMappings)
 		manager.Register(CacheScopeRoute, cc.routeRules)
 		manager.Register(CacheScopeDomain, cc.domains)
+		manager.Register(CacheScopePolicy, cc.policies)
 	}
 	return cc
 }
@@ -141,10 +150,10 @@ func (c *ChannelConfigCache) GetChannelProducts(ctx context.Context, bizType int
 	key := fmt.Sprintf("%d:%s:%s", bizType, country, ccy)
 	return c.products.GetOrLoad(ctx, key, func(loadCtx context.Context) ([]model.TChannelProduct, error) {
 		var rows []model.TChannelProduct
-		const q = "SELECT `id`,`product_code`,`channel_id`,`channel_code`,`channel_account_id`,`account_code`,`biz_type`,`method_code`," +
+		const q = "SELECT `id`,`product_code`,`product_name`,`channel_id`,`channel_code`,`channel_account_id`,`account_code`,`biz_type`,`method_code`," +
 			"`country_code`,`currency`,`channel_method_code`,`integration_mode`,`defer_pay`,`min_amount`,`max_amount`,`fixed_amounts`," +
-			"`support_3ds`,`support_preauth`,`support_refund`,`settle_days`,`status`,`remark`,`created_at`,`updated_at` " +
-			"FROM `t_channel_product` WHERE `biz_type` = ? AND `currency` = ? AND (`country_code` = ? OR `country_code` = '') AND `status` = 1 ORDER BY `id` ASC"
+			"`support_3ds`,`support_preauth`,`support_refund`,`settle_days`,`priority`,`status`,`remark`,`created_at`,`updated_at` " +
+			"FROM `t_channel_product` WHERE `biz_type` = ? AND `currency` = ? AND (`country_code` = ? OR `country_code` = '') AND `status` = 1 ORDER BY `priority` ASC, `id` ASC"
 		if err := c.db.QueryRowsCtx(loadCtx, &rows, q, bizType, ccy, country); err != nil {
 			return nil, err
 		}
@@ -359,6 +368,38 @@ func (c *ChannelConfigCache) InvalidateDomains(ctx context.Context, reason strin
 	}
 	_ = c.notify(ctx, CacheScopeDomain, "", reason)
 	return c.notify(ctx, CacheScopeChannel, "", reason)
+}
+
+// GetTargetPolicies 获取指定主体（1:商户 / 2:商户组 / 3:代理）在指定业务类型下启用中的全部通道策略（L1+L2 热更缓存）。
+func (c *ChannelConfigCache) GetTargetPolicies(ctx context.Context, targetType int64, targetID uint64, bizType int64) ([]model.TMerchantChannelPolicy, error) {
+	if c == nil || c.policies == nil || targetID == 0 {
+		return nil, nil
+	}
+	key := fmt.Sprintf("%d:%d:%d", targetType, targetID, bizType)
+	return c.policies.GetOrLoad(ctx, key, func(loadCtx context.Context) ([]model.TMerchantChannelPolicy, error) {
+		var rows []model.TMerchantChannelPolicy
+		const q = "SELECT `id`,`biz_type`,`target_type`,`target_id`,`app_id`,`channel_product_id`,`channel_code`,`channel_account_id`," +
+			"`method_code`,`currency`,`policy_type`,`allow_failover`,`weight_override`,`daily_limit`,`monthly_limit`,`status`,`remark`,`created_at`,`updated_at` " +
+			"FROM `t_merchant_channel_policy` WHERE `target_type` = ? AND `target_id` = ? AND `biz_type` = ? AND `status` = 1 ORDER BY `id` ASC"
+		if err := c.db.QueryRowsCtx(loadCtx, &rows, q, targetType, targetID, bizType); err != nil {
+			return nil, err
+		}
+		return rows, nil
+	})
+}
+
+// InvalidatePolicies 淘汰受影响主体的通道策略 L2 Redis 与全集群 L1 缓存，实现批量配置与代理继承调整零重启即时生效。
+func (c *ChannelConfigCache) InvalidatePolicies(ctx context.Context, targetType int64, targetIDs []uint64, reason string) error {
+	if c != nil && c.policies != nil {
+		for _, tid := range targetIDs {
+			if tid == 0 {
+				continue
+			}
+			_ = c.policies.Delete(ctx, fmt.Sprintf("%d:%d:1", targetType, tid))
+			_ = c.policies.Delete(ctx, fmt.Sprintf("%d:%d:2", targetType, tid))
+		}
+	}
+	return c.notify(ctx, CacheScopePolicy, "", reason)
 }
 
 // InvalidateAll 清空通道域全部 L1 缓存并向全集群广播热更新。

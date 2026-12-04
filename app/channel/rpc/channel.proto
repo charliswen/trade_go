@@ -168,7 +168,49 @@ message UpsertChannelAccountResp {
   ChannelAccountInfo account = 1;
 }
 
-// 新增或更新通道开通产品（用于智能路由按国家/币种/支付方式/金额范围匹配）。
+// 通道开通产品详情（支持同通道/MID 同支付方式配置多个不同限额档位）。
+message ChannelProductInfo {
+  uint64 id = 1;
+  string product_code = 2;
+  string product_name = 3;
+  uint64 channel_id = 4;
+  string channel_code = 5;
+  uint64 channel_account_id = 6;
+  string account_code = 7;
+  int32 biz_type = 8; // 1:代收; 2:代付
+  string method_code = 9;
+  string country_code = 10;
+  string currency = 11;
+  string channel_method_code = 12;
+  int32 integration_mode = 13;
+  string min_amount = 14;
+  string max_amount = 15;
+  string fixed_amounts = 16;
+  bool support_3ds = 17;
+  bool support_preauth = 18;
+  bool support_refund = 19;
+  int32 settle_days = 20;
+  int32 priority = 21; // 同方式多产品优先顺序（越小越优先）
+  int32 status = 22;
+  string remark = 23;
+  string created_at = 24;
+}
+
+message ListChannelProductsReq {
+  string channel_code = 1;
+  string account_code = 2;
+  int32 biz_type = 3; // 0:全部; 1:代收; 2:代付
+  string method_code = 4;
+  string country_code = 5;
+  string currency = 6;
+  int32 status = 7; // 0:全部; 1:启用; 2:暂停; 3:禁用
+}
+
+message ListChannelProductsResp {
+  repeated ChannelProductInfo items = 1;
+}
+
+// 新增或更新通道开通产品（支持同通道同方式配置多个不同限额档位，通过 product_code 唯一区分）。
 message UpsertChannelProductReq {
   string product_code = 1;
   string account_code = 2;
@@ -188,11 +230,92 @@ message UpsertChannelProductReq {
   int32 status = 16; // 1:启用; 2:维护暂停; 3:禁用
   string remark = 17;
   uint64 operator_id = 18;
+  string product_name = 19; // 通道产品名称（如 PIX小额通道 / PIX大额通道）
+  int32 priority = 20;      // 同方式多产品优先顺序（越小越优先，默认 100）
 }
 
 message UpsertChannelProductResp {
   uint64 id = 1;
   string product_code = 2;
+  ChannelProductInfo product = 3;
+}
+
+// 多主体（商户 / 商户组 / 代理）专属通道产品策略条目。
+message ChannelPolicyInfo {
+  uint64 id = 1;
+  int32 biz_type = 2;            // 1:代收; 2:代付
+  int32 target_type = 3;         // 1:指定商户; 2:商户分组; 3:代理商
+  uint64 target_id = 4;          // 商户ID / 分组ID / 代理ID
+  uint64 app_id = 5;             // 应用ID（0表示主体全局）
+  uint64 channel_product_id = 6; // 精确绑定的通道产品ID（0表示整通道或整MID粒度）
+  string product_code = 7;       // 冗余展示产品编码
+  string product_name = 8;       // 冗余展示产品名称
+  string channel_code = 9;
+  uint64 channel_account_id = 10;
+  string account_code = 11;
+  string method_code = 12;
+  string currency = 13;
+  int32 policy_type = 14;        // 1:指定白名单池; 2:黑名单; 3:权重覆盖; 4:锁定禁止切换
+  bool allow_failover = 15;
+  int64 weight_override = 16;
+  string daily_limit = 17;
+  string monthly_limit = 18;
+  int32 status = 19;             // 1:启用; 2:禁用
+  string remark = 20;
+  string created_at = 21;
+}
+
+message ListChannelPoliciesReq {
+  int32 target_type = 1; // 0:全部; 1:商户; 2:商户组; 3:代理
+  uint64 target_id = 2;
+  int32 biz_type = 3;    // 0:全部; 1:代收; 2:代付
+  string method_code = 4;
+  string currency = 5;
+  uint64 channel_product_id = 6;
+  int32 status = 7;      // 0:全部; 1:启用; 2:禁用
+}
+
+message ListChannelPoliciesResp {
+  repeated ChannelPolicyInfo items = 1;
+}
+
+// 批量给一个或多个主体（商户 / 商户组 / 代理）绑定一个或多个指定通道产品：
+// - 支持同时勾选同一通道下同方式但不同限额档位的多个产品（如 PIX 小额 + PIX 大额）；
+// - mode="REPLACE" 时，按本次产品覆盖的 (biz_type, method_code, currency) 维度全量替换为本次勾选列表；
+// - mode="APPEND" 时增量追加/更新；写库后立即广播全集群热更新。
+message BatchAssignChannelPoliciesReq {
+  int32 target_type = 1;           // 1:指定商户; 2:商户分组; 3:代理商
+  repeated uint64 target_ids = 2;  // 批量主体 ID 列表
+  uint64 app_id = 3;               // 可选应用 ID（默认 0）
+  repeated uint64 product_ids = 4; // 批量指定通道产品 ID 列表（可含多个同方式不同限额产品）
+  int32 policy_type = 5;           // 1:指定白名单池(默认); 2:黑名单; 3:权重覆盖; 4:锁定
+  string mode = 6;                 // REPLACE（默认按涉及方式+币种全量替换）或 APPEND（增量追加）
+  bool allow_failover = 7;         // 是否允许在白名单池内切通道
+  int64 weight_override = 8;       // -1 表示不覆盖权重
+  string daily_limit = 9;
+  string monthly_limit = 10;
+  string remark = 11;
+  uint64 operator_id = 12;
+}
+
+message BatchAssignChannelPoliciesResp {
+  int64 affected_count = 1;
+}
+
+// 清空指定主体（商户 / 商户组 / 代理）在某维度下的专属通道策略（清空后下级自动恢复继承上级代理/分组配置）。
+message ClearChannelPoliciesReq {
+  int32 target_type = 1;          // 1:指定商户; 2:商户分组; 3:代理商
+  repeated uint64 target_ids = 2; // 批量主体 ID 列表
+  int32 biz_type = 3;             // 0:全部; 1:代收; 2:代付
+  string method_code = 4;         // 可选：仅清空指定支付方式
+  string currency = 5;            // 可选：仅清空指定币种
+  int32 policy_type = 6;          // 0:全部; 1:白名单; 2:黑名单; 3:权重; 4:锁定
+  uint64 operator_id = 7;
+  string remark = 8;
+}
+
+message ClearChannelPoliciesResp {
+  int64 deleted_count = 1;
 }
 
 // 通道域名池配置项（对应 t_channel_domain_pool，支持按国家与全局通用热更新，无需重启服务）。
@@ -331,7 +454,9 @@ message SelectRouteReq {
   string currency = 7;
   string amount = 8; // decimal 字符串
   string card_bin = 9;
-  repeated string exclude_channels = 10; // 级联重试时排除已失败通道
+  repeated string exclude_channels = 10; // 级联重试时排除已失败通道或产品编码
+  repeated uint64 group_ids = 11;        // 商户所属商户组 ID 列表（用于分组策略匹配）
+  repeated uint64 agent_chain = 12;      // 商户上级代理链（按从直属代理到顶层代理顺序，用于代理继承）
 }
 
 message RouteCandidate {
@@ -343,6 +468,10 @@ message RouteCandidate {
   bool support_partial_auto_refund = 6;
   bool allow_failover = 7;
   int32 minor_unit = 8;
+  uint64 product_id = 9;     // 命中的具体通道产品 ID（区分同通道同方式不同限额档位）
+  string product_code = 10;  // 命中的通道产品编码
+  string product_name = 11;  // 命中的通道产品名称
+  string policy_scope = 12;  // 命中的策略层级：MERCHANT / GROUP / AGENT / GLOBAL
 }
 
 message SelectRouteResp {
@@ -574,7 +703,11 @@ service Channel {
   rpc UpsertChannel(UpsertChannelReq) returns (UpsertChannelResp);
   rpc ListChannelAccounts(ListChannelAccountsReq) returns (ListChannelAccountsResp);
   rpc UpsertChannelAccount(UpsertChannelAccountReq) returns (UpsertChannelAccountResp);
+  rpc ListChannelProducts(ListChannelProductsReq) returns (ListChannelProductsResp);
   rpc UpsertChannelProduct(UpsertChannelProductReq) returns (UpsertChannelProductResp);
+  rpc ListChannelPolicies(ListChannelPoliciesReq) returns (ListChannelPoliciesResp);
+  rpc BatchAssignChannelPolicies(BatchAssignChannelPoliciesReq) returns (BatchAssignChannelPoliciesResp);
+  rpc ClearChannelPolicies(ClearChannelPoliciesReq) returns (ClearChannelPoliciesResp);
   rpc ListChannelDomains(ListChannelDomainsReq) returns (ListChannelDomainsResp);
   rpc UpsertChannelDomain(UpsertChannelDomainReq) returns (UpsertChannelDomainResp);
   rpc ListAdapterMetadata(ListAdapterMetadataReq) returns (ListAdapterMetadataResp);

@@ -1,11 +1,13 @@
 // Package router 提供渠道域纯内存、零外部 I/O、零 float64 的核心选路算法：
 // 1. 通道支持的国家与币种列表归一化与精确匹配（含 "*" 全局通配符）；
-// 2. 智能路由候选筛选、商户黑白名单/锁定策略叠加、路由规则匹配与多维排序。
+// 2. 同通道同方式多限额档位产品筛选与优先级排序；
+// 3. 多主体（商户 > 商户组 > 直属代理 > 上级代理链 > 全局默认）按「业务类型 + 支付方式 + 币种」维度的分级继承与覆盖。
 package router
 
 import (
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/shopspring/decimal"
@@ -13,6 +15,51 @@ import (
 	"github.com/charliswen/trade_go/pkg/conv"
 	"github.com/charliswen/trade_go/pkg/payutil"
 )
+
+// 策略绑定主体类型常量（与 t_merchant_channel_policy.target_type 严格对齐）。
+const (
+	PolicyTargetMerchant int64 = 1 // 指定商户
+	PolicyTargetGroup    int64 = 2 // 商户分组
+	PolicyTargetAgent    int64 = 3 // 代理商（支持多级代理链由近及远继承）
+)
+
+// 路由命中的生效策略作用域标识（便于路由排错与监控观测）。
+const (
+	PolicyScopeMerchant = "MERCHANT"
+	PolicyScopeGroup    = "GROUP"
+	PolicyScopeAgent    = "AGENT"
+	PolicyScopeGlobal   = "GLOBAL"
+)
+
+// ParseAgentChain 将 t_merchant.agent_id 与 t_merchant.agent_ids（如 ",1,5,12,"）解析为
+// 「从直属代理到顶层代理（由近及远）」去重后的代理 ID 切片（如 [12, 5, 1]）。
+func ParseAgentChain(directAgentID uint64, agentIDsCSV string) []uint64 {
+	seen := make(map[uint64]struct{}, 4)
+	out := make([]uint64, 0, 4)
+	appendID := func(id uint64) {
+		if id == 0 {
+			return
+		}
+		if _, dup := seen[id]; dup {
+			return
+		}
+		seen[id] = struct{}{}
+		out = append(out, id)
+	}
+	appendID(directAgentID)
+	// t_merchant.agent_ids 按根代理->直属代理升序存放，逆序遍历以保证最近的上级代理优先
+	parts := strings.Split(agentIDsCSV, ",")
+	for i := len(parts) - 1; i >= 0; i-- {
+		tok := strings.TrimSpace(parts[i])
+		if tok == "" {
+			continue
+		}
+		if id, err := strconv.ParseUint(tok, 10, 64); err == nil {
+			appendID(id)
+		}
+	}
+	return out
+}
 
 // NormalizeCountryList 将国家码列表归一化为去重、大写的 ISO 3166-1 alpha-2 逗号串与切片；
 // 若包含 "*" 则归一化为单一通配符 "*"，表示全球不限。
@@ -88,10 +135,12 @@ func MatchesScopeCSV(scopeCSV, target string) bool {
 	return false
 }
 
-// RouteInput 描述一次路由选路请求的交易上下文。
+// RouteInput 描述一次路由选路请求的交易上下文（含商户组与由近及远的代理链）。
 type RouteInput struct {
 	BizType         int32
 	MerchantID      uint64
+	GroupIDs        []uint64 // 商户所属商户组 ID 列表
+	AgentChain      []uint64 // 上级代理链（按从直属代理到顶层代理顺序排列）
 	MethodCode      string
 	CountryCode     string
 	Currency        string
@@ -100,9 +149,12 @@ type RouteInput struct {
 	ExcludeChannels []string
 }
 
-// ProductCandidate 描述一个已启用且待评估的“通道 + MID 账号 + 产品”候选单元。
+// ProductCandidate 描述一个已启用且待评估的“通道 + MID 账号 + 产品档位”候选单元。
 type ProductCandidate struct {
 	ProductID                int64
+	ProductCode              string
+	ProductName              string
+	ProductPriority          int64 // 同方式多产品优先顺序（越小越优先，默认 100）
 	AccountID                int64
 	ChannelCode              string
 	AccountCode              string
@@ -124,8 +176,12 @@ type ProductCandidate struct {
 	ProductEnabled           bool
 }
 
-// MerchantPolicy 描述商户专属通道策略（1:白名单 2:黑名单 3:权重覆盖 4:锁定禁止切换）。
+// MerchantPolicy 描述绑定在指定主体（商户/商户组/代理）上的通道/产品策略：
+// 1:指定白名单池 2:黑名单禁止 3:权重覆盖 4:锁定禁止切换。
 type MerchantPolicy struct {
+	TargetType       int64  // 1:商户; 2:商户分组; 3:代理商（<=0 默认按商户 1 兼容）
+	TargetID         uint64 // 主体 ID
+	ChannelProductID int64  // >0 表示精确绑定到指定产品档位；0 表示按 ChannelCode/ChannelAccountID 生效
 	ChannelCode      string
 	ChannelAccountID int64 // 0 表示匹配该通道下全部 MID
 	MethodCode       string
@@ -160,8 +216,11 @@ type RouteRuleSpec struct {
 	Targets        []RouteRuleTargetSpec
 }
 
-// SelectedCandidate 表示通过全部规则过滤并排序后的最终路由候选通道。
+// SelectedCandidate 表示通过全部规则过滤并排序后的最终路由候选通道产品。
 type SelectedCandidate struct {
+	ProductID                int64
+	ProductCode              string
+	ProductName              string
 	ChannelCode              string
 	AccountCode              string
 	AdapterCode              string
@@ -171,13 +230,16 @@ type SelectedCandidate struct {
 	AllowFailover            bool
 	EffectiveWeight          int64
 	SortOrder                int64
+	ProductPriority          int64
 	MatchedRuleCode          string
+	PolicyScope              string // MERCHANT / GROUP / AGENT / GLOBAL
 }
 
 // EvaluateRoute 执行确定性纯内存智能路由筛选与排序：
-// 1. 过滤停用通道/账号/产品、国家与币种范围、支付方式、单笔限额、固定面额及排除通道；
-// 2. 叠加商户专属黑名单、锁定通道、白名单与权重覆盖策略；
-// 3. 匹配最高优先级路由规则并按（命中规则 > 排序值 ASC > 权重 DESC > 账号编码 ASC）输出候选列表。
+// 1. 过滤停用通道/账号/产品、国家与币种范围、支付方式、单笔限额、固定面额及排除通道/产品；
+// 2. 按「商户 > 商户组 > 直属代理 > 上级代理链 > 全局默认」在当前 (业务类型+支付方式+币种) 维度做分级继承与覆盖；
+//    黑名单(2)沿整条作用域链叠加生效；首个命中指定池(1)/锁定(4)的层级即成为唯一允许通道池，不再回落低优先级；
+// 3. 匹配最高优先级路由规则并按（命中规则 > 规则排序 ASC > 产品优先级 ASC > 权重 DESC > 产品编码 ASC）输出候选列表。
 func EvaluateRoute(
 	in RouteInput,
 	pool []ProductCandidate,
@@ -196,7 +258,7 @@ func EvaluateRoute(
 		}
 	}
 
-	// 1. 基础资质、国家/币种范围、方式、限额与排除列表过滤
+	// 1. 基础资质、国家/币种范围、支付方式、单笔限额/固定面额与排除列表过滤
 	eligible := make([]ProductCandidate, 0, len(pool))
 	for _, c := range pool {
 		if !c.ChannelEnabled || !c.AccountEnabled || !c.ProductEnabled {
@@ -207,6 +269,11 @@ func EvaluateRoute(
 		}
 		if _, skip := excluded[strings.ToUpper(c.AccountCode)]; skip {
 			continue
+		}
+		if c.ProductCode != "" {
+			if _, skip := excluded[strings.ToUpper(c.ProductCode)]; skip {
+				continue
+			}
 		}
 		if !MatchesScopeCSV(c.SupportedCountriesCSV, country) || !MatchesScopeCSV(c.SupportedCurrenciesCSV, currency) {
 			continue
@@ -229,10 +296,8 @@ func EvaluateRoute(
 		return nil
 	}
 
-	// 2. 筛选适用于当前方式/币种的商户策略，分别识别锁定(4)/白名单(1)/黑名单(2)/覆盖(3)
-	activePolicies := make([]MerchantPolicy, 0, len(policies))
-	hasLocked := false
-	hasWhitelist := false
+	// 2. 构建分级策略层级（商户 > 商户组 > 直属代理 > 上级代理链），按当前 (method, currency) 独立裁决
+	applicable := make([]MerchantPolicy, 0, len(policies))
 	for _, p := range policies {
 		if p.MethodCode != "" && method != "" && !strings.EqualFold(p.MethodCode, method) {
 			continue
@@ -240,12 +305,52 @@ func EvaluateRoute(
 		if p.Currency != "" && currency != "" && !strings.EqualFold(p.Currency, currency) {
 			continue
 		}
-		activePolicies = append(activePolicies, p)
-		switch p.PolicyType {
-		case 4:
-			hasLocked = true
-		case 1:
-			hasWhitelist = true
+		// 兼容旧调用方未填 TargetType/TargetID 时默认归属当前商户
+		if p.TargetType <= 0 {
+			p.TargetType = PolicyTargetMerchant
+			if p.TargetID == 0 {
+				p.TargetID = in.MerchantID
+			}
+		}
+		applicable = append(applicable, p)
+	}
+
+	tiers := buildPolicyTiers(in, applicable)
+
+	// 黑名单沿全部作用域链叠加生效；指定白名单(1)/锁定(4)取首个命中的最高优先级层级
+	var (
+		blacklists     []MerchantPolicy
+		winningScope   = PolicyScopeGlobal
+		winningPolicies []MerchantPolicy
+		hasLocked      bool
+		hasWhitelist   bool
+		weightPolicies []MerchantPolicy
+	)
+	for _, tier := range tiers {
+		for _, p := range tier.policies {
+			if p.PolicyType == 2 {
+				blacklists = append(blacklists, p)
+			}
+			if p.PolicyType == 3 {
+				weightPolicies = append(weightPolicies, p)
+			}
+		}
+		if len(winningPolicies) == 0 {
+			var tierDesignated []MerchantPolicy
+			for _, p := range tier.policies {
+				if p.PolicyType == 4 || p.PolicyType == 1 {
+					tierDesignated = append(tierDesignated, p)
+					if p.PolicyType == 4 {
+						hasLocked = true
+					} else {
+						hasWhitelist = true
+					}
+				}
+			}
+			if len(tierDesignated) > 0 {
+				winningScope = tier.name
+				winningPolicies = tierDesignated
+			}
 		}
 	}
 
@@ -260,23 +365,37 @@ func EvaluateRoute(
 
 	items := make([]scored, 0, len(eligible))
 	for _, c := range eligible {
+		// 任意层级的黑名单命中即一票否决
 		blacklisted := false
-		lockedMatch := false
-		whitelistMatch := false
+		for _, bl := range blacklists {
+			if policyMatchesCandidate(bl, c) {
+				blacklisted = true
+				break
+			}
+		}
+		if blacklisted {
+			continue
+		}
+
 		weight := c.DefaultWeight
 		if weight <= 0 {
 			weight = 100
 		}
+		prodPrio := c.ProductPriority
+		if prodPrio <= 0 {
+			prodPrio = 100
+		}
 		allowFailover := in.BizType == 1 // 默认仅代收允许自动级联切通道，代付保守关闭
 		policySetFailover := false
+		lockedMatch := false
+		whitelistMatch := false
 
-		for _, p := range activePolicies {
+		// 仅在胜出层级的指定/锁定策略中评估准入（若存在胜出层级但未命中，则严禁外泄至其他未指定通道）
+		for _, p := range winningPolicies {
 			if !policyMatchesCandidate(p, c) {
 				continue
 			}
 			switch p.PolicyType {
-			case 2:
-				blacklisted = true
 			case 4:
 				lockedMatch = true
 				allowFailover = false
@@ -286,23 +405,16 @@ func EvaluateRoute(
 				}
 			case 1:
 				whitelistMatch = true
-				allowFailover = p.AllowFailover
-				policySetFailover = true
-				if p.WeightOverride >= 0 {
-					weight = p.WeightOverride
-				}
-			case 3:
-				allowFailover = p.AllowFailover
-				policySetFailover = true
-				if p.WeightOverride >= 0 {
-					weight = p.WeightOverride
+				if !lockedMatch {
+					allowFailover = p.AllowFailover
+					policySetFailover = true
+					if p.WeightOverride >= 0 {
+						weight = p.WeightOverride
+					}
 				}
 			}
 		}
 
-		if blacklisted {
-			continue
-		}
 		if hasLocked && !lockedMatch {
 			continue
 		}
@@ -310,8 +422,25 @@ func EvaluateRoute(
 			continue
 		}
 
+		// 权重覆盖策略（按层级由高到低首个命中生效）
+		if !policySetFailover {
+			for _, wp := range weightPolicies {
+				if policyMatchesCandidate(wp, c) {
+					allowFailover = wp.AllowFailover
+					policySetFailover = true
+					if wp.WeightOverride >= 0 {
+						weight = wp.WeightOverride
+					}
+					break
+				}
+			}
+		}
+
 		items = append(items, scored{
 			cand: SelectedCandidate{
+				ProductID:                c.ProductID,
+				ProductCode:              c.ProductCode,
+				ProductName:              c.ProductName,
 				ChannelCode:              c.ChannelCode,
 				AccountCode:              c.AccountCode,
 				AdapterCode:              c.AdapterCode,
@@ -321,6 +450,8 @@ func EvaluateRoute(
 				AllowFailover:            allowFailover,
 				EffectiveWeight:          weight,
 				SortOrder:                1000,
+				ProductPriority:          prodPrio,
+				PolicyScope:              winningScope,
 			},
 			productID:     c.ProductID,
 			accountID:     c.AccountID,
@@ -353,7 +484,7 @@ func EvaluateRoute(
 		}
 	}
 
-	// 4. 稳定排序：命中规则优先 -> SortOrder 升序 -> EffectiveWeight 降序 -> AccountCode 升序
+	// 4. 稳定排序：命中规则优先 -> SortOrder 升序 -> ProductPriority 升序 -> EffectiveWeight 降序 -> ProductCode/AccountCode 升序
 	sort.SliceStable(items, func(i, j int) bool {
 		if items[i].ruleMatched != items[j].ruleMatched {
 			return items[i].ruleMatched
@@ -361,8 +492,14 @@ func EvaluateRoute(
 		if items[i].cand.SortOrder != items[j].cand.SortOrder {
 			return items[i].cand.SortOrder < items[j].cand.SortOrder
 		}
+		if items[i].cand.ProductPriority != items[j].cand.ProductPriority {
+			return items[i].cand.ProductPriority < items[j].cand.ProductPriority
+		}
 		if items[i].cand.EffectiveWeight != items[j].cand.EffectiveWeight {
 			return items[i].cand.EffectiveWeight > items[j].cand.EffectiveWeight
+		}
+		if items[i].cand.ProductCode != items[j].cand.ProductCode {
+			return items[i].cand.ProductCode < items[j].cand.ProductCode
 		}
 		return items[i].cand.AccountCode < items[j].cand.AccountCode
 	})
@@ -372,6 +509,72 @@ func EvaluateRoute(
 		out = append(out, it.cand)
 	}
 	return out
+}
+
+type policyTier struct {
+	name     string
+	policies []MerchantPolicy
+}
+
+// buildPolicyTiers 按「商户 > 商户组 > 直属代理 > 上级代理链（由近及远）」组织策略层级。
+func buildPolicyTiers(in RouteInput, applicable []MerchantPolicy) []policyTier {
+	tiers := make([]policyTier, 0, 2+len(in.AgentChain))
+
+	// Tier 0: 商户自身
+	if in.MerchantID > 0 {
+		var mPols []MerchantPolicy
+		for _, p := range applicable {
+			if p.TargetType == PolicyTargetMerchant && p.TargetID == in.MerchantID {
+				mPols = append(mPols, p)
+			}
+		}
+		if len(mPols) > 0 {
+			tiers = append(tiers, policyTier{name: PolicyScopeMerchant, policies: mPols})
+		}
+	}
+
+	// Tier 1: 商户所属分组
+	if len(in.GroupIDs) > 0 {
+		groupSet := make(map[uint64]struct{}, len(in.GroupIDs))
+		for _, gid := range in.GroupIDs {
+			if gid > 0 {
+				groupSet[gid] = struct{}{}
+			}
+		}
+		var gPols []MerchantPolicy
+		for _, p := range applicable {
+			if p.TargetType == PolicyTargetGroup {
+				if _, ok := groupSet[p.TargetID]; ok {
+					gPols = append(gPols, p)
+				}
+			}
+		}
+		if len(gPols) > 0 {
+			tiers = append(tiers, policyTier{name: PolicyScopeGroup, policies: gPols})
+		}
+	}
+
+	// Tier 2..N: 上级代理链（按从直属代理到顶层代理顺序，每一级独立成层以支持多级代理覆盖）
+	seenAgent := make(map[uint64]struct{}, len(in.AgentChain))
+	for _, aid := range in.AgentChain {
+		if aid == 0 {
+			continue
+		}
+		if _, dup := seenAgent[aid]; dup {
+			continue
+		}
+		seenAgent[aid] = struct{}{}
+		var aPols []MerchantPolicy
+		for _, p := range applicable {
+			if p.TargetType == PolicyTargetAgent && p.TargetID == aid {
+				aPols = append(aPols, p)
+			}
+		}
+		if len(aPols) > 0 {
+			tiers = append(tiers, policyTier{name: PolicyScopeAgent, policies: aPols})
+		}
+	}
+	return tiers
 }
 
 func amountInRange(amount, minAmt, maxAmt decimal.Decimal, fixedCSV string) bool {
@@ -400,7 +603,11 @@ func amountInRange(amount, minAmt, maxAmt decimal.Decimal, fixedCSV string) bool
 }
 
 func policyMatchesCandidate(p MerchantPolicy, c ProductCandidate) bool {
-	if !strings.EqualFold(p.ChannelCode, c.ChannelCode) {
+	// 精确产品级绑定：仅匹配对应 channel_product_id（支持同通道同 MID 下区分多个限额档位）
+	if p.ChannelProductID > 0 {
+		return p.ChannelProductID == c.ProductID
+	}
+	if p.ChannelCode != "" && !strings.EqualFold(p.ChannelCode, c.ChannelCode) {
 		return false
 	}
 	if p.ChannelAccountID > 0 && p.ChannelAccountID != c.AccountID {
@@ -410,12 +617,23 @@ func policyMatchesCandidate(p MerchantPolicy, c ProductCandidate) bool {
 }
 
 func findBestRule(in RouteInput, method, country, currency, cardBIN string, rules []RouteRuleSpec) *RouteRuleSpec {
+	groupSet := make(map[uint64]struct{}, len(in.GroupIDs))
+	for _, gid := range in.GroupIDs {
+		if gid > 0 {
+			groupSet[gid] = struct{}{}
+		}
+	}
+
 	var best *RouteRuleSpec
 	for i := range rules {
 		r := &rules[i]
-		// 仅匹配全局默认(1)或当前指定商户(3)
+		// 支持全局默认(1)、商户分组(2)与指定商户(3)
 		switch r.TargetType {
 		case 1:
+		case 2:
+			if _, ok := groupSet[uint64(r.TargetID)]; !ok {
+				continue
+			}
 		case 3:
 			if uint64(r.TargetID) != in.MerchantID {
 				continue

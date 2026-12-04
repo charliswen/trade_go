@@ -25,16 +25,14 @@ var (
 	tChannelProductRowsExpectAutoSet   = strings.Join(stringx.Remove(tChannelProductFieldNames, "`id`", "`create_at`", "`create_time`", "`created_at`", "`update_at`", "`update_time`", "`updated_at`"), ",")
 	tChannelProductRowsWithPlaceHolder = strings.Join(stringx.Remove(tChannelProductFieldNames, "`id`", "`create_at`", "`create_time`", "`created_at`", "`update_at`", "`update_time`", "`updated_at`"), "=?,") + "=?"
 
-	cacheTChannelProductIdPrefix                                                   = "cache:tChannelProduct:id:"
-	cacheTChannelProductChannelAccountIdBizTypeMethodCodeCountryCodeCurrencyPrefix = "cache:tChannelProduct:channelAccountId:bizType:methodCode:countryCode:currency:"
-	cacheTChannelProductProductCodePrefix                                          = "cache:tChannelProduct:productCode:"
+	cacheTChannelProductIdPrefix          = "cache:tChannelProduct:id:"
+	cacheTChannelProductProductCodePrefix = "cache:tChannelProduct:productCode:"
 )
 
 type (
 	tChannelProductModel interface {
 		Insert(ctx context.Context, data *TChannelProduct) (sql.Result, error)
 		FindOne(ctx context.Context, id int64) (*TChannelProduct, error)
-		FindOneByChannelAccountIdBizTypeMethodCodeCountryCodeCurrency(ctx context.Context, channelAccountId int64, bizType int64, methodCode string, countryCode string, currency string) (*TChannelProduct, error)
 		FindOneByProductCode(ctx context.Context, productCode string) (*TChannelProduct, error)
 		Update(ctx context.Context, data *TChannelProduct) error
 		Delete(ctx context.Context, id int64) error
@@ -48,6 +46,7 @@ type (
 	TChannelProduct struct {
 		Id                int64           `db:"id"`                  // 产品ID
 		ProductCode       string          `db:"product_code"`        // 通道产品唯一编码
+		ProductName       string          `db:"product_name"`        // 通道产品名称(便于区分同方式不同限额档位, 如PIX小额/PIX大额)
 		ChannelId         int64           `db:"channel_id"`          // 通道ID
 		ChannelCode       string          `db:"channel_code"`        // 通道编码
 		ChannelAccountId  int64           `db:"channel_account_id"`  // 通道账户/MID ID
@@ -66,6 +65,7 @@ type (
 		SupportPreauth    int64           `db:"support_preauth"`     // 是否支持预授权(0:否; 1:是)
 		SupportRefund     int64           `db:"support_refund"`      // 是否支持原路退款(0:否; 1:是)
 		SettleDays        int64           `db:"settle_days"`         // 上游对我方结算周期(天)
+		Priority          int64           `db:"priority"`            // 同方式多产品优先顺序(越小越优先)
 		Status            int64           `db:"status"`              // 状态(1:启用; 2:维护暂停; 3:禁用)
 		Remark            string          `db:"remark"`              // 备注
 		CreatedAt         time.Time       `db:"created_at"`          // 创建时间(UTC)
@@ -86,13 +86,12 @@ func (m *defaultTChannelProductModel) Delete(ctx context.Context, id int64) erro
 		return err
 	}
 
-	tChannelProductChannelAccountIdBizTypeMethodCodeCountryCodeCurrencyKey := fmt.Sprintf("%s%v:%v:%v:%v:%v", cacheTChannelProductChannelAccountIdBizTypeMethodCodeCountryCodeCurrencyPrefix, data.ChannelAccountId, data.BizType, data.MethodCode, data.CountryCode, data.Currency)
 	tChannelProductIdKey := fmt.Sprintf("%s%v", cacheTChannelProductIdPrefix, id)
 	tChannelProductProductCodeKey := fmt.Sprintf("%s%v", cacheTChannelProductProductCodePrefix, data.ProductCode)
 	_, err = m.ExecCtx(ctx, func(ctx context.Context, conn sqlx.SqlConn) (result sql.Result, err error) {
 		query := fmt.Sprintf("delete from %s where `id` = ?", m.table)
 		return conn.ExecCtx(ctx, query, id)
-	}, tChannelProductChannelAccountIdBizTypeMethodCodeCountryCodeCurrencyKey, tChannelProductIdKey, tChannelProductProductCodeKey)
+	}, tChannelProductIdKey, tChannelProductProductCodeKey)
 	return err
 }
 
@@ -103,26 +102,6 @@ func (m *defaultTChannelProductModel) FindOne(ctx context.Context, id int64) (*T
 		query := fmt.Sprintf("select %s from %s where `id` = ? limit 1", tChannelProductRows, m.table)
 		return conn.QueryRowCtx(ctx, v, query, id)
 	})
-	switch err {
-	case nil:
-		return &resp, nil
-	case sqlc.ErrNotFound:
-		return nil, ErrNotFound
-	default:
-		return nil, err
-	}
-}
-
-func (m *defaultTChannelProductModel) FindOneByChannelAccountIdBizTypeMethodCodeCountryCodeCurrency(ctx context.Context, channelAccountId int64, bizType int64, methodCode string, countryCode string, currency string) (*TChannelProduct, error) {
-	tChannelProductChannelAccountIdBizTypeMethodCodeCountryCodeCurrencyKey := fmt.Sprintf("%s%v:%v:%v:%v:%v", cacheTChannelProductChannelAccountIdBizTypeMethodCodeCountryCodeCurrencyPrefix, channelAccountId, bizType, methodCode, countryCode, currency)
-	var resp TChannelProduct
-	err := m.QueryRowIndexCtx(ctx, &resp, tChannelProductChannelAccountIdBizTypeMethodCodeCountryCodeCurrencyKey, m.formatPrimary, func(ctx context.Context, conn sqlx.SqlConn, v any) (i any, e error) {
-		query := fmt.Sprintf("select %s from %s where `channel_account_id` = ? and `biz_type` = ? and `method_code` = ? and `country_code` = ? and `currency` = ? limit 1", tChannelProductRows, m.table)
-		if err := conn.QueryRowCtx(ctx, &resp, query, channelAccountId, bizType, methodCode, countryCode, currency); err != nil {
-			return nil, err
-		}
-		return resp.Id, nil
-	}, m.queryPrimary)
 	switch err {
 	case nil:
 		return &resp, nil
@@ -154,13 +133,12 @@ func (m *defaultTChannelProductModel) FindOneByProductCode(ctx context.Context, 
 }
 
 func (m *defaultTChannelProductModel) Insert(ctx context.Context, data *TChannelProduct) (sql.Result, error) {
-	tChannelProductChannelAccountIdBizTypeMethodCodeCountryCodeCurrencyKey := fmt.Sprintf("%s%v:%v:%v:%v:%v", cacheTChannelProductChannelAccountIdBizTypeMethodCodeCountryCodeCurrencyPrefix, data.ChannelAccountId, data.BizType, data.MethodCode, data.CountryCode, data.Currency)
 	tChannelProductIdKey := fmt.Sprintf("%s%v", cacheTChannelProductIdPrefix, data.Id)
 	tChannelProductProductCodeKey := fmt.Sprintf("%s%v", cacheTChannelProductProductCodePrefix, data.ProductCode)
 	ret, err := m.ExecCtx(ctx, func(ctx context.Context, conn sqlx.SqlConn) (result sql.Result, err error) {
-		query := fmt.Sprintf("insert into %s (%s) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", m.table, tChannelProductRowsExpectAutoSet)
-		return conn.ExecCtx(ctx, query, data.ProductCode, data.ChannelId, data.ChannelCode, data.ChannelAccountId, data.AccountCode, data.BizType, data.MethodCode, data.CountryCode, data.Currency, data.ChannelMethodCode, data.IntegrationMode, data.DeferPay, data.MinAmount, data.MaxAmount, data.FixedAmounts, data.Support3Ds, data.SupportPreauth, data.SupportRefund, data.SettleDays, data.Status, data.Remark)
-	}, tChannelProductChannelAccountIdBizTypeMethodCodeCountryCodeCurrencyKey, tChannelProductIdKey, tChannelProductProductCodeKey)
+		query := fmt.Sprintf("insert into %s (%s) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", m.table, tChannelProductRowsExpectAutoSet)
+		return conn.ExecCtx(ctx, query, data.ProductCode, data.ProductName, data.ChannelId, data.ChannelCode, data.ChannelAccountId, data.AccountCode, data.BizType, data.MethodCode, data.CountryCode, data.Currency, data.ChannelMethodCode, data.IntegrationMode, data.DeferPay, data.MinAmount, data.MaxAmount, data.FixedAmounts, data.Support3Ds, data.SupportPreauth, data.SupportRefund, data.SettleDays, data.Priority, data.Status, data.Remark)
+	}, tChannelProductIdKey, tChannelProductProductCodeKey)
 	return ret, err
 }
 
@@ -170,13 +148,12 @@ func (m *defaultTChannelProductModel) Update(ctx context.Context, newData *TChan
 		return err
 	}
 
-	tChannelProductChannelAccountIdBizTypeMethodCodeCountryCodeCurrencyKey := fmt.Sprintf("%s%v:%v:%v:%v:%v", cacheTChannelProductChannelAccountIdBizTypeMethodCodeCountryCodeCurrencyPrefix, data.ChannelAccountId, data.BizType, data.MethodCode, data.CountryCode, data.Currency)
 	tChannelProductIdKey := fmt.Sprintf("%s%v", cacheTChannelProductIdPrefix, data.Id)
 	tChannelProductProductCodeKey := fmt.Sprintf("%s%v", cacheTChannelProductProductCodePrefix, data.ProductCode)
 	_, err = m.ExecCtx(ctx, func(ctx context.Context, conn sqlx.SqlConn) (result sql.Result, err error) {
 		query := fmt.Sprintf("update %s set %s where `id` = ?", m.table, tChannelProductRowsWithPlaceHolder)
-		return conn.ExecCtx(ctx, query, newData.ProductCode, newData.ChannelId, newData.ChannelCode, newData.ChannelAccountId, newData.AccountCode, newData.BizType, newData.MethodCode, newData.CountryCode, newData.Currency, newData.ChannelMethodCode, newData.IntegrationMode, newData.DeferPay, newData.MinAmount, newData.MaxAmount, newData.FixedAmounts, newData.Support3Ds, newData.SupportPreauth, newData.SupportRefund, newData.SettleDays, newData.Status, newData.Remark, newData.Id)
-	}, tChannelProductChannelAccountIdBizTypeMethodCodeCountryCodeCurrencyKey, tChannelProductIdKey, tChannelProductProductCodeKey)
+		return conn.ExecCtx(ctx, query, newData.ProductCode, newData.ProductName, newData.ChannelId, newData.ChannelCode, newData.ChannelAccountId, newData.AccountCode, newData.BizType, newData.MethodCode, newData.CountryCode, newData.Currency, newData.ChannelMethodCode, newData.IntegrationMode, newData.DeferPay, newData.MinAmount, newData.MaxAmount, newData.FixedAmounts, newData.Support3Ds, newData.SupportPreauth, newData.SupportRefund, newData.SettleDays, newData.Priority, newData.Status, newData.Remark, newData.Id)
+	}, tChannelProductIdKey, tChannelProductProductCodeKey)
 	return err
 }
 

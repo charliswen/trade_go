@@ -351,6 +351,7 @@ CREATE TABLE IF NOT EXISTS `t_channel_payout_log` (
 CREATE TABLE IF NOT EXISTS `t_channel_product` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT COMMENT '产品ID',
   `product_code` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '通道产品唯一编码',
+  `product_name` varchar(128) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '通道产品名称(便于区分同方式不同限额档位, 如PIX小额/PIX大额)',
   `channel_id` bigint(20) unsigned NOT NULL COMMENT '通道ID',
   `channel_code` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '通道编码',
   `channel_account_id` bigint(20) unsigned NOT NULL COMMENT '通道账户/MID ID',
@@ -369,16 +370,17 @@ CREATE TABLE IF NOT EXISTS `t_channel_product` (
   `support_preauth` tinyint(1) NOT NULL DEFAULT '0' COMMENT '是否支持预授权(0:否; 1:是)',
   `support_refund` tinyint(1) NOT NULL DEFAULT '0' COMMENT '是否支持原路退款(0:否; 1:是)',
   `settle_days` int(11) unsigned NOT NULL DEFAULT '1' COMMENT '上游对我方结算周期(天)',
+  `priority` int(11) NOT NULL DEFAULT '100' COMMENT '同方式多产品优先顺序(越小越优先)',
   `status` tinyint(4) NOT NULL DEFAULT '1' COMMENT '状态(1:启用; 2:维护暂停; 3:禁用)',
   `remark` varchar(512) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '备注',
   `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间(UTC)',
   `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间(UTC)',
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_product_code` (`product_code`),
-  UNIQUE KEY `uk_acct_biz_method_country_cur` (`channel_account_id`,`biz_type`,`method_code`,`country_code`,`currency`),
+  KEY `idx_acct_biz_method_country_cur` (`channel_account_id`,`biz_type`,`method_code`,`country_code`,`currency`),
   KEY `idx_match_capability` (`biz_type`,`method_code`,`currency`,`country_code`,`status`),
   KEY `idx_channel_status` (`channel_id`,`status`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='通道产品能力与限额表';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='通道产品能力与限额表(支持同通道同方式配置多个不同限额档位)';
 
 CREATE TABLE IF NOT EXISTS `t_channel_proxy_pool` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT COMMENT '代理ID',
@@ -440,26 +442,29 @@ CREATE TABLE IF NOT EXISTS `t_currency` (
 CREATE TABLE IF NOT EXISTS `t_merchant_channel_policy` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT COMMENT '主键ID',
   `biz_type` tinyint(4) NOT NULL COMMENT '业务类型(1:代收Payin; 2:代付Payout)',
-  `merchant_id` bigint(20) unsigned NOT NULL COMMENT '商户ID',
-  `app_id` bigint(20) unsigned NOT NULL DEFAULT '0' COMMENT '应用ID(0表示商户全局)',
+  `target_type` tinyint(4) NOT NULL DEFAULT '1' COMMENT '绑定主体类型(1:指定商户; 2:商户分组; 3:代理商)',
+  `target_id` bigint(20) unsigned NOT NULL COMMENT '绑定主体ID(merchant_id / group_id / agent_id)',
+  `app_id` bigint(20) unsigned NOT NULL DEFAULT '0' COMMENT '应用ID(0表示主体全局)',
+  `channel_product_id` bigint(20) unsigned NOT NULL DEFAULT '0' COMMENT '精确绑定的通道产品ID(0表示按channel_code/channel_account_id粒度生效)',
   `channel_code` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '上游通道编码',
   `channel_account_id` bigint(20) unsigned NOT NULL DEFAULT '0' COMMENT '通道账户/MID ID(0表示该通道下全部MID)',
   `method_code` varchar(32) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '支付方式码(空表示不限)',
   `currency` varchar(16) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '交易币种(空表示不限)',
-  `policy_type` tinyint(4) NOT NULL DEFAULT '1' COMMENT '策略类型(1:白名单/仅在白名单池路由; 2:黑名单/禁止路由; 3:权重与配额覆盖; 4:手动指定锁定/禁止自动切换)',
+  `policy_type` tinyint(4) NOT NULL DEFAULT '1' COMMENT '策略类型(1:指定/白名单池; 2:黑名单/禁止路由; 3:权重与配额覆盖; 4:手动指定锁定/禁止自动切换)',
   `allow_failover` tinyint(1) NOT NULL DEFAULT '1' COMMENT '是否允许自动切换备通道(0:禁止自动切换; 1:允许, policy_type=4时固定为0)',
-  `weight_override` int(11) NOT NULL DEFAULT '-1' COMMENT '单商户权重覆盖(-1表示不覆盖)',
-  `daily_limit` decimal(20,6) NOT NULL DEFAULT '0.000000' COMMENT '单商户在该通道/MID的单日限额(0不限)',
-  `monthly_limit` decimal(20,6) NOT NULL DEFAULT '0.000000' COMMENT '单商户在该通道/MID的单月限额(0不限)',
+  `weight_override` int(11) NOT NULL DEFAULT '-1' COMMENT '权重覆盖(-1表示不覆盖)',
+  `daily_limit` decimal(20,6) NOT NULL DEFAULT '0.000000' COMMENT '单主体在该产品/MID的单日限额(0不限)',
+  `monthly_limit` decimal(20,6) NOT NULL DEFAULT '0.000000' COMMENT '单主体在该产品/MID的单月限额(0不限)',
   `status` tinyint(4) NOT NULL DEFAULT '1' COMMENT '状态(1:启用; 2:禁用)',
   `remark` varchar(512) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '备注',
   `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间(UTC)',
   `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间(UTC)',
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_m_app_biz_ch_acct_method_cur` (`merchant_id`,`app_id`,`biz_type`,`channel_code`,`channel_account_id`,`method_code`,`currency`),
-  KEY `idx_merchant_biz_status` (`merchant_id`,`biz_type`,`status`),
+  UNIQUE KEY `uk_target_app_biz_prod_ch_acct_m_c` (`target_type`,`target_id`,`app_id`,`biz_type`,`channel_product_id`,`channel_code`,`channel_account_id`,`method_code`,`currency`),
+  KEY `idx_target_biz_status` (`target_type`,`target_id`,`biz_type`,`status`),
+  KEY `idx_product_id` (`channel_product_id`),
   KEY `idx_channel_account` (`channel_code`,`channel_account_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='商户专属通道黑白名单与MID配额表';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='多主体(商户/商户组/代理)专属通道产品策略表(支持分级继承与批量配置)';
 
 CREATE TABLE IF NOT EXISTS `t_outbox_event` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT COMMENT '主键ID',

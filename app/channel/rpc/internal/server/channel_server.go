@@ -53,9 +53,29 @@ func (s *ChannelServer) UpsertChannelAccount(ctx context.Context, in *pb.UpsertC
 	return l.UpsertChannelAccount(in)
 }
 
+func (s *ChannelServer) ListChannelProducts(ctx context.Context, in *pb.ListChannelProductsReq) (*pb.ListChannelProductsResp, error) {
+	l := logic.NewListChannelProductsLogic(ctx, s.svcCtx)
+	return l.ListChannelProducts(in)
+}
+
 func (s *ChannelServer) UpsertChannelProduct(ctx context.Context, in *pb.UpsertChannelProductReq) (*pb.UpsertChannelProductResp, error) {
 	l := logic.NewUpsertChannelProductLogic(ctx, s.svcCtx)
 	return l.UpsertChannelProduct(in)
+}
+
+func (s *ChannelServer) ListChannelPolicies(ctx context.Context, in *pb.ListChannelPoliciesReq) (*pb.ListChannelPoliciesResp, error) {
+	l := logic.NewListChannelPoliciesLogic(ctx, s.svcCtx)
+	return l.ListChannelPolicies(in)
+}
+
+func (s *ChannelServer) BatchAssignChannelPolicies(ctx context.Context, in *pb.BatchAssignChannelPoliciesReq) (*pb.BatchAssignChannelPoliciesResp, error) {
+	l := logic.NewBatchAssignChannelPoliciesLogic(ctx, s.svcCtx)
+	return l.BatchAssignChannelPolicies(in)
+}
+
+func (s *ChannelServer) ClearChannelPolicies(ctx context.Context, in *pb.ClearChannelPoliciesReq) (*pb.ClearChannelPoliciesResp, error) {
+	l := logic.NewClearChannelPoliciesLogic(ctx, s.svcCtx)
+	return l.ClearChannelPolicies(in)
 }
 
 func (s *ChannelServer) ListChannelDomains(ctx context.Context, in *pb.ListChannelDomainsReq) (*pb.ListChannelDomainsResp, error) {

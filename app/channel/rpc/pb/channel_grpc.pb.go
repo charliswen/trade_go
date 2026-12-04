@@ -19,27 +19,31 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	Channel_ListCurrencies_FullMethodName       = "/channel.Channel/ListCurrencies"
-	Channel_ListPaymentMethods_FullMethodName   = "/channel.Channel/ListPaymentMethods"
-	Channel_ListChannels_FullMethodName         = "/channel.Channel/ListChannels"
-	Channel_UpsertChannel_FullMethodName        = "/channel.Channel/UpsertChannel"
-	Channel_ListChannelAccounts_FullMethodName  = "/channel.Channel/ListChannelAccounts"
-	Channel_UpsertChannelAccount_FullMethodName = "/channel.Channel/UpsertChannelAccount"
-	Channel_UpsertChannelProduct_FullMethodName = "/channel.Channel/UpsertChannelProduct"
-	Channel_ListChannelDomains_FullMethodName   = "/channel.Channel/ListChannelDomains"
-	Channel_UpsertChannelDomain_FullMethodName  = "/channel.Channel/UpsertChannelDomain"
-	Channel_ListAdapterMetadata_FullMethodName  = "/channel.Channel/ListAdapterMetadata"
-	Channel_SelectRoute_FullMethodName          = "/channel.Channel/SelectRoute"
-	Channel_CreatePayin_FullMethodName          = "/channel.Channel/CreatePayin"
-	Channel_QueryPayin_FullMethodName           = "/channel.Channel/QueryPayin"
-	Channel_CreateRefund_FullMethodName         = "/channel.Channel/CreateRefund"
-	Channel_QueryRefund_FullMethodName          = "/channel.Channel/QueryRefund"
-	Channel_CreatePayout_FullMethodName         = "/channel.Channel/CreatePayout"
-	Channel_QueryPayout_FullMethodName          = "/channel.Channel/QueryPayout"
-	Channel_CancelPayout_FullMethodName         = "/channel.Channel/CancelPayout"
-	Channel_GetPayoutReceipt_FullMethodName     = "/channel.Channel/GetPayoutReceipt"
-	Channel_ParseCallback_FullMethodName        = "/channel.Channel/ParseCallback"
-	Channel_QueryBalance_FullMethodName         = "/channel.Channel/QueryBalance"
+	Channel_ListCurrencies_FullMethodName             = "/channel.Channel/ListCurrencies"
+	Channel_ListPaymentMethods_FullMethodName         = "/channel.Channel/ListPaymentMethods"
+	Channel_ListChannels_FullMethodName               = "/channel.Channel/ListChannels"
+	Channel_UpsertChannel_FullMethodName              = "/channel.Channel/UpsertChannel"
+	Channel_ListChannelAccounts_FullMethodName        = "/channel.Channel/ListChannelAccounts"
+	Channel_UpsertChannelAccount_FullMethodName       = "/channel.Channel/UpsertChannelAccount"
+	Channel_ListChannelProducts_FullMethodName        = "/channel.Channel/ListChannelProducts"
+	Channel_UpsertChannelProduct_FullMethodName       = "/channel.Channel/UpsertChannelProduct"
+	Channel_ListChannelPolicies_FullMethodName        = "/channel.Channel/ListChannelPolicies"
+	Channel_BatchAssignChannelPolicies_FullMethodName = "/channel.Channel/BatchAssignChannelPolicies"
+	Channel_ClearChannelPolicies_FullMethodName       = "/channel.Channel/ClearChannelPolicies"
+	Channel_ListChannelDomains_FullMethodName         = "/channel.Channel/ListChannelDomains"
+	Channel_UpsertChannelDomain_FullMethodName        = "/channel.Channel/UpsertChannelDomain"
+	Channel_ListAdapterMetadata_FullMethodName        = "/channel.Channel/ListAdapterMetadata"
+	Channel_SelectRoute_FullMethodName                = "/channel.Channel/SelectRoute"
+	Channel_CreatePayin_FullMethodName                = "/channel.Channel/CreatePayin"
+	Channel_QueryPayin_FullMethodName                 = "/channel.Channel/QueryPayin"
+	Channel_CreateRefund_FullMethodName               = "/channel.Channel/CreateRefund"
+	Channel_QueryRefund_FullMethodName                = "/channel.Channel/QueryRefund"
+	Channel_CreatePayout_FullMethodName               = "/channel.Channel/CreatePayout"
+	Channel_QueryPayout_FullMethodName                = "/channel.Channel/QueryPayout"
+	Channel_CancelPayout_FullMethodName               = "/channel.Channel/CancelPayout"
+	Channel_GetPayoutReceipt_FullMethodName           = "/channel.Channel/GetPayoutReceipt"
+	Channel_ParseCallback_FullMethodName              = "/channel.Channel/ParseCallback"
+	Channel_QueryBalance_FullMethodName               = "/channel.Channel/QueryBalance"
 )
 
 // ChannelClient is the client API for Channel service.
@@ -52,7 +56,11 @@ type ChannelClient interface {
 	UpsertChannel(ctx context.Context, in *UpsertChannelReq, opts ...grpc.CallOption) (*UpsertChannelResp, error)
 	ListChannelAccounts(ctx context.Context, in *ListChannelAccountsReq, opts ...grpc.CallOption) (*ListChannelAccountsResp, error)
 	UpsertChannelAccount(ctx context.Context, in *UpsertChannelAccountReq, opts ...grpc.CallOption) (*UpsertChannelAccountResp, error)
+	ListChannelProducts(ctx context.Context, in *ListChannelProductsReq, opts ...grpc.CallOption) (*ListChannelProductsResp, error)
 	UpsertChannelProduct(ctx context.Context, in *UpsertChannelProductReq, opts ...grpc.CallOption) (*UpsertChannelProductResp, error)
+	ListChannelPolicies(ctx context.Context, in *ListChannelPoliciesReq, opts ...grpc.CallOption) (*ListChannelPoliciesResp, error)
+	BatchAssignChannelPolicies(ctx context.Context, in *BatchAssignChannelPoliciesReq, opts ...grpc.CallOption) (*BatchAssignChannelPoliciesResp, error)
+	ClearChannelPolicies(ctx context.Context, in *ClearChannelPoliciesReq, opts ...grpc.CallOption) (*ClearChannelPoliciesResp, error)
 	ListChannelDomains(ctx context.Context, in *ListChannelDomainsReq, opts ...grpc.CallOption) (*ListChannelDomainsResp, error)
 	UpsertChannelDomain(ctx context.Context, in *UpsertChannelDomainReq, opts ...grpc.CallOption) (*UpsertChannelDomainResp, error)
 	ListAdapterMetadata(ctx context.Context, in *ListAdapterMetadataReq, opts ...grpc.CallOption) (*ListAdapterMetadataResp, error)
@@ -137,10 +145,50 @@ func (c *channelClient) UpsertChannelAccount(ctx context.Context, in *UpsertChan
 	return out, nil
 }
 
+func (c *channelClient) ListChannelProducts(ctx context.Context, in *ListChannelProductsReq, opts ...grpc.CallOption) (*ListChannelProductsResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListChannelProductsResp)
+	err := c.cc.Invoke(ctx, Channel_ListChannelProducts_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *channelClient) UpsertChannelProduct(ctx context.Context, in *UpsertChannelProductReq, opts ...grpc.CallOption) (*UpsertChannelProductResp, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(UpsertChannelProductResp)
 	err := c.cc.Invoke(ctx, Channel_UpsertChannelProduct_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *channelClient) ListChannelPolicies(ctx context.Context, in *ListChannelPoliciesReq, opts ...grpc.CallOption) (*ListChannelPoliciesResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListChannelPoliciesResp)
+	err := c.cc.Invoke(ctx, Channel_ListChannelPolicies_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *channelClient) BatchAssignChannelPolicies(ctx context.Context, in *BatchAssignChannelPoliciesReq, opts ...grpc.CallOption) (*BatchAssignChannelPoliciesResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(BatchAssignChannelPoliciesResp)
+	err := c.cc.Invoke(ctx, Channel_BatchAssignChannelPolicies_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *channelClient) ClearChannelPolicies(ctx context.Context, in *ClearChannelPoliciesReq, opts ...grpc.CallOption) (*ClearChannelPoliciesResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ClearChannelPoliciesResp)
+	err := c.cc.Invoke(ctx, Channel_ClearChannelPolicies_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -297,7 +345,11 @@ type ChannelServer interface {
 	UpsertChannel(context.Context, *UpsertChannelReq) (*UpsertChannelResp, error)
 	ListChannelAccounts(context.Context, *ListChannelAccountsReq) (*ListChannelAccountsResp, error)
 	UpsertChannelAccount(context.Context, *UpsertChannelAccountReq) (*UpsertChannelAccountResp, error)
+	ListChannelProducts(context.Context, *ListChannelProductsReq) (*ListChannelProductsResp, error)
 	UpsertChannelProduct(context.Context, *UpsertChannelProductReq) (*UpsertChannelProductResp, error)
+	ListChannelPolicies(context.Context, *ListChannelPoliciesReq) (*ListChannelPoliciesResp, error)
+	BatchAssignChannelPolicies(context.Context, *BatchAssignChannelPoliciesReq) (*BatchAssignChannelPoliciesResp, error)
+	ClearChannelPolicies(context.Context, *ClearChannelPoliciesReq) (*ClearChannelPoliciesResp, error)
 	ListChannelDomains(context.Context, *ListChannelDomainsReq) (*ListChannelDomainsResp, error)
 	UpsertChannelDomain(context.Context, *UpsertChannelDomainReq) (*UpsertChannelDomainResp, error)
 	ListAdapterMetadata(context.Context, *ListAdapterMetadataReq) (*ListAdapterMetadataResp, error)
@@ -340,8 +392,20 @@ func (UnimplementedChannelServer) ListChannelAccounts(context.Context, *ListChan
 func (UnimplementedChannelServer) UpsertChannelAccount(context.Context, *UpsertChannelAccountReq) (*UpsertChannelAccountResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method UpsertChannelAccount not implemented")
 }
+func (UnimplementedChannelServer) ListChannelProducts(context.Context, *ListChannelProductsReq) (*ListChannelProductsResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListChannelProducts not implemented")
+}
 func (UnimplementedChannelServer) UpsertChannelProduct(context.Context, *UpsertChannelProductReq) (*UpsertChannelProductResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method UpsertChannelProduct not implemented")
+}
+func (UnimplementedChannelServer) ListChannelPolicies(context.Context, *ListChannelPoliciesReq) (*ListChannelPoliciesResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListChannelPolicies not implemented")
+}
+func (UnimplementedChannelServer) BatchAssignChannelPolicies(context.Context, *BatchAssignChannelPoliciesReq) (*BatchAssignChannelPoliciesResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method BatchAssignChannelPolicies not implemented")
+}
+func (UnimplementedChannelServer) ClearChannelPolicies(context.Context, *ClearChannelPoliciesReq) (*ClearChannelPoliciesResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method ClearChannelPolicies not implemented")
 }
 func (UnimplementedChannelServer) ListChannelDomains(context.Context, *ListChannelDomainsReq) (*ListChannelDomainsResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListChannelDomains not implemented")
@@ -514,6 +578,24 @@ func _Channel_UpsertChannelAccount_Handler(srv interface{}, ctx context.Context,
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Channel_ListChannelProducts_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListChannelProductsReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ChannelServer).ListChannelProducts(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Channel_ListChannelProducts_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ChannelServer).ListChannelProducts(ctx, req.(*ListChannelProductsReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _Channel_UpsertChannelProduct_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(UpsertChannelProductReq)
 	if err := dec(in); err != nil {
@@ -528,6 +610,60 @@ func _Channel_UpsertChannelProduct_Handler(srv interface{}, ctx context.Context,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(ChannelServer).UpsertChannelProduct(ctx, req.(*UpsertChannelProductReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Channel_ListChannelPolicies_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListChannelPoliciesReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ChannelServer).ListChannelPolicies(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Channel_ListChannelPolicies_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ChannelServer).ListChannelPolicies(ctx, req.(*ListChannelPoliciesReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Channel_BatchAssignChannelPolicies_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(BatchAssignChannelPoliciesReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ChannelServer).BatchAssignChannelPolicies(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Channel_BatchAssignChannelPolicies_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ChannelServer).BatchAssignChannelPolicies(ctx, req.(*BatchAssignChannelPoliciesReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Channel_ClearChannelPolicies_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ClearChannelPoliciesReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ChannelServer).ClearChannelPolicies(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Channel_ClearChannelPolicies_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ChannelServer).ClearChannelPolicies(ctx, req.(*ClearChannelPoliciesReq))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -816,8 +952,24 @@ var Channel_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _Channel_UpsertChannelAccount_Handler,
 		},
 		{
+			MethodName: "ListChannelProducts",
+			Handler:    _Channel_ListChannelProducts_Handler,
+		},
+		{
 			MethodName: "UpsertChannelProduct",
 			Handler:    _Channel_UpsertChannelProduct_Handler,
+		},
+		{
+			MethodName: "ListChannelPolicies",
+			Handler:    _Channel_ListChannelPolicies_Handler,
+		},
+		{
+			MethodName: "BatchAssignChannelPolicies",
+			Handler:    _Channel_BatchAssignChannelPolicies_Handler,
+		},
+		{
+			MethodName: "ClearChannelPolicies",
+			Handler:    _Channel_ClearChannelPolicies_Handler,
 		},
 		{
 			MethodName: "ListChannelDomains",

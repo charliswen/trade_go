@@ -19,8 +19,8 @@ import (
 )
 
 // SelectRouteLogic 实现代收/代付下单前的智能路由选路 RPC：
-// 从二级热更新缓存加载通道产品与路由规则，结合通道支持的国家/币种范围与商户黑白名单/锁定策略，
-// 委托 app/channel/router 纯领域引擎输出有序的候选通道列表（支持级联重试排除）。
+// 从二级热更新缓存加载多档位通道产品、多主体策略（商户 > 商户组 > 直属代理 > 上级代理链）与路由规则，
+// 委托 app/channel/router 纯领域引擎输出有序的候选通道产品列表。
 type SelectRouteLogic struct {
 	ctx    context.Context
 	svcCtx *svc.ServiceContext
@@ -36,7 +36,7 @@ func NewSelectRouteLogic(ctx context.Context, svcCtx *svc.ServiceContext) *Selec
 	}
 }
 
-// SelectRoute 返回满足当前交易条件的有序候选通道（通道编码、MID 账号、适配器、域名与容灾标记）。
+// SelectRoute 返回满足当前交易条件与分级继承策略的有序候选通道产品。
 func (l *SelectRouteLogic) SelectRoute(in *pb.SelectRouteReq) (*pb.SelectRouteResp, error) {
 	if in.BizType != 1 && in.BizType != 2 {
 		return nil, status.Error(codes.InvalidArgument, "biz_type must be 1 (payin) or 2 (payout)")
@@ -65,7 +65,7 @@ func (l *SelectRouteLogic) SelectRoute(in *pb.SelectRouteReq) (*pb.SelectRouteRe
 		}
 	}
 
-	// 2. 加载该业务类型/国家/币种下所有启用中的通道产品
+	// 2. 加载该业务类型/国家/币种下所有启用中的通道产品档位
 	products, err := l.svcCtx.ConfigCache.GetChannelProducts(l.ctx, int64(in.BizType), country, currency)
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "load channel products failed: %v", err)
@@ -117,6 +117,9 @@ func (l *SelectRouteLogic) SelectRoute(in *pb.SelectRouteReq) (*pb.SelectRouteRe
 
 		pool = append(pool, router.ProductCandidate{
 			ProductID:                prod.Id,
+			ProductCode:              prod.ProductCode,
+			ProductName:              prod.ProductName,
+			ProductPriority:          prod.Priority,
 			AccountID:                acc.Id,
 			ChannelCode:              ch.ChannelCode,
 			AccountCode:              acc.AccountCode,
@@ -142,28 +145,10 @@ func (l *SelectRouteLogic) SelectRoute(in *pb.SelectRouteReq) (*pb.SelectRouteRe
 		return &pb.SelectRouteResp{}, nil
 	}
 
-	// 4. 加载商户专属黑白名单/锁定/权重覆盖策略
-	var policies []router.MerchantPolicy
-	if in.MerchantId > 0 {
-		var policyRows []model.TMerchantChannelPolicy
-		const qPolicy = "SELECT `id`,`biz_type`,`merchant_id`,`app_id`,`channel_code`,`channel_account_id`,`method_code`,`currency`," +
-			"`policy_type`,`allow_failover`,`weight_override`,`daily_limit`,`monthly_limit`,`status`,`remark`,`created_at`,`updated_at` " +
-			"FROM `t_merchant_channel_policy` WHERE `merchant_id` = ? AND `biz_type` = ? AND `status` = 1"
-		if pErr := l.svcCtx.DB.QueryRowsCtx(l.ctx, &policyRows, qPolicy, in.MerchantId, in.BizType); pErr != nil && !errors.Is(pErr, sqlx.ErrNotFound) && !errors.Is(pErr, sql.ErrNoRows) {
-			return nil, status.Errorf(codes.Internal, "load merchant channel policies failed: %v", pErr)
-		}
-		policies = make([]router.MerchantPolicy, 0, len(policyRows))
-		for _, p := range policyRows {
-			policies = append(policies, router.MerchantPolicy{
-				ChannelCode:      p.ChannelCode,
-				ChannelAccountID: p.ChannelAccountId,
-				MethodCode:       p.MethodCode,
-				Currency:         p.Currency,
-				PolicyType:       p.PolicyType,
-				AllowFailover:    p.AllowFailover == 1,
-				WeightOverride:   p.WeightOverride,
-			})
-		}
+	// 4. 从热更新二级缓存加载「商户 + 所属商户组 + 代理链」全部生效策略
+	policies, err := l.loadScopedPolicies(int64(in.BizType), in.MerchantId, in.GroupIds, in.AgentChain)
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "load scoped channel policies failed: %v", err)
 	}
 
 	// 5. 加载启用中的路由规则及其候选目标池
@@ -199,10 +184,12 @@ func (l *SelectRouteLogic) SelectRoute(in *pb.SelectRouteReq) (*pb.SelectRouteRe
 		})
 	}
 
-	// 6. 执行纯内存智能选路与多维排序
+	// 6. 执行纯内存分级继承与多档位选路排序
 	selected := router.EvaluateRoute(router.RouteInput{
 		BizType:         in.BizType,
 		MerchantID:      in.MerchantId,
+		GroupIDs:        in.GroupIds,
+		AgentChain:      in.AgentChain,
 		MethodCode:      in.MethodCode,
 		CountryCode:     country,
 		Currency:        currency,
@@ -222,7 +209,54 @@ func (l *SelectRouteLogic) SelectRoute(in *pb.SelectRouteReq) (*pb.SelectRouteRe
 			SupportPartialAutoRefund: s.SupportPartialAutoRefund,
 			AllowFailover:            s.AllowFailover,
 			MinorUnit:                minorUnit,
+			ProductId:                uint64(s.ProductID),
+			ProductCode:              s.ProductCode,
+			ProductName:              s.ProductName,
+			PolicyScope:              s.PolicyScope,
 		})
 	}
 	return &pb.SelectRouteResp{Candidates: out}, nil
+}
+
+func (l *SelectRouteLogic) loadScopedPolicies(bizType int64, merchantID uint64, groupIDs, agentChain []uint64) ([]router.MerchantPolicy, error) {
+	var out []router.MerchantPolicy
+	appendTarget := func(targetType int64, targetID uint64) error {
+		if targetID == 0 {
+			return nil
+		}
+		rows, err := l.svcCtx.ConfigCache.GetTargetPolicies(l.ctx, targetType, targetID, bizType)
+		if err != nil && !errors.Is(err, sqlx.ErrNotFound) && !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+		for _, p := range rows {
+			out = append(out, router.MerchantPolicy{
+				TargetType:       p.TargetType,
+				TargetID:         uint64(p.TargetId),
+				ChannelProductID: p.ChannelProductId,
+				ChannelCode:      p.ChannelCode,
+				ChannelAccountID: p.ChannelAccountId,
+				MethodCode:       p.MethodCode,
+				Currency:         p.Currency,
+				PolicyType:       p.PolicyType,
+				AllowFailover:    p.AllowFailover == 1,
+				WeightOverride:   p.WeightOverride,
+			})
+		}
+		return nil
+	}
+
+	if err := appendTarget(router.PolicyTargetMerchant, merchantID); err != nil {
+		return nil, err
+	}
+	for _, gid := range dedupUint64(groupIDs) {
+		if err := appendTarget(router.PolicyTargetGroup, gid); err != nil {
+			return nil, err
+		}
+	}
+	for _, aid := range dedupUint64(agentChain) {
+		if err := appendTarget(router.PolicyTargetAgent, aid); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
 }

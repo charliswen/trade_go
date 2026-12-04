@@ -25,15 +25,15 @@ var (
 	tMerchantChannelPolicyRowsExpectAutoSet   = strings.Join(stringx.Remove(tMerchantChannelPolicyFieldNames, "`id`", "`create_at`", "`create_time`", "`created_at`", "`update_at`", "`update_time`", "`updated_at`"), ",")
 	tMerchantChannelPolicyRowsWithPlaceHolder = strings.Join(stringx.Remove(tMerchantChannelPolicyFieldNames, "`id`", "`create_at`", "`create_time`", "`created_at`", "`update_at`", "`update_time`", "`updated_at`"), "=?,") + "=?"
 
-	cacheTMerchantChannelPolicyIdPrefix                                                                  = "cache:tMerchantChannelPolicy:id:"
-	cacheTMerchantChannelPolicyMerchantIdAppIdBizTypeChannelCodeChannelAccountIdMethodCodeCurrencyPrefix = "cache:tMerchantChannelPolicy:merchantId:appId:bizType:channelCode:channelAccountId:methodCode:currency:"
+	cacheTMerchantChannelPolicyIdPrefix                                                                                          = "cache:tMerchantChannelPolicy:id:"
+	cacheTMerchantChannelPolicyTargetTypeTargetIdAppIdBizTypeChannelProductIdChannelCodeChannelAccountIdMethodCodeCurrencyPrefix = "cache:tMerchantChannelPolicy:targetType:targetId:appId:bizType:channelProductId:channelCode:channelAccountId:methodCode:currency:"
 )
 
 type (
 	tMerchantChannelPolicyModel interface {
 		Insert(ctx context.Context, data *TMerchantChannelPolicy) (sql.Result, error)
 		FindOne(ctx context.Context, id int64) (*TMerchantChannelPolicy, error)
-		FindOneByMerchantIdAppIdBizTypeChannelCodeChannelAccountIdMethodCodeCurrency(ctx context.Context, merchantId int64, appId int64, bizType int64, channelCode string, channelAccountId int64, methodCode string, currency string) (*TMerchantChannelPolicy, error)
+		FindOneByTargetTypeTargetIdAppIdBizTypeChannelProductIdChannelCodeChannelAccountIdMethodCodeCurrency(ctx context.Context, targetType int64, targetId int64, appId int64, bizType int64, channelProductId int64, channelCode string, channelAccountId int64, methodCode string, currency string) (*TMerchantChannelPolicy, error)
 		Update(ctx context.Context, data *TMerchantChannelPolicy) error
 		Delete(ctx context.Context, id int64) error
 	}
@@ -46,17 +46,19 @@ type (
 	TMerchantChannelPolicy struct {
 		Id               int64           `db:"id"`                 // 主键ID
 		BizType          int64           `db:"biz_type"`           // 业务类型(1:代收Payin; 2:代付Payout)
-		MerchantId       int64           `db:"merchant_id"`        // 商户ID
-		AppId            int64           `db:"app_id"`             // 应用ID(0表示商户全局)
+		TargetType       int64           `db:"target_type"`        // 绑定主体类型(1:指定商户; 2:商户分组; 3:代理商)
+		TargetId         int64           `db:"target_id"`          // 绑定主体ID(merchant_id / group_id / agent_id)
+		AppId            int64           `db:"app_id"`             // 应用ID(0表示主体全局)
+		ChannelProductId int64           `db:"channel_product_id"` // 精确绑定的通道产品ID(0表示按channel_code/channel_account_id粒度生效)
 		ChannelCode      string          `db:"channel_code"`       // 上游通道编码
 		ChannelAccountId int64           `db:"channel_account_id"` // 通道账户/MID ID(0表示该通道下全部MID)
 		MethodCode       string          `db:"method_code"`        // 支付方式码(空表示不限)
 		Currency         string          `db:"currency"`           // 交易币种(空表示不限)
-		PolicyType       int64           `db:"policy_type"`        // 策略类型(1:白名单/仅在白名单池路由; 2:黑名单/禁止路由; 3:权重与配额覆盖; 4:手动指定锁定/禁止自动切换)
+		PolicyType       int64           `db:"policy_type"`        // 策略类型(1:指定/白名单池; 2:黑名单/禁止路由; 3:权重与配额覆盖; 4:手动指定锁定/禁止自动切换)
 		AllowFailover    int64           `db:"allow_failover"`     // 是否允许自动切换备通道(0:禁止自动切换; 1:允许, policy_type=4时固定为0)
-		WeightOverride   int64           `db:"weight_override"`    // 单商户权重覆盖(-1表示不覆盖)
-		DailyLimit       decimal.Decimal `db:"daily_limit"`        // 单商户在该通道/MID的单日限额(0不限)
-		MonthlyLimit     decimal.Decimal `db:"monthly_limit"`      // 单商户在该通道/MID的单月限额(0不限)
+		WeightOverride   int64           `db:"weight_override"`    // 权重覆盖(-1表示不覆盖)
+		DailyLimit       decimal.Decimal `db:"daily_limit"`        // 单主体在该产品/MID的单日限额(0不限)
+		MonthlyLimit     decimal.Decimal `db:"monthly_limit"`      // 单主体在该产品/MID的单月限额(0不限)
 		Status           int64           `db:"status"`             // 状态(1:启用; 2:禁用)
 		Remark           string          `db:"remark"`             // 备注
 		CreatedAt        time.Time       `db:"created_at"`         // 创建时间(UTC)
@@ -78,11 +80,11 @@ func (m *defaultTMerchantChannelPolicyModel) Delete(ctx context.Context, id int6
 	}
 
 	tMerchantChannelPolicyIdKey := fmt.Sprintf("%s%v", cacheTMerchantChannelPolicyIdPrefix, id)
-	tMerchantChannelPolicyMerchantIdAppIdBizTypeChannelCodeChannelAccountIdMethodCodeCurrencyKey := fmt.Sprintf("%s%v:%v:%v:%v:%v:%v:%v", cacheTMerchantChannelPolicyMerchantIdAppIdBizTypeChannelCodeChannelAccountIdMethodCodeCurrencyPrefix, data.MerchantId, data.AppId, data.BizType, data.ChannelCode, data.ChannelAccountId, data.MethodCode, data.Currency)
+	tMerchantChannelPolicyTargetTypeTargetIdAppIdBizTypeChannelProductIdChannelCodeChannelAccountIdMethodCodeCurrencyKey := fmt.Sprintf("%s%v:%v:%v:%v:%v:%v:%v:%v:%v", cacheTMerchantChannelPolicyTargetTypeTargetIdAppIdBizTypeChannelProductIdChannelCodeChannelAccountIdMethodCodeCurrencyPrefix, data.TargetType, data.TargetId, data.AppId, data.BizType, data.ChannelProductId, data.ChannelCode, data.ChannelAccountId, data.MethodCode, data.Currency)
 	_, err = m.ExecCtx(ctx, func(ctx context.Context, conn sqlx.SqlConn) (result sql.Result, err error) {
 		query := fmt.Sprintf("delete from %s where `id` = ?", m.table)
 		return conn.ExecCtx(ctx, query, id)
-	}, tMerchantChannelPolicyIdKey, tMerchantChannelPolicyMerchantIdAppIdBizTypeChannelCodeChannelAccountIdMethodCodeCurrencyKey)
+	}, tMerchantChannelPolicyIdKey, tMerchantChannelPolicyTargetTypeTargetIdAppIdBizTypeChannelProductIdChannelCodeChannelAccountIdMethodCodeCurrencyKey)
 	return err
 }
 
@@ -103,12 +105,12 @@ func (m *defaultTMerchantChannelPolicyModel) FindOne(ctx context.Context, id int
 	}
 }
 
-func (m *defaultTMerchantChannelPolicyModel) FindOneByMerchantIdAppIdBizTypeChannelCodeChannelAccountIdMethodCodeCurrency(ctx context.Context, merchantId int64, appId int64, bizType int64, channelCode string, channelAccountId int64, methodCode string, currency string) (*TMerchantChannelPolicy, error) {
-	tMerchantChannelPolicyMerchantIdAppIdBizTypeChannelCodeChannelAccountIdMethodCodeCurrencyKey := fmt.Sprintf("%s%v:%v:%v:%v:%v:%v:%v", cacheTMerchantChannelPolicyMerchantIdAppIdBizTypeChannelCodeChannelAccountIdMethodCodeCurrencyPrefix, merchantId, appId, bizType, channelCode, channelAccountId, methodCode, currency)
+func (m *defaultTMerchantChannelPolicyModel) FindOneByTargetTypeTargetIdAppIdBizTypeChannelProductIdChannelCodeChannelAccountIdMethodCodeCurrency(ctx context.Context, targetType int64, targetId int64, appId int64, bizType int64, channelProductId int64, channelCode string, channelAccountId int64, methodCode string, currency string) (*TMerchantChannelPolicy, error) {
+	tMerchantChannelPolicyTargetTypeTargetIdAppIdBizTypeChannelProductIdChannelCodeChannelAccountIdMethodCodeCurrencyKey := fmt.Sprintf("%s%v:%v:%v:%v:%v:%v:%v:%v:%v", cacheTMerchantChannelPolicyTargetTypeTargetIdAppIdBizTypeChannelProductIdChannelCodeChannelAccountIdMethodCodeCurrencyPrefix, targetType, targetId, appId, bizType, channelProductId, channelCode, channelAccountId, methodCode, currency)
 	var resp TMerchantChannelPolicy
-	err := m.QueryRowIndexCtx(ctx, &resp, tMerchantChannelPolicyMerchantIdAppIdBizTypeChannelCodeChannelAccountIdMethodCodeCurrencyKey, m.formatPrimary, func(ctx context.Context, conn sqlx.SqlConn, v any) (i any, e error) {
-		query := fmt.Sprintf("select %s from %s where `merchant_id` = ? and `app_id` = ? and `biz_type` = ? and `channel_code` = ? and `channel_account_id` = ? and `method_code` = ? and `currency` = ? limit 1", tMerchantChannelPolicyRows, m.table)
-		if err := conn.QueryRowCtx(ctx, &resp, query, merchantId, appId, bizType, channelCode, channelAccountId, methodCode, currency); err != nil {
+	err := m.QueryRowIndexCtx(ctx, &resp, tMerchantChannelPolicyTargetTypeTargetIdAppIdBizTypeChannelProductIdChannelCodeChannelAccountIdMethodCodeCurrencyKey, m.formatPrimary, func(ctx context.Context, conn sqlx.SqlConn, v any) (i any, e error) {
+		query := fmt.Sprintf("select %s from %s where `target_type` = ? and `target_id` = ? and `app_id` = ? and `biz_type` = ? and `channel_product_id` = ? and `channel_code` = ? and `channel_account_id` = ? and `method_code` = ? and `currency` = ? limit 1", tMerchantChannelPolicyRows, m.table)
+		if err := conn.QueryRowCtx(ctx, &resp, query, targetType, targetId, appId, bizType, channelProductId, channelCode, channelAccountId, methodCode, currency); err != nil {
 			return nil, err
 		}
 		return resp.Id, nil
@@ -125,11 +127,11 @@ func (m *defaultTMerchantChannelPolicyModel) FindOneByMerchantIdAppIdBizTypeChan
 
 func (m *defaultTMerchantChannelPolicyModel) Insert(ctx context.Context, data *TMerchantChannelPolicy) (sql.Result, error) {
 	tMerchantChannelPolicyIdKey := fmt.Sprintf("%s%v", cacheTMerchantChannelPolicyIdPrefix, data.Id)
-	tMerchantChannelPolicyMerchantIdAppIdBizTypeChannelCodeChannelAccountIdMethodCodeCurrencyKey := fmt.Sprintf("%s%v:%v:%v:%v:%v:%v:%v", cacheTMerchantChannelPolicyMerchantIdAppIdBizTypeChannelCodeChannelAccountIdMethodCodeCurrencyPrefix, data.MerchantId, data.AppId, data.BizType, data.ChannelCode, data.ChannelAccountId, data.MethodCode, data.Currency)
+	tMerchantChannelPolicyTargetTypeTargetIdAppIdBizTypeChannelProductIdChannelCodeChannelAccountIdMethodCodeCurrencyKey := fmt.Sprintf("%s%v:%v:%v:%v:%v:%v:%v:%v:%v", cacheTMerchantChannelPolicyTargetTypeTargetIdAppIdBizTypeChannelProductIdChannelCodeChannelAccountIdMethodCodeCurrencyPrefix, data.TargetType, data.TargetId, data.AppId, data.BizType, data.ChannelProductId, data.ChannelCode, data.ChannelAccountId, data.MethodCode, data.Currency)
 	ret, err := m.ExecCtx(ctx, func(ctx context.Context, conn sqlx.SqlConn) (result sql.Result, err error) {
-		query := fmt.Sprintf("insert into %s (%s) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", m.table, tMerchantChannelPolicyRowsExpectAutoSet)
-		return conn.ExecCtx(ctx, query, data.BizType, data.MerchantId, data.AppId, data.ChannelCode, data.ChannelAccountId, data.MethodCode, data.Currency, data.PolicyType, data.AllowFailover, data.WeightOverride, data.DailyLimit, data.MonthlyLimit, data.Status, data.Remark)
-	}, tMerchantChannelPolicyIdKey, tMerchantChannelPolicyMerchantIdAppIdBizTypeChannelCodeChannelAccountIdMethodCodeCurrencyKey)
+		query := fmt.Sprintf("insert into %s (%s) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", m.table, tMerchantChannelPolicyRowsExpectAutoSet)
+		return conn.ExecCtx(ctx, query, data.BizType, data.TargetType, data.TargetId, data.AppId, data.ChannelProductId, data.ChannelCode, data.ChannelAccountId, data.MethodCode, data.Currency, data.PolicyType, data.AllowFailover, data.WeightOverride, data.DailyLimit, data.MonthlyLimit, data.Status, data.Remark)
+	}, tMerchantChannelPolicyIdKey, tMerchantChannelPolicyTargetTypeTargetIdAppIdBizTypeChannelProductIdChannelCodeChannelAccountIdMethodCodeCurrencyKey)
 	return ret, err
 }
 
@@ -140,11 +142,11 @@ func (m *defaultTMerchantChannelPolicyModel) Update(ctx context.Context, newData
 	}
 
 	tMerchantChannelPolicyIdKey := fmt.Sprintf("%s%v", cacheTMerchantChannelPolicyIdPrefix, data.Id)
-	tMerchantChannelPolicyMerchantIdAppIdBizTypeChannelCodeChannelAccountIdMethodCodeCurrencyKey := fmt.Sprintf("%s%v:%v:%v:%v:%v:%v:%v", cacheTMerchantChannelPolicyMerchantIdAppIdBizTypeChannelCodeChannelAccountIdMethodCodeCurrencyPrefix, data.MerchantId, data.AppId, data.BizType, data.ChannelCode, data.ChannelAccountId, data.MethodCode, data.Currency)
+	tMerchantChannelPolicyTargetTypeTargetIdAppIdBizTypeChannelProductIdChannelCodeChannelAccountIdMethodCodeCurrencyKey := fmt.Sprintf("%s%v:%v:%v:%v:%v:%v:%v:%v:%v", cacheTMerchantChannelPolicyTargetTypeTargetIdAppIdBizTypeChannelProductIdChannelCodeChannelAccountIdMethodCodeCurrencyPrefix, data.TargetType, data.TargetId, data.AppId, data.BizType, data.ChannelProductId, data.ChannelCode, data.ChannelAccountId, data.MethodCode, data.Currency)
 	_, err = m.ExecCtx(ctx, func(ctx context.Context, conn sqlx.SqlConn) (result sql.Result, err error) {
 		query := fmt.Sprintf("update %s set %s where `id` = ?", m.table, tMerchantChannelPolicyRowsWithPlaceHolder)
-		return conn.ExecCtx(ctx, query, newData.BizType, newData.MerchantId, newData.AppId, newData.ChannelCode, newData.ChannelAccountId, newData.MethodCode, newData.Currency, newData.PolicyType, newData.AllowFailover, newData.WeightOverride, newData.DailyLimit, newData.MonthlyLimit, newData.Status, newData.Remark, newData.Id)
-	}, tMerchantChannelPolicyIdKey, tMerchantChannelPolicyMerchantIdAppIdBizTypeChannelCodeChannelAccountIdMethodCodeCurrencyKey)
+		return conn.ExecCtx(ctx, query, newData.BizType, newData.TargetType, newData.TargetId, newData.AppId, newData.ChannelProductId, newData.ChannelCode, newData.ChannelAccountId, newData.MethodCode, newData.Currency, newData.PolicyType, newData.AllowFailover, newData.WeightOverride, newData.DailyLimit, newData.MonthlyLimit, newData.Status, newData.Remark, newData.Id)
+	}, tMerchantChannelPolicyIdKey, tMerchantChannelPolicyTargetTypeTargetIdAppIdBizTypeChannelProductIdChannelCodeChannelAccountIdMethodCodeCurrencyKey)
 	return err
 }
 

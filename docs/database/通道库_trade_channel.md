@@ -44,7 +44,7 @@ erDiagram
 | **基础字典** | `t_card_bin` | 国际卡 BIN 字典（6/8 位 BIN、卡组织、卡种、发卡国、商务卡标识） | `UK(bin)` |
 | **通道档案** | `t_channel` | 上游通道定义（适配器名、异步回调/同步跳转/收银台域名、回调 IP 白名单、部分成功自动退回支持，默认关闭） | `UK(channel_code)` |
 | **通道档案** | `t_channel_account` | 通道账户/MID 配置（加密凭据、MCC 白名单、独立出口代理、日/月额度与币种/时区、熔断状态） | `UK(account_code)` |
-| **通道档案** | `t_channel_product` | 通道产品能力与限额表（单笔限额、固定面额、接入模式、3DS/预授权/退款能力、结算天数） | `UK(channel_account_id, biz_type, method_code, country_code, currency)` |
+| **通道档案** | `t_channel_product` | 通道产品能力与限额表（支持同通道/MID 同支付方式配置多个不同限额档位与优先级，含固定面额、接入模式、3DS/预授权/退款能力） | `UK(product_code)`, `IDX(channel_account_id, biz_type, method_code, country_code, currency)` |
 | **通道定价** | `t_channel_cost_rule` | 上游通道成本与返佣规则表（按费用场景/卡种/阶梯/生效时间独立配置，含成功/失败/退款/预拒付/拒付/3DS/返佣） | `UK(rule_code)`, `IDX(channel_product_id, fee_scene, status, priority)` |
 | **通道运营** | `t_channel_balance` | 上游渠道余额监控表（可用/冻结/在途、预警阈值、查询失败保留旧余额） | `UK(channel_account_id, currency)` |
 | **通道运营** | `t_channel_config_template` | 渠道配置模板表（含版本与引用保护，严禁含明文敏感凭证） | `UK(template_no)`, `UK(template_name)` |
@@ -53,7 +53,7 @@ erDiagram
 | **智能路由与切换** | `t_route_rule` | 路由匹配规则（商户/分组/App/支付方式/国家/币种/MCC/BIN/金额） | `UK(rule_code)`, `IDX(biz_type, status, target_type, target_id, priority)` |
 | **智能路由与切换** | `t_route_rule_target` | 路由规则候选通道产品池（权重、级联顺序） | `UK(rule_id, channel_product_id)` |
 | **智能路由与切换** | `t_channel_circuit_rule` | 自动熔断、降权切量与冷却半开恢复规则（成功率/连续失败/耗时） | `UK(rule_code)`, `IDX(biz_type, status, channel_code, channel_account_id)` |
-| **智能路由与切换** | `t_merchant_channel_policy` | 商户专属通道策略（白名单 / 黑名单 / **手动指定锁定禁止自动切换** / 权重与单商户 MID 日月配额） | `UK(merchant_id, app_id, biz_type, channel_code, channel_account_id, method_code, currency)` |
+| **智能路由与切换** | `t_merchant_channel_policy` | 多主体（商户/商户组/代理）专属通道产品策略表（支持精确绑定 `channel_product_id`、批量配置、按「商户 > 商户组 > 代理链」分级继承与覆盖） | `UK(target_type, target_id, app_id, biz_type, channel_product_id, channel_code, channel_account_id, method_code, currency)` |
 | **智能路由与切换** | `t_channel_schedule` | 通道维护与分时段切量计划（每日/每周/一次性窗口、IANA 时区、停用/降权/仅窗口生效） | `UK(schedule_code)`, `IDX(scope_type, scope_id, status)` |
 | **容错与监控** | `t_channel_error_mapping` | 上游错误码映射（区分明确终态失败 vs 未知需查单、是否可级联） | `UK(channel_code, biz_type, raw_code)` |
 | **容错与监控** | `t_channel_payin_log` | 代收通道脱敏报文留痕 + 回调 IP/Header/验签状态 + 触发来源 + **T1~T4 耗时监控**（高频表，独立归档） | `IDX(order_no, created_at)`, `IDX(is_timeout, channel_code, created_at)` |

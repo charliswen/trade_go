@@ -14,58 +14,68 @@ import (
 )
 
 type (
-	AdapterMetadataInfo      = pb.AdapterMetadataInfo
-	CancelPayoutReq          = pb.CancelPayoutReq
-	CancelPayoutResp         = pb.CancelPayoutResp
-	ChannelAccountInfo       = pb.ChannelAccountInfo
-	ChannelCapabilities      = pb.ChannelCapabilities
-	ChannelDomainInfo        = pb.ChannelDomainInfo
-	ChannelInfo              = pb.ChannelInfo
-	ConfigFieldSpec          = pb.ConfigFieldSpec
-	CreatePayinReq           = pb.CreatePayinReq
-	CreatePayinResp          = pb.CreatePayinResp
-	CreatePayoutReq          = pb.CreatePayoutReq
-	CreatePayoutResp         = pb.CreatePayoutResp
-	CreateRefundReq          = pb.CreateRefundReq
-	CreateRefundResp         = pb.CreateRefundResp
-	CurrencyInfo             = pb.CurrencyInfo
-	GetPayoutReceiptReq      = pb.GetPayoutReceiptReq
-	GetPayoutReceiptResp     = pb.GetPayoutReceiptResp
-	ListAdapterMetadataReq   = pb.ListAdapterMetadataReq
-	ListAdapterMetadataResp  = pb.ListAdapterMetadataResp
-	ListChannelAccountsReq   = pb.ListChannelAccountsReq
-	ListChannelAccountsResp  = pb.ListChannelAccountsResp
-	ListChannelDomainsReq    = pb.ListChannelDomainsReq
-	ListChannelDomainsResp   = pb.ListChannelDomainsResp
-	ListChannelsReq          = pb.ListChannelsReq
-	ListChannelsResp         = pb.ListChannelsResp
-	ListCurrenciesReq        = pb.ListCurrenciesReq
-	ListCurrenciesResp       = pb.ListCurrenciesResp
-	ListPaymentMethodsReq    = pb.ListPaymentMethodsReq
-	ListPaymentMethodsResp   = pb.ListPaymentMethodsResp
-	ParseCallbackReq         = pb.ParseCallbackReq
-	ParseCallbackResp        = pb.ParseCallbackResp
-	PaymentMethodInfo        = pb.PaymentMethodInfo
-	QueryBalanceReq          = pb.QueryBalanceReq
-	QueryBalanceResp         = pb.QueryBalanceResp
-	QueryPayinReq            = pb.QueryPayinReq
-	QueryPayinResp           = pb.QueryPayinResp
-	QueryPayoutReq           = pb.QueryPayoutReq
-	QueryPayoutResp          = pb.QueryPayoutResp
-	QueryRefundReq           = pb.QueryRefundReq
-	QueryRefundResp          = pb.QueryRefundResp
-	RouteCandidate           = pb.RouteCandidate
-	SelectRouteReq           = pb.SelectRouteReq
-	SelectRouteResp          = pb.SelectRouteResp
-	TradeWaySpec             = pb.TradeWaySpec
-	UpsertChannelAccountReq  = pb.UpsertChannelAccountReq
-	UpsertChannelAccountResp = pb.UpsertChannelAccountResp
-	UpsertChannelDomainReq   = pb.UpsertChannelDomainReq
-	UpsertChannelDomainResp  = pb.UpsertChannelDomainResp
-	UpsertChannelProductReq  = pb.UpsertChannelProductReq
-	UpsertChannelProductResp = pb.UpsertChannelProductResp
-	UpsertChannelReq         = pb.UpsertChannelReq
-	UpsertChannelResp        = pb.UpsertChannelResp
+	AdapterMetadataInfo            = pb.AdapterMetadataInfo
+	BatchAssignChannelPoliciesReq  = pb.BatchAssignChannelPoliciesReq
+	BatchAssignChannelPoliciesResp = pb.BatchAssignChannelPoliciesResp
+	CancelPayoutReq                = pb.CancelPayoutReq
+	CancelPayoutResp               = pb.CancelPayoutResp
+	ChannelAccountInfo             = pb.ChannelAccountInfo
+	ChannelCapabilities            = pb.ChannelCapabilities
+	ChannelDomainInfo              = pb.ChannelDomainInfo
+	ChannelInfo                    = pb.ChannelInfo
+	ChannelPolicyInfo              = pb.ChannelPolicyInfo
+	ChannelProductInfo             = pb.ChannelProductInfo
+	ClearChannelPoliciesReq        = pb.ClearChannelPoliciesReq
+	ClearChannelPoliciesResp       = pb.ClearChannelPoliciesResp
+	ConfigFieldSpec                = pb.ConfigFieldSpec
+	CreatePayinReq                 = pb.CreatePayinReq
+	CreatePayinResp                = pb.CreatePayinResp
+	CreatePayoutReq                = pb.CreatePayoutReq
+	CreatePayoutResp               = pb.CreatePayoutResp
+	CreateRefundReq                = pb.CreateRefundReq
+	CreateRefundResp               = pb.CreateRefundResp
+	CurrencyInfo                   = pb.CurrencyInfo
+	GetPayoutReceiptReq            = pb.GetPayoutReceiptReq
+	GetPayoutReceiptResp           = pb.GetPayoutReceiptResp
+	ListAdapterMetadataReq         = pb.ListAdapterMetadataReq
+	ListAdapterMetadataResp        = pb.ListAdapterMetadataResp
+	ListChannelAccountsReq         = pb.ListChannelAccountsReq
+	ListChannelAccountsResp        = pb.ListChannelAccountsResp
+	ListChannelDomainsReq          = pb.ListChannelDomainsReq
+	ListChannelDomainsResp         = pb.ListChannelDomainsResp
+	ListChannelPoliciesReq         = pb.ListChannelPoliciesReq
+	ListChannelPoliciesResp        = pb.ListChannelPoliciesResp
+	ListChannelProductsReq         = pb.ListChannelProductsReq
+	ListChannelProductsResp        = pb.ListChannelProductsResp
+	ListChannelsReq                = pb.ListChannelsReq
+	ListChannelsResp               = pb.ListChannelsResp
+	ListCurrenciesReq              = pb.ListCurrenciesReq
+	ListCurrenciesResp             = pb.ListCurrenciesResp
+	ListPaymentMethodsReq          = pb.ListPaymentMethodsReq
+	ListPaymentMethodsResp         = pb.ListPaymentMethodsResp
+	ParseCallbackReq               = pb.ParseCallbackReq
+	ParseCallbackResp              = pb.ParseCallbackResp
+	PaymentMethodInfo              = pb.PaymentMethodInfo
+	QueryBalanceReq                = pb.QueryBalanceReq
+	QueryBalanceResp               = pb.QueryBalanceResp
+	QueryPayinReq                  = pb.QueryPayinReq
+	QueryPayinResp                 = pb.QueryPayinResp
+	QueryPayoutReq                 = pb.QueryPayoutReq
+	QueryPayoutResp                = pb.QueryPayoutResp
+	QueryRefundReq                 = pb.QueryRefundReq
+	QueryRefundResp                = pb.QueryRefundResp
+	RouteCandidate                 = pb.RouteCandidate
+	SelectRouteReq                 = pb.SelectRouteReq
+	SelectRouteResp                = pb.SelectRouteResp
+	TradeWaySpec                   = pb.TradeWaySpec
+	UpsertChannelAccountReq        = pb.UpsertChannelAccountReq
+	UpsertChannelAccountResp       = pb.UpsertChannelAccountResp
+	UpsertChannelDomainReq         = pb.UpsertChannelDomainReq
+	UpsertChannelDomainResp        = pb.UpsertChannelDomainResp
+	UpsertChannelProductReq        = pb.UpsertChannelProductReq
+	UpsertChannelProductResp       = pb.UpsertChannelProductResp
+	UpsertChannelReq               = pb.UpsertChannelReq
+	UpsertChannelResp              = pb.UpsertChannelResp
 
 	Channel interface {
 		ListCurrencies(ctx context.Context, in *ListCurrenciesReq, opts ...grpc.CallOption) (*ListCurrenciesResp, error)
@@ -74,7 +84,11 @@ type (
 		UpsertChannel(ctx context.Context, in *UpsertChannelReq, opts ...grpc.CallOption) (*UpsertChannelResp, error)
 		ListChannelAccounts(ctx context.Context, in *ListChannelAccountsReq, opts ...grpc.CallOption) (*ListChannelAccountsResp, error)
 		UpsertChannelAccount(ctx context.Context, in *UpsertChannelAccountReq, opts ...grpc.CallOption) (*UpsertChannelAccountResp, error)
+		ListChannelProducts(ctx context.Context, in *ListChannelProductsReq, opts ...grpc.CallOption) (*ListChannelProductsResp, error)
 		UpsertChannelProduct(ctx context.Context, in *UpsertChannelProductReq, opts ...grpc.CallOption) (*UpsertChannelProductResp, error)
+		ListChannelPolicies(ctx context.Context, in *ListChannelPoliciesReq, opts ...grpc.CallOption) (*ListChannelPoliciesResp, error)
+		BatchAssignChannelPolicies(ctx context.Context, in *BatchAssignChannelPoliciesReq, opts ...grpc.CallOption) (*BatchAssignChannelPoliciesResp, error)
+		ClearChannelPolicies(ctx context.Context, in *ClearChannelPoliciesReq, opts ...grpc.CallOption) (*ClearChannelPoliciesResp, error)
 		ListChannelDomains(ctx context.Context, in *ListChannelDomainsReq, opts ...grpc.CallOption) (*ListChannelDomainsResp, error)
 		UpsertChannelDomain(ctx context.Context, in *UpsertChannelDomainReq, opts ...grpc.CallOption) (*UpsertChannelDomainResp, error)
 		ListAdapterMetadata(ctx context.Context, in *ListAdapterMetadataReq, opts ...grpc.CallOption) (*ListAdapterMetadataResp, error)
@@ -132,9 +146,29 @@ func (m *defaultChannel) UpsertChannelAccount(ctx context.Context, in *UpsertCha
 	return client.UpsertChannelAccount(ctx, in, opts...)
 }
 
+func (m *defaultChannel) ListChannelProducts(ctx context.Context, in *ListChannelProductsReq, opts ...grpc.CallOption) (*ListChannelProductsResp, error) {
+	client := pb.NewChannelClient(m.cli.Conn())
+	return client.ListChannelProducts(ctx, in, opts...)
+}
+
 func (m *defaultChannel) UpsertChannelProduct(ctx context.Context, in *UpsertChannelProductReq, opts ...grpc.CallOption) (*UpsertChannelProductResp, error) {
 	client := pb.NewChannelClient(m.cli.Conn())
 	return client.UpsertChannelProduct(ctx, in, opts...)
+}
+
+func (m *defaultChannel) ListChannelPolicies(ctx context.Context, in *ListChannelPoliciesReq, opts ...grpc.CallOption) (*ListChannelPoliciesResp, error) {
+	client := pb.NewChannelClient(m.cli.Conn())
+	return client.ListChannelPolicies(ctx, in, opts...)
+}
+
+func (m *defaultChannel) BatchAssignChannelPolicies(ctx context.Context, in *BatchAssignChannelPoliciesReq, opts ...grpc.CallOption) (*BatchAssignChannelPoliciesResp, error) {
+	client := pb.NewChannelClient(m.cli.Conn())
+	return client.BatchAssignChannelPolicies(ctx, in, opts...)
+}
+
+func (m *defaultChannel) ClearChannelPolicies(ctx context.Context, in *ClearChannelPoliciesReq, opts ...grpc.CallOption) (*ClearChannelPoliciesResp, error) {
+	client := pb.NewChannelClient(m.cli.Conn())
+	return client.ClearChannelPolicies(ctx, in, opts...)
 }
 
 func (m *defaultChannel) ListChannelDomains(ctx context.Context, in *ListChannelDomainsReq, opts ...grpc.CallOption) (*ListChannelDomainsResp, error) {

@@ -92,7 +92,16 @@ func (c AccountCredentials) GetConfigInt64(key string, defaultVal int64) int64 {
 // ValidateAndSplitConfig 依据通道自声明的 ConfigSchema 校验运营后台提交的配置项，
 // 自动过滤未声明的非法键，并将 Secret=true 的敏感字段拆入 secretJSON（加密落 credentials_ciphertext），
 // 其余非敏感字段拆入 extraJSON（落 extra_config）。
+// 当仅通过单账号接口写入、未传入业务勾选分组时，仅强制校验 common（或未分组）字段的 Required。
 func ValidateAndSplitConfig(schema []ConfigFieldSpec, input map[string]any) (secretJSON []byte, extraJSON []byte, err error) {
+	return ValidateAndSplitConfigForGroups(schema, input, nil)
+}
+
+// ValidateAndSplitConfigForGroups 按激活的业务分组（common / payin / payout）校验并拆分通道配置项：
+//   - Group 为空或 ConfigGroupCommon 的必填项始终校验；
+//   - Group 为 ConfigGroupPayin / ConfigGroupPayout 的必填项仅在 activeGroups 显式包含该分组时强制校验；
+//   - 非激活分组下用户主动填写的合法值仍会保留落库，方便分阶段开启业务。
+func ValidateAndSplitConfigForGroups(schema []ConfigFieldSpec, input map[string]any, activeGroups map[ConfigGroup]bool) (secretJSON []byte, extraJSON []byte, err error) {
 	secretMap := make(map[string]any)
 	extraMap := make(map[string]any)
 
@@ -101,6 +110,12 @@ func ValidateAndSplitConfig(schema []ConfigFieldSpec, input map[string]any) (sec
 		if key == "" {
 			continue
 		}
+		grp := field.Group
+		if grp == "" {
+			grp = ConfigGroupCommon
+		}
+		enforceRequired := field.Required && (grp == ConfigGroupCommon || (len(activeGroups) > 0 && activeGroups[grp]))
+
 		var rawVal any
 		var exists bool
 		if input != nil {
@@ -109,12 +124,12 @@ func ValidateAndSplitConfig(schema []ConfigFieldSpec, input map[string]any) (sec
 		if !exists || isEmptyConfigValue(rawVal) {
 			if field.DefaultValue != "" {
 				rawVal = parseDefaultFieldValue(field.FieldType, field.DefaultValue)
-			} else if field.Required {
+			} else if enforceRequired {
 				label := field.Name
 				if label == "" {
 					label = key
 				}
-				return nil, nil, fmt.Errorf("%w: missing required channel config %q (%s)", ErrInvalidCredentials, key, label)
+				return nil, nil, fmt.Errorf("%w: missing required channel config %q (%s, group=%s)", ErrInvalidCredentials, key, label, grp)
 			} else {
 				continue
 			}
@@ -172,6 +187,28 @@ func ValidateAndSplitConfig(schema []ConfigFieldSpec, input map[string]any) (sec
 		extraJSON = []byte("{}")
 	}
 	return secretJSON, extraJSON, nil
+}
+
+// MergeConfigMaps 将已有配置（如解密后的历史密钥与扩展项）与本次提交的新配置合并：
+// 本次提交的非空字段覆盖旧值，留空的敏感字段自动保留历史值，避免运营调整限额/方式时反复重填密钥。
+func MergeConfigMaps(existingSecret, existingExtra, incoming map[string]any) map[string]any {
+	merged := make(map[string]any, len(existingSecret)+len(existingExtra)+len(incoming))
+	for k, v := range existingExtra {
+		if !isEmptyConfigValue(v) {
+			merged[k] = v
+		}
+	}
+	for k, v := range existingSecret {
+		if !isEmptyConfigValue(v) {
+			merged[k] = v
+		}
+	}
+	for k, v := range incoming {
+		if !isEmptyConfigValue(v) {
+			merged[k] = v
+		}
+	}
+	return merged
 }
 
 func isEmptyConfigValue(v any) bool {

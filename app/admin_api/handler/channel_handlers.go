@@ -23,6 +23,8 @@ func channelRoutes(svcCtx *svc.ServiceContext) []RouteSpec {
 		{Method: http.MethodGet, Path: "/v1/channels/adapters", Auth: AuthPerm, Perms: []string{perm.ChannelView}, Handler: listAdapterMetadataHandler(svcCtx)},
 		{Method: http.MethodGet, Path: "/v1/channels/accounts", Auth: AuthPerm, Perms: []string{perm.ChannelView}, Handler: listChannelAccountsHandler(svcCtx)},
 		{Method: http.MethodPost, Path: "/v1/channels/accounts", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: upsertChannelAccountHandler(svcCtx)},
+		{Method: http.MethodGet, Path: "/v1/channels/accounts/setup", Auth: AuthPerm, Perms: []string{perm.ChannelView}, Handler: getChannelAccountSetupHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/channels/accounts/setup", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: saveChannelAccountSetupHandler(svcCtx)},
 		{Method: http.MethodGet, Path: "/v1/channels/products", Auth: AuthPerm, Perms: []string{perm.ChannelView}, Handler: listChannelProductsHandler(svcCtx)},
 		{Method: http.MethodPost, Path: "/v1/channels/products", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: upsertChannelProductHandler(svcCtx)},
 		{Method: http.MethodGet, Path: "/v1/channels/policies", Auth: AuthPerm, Perms: []string{perm.ChannelView}, Handler: listChannelPoliciesHandler(svcCtx)},
@@ -219,6 +221,136 @@ func upsertChannelAccountHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 		})
 		if err != nil {
 			writeChannelRPCError(w, r, "failed to upsert channel account", err)
+			return
+		}
+		writeJSON(w, http.StatusOK, resp)
+	}
+}
+
+// getChannelAccountSetupHandler 拉取一页式上游商户配置视图（GET /v1/channels/accounts/setup），
+// 传 account_code 回显已有商户及全部开放方式与默认成本，仅传 channel_code 拉取新建表单模板。
+func getChannelAccountSetupHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		resp, err := svcCtx.ChannelRpc.GetChannelAccountSetup(r.Context(), &chpb.GetChannelAccountSetupReq{
+			AccountCode: q.Get("account_code"),
+			ChannelCode: q.Get("channel_code"),
+		})
+		if err != nil {
+			writeChannelRPCError(w, r, "failed to get channel account setup", err)
+			return
+		}
+		writeJSON(w, http.StatusOK, resp)
+	}
+}
+
+// saveChannelAccountSetupHandler 一页式保存上游商户配置（POST /v1/channels/accounts/setup），
+// 一次提交同步写入商户 API 凭据（按勾选业务分组动态校验必填）+ 勾选开放的代收/代付方式 + 各方式单笔限额与默认成功交易成本。
+func saveChannelAccountSetupHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		ac, _ := adminauth.FromContext(r.Context())
+		var body struct {
+			AccountCode             string          `json:"account_code"`
+			ChannelCode             string          `json:"channel_code"`
+			AccountName             string          `json:"account_name"`
+			Mid                     string          `json:"mid"`
+			Config                  json.RawMessage `json:"config"`
+			ConfigJson              string          `json:"config_json"`
+			EgressProxy             string          `json:"egress_proxy"`
+			SettlementCurrency      string          `json:"settlement_currency"`
+			DailyLimit              string          `json:"daily_limit"`
+			MonthlyLimit            string          `json:"monthly_limit"`
+			LimitCurrency           string          `json:"limit_currency"`
+			LimitTimezone           string          `json:"limit_timezone"`
+			Weight                  int64           `json:"weight"`
+			Status                  int32           `json:"status"`
+			Remark                  string          `json:"remark"`
+			DisableUnlistedProducts bool            `json:"disable_unlisted_products"`
+			Products                []struct {
+				ProductCode       string `json:"product_code"`
+				ProductName       string `json:"product_name"`
+				BizType           int32  `json:"biz_type"`
+				MethodCode        string `json:"method_code"`
+				CountryCode       string `json:"country_code"`
+				Currency          string `json:"currency"`
+				ChannelMethodCode string `json:"channel_method_code"`
+				IntegrationMode   int32  `json:"integration_mode"`
+				MinAmount         string `json:"min_amount"`
+				MaxAmount         string `json:"max_amount"`
+				FixedAmounts      string `json:"fixed_amounts"`
+				Support3Ds        bool   `json:"support_3ds"`
+				SupportPreauth    bool   `json:"support_preauth"`
+				SupportRefund     bool   `json:"support_refund"`
+				SettleDays        int32  `json:"settle_days"`
+				Priority          int32  `json:"priority"`
+				Status            int32  `json:"status"`
+				CostCalcMode      int32  `json:"cost_calc_mode"`
+				CostRate          string `json:"cost_rate"`
+				CostFixedFee      string `json:"cost_fixed_fee"`
+				CostMinFee        string `json:"cost_min_fee"`
+				CostMaxFee        string `json:"cost_max_fee"`
+				CostFeeCurrency   string `json:"cost_fee_currency"`
+				Remark            string `json:"remark"`
+			} `json:"products"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			errx.WriteError(w, r, errx.BadRequest("invalid save channel account setup body"))
+			return
+		}
+		cfgJSON := strings.TrimSpace(body.ConfigJson)
+		if cfgJSON == "" && len(body.Config) > 0 && string(body.Config) != "null" {
+			cfgJSON = string(body.Config)
+		}
+		prods := make([]*chpb.AccountSetupProductItem, 0, len(body.Products))
+		for _, p := range body.Products {
+			prods = append(prods, &chpb.AccountSetupProductItem{
+				ProductCode:       p.ProductCode,
+				ProductName:       p.ProductName,
+				BizType:           p.BizType,
+				MethodCode:        p.MethodCode,
+				CountryCode:       p.CountryCode,
+				Currency:          p.Currency,
+				ChannelMethodCode: p.ChannelMethodCode,
+				IntegrationMode:   p.IntegrationMode,
+				MinAmount:         p.MinAmount,
+				MaxAmount:         p.MaxAmount,
+				FixedAmounts:      p.FixedAmounts,
+				Support_3Ds:       p.Support3Ds,
+				SupportPreauth:    p.SupportPreauth,
+				SupportRefund:     p.SupportRefund,
+				SettleDays:        p.SettleDays,
+				Priority:          p.Priority,
+				Status:            p.Status,
+				CostCalcMode:      p.CostCalcMode,
+				CostRate:          p.CostRate,
+				CostFixedFee:      p.CostFixedFee,
+				CostMinFee:        p.CostMinFee,
+				CostMaxFee:        p.CostMaxFee,
+				CostFeeCurrency:   p.CostFeeCurrency,
+				Remark:            p.Remark,
+			})
+		}
+		resp, err := svcCtx.ChannelRpc.SaveChannelAccountSetup(r.Context(), &chpb.SaveChannelAccountSetupReq{
+			AccountCode:             body.AccountCode,
+			ChannelCode:             body.ChannelCode,
+			AccountName:             body.AccountName,
+			Mid:                     body.Mid,
+			ConfigJson:              cfgJSON,
+			EgressProxy:             body.EgressProxy,
+			SettlementCurrency:      body.SettlementCurrency,
+			DailyLimit:              body.DailyLimit,
+			MonthlyLimit:            body.MonthlyLimit,
+			LimitCurrency:           body.LimitCurrency,
+			LimitTimezone:           body.LimitTimezone,
+			Weight:                  body.Weight,
+			Status:                  body.Status,
+			Remark:                  body.Remark,
+			Products:                prods,
+			DisableUnlistedProducts: body.DisableUnlistedProducts,
+			OperatorId:              operatorAccountID(ac),
+		})
+		if err != nil {
+			writeChannelRPCError(w, r, "failed to save channel account setup", err)
 			return
 		}
 		writeJSON(w, http.StatusOK, resp)

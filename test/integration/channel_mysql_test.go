@@ -70,9 +70,11 @@ func TestChannelRPCEndToEndWithMySQL(t *testing.T) {
 		_, _ = db.Exec("DELETE FROM t_channel_bank WHERE channel_code LIKE 'IT_SBX_%'")
 		_, _ = db.Exec("DELETE FROM t_merchant_channel_policy WHERE target_id IN (8801, 8802, 7701, 990002, 990003)")
 		_, _ = db.Exec("DELETE FROM t_channel_domain_pool WHERE domain_name LIKE 'IT_DOM_%'")
-		_, _ = db.Exec("DELETE FROM t_channel_product WHERE product_code LIKE 'IT_PROD_%'")
-		_, _ = db.Exec("DELETE FROM t_channel_account WHERE account_code LIKE 'IT_SBX_%'")
-		_, _ = db.Exec("DELETE FROM t_channel WHERE channel_code LIKE 'IT_SBX_%'")
+		_, _ = db.Exec("DELETE FROM t_channel_cost_rule WHERE rule_code LIKE 'DEFAULT_IT_PP_%'")
+		_, _ = db.Exec("DELETE FROM t_channel_product WHERE product_code LIKE 'IT_PROD_%' OR product_code LIKE 'IT_PP_%'")
+		_, _ = db.Exec("DELETE FROM t_channel_account WHERE account_code LIKE 'IT_SBX_%' OR account_code LIKE 'IT_PP_%'")
+		_, _ = db.Exec("DELETE FROM t_channel WHERE channel_code LIKE 'IT_SBX_%' OR channel_code LIKE 'IT_PP_%'")
+		_, _ = db.Exec("DELETE FROM t_channel_audit_log WHERE channel_code LIKE 'IT_PP_%'")
 	}
 	cleanup()
 	defer cleanup()
@@ -150,19 +152,22 @@ HotCache:
 	}))
 	ctx := context.Background()
 
-	// 1. 验证适配器元数据仅包含极简零配置 sandbox
+	// 1. 验证适配器元数据包含极简零配置 sandbox 与真实跨境通道 payplus
 	metaResp, err := cli.ListAdapterMetadata(ctx, &pb.ListAdapterMetadataReq{})
 	if err != nil {
 		t.Fatalf("ListAdapterMetadata failed: %v", err)
 	}
-	foundSandbox := false
+	var foundSandbox, foundPayPlus bool
 	for _, it := range metaResp.Items {
 		if it.Code == "sandbox" && len(it.ConfigSchema) == 0 && it.Capabilities.SupportsPartialPayout {
 			foundSandbox = true
 		}
+		if it.Code == "payplus" && len(it.ConfigSchema) >= 6 && len(it.TradeWays) >= 8 && it.Capabilities.SupportsPayin && it.Capabilities.SupportsPayout {
+			foundPayPlus = true
+		}
 	}
-	if !foundSandbox {
-		t.Fatalf("expected zero-config sandbox metadata, got %+v", metaResp.Items)
+	if !foundSandbox || !foundPayPlus {
+		t.Fatalf("expected sandbox and payplus metadata, got %+v", metaResp.Items)
 	}
 
 	// 2. 新增两个通道：校验非法白名单 IP 被拒绝；LATAM 配置回调白名单 10.99.0.0/16，留空域名以验证域名池热更新
@@ -807,5 +812,83 @@ HotCache:
 	}
 	if _, err := cli.DeleteChannelProxy(ctx, &pb.DeleteChannelProxyReq{ProxyName: proxyName, OperatorId: 1001}); err != nil {
 		t.Fatalf("DeleteChannelProxy failed: %v", err)
+	}
+
+	// (e) 一页式上游商户配置闭环（PayPlus 分组凭据动态必填 + 自动生成产品/默认成本 + 编辑留空保留密钥 + 取消勾选软停用）
+	chPP := "IT_PP_CH_" + runTag
+	acctPP := "IT_PP_MID_" + runTag
+	if _, err := cli.UpsertChannel(ctx, &pb.UpsertChannelReq{
+		ChannelCode: chPP, ChannelName: "IT PayPlus Channel", ChannelType: 4, AdapterCode: "payplus",
+		SupportedCountries: []string{"US", "GB", "DE"}, SupportedCurrencies: []string{"USD", "GBP", "EUR"},
+		Env: 1, ApiBaseUrl: "https://pay-sandbox.payplus.net", Status: 1, OperatorId: 1001,
+	}); err != nil {
+		t.Fatalf("UpsertChannel payplus failed: %v", err)
+	}
+
+	// e1. 新建模板拉取：应包含分组 ConfigSchema 与带国家/币种的 TradeWays
+	blankSetup, err := cli.GetChannelAccountSetup(ctx, &pb.GetChannelAccountSetupReq{ChannelCode: chPP})
+	if err != nil || blankSetup.Adapter == nil || len(blankSetup.Adapter.ConfigSchema) == 0 || len(blankSetup.Adapter.TradeWays) == 0 {
+		t.Fatalf("GetChannelAccountSetup template failed: resp=%+v err=%v", blankSetup, err)
+	}
+	if blankSetup.Adapter.ConfigSchema[0].Group == "" || len(blankSetup.Adapter.TradeWays[0].SupportedCurrencies) == 0 {
+		t.Fatalf("expected grouped ConfigSchema and TradeWays currencies, got %+v", blankSetup.Adapter)
+	}
+
+	// e2. 仅开通代收 APPLE_PAY：只需填写 payin 组凭据，无需填写 payout 组，同时一行配置单笔限额与默认费率
+	savePayinOnly, err := cli.SaveChannelAccountSetup(ctx, &pb.SaveChannelAccountSetupReq{
+		AccountCode: acctPP, ChannelCode: chPP, AccountName: "PayPlus US Merchant 01", Mid: "PP_MID_01",
+		ConfigJson:   `{"app_id":"109001","api_key":"pp_pi_secret","client_id":"pp_cli_1","public_key":"MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8A"}`,
+		DailyLimit:   "50000.00", MonthlyLimit: "500000.00", LimitCurrency: "USD", Status: 1, OperatorId: 1001,
+		Products: []*pb.AccountSetupProductItem{
+			{
+				BizType: 1, MethodCode: "APPLE_PAY", CountryCode: "US", Currency: "USD",
+				MinAmount: "1.00", MaxAmount: "2000.00", SettleDays: 2, SupportRefund: true, Status: 1,
+				CostCalcMode: 3, CostRate: "0.028", CostFixedFee: "0.30",
+			},
+		},
+	})
+	if err != nil || len(savePayinOnly.Products) != 1 || savePayinOnly.Products[0].CostRuleCode == "" {
+		t.Fatalf("SaveChannelAccountSetup payin-only failed: resp=%+v err=%v", savePayinOnly, err)
+	}
+	appleProdCode := savePayinOnly.Products[0].ProductCode
+
+	// e3. 追加勾选代付 PAYPAL 但未填 payout 组密钥 -> 必须被动态分组校验拦截
+	if _, err := cli.SaveChannelAccountSetup(ctx, &pb.SaveChannelAccountSetupReq{
+		AccountCode: acctPP, ChannelCode: chPP, AccountName: "PayPlus US Merchant 01", Status: 1, OperatorId: 1001,
+		Products: []*pb.AccountSetupProductItem{
+			{ProductCode: appleProdCode, BizType: 1, MethodCode: "APPLE_PAY", CountryCode: "US", Currency: "USD", MinAmount: "1.00", MaxAmount: "2000.00", Status: 1},
+			{BizType: 2, MethodCode: "PAYPAL", CountryCode: "US", Currency: "USD", MinAmount: "5.00", MaxAmount: "1000.00", Status: 1},
+		},
+	}); err == nil {
+		t.Fatal("expected SaveChannelAccountSetup to reject payout product when payout credentials are missing")
+	}
+
+	// e4. 补填 payout 组密钥（留空 payin 密钥不重填）-> 自动保留历史 payin 密钥并成功开通代付产品与成本
+	saveBoth, err := cli.SaveChannelAccountSetup(ctx, &pb.SaveChannelAccountSetupReq{
+		AccountCode: acctPP, ChannelCode: chPP, AccountName: "PayPlus US Merchant 01", Status: 1, OperatorId: 1001,
+		ConfigJson:  `{"payout_base_url":"https://sandbox-api.payplus.net","payout_app_id":"200087","payout_api_key":"pp_po_secret"}`,
+		Products: []*pb.AccountSetupProductItem{
+			{ProductCode: appleProdCode, BizType: 1, MethodCode: "APPLE_PAY", CountryCode: "US", Currency: "USD", MinAmount: "1.00", MaxAmount: "2000.00", Status: 1, CostCalcMode: 3, CostRate: "0.028", CostFixedFee: "0.30"},
+			{BizType: 2, MethodCode: "PAYPAL", CountryCode: "US", Currency: "USD", MinAmount: "5.00", MaxAmount: "1000.00", Status: 1, CostCalcMode: 2, CostFixedFee: "1.00"},
+		},
+	})
+	if err != nil || len(saveBoth.Products) != 2 || len(saveBoth.ConfiguredSecretKeys) != 3 {
+		t.Fatalf("SaveChannelAccountSetup both failed: resp=%+v err=%v", saveBoth, err)
+	}
+
+	// e5. 回显配置视图并验证取消勾选时软停用（disable_unlisted_products=true）
+	loadedSetup, err := cli.GetChannelAccountSetup(ctx, &pb.GetChannelAccountSetupReq{AccountCode: acctPP})
+	if err != nil || len(loadedSetup.Products) != 2 || len(loadedSetup.ConfiguredSecretKeys) != 3 {
+		t.Fatalf("GetChannelAccountSetup loaded mismatch: resp=%+v err=%v", loadedSetup, err)
+	}
+	saveUncheck, err := cli.SaveChannelAccountSetup(ctx, &pb.SaveChannelAccountSetupReq{
+		AccountCode: acctPP, ChannelCode: chPP, AccountName: "PayPlus US Merchant 01", Status: 1,
+		DisableUnlistedProducts: true, OperatorId: 1001,
+		Products: []*pb.AccountSetupProductItem{
+			{ProductCode: appleProdCode, BizType: 1, MethodCode: "APPLE_PAY", CountryCode: "US", Currency: "USD", MinAmount: "1.00", MaxAmount: "2000.00", Status: 1},
+		},
+	})
+	if err != nil || saveUncheck.DisabledProductCount != 1 {
+		t.Fatalf("expected 1 unlisted payout product soft-disabled, got resp=%+v err=%v", saveUncheck, err)
 	}
 }

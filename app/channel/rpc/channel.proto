@@ -654,6 +654,7 @@ message ConfigFieldSpec {
   bool display = 6;
   string default_value = 7;
   string description = 8;
+  string group = 9; // 所属业务分组（common / payin / payout，空默认视作 common）
 }
 
 // 通道交易方式声明。
@@ -663,6 +664,8 @@ message TradeWaySpec {
   string name = 3;
   string display_name = 4;
   bool requires_claim_link = 5;
+  repeated string supported_countries = 6;  // 该方式支持的国家码列表（["*"] 表示不限）
+  repeated string supported_currencies = 7; // 该方式支持的币种码列表（["*"] 表示不限）
 }
 
 // 通道能力矩阵声明。
@@ -1333,6 +1336,81 @@ message DeleteChannelProxyResp {
   bool deleted = 1;
 }
 
+// --- 一页式商户配置闭环（填一次 API 凭据 + 勾选开放代收/代付方式 + 各方式限额与基础成本） ---
+
+// 一页式商户配置中的单个代收/代付方式开通条目（含产品限额与默认成功交易成本费率）。
+message AccountSetupProductItem {
+  string product_code = 1;       // 可选：留空时后端按 account_code+biz+method+currency+country 自动生成稳定编码
+  string product_name = 2;       // 展示名（留空默认取方式名称）
+  int32 biz_type = 3;            // 1:代收; 2:代付
+  string method_code = 4;        // 支付/代付方式码（如 APPLE_PAY / PAYPAL / BANK_TRANSFER）
+  string country_code = 5;       // 国家码（空表示全球不限）
+  string currency = 6;           // 交易币种（如 USD / EUR / GBP）
+  string channel_method_code = 7;
+  int32 integration_mode = 8;    // 默认 1
+  string min_amount = 9;         // 单笔最小金额
+  string max_amount = 10;        // 单笔最大金额（0 不限）
+  string fixed_amounts = 11;     // 可选固定面额 CSV
+  bool support_3ds = 12;
+  bool support_preauth = 13;
+  bool support_refund = 14;
+  int32 settle_days = 15;        // 结算周期（天）
+  int32 priority = 16;           // 同方式多产品优先顺序（默认 100）
+  int32 status = 17;             // 1:启用; 2:维护暂停; 3:禁用
+  // 该方式对应的默认成功交易成本（fee_scene=1，自动生成/更新 rule_code="DEFAULT_<product_code>"）
+  int32 cost_calc_mode = 18;     // 0 表示未配置成本; 1:纯比例; 2:单笔固定; 3:比例+固定
+  string cost_rate = 19;         // 比例费率（如 0.025 = 2.5%）
+  string cost_fixed_fee = 20;    // 单笔固定费（如 0.30）
+  string cost_min_fee = 21;      // 单笔封底（0 不限）
+  string cost_max_fee = 22;      // 单笔封顶（0 不限）
+  string cost_fee_currency = 23; // 计费币种（留空同交易币种）
+  string remark = 24;
+  uint64 product_id = 25;        // 只读回显：落库后的 t_channel_product.id
+  string cost_rule_code = 26;    // 只读回显：绑定的默认成本规则编码
+}
+
+// 拉取一页式商户配置详情（传 account_code 回显已有商户及全部产品/基础成本；仅传 channel_code 拉取新建表单模板）。
+message GetChannelAccountSetupReq {
+  string account_code = 1;
+  string channel_code = 2;
+}
+
+message GetChannelAccountSetupResp {
+  ChannelInfo channel = 1;
+  AdapterMetadataInfo adapter = 2;
+  ChannelAccountInfo account = 3;
+  repeated string configured_secret_keys = 4; // 已保存的敏感配置键名列表（仅键名，严禁返回明文）
+  repeated AccountSetupProductItem products = 5;
+}
+
+// 一页式保存上游商户配置：一次提交原子校验并落库商户 API 凭据 + 勾选的代收/代付方式 + 各方式单笔限额与基础成本。
+message SaveChannelAccountSetupReq {
+  string account_code = 1;
+  string channel_code = 2;
+  string account_name = 3;
+  string mid = 4;
+  string config_json = 5; // 商户 API 配置 JSON（更新时留空的敏感键自动保留原密文）
+  string egress_proxy = 6;
+  string settlement_currency = 7;
+  string daily_limit = 8;
+  string monthly_limit = 9;
+  string limit_currency = 10;
+  string limit_timezone = 11;
+  int64 weight = 12;
+  int32 status = 13; // 1:启用; 2:熔断降级; 3:禁用
+  string remark = 14;
+  repeated AccountSetupProductItem products = 15; // 本次勾选开放/更新的代收/代付方式列表
+  bool disable_unlisted_products = 16;            // true 时自动停用该账号下未在本次列表中的历史产品（软停用不物理删）
+  uint64 operator_id = 17;
+}
+
+message SaveChannelAccountSetupResp {
+  ChannelAccountInfo account = 1;
+  repeated string configured_secret_keys = 2;
+  repeated AccountSetupProductItem products = 3;
+  int64 disabled_product_count = 4;
+}
+
 service Channel {
   rpc ListCurrencies(ListCurrenciesReq) returns (ListCurrenciesResp);
   rpc ListPaymentMethods(ListPaymentMethodsReq) returns (ListPaymentMethodsResp);
@@ -1340,6 +1418,8 @@ service Channel {
   rpc UpsertChannel(UpsertChannelReq) returns (UpsertChannelResp);
   rpc ListChannelAccounts(ListChannelAccountsReq) returns (ListChannelAccountsResp);
   rpc UpsertChannelAccount(UpsertChannelAccountReq) returns (UpsertChannelAccountResp);
+  rpc GetChannelAccountSetup(GetChannelAccountSetupReq) returns (GetChannelAccountSetupResp);
+  rpc SaveChannelAccountSetup(SaveChannelAccountSetupReq) returns (SaveChannelAccountSetupResp);
   rpc ListChannelProducts(ListChannelProductsReq) returns (ListChannelProductsResp);
   rpc UpsertChannelProduct(UpsertChannelProductReq) returns (UpsertChannelProductResp);
   rpc ListChannelPolicies(ListChannelPoliciesReq) returns (ListChannelPoliciesResp);

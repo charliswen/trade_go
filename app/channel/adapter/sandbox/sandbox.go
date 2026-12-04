@@ -75,11 +75,11 @@ func (a *Adapter) Metadata() adapter.ChannelMetadata {
 		SupportedCurrencies: []string{"*"},
 		SupportedCountries:  []string{"*"},
 		TradeWays: []adapter.TradeWaySpec{
-			{BizType: adapter.BizPayin, MethodCode: "CARD", Name: "Sandbox Card", DisplayName: "沙盒收银台（卡支付）"},
-			{BizType: adapter.BizPayin, MethodCode: "PIX", Name: "Sandbox PIX", DisplayName: "沙盒收银台（PIX）"},
-			{BizType: adapter.BizPayin, MethodCode: "EWALLET", Name: "Sandbox Wallet", DisplayName: "沙盒收银台（电子钱包）"},
-			{BizType: adapter.BizPayout, MethodCode: "BANK_TRANSFER", Name: "Sandbox Payout", DisplayName: "沙盒代付（后台手动回调）"},
-			{BizType: adapter.BizPayout, MethodCode: "PIX", Name: "Sandbox PIX Payout", DisplayName: "沙盒 PIX 代付（后台手动回调）"},
+			{BizType: adapter.BizPayin, MethodCode: "CARD", Name: "Sandbox Card", DisplayName: "沙盒收银台（卡支付）", SupportedCountries: []string{"*"}, SupportedCurrencies: []string{"*"}},
+			{BizType: adapter.BizPayin, MethodCode: "PIX", Name: "Sandbox PIX", DisplayName: "沙盒收银台（PIX）", SupportedCountries: []string{"*"}, SupportedCurrencies: []string{"*"}},
+			{BizType: adapter.BizPayin, MethodCode: "EWALLET", Name: "Sandbox Wallet", DisplayName: "沙盒收银台（电子钱包）", SupportedCountries: []string{"*"}, SupportedCurrencies: []string{"*"}},
+			{BizType: adapter.BizPayout, MethodCode: "BANK_TRANSFER", Name: "Sandbox Payout", DisplayName: "沙盒代付（后台手动回调）", SupportedCountries: []string{"*"}, SupportedCurrencies: []string{"*"}},
+			{BizType: adapter.BizPayout, MethodCode: "PIX", Name: "Sandbox PIX Payout", DisplayName: "沙盒 PIX 代付（后台手动回调）", SupportedCountries: []string{"*"}, SupportedCurrencies: []string{"*"}},
 		},
 	}
 }

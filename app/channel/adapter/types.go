@@ -160,13 +160,23 @@ const (
 	FieldTypeJSON     ConfigFieldType = "json"     // JSON 对象（如多币种 AppID 映射）
 )
 
-// ConfigFieldSpec 描述单个上游通道在代码侧自声明的配置项规范（参考 trade 的 init_configs 模式并升级密钥分级）。
-// 管理后台据此动态渲染表单；后端保存时自动校验 Required，并按 Secret 自动拆分至加密凭据列与普通扩展列。
+// ConfigGroup 定义通道配置项所属的业务分组，用于在综合通道（同时支持代收与代付）中按勾选的业务类型分组展示与动态校验必填。
+type ConfigGroup string
+
+const (
+	ConfigGroupCommon ConfigGroup = "common" // 通用配置（无论开代收还是代付均生效，默认分组）
+	ConfigGroupPayin  ConfigGroup = "payin"  // 代收专属 API 配置（仅当该商户开通了代收方式时强制校验必填）
+	ConfigGroupPayout ConfigGroup = "payout" // 代付专属 API 配置（仅当该商户开通了代付方式时强制校验必填）
+)
+
+// ConfigFieldSpec 描述单个上游通道在代码侧自声明的配置项规范（参考 trade 的 init_configs 模式并升级密钥分级与分组校验）。
+// 管理后台据此动态渲染分组表单；后端保存时自动按勾选的业务分组校验 Required，并按 Secret 自动拆分至加密凭据列与普通扩展列。
 type ConfigFieldSpec struct {
 	Key          string          // 配置项唯一键（如 api_key / private_key / webhook_secret）
 	Name         string          // 管理后台展示中文名（如 "商户RSA私钥"）
 	FieldType    ConfigFieldType // 表单控件类型（默认 text）
-	Required     bool            // 是否必填
+	Group        ConfigGroup     // 所属业务分组（common / payin / payout，空默认视作 common）
+	Required     bool            // 在所属分组激活时是否必填
 	Secret       bool            // 是否为敏感密钥（true 自动加密存入 credentials_ciphertext，false 存入 extra_config）
 	Display      bool            // 是否在后台表单展示（默认 true）
 	DefaultValue string          // 可选默认值（字符串形式）
@@ -175,11 +185,13 @@ type ConfigFieldSpec struct {
 
 // TradeWaySpec 描述单个上游通道在代码侧自声明支持的业务类型与支付方式（参考 trade 的 init_trade_ways 模式）。
 type TradeWaySpec struct {
-	BizType           BizType // 所属业务类型（BizPayin 代收 / BizPayout 代付）
-	MethodCode        string  // 支付/代付方式编码（如 CARD / PIX / BANK_TRANSFER / H5_CLAIM）
-	Name              string  // 后台展示名称
-	DisplayName       string  // 收银台面向终端用户的展示名称（可选）
-	RequiresClaimLink bool    // 代付是否需要返回 H5 领取链接供收款人主动领取
+	BizType             BizType  // 所属业务类型（BizPayin 代收 / BizPayout 代付）
+	MethodCode          string   // 支付/代付方式编码（如 CARD / PIX / BANK_TRANSFER / H5_CLAIM）
+	Name                string   // 后台展示名称
+	DisplayName         string   // 收银台面向终端用户的展示名称（可选）
+	RequiresClaimLink   bool     // 代付是否需要返回 H5 领取链接供收款人主动领取
+	SupportedCountries  []string // 该方式支持的 ISO 两位国家码列表（["*"] 表示不限）
+	SupportedCurrencies []string // 该方式支持的 ISO 三位币种码列表（["*"] 表示不限）
 }
 
 // ChannelMetadata 描述上游通道适配器的静态定义、配置项表单声明与能力矩阵，供管理后台和路由引擎自动发现。

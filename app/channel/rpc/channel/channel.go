@@ -14,6 +14,7 @@ import (
 )
 
 type (
+	AccountSetupProductItem        = pb.AccountSetupProductItem
 	AdapterMetadataInfo            = pb.AdapterMetadataInfo
 	BatchAssignChannelPoliciesReq  = pb.BatchAssignChannelPoliciesReq
 	BatchAssignChannelPoliciesResp = pb.BatchAssignChannelPoliciesResp
@@ -58,6 +59,8 @@ type (
 	DeleteRouteRuleResp            = pb.DeleteRouteRuleResp
 	EstimateChannelCostReq         = pb.EstimateChannelCostReq
 	EstimateChannelCostResp        = pb.EstimateChannelCostResp
+	GetChannelAccountSetupReq      = pb.GetChannelAccountSetupReq
+	GetChannelAccountSetupResp     = pb.GetChannelAccountSetupResp
 	GetPayoutReceiptReq            = pb.GetPayoutReceiptReq
 	GetPayoutReceiptResp           = pb.GetPayoutReceiptResp
 	ListAdapterMetadataReq         = pb.ListAdapterMetadataReq
@@ -112,6 +115,8 @@ type (
 	RouteCandidate                 = pb.RouteCandidate
 	RouteRuleInfo                  = pb.RouteRuleInfo
 	RouteRuleTargetInfo            = pb.RouteRuleTargetInfo
+	SaveChannelAccountSetupReq     = pb.SaveChannelAccountSetupReq
+	SaveChannelAccountSetupResp    = pb.SaveChannelAccountSetupResp
 	SelectRouteReq                 = pb.SelectRouteReq
 	SelectRouteResp                = pb.SelectRouteResp
 	TradeWaySpec                   = pb.TradeWaySpec
@@ -147,6 +152,8 @@ type (
 		UpsertChannel(ctx context.Context, in *UpsertChannelReq, opts ...grpc.CallOption) (*UpsertChannelResp, error)
 		ListChannelAccounts(ctx context.Context, in *ListChannelAccountsReq, opts ...grpc.CallOption) (*ListChannelAccountsResp, error)
 		UpsertChannelAccount(ctx context.Context, in *UpsertChannelAccountReq, opts ...grpc.CallOption) (*UpsertChannelAccountResp, error)
+		GetChannelAccountSetup(ctx context.Context, in *GetChannelAccountSetupReq, opts ...grpc.CallOption) (*GetChannelAccountSetupResp, error)
+		SaveChannelAccountSetup(ctx context.Context, in *SaveChannelAccountSetupReq, opts ...grpc.CallOption) (*SaveChannelAccountSetupResp, error)
 		ListChannelProducts(ctx context.Context, in *ListChannelProductsReq, opts ...grpc.CallOption) (*ListChannelProductsResp, error)
 		UpsertChannelProduct(ctx context.Context, in *UpsertChannelProductReq, opts ...grpc.CallOption) (*UpsertChannelProductResp, error)
 		ListChannelPolicies(ctx context.Context, in *ListChannelPoliciesReq, opts ...grpc.CallOption) (*ListChannelPoliciesResp, error)
@@ -233,6 +240,16 @@ func (m *defaultChannel) ListChannelAccounts(ctx context.Context, in *ListChanne
 func (m *defaultChannel) UpsertChannelAccount(ctx context.Context, in *UpsertChannelAccountReq, opts ...grpc.CallOption) (*UpsertChannelAccountResp, error) {
 	client := pb.NewChannelClient(m.cli.Conn())
 	return client.UpsertChannelAccount(ctx, in, opts...)
+}
+
+func (m *defaultChannel) GetChannelAccountSetup(ctx context.Context, in *GetChannelAccountSetupReq, opts ...grpc.CallOption) (*GetChannelAccountSetupResp, error) {
+	client := pb.NewChannelClient(m.cli.Conn())
+	return client.GetChannelAccountSetup(ctx, in, opts...)
+}
+
+func (m *defaultChannel) SaveChannelAccountSetup(ctx context.Context, in *SaveChannelAccountSetupReq, opts ...grpc.CallOption) (*SaveChannelAccountSetupResp, error) {
+	client := pb.NewChannelClient(m.cli.Conn())
+	return client.SaveChannelAccountSetup(ctx, in, opts...)
 }
 
 func (m *defaultChannel) ListChannelProducts(ctx context.Context, in *ListChannelProductsReq, opts ...grpc.CallOption) (*ListChannelProductsResp, error) {

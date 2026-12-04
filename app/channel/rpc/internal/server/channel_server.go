@@ -53,6 +53,16 @@ func (s *ChannelServer) UpsertChannelAccount(ctx context.Context, in *pb.UpsertC
 	return l.UpsertChannelAccount(in)
 }
 
+func (s *ChannelServer) GetChannelAccountSetup(ctx context.Context, in *pb.GetChannelAccountSetupReq) (*pb.GetChannelAccountSetupResp, error) {
+	l := logic.NewGetChannelAccountSetupLogic(ctx, s.svcCtx)
+	return l.GetChannelAccountSetup(in)
+}
+
+func (s *ChannelServer) SaveChannelAccountSetup(ctx context.Context, in *pb.SaveChannelAccountSetupReq) (*pb.SaveChannelAccountSetupResp, error) {
+	l := logic.NewSaveChannelAccountSetupLogic(ctx, s.svcCtx)
+	return l.SaveChannelAccountSetup(in)
+}
+
 func (s *ChannelServer) ListChannelProducts(ctx context.Context, in *pb.ListChannelProductsReq) (*pb.ListChannelProductsResp, error) {
 	l := logic.NewListChannelProductsLogic(ctx, s.svcCtx)
 	return l.ListChannelProducts(in)

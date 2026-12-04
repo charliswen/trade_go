@@ -10,6 +10,7 @@ import (
 	"github.com/zeromicro/go-zero/core/stores/sqlx"
 
 	"github.com/charliswen/trade_go/app/channel/adapter"
+	"github.com/charliswen/trade_go/app/channel/adapter/payplus"
 	"github.com/charliswen/trade_go/app/channel/adapter/sandbox"
 	"github.com/charliswen/trade_go/app/channel/governor"
 	"github.com/charliswen/trade_go/app/channel/model"
@@ -56,8 +57,11 @@ type ServiceContext struct {
 func NewServiceContext(c config.Config) *ServiceContext {
 	conn := sqlx.NewMysql(c.DB.DataSource)
 	reg := adapter.NewRegistry()
-	// 注册内置唯一沙盒测试通道（sandbox），新接入真实 PSP 时在此统一注册
+	// 注册内置沙盒测试通道（sandbox）与真实上游跨境通道适配器（payplus 等）
 	if err := reg.Register(sandbox.New()); err != nil {
+		panic(err)
+	}
+	if err := reg.Register(payplus.New()); err != nil {
 		panic(err)
 	}
 

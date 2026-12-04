@@ -61,6 +61,7 @@ message GetMerchantResp {
   MerchantInfo merchant = 1;
   repeated string currencies = 2;
   repeated uint64 referrer_ids = 3;
+  repeated uint64 group_ids = 4; // 商户所属启用中的商户组 ID 列表
 }
 
 message ListMerchantsReq {
@@ -118,6 +119,8 @@ message VerifyMerchantAccessResp {
   bool allowed = 1;
   string deny_reason = 2;
   MerchantInfo merchant = 3;
+  repeated uint64 group_ids = 4;   // 商户所属启用中的商户组 ID 列表（供 channel-rpc.SelectRoute 分组策略使用）
+  repeated uint64 agent_chain = 5; // 商户上级代理链（由近及远，供 channel-rpc.SelectRoute 代理继承使用）
 }
 
 message ReferrerBindingInfo {

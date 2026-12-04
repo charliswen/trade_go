@@ -425,6 +425,7 @@ message ParseCallbackReq {
   string source_ip = 5;
   map<string, string> headers = 6;
   bytes raw_body = 7;
+  string callback_token = 8; // 边缘 webhook 路径中携带的防猜测随机 Token（非空时强校验匹配 t_channel.callback_token）
 }
 
 message ParseCallbackResp {

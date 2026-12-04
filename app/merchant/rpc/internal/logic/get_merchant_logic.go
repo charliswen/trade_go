@@ -61,9 +61,13 @@ func (l *GetMerchantLogic) GetMerchant(in *pb.GetMerchantReq) (*pb.GetMerchantRe
 	_ = l.svcCtx.DB.QueryRowsCtx(l.ctx, &referrerIDs,
 		"SELECT referrer_id FROM t_merchant_referrer WHERE merchant_id = ? AND status = 1 AND deleted_ts = 0 ORDER BY id ASC", m.Id)
 
+	// 聚合商户所属启用中的商户分组 ID 列表
+	groupIDs := loadActiveGroupIDs(l.ctx, l.svcCtx.DB, m.Id)
+
 	return &pb.GetMerchantResp{
 		Merchant:    toMerchantInfo(m),
 		Currencies:  currencies,
 		ReferrerIds: referrerIDs,
+		GroupIds:    groupIDs,
 	}, nil
 }

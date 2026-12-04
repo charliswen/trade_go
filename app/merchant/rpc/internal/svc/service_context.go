@@ -14,8 +14,9 @@ type ServiceContext struct {
 	Config         config.Config
 	DB             sqlx.SqlConn
 	IDGen          *idgen.Generator             // 分布式事件与业务单号生成器
-	MerchantModel  model.TMerchantModel         // 商户主表 Model
-	ReferrerModel  model.TMerchantReferrerModel // 商户介绍人绑定关系 Model
+	MerchantModel  model.TMerchantModel          // 商户主表 Model
+	AppModel       model.TMerchantAppModel       // 商户应用/站点 Model
+	ReferrerModel  model.TMerchantReferrerModel  // 商户介绍人绑定关系 Model
 	CurrencyModel  model.TMerchantCurrencyModel // 商户开通币种 Model
 	StatusLogModel model.TMerchantStatusLogModel // 商户状态变更审计日志 Model
 	OutboxModel    model.TOutboxEventModel      // 本地事务消息表 Model
@@ -33,6 +34,7 @@ func NewServiceContext(c config.Config) *ServiceContext {
 		DB:             conn,
 		IDGen:          gen,
 		MerchantModel:  model.NewTMerchantModel(conn, c.Cache),
+		AppModel:       model.NewTMerchantAppModel(conn, c.Cache),
 		ReferrerModel:  model.NewTMerchantReferrerModel(conn, c.Cache),
 		CurrencyModel:  model.NewTMerchantCurrencyModel(conn, c.Cache),
 		StatusLogModel: model.NewTMerchantStatusLogModel(conn, c.Cache),

@@ -3652,6 +3652,7 @@ type ParseCallbackReq struct {
 	SourceIp      string                 `protobuf:"bytes,5,opt,name=source_ip,json=sourceIp,proto3" json:"source_ip,omitempty"`
 	Headers       map[string]string      `protobuf:"bytes,6,rep,name=headers,proto3" json:"headers,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	RawBody       []byte                 `protobuf:"bytes,7,opt,name=raw_body,json=rawBody,proto3" json:"raw_body,omitempty"`
+	CallbackToken string                 `protobuf:"bytes,8,opt,name=callback_token,json=callbackToken,proto3" json:"callback_token,omitempty"` // 边缘 webhook 路径中携带的防猜测随机 Token（非空时强校验匹配 t_channel.callback_token）
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3733,6 +3734,13 @@ func (x *ParseCallbackReq) GetRawBody() []byte {
 		return x.RawBody
 	}
 	return nil
+}
+
+func (x *ParseCallbackReq) GetCallbackToken() string {
+	if x != nil {
+		return x.CallbackToken
+	}
+	return ""
 }
 
 type ParseCallbackResp struct {
@@ -6514,7 +6522,7 @@ const file_app_channel_rpc_channel_proto_rawDesc = "" +
 	" \x01(\bR\tunclaimed\x12\x1e\n" +
 	"\n" +
 	"cancelable\x18\v \x01(\bR\n" +
-	"cancelable\"\xc4\x02\n" +
+	"cancelable\"\xeb\x02\n" +
 	"\x10ParseCallbackReq\x12\x19\n" +
 	"\btrace_id\x18\x01 \x01(\tR\atraceId\x12\x19\n" +
 	"\bbiz_type\x18\x02 \x01(\x05R\abizType\x12!\n" +
@@ -6522,7 +6530,8 @@ const file_app_channel_rpc_channel_proto_rawDesc = "" +
 	"\faccount_code\x18\x04 \x01(\tR\vaccountCode\x12\x1b\n" +
 	"\tsource_ip\x18\x05 \x01(\tR\bsourceIp\x12@\n" +
 	"\aheaders\x18\x06 \x03(\v2&.channel.ParseCallbackReq.HeadersEntryR\aheaders\x12\x19\n" +
-	"\braw_body\x18\a \x01(\fR\arawBody\x1a:\n" +
+	"\braw_body\x18\a \x01(\fR\arawBody\x12%\n" +
+	"\x0ecallback_token\x18\b \x01(\tR\rcallbackToken\x1a:\n" +
 	"\fHeadersEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xd8\x03\n" +

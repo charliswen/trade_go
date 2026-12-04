@@ -8,6 +8,8 @@ import (
 
 	"github.com/zeromicro/go-zero/rest"
 	"github.com/zeromicro/go-zero/rest/pathvar"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	chpb "github.com/charliswen/trade_go/app/channel/rpc/pb"
 	impb "github.com/charliswen/trade_go/app/im/rpc/pb"
@@ -15,6 +17,7 @@ import (
 	payoutpb "github.com/charliswen/trade_go/app/payout/rpc/pb"
 	"github.com/charliswen/trade_go/app/webhook/internal/svc"
 	"github.com/charliswen/trade_go/pkg/errx"
+	"github.com/charliswen/trade_go/pkg/payutil"
 	"github.com/charliswen/trade_go/pkg/trace"
 )
 
@@ -38,8 +41,13 @@ func RegisterHandlers(server *rest.Server, svcCtx *svc.ServiceContext) {
 func channelWebhookHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		vars := pathvar.Vars(r)
-		bizStr := strings.ToLower(vars["biz"])
-		channelCode := vars["channel"]
+		bizStr := strings.ToLower(strings.TrimSpace(vars["biz"]))
+		channelCode := strings.TrimSpace(vars["channel"])
+		callbackToken := strings.TrimSpace(vars["token"])
+		if channelCode == "" || callbackToken == "" {
+			errx.WriteError(w, r, errx.BadRequest("missing channel or callback token"))
+			return
+		}
 		var bizType int32 = 1 // 1: 代收，2: 代付
 		if bizStr == "payout" {
 			bizType = 2
@@ -56,24 +64,37 @@ func channelWebhookHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 			hdrs[k] = strings.Join(vals, ",")
 		}
 		traceID := trace.FromContext(r.Context())
+		// 提取抗伪造的真实上游回调来源 IP（穿透 Nginx / Cloudflare 代理链）
+		sourceIP := payutil.ExtractTrustedClientIP(r)
 
-		// 第一步：由 channel-rpc 统一验签、脱敏落库并解析出标准状态
+		// 第一步：由 channel-rpc 统一校验回调 Token、IP 白名单、验签、脱敏落库并解析出标准状态
 		parsed, err := svcCtx.ChannelRpc.ParseCallback(r.Context(), &chpb.ParseCallbackReq{
-			TraceId:     traceID,
-			BizType:     bizType,
-			ChannelCode: channelCode,
-			SourceIp:    r.RemoteAddr,
-			Headers:     hdrs,
-			RawBody:     body,
+			TraceId:       traceID,
+			BizType:       bizType,
+			ChannelCode:   channelCode,
+			SourceIp:      sourceIP,
+			CallbackToken: callbackToken,
+			Headers:       hdrs,
+			RawBody:       body,
 		})
 		if err != nil {
-			errx.WriteError(w, r, errx.BadRequest("invalid upstream callback"))
+			switch status.Code(err) {
+			case codes.PermissionDenied:
+				errx.WriteError(w, r, errx.Forbidden("upstream webhook ip or token denied"))
+			case codes.NotFound:
+				errx.WriteError(w, r, errx.NotFound("channel not found"))
+			case codes.InvalidArgument:
+				errx.WriteError(w, r, errx.BadRequest("invalid upstream callback"))
+			default:
+				errx.WriteError(w, r, errx.Internal("parse upstream callback failed", err))
+			}
 			return
 		}
 
-		// 第二步：通知对应交易域推进订单状态机与后续清结算
+		// 第二步：通知对应交易域推进订单状态机与后续清结算；
+		// 严禁吞掉下游处理错误：失败时必须返回 HTTP 5xx，促使上游 PSP 按退避策略重推回调，防止丢单。
 		if bizType == 2 {
-			_, _ = svcCtx.PayoutRpc.HandleChannelCallback(r.Context(), &payoutpb.HandleChannelCallbackReq{
+			_, err = svcCtx.PayoutRpc.HandleChannelCallback(r.Context(), &payoutpb.HandleChannelCallbackReq{
 				TraceId:        traceID,
 				OrderNo:        parsed.OrderNo,
 				ChannelOrderNo: parsed.ChannelOrderNo,
@@ -82,7 +103,7 @@ func channelWebhookHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 				ChannelLogId:   parsed.ChannelLogId,
 			})
 		} else {
-			_, _ = svcCtx.PayinRpc.HandleChannelCallback(r.Context(), &payinpb.HandleChannelCallbackReq{
+			_, err = svcCtx.PayinRpc.HandleChannelCallback(r.Context(), &payinpb.HandleChannelCallbackReq{
 				TraceId:        traceID,
 				OrderNo:        parsed.OrderNo,
 				ChannelOrderNo: parsed.ChannelOrderNo,
@@ -90,6 +111,10 @@ func channelWebhookHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 				PaidAmount:     parsed.Amount,
 				ChannelLogId:   parsed.ChannelLogId,
 			})
+		}
+		if err != nil {
+			errx.WriteError(w, r, errx.Internal("downstream callback processing failed, retry required", err))
+			return
 		}
 
 		if parsed.AckContentType != "" {

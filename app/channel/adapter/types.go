@@ -542,11 +542,12 @@ type PayoutReceiptResponse struct {
 
 // CallbackRequest 封装上游 Webhook 回调的完整原始请求上下文，交由适配器进行 IP/防重放/验签与标准化解析。
 type CallbackRequest struct {
-	BizType  BizType           // 预期业务类型（0 表示由适配器从报文自动识别）
-	SourceIP string            // 回调请求来源客户端 IP
-	Headers  http.Header       // 原始 HTTP 请求头
-	Query    map[string]string // 原始 URL Query 参数
-	RawBody  []byte            // 原始 HTTP 请求体字节（验签必须基于原始报文）
+	BizType       BizType           // 预期业务类型（0 表示由适配器从报文自动识别）
+	SourceIP      string            // 回调请求来源客户端 IP
+	CallbackToken string            // 边缘 webhook 路径中携带的防猜测随机 Token（非空时框架层统一校验）
+	Headers       http.Header       // 原始 HTTP 请求头
+	Query         map[string]string // 原始 URL Query 参数
+	RawBody       []byte            // 原始 HTTP 请求体字节（验签必须基于原始报文）
 }
 
 // CallbackResult 统一的上游 Webhook 验签与解析结果。

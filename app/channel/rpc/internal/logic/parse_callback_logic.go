@@ -51,12 +51,13 @@ func (l *ParseCallbackLogic) ParseCallback(in *pb.ParseCallbackReq) (*pb.ParseCa
 	}
 	maskedHeaderBytes, _ := json.Marshal(mask.SanitizeMap(sanitizedMap))
 
-	// 自动按自定义编码加载白名单与回调验签密钥（回调场景不拦截已停用通道）
+	// 自动按自定义编码加载白名单、回调防猜测 Token 与验签密钥（回调场景不拦截已停用通道）
 	res, parseErr := l.svcCtx.Dispatcher.ParseCallback(l.ctx, targetCode, adapter.CallbackRequest{
-		BizType:  adapter.BizType(in.BizType),
-		SourceIP: in.SourceIp,
-		Headers:  headers,
-		RawBody:  in.RawBody,
+		BizType:       adapter.BizType(in.BizType),
+		SourceIP:      in.SourceIp,
+		CallbackToken: in.CallbackToken,
+		Headers:       headers,
+		RawBody:       in.RawBody,
 	})
 	if errors.Is(parseErr, adapter.ErrOrderNotFound) || errors.Is(parseErr, adapter.ErrAdapterNotFound) {
 		return nil, status.Errorf(codes.NotFound, "channel %q unavailable: %v", targetCode, parseErr)

@@ -498,6 +498,7 @@ type GetMerchantResp struct {
 	Merchant      *MerchantInfo          `protobuf:"bytes,1,opt,name=merchant,proto3" json:"merchant,omitempty"`
 	Currencies    []string               `protobuf:"bytes,2,rep,name=currencies,proto3" json:"currencies,omitempty"`
 	ReferrerIds   []uint64               `protobuf:"varint,3,rep,packed,name=referrer_ids,json=referrerIds,proto3" json:"referrer_ids,omitempty"`
+	GroupIds      []uint64               `protobuf:"varint,4,rep,packed,name=group_ids,json=groupIds,proto3" json:"group_ids,omitempty"` // 商户所属启用中的商户组 ID 列表
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -549,6 +550,13 @@ func (x *GetMerchantResp) GetCurrencies() []string {
 func (x *GetMerchantResp) GetReferrerIds() []uint64 {
 	if x != nil {
 		return x.ReferrerIds
+	}
+	return nil
+}
+
+func (x *GetMerchantResp) GetGroupIds() []uint64 {
+	if x != nil {
+		return x.GroupIds
 	}
 	return nil
 }
@@ -1043,6 +1051,8 @@ type VerifyMerchantAccessResp struct {
 	Allowed       bool                   `protobuf:"varint,1,opt,name=allowed,proto3" json:"allowed,omitempty"`
 	DenyReason    string                 `protobuf:"bytes,2,opt,name=deny_reason,json=denyReason,proto3" json:"deny_reason,omitempty"`
 	Merchant      *MerchantInfo          `protobuf:"bytes,3,opt,name=merchant,proto3" json:"merchant,omitempty"`
+	GroupIds      []uint64               `protobuf:"varint,4,rep,packed,name=group_ids,json=groupIds,proto3" json:"group_ids,omitempty"`       // 商户所属启用中的商户组 ID 列表（供 channel-rpc.SelectRoute 分组策略使用）
+	AgentChain    []uint64               `protobuf:"varint,5,rep,packed,name=agent_chain,json=agentChain,proto3" json:"agent_chain,omitempty"` // 商户上级代理链（由近及远，供 channel-rpc.SelectRoute 代理继承使用）
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1094,6 +1104,20 @@ func (x *VerifyMerchantAccessResp) GetDenyReason() string {
 func (x *VerifyMerchantAccessResp) GetMerchant() *MerchantInfo {
 	if x != nil {
 		return x.Merchant
+	}
+	return nil
+}
+
+func (x *VerifyMerchantAccessResp) GetGroupIds() []uint64 {
+	if x != nil {
+		return x.GroupIds
+	}
+	return nil
+}
+
+func (x *VerifyMerchantAccessResp) GetAgentChain() []uint64 {
+	if x != nil {
+		return x.AgentChain
 	}
 	return nil
 }
@@ -1347,13 +1371,14 @@ const file_app_merchant_rpc_merchant_proto_rawDesc = "" +
 	"\x0eGetMerchantReq\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x1f\n" +
 	"\vmerchant_no\x18\x02 \x01(\tR\n" +
-	"merchantNo\"\x88\x01\n" +
+	"merchantNo\"\xa5\x01\n" +
 	"\x0fGetMerchantResp\x122\n" +
 	"\bmerchant\x18\x01 \x01(\v2\x16.merchant.MerchantInfoR\bmerchant\x12\x1e\n" +
 	"\n" +
 	"currencies\x18\x02 \x03(\tR\n" +
 	"currencies\x12!\n" +
-	"\freferrer_ids\x18\x03 \x03(\x04R\vreferrerIds\"\xbb\x02\n" +
+	"\freferrer_ids\x18\x03 \x03(\x04R\vreferrerIds\x12\x1b\n" +
+	"\tgroup_ids\x18\x04 \x03(\x04R\bgroupIds\"\xbb\x02\n" +
 	"\x10ListMerchantsReq\x12\x12\n" +
 	"\x04page\x18\x01 \x01(\x03R\x04page\x12\x1b\n" +
 	"\tpage_size\x18\x02 \x01(\x03R\bpageSize\x12#\n" +
@@ -1400,12 +1425,15 @@ const file_app_merchant_rpc_merchant_proto_rawDesc = "" +
 	"\vmerchant_no\x18\x02 \x01(\tR\n" +
 	"merchantNo\x12\x15\n" +
 	"\x06app_id\x18\x03 \x01(\x04R\x05appId\x12\x19\n" +
-	"\bbiz_type\x18\x04 \x01(\x05R\abizType\"\x89\x01\n" +
+	"\bbiz_type\x18\x04 \x01(\x05R\abizType\"\xc7\x01\n" +
 	"\x18VerifyMerchantAccessResp\x12\x18\n" +
 	"\aallowed\x18\x01 \x01(\bR\aallowed\x12\x1f\n" +
 	"\vdeny_reason\x18\x02 \x01(\tR\n" +
 	"denyReason\x122\n" +
-	"\bmerchant\x18\x03 \x01(\v2\x16.merchant.MerchantInfoR\bmerchant\"\xdc\x01\n" +
+	"\bmerchant\x18\x03 \x01(\v2\x16.merchant.MerchantInfoR\bmerchant\x12\x1b\n" +
+	"\tgroup_ids\x18\x04 \x03(\x04R\bgroupIds\x12\x1f\n" +
+	"\vagent_chain\x18\x05 \x03(\x04R\n" +
+	"agentChain\"\xdc\x01\n" +
 	"\x13ReferrerBindingInfo\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x1f\n" +
 	"\vmerchant_id\x18\x02 \x01(\x04R\n" +

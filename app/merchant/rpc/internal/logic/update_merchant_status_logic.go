@@ -65,10 +65,10 @@ func (l *UpdateMerchantStatusLogic) UpdateMerchantStatus(in *pb.UpdateMerchantSt
 		// 记录高敏状态变更流水（target_type=1 表示商户主体，trigger_type=2 表示后台人工触发）
 		_, err = session.ExecCtx(ctx,
 			`INSERT INTO t_merchant_status_log
-				(target_type, target_id, merchant_id, field_name, before_value, after_value, trigger_type, reason, operator_id, client_ip)
-			 VALUES (1, ?, ?, 'status', ?, ?, 2, ?, ?, ?)`,
+				(target_type, target_id, merchant_id, field_name, before_value, after_value, trigger_type, operator_id, reason)
+			 VALUES (1, ?, ?, 'status', ?, ?, 2, ?, ?)`,
 			current.Id, current.Id, strconv.Itoa(int(beforeStatus)), strconv.Itoa(int(in.TargetStatus)),
-			strings.TrimSpace(in.Reason), in.OperatorId, strings.TrimSpace(in.ClientIp),
+			in.OperatorId, strings.TrimSpace(in.Reason),
 		)
 		if err != nil {
 			return err
@@ -88,6 +88,11 @@ func (l *UpdateMerchantStatusLogic) UpdateMerchantStatus(in *pb.UpdateMerchantSt
 	})
 	if err != nil {
 		return nil, err
+	}
+
+	// 事务提交后主动失效商户行缓存，确保冻结/禁用状态在 VerifyMerchantAccess 与 GetMerchant 中立即生效
+	if evictErr := l.svcCtx.MerchantModel.EvictCache(l.ctx, current.Id, current.MerchantNo); evictErr != nil {
+		l.Errorf("evict merchant cache after status update failed: merchant_id=%d err=%v", current.Id, evictErr)
 	}
 
 	return &pb.UpdateMerchantStatusResp{

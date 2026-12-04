@@ -2,6 +2,7 @@ package adapter
 
 import (
 	"context"
+	"crypto/subtle"
 	"fmt"
 	"net/http"
 	"strings"
@@ -195,12 +196,27 @@ func (d *Dispatcher) GetPayoutReceipt(ctx context.Context, code string, req Payo
 }
 
 // ParseCallback 仅凭自定义通道编码自动加载配置并解析上游异步通知：
-// 在调用具体适配器前，框架层统一强制执行回调来源 IP 白名单校验（只要通道配置了 WebhookIPWhitelist 就必检），
-// 避免任一上游适配器遗漏白名单校验导致伪造回调穿透。
+// 在调用具体适配器前，框架层统一强制执行：
+// 1. 回调路径防猜测 Token 常量时间比对（当通道配置了 CallbackToken 且回调路径传入了 CallbackToken 时）；
+// 2. 回调来源 IP 白名单校验（只要通道配置了 WebhookIPWhitelist 就必检）；
+// 避免任一上游适配器遗漏基础安全校验导致伪造回调穿透。
 func (d *Dispatcher) ParseCallback(ctx context.Context, code string, req CallbackRequest) (*CallbackResult, error) {
 	adp, cred, err := d.Resolve(ctx, code, false)
 	if err != nil {
 		return nil, err
+	}
+	if expectedTok := strings.TrimSpace(cred.CallbackToken); expectedTok != "" {
+		if gotTok := strings.TrimSpace(req.CallbackToken); gotTok != "" &&
+			subtle.ConstantTimeCompare([]byte(gotTok), []byte(expectedTok)) != 1 {
+			return &CallbackResult{
+				VerifyStatus:     VerifySignFailed,
+				BizType:          req.BizType,
+				AckHTTPStatus:    http.StatusForbidden,
+				AckBody:          "FORBIDDEN",
+				AckContentType:   "text/plain; charset=utf-8",
+				MaskedRawPayload: httpx.MaskJSONBytes(req.RawBody),
+			}, fmt.Errorf("%w: callback token mismatch for channel %q", ErrWebhookSignInvalid, cred.ChannelCode)
+		}
 	}
 	if strings.TrimSpace(cred.WebhookIPWhitelist) != "" && !payutil.VerifyIPWhitelist(req.SourceIP, cred.WebhookIPWhitelist) {
 		return &CallbackResult{

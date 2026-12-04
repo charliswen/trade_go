@@ -226,8 +226,9 @@ func TestDispatcherAutoLoadAndDisabledGuard(t *testing.T) {
 		t.Fatalf("expected QueryPayout allowed on disabled account, got resp=%+v err=%v", q, err)
 	}
 
-	// 框架层统一回调白名单校验：配置了 WebhookIPWhitelist 时，非白名单 IP 在进入适配器前即被拦截
+	// 框架层统一回调白名单 + 防猜测 Token 校验：配置后非白名单 IP 或错误 Token 均在进入适配器前即被拦截
 	wlCred := newSandboxTestCred("10.77.0.0/16")
+	wlCred.CallbackToken = "tok_secret_99"
 	loader.Put("SBX_WL", adapter.StaticAccountEntry{
 		Enabled:     true,
 		AdapterCode: sandbox.AdapterCode,
@@ -236,16 +237,21 @@ func TestDispatcherAutoLoadAndDisabledGuard(t *testing.T) {
 	cbBody, _ := json.Marshal(sandbox.CallbackPayload{
 		BizType: adapter.BizPayin, OrderNo: "PI_WL_1", Status: adapter.StatusSuccess, Currency: "USD", Amount: "10.00",
 	})
+	if tokRes, tokErr := dispatcher.ParseCallback(ctx, "SBX_WL", adapter.CallbackRequest{
+		BizType: adapter.BizPayin, SourceIP: "10.77.2.3", CallbackToken: "wrong_tok", RawBody: cbBody,
+	}); !errors.Is(tokErr, adapter.ErrWebhookSignInvalid) || tokRes == nil || tokRes.VerifyStatus != adapter.VerifySignFailed {
+		t.Fatalf("expected Dispatcher to reject wrong callback token, got res=%+v err=%v", tokRes, tokErr)
+	}
 	deniedRes, deniedErr := dispatcher.ParseCallback(ctx, "SBX_WL", adapter.CallbackRequest{
-		BizType: adapter.BizPayin, SourceIP: "198.51.100.1", RawBody: cbBody,
+		BizType: adapter.BizPayin, SourceIP: "198.51.100.1", CallbackToken: "tok_secret_99", RawBody: cbBody,
 	})
 	if !errors.Is(deniedErr, adapter.ErrWebhookIPDenied) || deniedRes == nil || deniedRes.VerifyStatus != adapter.VerifyIPRejected {
 		t.Fatalf("expected Dispatcher to reject unlisted IP with VerifyIPRejected, got res=%+v err=%v", deniedRes, deniedErr)
 	}
 	okRes, okErr := dispatcher.ParseCallback(ctx, "SBX_WL", adapter.CallbackRequest{
-		BizType: adapter.BizPayin, SourceIP: "10.77.2.3", RawBody: cbBody,
+		BizType: adapter.BizPayin, SourceIP: "10.77.2.3", CallbackToken: "tok_secret_99", RawBody: cbBody,
 	})
 	if okErr != nil || okRes.Status != adapter.StatusSuccess {
-		t.Fatalf("expected whitelisted IP to pass Dispatcher.ParseCallback, got res=%+v err=%v", okRes, okErr)
+		t.Fatalf("expected whitelisted IP and valid token to pass Dispatcher.ParseCallback, got res=%+v err=%v", okRes, okErr)
 	}
 }

@@ -299,3 +299,38 @@ func convertScheduleSpecs(rows []model.TChannelSchedule) []governor.ScheduleSpec
 	}
 	return out
 }
+
+func convertCostRuleSpecs(rows []model.TChannelCostRule) []governor.CostRuleSpec {
+	out := make([]governor.CostRuleSpec, 0, len(rows))
+	for _, r := range rows {
+		var expAt *time.Time
+		if r.ExpiredAt.Valid {
+			t := r.ExpiredAt.Time.UTC()
+			expAt = &t
+		}
+		out = append(out, governor.CostRuleSpec{
+			RuleID:           r.Id,
+			RuleCode:         r.RuleCode,
+			ChannelProductID: r.ChannelProductId,
+			ChannelAccountID: r.ChannelAccountId,
+			ChannelCode:      r.ChannelCode,
+			BizType:          r.BizType,
+			FeeScene:         r.FeeScene,
+			CardScope:        r.CardScope,
+			IsCommercial:     r.IsCommercial,
+			TierType:         r.TierType,
+			TierMinAmount:    r.TierMinAmount,
+			TierMaxAmount:    r.TierMaxAmount,
+			CalcMode:         r.CalcMode,
+			Rate:             r.Rate,
+			FixedFee:         r.FixedFee,
+			MinFee:           r.MinFee,
+			MaxFee:           r.MaxFee,
+			FeeCurrency:      r.FeeCurrency,
+			Priority:         r.Priority,
+			EffectiveAt:      r.EffectiveAt.UTC(),
+			ExpiredAt:        expAt,
+		})
+	}
+	return out
+}

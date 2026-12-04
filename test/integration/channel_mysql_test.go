@@ -57,7 +57,11 @@ func TestChannelRPCEndToEndWithMySQL(t *testing.T) {
 	cleanup := func() {
 		_, _ = db.Exec("DELETE FROM t_channel_payin_log WHERE channel_code LIKE 'IT_SBX_%'")
 		_, _ = db.Exec("DELETE FROM t_channel_payout_log WHERE channel_code LIKE 'IT_SBX_%'")
-		_, _ = db.Exec("DELETE FROM t_channel_audit_log WHERE channel_code LIKE 'IT_SBX_%' OR channel_code IN ('GLOBAL_DOMAIN_POOL','POLICY_CLEAR','')")
+		_, _ = db.Exec("DELETE FROM t_channel_audit_log WHERE channel_code LIKE 'IT_SBX_%' OR channel_code IN ('GLOBAL_DOMAIN_POOL','GLOBAL_PROXY_POOL','POLICY_CLEAR','')")
+		_, _ = db.Exec("DELETE FROM t_outbox_event WHERE event_key LIKE 'IT_SBX_%'")
+		_, _ = db.Exec("DELETE FROM t_channel_balance WHERE channel_code LIKE 'IT_SBX_%'")
+		_, _ = db.Exec("DELETE FROM t_channel_cost_rule WHERE rule_code LIKE 'IT_COST_%'")
+		_, _ = db.Exec("DELETE FROM t_channel_proxy_pool WHERE proxy_name LIKE 'IT_PROXY_%'")
 		_, _ = db.Exec("DELETE FROM t_route_rule_target WHERE rule_id IN (SELECT id FROM t_route_rule WHERE rule_code LIKE 'IT_RR_%')")
 		_, _ = db.Exec("DELETE FROM t_route_rule WHERE rule_code LIKE 'IT_RR_%'")
 		_, _ = db.Exec("DELETE FROM t_channel_schedule WHERE schedule_code LIKE 'IT_SCH_%'")
@@ -701,5 +705,107 @@ HotCache:
 		if c.AccountCode == acctLatam {
 			t.Fatalf("expected %s (used 200 + req 100 > daily_limit 250) to be filtered out by QuotaTracker", acctLatam)
 		}
+	}
+
+	// 11. 验证 P1 闭环：通道成本规则 + 精准试算 + 成本最低优先选路 + 余额快照低水位预警 + 报文/审计日志查询 + 出口代理池加密管理
+	// 恢复 acctLatam 无限额，以便与 acctGlobal 参与成本最低路由对比
+	if _, err := cli.UpsertChannelAccount(ctx, &pb.UpsertChannelAccountReq{
+		AccountCode: acctLatam, ChannelCode: chLatam, AccountName: "拉美沙盒MID", Mid: "MID_LATAM_001",
+		DailyLimit: "0", LimitCurrency: "BRL", LimitTimezone: "UTC", Weight: 100, Status: 1, OperatorId: 1001,
+	}); err != nil {
+		t.Fatalf("restore acctLatam daily_limit failed: %v", err)
+	}
+	costExpensive := "IT_COST_EXP_" + runTag
+	costCheap := "IT_COST_CHP_" + runTag
+	if _, err := cli.UpsertChannelCostRule(ctx, &pb.UpsertChannelCostRuleReq{
+		RuleCode: costExpensive, ChannelProductId: pSmallResp.Id, BizType: 1, FeeScene: 1, IsCommercial: -1,
+		CalcMode: 3, Rate: "0.03", FixedFee: "1.00", Priority: 10, Status: 1, OperatorId: 1001,
+	}); err != nil {
+		t.Fatalf("UpsertChannelCostRule expensive failed: %v", err)
+	}
+	if _, err := cli.UpsertChannelCostRule(ctx, &pb.UpsertChannelCostRuleReq{
+		RuleCode: costCheap, ChannelProductId: pGlobalResp.Id, BizType: 1, FeeScene: 1, IsCommercial: -1,
+		CalcMode: 3, Rate: "0.01", FixedFee: "0.50", Priority: 10, Status: 1, OperatorId: 1001,
+	}); err != nil {
+		t.Fatalf("UpsertChannelCostRule cheap failed: %v", err)
+	}
+	estResp, err := cli.EstimateChannelCost(ctx, &pb.EstimateChannelCostReq{
+		ChannelCode: chLatam, ChannelProductId: pSmallResp.Id, BizType: 1, FeeScene: 1, IsCommercial: -1,
+		Currency: "BRL", Amount: "100.00",
+	})
+	if err != nil || !estResp.Matched || estResp.FeeAmount != "4" {
+		t.Fatalf("expected EstimateChannelCost = 4 (100*0.03+1), got resp=%+v err=%v", estResp, err)
+	}
+	rrCost := "IT_RR_COST_" + runTag
+	if _, err := cli.UpsertRouteRule(ctx, &pb.UpsertRouteRuleReq{
+		RuleCode: rrCost, RuleName: "成本最低优先测试", BizType: 1, TargetType: 1,
+		MethodCode: "PIX", CountryCode: "BR", Currency: "BRL", Strategy: 3, // 3: 成本最低优先
+		EnableFailover: true, Priority: 1, Status: 1, OperatorId: 1001,
+		Targets: []*pb.RouteRuleTargetInfo{
+			{ChannelProductId: pSmallResp.Id, Weight: 100, Sort: 1, Status: 1},
+			{ChannelProductId: pGlobalResp.Id, Weight: 100, Sort: 2, Status: 1},
+		},
+	}); err != nil {
+		t.Fatalf("UpsertRouteRule lowest cost failed: %v", err)
+	}
+	rLowestCost, err := cli.SelectRoute(ctx, &pb.SelectRouteReq{
+		TraceId: "tr-cost-1", BizType: 1, MerchantId: 990001,
+		MethodCode: "PIX", CountryCode: "BR", Currency: "BRL", Amount: "100.00",
+	})
+	if err != nil || len(rLowestCost.Candidates) < 2 || rLowestCost.Candidates[0].ProductCode != prodPayinGlobal {
+		t.Fatalf("expected lowest cost strategy to pick %s (fee 1.50 < 4.00) first, got resp=%+v err=%v", prodPayinGlobal, rLowestCost, err)
+	}
+	_, _ = cli.DeleteRouteRule(ctx, &pb.DeleteRouteRuleReq{RuleCode: rrCost, OperatorId: 1001})
+
+	// (b) 渠道余额快照落库与低水位预警 Outbox 验证
+	if _, err := cli.UpdateChannelBalanceAlert(ctx, &pb.UpdateChannelBalanceAlertReq{
+		AccountCode: acctLatam, Currency: "BRL", AlertThreshold: "99999999.00", OperatorId: 1001, Reason: "it low alert",
+	}); err != nil {
+		t.Fatalf("UpdateChannelBalanceAlert failed: %v", err)
+	}
+	balAlertResp, err := cli.QueryBalance(ctx, &pb.QueryBalanceReq{
+		TraceId: "tr-bal-alert", ChannelCode: chLatam, AccountCode: acctLatam, Currency: "BRL", OperatorId: 1001,
+	})
+	if err != nil || !balAlertResp.LowBalanceAlert {
+		t.Fatalf("expected QueryBalance low_balance_alert=true, got resp=%+v err=%v", balAlertResp, err)
+	}
+	lowList, err := cli.ListChannelBalances(ctx, &pb.ListChannelBalancesReq{AccountCode: acctLatam, OnlyLowBalance: true})
+	if err != nil || len(lowList.Items) != 1 || !lowList.Items[0].LowBalanceAlert {
+		t.Fatalf("ListChannelBalances low alert mismatch: resp=%+v err=%v", lowList, err)
+	}
+	var outboxCnt int
+	if err := db.QueryRow("SELECT COUNT(1) FROM t_outbox_event WHERE topic = 'trade.channel.balance_low' AND event_key = ?", acctLatam).Scan(&outboxCnt); err != nil || outboxCnt == 0 {
+		t.Fatalf("expected trade.channel.balance_low outbox event for %s, count=%d err=%v", acctLatam, outboxCnt, err)
+	}
+
+	// (c) 代收/代付报文日志排查与配置变更审计日志检索验证
+	piLogs, err := cli.ListChannelTradeLogs(ctx, &pb.ListChannelTradeLogsReq{BizType: 1, OrderNo: "PI_CH_HOT_01", Page: 1, PageSize: 10})
+	if err != nil || piLogs.Total == 0 || len(piLogs.Items) == 0 {
+		t.Fatalf("ListChannelTradeLogs payin failed: resp=%+v err=%v", piLogs, err)
+	}
+	poLogs, err := cli.ListChannelTradeLogs(ctx, &pb.ListChannelTradeLogsReq{BizType: 2, OrderNo: "PO_CH_BK_01", Page: 1, PageSize: 10})
+	if err != nil || poLogs.Total == 0 || len(poLogs.Items) == 0 {
+		t.Fatalf("ListChannelTradeLogs payout failed: resp=%+v err=%v", poLogs, err)
+	}
+	auditLogs, err := cli.ListChannelAuditLogs(ctx, &pb.ListChannelAuditLogsReq{ChannelCode: chLatam, Page: 1, PageSize: 10})
+	if err != nil || auditLogs.Total == 0 {
+		t.Fatalf("ListChannelAuditLogs failed: resp=%+v err=%v", auditLogs, err)
+	}
+
+	// (d) 出口代理池加密入库、查询与删除验证
+	proxyName := "IT_PROXY_SG_" + runTag
+	prxResp, err := cli.UpsertChannelProxy(ctx, &pb.UpsertChannelProxyReq{
+		ProxyName: proxyName, ProxyType: "socks5", Endpoint: "127.0.0.1:1080",
+		AuthPlain: "proxyuser:proxypass", EgressIp: "203.0.113.10", Status: 1, OperatorId: 1001,
+	})
+	if err != nil || prxResp.Proxy == nil || !prxResp.Proxy.HasAuth {
+		t.Fatalf("UpsertChannelProxy failed: resp=%+v err=%v", prxResp, err)
+	}
+	prxList, err := cli.ListChannelProxies(ctx, &pb.ListChannelProxiesReq{Status: 1, ProxyType: "socks5"})
+	if err != nil || len(prxList.Items) == 0 {
+		t.Fatalf("ListChannelProxies failed: resp=%+v err=%v", prxList, err)
+	}
+	if _, err := cli.DeleteChannelProxy(ctx, &pb.DeleteChannelProxyReq{ProxyName: proxyName, OperatorId: 1001}); err != nil {
+		t.Fatalf("DeleteChannelProxy failed: %v", err)
 	}
 }

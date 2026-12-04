@@ -20,14 +20,19 @@ type (
 	CancelPayoutReq                = pb.CancelPayoutReq
 	CancelPayoutResp               = pb.CancelPayoutResp
 	ChannelAccountInfo             = pb.ChannelAccountInfo
+	ChannelAuditLogInfo            = pb.ChannelAuditLogInfo
+	ChannelBalanceInfo             = pb.ChannelBalanceInfo
 	ChannelBankInfo                = pb.ChannelBankInfo
 	ChannelCapabilities            = pb.ChannelCapabilities
+	ChannelCostRuleInfo            = pb.ChannelCostRuleInfo
 	ChannelDomainInfo              = pb.ChannelDomainInfo
 	ChannelErrorMappingInfo        = pb.ChannelErrorMappingInfo
 	ChannelInfo                    = pb.ChannelInfo
 	ChannelPolicyInfo              = pb.ChannelPolicyInfo
 	ChannelProductInfo             = pb.ChannelProductInfo
+	ChannelProxyInfo               = pb.ChannelProxyInfo
 	ChannelScheduleInfo            = pb.ChannelScheduleInfo
+	ChannelTradeLogInfo            = pb.ChannelTradeLogInfo
 	CircuitRuleInfo                = pb.CircuitRuleInfo
 	ClearChannelPoliciesReq        = pb.ClearChannelPoliciesReq
 	ClearChannelPoliciesResp       = pb.ClearChannelPoliciesResp
@@ -41,28 +46,44 @@ type (
 	CurrencyInfo                   = pb.CurrencyInfo
 	DeleteChannelBankReq           = pb.DeleteChannelBankReq
 	DeleteChannelBankResp          = pb.DeleteChannelBankResp
+	DeleteChannelCostRuleReq       = pb.DeleteChannelCostRuleReq
+	DeleteChannelCostRuleResp      = pb.DeleteChannelCostRuleResp
+	DeleteChannelProxyReq          = pb.DeleteChannelProxyReq
+	DeleteChannelProxyResp         = pb.DeleteChannelProxyResp
 	DeleteChannelScheduleReq       = pb.DeleteChannelScheduleReq
 	DeleteChannelScheduleResp      = pb.DeleteChannelScheduleResp
 	DeleteErrorMappingReq          = pb.DeleteErrorMappingReq
 	DeleteErrorMappingResp         = pb.DeleteErrorMappingResp
 	DeleteRouteRuleReq             = pb.DeleteRouteRuleReq
 	DeleteRouteRuleResp            = pb.DeleteRouteRuleResp
+	EstimateChannelCostReq         = pb.EstimateChannelCostReq
+	EstimateChannelCostResp        = pb.EstimateChannelCostResp
 	GetPayoutReceiptReq            = pb.GetPayoutReceiptReq
 	GetPayoutReceiptResp           = pb.GetPayoutReceiptResp
 	ListAdapterMetadataReq         = pb.ListAdapterMetadataReq
 	ListAdapterMetadataResp        = pb.ListAdapterMetadataResp
 	ListChannelAccountsReq         = pb.ListChannelAccountsReq
 	ListChannelAccountsResp        = pb.ListChannelAccountsResp
+	ListChannelAuditLogsReq        = pb.ListChannelAuditLogsReq
+	ListChannelAuditLogsResp       = pb.ListChannelAuditLogsResp
+	ListChannelBalancesReq         = pb.ListChannelBalancesReq
+	ListChannelBalancesResp        = pb.ListChannelBalancesResp
 	ListChannelBanksReq            = pb.ListChannelBanksReq
 	ListChannelBanksResp           = pb.ListChannelBanksResp
+	ListChannelCostRulesReq        = pb.ListChannelCostRulesReq
+	ListChannelCostRulesResp       = pb.ListChannelCostRulesResp
 	ListChannelDomainsReq          = pb.ListChannelDomainsReq
 	ListChannelDomainsResp         = pb.ListChannelDomainsResp
 	ListChannelPoliciesReq         = pb.ListChannelPoliciesReq
 	ListChannelPoliciesResp        = pb.ListChannelPoliciesResp
 	ListChannelProductsReq         = pb.ListChannelProductsReq
 	ListChannelProductsResp        = pb.ListChannelProductsResp
+	ListChannelProxiesReq          = pb.ListChannelProxiesReq
+	ListChannelProxiesResp         = pb.ListChannelProxiesResp
 	ListChannelSchedulesReq        = pb.ListChannelSchedulesReq
 	ListChannelSchedulesResp       = pb.ListChannelSchedulesResp
+	ListChannelTradeLogsReq        = pb.ListChannelTradeLogsReq
+	ListChannelTradeLogsResp       = pb.ListChannelTradeLogsResp
 	ListChannelsReq                = pb.ListChannelsReq
 	ListChannelsResp               = pb.ListChannelsResp
 	ListCircuitRulesReq            = pb.ListCircuitRulesReq
@@ -94,14 +115,20 @@ type (
 	SelectRouteReq                 = pb.SelectRouteReq
 	SelectRouteResp                = pb.SelectRouteResp
 	TradeWaySpec                   = pb.TradeWaySpec
+	UpdateChannelBalanceAlertReq   = pb.UpdateChannelBalanceAlertReq
+	UpdateChannelBalanceAlertResp  = pb.UpdateChannelBalanceAlertResp
 	UpsertChannelAccountReq        = pb.UpsertChannelAccountReq
 	UpsertChannelAccountResp       = pb.UpsertChannelAccountResp
 	UpsertChannelBankReq           = pb.UpsertChannelBankReq
 	UpsertChannelBankResp          = pb.UpsertChannelBankResp
+	UpsertChannelCostRuleReq       = pb.UpsertChannelCostRuleReq
+	UpsertChannelCostRuleResp      = pb.UpsertChannelCostRuleResp
 	UpsertChannelDomainReq         = pb.UpsertChannelDomainReq
 	UpsertChannelDomainResp        = pb.UpsertChannelDomainResp
 	UpsertChannelProductReq        = pb.UpsertChannelProductReq
 	UpsertChannelProductResp       = pb.UpsertChannelProductResp
+	UpsertChannelProxyReq          = pb.UpsertChannelProxyReq
+	UpsertChannelProxyResp         = pb.UpsertChannelProxyResp
 	UpsertChannelReq               = pb.UpsertChannelReq
 	UpsertChannelResp              = pb.UpsertChannelResp
 	UpsertChannelScheduleReq       = pb.UpsertChannelScheduleReq
@@ -142,6 +169,17 @@ type (
 		ListChannelBanks(ctx context.Context, in *ListChannelBanksReq, opts ...grpc.CallOption) (*ListChannelBanksResp, error)
 		UpsertChannelBank(ctx context.Context, in *UpsertChannelBankReq, opts ...grpc.CallOption) (*UpsertChannelBankResp, error)
 		DeleteChannelBank(ctx context.Context, in *DeleteChannelBankReq, opts ...grpc.CallOption) (*DeleteChannelBankResp, error)
+		ListChannelCostRules(ctx context.Context, in *ListChannelCostRulesReq, opts ...grpc.CallOption) (*ListChannelCostRulesResp, error)
+		UpsertChannelCostRule(ctx context.Context, in *UpsertChannelCostRuleReq, opts ...grpc.CallOption) (*UpsertChannelCostRuleResp, error)
+		DeleteChannelCostRule(ctx context.Context, in *DeleteChannelCostRuleReq, opts ...grpc.CallOption) (*DeleteChannelCostRuleResp, error)
+		EstimateChannelCost(ctx context.Context, in *EstimateChannelCostReq, opts ...grpc.CallOption) (*EstimateChannelCostResp, error)
+		ListChannelBalances(ctx context.Context, in *ListChannelBalancesReq, opts ...grpc.CallOption) (*ListChannelBalancesResp, error)
+		UpdateChannelBalanceAlert(ctx context.Context, in *UpdateChannelBalanceAlertReq, opts ...grpc.CallOption) (*UpdateChannelBalanceAlertResp, error)
+		ListChannelTradeLogs(ctx context.Context, in *ListChannelTradeLogsReq, opts ...grpc.CallOption) (*ListChannelTradeLogsResp, error)
+		ListChannelAuditLogs(ctx context.Context, in *ListChannelAuditLogsReq, opts ...grpc.CallOption) (*ListChannelAuditLogsResp, error)
+		ListChannelProxies(ctx context.Context, in *ListChannelProxiesReq, opts ...grpc.CallOption) (*ListChannelProxiesResp, error)
+		UpsertChannelProxy(ctx context.Context, in *UpsertChannelProxyReq, opts ...grpc.CallOption) (*UpsertChannelProxyResp, error)
+		DeleteChannelProxy(ctx context.Context, in *DeleteChannelProxyReq, opts ...grpc.CallOption) (*DeleteChannelProxyResp, error)
 		ListAdapterMetadata(ctx context.Context, in *ListAdapterMetadataReq, opts ...grpc.CallOption) (*ListAdapterMetadataResp, error)
 		SelectRoute(ctx context.Context, in *SelectRouteReq, opts ...grpc.CallOption) (*SelectRouteResp, error)
 		CreatePayin(ctx context.Context, in *CreatePayinReq, opts ...grpc.CallOption) (*CreatePayinResp, error)
@@ -305,6 +343,61 @@ func (m *defaultChannel) UpsertChannelBank(ctx context.Context, in *UpsertChanne
 func (m *defaultChannel) DeleteChannelBank(ctx context.Context, in *DeleteChannelBankReq, opts ...grpc.CallOption) (*DeleteChannelBankResp, error) {
 	client := pb.NewChannelClient(m.cli.Conn())
 	return client.DeleteChannelBank(ctx, in, opts...)
+}
+
+func (m *defaultChannel) ListChannelCostRules(ctx context.Context, in *ListChannelCostRulesReq, opts ...grpc.CallOption) (*ListChannelCostRulesResp, error) {
+	client := pb.NewChannelClient(m.cli.Conn())
+	return client.ListChannelCostRules(ctx, in, opts...)
+}
+
+func (m *defaultChannel) UpsertChannelCostRule(ctx context.Context, in *UpsertChannelCostRuleReq, opts ...grpc.CallOption) (*UpsertChannelCostRuleResp, error) {
+	client := pb.NewChannelClient(m.cli.Conn())
+	return client.UpsertChannelCostRule(ctx, in, opts...)
+}
+
+func (m *defaultChannel) DeleteChannelCostRule(ctx context.Context, in *DeleteChannelCostRuleReq, opts ...grpc.CallOption) (*DeleteChannelCostRuleResp, error) {
+	client := pb.NewChannelClient(m.cli.Conn())
+	return client.DeleteChannelCostRule(ctx, in, opts...)
+}
+
+func (m *defaultChannel) EstimateChannelCost(ctx context.Context, in *EstimateChannelCostReq, opts ...grpc.CallOption) (*EstimateChannelCostResp, error) {
+	client := pb.NewChannelClient(m.cli.Conn())
+	return client.EstimateChannelCost(ctx, in, opts...)
+}
+
+func (m *defaultChannel) ListChannelBalances(ctx context.Context, in *ListChannelBalancesReq, opts ...grpc.CallOption) (*ListChannelBalancesResp, error) {
+	client := pb.NewChannelClient(m.cli.Conn())
+	return client.ListChannelBalances(ctx, in, opts...)
+}
+
+func (m *defaultChannel) UpdateChannelBalanceAlert(ctx context.Context, in *UpdateChannelBalanceAlertReq, opts ...grpc.CallOption) (*UpdateChannelBalanceAlertResp, error) {
+	client := pb.NewChannelClient(m.cli.Conn())
+	return client.UpdateChannelBalanceAlert(ctx, in, opts...)
+}
+
+func (m *defaultChannel) ListChannelTradeLogs(ctx context.Context, in *ListChannelTradeLogsReq, opts ...grpc.CallOption) (*ListChannelTradeLogsResp, error) {
+	client := pb.NewChannelClient(m.cli.Conn())
+	return client.ListChannelTradeLogs(ctx, in, opts...)
+}
+
+func (m *defaultChannel) ListChannelAuditLogs(ctx context.Context, in *ListChannelAuditLogsReq, opts ...grpc.CallOption) (*ListChannelAuditLogsResp, error) {
+	client := pb.NewChannelClient(m.cli.Conn())
+	return client.ListChannelAuditLogs(ctx, in, opts...)
+}
+
+func (m *defaultChannel) ListChannelProxies(ctx context.Context, in *ListChannelProxiesReq, opts ...grpc.CallOption) (*ListChannelProxiesResp, error) {
+	client := pb.NewChannelClient(m.cli.Conn())
+	return client.ListChannelProxies(ctx, in, opts...)
+}
+
+func (m *defaultChannel) UpsertChannelProxy(ctx context.Context, in *UpsertChannelProxyReq, opts ...grpc.CallOption) (*UpsertChannelProxyResp, error) {
+	client := pb.NewChannelClient(m.cli.Conn())
+	return client.UpsertChannelProxy(ctx, in, opts...)
+}
+
+func (m *defaultChannel) DeleteChannelProxy(ctx context.Context, in *DeleteChannelProxyReq, opts ...grpc.CallOption) (*DeleteChannelProxyResp, error) {
+	client := pb.NewChannelClient(m.cli.Conn())
+	return client.DeleteChannelProxy(ctx, in, opts...)
 }
 
 func (m *defaultChannel) ListAdapterMetadata(ctx context.Context, in *ListAdapterMetadataReq, opts ...grpc.CallOption) (*ListAdapterMetadataResp, error) {

@@ -45,6 +45,18 @@ func channelRoutes(svcCtx *svc.ServiceContext) []RouteSpec {
 		{Method: http.MethodGet, Path: "/v1/channels/banks", Auth: AuthPerm, Perms: []string{perm.ChannelView}, Handler: listChannelBanksHandler(svcCtx)},
 		{Method: http.MethodPost, Path: "/v1/channels/banks", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: upsertChannelBankHandler(svcCtx)},
 		{Method: http.MethodDelete, Path: "/v1/channels/banks/:id", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: deleteChannelBankHandler(svcCtx)},
+		{Method: http.MethodGet, Path: "/v1/channels/cost-rules", Auth: AuthPerm, Perms: []string{perm.ChannelView}, Handler: listChannelCostRulesHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/channels/cost-rules", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: upsertChannelCostRuleHandler(svcCtx)},
+		{Method: http.MethodDelete, Path: "/v1/channels/cost-rules/:code", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: deleteChannelCostRuleHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/channels/cost-rules/estimate", Auth: AuthPerm, Perms: []string{perm.ChannelView}, Handler: estimateChannelCostHandler(svcCtx)},
+		{Method: http.MethodGet, Path: "/v1/channels/balances", Auth: AuthPerm, Perms: []string{perm.ChannelView}, Handler: listChannelBalancesHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/channels/balances/refresh", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: refreshChannelBalanceHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/channels/balances/alert", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: updateChannelBalanceAlertHandler(svcCtx)},
+		{Method: http.MethodGet, Path: "/v1/channels/trade-logs", Auth: AuthPerm, Perms: []string{perm.ChannelView}, Handler: listChannelTradeLogsHandler(svcCtx)},
+		{Method: http.MethodGet, Path: "/v1/channels/audit-logs", Auth: AuthPerm, Perms: []string{perm.ChannelView}, Handler: listChannelAuditLogsHandler(svcCtx)},
+		{Method: http.MethodGet, Path: "/v1/channels/proxies", Auth: AuthPerm, Perms: []string{perm.ChannelView}, Handler: listChannelProxiesHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/channels/proxies", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: upsertChannelProxyHandler(svcCtx)},
+		{Method: http.MethodDelete, Path: "/v1/channels/proxies/:name", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: deleteChannelProxyHandler(svcCtx)},
 	}
 }
 

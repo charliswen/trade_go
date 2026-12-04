@@ -716,6 +716,8 @@ message QueryBalanceResp {
   string pending = 4;
   string refreshed_at = 5;
   string total = 6;
+  string alert_threshold = 7; // 配置的低水位告警阈值（0表示未配置）
+  bool low_balance_alert = 8; // true 表示可用余额已低于预警阈值
 }
 
 // --- P0: 通道自动熔断规则与定时维护/营业窗口（t_channel_circuit_rule + t_channel_schedule）---
@@ -1048,6 +1050,289 @@ message DeleteChannelBankResp {
   bool deleted = 1;
 }
 
+// --- P1: 通道成本规则与精确试算（t_channel_cost_rule）---
+
+message ChannelCostRuleInfo {
+  uint64 id = 1;
+  string rule_code = 2;
+  uint64 channel_product_id = 3;
+  uint64 channel_id = 4;
+  string channel_code = 5;
+  uint64 channel_account_id = 6;
+  int32 biz_type = 7;        // 1:代收; 2:代付
+  int32 fee_scene = 8;       // 1:成功成本; 2:失败成本; 3:退款; 4:预拒付; 5:拒付; 6:3DS; 7:预授权; 8:渠道返佣
+  int32 card_scope = 9;      // 0:不限; 1:本地卡; 2:跨境卡
+  int32 is_commercial = 10;  // -1:不限; 0:个人卡; 1:商务卡
+  int32 tier_type = 11;      // 0:不限; 1:单笔; 2:日累计; 3:月累计
+  string tier_min_amount = 12;
+  string tier_max_amount = 13;
+  int32 calc_mode = 14;      // 1:纯比例; 2:单笔固定; 3:比例+固定
+  string rate = 15;
+  string fixed_fee = 16;
+  string min_fee = 17;
+  string max_fee = 18;
+  string fee_currency = 19;
+  int64 priority = 20;
+  string effective_at = 21;  // RFC3339 UTC
+  string expired_at = 22;    // RFC3339 UTC，空表示长期有效
+  int64 version = 23;
+  int32 status = 24;         // 1:启用; 2:禁用
+  string remark = 25;
+  string created_at = 26;
+}
+
+message ListChannelCostRulesReq {
+  string channel_code = 1;
+  uint64 channel_product_id = 2;
+  int32 biz_type = 3;
+  int32 fee_scene = 4;
+  int32 status = 5;
+}
+
+message ListChannelCostRulesResp {
+  repeated ChannelCostRuleInfo items = 1;
+}
+
+message UpsertChannelCostRuleReq {
+  string rule_code = 1;
+  uint64 channel_product_id = 2;
+  string channel_code = 3;
+  uint64 channel_account_id = 4;
+  int32 biz_type = 5;
+  int32 fee_scene = 6;
+  int32 card_scope = 7;
+  int32 is_commercial = 8;
+  int32 tier_type = 9;
+  string tier_min_amount = 10;
+  string tier_max_amount = 11;
+  int32 calc_mode = 12;
+  string rate = 13;
+  string fixed_fee = 14;
+  string min_fee = 15;
+  string max_fee = 16;
+  string fee_currency = 17;
+  int64 priority = 18;
+  string effective_at = 19;
+  string expired_at = 20;
+  int32 status = 21;
+  string remark = 22;
+  uint64 operator_id = 23;
+}
+
+message UpsertChannelCostRuleResp {
+  ChannelCostRuleInfo rule = 1;
+}
+
+message DeleteChannelCostRuleReq {
+  string rule_code = 1;
+  uint64 operator_id = 2;
+  string reason = 3;
+}
+
+message DeleteChannelCostRuleResp {
+  bool deleted = 1;
+}
+
+// 精确试算通道单笔成本/返佣（供 payin-rpc / payout-rpc 终态入账核算与路由成本评估调用，全链路 decimal 零浮点）。
+message EstimateChannelCostReq {
+  string channel_code = 1;
+  uint64 channel_account_id = 2;
+  uint64 channel_product_id = 3;
+  int32 biz_type = 4;        // 1:代收; 2:代付
+  int32 fee_scene = 5;       // 默认 1:成功交易成本；8:渠道返佣
+  int32 card_scope = 6;      // 0:不限; 1:本地卡; 2:跨境卡
+  int32 is_commercial = 7;   // -1:不限; 0:个人卡; 1:商务卡
+  string currency = 8;
+  string amount = 9;
+  string daily_volume = 10;
+  string monthly_volume = 11;
+  string at_time = 12;       // 可选计费基准时刻 RFC3339 UTC
+}
+
+message EstimateChannelCostResp {
+  bool matched = 1;
+  uint64 rule_id = 2;
+  string rule_code = 3;
+  int32 fee_scene = 4;
+  int32 calc_mode = 5;
+  string rate = 6;
+  string fixed_fee = 7;
+  string raw_fee = 8;
+  string fee_amount = 9;
+  string fee_currency = 10;
+  bool is_rebate = 11;
+}
+
+// --- P1: 通道余额快照看板与低水位预警（t_channel_balance）---
+
+message ChannelBalanceInfo {
+  uint64 id = 1;
+  uint64 channel_id = 2;
+  string channel_code = 3;
+  uint64 channel_account_id = 4;
+  string account_code = 5;
+  string currency = 6;
+  string total_balance = 7;
+  string available_balance = 8;
+  string frozen_balance = 9;
+  string pending_balance = 10;
+  string alert_threshold = 11;
+  bool low_balance_alert = 12;
+  bool auto_query_supported = 13;
+  int32 last_query_status = 14; // 0:未查询; 1:成功; 2:失败; 3:不支持
+  string last_query_error = 15;
+  string last_query_at = 16;
+  string last_success_at = 17;
+}
+
+message ListChannelBalancesReq {
+  string channel_code = 1;
+  string account_code = 2;
+  string currency = 3;
+  bool only_low_balance = 4;
+}
+
+message ListChannelBalancesResp {
+  repeated ChannelBalanceInfo items = 1;
+}
+
+message UpdateChannelBalanceAlertReq {
+  string account_code = 1;
+  string currency = 2;
+  string alert_threshold = 3; // 预警阈值 decimal（0 表示关闭预警）
+  uint64 operator_id = 4;
+  string reason = 5;
+}
+
+message UpdateChannelBalanceAlertResp {
+  ChannelBalanceInfo balance = 1;
+}
+
+// --- P1: 通道报文日志排查、变更审计查询与出口代理池 ---
+
+message ChannelTradeLogInfo {
+  uint64 id = 1;
+  int32 biz_type = 2; // 1:代收; 2:代付
+  string trace_id = 3;
+  string order_no = 4;
+  uint64 merchant_id = 5;
+  string channel_order_no = 6;
+  string channel_code = 7;
+  string account_code = 8;
+  string method_code = 9;
+  string currency = 10;
+  string action = 11;
+  int32 trigger_type = 12;
+  string source_ip = 13;
+  int32 verify_status = 14;
+  int64 http_status = 15;
+  int64 pre_ms = 16;
+  int64 upstream_ms = 17;
+  int64 post_ms = 18;
+  int64 total_ms = 19;
+  bool is_timeout = 20;
+  string req_headers = 21;
+  string req_payload = 22;
+  string resp_payload = 23;
+  string raw_code = 24;
+  string std_code = 25;
+  string error_msg = 26;
+  string created_at = 27;
+}
+
+message ListChannelTradeLogsReq {
+  int32 biz_type = 1; // 1:代收日志; 2:代付日志
+  string order_no = 2;
+  string channel_order_no = 3;
+  string trace_id = 4;
+  string channel_code = 5;
+  string account_code = 6;
+  string action = 7;
+  bool only_timeout = 8;
+  int64 page = 9;
+  int64 page_size = 10;
+}
+
+message ListChannelTradeLogsResp {
+  int64 total = 1;
+  repeated ChannelTradeLogInfo items = 2;
+}
+
+message ChannelAuditLogInfo {
+  uint64 id = 1;
+  int32 target_type = 2;
+  uint64 target_id = 3;
+  string channel_code = 4;
+  string action = 5;
+  string before_data = 6;
+  string after_data = 7;
+  int32 trigger_source = 8;
+  uint64 operator_id = 9;
+  string reason = 10;
+  string created_at = 11;
+}
+
+message ListChannelAuditLogsReq {
+  int32 target_type = 1;
+  string channel_code = 2;
+  string action = 3;
+  int32 trigger_source = 4;
+  int64 page = 5;
+  int64 page_size = 6;
+}
+
+message ListChannelAuditLogsResp {
+  int64 total = 1;
+  repeated ChannelAuditLogInfo items = 2;
+}
+
+message ChannelProxyInfo {
+  uint64 id = 1;
+  string proxy_name = 2;
+  string proxy_type = 3; // http / https / socks5
+  string endpoint = 4;   // host:port
+  bool has_auth = 5;     // 是否配置了认证信息（严禁返回明文密码）
+  string egress_ip = 6;
+  int32 status = 7;      // 1:启用; 2:停用
+  string remark = 8;
+  string created_at = 9;
+}
+
+message ListChannelProxiesReq {
+  int32 status = 1;
+  string proxy_type = 2;
+}
+
+message ListChannelProxiesResp {
+  repeated ChannelProxyInfo items = 1;
+}
+
+message UpsertChannelProxyReq {
+  string proxy_name = 1;
+  string proxy_type = 2; // http / https / socks5
+  string endpoint = 3;   // host:port
+  string auth_plain = 4; // 可选 user:pass，落库前经 AES-256-GCM 加密，留空更新时保留原密文
+  bool clear_auth = 5;   // true 时清空已配置的认证信息
+  string egress_ip = 6;
+  int32 status = 7;      // 1:启用; 2:停用
+  string remark = 8;
+  uint64 operator_id = 9;
+}
+
+message UpsertChannelProxyResp {
+  ChannelProxyInfo proxy = 1;
+}
+
+message DeleteChannelProxyReq {
+  string proxy_name = 1;
+  uint64 operator_id = 2;
+  string reason = 3;
+}
+
+message DeleteChannelProxyResp {
+  bool deleted = 1;
+}
+
 service Channel {
   rpc ListCurrencies(ListCurrenciesReq) returns (ListCurrenciesResp);
   rpc ListPaymentMethods(ListPaymentMethodsReq) returns (ListPaymentMethodsResp);
@@ -1077,6 +1362,17 @@ service Channel {
   rpc ListChannelBanks(ListChannelBanksReq) returns (ListChannelBanksResp);
   rpc UpsertChannelBank(UpsertChannelBankReq) returns (UpsertChannelBankResp);
   rpc DeleteChannelBank(DeleteChannelBankReq) returns (DeleteChannelBankResp);
+  rpc ListChannelCostRules(ListChannelCostRulesReq) returns (ListChannelCostRulesResp);
+  rpc UpsertChannelCostRule(UpsertChannelCostRuleReq) returns (UpsertChannelCostRuleResp);
+  rpc DeleteChannelCostRule(DeleteChannelCostRuleReq) returns (DeleteChannelCostRuleResp);
+  rpc EstimateChannelCost(EstimateChannelCostReq) returns (EstimateChannelCostResp);
+  rpc ListChannelBalances(ListChannelBalancesReq) returns (ListChannelBalancesResp);
+  rpc UpdateChannelBalanceAlert(UpdateChannelBalanceAlertReq) returns (UpdateChannelBalanceAlertResp);
+  rpc ListChannelTradeLogs(ListChannelTradeLogsReq) returns (ListChannelTradeLogsResp);
+  rpc ListChannelAuditLogs(ListChannelAuditLogsReq) returns (ListChannelAuditLogsResp);
+  rpc ListChannelProxies(ListChannelProxiesReq) returns (ListChannelProxiesResp);
+  rpc UpsertChannelProxy(UpsertChannelProxyReq) returns (UpsertChannelProxyResp);
+  rpc DeleteChannelProxy(DeleteChannelProxyReq) returns (DeleteChannelProxyResp);
   rpc ListAdapterMetadata(ListAdapterMetadataReq) returns (ListAdapterMetadataResp);
   rpc SelectRoute(SelectRouteReq) returns (SelectRouteResp);
   rpc CreatePayin(CreatePayinReq) returns (CreatePayinResp);

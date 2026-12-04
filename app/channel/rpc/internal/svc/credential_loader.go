@@ -54,6 +54,44 @@ func (l *DBCredentialLoader) effectiveDefaultDomains(ctx context.Context, countr
 	return EffectiveDomains{}
 }
 
+// resolveEgressProxy 同时支持直填代理 URL（如 http://host:port）与出口代理池引用（pool:<name> 或裸 <name>）；
+// 若命中 t_channel_proxy_pool 则自动用 AEAD 解密认证凭据并组装完整代理 URL。
+func (l *DBCredentialLoader) resolveEgressProxy(ctx context.Context, raw string) string {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" || strings.Contains(trimmed, "://") {
+		return trimmed
+	}
+	if l.configCache == nil {
+		return trimmed
+	}
+	name := strings.TrimSpace(strings.TrimPrefix(trimmed, "pool:"))
+	if name == "" {
+		return ""
+	}
+	proxies, err := l.configCache.GetActiveProxies(ctx)
+	if err != nil || len(proxies) == 0 {
+		return trimmed
+	}
+	p, ok := proxies[strings.ToLower(name)]
+	if !ok {
+		return trimmed
+	}
+	scheme := strings.ToLower(strings.TrimSpace(p.ProxyType))
+	if scheme == "" {
+		scheme = "http"
+	}
+	endpoint := strings.TrimSpace(p.Endpoint)
+	if endpoint == "" {
+		return ""
+	}
+	if p.AuthCiphertext.Valid && strings.TrimSpace(p.AuthCiphertext.String) != "" && l.aead != nil {
+		if plain, decErr := l.aead.Decrypt(strings.TrimSpace(p.AuthCiphertext.String)); decErr == nil && len(plain) > 0 {
+			return fmt.Sprintf("%s://%s@%s", scheme, strings.TrimSpace(string(plain)), endpoint)
+		}
+	}
+	return fmt.Sprintf("%s://%s", scheme, endpoint)
+}
+
 // LoadAccount 按自定义编码自动加载通道配置：
 // 1. 优先按 account_code 查询 t_channel_account 并联动加载所属 t_channel；
 // 2. 若未命中则按 channel_code 查询 t_channel；
@@ -147,7 +185,7 @@ func (l *DBCredentialLoader) LoadAccount(ctx context.Context, code string, check
 	if acc != nil {
 		cred.AccountCode = acc.AccountCode
 		cred.MID = acc.Mid
-		cred.EgressProxy = acc.EgressProxy
+		cred.EgressProxy = l.resolveEgressProxy(ctx, acc.EgressProxy)
 
 		if acc.ExtraConfig.Valid && strings.TrimSpace(acc.ExtraConfig.String) != "" {
 			extra, jErr := httpx.DecodeJSONMap([]byte(acc.ExtraConfig.String))

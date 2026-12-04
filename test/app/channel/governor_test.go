@@ -307,3 +307,79 @@ func TestRouteStrategiesWeightedCostAndSuccessRate(t *testing.T) {
 		t.Fatalf("expected degraded P_A forced weight=1 behind P_B, got %+v", gotWeighted)
 	}
 }
+
+// TestChannelCostCalculatorTiersFloorCapAndSpecificity 验证通道成本试算引擎：
+// 混合费率（比例+固定）封底/封顶、按月累计阶梯、产品级规则覆盖通道级、渠道返佣（IsRebate）及生效时间窗过滤。
+func TestChannelCostCalculatorTiersFloorCapAndSpecificity(t *testing.T) {
+	now := time.Date(2026, 6, 10, 12, 0, 0, 0, time.UTC)
+	expired := now.Add(-1 * time.Hour)
+	future := now.Add(24 * time.Hour)
+
+	rules := []governor.CostRuleSpec{
+		{
+			RuleID: 1, RuleCode: "CH_BASE", ChannelCode: "CH_A", BizType: 1, FeeScene: governor.FeeSceneSuccessTx,
+			IsCommercial: -1, CalcMode: governor.CalcModeMixed,
+			Rate: decimal.RequireFromString("0.025"), FixedFee: decimal.RequireFromString("0.30"),
+			MinFee: decimal.RequireFromString("1.00"), MaxFee: decimal.RequireFromString("15.00"),
+			Priority: 100, EffectiveAt: now.Add(-24 * time.Hour),
+		},
+		{
+			RuleID: 2, RuleCode: "PROD_SPECIAL", ChannelCode: "CH_A", ChannelProductID: 501, BizType: 1, FeeScene: governor.FeeSceneSuccessTx,
+			IsCommercial: -1, TierType: governor.TierTypeMonthVolume, TierMinAmount: decimal.RequireFromString("100000"),
+			CalcMode: governor.CalcModeRateOnly, Rate: decimal.RequireFromString("0.018"),
+			Priority: 50, EffectiveAt: now.Add(-24 * time.Hour),
+		},
+		{
+			RuleID: 3, RuleCode: "EXPIRED_RULE", ChannelCode: "CH_A", ChannelProductID: 501, BizType: 1, FeeScene: governor.FeeSceneSuccessTx,
+			IsCommercial: -1, CalcMode: governor.CalcModeRateOnly, Rate: decimal.RequireFromString("0.001"),
+			Priority: 1, EffectiveAt: now.Add(-48 * time.Hour), ExpiredAt: &expired,
+		},
+		{
+			RuleID: 4, RuleCode: "FUTURE_RULE", ChannelCode: "CH_A", ChannelProductID: 501, BizType: 1, FeeScene: governor.FeeSceneSuccessTx,
+			IsCommercial: -1, CalcMode: governor.CalcModeRateOnly, Rate: decimal.RequireFromString("0.001"),
+			Priority: 1, EffectiveAt: future,
+		},
+		{
+			RuleID: 5, RuleCode: "CH_REBATE", ChannelCode: "CH_A", BizType: 1, FeeScene: governor.FeeSceneRebate,
+			IsCommercial: -1, CalcMode: governor.CalcModeRateOnly, Rate: decimal.RequireFromString("0.003"),
+			Priority: 10, EffectiveAt: now.Add(-24 * time.Hour),
+		},
+	}
+
+	// 1. 小额 10.00 命中 CH_BASE：10*0.025+0.30 = 0.55，触发 MinFee=1.00 封底
+	rFloor := governor.CalculateChannelCost(governor.CostCalcInput{
+		ChannelCode: "CH_A", ChannelProductID: 999, BizType: 1, FeeScene: governor.FeeSceneSuccessTx,
+		IsCommercial: -1, Currency: "USD", Amount: decimal.RequireFromString("10.00"), At: now,
+	}, rules)
+	if !rFloor.Matched || rFloor.RuleCode != "CH_BASE" || !rFloor.FeeAmount.Equal(decimal.RequireFromString("1.00")) {
+		t.Fatalf("expected floor fee 1.00 from CH_BASE, got %+v", rFloor)
+	}
+
+	// 2. 大额 2000.00 命中 CH_BASE：2000*0.025+0.30 = 50.30，触发 MaxFee=15.00 封顶
+	rCap := governor.CalculateChannelCost(governor.CostCalcInput{
+		ChannelCode: "CH_A", ChannelProductID: 999, BizType: 1, FeeScene: governor.FeeSceneSuccessTx,
+		IsCommercial: -1, Currency: "USD", Amount: decimal.RequireFromString("2000.00"), At: now,
+	}, rules)
+	if !rCap.Matched || !rCap.FeeAmount.Equal(decimal.RequireFromString("15.00")) {
+		t.Fatalf("expected capped fee 15.00 from CH_BASE, got %+v", rCap)
+	}
+
+	// 3. 产品 501 且月交易量达 150000 -> 跳过已过期/未生效规则，命中 PROD_SPECIAL (1000 * 0.018 = 18)
+	rTier := governor.CalculateChannelCost(governor.CostCalcInput{
+		ChannelCode: "CH_A", ChannelProductID: 501, BizType: 1, FeeScene: governor.FeeSceneSuccessTx,
+		IsCommercial: -1, Currency: "USD", Amount: decimal.RequireFromString("1000.00"),
+		MonthlyVolume: decimal.RequireFromString("150000"), At: now,
+	}, rules)
+	if !rTier.Matched || rTier.RuleCode != "PROD_SPECIAL" || !rTier.FeeAmount.Equal(decimal.RequireFromString("18")) {
+		t.Fatalf("expected PROD_SPECIAL fee 18, got %+v", rTier)
+	}
+
+	// 4. 返佣场景 FeeScene=8 -> IsRebate=true，1000 * 0.003 = 3
+	rReb := governor.CalculateChannelCost(governor.CostCalcInput{
+		ChannelCode: "CH_A", BizType: 1, FeeScene: governor.FeeSceneRebate,
+		IsCommercial: -1, Currency: "USD", Amount: decimal.RequireFromString("1000.00"), At: now,
+	}, rules)
+	if !rReb.Matched || !rReb.IsRebate || !rReb.FeeAmount.Equal(decimal.RequireFromString("3")) {
+		t.Fatalf("expected rebate 3 with IsRebate=true, got %+v", rReb)
+	}
+}

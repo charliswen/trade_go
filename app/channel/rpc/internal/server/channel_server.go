@@ -163,6 +163,61 @@ func (s *ChannelServer) DeleteChannelBank(ctx context.Context, in *pb.DeleteChan
 	return l.DeleteChannelBank(in)
 }
 
+func (s *ChannelServer) ListChannelCostRules(ctx context.Context, in *pb.ListChannelCostRulesReq) (*pb.ListChannelCostRulesResp, error) {
+	l := logic.NewListChannelCostRulesLogic(ctx, s.svcCtx)
+	return l.ListChannelCostRules(in)
+}
+
+func (s *ChannelServer) UpsertChannelCostRule(ctx context.Context, in *pb.UpsertChannelCostRuleReq) (*pb.UpsertChannelCostRuleResp, error) {
+	l := logic.NewUpsertChannelCostRuleLogic(ctx, s.svcCtx)
+	return l.UpsertChannelCostRule(in)
+}
+
+func (s *ChannelServer) DeleteChannelCostRule(ctx context.Context, in *pb.DeleteChannelCostRuleReq) (*pb.DeleteChannelCostRuleResp, error) {
+	l := logic.NewDeleteChannelCostRuleLogic(ctx, s.svcCtx)
+	return l.DeleteChannelCostRule(in)
+}
+
+func (s *ChannelServer) EstimateChannelCost(ctx context.Context, in *pb.EstimateChannelCostReq) (*pb.EstimateChannelCostResp, error) {
+	l := logic.NewEstimateChannelCostLogic(ctx, s.svcCtx)
+	return l.EstimateChannelCost(in)
+}
+
+func (s *ChannelServer) ListChannelBalances(ctx context.Context, in *pb.ListChannelBalancesReq) (*pb.ListChannelBalancesResp, error) {
+	l := logic.NewListChannelBalancesLogic(ctx, s.svcCtx)
+	return l.ListChannelBalances(in)
+}
+
+func (s *ChannelServer) UpdateChannelBalanceAlert(ctx context.Context, in *pb.UpdateChannelBalanceAlertReq) (*pb.UpdateChannelBalanceAlertResp, error) {
+	l := logic.NewUpdateChannelBalanceAlertLogic(ctx, s.svcCtx)
+	return l.UpdateChannelBalanceAlert(in)
+}
+
+func (s *ChannelServer) ListChannelTradeLogs(ctx context.Context, in *pb.ListChannelTradeLogsReq) (*pb.ListChannelTradeLogsResp, error) {
+	l := logic.NewListChannelTradeLogsLogic(ctx, s.svcCtx)
+	return l.ListChannelTradeLogs(in)
+}
+
+func (s *ChannelServer) ListChannelAuditLogs(ctx context.Context, in *pb.ListChannelAuditLogsReq) (*pb.ListChannelAuditLogsResp, error) {
+	l := logic.NewListChannelAuditLogsLogic(ctx, s.svcCtx)
+	return l.ListChannelAuditLogs(in)
+}
+
+func (s *ChannelServer) ListChannelProxies(ctx context.Context, in *pb.ListChannelProxiesReq) (*pb.ListChannelProxiesResp, error) {
+	l := logic.NewListChannelProxiesLogic(ctx, s.svcCtx)
+	return l.ListChannelProxies(in)
+}
+
+func (s *ChannelServer) UpsertChannelProxy(ctx context.Context, in *pb.UpsertChannelProxyReq) (*pb.UpsertChannelProxyResp, error) {
+	l := logic.NewUpsertChannelProxyLogic(ctx, s.svcCtx)
+	return l.UpsertChannelProxy(in)
+}
+
+func (s *ChannelServer) DeleteChannelProxy(ctx context.Context, in *pb.DeleteChannelProxyReq) (*pb.DeleteChannelProxyResp, error) {
+	l := logic.NewDeleteChannelProxyLogic(ctx, s.svcCtx)
+	return l.DeleteChannelProxy(in)
+}
+
 func (s *ChannelServer) ListAdapterMetadata(ctx context.Context, in *pb.ListAdapterMetadataReq) (*pb.ListAdapterMetadataResp, error) {
 	l := logic.NewListAdapterMetadataLogic(ctx, s.svcCtx)
 	return l.ListAdapterMetadata(in)

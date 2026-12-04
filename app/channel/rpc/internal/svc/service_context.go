@@ -42,6 +42,9 @@ type ServiceContext struct {
 	RouteRuleTargetModel model.TRouteRuleTargetModel       // 路由规则目标池 Model
 	ErrorMappingModel    model.TChannelErrorMappingModel   // 上游错误码标准化映射 Model
 	BankModel            model.TChannelBankModel           // 平台/通道银行编码映射 Model
+	CostRuleModel        model.TChannelCostRuleModel       // 通道成本与返佣规则 Model
+	BalanceModel         model.TChannelBalanceModel        // 通道实时余额快照与低水位预警 Model
+	ProxyPoolModel       model.TChannelProxyPoolModel      // 通道出口代理池 Model
 	AuditLogModel        model.TChannelAuditLogModel       // 通道变更与熔断审计日志 Model
 	CurrencyModel        model.TCurrencyModel              // 币种字典 Model
 	MethodModel          model.TPaymentMethodModel         // 支付方式字典 Model
@@ -133,6 +136,9 @@ func NewServiceContext(c config.Config) *ServiceContext {
 		RouteRuleTargetModel: model.NewTRouteRuleTargetModel(conn, c.Cache),
 		ErrorMappingModel:    model.NewTChannelErrorMappingModel(conn, c.Cache),
 		BankModel:            model.NewTChannelBankModel(conn, c.Cache),
+		CostRuleModel:        model.NewTChannelCostRuleModel(conn, c.Cache),
+		BalanceModel:         model.NewTChannelBalanceModel(conn, c.Cache),
+		ProxyPoolModel:       model.NewTChannelProxyPoolModel(conn, c.Cache),
 		AuditLogModel:        model.NewTChannelAuditLogModel(conn, c.Cache),
 		CurrencyModel:        model.NewTCurrencyModel(conn, c.Cache),
 		MethodModel:          model.NewTPaymentMethodModel(conn, c.Cache),

@@ -87,6 +87,7 @@ func (l *SelectRouteLogic) SelectRoute(in *pb.SelectRouteReq) (*pb.SelectRouteRe
 	defaultDomains := l.svcCtx.ConfigCache.ResolveDefaultDomains(l.ctx, country)
 	chCache := make(map[int64]*model.TChannel, len(products))
 	accCache := make(map[int64]*model.TChannelAccount, len(products))
+	costSpecsCache := make(map[string][]governor.CostRuleSpec, 4)
 	pool := make([]router.ProductCandidate, 0, len(products))
 
 	for _, prod := range products {
@@ -174,6 +175,34 @@ func (l *SelectRouteLogic) SelectRoute(in *pb.SelectRouteReq) (*pb.SelectRouteRe
 			}
 		}
 
+		// 3.4 结合 t_channel_cost_rule 预估单笔渠道成本（供路由策略 3「成本最低优先」排序）
+		estimatedFee := decimal.Zero
+		if amount.IsPositive() {
+			cSpecs, loaded := costSpecsCache[ch.ChannelCode]
+			if !loaded {
+				if cRows, cErr := l.svcCtx.ConfigCache.GetCostRules(l.ctx, ch.ChannelCode, int64(in.BizType)); cErr == nil {
+					cSpecs = convertCostRuleSpecs(cRows)
+				}
+				costSpecsCache[ch.ChannelCode] = cSpecs
+			}
+			if len(cSpecs) > 0 {
+				calc := governor.CalculateChannelCost(governor.CostCalcInput{
+					ChannelCode:      ch.ChannelCode,
+					ChannelAccountID: acc.Id,
+					ChannelProductID: prod.Id,
+					BizType:          int64(in.BizType),
+					FeeScene:         governor.FeeSceneSuccessTx,
+					IsCommercial:     -1,
+					Currency:         currency,
+					Amount:           amount,
+					At:               now,
+				}, cSpecs)
+				if calc.Matched {
+					estimatedFee = calc.FeeAmount
+				}
+			}
+		}
+
 		pool = append(pool, router.ProductCandidate{
 			ChannelID:                ch.Id,
 			ProductID:                prod.Id,
@@ -197,6 +226,7 @@ func (l *SelectRouteLogic) SelectRoute(in *pb.SelectRouteReq) (*pb.SelectRouteRe
 			FixedAmountsCSV:          prod.FixedAmounts,
 			DefaultWeight:            acc.Weight,
 			ForcedWeight:             forcedWeight,
+			EstimatedFee:             estimatedFee,
 			SuccessRate:              succRate,
 			ChannelEnabled:           ch.Status == 1,
 			AccountEnabled:           acc.Status == 1,

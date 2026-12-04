@@ -6192,15 +6192,17 @@ func (x *QueryBalanceReq) GetOperatorId() uint64 {
 }
 
 type QueryBalanceResp struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Currency      string                 `protobuf:"bytes,1,opt,name=currency,proto3" json:"currency,omitempty"`
-	Available     string                 `protobuf:"bytes,2,opt,name=available,proto3" json:"available,omitempty"`
-	Frozen        string                 `protobuf:"bytes,3,opt,name=frozen,proto3" json:"frozen,omitempty"`
-	Pending       string                 `protobuf:"bytes,4,opt,name=pending,proto3" json:"pending,omitempty"`
-	RefreshedAt   string                 `protobuf:"bytes,5,opt,name=refreshed_at,json=refreshedAt,proto3" json:"refreshed_at,omitempty"`
-	Total         string                 `protobuf:"bytes,6,opt,name=total,proto3" json:"total,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	Currency        string                 `protobuf:"bytes,1,opt,name=currency,proto3" json:"currency,omitempty"`
+	Available       string                 `protobuf:"bytes,2,opt,name=available,proto3" json:"available,omitempty"`
+	Frozen          string                 `protobuf:"bytes,3,opt,name=frozen,proto3" json:"frozen,omitempty"`
+	Pending         string                 `protobuf:"bytes,4,opt,name=pending,proto3" json:"pending,omitempty"`
+	RefreshedAt     string                 `protobuf:"bytes,5,opt,name=refreshed_at,json=refreshedAt,proto3" json:"refreshed_at,omitempty"`
+	Total           string                 `protobuf:"bytes,6,opt,name=total,proto3" json:"total,omitempty"`
+	AlertThreshold  string                 `protobuf:"bytes,7,opt,name=alert_threshold,json=alertThreshold,proto3" json:"alert_threshold,omitempty"`       // 配置的低水位告警阈值（0表示未配置）
+	LowBalanceAlert bool                   `protobuf:"varint,8,opt,name=low_balance_alert,json=lowBalanceAlert,proto3" json:"low_balance_alert,omitempty"` // true 表示可用余额已低于预警阈值
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *QueryBalanceResp) Reset() {
@@ -6273,6 +6275,20 @@ func (x *QueryBalanceResp) GetTotal() string {
 		return x.Total
 	}
 	return ""
+}
+
+func (x *QueryBalanceResp) GetAlertThreshold() string {
+	if x != nil {
+		return x.AlertThreshold
+	}
+	return ""
+}
+
+func (x *QueryBalanceResp) GetLowBalanceAlert() bool {
+	if x != nil {
+		return x.LowBalanceAlert
+	}
+	return false
 }
 
 type CircuitRuleInfo struct {
@@ -9292,6 +9308,2539 @@ func (x *DeleteChannelBankResp) GetDeleted() bool {
 	return false
 }
 
+type ChannelCostRuleInfo struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	Id               uint64                 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	RuleCode         string                 `protobuf:"bytes,2,opt,name=rule_code,json=ruleCode,proto3" json:"rule_code,omitempty"`
+	ChannelProductId uint64                 `protobuf:"varint,3,opt,name=channel_product_id,json=channelProductId,proto3" json:"channel_product_id,omitempty"`
+	ChannelId        uint64                 `protobuf:"varint,4,opt,name=channel_id,json=channelId,proto3" json:"channel_id,omitempty"`
+	ChannelCode      string                 `protobuf:"bytes,5,opt,name=channel_code,json=channelCode,proto3" json:"channel_code,omitempty"`
+	ChannelAccountId uint64                 `protobuf:"varint,6,opt,name=channel_account_id,json=channelAccountId,proto3" json:"channel_account_id,omitempty"`
+	BizType          int32                  `protobuf:"varint,7,opt,name=biz_type,json=bizType,proto3" json:"biz_type,omitempty"`                 // 1:代收; 2:代付
+	FeeScene         int32                  `protobuf:"varint,8,opt,name=fee_scene,json=feeScene,proto3" json:"fee_scene,omitempty"`              // 1:成功成本; 2:失败成本; 3:退款; 4:预拒付; 5:拒付; 6:3DS; 7:预授权; 8:渠道返佣
+	CardScope        int32                  `protobuf:"varint,9,opt,name=card_scope,json=cardScope,proto3" json:"card_scope,omitempty"`           // 0:不限; 1:本地卡; 2:跨境卡
+	IsCommercial     int32                  `protobuf:"varint,10,opt,name=is_commercial,json=isCommercial,proto3" json:"is_commercial,omitempty"` // -1:不限; 0:个人卡; 1:商务卡
+	TierType         int32                  `protobuf:"varint,11,opt,name=tier_type,json=tierType,proto3" json:"tier_type,omitempty"`             // 0:不限; 1:单笔; 2:日累计; 3:月累计
+	TierMinAmount    string                 `protobuf:"bytes,12,opt,name=tier_min_amount,json=tierMinAmount,proto3" json:"tier_min_amount,omitempty"`
+	TierMaxAmount    string                 `protobuf:"bytes,13,opt,name=tier_max_amount,json=tierMaxAmount,proto3" json:"tier_max_amount,omitempty"`
+	CalcMode         int32                  `protobuf:"varint,14,opt,name=calc_mode,json=calcMode,proto3" json:"calc_mode,omitempty"` // 1:纯比例; 2:单笔固定; 3:比例+固定
+	Rate             string                 `protobuf:"bytes,15,opt,name=rate,proto3" json:"rate,omitempty"`
+	FixedFee         string                 `protobuf:"bytes,16,opt,name=fixed_fee,json=fixedFee,proto3" json:"fixed_fee,omitempty"`
+	MinFee           string                 `protobuf:"bytes,17,opt,name=min_fee,json=minFee,proto3" json:"min_fee,omitempty"`
+	MaxFee           string                 `protobuf:"bytes,18,opt,name=max_fee,json=maxFee,proto3" json:"max_fee,omitempty"`
+	FeeCurrency      string                 `protobuf:"bytes,19,opt,name=fee_currency,json=feeCurrency,proto3" json:"fee_currency,omitempty"`
+	Priority         int64                  `protobuf:"varint,20,opt,name=priority,proto3" json:"priority,omitempty"`
+	EffectiveAt      string                 `protobuf:"bytes,21,opt,name=effective_at,json=effectiveAt,proto3" json:"effective_at,omitempty"` // RFC3339 UTC
+	ExpiredAt        string                 `protobuf:"bytes,22,opt,name=expired_at,json=expiredAt,proto3" json:"expired_at,omitempty"`       // RFC3339 UTC，空表示长期有效
+	Version          int64                  `protobuf:"varint,23,opt,name=version,proto3" json:"version,omitempty"`
+	Status           int32                  `protobuf:"varint,24,opt,name=status,proto3" json:"status,omitempty"` // 1:启用; 2:禁用
+	Remark           string                 `protobuf:"bytes,25,opt,name=remark,proto3" json:"remark,omitempty"`
+	CreatedAt        string                 `protobuf:"bytes,26,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *ChannelCostRuleInfo) Reset() {
+	*x = ChannelCostRuleInfo{}
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[98]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChannelCostRuleInfo) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChannelCostRuleInfo) ProtoMessage() {}
+
+func (x *ChannelCostRuleInfo) ProtoReflect() protoreflect.Message {
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[98]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChannelCostRuleInfo.ProtoReflect.Descriptor instead.
+func (*ChannelCostRuleInfo) Descriptor() ([]byte, []int) {
+	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{98}
+}
+
+func (x *ChannelCostRuleInfo) GetId() uint64 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+func (x *ChannelCostRuleInfo) GetRuleCode() string {
+	if x != nil {
+		return x.RuleCode
+	}
+	return ""
+}
+
+func (x *ChannelCostRuleInfo) GetChannelProductId() uint64 {
+	if x != nil {
+		return x.ChannelProductId
+	}
+	return 0
+}
+
+func (x *ChannelCostRuleInfo) GetChannelId() uint64 {
+	if x != nil {
+		return x.ChannelId
+	}
+	return 0
+}
+
+func (x *ChannelCostRuleInfo) GetChannelCode() string {
+	if x != nil {
+		return x.ChannelCode
+	}
+	return ""
+}
+
+func (x *ChannelCostRuleInfo) GetChannelAccountId() uint64 {
+	if x != nil {
+		return x.ChannelAccountId
+	}
+	return 0
+}
+
+func (x *ChannelCostRuleInfo) GetBizType() int32 {
+	if x != nil {
+		return x.BizType
+	}
+	return 0
+}
+
+func (x *ChannelCostRuleInfo) GetFeeScene() int32 {
+	if x != nil {
+		return x.FeeScene
+	}
+	return 0
+}
+
+func (x *ChannelCostRuleInfo) GetCardScope() int32 {
+	if x != nil {
+		return x.CardScope
+	}
+	return 0
+}
+
+func (x *ChannelCostRuleInfo) GetIsCommercial() int32 {
+	if x != nil {
+		return x.IsCommercial
+	}
+	return 0
+}
+
+func (x *ChannelCostRuleInfo) GetTierType() int32 {
+	if x != nil {
+		return x.TierType
+	}
+	return 0
+}
+
+func (x *ChannelCostRuleInfo) GetTierMinAmount() string {
+	if x != nil {
+		return x.TierMinAmount
+	}
+	return ""
+}
+
+func (x *ChannelCostRuleInfo) GetTierMaxAmount() string {
+	if x != nil {
+		return x.TierMaxAmount
+	}
+	return ""
+}
+
+func (x *ChannelCostRuleInfo) GetCalcMode() int32 {
+	if x != nil {
+		return x.CalcMode
+	}
+	return 0
+}
+
+func (x *ChannelCostRuleInfo) GetRate() string {
+	if x != nil {
+		return x.Rate
+	}
+	return ""
+}
+
+func (x *ChannelCostRuleInfo) GetFixedFee() string {
+	if x != nil {
+		return x.FixedFee
+	}
+	return ""
+}
+
+func (x *ChannelCostRuleInfo) GetMinFee() string {
+	if x != nil {
+		return x.MinFee
+	}
+	return ""
+}
+
+func (x *ChannelCostRuleInfo) GetMaxFee() string {
+	if x != nil {
+		return x.MaxFee
+	}
+	return ""
+}
+
+func (x *ChannelCostRuleInfo) GetFeeCurrency() string {
+	if x != nil {
+		return x.FeeCurrency
+	}
+	return ""
+}
+
+func (x *ChannelCostRuleInfo) GetPriority() int64 {
+	if x != nil {
+		return x.Priority
+	}
+	return 0
+}
+
+func (x *ChannelCostRuleInfo) GetEffectiveAt() string {
+	if x != nil {
+		return x.EffectiveAt
+	}
+	return ""
+}
+
+func (x *ChannelCostRuleInfo) GetExpiredAt() string {
+	if x != nil {
+		return x.ExpiredAt
+	}
+	return ""
+}
+
+func (x *ChannelCostRuleInfo) GetVersion() int64 {
+	if x != nil {
+		return x.Version
+	}
+	return 0
+}
+
+func (x *ChannelCostRuleInfo) GetStatus() int32 {
+	if x != nil {
+		return x.Status
+	}
+	return 0
+}
+
+func (x *ChannelCostRuleInfo) GetRemark() string {
+	if x != nil {
+		return x.Remark
+	}
+	return ""
+}
+
+func (x *ChannelCostRuleInfo) GetCreatedAt() string {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return ""
+}
+
+type ListChannelCostRulesReq struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	ChannelCode      string                 `protobuf:"bytes,1,opt,name=channel_code,json=channelCode,proto3" json:"channel_code,omitempty"`
+	ChannelProductId uint64                 `protobuf:"varint,2,opt,name=channel_product_id,json=channelProductId,proto3" json:"channel_product_id,omitempty"`
+	BizType          int32                  `protobuf:"varint,3,opt,name=biz_type,json=bizType,proto3" json:"biz_type,omitempty"`
+	FeeScene         int32                  `protobuf:"varint,4,opt,name=fee_scene,json=feeScene,proto3" json:"fee_scene,omitempty"`
+	Status           int32                  `protobuf:"varint,5,opt,name=status,proto3" json:"status,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *ListChannelCostRulesReq) Reset() {
+	*x = ListChannelCostRulesReq{}
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[99]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListChannelCostRulesReq) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListChannelCostRulesReq) ProtoMessage() {}
+
+func (x *ListChannelCostRulesReq) ProtoReflect() protoreflect.Message {
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[99]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListChannelCostRulesReq.ProtoReflect.Descriptor instead.
+func (*ListChannelCostRulesReq) Descriptor() ([]byte, []int) {
+	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{99}
+}
+
+func (x *ListChannelCostRulesReq) GetChannelCode() string {
+	if x != nil {
+		return x.ChannelCode
+	}
+	return ""
+}
+
+func (x *ListChannelCostRulesReq) GetChannelProductId() uint64 {
+	if x != nil {
+		return x.ChannelProductId
+	}
+	return 0
+}
+
+func (x *ListChannelCostRulesReq) GetBizType() int32 {
+	if x != nil {
+		return x.BizType
+	}
+	return 0
+}
+
+func (x *ListChannelCostRulesReq) GetFeeScene() int32 {
+	if x != nil {
+		return x.FeeScene
+	}
+	return 0
+}
+
+func (x *ListChannelCostRulesReq) GetStatus() int32 {
+	if x != nil {
+		return x.Status
+	}
+	return 0
+}
+
+type ListChannelCostRulesResp struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Items         []*ChannelCostRuleInfo `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListChannelCostRulesResp) Reset() {
+	*x = ListChannelCostRulesResp{}
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[100]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListChannelCostRulesResp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListChannelCostRulesResp) ProtoMessage() {}
+
+func (x *ListChannelCostRulesResp) ProtoReflect() protoreflect.Message {
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[100]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListChannelCostRulesResp.ProtoReflect.Descriptor instead.
+func (*ListChannelCostRulesResp) Descriptor() ([]byte, []int) {
+	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{100}
+}
+
+func (x *ListChannelCostRulesResp) GetItems() []*ChannelCostRuleInfo {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+type UpsertChannelCostRuleReq struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	RuleCode         string                 `protobuf:"bytes,1,opt,name=rule_code,json=ruleCode,proto3" json:"rule_code,omitempty"`
+	ChannelProductId uint64                 `protobuf:"varint,2,opt,name=channel_product_id,json=channelProductId,proto3" json:"channel_product_id,omitempty"`
+	ChannelCode      string                 `protobuf:"bytes,3,opt,name=channel_code,json=channelCode,proto3" json:"channel_code,omitempty"`
+	ChannelAccountId uint64                 `protobuf:"varint,4,opt,name=channel_account_id,json=channelAccountId,proto3" json:"channel_account_id,omitempty"`
+	BizType          int32                  `protobuf:"varint,5,opt,name=biz_type,json=bizType,proto3" json:"biz_type,omitempty"`
+	FeeScene         int32                  `protobuf:"varint,6,opt,name=fee_scene,json=feeScene,proto3" json:"fee_scene,omitempty"`
+	CardScope        int32                  `protobuf:"varint,7,opt,name=card_scope,json=cardScope,proto3" json:"card_scope,omitempty"`
+	IsCommercial     int32                  `protobuf:"varint,8,opt,name=is_commercial,json=isCommercial,proto3" json:"is_commercial,omitempty"`
+	TierType         int32                  `protobuf:"varint,9,opt,name=tier_type,json=tierType,proto3" json:"tier_type,omitempty"`
+	TierMinAmount    string                 `protobuf:"bytes,10,opt,name=tier_min_amount,json=tierMinAmount,proto3" json:"tier_min_amount,omitempty"`
+	TierMaxAmount    string                 `protobuf:"bytes,11,opt,name=tier_max_amount,json=tierMaxAmount,proto3" json:"tier_max_amount,omitempty"`
+	CalcMode         int32                  `protobuf:"varint,12,opt,name=calc_mode,json=calcMode,proto3" json:"calc_mode,omitempty"`
+	Rate             string                 `protobuf:"bytes,13,opt,name=rate,proto3" json:"rate,omitempty"`
+	FixedFee         string                 `protobuf:"bytes,14,opt,name=fixed_fee,json=fixedFee,proto3" json:"fixed_fee,omitempty"`
+	MinFee           string                 `protobuf:"bytes,15,opt,name=min_fee,json=minFee,proto3" json:"min_fee,omitempty"`
+	MaxFee           string                 `protobuf:"bytes,16,opt,name=max_fee,json=maxFee,proto3" json:"max_fee,omitempty"`
+	FeeCurrency      string                 `protobuf:"bytes,17,opt,name=fee_currency,json=feeCurrency,proto3" json:"fee_currency,omitempty"`
+	Priority         int64                  `protobuf:"varint,18,opt,name=priority,proto3" json:"priority,omitempty"`
+	EffectiveAt      string                 `protobuf:"bytes,19,opt,name=effective_at,json=effectiveAt,proto3" json:"effective_at,omitempty"`
+	ExpiredAt        string                 `protobuf:"bytes,20,opt,name=expired_at,json=expiredAt,proto3" json:"expired_at,omitempty"`
+	Status           int32                  `protobuf:"varint,21,opt,name=status,proto3" json:"status,omitempty"`
+	Remark           string                 `protobuf:"bytes,22,opt,name=remark,proto3" json:"remark,omitempty"`
+	OperatorId       uint64                 `protobuf:"varint,23,opt,name=operator_id,json=operatorId,proto3" json:"operator_id,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *UpsertChannelCostRuleReq) Reset() {
+	*x = UpsertChannelCostRuleReq{}
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[101]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpsertChannelCostRuleReq) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpsertChannelCostRuleReq) ProtoMessage() {}
+
+func (x *UpsertChannelCostRuleReq) ProtoReflect() protoreflect.Message {
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[101]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpsertChannelCostRuleReq.ProtoReflect.Descriptor instead.
+func (*UpsertChannelCostRuleReq) Descriptor() ([]byte, []int) {
+	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{101}
+}
+
+func (x *UpsertChannelCostRuleReq) GetRuleCode() string {
+	if x != nil {
+		return x.RuleCode
+	}
+	return ""
+}
+
+func (x *UpsertChannelCostRuleReq) GetChannelProductId() uint64 {
+	if x != nil {
+		return x.ChannelProductId
+	}
+	return 0
+}
+
+func (x *UpsertChannelCostRuleReq) GetChannelCode() string {
+	if x != nil {
+		return x.ChannelCode
+	}
+	return ""
+}
+
+func (x *UpsertChannelCostRuleReq) GetChannelAccountId() uint64 {
+	if x != nil {
+		return x.ChannelAccountId
+	}
+	return 0
+}
+
+func (x *UpsertChannelCostRuleReq) GetBizType() int32 {
+	if x != nil {
+		return x.BizType
+	}
+	return 0
+}
+
+func (x *UpsertChannelCostRuleReq) GetFeeScene() int32 {
+	if x != nil {
+		return x.FeeScene
+	}
+	return 0
+}
+
+func (x *UpsertChannelCostRuleReq) GetCardScope() int32 {
+	if x != nil {
+		return x.CardScope
+	}
+	return 0
+}
+
+func (x *UpsertChannelCostRuleReq) GetIsCommercial() int32 {
+	if x != nil {
+		return x.IsCommercial
+	}
+	return 0
+}
+
+func (x *UpsertChannelCostRuleReq) GetTierType() int32 {
+	if x != nil {
+		return x.TierType
+	}
+	return 0
+}
+
+func (x *UpsertChannelCostRuleReq) GetTierMinAmount() string {
+	if x != nil {
+		return x.TierMinAmount
+	}
+	return ""
+}
+
+func (x *UpsertChannelCostRuleReq) GetTierMaxAmount() string {
+	if x != nil {
+		return x.TierMaxAmount
+	}
+	return ""
+}
+
+func (x *UpsertChannelCostRuleReq) GetCalcMode() int32 {
+	if x != nil {
+		return x.CalcMode
+	}
+	return 0
+}
+
+func (x *UpsertChannelCostRuleReq) GetRate() string {
+	if x != nil {
+		return x.Rate
+	}
+	return ""
+}
+
+func (x *UpsertChannelCostRuleReq) GetFixedFee() string {
+	if x != nil {
+		return x.FixedFee
+	}
+	return ""
+}
+
+func (x *UpsertChannelCostRuleReq) GetMinFee() string {
+	if x != nil {
+		return x.MinFee
+	}
+	return ""
+}
+
+func (x *UpsertChannelCostRuleReq) GetMaxFee() string {
+	if x != nil {
+		return x.MaxFee
+	}
+	return ""
+}
+
+func (x *UpsertChannelCostRuleReq) GetFeeCurrency() string {
+	if x != nil {
+		return x.FeeCurrency
+	}
+	return ""
+}
+
+func (x *UpsertChannelCostRuleReq) GetPriority() int64 {
+	if x != nil {
+		return x.Priority
+	}
+	return 0
+}
+
+func (x *UpsertChannelCostRuleReq) GetEffectiveAt() string {
+	if x != nil {
+		return x.EffectiveAt
+	}
+	return ""
+}
+
+func (x *UpsertChannelCostRuleReq) GetExpiredAt() string {
+	if x != nil {
+		return x.ExpiredAt
+	}
+	return ""
+}
+
+func (x *UpsertChannelCostRuleReq) GetStatus() int32 {
+	if x != nil {
+		return x.Status
+	}
+	return 0
+}
+
+func (x *UpsertChannelCostRuleReq) GetRemark() string {
+	if x != nil {
+		return x.Remark
+	}
+	return ""
+}
+
+func (x *UpsertChannelCostRuleReq) GetOperatorId() uint64 {
+	if x != nil {
+		return x.OperatorId
+	}
+	return 0
+}
+
+type UpsertChannelCostRuleResp struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Rule          *ChannelCostRuleInfo   `protobuf:"bytes,1,opt,name=rule,proto3" json:"rule,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpsertChannelCostRuleResp) Reset() {
+	*x = UpsertChannelCostRuleResp{}
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[102]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpsertChannelCostRuleResp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpsertChannelCostRuleResp) ProtoMessage() {}
+
+func (x *UpsertChannelCostRuleResp) ProtoReflect() protoreflect.Message {
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[102]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpsertChannelCostRuleResp.ProtoReflect.Descriptor instead.
+func (*UpsertChannelCostRuleResp) Descriptor() ([]byte, []int) {
+	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{102}
+}
+
+func (x *UpsertChannelCostRuleResp) GetRule() *ChannelCostRuleInfo {
+	if x != nil {
+		return x.Rule
+	}
+	return nil
+}
+
+type DeleteChannelCostRuleReq struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	RuleCode      string                 `protobuf:"bytes,1,opt,name=rule_code,json=ruleCode,proto3" json:"rule_code,omitempty"`
+	OperatorId    uint64                 `protobuf:"varint,2,opt,name=operator_id,json=operatorId,proto3" json:"operator_id,omitempty"`
+	Reason        string                 `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteChannelCostRuleReq) Reset() {
+	*x = DeleteChannelCostRuleReq{}
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[103]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteChannelCostRuleReq) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteChannelCostRuleReq) ProtoMessage() {}
+
+func (x *DeleteChannelCostRuleReq) ProtoReflect() protoreflect.Message {
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[103]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteChannelCostRuleReq.ProtoReflect.Descriptor instead.
+func (*DeleteChannelCostRuleReq) Descriptor() ([]byte, []int) {
+	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{103}
+}
+
+func (x *DeleteChannelCostRuleReq) GetRuleCode() string {
+	if x != nil {
+		return x.RuleCode
+	}
+	return ""
+}
+
+func (x *DeleteChannelCostRuleReq) GetOperatorId() uint64 {
+	if x != nil {
+		return x.OperatorId
+	}
+	return 0
+}
+
+func (x *DeleteChannelCostRuleReq) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+type DeleteChannelCostRuleResp struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Deleted       bool                   `protobuf:"varint,1,opt,name=deleted,proto3" json:"deleted,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteChannelCostRuleResp) Reset() {
+	*x = DeleteChannelCostRuleResp{}
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[104]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteChannelCostRuleResp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteChannelCostRuleResp) ProtoMessage() {}
+
+func (x *DeleteChannelCostRuleResp) ProtoReflect() protoreflect.Message {
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[104]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteChannelCostRuleResp.ProtoReflect.Descriptor instead.
+func (*DeleteChannelCostRuleResp) Descriptor() ([]byte, []int) {
+	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{104}
+}
+
+func (x *DeleteChannelCostRuleResp) GetDeleted() bool {
+	if x != nil {
+		return x.Deleted
+	}
+	return false
+}
+
+// 精确试算通道单笔成本/返佣（供 payin-rpc / payout-rpc 终态入账核算与路由成本评估调用，全链路 decimal 零浮点）。
+type EstimateChannelCostReq struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	ChannelCode      string                 `protobuf:"bytes,1,opt,name=channel_code,json=channelCode,proto3" json:"channel_code,omitempty"`
+	ChannelAccountId uint64                 `protobuf:"varint,2,opt,name=channel_account_id,json=channelAccountId,proto3" json:"channel_account_id,omitempty"`
+	ChannelProductId uint64                 `protobuf:"varint,3,opt,name=channel_product_id,json=channelProductId,proto3" json:"channel_product_id,omitempty"`
+	BizType          int32                  `protobuf:"varint,4,opt,name=biz_type,json=bizType,proto3" json:"biz_type,omitempty"`                // 1:代收; 2:代付
+	FeeScene         int32                  `protobuf:"varint,5,opt,name=fee_scene,json=feeScene,proto3" json:"fee_scene,omitempty"`             // 默认 1:成功交易成本；8:渠道返佣
+	CardScope        int32                  `protobuf:"varint,6,opt,name=card_scope,json=cardScope,proto3" json:"card_scope,omitempty"`          // 0:不限; 1:本地卡; 2:跨境卡
+	IsCommercial     int32                  `protobuf:"varint,7,opt,name=is_commercial,json=isCommercial,proto3" json:"is_commercial,omitempty"` // -1:不限; 0:个人卡; 1:商务卡
+	Currency         string                 `protobuf:"bytes,8,opt,name=currency,proto3" json:"currency,omitempty"`
+	Amount           string                 `protobuf:"bytes,9,opt,name=amount,proto3" json:"amount,omitempty"`
+	DailyVolume      string                 `protobuf:"bytes,10,opt,name=daily_volume,json=dailyVolume,proto3" json:"daily_volume,omitempty"`
+	MonthlyVolume    string                 `protobuf:"bytes,11,opt,name=monthly_volume,json=monthlyVolume,proto3" json:"monthly_volume,omitempty"`
+	AtTime           string                 `protobuf:"bytes,12,opt,name=at_time,json=atTime,proto3" json:"at_time,omitempty"` // 可选计费基准时刻 RFC3339 UTC
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *EstimateChannelCostReq) Reset() {
+	*x = EstimateChannelCostReq{}
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[105]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EstimateChannelCostReq) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EstimateChannelCostReq) ProtoMessage() {}
+
+func (x *EstimateChannelCostReq) ProtoReflect() protoreflect.Message {
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[105]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EstimateChannelCostReq.ProtoReflect.Descriptor instead.
+func (*EstimateChannelCostReq) Descriptor() ([]byte, []int) {
+	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{105}
+}
+
+func (x *EstimateChannelCostReq) GetChannelCode() string {
+	if x != nil {
+		return x.ChannelCode
+	}
+	return ""
+}
+
+func (x *EstimateChannelCostReq) GetChannelAccountId() uint64 {
+	if x != nil {
+		return x.ChannelAccountId
+	}
+	return 0
+}
+
+func (x *EstimateChannelCostReq) GetChannelProductId() uint64 {
+	if x != nil {
+		return x.ChannelProductId
+	}
+	return 0
+}
+
+func (x *EstimateChannelCostReq) GetBizType() int32 {
+	if x != nil {
+		return x.BizType
+	}
+	return 0
+}
+
+func (x *EstimateChannelCostReq) GetFeeScene() int32 {
+	if x != nil {
+		return x.FeeScene
+	}
+	return 0
+}
+
+func (x *EstimateChannelCostReq) GetCardScope() int32 {
+	if x != nil {
+		return x.CardScope
+	}
+	return 0
+}
+
+func (x *EstimateChannelCostReq) GetIsCommercial() int32 {
+	if x != nil {
+		return x.IsCommercial
+	}
+	return 0
+}
+
+func (x *EstimateChannelCostReq) GetCurrency() string {
+	if x != nil {
+		return x.Currency
+	}
+	return ""
+}
+
+func (x *EstimateChannelCostReq) GetAmount() string {
+	if x != nil {
+		return x.Amount
+	}
+	return ""
+}
+
+func (x *EstimateChannelCostReq) GetDailyVolume() string {
+	if x != nil {
+		return x.DailyVolume
+	}
+	return ""
+}
+
+func (x *EstimateChannelCostReq) GetMonthlyVolume() string {
+	if x != nil {
+		return x.MonthlyVolume
+	}
+	return ""
+}
+
+func (x *EstimateChannelCostReq) GetAtTime() string {
+	if x != nil {
+		return x.AtTime
+	}
+	return ""
+}
+
+type EstimateChannelCostResp struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Matched       bool                   `protobuf:"varint,1,opt,name=matched,proto3" json:"matched,omitempty"`
+	RuleId        uint64                 `protobuf:"varint,2,opt,name=rule_id,json=ruleId,proto3" json:"rule_id,omitempty"`
+	RuleCode      string                 `protobuf:"bytes,3,opt,name=rule_code,json=ruleCode,proto3" json:"rule_code,omitempty"`
+	FeeScene      int32                  `protobuf:"varint,4,opt,name=fee_scene,json=feeScene,proto3" json:"fee_scene,omitempty"`
+	CalcMode      int32                  `protobuf:"varint,5,opt,name=calc_mode,json=calcMode,proto3" json:"calc_mode,omitempty"`
+	Rate          string                 `protobuf:"bytes,6,opt,name=rate,proto3" json:"rate,omitempty"`
+	FixedFee      string                 `protobuf:"bytes,7,opt,name=fixed_fee,json=fixedFee,proto3" json:"fixed_fee,omitempty"`
+	RawFee        string                 `protobuf:"bytes,8,opt,name=raw_fee,json=rawFee,proto3" json:"raw_fee,omitempty"`
+	FeeAmount     string                 `protobuf:"bytes,9,opt,name=fee_amount,json=feeAmount,proto3" json:"fee_amount,omitempty"`
+	FeeCurrency   string                 `protobuf:"bytes,10,opt,name=fee_currency,json=feeCurrency,proto3" json:"fee_currency,omitempty"`
+	IsRebate      bool                   `protobuf:"varint,11,opt,name=is_rebate,json=isRebate,proto3" json:"is_rebate,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EstimateChannelCostResp) Reset() {
+	*x = EstimateChannelCostResp{}
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[106]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EstimateChannelCostResp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EstimateChannelCostResp) ProtoMessage() {}
+
+func (x *EstimateChannelCostResp) ProtoReflect() protoreflect.Message {
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[106]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EstimateChannelCostResp.ProtoReflect.Descriptor instead.
+func (*EstimateChannelCostResp) Descriptor() ([]byte, []int) {
+	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{106}
+}
+
+func (x *EstimateChannelCostResp) GetMatched() bool {
+	if x != nil {
+		return x.Matched
+	}
+	return false
+}
+
+func (x *EstimateChannelCostResp) GetRuleId() uint64 {
+	if x != nil {
+		return x.RuleId
+	}
+	return 0
+}
+
+func (x *EstimateChannelCostResp) GetRuleCode() string {
+	if x != nil {
+		return x.RuleCode
+	}
+	return ""
+}
+
+func (x *EstimateChannelCostResp) GetFeeScene() int32 {
+	if x != nil {
+		return x.FeeScene
+	}
+	return 0
+}
+
+func (x *EstimateChannelCostResp) GetCalcMode() int32 {
+	if x != nil {
+		return x.CalcMode
+	}
+	return 0
+}
+
+func (x *EstimateChannelCostResp) GetRate() string {
+	if x != nil {
+		return x.Rate
+	}
+	return ""
+}
+
+func (x *EstimateChannelCostResp) GetFixedFee() string {
+	if x != nil {
+		return x.FixedFee
+	}
+	return ""
+}
+
+func (x *EstimateChannelCostResp) GetRawFee() string {
+	if x != nil {
+		return x.RawFee
+	}
+	return ""
+}
+
+func (x *EstimateChannelCostResp) GetFeeAmount() string {
+	if x != nil {
+		return x.FeeAmount
+	}
+	return ""
+}
+
+func (x *EstimateChannelCostResp) GetFeeCurrency() string {
+	if x != nil {
+		return x.FeeCurrency
+	}
+	return ""
+}
+
+func (x *EstimateChannelCostResp) GetIsRebate() bool {
+	if x != nil {
+		return x.IsRebate
+	}
+	return false
+}
+
+type ChannelBalanceInfo struct {
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	Id                 uint64                 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	ChannelId          uint64                 `protobuf:"varint,2,opt,name=channel_id,json=channelId,proto3" json:"channel_id,omitempty"`
+	ChannelCode        string                 `protobuf:"bytes,3,opt,name=channel_code,json=channelCode,proto3" json:"channel_code,omitempty"`
+	ChannelAccountId   uint64                 `protobuf:"varint,4,opt,name=channel_account_id,json=channelAccountId,proto3" json:"channel_account_id,omitempty"`
+	AccountCode        string                 `protobuf:"bytes,5,opt,name=account_code,json=accountCode,proto3" json:"account_code,omitempty"`
+	Currency           string                 `protobuf:"bytes,6,opt,name=currency,proto3" json:"currency,omitempty"`
+	TotalBalance       string                 `protobuf:"bytes,7,opt,name=total_balance,json=totalBalance,proto3" json:"total_balance,omitempty"`
+	AvailableBalance   string                 `protobuf:"bytes,8,opt,name=available_balance,json=availableBalance,proto3" json:"available_balance,omitempty"`
+	FrozenBalance      string                 `protobuf:"bytes,9,opt,name=frozen_balance,json=frozenBalance,proto3" json:"frozen_balance,omitempty"`
+	PendingBalance     string                 `protobuf:"bytes,10,opt,name=pending_balance,json=pendingBalance,proto3" json:"pending_balance,omitempty"`
+	AlertThreshold     string                 `protobuf:"bytes,11,opt,name=alert_threshold,json=alertThreshold,proto3" json:"alert_threshold,omitempty"`
+	LowBalanceAlert    bool                   `protobuf:"varint,12,opt,name=low_balance_alert,json=lowBalanceAlert,proto3" json:"low_balance_alert,omitempty"`
+	AutoQuerySupported bool                   `protobuf:"varint,13,opt,name=auto_query_supported,json=autoQuerySupported,proto3" json:"auto_query_supported,omitempty"`
+	LastQueryStatus    int32                  `protobuf:"varint,14,opt,name=last_query_status,json=lastQueryStatus,proto3" json:"last_query_status,omitempty"` // 0:未查询; 1:成功; 2:失败; 3:不支持
+	LastQueryError     string                 `protobuf:"bytes,15,opt,name=last_query_error,json=lastQueryError,proto3" json:"last_query_error,omitempty"`
+	LastQueryAt        string                 `protobuf:"bytes,16,opt,name=last_query_at,json=lastQueryAt,proto3" json:"last_query_at,omitempty"`
+	LastSuccessAt      string                 `protobuf:"bytes,17,opt,name=last_success_at,json=lastSuccessAt,proto3" json:"last_success_at,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *ChannelBalanceInfo) Reset() {
+	*x = ChannelBalanceInfo{}
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[107]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChannelBalanceInfo) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChannelBalanceInfo) ProtoMessage() {}
+
+func (x *ChannelBalanceInfo) ProtoReflect() protoreflect.Message {
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[107]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChannelBalanceInfo.ProtoReflect.Descriptor instead.
+func (*ChannelBalanceInfo) Descriptor() ([]byte, []int) {
+	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{107}
+}
+
+func (x *ChannelBalanceInfo) GetId() uint64 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+func (x *ChannelBalanceInfo) GetChannelId() uint64 {
+	if x != nil {
+		return x.ChannelId
+	}
+	return 0
+}
+
+func (x *ChannelBalanceInfo) GetChannelCode() string {
+	if x != nil {
+		return x.ChannelCode
+	}
+	return ""
+}
+
+func (x *ChannelBalanceInfo) GetChannelAccountId() uint64 {
+	if x != nil {
+		return x.ChannelAccountId
+	}
+	return 0
+}
+
+func (x *ChannelBalanceInfo) GetAccountCode() string {
+	if x != nil {
+		return x.AccountCode
+	}
+	return ""
+}
+
+func (x *ChannelBalanceInfo) GetCurrency() string {
+	if x != nil {
+		return x.Currency
+	}
+	return ""
+}
+
+func (x *ChannelBalanceInfo) GetTotalBalance() string {
+	if x != nil {
+		return x.TotalBalance
+	}
+	return ""
+}
+
+func (x *ChannelBalanceInfo) GetAvailableBalance() string {
+	if x != nil {
+		return x.AvailableBalance
+	}
+	return ""
+}
+
+func (x *ChannelBalanceInfo) GetFrozenBalance() string {
+	if x != nil {
+		return x.FrozenBalance
+	}
+	return ""
+}
+
+func (x *ChannelBalanceInfo) GetPendingBalance() string {
+	if x != nil {
+		return x.PendingBalance
+	}
+	return ""
+}
+
+func (x *ChannelBalanceInfo) GetAlertThreshold() string {
+	if x != nil {
+		return x.AlertThreshold
+	}
+	return ""
+}
+
+func (x *ChannelBalanceInfo) GetLowBalanceAlert() bool {
+	if x != nil {
+		return x.LowBalanceAlert
+	}
+	return false
+}
+
+func (x *ChannelBalanceInfo) GetAutoQuerySupported() bool {
+	if x != nil {
+		return x.AutoQuerySupported
+	}
+	return false
+}
+
+func (x *ChannelBalanceInfo) GetLastQueryStatus() int32 {
+	if x != nil {
+		return x.LastQueryStatus
+	}
+	return 0
+}
+
+func (x *ChannelBalanceInfo) GetLastQueryError() string {
+	if x != nil {
+		return x.LastQueryError
+	}
+	return ""
+}
+
+func (x *ChannelBalanceInfo) GetLastQueryAt() string {
+	if x != nil {
+		return x.LastQueryAt
+	}
+	return ""
+}
+
+func (x *ChannelBalanceInfo) GetLastSuccessAt() string {
+	if x != nil {
+		return x.LastSuccessAt
+	}
+	return ""
+}
+
+type ListChannelBalancesReq struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	ChannelCode    string                 `protobuf:"bytes,1,opt,name=channel_code,json=channelCode,proto3" json:"channel_code,omitempty"`
+	AccountCode    string                 `protobuf:"bytes,2,opt,name=account_code,json=accountCode,proto3" json:"account_code,omitempty"`
+	Currency       string                 `protobuf:"bytes,3,opt,name=currency,proto3" json:"currency,omitempty"`
+	OnlyLowBalance bool                   `protobuf:"varint,4,opt,name=only_low_balance,json=onlyLowBalance,proto3" json:"only_low_balance,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *ListChannelBalancesReq) Reset() {
+	*x = ListChannelBalancesReq{}
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[108]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListChannelBalancesReq) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListChannelBalancesReq) ProtoMessage() {}
+
+func (x *ListChannelBalancesReq) ProtoReflect() protoreflect.Message {
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[108]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListChannelBalancesReq.ProtoReflect.Descriptor instead.
+func (*ListChannelBalancesReq) Descriptor() ([]byte, []int) {
+	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{108}
+}
+
+func (x *ListChannelBalancesReq) GetChannelCode() string {
+	if x != nil {
+		return x.ChannelCode
+	}
+	return ""
+}
+
+func (x *ListChannelBalancesReq) GetAccountCode() string {
+	if x != nil {
+		return x.AccountCode
+	}
+	return ""
+}
+
+func (x *ListChannelBalancesReq) GetCurrency() string {
+	if x != nil {
+		return x.Currency
+	}
+	return ""
+}
+
+func (x *ListChannelBalancesReq) GetOnlyLowBalance() bool {
+	if x != nil {
+		return x.OnlyLowBalance
+	}
+	return false
+}
+
+type ListChannelBalancesResp struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Items         []*ChannelBalanceInfo  `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListChannelBalancesResp) Reset() {
+	*x = ListChannelBalancesResp{}
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[109]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListChannelBalancesResp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListChannelBalancesResp) ProtoMessage() {}
+
+func (x *ListChannelBalancesResp) ProtoReflect() protoreflect.Message {
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[109]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListChannelBalancesResp.ProtoReflect.Descriptor instead.
+func (*ListChannelBalancesResp) Descriptor() ([]byte, []int) {
+	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{109}
+}
+
+func (x *ListChannelBalancesResp) GetItems() []*ChannelBalanceInfo {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+type UpdateChannelBalanceAlertReq struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	AccountCode    string                 `protobuf:"bytes,1,opt,name=account_code,json=accountCode,proto3" json:"account_code,omitempty"`
+	Currency       string                 `protobuf:"bytes,2,opt,name=currency,proto3" json:"currency,omitempty"`
+	AlertThreshold string                 `protobuf:"bytes,3,opt,name=alert_threshold,json=alertThreshold,proto3" json:"alert_threshold,omitempty"` // 预警阈值 decimal（0 表示关闭预警）
+	OperatorId     uint64                 `protobuf:"varint,4,opt,name=operator_id,json=operatorId,proto3" json:"operator_id,omitempty"`
+	Reason         string                 `protobuf:"bytes,5,opt,name=reason,proto3" json:"reason,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *UpdateChannelBalanceAlertReq) Reset() {
+	*x = UpdateChannelBalanceAlertReq{}
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[110]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateChannelBalanceAlertReq) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateChannelBalanceAlertReq) ProtoMessage() {}
+
+func (x *UpdateChannelBalanceAlertReq) ProtoReflect() protoreflect.Message {
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[110]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateChannelBalanceAlertReq.ProtoReflect.Descriptor instead.
+func (*UpdateChannelBalanceAlertReq) Descriptor() ([]byte, []int) {
+	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{110}
+}
+
+func (x *UpdateChannelBalanceAlertReq) GetAccountCode() string {
+	if x != nil {
+		return x.AccountCode
+	}
+	return ""
+}
+
+func (x *UpdateChannelBalanceAlertReq) GetCurrency() string {
+	if x != nil {
+		return x.Currency
+	}
+	return ""
+}
+
+func (x *UpdateChannelBalanceAlertReq) GetAlertThreshold() string {
+	if x != nil {
+		return x.AlertThreshold
+	}
+	return ""
+}
+
+func (x *UpdateChannelBalanceAlertReq) GetOperatorId() uint64 {
+	if x != nil {
+		return x.OperatorId
+	}
+	return 0
+}
+
+func (x *UpdateChannelBalanceAlertReq) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+type UpdateChannelBalanceAlertResp struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Balance       *ChannelBalanceInfo    `protobuf:"bytes,1,opt,name=balance,proto3" json:"balance,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateChannelBalanceAlertResp) Reset() {
+	*x = UpdateChannelBalanceAlertResp{}
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[111]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateChannelBalanceAlertResp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateChannelBalanceAlertResp) ProtoMessage() {}
+
+func (x *UpdateChannelBalanceAlertResp) ProtoReflect() protoreflect.Message {
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[111]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateChannelBalanceAlertResp.ProtoReflect.Descriptor instead.
+func (*UpdateChannelBalanceAlertResp) Descriptor() ([]byte, []int) {
+	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{111}
+}
+
+func (x *UpdateChannelBalanceAlertResp) GetBalance() *ChannelBalanceInfo {
+	if x != nil {
+		return x.Balance
+	}
+	return nil
+}
+
+type ChannelTradeLogInfo struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Id             uint64                 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	BizType        int32                  `protobuf:"varint,2,opt,name=biz_type,json=bizType,proto3" json:"biz_type,omitempty"` // 1:代收; 2:代付
+	TraceId        string                 `protobuf:"bytes,3,opt,name=trace_id,json=traceId,proto3" json:"trace_id,omitempty"`
+	OrderNo        string                 `protobuf:"bytes,4,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"`
+	MerchantId     uint64                 `protobuf:"varint,5,opt,name=merchant_id,json=merchantId,proto3" json:"merchant_id,omitempty"`
+	ChannelOrderNo string                 `protobuf:"bytes,6,opt,name=channel_order_no,json=channelOrderNo,proto3" json:"channel_order_no,omitempty"`
+	ChannelCode    string                 `protobuf:"bytes,7,opt,name=channel_code,json=channelCode,proto3" json:"channel_code,omitempty"`
+	AccountCode    string                 `protobuf:"bytes,8,opt,name=account_code,json=accountCode,proto3" json:"account_code,omitempty"`
+	MethodCode     string                 `protobuf:"bytes,9,opt,name=method_code,json=methodCode,proto3" json:"method_code,omitempty"`
+	Currency       string                 `protobuf:"bytes,10,opt,name=currency,proto3" json:"currency,omitempty"`
+	Action         string                 `protobuf:"bytes,11,opt,name=action,proto3" json:"action,omitempty"`
+	TriggerType    int32                  `protobuf:"varint,12,opt,name=trigger_type,json=triggerType,proto3" json:"trigger_type,omitempty"`
+	SourceIp       string                 `protobuf:"bytes,13,opt,name=source_ip,json=sourceIp,proto3" json:"source_ip,omitempty"`
+	VerifyStatus   int32                  `protobuf:"varint,14,opt,name=verify_status,json=verifyStatus,proto3" json:"verify_status,omitempty"`
+	HttpStatus     int64                  `protobuf:"varint,15,opt,name=http_status,json=httpStatus,proto3" json:"http_status,omitempty"`
+	PreMs          int64                  `protobuf:"varint,16,opt,name=pre_ms,json=preMs,proto3" json:"pre_ms,omitempty"`
+	UpstreamMs     int64                  `protobuf:"varint,17,opt,name=upstream_ms,json=upstreamMs,proto3" json:"upstream_ms,omitempty"`
+	PostMs         int64                  `protobuf:"varint,18,opt,name=post_ms,json=postMs,proto3" json:"post_ms,omitempty"`
+	TotalMs        int64                  `protobuf:"varint,19,opt,name=total_ms,json=totalMs,proto3" json:"total_ms,omitempty"`
+	IsTimeout      bool                   `protobuf:"varint,20,opt,name=is_timeout,json=isTimeout,proto3" json:"is_timeout,omitempty"`
+	ReqHeaders     string                 `protobuf:"bytes,21,opt,name=req_headers,json=reqHeaders,proto3" json:"req_headers,omitempty"`
+	ReqPayload     string                 `protobuf:"bytes,22,opt,name=req_payload,json=reqPayload,proto3" json:"req_payload,omitempty"`
+	RespPayload    string                 `protobuf:"bytes,23,opt,name=resp_payload,json=respPayload,proto3" json:"resp_payload,omitempty"`
+	RawCode        string                 `protobuf:"bytes,24,opt,name=raw_code,json=rawCode,proto3" json:"raw_code,omitempty"`
+	StdCode        string                 `protobuf:"bytes,25,opt,name=std_code,json=stdCode,proto3" json:"std_code,omitempty"`
+	ErrorMsg       string                 `protobuf:"bytes,26,opt,name=error_msg,json=errorMsg,proto3" json:"error_msg,omitempty"`
+	CreatedAt      string                 `protobuf:"bytes,27,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *ChannelTradeLogInfo) Reset() {
+	*x = ChannelTradeLogInfo{}
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[112]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChannelTradeLogInfo) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChannelTradeLogInfo) ProtoMessage() {}
+
+func (x *ChannelTradeLogInfo) ProtoReflect() protoreflect.Message {
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[112]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChannelTradeLogInfo.ProtoReflect.Descriptor instead.
+func (*ChannelTradeLogInfo) Descriptor() ([]byte, []int) {
+	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{112}
+}
+
+func (x *ChannelTradeLogInfo) GetId() uint64 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+func (x *ChannelTradeLogInfo) GetBizType() int32 {
+	if x != nil {
+		return x.BizType
+	}
+	return 0
+}
+
+func (x *ChannelTradeLogInfo) GetTraceId() string {
+	if x != nil {
+		return x.TraceId
+	}
+	return ""
+}
+
+func (x *ChannelTradeLogInfo) GetOrderNo() string {
+	if x != nil {
+		return x.OrderNo
+	}
+	return ""
+}
+
+func (x *ChannelTradeLogInfo) GetMerchantId() uint64 {
+	if x != nil {
+		return x.MerchantId
+	}
+	return 0
+}
+
+func (x *ChannelTradeLogInfo) GetChannelOrderNo() string {
+	if x != nil {
+		return x.ChannelOrderNo
+	}
+	return ""
+}
+
+func (x *ChannelTradeLogInfo) GetChannelCode() string {
+	if x != nil {
+		return x.ChannelCode
+	}
+	return ""
+}
+
+func (x *ChannelTradeLogInfo) GetAccountCode() string {
+	if x != nil {
+		return x.AccountCode
+	}
+	return ""
+}
+
+func (x *ChannelTradeLogInfo) GetMethodCode() string {
+	if x != nil {
+		return x.MethodCode
+	}
+	return ""
+}
+
+func (x *ChannelTradeLogInfo) GetCurrency() string {
+	if x != nil {
+		return x.Currency
+	}
+	return ""
+}
+
+func (x *ChannelTradeLogInfo) GetAction() string {
+	if x != nil {
+		return x.Action
+	}
+	return ""
+}
+
+func (x *ChannelTradeLogInfo) GetTriggerType() int32 {
+	if x != nil {
+		return x.TriggerType
+	}
+	return 0
+}
+
+func (x *ChannelTradeLogInfo) GetSourceIp() string {
+	if x != nil {
+		return x.SourceIp
+	}
+	return ""
+}
+
+func (x *ChannelTradeLogInfo) GetVerifyStatus() int32 {
+	if x != nil {
+		return x.VerifyStatus
+	}
+	return 0
+}
+
+func (x *ChannelTradeLogInfo) GetHttpStatus() int64 {
+	if x != nil {
+		return x.HttpStatus
+	}
+	return 0
+}
+
+func (x *ChannelTradeLogInfo) GetPreMs() int64 {
+	if x != nil {
+		return x.PreMs
+	}
+	return 0
+}
+
+func (x *ChannelTradeLogInfo) GetUpstreamMs() int64 {
+	if x != nil {
+		return x.UpstreamMs
+	}
+	return 0
+}
+
+func (x *ChannelTradeLogInfo) GetPostMs() int64 {
+	if x != nil {
+		return x.PostMs
+	}
+	return 0
+}
+
+func (x *ChannelTradeLogInfo) GetTotalMs() int64 {
+	if x != nil {
+		return x.TotalMs
+	}
+	return 0
+}
+
+func (x *ChannelTradeLogInfo) GetIsTimeout() bool {
+	if x != nil {
+		return x.IsTimeout
+	}
+	return false
+}
+
+func (x *ChannelTradeLogInfo) GetReqHeaders() string {
+	if x != nil {
+		return x.ReqHeaders
+	}
+	return ""
+}
+
+func (x *ChannelTradeLogInfo) GetReqPayload() string {
+	if x != nil {
+		return x.ReqPayload
+	}
+	return ""
+}
+
+func (x *ChannelTradeLogInfo) GetRespPayload() string {
+	if x != nil {
+		return x.RespPayload
+	}
+	return ""
+}
+
+func (x *ChannelTradeLogInfo) GetRawCode() string {
+	if x != nil {
+		return x.RawCode
+	}
+	return ""
+}
+
+func (x *ChannelTradeLogInfo) GetStdCode() string {
+	if x != nil {
+		return x.StdCode
+	}
+	return ""
+}
+
+func (x *ChannelTradeLogInfo) GetErrorMsg() string {
+	if x != nil {
+		return x.ErrorMsg
+	}
+	return ""
+}
+
+func (x *ChannelTradeLogInfo) GetCreatedAt() string {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return ""
+}
+
+type ListChannelTradeLogsReq struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	BizType        int32                  `protobuf:"varint,1,opt,name=biz_type,json=bizType,proto3" json:"biz_type,omitempty"` // 1:代收日志; 2:代付日志
+	OrderNo        string                 `protobuf:"bytes,2,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"`
+	ChannelOrderNo string                 `protobuf:"bytes,3,opt,name=channel_order_no,json=channelOrderNo,proto3" json:"channel_order_no,omitempty"`
+	TraceId        string                 `protobuf:"bytes,4,opt,name=trace_id,json=traceId,proto3" json:"trace_id,omitempty"`
+	ChannelCode    string                 `protobuf:"bytes,5,opt,name=channel_code,json=channelCode,proto3" json:"channel_code,omitempty"`
+	AccountCode    string                 `protobuf:"bytes,6,opt,name=account_code,json=accountCode,proto3" json:"account_code,omitempty"`
+	Action         string                 `protobuf:"bytes,7,opt,name=action,proto3" json:"action,omitempty"`
+	OnlyTimeout    bool                   `protobuf:"varint,8,opt,name=only_timeout,json=onlyTimeout,proto3" json:"only_timeout,omitempty"`
+	Page           int64                  `protobuf:"varint,9,opt,name=page,proto3" json:"page,omitempty"`
+	PageSize       int64                  `protobuf:"varint,10,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *ListChannelTradeLogsReq) Reset() {
+	*x = ListChannelTradeLogsReq{}
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[113]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListChannelTradeLogsReq) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListChannelTradeLogsReq) ProtoMessage() {}
+
+func (x *ListChannelTradeLogsReq) ProtoReflect() protoreflect.Message {
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[113]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListChannelTradeLogsReq.ProtoReflect.Descriptor instead.
+func (*ListChannelTradeLogsReq) Descriptor() ([]byte, []int) {
+	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{113}
+}
+
+func (x *ListChannelTradeLogsReq) GetBizType() int32 {
+	if x != nil {
+		return x.BizType
+	}
+	return 0
+}
+
+func (x *ListChannelTradeLogsReq) GetOrderNo() string {
+	if x != nil {
+		return x.OrderNo
+	}
+	return ""
+}
+
+func (x *ListChannelTradeLogsReq) GetChannelOrderNo() string {
+	if x != nil {
+		return x.ChannelOrderNo
+	}
+	return ""
+}
+
+func (x *ListChannelTradeLogsReq) GetTraceId() string {
+	if x != nil {
+		return x.TraceId
+	}
+	return ""
+}
+
+func (x *ListChannelTradeLogsReq) GetChannelCode() string {
+	if x != nil {
+		return x.ChannelCode
+	}
+	return ""
+}
+
+func (x *ListChannelTradeLogsReq) GetAccountCode() string {
+	if x != nil {
+		return x.AccountCode
+	}
+	return ""
+}
+
+func (x *ListChannelTradeLogsReq) GetAction() string {
+	if x != nil {
+		return x.Action
+	}
+	return ""
+}
+
+func (x *ListChannelTradeLogsReq) GetOnlyTimeout() bool {
+	if x != nil {
+		return x.OnlyTimeout
+	}
+	return false
+}
+
+func (x *ListChannelTradeLogsReq) GetPage() int64 {
+	if x != nil {
+		return x.Page
+	}
+	return 0
+}
+
+func (x *ListChannelTradeLogsReq) GetPageSize() int64 {
+	if x != nil {
+		return x.PageSize
+	}
+	return 0
+}
+
+type ListChannelTradeLogsResp struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Total         int64                  `protobuf:"varint,1,opt,name=total,proto3" json:"total,omitempty"`
+	Items         []*ChannelTradeLogInfo `protobuf:"bytes,2,rep,name=items,proto3" json:"items,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListChannelTradeLogsResp) Reset() {
+	*x = ListChannelTradeLogsResp{}
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[114]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListChannelTradeLogsResp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListChannelTradeLogsResp) ProtoMessage() {}
+
+func (x *ListChannelTradeLogsResp) ProtoReflect() protoreflect.Message {
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[114]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListChannelTradeLogsResp.ProtoReflect.Descriptor instead.
+func (*ListChannelTradeLogsResp) Descriptor() ([]byte, []int) {
+	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{114}
+}
+
+func (x *ListChannelTradeLogsResp) GetTotal() int64 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
+}
+
+func (x *ListChannelTradeLogsResp) GetItems() []*ChannelTradeLogInfo {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+type ChannelAuditLogInfo struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            uint64                 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	TargetType    int32                  `protobuf:"varint,2,opt,name=target_type,json=targetType,proto3" json:"target_type,omitempty"`
+	TargetId      uint64                 `protobuf:"varint,3,opt,name=target_id,json=targetId,proto3" json:"target_id,omitempty"`
+	ChannelCode   string                 `protobuf:"bytes,4,opt,name=channel_code,json=channelCode,proto3" json:"channel_code,omitempty"`
+	Action        string                 `protobuf:"bytes,5,opt,name=action,proto3" json:"action,omitempty"`
+	BeforeData    string                 `protobuf:"bytes,6,opt,name=before_data,json=beforeData,proto3" json:"before_data,omitempty"`
+	AfterData     string                 `protobuf:"bytes,7,opt,name=after_data,json=afterData,proto3" json:"after_data,omitempty"`
+	TriggerSource int32                  `protobuf:"varint,8,opt,name=trigger_source,json=triggerSource,proto3" json:"trigger_source,omitempty"`
+	OperatorId    uint64                 `protobuf:"varint,9,opt,name=operator_id,json=operatorId,proto3" json:"operator_id,omitempty"`
+	Reason        string                 `protobuf:"bytes,10,opt,name=reason,proto3" json:"reason,omitempty"`
+	CreatedAt     string                 `protobuf:"bytes,11,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChannelAuditLogInfo) Reset() {
+	*x = ChannelAuditLogInfo{}
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[115]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChannelAuditLogInfo) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChannelAuditLogInfo) ProtoMessage() {}
+
+func (x *ChannelAuditLogInfo) ProtoReflect() protoreflect.Message {
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[115]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChannelAuditLogInfo.ProtoReflect.Descriptor instead.
+func (*ChannelAuditLogInfo) Descriptor() ([]byte, []int) {
+	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{115}
+}
+
+func (x *ChannelAuditLogInfo) GetId() uint64 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+func (x *ChannelAuditLogInfo) GetTargetType() int32 {
+	if x != nil {
+		return x.TargetType
+	}
+	return 0
+}
+
+func (x *ChannelAuditLogInfo) GetTargetId() uint64 {
+	if x != nil {
+		return x.TargetId
+	}
+	return 0
+}
+
+func (x *ChannelAuditLogInfo) GetChannelCode() string {
+	if x != nil {
+		return x.ChannelCode
+	}
+	return ""
+}
+
+func (x *ChannelAuditLogInfo) GetAction() string {
+	if x != nil {
+		return x.Action
+	}
+	return ""
+}
+
+func (x *ChannelAuditLogInfo) GetBeforeData() string {
+	if x != nil {
+		return x.BeforeData
+	}
+	return ""
+}
+
+func (x *ChannelAuditLogInfo) GetAfterData() string {
+	if x != nil {
+		return x.AfterData
+	}
+	return ""
+}
+
+func (x *ChannelAuditLogInfo) GetTriggerSource() int32 {
+	if x != nil {
+		return x.TriggerSource
+	}
+	return 0
+}
+
+func (x *ChannelAuditLogInfo) GetOperatorId() uint64 {
+	if x != nil {
+		return x.OperatorId
+	}
+	return 0
+}
+
+func (x *ChannelAuditLogInfo) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *ChannelAuditLogInfo) GetCreatedAt() string {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return ""
+}
+
+type ListChannelAuditLogsReq struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	TargetType    int32                  `protobuf:"varint,1,opt,name=target_type,json=targetType,proto3" json:"target_type,omitempty"`
+	ChannelCode   string                 `protobuf:"bytes,2,opt,name=channel_code,json=channelCode,proto3" json:"channel_code,omitempty"`
+	Action        string                 `protobuf:"bytes,3,opt,name=action,proto3" json:"action,omitempty"`
+	TriggerSource int32                  `protobuf:"varint,4,opt,name=trigger_source,json=triggerSource,proto3" json:"trigger_source,omitempty"`
+	Page          int64                  `protobuf:"varint,5,opt,name=page,proto3" json:"page,omitempty"`
+	PageSize      int64                  `protobuf:"varint,6,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListChannelAuditLogsReq) Reset() {
+	*x = ListChannelAuditLogsReq{}
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[116]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListChannelAuditLogsReq) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListChannelAuditLogsReq) ProtoMessage() {}
+
+func (x *ListChannelAuditLogsReq) ProtoReflect() protoreflect.Message {
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[116]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListChannelAuditLogsReq.ProtoReflect.Descriptor instead.
+func (*ListChannelAuditLogsReq) Descriptor() ([]byte, []int) {
+	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{116}
+}
+
+func (x *ListChannelAuditLogsReq) GetTargetType() int32 {
+	if x != nil {
+		return x.TargetType
+	}
+	return 0
+}
+
+func (x *ListChannelAuditLogsReq) GetChannelCode() string {
+	if x != nil {
+		return x.ChannelCode
+	}
+	return ""
+}
+
+func (x *ListChannelAuditLogsReq) GetAction() string {
+	if x != nil {
+		return x.Action
+	}
+	return ""
+}
+
+func (x *ListChannelAuditLogsReq) GetTriggerSource() int32 {
+	if x != nil {
+		return x.TriggerSource
+	}
+	return 0
+}
+
+func (x *ListChannelAuditLogsReq) GetPage() int64 {
+	if x != nil {
+		return x.Page
+	}
+	return 0
+}
+
+func (x *ListChannelAuditLogsReq) GetPageSize() int64 {
+	if x != nil {
+		return x.PageSize
+	}
+	return 0
+}
+
+type ListChannelAuditLogsResp struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Total         int64                  `protobuf:"varint,1,opt,name=total,proto3" json:"total,omitempty"`
+	Items         []*ChannelAuditLogInfo `protobuf:"bytes,2,rep,name=items,proto3" json:"items,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListChannelAuditLogsResp) Reset() {
+	*x = ListChannelAuditLogsResp{}
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[117]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListChannelAuditLogsResp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListChannelAuditLogsResp) ProtoMessage() {}
+
+func (x *ListChannelAuditLogsResp) ProtoReflect() protoreflect.Message {
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[117]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListChannelAuditLogsResp.ProtoReflect.Descriptor instead.
+func (*ListChannelAuditLogsResp) Descriptor() ([]byte, []int) {
+	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{117}
+}
+
+func (x *ListChannelAuditLogsResp) GetTotal() int64 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
+}
+
+func (x *ListChannelAuditLogsResp) GetItems() []*ChannelAuditLogInfo {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+type ChannelProxyInfo struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            uint64                 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	ProxyName     string                 `protobuf:"bytes,2,opt,name=proxy_name,json=proxyName,proto3" json:"proxy_name,omitempty"`
+	ProxyType     string                 `protobuf:"bytes,3,opt,name=proxy_type,json=proxyType,proto3" json:"proxy_type,omitempty"` // http / https / socks5
+	Endpoint      string                 `protobuf:"bytes,4,opt,name=endpoint,proto3" json:"endpoint,omitempty"`                    // host:port
+	HasAuth       bool                   `protobuf:"varint,5,opt,name=has_auth,json=hasAuth,proto3" json:"has_auth,omitempty"`      // 是否配置了认证信息（严禁返回明文密码）
+	EgressIp      string                 `protobuf:"bytes,6,opt,name=egress_ip,json=egressIp,proto3" json:"egress_ip,omitempty"`
+	Status        int32                  `protobuf:"varint,7,opt,name=status,proto3" json:"status,omitempty"` // 1:启用; 2:停用
+	Remark        string                 `protobuf:"bytes,8,opt,name=remark,proto3" json:"remark,omitempty"`
+	CreatedAt     string                 `protobuf:"bytes,9,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChannelProxyInfo) Reset() {
+	*x = ChannelProxyInfo{}
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[118]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChannelProxyInfo) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChannelProxyInfo) ProtoMessage() {}
+
+func (x *ChannelProxyInfo) ProtoReflect() protoreflect.Message {
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[118]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChannelProxyInfo.ProtoReflect.Descriptor instead.
+func (*ChannelProxyInfo) Descriptor() ([]byte, []int) {
+	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{118}
+}
+
+func (x *ChannelProxyInfo) GetId() uint64 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+func (x *ChannelProxyInfo) GetProxyName() string {
+	if x != nil {
+		return x.ProxyName
+	}
+	return ""
+}
+
+func (x *ChannelProxyInfo) GetProxyType() string {
+	if x != nil {
+		return x.ProxyType
+	}
+	return ""
+}
+
+func (x *ChannelProxyInfo) GetEndpoint() string {
+	if x != nil {
+		return x.Endpoint
+	}
+	return ""
+}
+
+func (x *ChannelProxyInfo) GetHasAuth() bool {
+	if x != nil {
+		return x.HasAuth
+	}
+	return false
+}
+
+func (x *ChannelProxyInfo) GetEgressIp() string {
+	if x != nil {
+		return x.EgressIp
+	}
+	return ""
+}
+
+func (x *ChannelProxyInfo) GetStatus() int32 {
+	if x != nil {
+		return x.Status
+	}
+	return 0
+}
+
+func (x *ChannelProxyInfo) GetRemark() string {
+	if x != nil {
+		return x.Remark
+	}
+	return ""
+}
+
+func (x *ChannelProxyInfo) GetCreatedAt() string {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return ""
+}
+
+type ListChannelProxiesReq struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Status        int32                  `protobuf:"varint,1,opt,name=status,proto3" json:"status,omitempty"`
+	ProxyType     string                 `protobuf:"bytes,2,opt,name=proxy_type,json=proxyType,proto3" json:"proxy_type,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListChannelProxiesReq) Reset() {
+	*x = ListChannelProxiesReq{}
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[119]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListChannelProxiesReq) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListChannelProxiesReq) ProtoMessage() {}
+
+func (x *ListChannelProxiesReq) ProtoReflect() protoreflect.Message {
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[119]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListChannelProxiesReq.ProtoReflect.Descriptor instead.
+func (*ListChannelProxiesReq) Descriptor() ([]byte, []int) {
+	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{119}
+}
+
+func (x *ListChannelProxiesReq) GetStatus() int32 {
+	if x != nil {
+		return x.Status
+	}
+	return 0
+}
+
+func (x *ListChannelProxiesReq) GetProxyType() string {
+	if x != nil {
+		return x.ProxyType
+	}
+	return ""
+}
+
+type ListChannelProxiesResp struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Items         []*ChannelProxyInfo    `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListChannelProxiesResp) Reset() {
+	*x = ListChannelProxiesResp{}
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[120]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListChannelProxiesResp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListChannelProxiesResp) ProtoMessage() {}
+
+func (x *ListChannelProxiesResp) ProtoReflect() protoreflect.Message {
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[120]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListChannelProxiesResp.ProtoReflect.Descriptor instead.
+func (*ListChannelProxiesResp) Descriptor() ([]byte, []int) {
+	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{120}
+}
+
+func (x *ListChannelProxiesResp) GetItems() []*ChannelProxyInfo {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+type UpsertChannelProxyReq struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ProxyName     string                 `protobuf:"bytes,1,opt,name=proxy_name,json=proxyName,proto3" json:"proxy_name,omitempty"`
+	ProxyType     string                 `protobuf:"bytes,2,opt,name=proxy_type,json=proxyType,proto3" json:"proxy_type,omitempty"`  // http / https / socks5
+	Endpoint      string                 `protobuf:"bytes,3,opt,name=endpoint,proto3" json:"endpoint,omitempty"`                     // host:port
+	AuthPlain     string                 `protobuf:"bytes,4,opt,name=auth_plain,json=authPlain,proto3" json:"auth_plain,omitempty"`  // 可选 user:pass，落库前经 AES-256-GCM 加密，留空更新时保留原密文
+	ClearAuth     bool                   `protobuf:"varint,5,opt,name=clear_auth,json=clearAuth,proto3" json:"clear_auth,omitempty"` // true 时清空已配置的认证信息
+	EgressIp      string                 `protobuf:"bytes,6,opt,name=egress_ip,json=egressIp,proto3" json:"egress_ip,omitempty"`
+	Status        int32                  `protobuf:"varint,7,opt,name=status,proto3" json:"status,omitempty"` // 1:启用; 2:停用
+	Remark        string                 `protobuf:"bytes,8,opt,name=remark,proto3" json:"remark,omitempty"`
+	OperatorId    uint64                 `protobuf:"varint,9,opt,name=operator_id,json=operatorId,proto3" json:"operator_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpsertChannelProxyReq) Reset() {
+	*x = UpsertChannelProxyReq{}
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[121]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpsertChannelProxyReq) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpsertChannelProxyReq) ProtoMessage() {}
+
+func (x *UpsertChannelProxyReq) ProtoReflect() protoreflect.Message {
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[121]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpsertChannelProxyReq.ProtoReflect.Descriptor instead.
+func (*UpsertChannelProxyReq) Descriptor() ([]byte, []int) {
+	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{121}
+}
+
+func (x *UpsertChannelProxyReq) GetProxyName() string {
+	if x != nil {
+		return x.ProxyName
+	}
+	return ""
+}
+
+func (x *UpsertChannelProxyReq) GetProxyType() string {
+	if x != nil {
+		return x.ProxyType
+	}
+	return ""
+}
+
+func (x *UpsertChannelProxyReq) GetEndpoint() string {
+	if x != nil {
+		return x.Endpoint
+	}
+	return ""
+}
+
+func (x *UpsertChannelProxyReq) GetAuthPlain() string {
+	if x != nil {
+		return x.AuthPlain
+	}
+	return ""
+}
+
+func (x *UpsertChannelProxyReq) GetClearAuth() bool {
+	if x != nil {
+		return x.ClearAuth
+	}
+	return false
+}
+
+func (x *UpsertChannelProxyReq) GetEgressIp() string {
+	if x != nil {
+		return x.EgressIp
+	}
+	return ""
+}
+
+func (x *UpsertChannelProxyReq) GetStatus() int32 {
+	if x != nil {
+		return x.Status
+	}
+	return 0
+}
+
+func (x *UpsertChannelProxyReq) GetRemark() string {
+	if x != nil {
+		return x.Remark
+	}
+	return ""
+}
+
+func (x *UpsertChannelProxyReq) GetOperatorId() uint64 {
+	if x != nil {
+		return x.OperatorId
+	}
+	return 0
+}
+
+type UpsertChannelProxyResp struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Proxy         *ChannelProxyInfo      `protobuf:"bytes,1,opt,name=proxy,proto3" json:"proxy,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpsertChannelProxyResp) Reset() {
+	*x = UpsertChannelProxyResp{}
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[122]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpsertChannelProxyResp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpsertChannelProxyResp) ProtoMessage() {}
+
+func (x *UpsertChannelProxyResp) ProtoReflect() protoreflect.Message {
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[122]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpsertChannelProxyResp.ProtoReflect.Descriptor instead.
+func (*UpsertChannelProxyResp) Descriptor() ([]byte, []int) {
+	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{122}
+}
+
+func (x *UpsertChannelProxyResp) GetProxy() *ChannelProxyInfo {
+	if x != nil {
+		return x.Proxy
+	}
+	return nil
+}
+
+type DeleteChannelProxyReq struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ProxyName     string                 `protobuf:"bytes,1,opt,name=proxy_name,json=proxyName,proto3" json:"proxy_name,omitempty"`
+	OperatorId    uint64                 `protobuf:"varint,2,opt,name=operator_id,json=operatorId,proto3" json:"operator_id,omitempty"`
+	Reason        string                 `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteChannelProxyReq) Reset() {
+	*x = DeleteChannelProxyReq{}
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[123]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteChannelProxyReq) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteChannelProxyReq) ProtoMessage() {}
+
+func (x *DeleteChannelProxyReq) ProtoReflect() protoreflect.Message {
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[123]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteChannelProxyReq.ProtoReflect.Descriptor instead.
+func (*DeleteChannelProxyReq) Descriptor() ([]byte, []int) {
+	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{123}
+}
+
+func (x *DeleteChannelProxyReq) GetProxyName() string {
+	if x != nil {
+		return x.ProxyName
+	}
+	return ""
+}
+
+func (x *DeleteChannelProxyReq) GetOperatorId() uint64 {
+	if x != nil {
+		return x.OperatorId
+	}
+	return 0
+}
+
+func (x *DeleteChannelProxyReq) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+type DeleteChannelProxyResp struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Deleted       bool                   `protobuf:"varint,1,opt,name=deleted,proto3" json:"deleted,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteChannelProxyResp) Reset() {
+	*x = DeleteChannelProxyResp{}
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[124]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteChannelProxyResp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteChannelProxyResp) ProtoMessage() {}
+
+func (x *DeleteChannelProxyResp) ProtoReflect() protoreflect.Message {
+	mi := &file_app_channel_rpc_channel_proto_msgTypes[124]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteChannelProxyResp.ProtoReflect.Descriptor instead.
+func (*DeleteChannelProxyResp) Descriptor() ([]byte, []int) {
+	return file_app_channel_rpc_channel_proto_rawDescGZIP(), []int{124}
+}
+
+func (x *DeleteChannelProxyResp) GetDeleted() bool {
+	if x != nil {
+		return x.Deleted
+	}
+	return false
+}
+
 var File_app_channel_rpc_channel_proto protoreflect.FileDescriptor
 
 const file_app_channel_rpc_channel_proto_rawDesc = "" +
@@ -9982,14 +12531,16 @@ const file_app_channel_rpc_channel_proto_rawDesc = "" +
 	"\faccount_code\x18\x03 \x01(\tR\vaccountCode\x12\x1a\n" +
 	"\bcurrency\x18\x04 \x01(\tR\bcurrency\x12\x1f\n" +
 	"\voperator_id\x18\x05 \x01(\x04R\n" +
-	"operatorId\"\xb7\x01\n" +
+	"operatorId\"\x8c\x02\n" +
 	"\x10QueryBalanceResp\x12\x1a\n" +
 	"\bcurrency\x18\x01 \x01(\tR\bcurrency\x12\x1c\n" +
 	"\tavailable\x18\x02 \x01(\tR\tavailable\x12\x16\n" +
 	"\x06frozen\x18\x03 \x01(\tR\x06frozen\x12\x18\n" +
 	"\apending\x18\x04 \x01(\tR\apending\x12!\n" +
 	"\frefreshed_at\x18\x05 \x01(\tR\vrefreshedAt\x12\x14\n" +
-	"\x05total\x18\x06 \x01(\tR\x05total\"\xeb\x05\n" +
+	"\x05total\x18\x06 \x01(\tR\x05total\x12'\n" +
+	"\x0falert_threshold\x18\a \x01(\tR\x0ealertThreshold\x12*\n" +
+	"\x11low_balance_alert\x18\b \x01(\bR\x0flowBalanceAlert\"\xeb\x05\n" +
 	"\x0fCircuitRuleInfo\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x1b\n" +
 	"\trule_code\x18\x02 \x01(\tR\bruleCode\x12\x1b\n" +
@@ -10283,7 +12834,274 @@ const file_app_channel_rpc_channel_proto_rawDesc = "" +
 	"\voperator_id\x18\x02 \x01(\x04R\n" +
 	"operatorId\"1\n" +
 	"\x15DeleteChannelBankResp\x12\x18\n" +
-	"\adeleted\x18\x01 \x01(\bR\adeleted2\xc3\x19\n" +
+	"\adeleted\x18\x01 \x01(\bR\adeleted\"\xb3\x06\n" +
+	"\x13ChannelCostRuleInfo\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x1b\n" +
+	"\trule_code\x18\x02 \x01(\tR\bruleCode\x12,\n" +
+	"\x12channel_product_id\x18\x03 \x01(\x04R\x10channelProductId\x12\x1d\n" +
+	"\n" +
+	"channel_id\x18\x04 \x01(\x04R\tchannelId\x12!\n" +
+	"\fchannel_code\x18\x05 \x01(\tR\vchannelCode\x12,\n" +
+	"\x12channel_account_id\x18\x06 \x01(\x04R\x10channelAccountId\x12\x19\n" +
+	"\bbiz_type\x18\a \x01(\x05R\abizType\x12\x1b\n" +
+	"\tfee_scene\x18\b \x01(\x05R\bfeeScene\x12\x1d\n" +
+	"\n" +
+	"card_scope\x18\t \x01(\x05R\tcardScope\x12#\n" +
+	"\ris_commercial\x18\n" +
+	" \x01(\x05R\fisCommercial\x12\x1b\n" +
+	"\ttier_type\x18\v \x01(\x05R\btierType\x12&\n" +
+	"\x0ftier_min_amount\x18\f \x01(\tR\rtierMinAmount\x12&\n" +
+	"\x0ftier_max_amount\x18\r \x01(\tR\rtierMaxAmount\x12\x1b\n" +
+	"\tcalc_mode\x18\x0e \x01(\x05R\bcalcMode\x12\x12\n" +
+	"\x04rate\x18\x0f \x01(\tR\x04rate\x12\x1b\n" +
+	"\tfixed_fee\x18\x10 \x01(\tR\bfixedFee\x12\x17\n" +
+	"\amin_fee\x18\x11 \x01(\tR\x06minFee\x12\x17\n" +
+	"\amax_fee\x18\x12 \x01(\tR\x06maxFee\x12!\n" +
+	"\ffee_currency\x18\x13 \x01(\tR\vfeeCurrency\x12\x1a\n" +
+	"\bpriority\x18\x14 \x01(\x03R\bpriority\x12!\n" +
+	"\feffective_at\x18\x15 \x01(\tR\veffectiveAt\x12\x1d\n" +
+	"\n" +
+	"expired_at\x18\x16 \x01(\tR\texpiredAt\x12\x18\n" +
+	"\aversion\x18\x17 \x01(\x03R\aversion\x12\x16\n" +
+	"\x06status\x18\x18 \x01(\x05R\x06status\x12\x16\n" +
+	"\x06remark\x18\x19 \x01(\tR\x06remark\x12\x1d\n" +
+	"\n" +
+	"created_at\x18\x1a \x01(\tR\tcreatedAt\"\xba\x01\n" +
+	"\x17ListChannelCostRulesReq\x12!\n" +
+	"\fchannel_code\x18\x01 \x01(\tR\vchannelCode\x12,\n" +
+	"\x12channel_product_id\x18\x02 \x01(\x04R\x10channelProductId\x12\x19\n" +
+	"\bbiz_type\x18\x03 \x01(\x05R\abizType\x12\x1b\n" +
+	"\tfee_scene\x18\x04 \x01(\x05R\bfeeScene\x12\x16\n" +
+	"\x06status\x18\x05 \x01(\x05R\x06status\"N\n" +
+	"\x18ListChannelCostRulesResp\x122\n" +
+	"\x05items\x18\x01 \x03(\v2\x1c.channel.ChannelCostRuleInfoR\x05items\"\xf1\x05\n" +
+	"\x18UpsertChannelCostRuleReq\x12\x1b\n" +
+	"\trule_code\x18\x01 \x01(\tR\bruleCode\x12,\n" +
+	"\x12channel_product_id\x18\x02 \x01(\x04R\x10channelProductId\x12!\n" +
+	"\fchannel_code\x18\x03 \x01(\tR\vchannelCode\x12,\n" +
+	"\x12channel_account_id\x18\x04 \x01(\x04R\x10channelAccountId\x12\x19\n" +
+	"\bbiz_type\x18\x05 \x01(\x05R\abizType\x12\x1b\n" +
+	"\tfee_scene\x18\x06 \x01(\x05R\bfeeScene\x12\x1d\n" +
+	"\n" +
+	"card_scope\x18\a \x01(\x05R\tcardScope\x12#\n" +
+	"\ris_commercial\x18\b \x01(\x05R\fisCommercial\x12\x1b\n" +
+	"\ttier_type\x18\t \x01(\x05R\btierType\x12&\n" +
+	"\x0ftier_min_amount\x18\n" +
+	" \x01(\tR\rtierMinAmount\x12&\n" +
+	"\x0ftier_max_amount\x18\v \x01(\tR\rtierMaxAmount\x12\x1b\n" +
+	"\tcalc_mode\x18\f \x01(\x05R\bcalcMode\x12\x12\n" +
+	"\x04rate\x18\r \x01(\tR\x04rate\x12\x1b\n" +
+	"\tfixed_fee\x18\x0e \x01(\tR\bfixedFee\x12\x17\n" +
+	"\amin_fee\x18\x0f \x01(\tR\x06minFee\x12\x17\n" +
+	"\amax_fee\x18\x10 \x01(\tR\x06maxFee\x12!\n" +
+	"\ffee_currency\x18\x11 \x01(\tR\vfeeCurrency\x12\x1a\n" +
+	"\bpriority\x18\x12 \x01(\x03R\bpriority\x12!\n" +
+	"\feffective_at\x18\x13 \x01(\tR\veffectiveAt\x12\x1d\n" +
+	"\n" +
+	"expired_at\x18\x14 \x01(\tR\texpiredAt\x12\x16\n" +
+	"\x06status\x18\x15 \x01(\x05R\x06status\x12\x16\n" +
+	"\x06remark\x18\x16 \x01(\tR\x06remark\x12\x1f\n" +
+	"\voperator_id\x18\x17 \x01(\x04R\n" +
+	"operatorId\"M\n" +
+	"\x19UpsertChannelCostRuleResp\x120\n" +
+	"\x04rule\x18\x01 \x01(\v2\x1c.channel.ChannelCostRuleInfoR\x04rule\"p\n" +
+	"\x18DeleteChannelCostRuleReq\x12\x1b\n" +
+	"\trule_code\x18\x01 \x01(\tR\bruleCode\x12\x1f\n" +
+	"\voperator_id\x18\x02 \x01(\x04R\n" +
+	"operatorId\x12\x16\n" +
+	"\x06reason\x18\x03 \x01(\tR\x06reason\"5\n" +
+	"\x19DeleteChannelCostRuleResp\x12\x18\n" +
+	"\adeleted\x18\x01 \x01(\bR\adeleted\"\xaa\x03\n" +
+	"\x16EstimateChannelCostReq\x12!\n" +
+	"\fchannel_code\x18\x01 \x01(\tR\vchannelCode\x12,\n" +
+	"\x12channel_account_id\x18\x02 \x01(\x04R\x10channelAccountId\x12,\n" +
+	"\x12channel_product_id\x18\x03 \x01(\x04R\x10channelProductId\x12\x19\n" +
+	"\bbiz_type\x18\x04 \x01(\x05R\abizType\x12\x1b\n" +
+	"\tfee_scene\x18\x05 \x01(\x05R\bfeeScene\x12\x1d\n" +
+	"\n" +
+	"card_scope\x18\x06 \x01(\x05R\tcardScope\x12#\n" +
+	"\ris_commercial\x18\a \x01(\x05R\fisCommercial\x12\x1a\n" +
+	"\bcurrency\x18\b \x01(\tR\bcurrency\x12\x16\n" +
+	"\x06amount\x18\t \x01(\tR\x06amount\x12!\n" +
+	"\fdaily_volume\x18\n" +
+	" \x01(\tR\vdailyVolume\x12%\n" +
+	"\x0emonthly_volume\x18\v \x01(\tR\rmonthlyVolume\x12\x17\n" +
+	"\aat_time\x18\f \x01(\tR\x06atTime\"\xcc\x02\n" +
+	"\x17EstimateChannelCostResp\x12\x18\n" +
+	"\amatched\x18\x01 \x01(\bR\amatched\x12\x17\n" +
+	"\arule_id\x18\x02 \x01(\x04R\x06ruleId\x12\x1b\n" +
+	"\trule_code\x18\x03 \x01(\tR\bruleCode\x12\x1b\n" +
+	"\tfee_scene\x18\x04 \x01(\x05R\bfeeScene\x12\x1b\n" +
+	"\tcalc_mode\x18\x05 \x01(\x05R\bcalcMode\x12\x12\n" +
+	"\x04rate\x18\x06 \x01(\tR\x04rate\x12\x1b\n" +
+	"\tfixed_fee\x18\a \x01(\tR\bfixedFee\x12\x17\n" +
+	"\araw_fee\x18\b \x01(\tR\x06rawFee\x12\x1d\n" +
+	"\n" +
+	"fee_amount\x18\t \x01(\tR\tfeeAmount\x12!\n" +
+	"\ffee_currency\x18\n" +
+	" \x01(\tR\vfeeCurrency\x12\x1b\n" +
+	"\tis_rebate\x18\v \x01(\bR\bisRebate\"\x9e\x05\n" +
+	"\x12ChannelBalanceInfo\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x1d\n" +
+	"\n" +
+	"channel_id\x18\x02 \x01(\x04R\tchannelId\x12!\n" +
+	"\fchannel_code\x18\x03 \x01(\tR\vchannelCode\x12,\n" +
+	"\x12channel_account_id\x18\x04 \x01(\x04R\x10channelAccountId\x12!\n" +
+	"\faccount_code\x18\x05 \x01(\tR\vaccountCode\x12\x1a\n" +
+	"\bcurrency\x18\x06 \x01(\tR\bcurrency\x12#\n" +
+	"\rtotal_balance\x18\a \x01(\tR\ftotalBalance\x12+\n" +
+	"\x11available_balance\x18\b \x01(\tR\x10availableBalance\x12%\n" +
+	"\x0efrozen_balance\x18\t \x01(\tR\rfrozenBalance\x12'\n" +
+	"\x0fpending_balance\x18\n" +
+	" \x01(\tR\x0ependingBalance\x12'\n" +
+	"\x0falert_threshold\x18\v \x01(\tR\x0ealertThreshold\x12*\n" +
+	"\x11low_balance_alert\x18\f \x01(\bR\x0flowBalanceAlert\x120\n" +
+	"\x14auto_query_supported\x18\r \x01(\bR\x12autoQuerySupported\x12*\n" +
+	"\x11last_query_status\x18\x0e \x01(\x05R\x0flastQueryStatus\x12(\n" +
+	"\x10last_query_error\x18\x0f \x01(\tR\x0elastQueryError\x12\"\n" +
+	"\rlast_query_at\x18\x10 \x01(\tR\vlastQueryAt\x12&\n" +
+	"\x0flast_success_at\x18\x11 \x01(\tR\rlastSuccessAt\"\xa4\x01\n" +
+	"\x16ListChannelBalancesReq\x12!\n" +
+	"\fchannel_code\x18\x01 \x01(\tR\vchannelCode\x12!\n" +
+	"\faccount_code\x18\x02 \x01(\tR\vaccountCode\x12\x1a\n" +
+	"\bcurrency\x18\x03 \x01(\tR\bcurrency\x12(\n" +
+	"\x10only_low_balance\x18\x04 \x01(\bR\x0eonlyLowBalance\"L\n" +
+	"\x17ListChannelBalancesResp\x121\n" +
+	"\x05items\x18\x01 \x03(\v2\x1b.channel.ChannelBalanceInfoR\x05items\"\xbf\x01\n" +
+	"\x1cUpdateChannelBalanceAlertReq\x12!\n" +
+	"\faccount_code\x18\x01 \x01(\tR\vaccountCode\x12\x1a\n" +
+	"\bcurrency\x18\x02 \x01(\tR\bcurrency\x12'\n" +
+	"\x0falert_threshold\x18\x03 \x01(\tR\x0ealertThreshold\x12\x1f\n" +
+	"\voperator_id\x18\x04 \x01(\x04R\n" +
+	"operatorId\x12\x16\n" +
+	"\x06reason\x18\x05 \x01(\tR\x06reason\"V\n" +
+	"\x1dUpdateChannelBalanceAlertResp\x125\n" +
+	"\abalance\x18\x01 \x01(\v2\x1b.channel.ChannelBalanceInfoR\abalance\"\xc4\x06\n" +
+	"\x13ChannelTradeLogInfo\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x19\n" +
+	"\bbiz_type\x18\x02 \x01(\x05R\abizType\x12\x19\n" +
+	"\btrace_id\x18\x03 \x01(\tR\atraceId\x12\x19\n" +
+	"\border_no\x18\x04 \x01(\tR\aorderNo\x12\x1f\n" +
+	"\vmerchant_id\x18\x05 \x01(\x04R\n" +
+	"merchantId\x12(\n" +
+	"\x10channel_order_no\x18\x06 \x01(\tR\x0echannelOrderNo\x12!\n" +
+	"\fchannel_code\x18\a \x01(\tR\vchannelCode\x12!\n" +
+	"\faccount_code\x18\b \x01(\tR\vaccountCode\x12\x1f\n" +
+	"\vmethod_code\x18\t \x01(\tR\n" +
+	"methodCode\x12\x1a\n" +
+	"\bcurrency\x18\n" +
+	" \x01(\tR\bcurrency\x12\x16\n" +
+	"\x06action\x18\v \x01(\tR\x06action\x12!\n" +
+	"\ftrigger_type\x18\f \x01(\x05R\vtriggerType\x12\x1b\n" +
+	"\tsource_ip\x18\r \x01(\tR\bsourceIp\x12#\n" +
+	"\rverify_status\x18\x0e \x01(\x05R\fverifyStatus\x12\x1f\n" +
+	"\vhttp_status\x18\x0f \x01(\x03R\n" +
+	"httpStatus\x12\x15\n" +
+	"\x06pre_ms\x18\x10 \x01(\x03R\x05preMs\x12\x1f\n" +
+	"\vupstream_ms\x18\x11 \x01(\x03R\n" +
+	"upstreamMs\x12\x17\n" +
+	"\apost_ms\x18\x12 \x01(\x03R\x06postMs\x12\x19\n" +
+	"\btotal_ms\x18\x13 \x01(\x03R\atotalMs\x12\x1d\n" +
+	"\n" +
+	"is_timeout\x18\x14 \x01(\bR\tisTimeout\x12\x1f\n" +
+	"\vreq_headers\x18\x15 \x01(\tR\n" +
+	"reqHeaders\x12\x1f\n" +
+	"\vreq_payload\x18\x16 \x01(\tR\n" +
+	"reqPayload\x12!\n" +
+	"\fresp_payload\x18\x17 \x01(\tR\vrespPayload\x12\x19\n" +
+	"\braw_code\x18\x18 \x01(\tR\arawCode\x12\x19\n" +
+	"\bstd_code\x18\x19 \x01(\tR\astdCode\x12\x1b\n" +
+	"\terror_msg\x18\x1a \x01(\tR\berrorMsg\x12\x1d\n" +
+	"\n" +
+	"created_at\x18\x1b \x01(\tR\tcreatedAt\"\xc6\x02\n" +
+	"\x17ListChannelTradeLogsReq\x12\x19\n" +
+	"\bbiz_type\x18\x01 \x01(\x05R\abizType\x12\x19\n" +
+	"\border_no\x18\x02 \x01(\tR\aorderNo\x12(\n" +
+	"\x10channel_order_no\x18\x03 \x01(\tR\x0echannelOrderNo\x12\x19\n" +
+	"\btrace_id\x18\x04 \x01(\tR\atraceId\x12!\n" +
+	"\fchannel_code\x18\x05 \x01(\tR\vchannelCode\x12!\n" +
+	"\faccount_code\x18\x06 \x01(\tR\vaccountCode\x12\x16\n" +
+	"\x06action\x18\a \x01(\tR\x06action\x12!\n" +
+	"\fonly_timeout\x18\b \x01(\bR\vonlyTimeout\x12\x12\n" +
+	"\x04page\x18\t \x01(\x03R\x04page\x12\x1b\n" +
+	"\tpage_size\x18\n" +
+	" \x01(\x03R\bpageSize\"d\n" +
+	"\x18ListChannelTradeLogsResp\x12\x14\n" +
+	"\x05total\x18\x01 \x01(\x03R\x05total\x122\n" +
+	"\x05items\x18\x02 \x03(\v2\x1c.channel.ChannelTradeLogInfoR\x05items\"\xdd\x02\n" +
+	"\x13ChannelAuditLogInfo\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x1f\n" +
+	"\vtarget_type\x18\x02 \x01(\x05R\n" +
+	"targetType\x12\x1b\n" +
+	"\ttarget_id\x18\x03 \x01(\x04R\btargetId\x12!\n" +
+	"\fchannel_code\x18\x04 \x01(\tR\vchannelCode\x12\x16\n" +
+	"\x06action\x18\x05 \x01(\tR\x06action\x12\x1f\n" +
+	"\vbefore_data\x18\x06 \x01(\tR\n" +
+	"beforeData\x12\x1d\n" +
+	"\n" +
+	"after_data\x18\a \x01(\tR\tafterData\x12%\n" +
+	"\x0etrigger_source\x18\b \x01(\x05R\rtriggerSource\x12\x1f\n" +
+	"\voperator_id\x18\t \x01(\x04R\n" +
+	"operatorId\x12\x16\n" +
+	"\x06reason\x18\n" +
+	" \x01(\tR\x06reason\x12\x1d\n" +
+	"\n" +
+	"created_at\x18\v \x01(\tR\tcreatedAt\"\xcd\x01\n" +
+	"\x17ListChannelAuditLogsReq\x12\x1f\n" +
+	"\vtarget_type\x18\x01 \x01(\x05R\n" +
+	"targetType\x12!\n" +
+	"\fchannel_code\x18\x02 \x01(\tR\vchannelCode\x12\x16\n" +
+	"\x06action\x18\x03 \x01(\tR\x06action\x12%\n" +
+	"\x0etrigger_source\x18\x04 \x01(\x05R\rtriggerSource\x12\x12\n" +
+	"\x04page\x18\x05 \x01(\x03R\x04page\x12\x1b\n" +
+	"\tpage_size\x18\x06 \x01(\x03R\bpageSize\"d\n" +
+	"\x18ListChannelAuditLogsResp\x12\x14\n" +
+	"\x05total\x18\x01 \x01(\x03R\x05total\x122\n" +
+	"\x05items\x18\x02 \x03(\v2\x1c.channel.ChannelAuditLogInfoR\x05items\"\x83\x02\n" +
+	"\x10ChannelProxyInfo\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x1d\n" +
+	"\n" +
+	"proxy_name\x18\x02 \x01(\tR\tproxyName\x12\x1d\n" +
+	"\n" +
+	"proxy_type\x18\x03 \x01(\tR\tproxyType\x12\x1a\n" +
+	"\bendpoint\x18\x04 \x01(\tR\bendpoint\x12\x19\n" +
+	"\bhas_auth\x18\x05 \x01(\bR\ahasAuth\x12\x1b\n" +
+	"\tegress_ip\x18\x06 \x01(\tR\begressIp\x12\x16\n" +
+	"\x06status\x18\a \x01(\x05R\x06status\x12\x16\n" +
+	"\x06remark\x18\b \x01(\tR\x06remark\x12\x1d\n" +
+	"\n" +
+	"created_at\x18\t \x01(\tR\tcreatedAt\"N\n" +
+	"\x15ListChannelProxiesReq\x12\x16\n" +
+	"\x06status\x18\x01 \x01(\x05R\x06status\x12\x1d\n" +
+	"\n" +
+	"proxy_type\x18\x02 \x01(\tR\tproxyType\"I\n" +
+	"\x16ListChannelProxiesResp\x12/\n" +
+	"\x05items\x18\x01 \x03(\v2\x19.channel.ChannelProxyInfoR\x05items\"\x9d\x02\n" +
+	"\x15UpsertChannelProxyReq\x12\x1d\n" +
+	"\n" +
+	"proxy_name\x18\x01 \x01(\tR\tproxyName\x12\x1d\n" +
+	"\n" +
+	"proxy_type\x18\x02 \x01(\tR\tproxyType\x12\x1a\n" +
+	"\bendpoint\x18\x03 \x01(\tR\bendpoint\x12\x1d\n" +
+	"\n" +
+	"auth_plain\x18\x04 \x01(\tR\tauthPlain\x12\x1d\n" +
+	"\n" +
+	"clear_auth\x18\x05 \x01(\bR\tclearAuth\x12\x1b\n" +
+	"\tegress_ip\x18\x06 \x01(\tR\begressIp\x12\x16\n" +
+	"\x06status\x18\a \x01(\x05R\x06status\x12\x16\n" +
+	"\x06remark\x18\b \x01(\tR\x06remark\x12\x1f\n" +
+	"\voperator_id\x18\t \x01(\x04R\n" +
+	"operatorId\"I\n" +
+	"\x16UpsertChannelProxyResp\x12/\n" +
+	"\x05proxy\x18\x01 \x01(\v2\x19.channel.ChannelProxyInfoR\x05proxy\"o\n" +
+	"\x15DeleteChannelProxyReq\x12\x1d\n" +
+	"\n" +
+	"proxy_name\x18\x01 \x01(\tR\tproxyName\x12\x1f\n" +
+	"\voperator_id\x18\x02 \x01(\x04R\n" +
+	"operatorId\x12\x16\n" +
+	"\x06reason\x18\x03 \x01(\tR\x06reason\"2\n" +
+	"\x16DeleteChannelProxyResp\x12\x18\n" +
+	"\adeleted\x18\x01 \x01(\bR\adeleted2\xbf!\n" +
 	"\aChannel\x12I\n" +
 	"\x0eListCurrencies\x12\x1a.channel.ListCurrenciesReq\x1a\x1b.channel.ListCurrenciesResp\x12U\n" +
 	"\x12ListPaymentMethods\x12\x1e.channel.ListPaymentMethodsReq\x1a\x1f.channel.ListPaymentMethodsResp\x12C\n" +
@@ -10312,7 +13130,18 @@ const file_app_channel_rpc_channel_proto_rawDesc = "" +
 	"\x12DeleteErrorMapping\x12\x1e.channel.DeleteErrorMappingReq\x1a\x1f.channel.DeleteErrorMappingResp\x12O\n" +
 	"\x10ListChannelBanks\x12\x1c.channel.ListChannelBanksReq\x1a\x1d.channel.ListChannelBanksResp\x12R\n" +
 	"\x11UpsertChannelBank\x12\x1d.channel.UpsertChannelBankReq\x1a\x1e.channel.UpsertChannelBankResp\x12R\n" +
-	"\x11DeleteChannelBank\x12\x1d.channel.DeleteChannelBankReq\x1a\x1e.channel.DeleteChannelBankResp\x12X\n" +
+	"\x11DeleteChannelBank\x12\x1d.channel.DeleteChannelBankReq\x1a\x1e.channel.DeleteChannelBankResp\x12[\n" +
+	"\x14ListChannelCostRules\x12 .channel.ListChannelCostRulesReq\x1a!.channel.ListChannelCostRulesResp\x12^\n" +
+	"\x15UpsertChannelCostRule\x12!.channel.UpsertChannelCostRuleReq\x1a\".channel.UpsertChannelCostRuleResp\x12^\n" +
+	"\x15DeleteChannelCostRule\x12!.channel.DeleteChannelCostRuleReq\x1a\".channel.DeleteChannelCostRuleResp\x12X\n" +
+	"\x13EstimateChannelCost\x12\x1f.channel.EstimateChannelCostReq\x1a .channel.EstimateChannelCostResp\x12X\n" +
+	"\x13ListChannelBalances\x12\x1f.channel.ListChannelBalancesReq\x1a .channel.ListChannelBalancesResp\x12j\n" +
+	"\x19UpdateChannelBalanceAlert\x12%.channel.UpdateChannelBalanceAlertReq\x1a&.channel.UpdateChannelBalanceAlertResp\x12[\n" +
+	"\x14ListChannelTradeLogs\x12 .channel.ListChannelTradeLogsReq\x1a!.channel.ListChannelTradeLogsResp\x12[\n" +
+	"\x14ListChannelAuditLogs\x12 .channel.ListChannelAuditLogsReq\x1a!.channel.ListChannelAuditLogsResp\x12U\n" +
+	"\x12ListChannelProxies\x12\x1e.channel.ListChannelProxiesReq\x1a\x1f.channel.ListChannelProxiesResp\x12U\n" +
+	"\x12UpsertChannelProxy\x12\x1e.channel.UpsertChannelProxyReq\x1a\x1f.channel.UpsertChannelProxyResp\x12U\n" +
+	"\x12DeleteChannelProxy\x12\x1e.channel.DeleteChannelProxyReq\x1a\x1f.channel.DeleteChannelProxyResp\x12X\n" +
 	"\x13ListAdapterMetadata\x12\x1f.channel.ListAdapterMetadataReq\x1a .channel.ListAdapterMetadataResp\x12@\n" +
 	"\vSelectRoute\x12\x17.channel.SelectRouteReq\x1a\x18.channel.SelectRouteResp\x12@\n" +
 	"\vCreatePayin\x12\x17.channel.CreatePayinReq\x1a\x18.channel.CreatePayinResp\x12=\n" +
@@ -10339,7 +13168,7 @@ func file_app_channel_rpc_channel_proto_rawDescGZIP() []byte {
 	return file_app_channel_rpc_channel_proto_rawDescData
 }
 
-var file_app_channel_rpc_channel_proto_msgTypes = make([]protoimpl.MessageInfo, 99)
+var file_app_channel_rpc_channel_proto_msgTypes = make([]protoimpl.MessageInfo, 126)
 var file_app_channel_rpc_channel_proto_goTypes = []any{
 	(*CurrencyInfo)(nil),                   // 0: channel.CurrencyInfo
 	(*ListCurrenciesReq)(nil),              // 1: channel.ListCurrenciesReq
@@ -10439,123 +13268,180 @@ var file_app_channel_rpc_channel_proto_goTypes = []any{
 	(*UpsertChannelBankResp)(nil),          // 95: channel.UpsertChannelBankResp
 	(*DeleteChannelBankReq)(nil),           // 96: channel.DeleteChannelBankReq
 	(*DeleteChannelBankResp)(nil),          // 97: channel.DeleteChannelBankResp
-	nil,                                    // 98: channel.ParseCallbackReq.HeadersEntry
+	(*ChannelCostRuleInfo)(nil),            // 98: channel.ChannelCostRuleInfo
+	(*ListChannelCostRulesReq)(nil),        // 99: channel.ListChannelCostRulesReq
+	(*ListChannelCostRulesResp)(nil),       // 100: channel.ListChannelCostRulesResp
+	(*UpsertChannelCostRuleReq)(nil),       // 101: channel.UpsertChannelCostRuleReq
+	(*UpsertChannelCostRuleResp)(nil),      // 102: channel.UpsertChannelCostRuleResp
+	(*DeleteChannelCostRuleReq)(nil),       // 103: channel.DeleteChannelCostRuleReq
+	(*DeleteChannelCostRuleResp)(nil),      // 104: channel.DeleteChannelCostRuleResp
+	(*EstimateChannelCostReq)(nil),         // 105: channel.EstimateChannelCostReq
+	(*EstimateChannelCostResp)(nil),        // 106: channel.EstimateChannelCostResp
+	(*ChannelBalanceInfo)(nil),             // 107: channel.ChannelBalanceInfo
+	(*ListChannelBalancesReq)(nil),         // 108: channel.ListChannelBalancesReq
+	(*ListChannelBalancesResp)(nil),        // 109: channel.ListChannelBalancesResp
+	(*UpdateChannelBalanceAlertReq)(nil),   // 110: channel.UpdateChannelBalanceAlertReq
+	(*UpdateChannelBalanceAlertResp)(nil),  // 111: channel.UpdateChannelBalanceAlertResp
+	(*ChannelTradeLogInfo)(nil),            // 112: channel.ChannelTradeLogInfo
+	(*ListChannelTradeLogsReq)(nil),        // 113: channel.ListChannelTradeLogsReq
+	(*ListChannelTradeLogsResp)(nil),       // 114: channel.ListChannelTradeLogsResp
+	(*ChannelAuditLogInfo)(nil),            // 115: channel.ChannelAuditLogInfo
+	(*ListChannelAuditLogsReq)(nil),        // 116: channel.ListChannelAuditLogsReq
+	(*ListChannelAuditLogsResp)(nil),       // 117: channel.ListChannelAuditLogsResp
+	(*ChannelProxyInfo)(nil),               // 118: channel.ChannelProxyInfo
+	(*ListChannelProxiesReq)(nil),          // 119: channel.ListChannelProxiesReq
+	(*ListChannelProxiesResp)(nil),         // 120: channel.ListChannelProxiesResp
+	(*UpsertChannelProxyReq)(nil),          // 121: channel.UpsertChannelProxyReq
+	(*UpsertChannelProxyResp)(nil),         // 122: channel.UpsertChannelProxyResp
+	(*DeleteChannelProxyReq)(nil),          // 123: channel.DeleteChannelProxyReq
+	(*DeleteChannelProxyResp)(nil),         // 124: channel.DeleteChannelProxyResp
+	nil,                                    // 125: channel.ParseCallbackReq.HeadersEntry
 }
 var file_app_channel_rpc_channel_proto_depIdxs = []int32{
-	0,  // 0: channel.ListCurrenciesResp.items:type_name -> channel.CurrencyInfo
-	3,  // 1: channel.ListPaymentMethodsResp.items:type_name -> channel.PaymentMethodInfo
-	6,  // 2: channel.ListChannelsResp.items:type_name -> channel.ChannelInfo
-	6,  // 3: channel.UpsertChannelResp.channel:type_name -> channel.ChannelInfo
-	11, // 4: channel.ListChannelAccountsResp.items:type_name -> channel.ChannelAccountInfo
-	11, // 5: channel.UpsertChannelAccountResp.account:type_name -> channel.ChannelAccountInfo
-	16, // 6: channel.ListChannelProductsResp.items:type_name -> channel.ChannelProductInfo
-	16, // 7: channel.UpsertChannelProductResp.product:type_name -> channel.ChannelProductInfo
-	21, // 8: channel.ListChannelPoliciesResp.items:type_name -> channel.ChannelPolicyInfo
-	28, // 9: channel.ListChannelDomainsResp.items:type_name -> channel.ChannelDomainInfo
-	28, // 10: channel.UpsertChannelDomainResp.domain:type_name -> channel.ChannelDomainInfo
-	98, // 11: channel.ParseCallbackReq.headers:type_name -> channel.ParseCallbackReq.HeadersEntry
-	40, // 12: channel.SelectRouteResp.candidates:type_name -> channel.RouteCandidate
-	56, // 13: channel.AdapterMetadataInfo.capabilities:type_name -> channel.ChannelCapabilities
-	54, // 14: channel.AdapterMetadataInfo.config_schema:type_name -> channel.ConfigFieldSpec
-	55, // 15: channel.AdapterMetadataInfo.trade_ways:type_name -> channel.TradeWaySpec
-	57, // 16: channel.ListAdapterMetadataResp.items:type_name -> channel.AdapterMetadataInfo
-	62, // 17: channel.ListCircuitRulesResp.items:type_name -> channel.CircuitRuleInfo
-	62, // 18: channel.UpsertCircuitRuleResp.rule:type_name -> channel.CircuitRuleInfo
-	69, // 19: channel.ListChannelSchedulesResp.items:type_name -> channel.ChannelScheduleInfo
-	69, // 20: channel.UpsertChannelScheduleResp.schedule:type_name -> channel.ChannelScheduleInfo
-	76, // 21: channel.RouteRuleInfo.targets:type_name -> channel.RouteRuleTargetInfo
-	77, // 22: channel.ListRouteRulesResp.items:type_name -> channel.RouteRuleInfo
-	76, // 23: channel.UpsertRouteRuleReq.targets:type_name -> channel.RouteRuleTargetInfo
-	77, // 24: channel.UpsertRouteRuleResp.rule:type_name -> channel.RouteRuleInfo
-	84, // 25: channel.ListErrorMappingsResp.items:type_name -> channel.ChannelErrorMappingInfo
-	84, // 26: channel.UpsertErrorMappingResp.mapping:type_name -> channel.ChannelErrorMappingInfo
-	91, // 27: channel.ListChannelBanksResp.items:type_name -> channel.ChannelBankInfo
-	91, // 28: channel.UpsertChannelBankResp.bank:type_name -> channel.ChannelBankInfo
-	1,  // 29: channel.Channel.ListCurrencies:input_type -> channel.ListCurrenciesReq
-	4,  // 30: channel.Channel.ListPaymentMethods:input_type -> channel.ListPaymentMethodsReq
-	7,  // 31: channel.Channel.ListChannels:input_type -> channel.ListChannelsReq
-	9,  // 32: channel.Channel.UpsertChannel:input_type -> channel.UpsertChannelReq
-	12, // 33: channel.Channel.ListChannelAccounts:input_type -> channel.ListChannelAccountsReq
-	14, // 34: channel.Channel.UpsertChannelAccount:input_type -> channel.UpsertChannelAccountReq
-	17, // 35: channel.Channel.ListChannelProducts:input_type -> channel.ListChannelProductsReq
-	19, // 36: channel.Channel.UpsertChannelProduct:input_type -> channel.UpsertChannelProductReq
-	22, // 37: channel.Channel.ListChannelPolicies:input_type -> channel.ListChannelPoliciesReq
-	24, // 38: channel.Channel.BatchAssignChannelPolicies:input_type -> channel.BatchAssignChannelPoliciesReq
-	26, // 39: channel.Channel.ClearChannelPolicies:input_type -> channel.ClearChannelPoliciesReq
-	29, // 40: channel.Channel.ListChannelDomains:input_type -> channel.ListChannelDomainsReq
-	31, // 41: channel.Channel.UpsertChannelDomain:input_type -> channel.UpsertChannelDomainReq
-	63, // 42: channel.Channel.ListCircuitRules:input_type -> channel.ListCircuitRulesReq
-	65, // 43: channel.Channel.UpsertCircuitRule:input_type -> channel.UpsertCircuitRuleReq
-	67, // 44: channel.Channel.ResetCircuitState:input_type -> channel.ResetCircuitStateReq
-	70, // 45: channel.Channel.ListChannelSchedules:input_type -> channel.ListChannelSchedulesReq
-	72, // 46: channel.Channel.UpsertChannelSchedule:input_type -> channel.UpsertChannelScheduleReq
-	74, // 47: channel.Channel.DeleteChannelSchedule:input_type -> channel.DeleteChannelScheduleReq
-	78, // 48: channel.Channel.ListRouteRules:input_type -> channel.ListRouteRulesReq
-	80, // 49: channel.Channel.UpsertRouteRule:input_type -> channel.UpsertRouteRuleReq
-	82, // 50: channel.Channel.DeleteRouteRule:input_type -> channel.DeleteRouteRuleReq
-	85, // 51: channel.Channel.ListErrorMappings:input_type -> channel.ListErrorMappingsReq
-	87, // 52: channel.Channel.UpsertErrorMapping:input_type -> channel.UpsertErrorMappingReq
-	89, // 53: channel.Channel.DeleteErrorMapping:input_type -> channel.DeleteErrorMappingReq
-	92, // 54: channel.Channel.ListChannelBanks:input_type -> channel.ListChannelBanksReq
-	94, // 55: channel.Channel.UpsertChannelBank:input_type -> channel.UpsertChannelBankReq
-	96, // 56: channel.Channel.DeleteChannelBank:input_type -> channel.DeleteChannelBankReq
-	58, // 57: channel.Channel.ListAdapterMetadata:input_type -> channel.ListAdapterMetadataReq
-	39, // 58: channel.Channel.SelectRoute:input_type -> channel.SelectRouteReq
-	33, // 59: channel.Channel.CreatePayin:input_type -> channel.CreatePayinReq
-	42, // 60: channel.Channel.QueryPayin:input_type -> channel.QueryPayinReq
-	44, // 61: channel.Channel.CreateRefund:input_type -> channel.CreateRefundReq
-	48, // 62: channel.Channel.QueryRefund:input_type -> channel.QueryRefundReq
-	35, // 63: channel.Channel.CreatePayout:input_type -> channel.CreatePayoutReq
-	46, // 64: channel.Channel.QueryPayout:input_type -> channel.QueryPayoutReq
-	50, // 65: channel.Channel.CancelPayout:input_type -> channel.CancelPayoutReq
-	52, // 66: channel.Channel.GetPayoutReceipt:input_type -> channel.GetPayoutReceiptReq
-	37, // 67: channel.Channel.ParseCallback:input_type -> channel.ParseCallbackReq
-	60, // 68: channel.Channel.QueryBalance:input_type -> channel.QueryBalanceReq
-	2,  // 69: channel.Channel.ListCurrencies:output_type -> channel.ListCurrenciesResp
-	5,  // 70: channel.Channel.ListPaymentMethods:output_type -> channel.ListPaymentMethodsResp
-	8,  // 71: channel.Channel.ListChannels:output_type -> channel.ListChannelsResp
-	10, // 72: channel.Channel.UpsertChannel:output_type -> channel.UpsertChannelResp
-	13, // 73: channel.Channel.ListChannelAccounts:output_type -> channel.ListChannelAccountsResp
-	15, // 74: channel.Channel.UpsertChannelAccount:output_type -> channel.UpsertChannelAccountResp
-	18, // 75: channel.Channel.ListChannelProducts:output_type -> channel.ListChannelProductsResp
-	20, // 76: channel.Channel.UpsertChannelProduct:output_type -> channel.UpsertChannelProductResp
-	23, // 77: channel.Channel.ListChannelPolicies:output_type -> channel.ListChannelPoliciesResp
-	25, // 78: channel.Channel.BatchAssignChannelPolicies:output_type -> channel.BatchAssignChannelPoliciesResp
-	27, // 79: channel.Channel.ClearChannelPolicies:output_type -> channel.ClearChannelPoliciesResp
-	30, // 80: channel.Channel.ListChannelDomains:output_type -> channel.ListChannelDomainsResp
-	32, // 81: channel.Channel.UpsertChannelDomain:output_type -> channel.UpsertChannelDomainResp
-	64, // 82: channel.Channel.ListCircuitRules:output_type -> channel.ListCircuitRulesResp
-	66, // 83: channel.Channel.UpsertCircuitRule:output_type -> channel.UpsertCircuitRuleResp
-	68, // 84: channel.Channel.ResetCircuitState:output_type -> channel.ResetCircuitStateResp
-	71, // 85: channel.Channel.ListChannelSchedules:output_type -> channel.ListChannelSchedulesResp
-	73, // 86: channel.Channel.UpsertChannelSchedule:output_type -> channel.UpsertChannelScheduleResp
-	75, // 87: channel.Channel.DeleteChannelSchedule:output_type -> channel.DeleteChannelScheduleResp
-	79, // 88: channel.Channel.ListRouteRules:output_type -> channel.ListRouteRulesResp
-	81, // 89: channel.Channel.UpsertRouteRule:output_type -> channel.UpsertRouteRuleResp
-	83, // 90: channel.Channel.DeleteRouteRule:output_type -> channel.DeleteRouteRuleResp
-	86, // 91: channel.Channel.ListErrorMappings:output_type -> channel.ListErrorMappingsResp
-	88, // 92: channel.Channel.UpsertErrorMapping:output_type -> channel.UpsertErrorMappingResp
-	90, // 93: channel.Channel.DeleteErrorMapping:output_type -> channel.DeleteErrorMappingResp
-	93, // 94: channel.Channel.ListChannelBanks:output_type -> channel.ListChannelBanksResp
-	95, // 95: channel.Channel.UpsertChannelBank:output_type -> channel.UpsertChannelBankResp
-	97, // 96: channel.Channel.DeleteChannelBank:output_type -> channel.DeleteChannelBankResp
-	59, // 97: channel.Channel.ListAdapterMetadata:output_type -> channel.ListAdapterMetadataResp
-	41, // 98: channel.Channel.SelectRoute:output_type -> channel.SelectRouteResp
-	34, // 99: channel.Channel.CreatePayin:output_type -> channel.CreatePayinResp
-	43, // 100: channel.Channel.QueryPayin:output_type -> channel.QueryPayinResp
-	45, // 101: channel.Channel.CreateRefund:output_type -> channel.CreateRefundResp
-	49, // 102: channel.Channel.QueryRefund:output_type -> channel.QueryRefundResp
-	36, // 103: channel.Channel.CreatePayout:output_type -> channel.CreatePayoutResp
-	47, // 104: channel.Channel.QueryPayout:output_type -> channel.QueryPayoutResp
-	51, // 105: channel.Channel.CancelPayout:output_type -> channel.CancelPayoutResp
-	53, // 106: channel.Channel.GetPayoutReceipt:output_type -> channel.GetPayoutReceiptResp
-	38, // 107: channel.Channel.ParseCallback:output_type -> channel.ParseCallbackResp
-	61, // 108: channel.Channel.QueryBalance:output_type -> channel.QueryBalanceResp
-	69, // [69:109] is the sub-list for method output_type
-	29, // [29:69] is the sub-list for method input_type
-	29, // [29:29] is the sub-list for extension type_name
-	29, // [29:29] is the sub-list for extension extendee
-	0,  // [0:29] is the sub-list for field type_name
+	0,   // 0: channel.ListCurrenciesResp.items:type_name -> channel.CurrencyInfo
+	3,   // 1: channel.ListPaymentMethodsResp.items:type_name -> channel.PaymentMethodInfo
+	6,   // 2: channel.ListChannelsResp.items:type_name -> channel.ChannelInfo
+	6,   // 3: channel.UpsertChannelResp.channel:type_name -> channel.ChannelInfo
+	11,  // 4: channel.ListChannelAccountsResp.items:type_name -> channel.ChannelAccountInfo
+	11,  // 5: channel.UpsertChannelAccountResp.account:type_name -> channel.ChannelAccountInfo
+	16,  // 6: channel.ListChannelProductsResp.items:type_name -> channel.ChannelProductInfo
+	16,  // 7: channel.UpsertChannelProductResp.product:type_name -> channel.ChannelProductInfo
+	21,  // 8: channel.ListChannelPoliciesResp.items:type_name -> channel.ChannelPolicyInfo
+	28,  // 9: channel.ListChannelDomainsResp.items:type_name -> channel.ChannelDomainInfo
+	28,  // 10: channel.UpsertChannelDomainResp.domain:type_name -> channel.ChannelDomainInfo
+	125, // 11: channel.ParseCallbackReq.headers:type_name -> channel.ParseCallbackReq.HeadersEntry
+	40,  // 12: channel.SelectRouteResp.candidates:type_name -> channel.RouteCandidate
+	56,  // 13: channel.AdapterMetadataInfo.capabilities:type_name -> channel.ChannelCapabilities
+	54,  // 14: channel.AdapterMetadataInfo.config_schema:type_name -> channel.ConfigFieldSpec
+	55,  // 15: channel.AdapterMetadataInfo.trade_ways:type_name -> channel.TradeWaySpec
+	57,  // 16: channel.ListAdapterMetadataResp.items:type_name -> channel.AdapterMetadataInfo
+	62,  // 17: channel.ListCircuitRulesResp.items:type_name -> channel.CircuitRuleInfo
+	62,  // 18: channel.UpsertCircuitRuleResp.rule:type_name -> channel.CircuitRuleInfo
+	69,  // 19: channel.ListChannelSchedulesResp.items:type_name -> channel.ChannelScheduleInfo
+	69,  // 20: channel.UpsertChannelScheduleResp.schedule:type_name -> channel.ChannelScheduleInfo
+	76,  // 21: channel.RouteRuleInfo.targets:type_name -> channel.RouteRuleTargetInfo
+	77,  // 22: channel.ListRouteRulesResp.items:type_name -> channel.RouteRuleInfo
+	76,  // 23: channel.UpsertRouteRuleReq.targets:type_name -> channel.RouteRuleTargetInfo
+	77,  // 24: channel.UpsertRouteRuleResp.rule:type_name -> channel.RouteRuleInfo
+	84,  // 25: channel.ListErrorMappingsResp.items:type_name -> channel.ChannelErrorMappingInfo
+	84,  // 26: channel.UpsertErrorMappingResp.mapping:type_name -> channel.ChannelErrorMappingInfo
+	91,  // 27: channel.ListChannelBanksResp.items:type_name -> channel.ChannelBankInfo
+	91,  // 28: channel.UpsertChannelBankResp.bank:type_name -> channel.ChannelBankInfo
+	98,  // 29: channel.ListChannelCostRulesResp.items:type_name -> channel.ChannelCostRuleInfo
+	98,  // 30: channel.UpsertChannelCostRuleResp.rule:type_name -> channel.ChannelCostRuleInfo
+	107, // 31: channel.ListChannelBalancesResp.items:type_name -> channel.ChannelBalanceInfo
+	107, // 32: channel.UpdateChannelBalanceAlertResp.balance:type_name -> channel.ChannelBalanceInfo
+	112, // 33: channel.ListChannelTradeLogsResp.items:type_name -> channel.ChannelTradeLogInfo
+	115, // 34: channel.ListChannelAuditLogsResp.items:type_name -> channel.ChannelAuditLogInfo
+	118, // 35: channel.ListChannelProxiesResp.items:type_name -> channel.ChannelProxyInfo
+	118, // 36: channel.UpsertChannelProxyResp.proxy:type_name -> channel.ChannelProxyInfo
+	1,   // 37: channel.Channel.ListCurrencies:input_type -> channel.ListCurrenciesReq
+	4,   // 38: channel.Channel.ListPaymentMethods:input_type -> channel.ListPaymentMethodsReq
+	7,   // 39: channel.Channel.ListChannels:input_type -> channel.ListChannelsReq
+	9,   // 40: channel.Channel.UpsertChannel:input_type -> channel.UpsertChannelReq
+	12,  // 41: channel.Channel.ListChannelAccounts:input_type -> channel.ListChannelAccountsReq
+	14,  // 42: channel.Channel.UpsertChannelAccount:input_type -> channel.UpsertChannelAccountReq
+	17,  // 43: channel.Channel.ListChannelProducts:input_type -> channel.ListChannelProductsReq
+	19,  // 44: channel.Channel.UpsertChannelProduct:input_type -> channel.UpsertChannelProductReq
+	22,  // 45: channel.Channel.ListChannelPolicies:input_type -> channel.ListChannelPoliciesReq
+	24,  // 46: channel.Channel.BatchAssignChannelPolicies:input_type -> channel.BatchAssignChannelPoliciesReq
+	26,  // 47: channel.Channel.ClearChannelPolicies:input_type -> channel.ClearChannelPoliciesReq
+	29,  // 48: channel.Channel.ListChannelDomains:input_type -> channel.ListChannelDomainsReq
+	31,  // 49: channel.Channel.UpsertChannelDomain:input_type -> channel.UpsertChannelDomainReq
+	63,  // 50: channel.Channel.ListCircuitRules:input_type -> channel.ListCircuitRulesReq
+	65,  // 51: channel.Channel.UpsertCircuitRule:input_type -> channel.UpsertCircuitRuleReq
+	67,  // 52: channel.Channel.ResetCircuitState:input_type -> channel.ResetCircuitStateReq
+	70,  // 53: channel.Channel.ListChannelSchedules:input_type -> channel.ListChannelSchedulesReq
+	72,  // 54: channel.Channel.UpsertChannelSchedule:input_type -> channel.UpsertChannelScheduleReq
+	74,  // 55: channel.Channel.DeleteChannelSchedule:input_type -> channel.DeleteChannelScheduleReq
+	78,  // 56: channel.Channel.ListRouteRules:input_type -> channel.ListRouteRulesReq
+	80,  // 57: channel.Channel.UpsertRouteRule:input_type -> channel.UpsertRouteRuleReq
+	82,  // 58: channel.Channel.DeleteRouteRule:input_type -> channel.DeleteRouteRuleReq
+	85,  // 59: channel.Channel.ListErrorMappings:input_type -> channel.ListErrorMappingsReq
+	87,  // 60: channel.Channel.UpsertErrorMapping:input_type -> channel.UpsertErrorMappingReq
+	89,  // 61: channel.Channel.DeleteErrorMapping:input_type -> channel.DeleteErrorMappingReq
+	92,  // 62: channel.Channel.ListChannelBanks:input_type -> channel.ListChannelBanksReq
+	94,  // 63: channel.Channel.UpsertChannelBank:input_type -> channel.UpsertChannelBankReq
+	96,  // 64: channel.Channel.DeleteChannelBank:input_type -> channel.DeleteChannelBankReq
+	99,  // 65: channel.Channel.ListChannelCostRules:input_type -> channel.ListChannelCostRulesReq
+	101, // 66: channel.Channel.UpsertChannelCostRule:input_type -> channel.UpsertChannelCostRuleReq
+	103, // 67: channel.Channel.DeleteChannelCostRule:input_type -> channel.DeleteChannelCostRuleReq
+	105, // 68: channel.Channel.EstimateChannelCost:input_type -> channel.EstimateChannelCostReq
+	108, // 69: channel.Channel.ListChannelBalances:input_type -> channel.ListChannelBalancesReq
+	110, // 70: channel.Channel.UpdateChannelBalanceAlert:input_type -> channel.UpdateChannelBalanceAlertReq
+	113, // 71: channel.Channel.ListChannelTradeLogs:input_type -> channel.ListChannelTradeLogsReq
+	116, // 72: channel.Channel.ListChannelAuditLogs:input_type -> channel.ListChannelAuditLogsReq
+	119, // 73: channel.Channel.ListChannelProxies:input_type -> channel.ListChannelProxiesReq
+	121, // 74: channel.Channel.UpsertChannelProxy:input_type -> channel.UpsertChannelProxyReq
+	123, // 75: channel.Channel.DeleteChannelProxy:input_type -> channel.DeleteChannelProxyReq
+	58,  // 76: channel.Channel.ListAdapterMetadata:input_type -> channel.ListAdapterMetadataReq
+	39,  // 77: channel.Channel.SelectRoute:input_type -> channel.SelectRouteReq
+	33,  // 78: channel.Channel.CreatePayin:input_type -> channel.CreatePayinReq
+	42,  // 79: channel.Channel.QueryPayin:input_type -> channel.QueryPayinReq
+	44,  // 80: channel.Channel.CreateRefund:input_type -> channel.CreateRefundReq
+	48,  // 81: channel.Channel.QueryRefund:input_type -> channel.QueryRefundReq
+	35,  // 82: channel.Channel.CreatePayout:input_type -> channel.CreatePayoutReq
+	46,  // 83: channel.Channel.QueryPayout:input_type -> channel.QueryPayoutReq
+	50,  // 84: channel.Channel.CancelPayout:input_type -> channel.CancelPayoutReq
+	52,  // 85: channel.Channel.GetPayoutReceipt:input_type -> channel.GetPayoutReceiptReq
+	37,  // 86: channel.Channel.ParseCallback:input_type -> channel.ParseCallbackReq
+	60,  // 87: channel.Channel.QueryBalance:input_type -> channel.QueryBalanceReq
+	2,   // 88: channel.Channel.ListCurrencies:output_type -> channel.ListCurrenciesResp
+	5,   // 89: channel.Channel.ListPaymentMethods:output_type -> channel.ListPaymentMethodsResp
+	8,   // 90: channel.Channel.ListChannels:output_type -> channel.ListChannelsResp
+	10,  // 91: channel.Channel.UpsertChannel:output_type -> channel.UpsertChannelResp
+	13,  // 92: channel.Channel.ListChannelAccounts:output_type -> channel.ListChannelAccountsResp
+	15,  // 93: channel.Channel.UpsertChannelAccount:output_type -> channel.UpsertChannelAccountResp
+	18,  // 94: channel.Channel.ListChannelProducts:output_type -> channel.ListChannelProductsResp
+	20,  // 95: channel.Channel.UpsertChannelProduct:output_type -> channel.UpsertChannelProductResp
+	23,  // 96: channel.Channel.ListChannelPolicies:output_type -> channel.ListChannelPoliciesResp
+	25,  // 97: channel.Channel.BatchAssignChannelPolicies:output_type -> channel.BatchAssignChannelPoliciesResp
+	27,  // 98: channel.Channel.ClearChannelPolicies:output_type -> channel.ClearChannelPoliciesResp
+	30,  // 99: channel.Channel.ListChannelDomains:output_type -> channel.ListChannelDomainsResp
+	32,  // 100: channel.Channel.UpsertChannelDomain:output_type -> channel.UpsertChannelDomainResp
+	64,  // 101: channel.Channel.ListCircuitRules:output_type -> channel.ListCircuitRulesResp
+	66,  // 102: channel.Channel.UpsertCircuitRule:output_type -> channel.UpsertCircuitRuleResp
+	68,  // 103: channel.Channel.ResetCircuitState:output_type -> channel.ResetCircuitStateResp
+	71,  // 104: channel.Channel.ListChannelSchedules:output_type -> channel.ListChannelSchedulesResp
+	73,  // 105: channel.Channel.UpsertChannelSchedule:output_type -> channel.UpsertChannelScheduleResp
+	75,  // 106: channel.Channel.DeleteChannelSchedule:output_type -> channel.DeleteChannelScheduleResp
+	79,  // 107: channel.Channel.ListRouteRules:output_type -> channel.ListRouteRulesResp
+	81,  // 108: channel.Channel.UpsertRouteRule:output_type -> channel.UpsertRouteRuleResp
+	83,  // 109: channel.Channel.DeleteRouteRule:output_type -> channel.DeleteRouteRuleResp
+	86,  // 110: channel.Channel.ListErrorMappings:output_type -> channel.ListErrorMappingsResp
+	88,  // 111: channel.Channel.UpsertErrorMapping:output_type -> channel.UpsertErrorMappingResp
+	90,  // 112: channel.Channel.DeleteErrorMapping:output_type -> channel.DeleteErrorMappingResp
+	93,  // 113: channel.Channel.ListChannelBanks:output_type -> channel.ListChannelBanksResp
+	95,  // 114: channel.Channel.UpsertChannelBank:output_type -> channel.UpsertChannelBankResp
+	97,  // 115: channel.Channel.DeleteChannelBank:output_type -> channel.DeleteChannelBankResp
+	100, // 116: channel.Channel.ListChannelCostRules:output_type -> channel.ListChannelCostRulesResp
+	102, // 117: channel.Channel.UpsertChannelCostRule:output_type -> channel.UpsertChannelCostRuleResp
+	104, // 118: channel.Channel.DeleteChannelCostRule:output_type -> channel.DeleteChannelCostRuleResp
+	106, // 119: channel.Channel.EstimateChannelCost:output_type -> channel.EstimateChannelCostResp
+	109, // 120: channel.Channel.ListChannelBalances:output_type -> channel.ListChannelBalancesResp
+	111, // 121: channel.Channel.UpdateChannelBalanceAlert:output_type -> channel.UpdateChannelBalanceAlertResp
+	114, // 122: channel.Channel.ListChannelTradeLogs:output_type -> channel.ListChannelTradeLogsResp
+	117, // 123: channel.Channel.ListChannelAuditLogs:output_type -> channel.ListChannelAuditLogsResp
+	120, // 124: channel.Channel.ListChannelProxies:output_type -> channel.ListChannelProxiesResp
+	122, // 125: channel.Channel.UpsertChannelProxy:output_type -> channel.UpsertChannelProxyResp
+	124, // 126: channel.Channel.DeleteChannelProxy:output_type -> channel.DeleteChannelProxyResp
+	59,  // 127: channel.Channel.ListAdapterMetadata:output_type -> channel.ListAdapterMetadataResp
+	41,  // 128: channel.Channel.SelectRoute:output_type -> channel.SelectRouteResp
+	34,  // 129: channel.Channel.CreatePayin:output_type -> channel.CreatePayinResp
+	43,  // 130: channel.Channel.QueryPayin:output_type -> channel.QueryPayinResp
+	45,  // 131: channel.Channel.CreateRefund:output_type -> channel.CreateRefundResp
+	49,  // 132: channel.Channel.QueryRefund:output_type -> channel.QueryRefundResp
+	36,  // 133: channel.Channel.CreatePayout:output_type -> channel.CreatePayoutResp
+	47,  // 134: channel.Channel.QueryPayout:output_type -> channel.QueryPayoutResp
+	51,  // 135: channel.Channel.CancelPayout:output_type -> channel.CancelPayoutResp
+	53,  // 136: channel.Channel.GetPayoutReceipt:output_type -> channel.GetPayoutReceiptResp
+	38,  // 137: channel.Channel.ParseCallback:output_type -> channel.ParseCallbackResp
+	61,  // 138: channel.Channel.QueryBalance:output_type -> channel.QueryBalanceResp
+	88,  // [88:139] is the sub-list for method output_type
+	37,  // [37:88] is the sub-list for method input_type
+	37,  // [37:37] is the sub-list for extension type_name
+	37,  // [37:37] is the sub-list for extension extendee
+	0,   // [0:37] is the sub-list for field type_name
 }
 
 func init() { file_app_channel_rpc_channel_proto_init() }
@@ -10569,7 +13455,7 @@ func file_app_channel_rpc_channel_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_app_channel_rpc_channel_proto_rawDesc), len(file_app_channel_rpc_channel_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   99,
+			NumMessages:   126,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

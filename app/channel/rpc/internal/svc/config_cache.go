@@ -26,6 +26,7 @@ const (
 	CacheScopePolicy       = "policy"        // 多主体（商户/商户组/代理）通道产品策略（t_merchant_channel_policy）
 	CacheScopeCircuitRule  = "circuit_rule"  // 通道自动熔断规则（t_channel_circuit_rule）
 	CacheScopeSchedule     = "schedule"      // 通道定时维护/营业窗口（t_channel_schedule）
+	CacheScopeProxyPool    = "proxy_pool"    // 通道出口代理池（t_channel_proxy_pool）
 )
 
 // RouteRuleWithTargets 聚合单条启用中的路由规则及其按顺序排列的候选通道目标，便于路由引擎直接缓存与评分。
@@ -34,7 +35,7 @@ type RouteRuleWithTargets struct {
 	Targets []model.TRouteRuleTarget  `json:"targets"`
 }
 
-// ChannelConfigCache 统一托管通道域全部高频多行配置（成本、产品、路由、错误码映射、银行映射、域名池、策略、熔断规则、维护窗口）的
+// ChannelConfigCache 统一托管通道域全部高频多行配置（成本、产品、路由、错误码映射、银行映射、域名池、策略、熔断规则、维护窗口、出口代理池）的
 // 「L1 进程内缓存 + SingleFlight + L2 Redis + Pub/Sub 跨副本热更新」。
 type ChannelConfigCache struct {
 	db            sqlx.SqlConn
@@ -49,6 +50,7 @@ type ChannelConfigCache struct {
 	policies      *hotcache.Cache[[]model.TMerchantChannelPolicy]
 	circuitRules  *hotcache.Cache[[]model.TChannelCircuitRule]
 	schedules     *hotcache.Cache[[]model.TChannelSchedule]
+	proxies       *hotcache.Cache[map[string]model.TChannelProxyPool]
 }
 
 // NewChannelConfigCache 初始化通道高频配置二级缓存并自动向 hotcache.Manager 注册各作用域。
@@ -124,6 +126,12 @@ func NewChannelConfigCache(
 			L2Prefix: "hotcache:channel:schedule:",
 			L2:       l2,
 		}),
+		proxies: hotcache.New[map[string]model.TChannelProxyPool](hotcache.Options{
+			L1TTL:    minTTL(ruleL1TTL, 30*time.Second),
+			L2TTL:    minTTL(l2TTL, 3*time.Minute),
+			L2Prefix: "hotcache:channel:proxy:",
+			L2:       l2,
+		}),
 	}
 
 	if manager != nil {
@@ -140,6 +148,7 @@ func NewChannelConfigCache(
 		manager.Register(CacheScopePolicy, cc.policies)
 		manager.Register(CacheScopeCircuitRule, cc.circuitRules)
 		manager.Register(CacheScopeSchedule, cc.schedules)
+		manager.Register(CacheScopeProxyPool, cc.proxies)
 	}
 	return cc
 }
@@ -471,6 +480,35 @@ func (c *ChannelConfigCache) InvalidateSchedules(ctx context.Context, reason str
 		_ = c.schedules.Delete(ctx, "active")
 	}
 	return c.notify(ctx, CacheScopeSchedule, "", reason)
+}
+
+// GetActiveProxies 获取所有启用中的出口代理池映射（key=小写 proxy_name，L1+L2 热更缓存）。
+func (c *ChannelConfigCache) GetActiveProxies(ctx context.Context) (map[string]model.TChannelProxyPool, error) {
+	if c == nil || c.proxies == nil {
+		return nil, nil
+	}
+	return c.proxies.GetOrLoad(ctx, "active", func(loadCtx context.Context) (map[string]model.TChannelProxyPool, error) {
+		var rows []model.TChannelProxyPool
+		const q = "SELECT `id`,`proxy_name`,`proxy_type`,`endpoint`,`auth_ciphertext`,`egress_ip`,`status`,`remark`,`created_at`,`updated_at` " +
+			"FROM `t_channel_proxy_pool` WHERE `status` = 1 ORDER BY `id` ASC"
+		if err := c.db.QueryRowsCtx(loadCtx, &rows, q); err != nil {
+			return nil, err
+		}
+		out := make(map[string]model.TChannelProxyPool, len(rows))
+		for _, r := range rows {
+			out[strings.ToLower(strings.TrimSpace(r.ProxyName))] = r
+		}
+		return out, nil
+	})
+}
+
+// InvalidateProxies 淘汰出口代理池缓存并联动淘汰全集群账号凭据缓存，确保出口代理切换零重启即时生效。
+func (c *ChannelConfigCache) InvalidateProxies(ctx context.Context, reason string) error {
+	if c != nil && c.proxies != nil {
+		_ = c.proxies.Delete(ctx, "active")
+	}
+	_ = c.notify(ctx, CacheScopeProxyPool, "", reason)
+	return c.notify(ctx, CacheScopeChannel, "", reason)
 }
 
 // InvalidateAll 清空通道域全部 L1 缓存并向全集群广播热更新。

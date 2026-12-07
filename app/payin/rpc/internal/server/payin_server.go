@@ -78,25 +78,20 @@ func (s *PayinServer) ListPayinCreateFails(ctx context.Context, in *pb.ListPayin
 	return l.ListPayinCreateFails(in)
 }
 
-// 代收商户接入安全与收费规则（物理隔离于代付域）
-func (s *PayinServer) GetMerchantPayinAuth(ctx context.Context, in *pb.GetMerchantPayinAuthReq) (*pb.GetMerchantPayinAuthResp, error) {
-	l := logic.NewGetMerchantPayinAuthLogic(ctx, s.svcCtx)
-	return l.GetMerchantPayinAuth(in)
-}
-
-func (s *PayinServer) UpsertPayinMerchantKey(ctx context.Context, in *pb.UpsertPayinMerchantKeyReq) (*pb.UpsertPayinMerchantKeyResp, error) {
-	l := logic.NewUpsertPayinMerchantKeyLogic(ctx, s.svcCtx)
-	return l.UpsertPayinMerchantKey(in)
-}
-
+// 代收接入安全管理
 func (s *PayinServer) ListPayinMerchantKeys(ctx context.Context, in *pb.ListPayinMerchantKeysReq) (*pb.ListPayinMerchantKeysResp, error) {
 	l := logic.NewListPayinMerchantKeysLogic(ctx, s.svcCtx)
 	return l.ListPayinMerchantKeys(in)
 }
 
-func (s *PayinServer) UpsertPayinMerchantIP(ctx context.Context, in *pb.UpsertPayinMerchantIPReq) (*pb.UpsertPayinMerchantIPResp, error) {
-	l := logic.NewUpsertPayinMerchantIPLogic(ctx, s.svcCtx)
-	return l.UpsertPayinMerchantIP(in)
+func (s *PayinServer) CreatePayinMerchantKey(ctx context.Context, in *pb.CreatePayinMerchantKeyReq) (*pb.CreatePayinMerchantKeyResp, error) {
+	l := logic.NewCreatePayinMerchantKeyLogic(ctx, s.svcCtx)
+	return l.CreatePayinMerchantKey(in)
+}
+
+func (s *PayinServer) UpdatePayinMerchantKeyStatus(ctx context.Context, in *pb.UpdatePayinMerchantKeyStatusReq) (*pb.UpdatePayinMerchantKeyStatusResp, error) {
+	l := logic.NewUpdatePayinMerchantKeyStatusLogic(ctx, s.svcCtx)
+	return l.UpdatePayinMerchantKeyStatus(in)
 }
 
 func (s *PayinServer) ListPayinMerchantIPs(ctx context.Context, in *pb.ListPayinMerchantIPsReq) (*pb.ListPayinMerchantIPsResp, error) {
@@ -104,14 +99,19 @@ func (s *PayinServer) ListPayinMerchantIPs(ctx context.Context, in *pb.ListPayin
 	return l.ListPayinMerchantIPs(in)
 }
 
-func (s *PayinServer) UpsertPayinMerchantProduct(ctx context.Context, in *pb.UpsertPayinMerchantProductReq) (*pb.UpsertPayinMerchantProductResp, error) {
-	l := logic.NewUpsertPayinMerchantProductLogic(ctx, s.svcCtx)
-	return l.UpsertPayinMerchantProduct(in)
+func (s *PayinServer) UpsertPayinMerchantIP(ctx context.Context, in *pb.UpsertPayinMerchantIPReq) (*pb.UpsertPayinMerchantIPResp, error) {
+	l := logic.NewUpsertPayinMerchantIPLogic(ctx, s.svcCtx)
+	return l.UpsertPayinMerchantIP(in)
 }
 
-func (s *PayinServer) ListPayinMerchantProducts(ctx context.Context, in *pb.ListPayinMerchantProductsReq) (*pb.ListPayinMerchantProductsResp, error) {
-	l := logic.NewListPayinMerchantProductsLogic(ctx, s.svcCtx)
-	return l.ListPayinMerchantProducts(in)
+func (s *PayinServer) DeletePayinMerchantIP(ctx context.Context, in *pb.DeletePayinMerchantIPReq) (*pb.DeletePayinMerchantIPResp, error) {
+	l := logic.NewDeletePayinMerchantIPLogic(ctx, s.svcCtx)
+	return l.DeletePayinMerchantIP(in)
+}
+
+func (s *PayinServer) ListPayinMerchantWebhooks(ctx context.Context, in *pb.ListPayinMerchantWebhooksReq) (*pb.ListPayinMerchantWebhooksResp, error) {
+	l := logic.NewListPayinMerchantWebhooksLogic(ctx, s.svcCtx)
+	return l.ListPayinMerchantWebhooks(in)
 }
 
 func (s *PayinServer) UpsertPayinMerchantWebhook(ctx context.Context, in *pb.UpsertPayinMerchantWebhookReq) (*pb.UpsertPayinMerchantWebhookResp, error) {
@@ -119,9 +119,20 @@ func (s *PayinServer) UpsertPayinMerchantWebhook(ctx context.Context, in *pb.Ups
 	return l.UpsertPayinMerchantWebhook(in)
 }
 
-func (s *PayinServer) GetPayinMerchantWebhook(ctx context.Context, in *pb.GetPayinMerchantWebhookReq) (*pb.GetPayinMerchantWebhookResp, error) {
-	l := logic.NewGetPayinMerchantWebhookLogic(ctx, s.svcCtx)
-	return l.GetPayinMerchantWebhook(in)
+// 代收产品限额与收费规则
+func (s *PayinServer) ListPayinMerchantProducts(ctx context.Context, in *pb.ListPayinMerchantProductsReq) (*pb.ListPayinMerchantProductsResp, error) {
+	l := logic.NewListPayinMerchantProductsLogic(ctx, s.svcCtx)
+	return l.ListPayinMerchantProducts(in)
+}
+
+func (s *PayinServer) UpsertPayinMerchantProduct(ctx context.Context, in *pb.UpsertPayinMerchantProductReq) (*pb.UpsertPayinMerchantProductResp, error) {
+	l := logic.NewUpsertPayinMerchantProductLogic(ctx, s.svcCtx)
+	return l.UpsertPayinMerchantProduct(in)
+}
+
+func (s *PayinServer) ListPayinFeeRules(ctx context.Context, in *pb.ListPayinFeeRulesReq) (*pb.ListPayinFeeRulesResp, error) {
+	l := logic.NewListPayinFeeRulesLogic(ctx, s.svcCtx)
+	return l.ListPayinFeeRules(in)
 }
 
 func (s *PayinServer) UpsertPayinFeeRule(ctx context.Context, in *pb.UpsertPayinFeeRuleReq) (*pb.UpsertPayinFeeRuleResp, error) {
@@ -129,7 +140,8 @@ func (s *PayinServer) UpsertPayinFeeRule(ctx context.Context, in *pb.UpsertPayin
 	return l.UpsertPayinFeeRule(in)
 }
 
-func (s *PayinServer) ListPayinFeeRules(ctx context.Context, in *pb.ListPayinFeeRulesReq) (*pb.ListPayinFeeRulesResp, error) {
-	l := logic.NewListPayinFeeRulesLogic(ctx, s.svcCtx)
-	return l.ListPayinFeeRules(in)
+// 网关内网鉴权解析
+func (s *PayinServer) ResolvePayinAPIAuth(ctx context.Context, in *pb.ResolvePayinAPIAuthReq) (*pb.ResolvePayinAPIAuthResp, error) {
+	l := logic.NewResolvePayinAPIAuthLogic(ctx, s.svcCtx)
+	return l.ResolvePayinAPIAuth(in)
 }

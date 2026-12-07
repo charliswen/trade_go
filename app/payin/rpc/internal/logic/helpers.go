@@ -399,13 +399,6 @@ func enqueueMerchantPayinNotify(ctx context.Context, svcCtx *svc.ServiceContext,
 	})
 }
 
-func formatNullTime(nt sql.NullTime) string {
-	if !nt.Valid {
-		return ""
-	}
-	return nt.Time.UTC().Format(time.RFC3339)
-}
-
 func firstNonEmpty(vals ...string) string {
 	for _, v := range vals {
 		if strings.TrimSpace(v) != "" {

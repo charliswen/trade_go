@@ -2,8 +2,8 @@ package logic
 
 import (
 	"context"
-	"strings"
 
+	sq "github.com/Masterminds/squirrel"
 	"github.com/zeromicro/go-zero/core/logx"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -11,16 +11,17 @@ import (
 	"trade_go/app/payin/model"
 	"trade_go/app/payin/rpc/internal/svc"
 	"trade_go/app/payin/rpc/pb"
+	"trade_go/pkg/dbx"
 )
 
-// ListPayinMerchantKeysLogic 查询商户代收密钥列表（仅返回脱敏元信息，严禁返回明文对称密钥）。
+// ListPayinMerchantKeysLogic 负责查询代收商户 API 密钥列表（按状态与创建时间排序，绝不拉取对称密钥密文）。
 type ListPayinMerchantKeysLogic struct {
 	ctx    context.Context
 	svcCtx *svc.ServiceContext
 	logx.Logger
 }
 
-// NewListPayinMerchantKeysLogic 创建代收密钥列表查询处理器。
+// NewListPayinMerchantKeysLogic 创建代收商户密钥列表查询处理器。
 func NewListPayinMerchantKeysLogic(ctx context.Context, svcCtx *svc.ServiceContext) *ListPayinMerchantKeysLogic {
 	return &ListPayinMerchantKeysLogic{
 		ctx:    ctx,
@@ -29,36 +30,47 @@ func NewListPayinMerchantKeysLogic(ctx context.Context, svcCtx *svc.ServiceConte
 	}
 }
 
-// ListPayinMerchantKeys 按商户/应用/状态查询 t_payin_merchant_key。
+// ListPayinMerchantKeys 按商户、应用、环境与状态筛选代收密钥列表，SQL 层仅投影密文存在布尔标志。
 func (l *ListPayinMerchantKeysLogic) ListPayinMerchantKeys(in *pb.ListPayinMerchantKeysReq) (*pb.ListPayinMerchantKeysResp, error) {
-	var conds []string
-	var args []any
+	where := sq.And{}
 	if in.MerchantId > 0 {
-		conds = append(conds, "`merchant_id` = ?")
-		args = append(args, in.MerchantId)
+		where = append(where, sq.Eq{"`merchant_id`": in.MerchantId})
 	}
 	if in.AppId > 0 {
-		conds = append(conds, "`app_id` = ?")
-		args = append(args, in.AppId)
+		where = append(where, sq.Eq{"`app_id`": in.AppId})
+	}
+	if in.Env > 0 {
+		where = append(where, sq.Eq{"`env`": in.Env})
 	}
 	if in.Status > 0 {
-		conds = append(conds, "`status` = ?")
-		args = append(args, in.Status)
+		where = append(where, sq.Eq{"`status`": in.Status})
 	}
-	where := ""
-	if len(conds) > 0 {
-		where = "WHERE " + strings.Join(conds, " AND ")
+
+	sqlStr, args, err := dbx.Builder().
+		Select(
+			"`id`", "`key_no`", "`merchant_id`", "`app_id`", "`env`", "`key_name`",
+			"`sign_alg`", "`key_bits`", "`public_key`",
+			// 列表查询禁止读取真实密文，仅返回是否已托管非空标志供 toPayinMerchantKeyInfo 映射 has_secret。
+			"CASE WHEN `secret_ciphertext` IS NOT NULL AND `secret_ciphertext` <> '' THEN '1' ELSE '' END AS `secret_ciphertext`",
+			"`platform_key_ver`", "`status`", "`expired_at`", "`created_by`", "`updated_by`",
+			"`created_at`", "`updated_at`",
+		).
+		From("`t_payin_merchant_key`").
+		Where(where).
+		OrderBy("`status` ASC", "`id` DESC").
+		ToSql()
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "build payin merchant keys query failed: %v", err)
 	}
+
 	var rows []model.TPayinMerchantKey
-	if err := l.svcCtx.DB.QueryRowsCtx(l.ctx, &rows,
-		"SELECT `id`,`key_no`,`merchant_id`,`app_id`,`env`,`key_name`,`sign_alg`,`key_bits`,`public_key`,`secret_ciphertext`,`platform_key_ver`,`status`,`expired_at`,`created_by`,`updated_by`,`created_at`,`updated_at` FROM `t_payin_merchant_key` "+where+" ORDER BY `id` DESC LIMIT 200",
-		args...,
-	); err != nil {
-		return nil, status.Errorf(codes.Internal, "list payin merchant keys: %v", err)
+	if err := l.svcCtx.DB.QueryRowsCtx(l.ctx, &rows, sqlStr, args...); err != nil {
+		return nil, status.Errorf(codes.Internal, "query payin merchant keys failed: %v", err)
 	}
+
 	items := make([]*pb.PayinMerchantKeyInfo, 0, len(rows))
 	for i := range rows {
-		items = append(items, keyToPB(&rows[i]))
+		items = append(items, toPayinMerchantKeyInfo(&rows[i]))
 	}
 	return &pb.ListPayinMerchantKeysResp{Items: items}, nil
 }

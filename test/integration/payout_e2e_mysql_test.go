@@ -89,8 +89,7 @@ func TestPayoutEndToEndFullChainWithMySQL(t *testing.T) {
 	acctCode := "POE2E_SBX_ACC_" + runTag
 	prodCode := "POE2E_SBX_PROD_" + runTag
 	feeRuleCode := "POE2E_FEE_" + runTag
-	keyNo := "POE2E_KEY_" + runTag
-	hmacSecret := "e2e-payout-hmac-secret-" + runTag
+	hmacSecret := ""
 	notifySignSecret := "e2e-payout-notify-secret-" + runTag
 
 	var createdMerchantID uint64
@@ -299,12 +298,14 @@ ImRpc:
 	}
 	createdMerchantID = mResp.Merchant.Id
 
-	if _, err := payoutCli.UpsertPayoutMerchantKey(ctx, &payoutpb.UpsertPayoutMerchantKeyReq{
-		KeyNo: keyNo, MerchantId: createdMerchantID, Env: 1, KeyName: "E2E Payout HMAC",
-		SignAlg: auth.SignAlgHMACSHA256, HmacSecretPlain: hmacSecret, Status: 1, OperatorId: 1001,
-	}); err != nil {
-		t.Fatalf("UpsertPayoutMerchantKey failed: %v", err)
+	keyResp, err := payoutCli.CreatePayoutMerchantKey(ctx, &payoutpb.CreatePayoutMerchantKeyReq{
+		MerchantId: createdMerchantID, Env: 2, KeyName: "E2E Payout HMAC",
+		SignAlg: auth.SignAlgHMACSHA256, OperatorId: 1001,
+	})
+	if err != nil || keyResp.HmacSecret == "" {
+		t.Fatalf("CreatePayoutMerchantKey failed: resp=%+v err=%v", keyResp, err)
 	}
+	hmacSecret = keyResp.HmacSecret
 	if _, err := payoutCli.UpsertPayoutMerchantIP(ctx, &payoutpb.UpsertPayoutMerchantIPReq{
 		MerchantId: createdMerchantID, IpAddr: "127.0.0.1/32", Status: 1, OperatorId: 1001,
 	}); err != nil {

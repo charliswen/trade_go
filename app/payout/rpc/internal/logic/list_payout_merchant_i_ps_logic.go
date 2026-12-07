@@ -2,8 +2,8 @@ package logic
 
 import (
 	"context"
-	"strings"
 
+	sq "github.com/Masterminds/squirrel"
 	"github.com/zeromicro/go-zero/core/logx"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -11,16 +11,17 @@ import (
 	"trade_go/app/payout/model"
 	"trade_go/app/payout/rpc/internal/svc"
 	"trade_go/app/payout/rpc/pb"
+	"trade_go/pkg/dbx"
 )
 
-// ListPayoutMerchantIPsLogic 查询商户代付独立 API IP 白名单。
+// ListPayoutMerchantIPsLogic 负责查询代付 API 调用 IP 白名单列表。
 type ListPayoutMerchantIPsLogic struct {
 	ctx    context.Context
 	svcCtx *svc.ServiceContext
 	logx.Logger
 }
 
-// NewListPayoutMerchantIPsLogic 创建代付 IP 白名单查询处理器。
+// NewListPayoutMerchantIPsLogic 创建代付 API IP 白名单列表查询处理器。
 func NewListPayoutMerchantIPsLogic(ctx context.Context, svcCtx *svc.ServiceContext) *ListPayoutMerchantIPsLogic {
 	return &ListPayoutMerchantIPsLogic{
 		ctx:    ctx,
@@ -29,36 +30,37 @@ func NewListPayoutMerchantIPsLogic(ctx context.Context, svcCtx *svc.ServiceConte
 	}
 }
 
-// ListPayoutMerchantIPs 查询 t_payout_merchant_ip。
+// ListPayoutMerchantIPs 按商户、应用与启停状态筛选代付 API IP 白名单规则。
 func (l *ListPayoutMerchantIPsLogic) ListPayoutMerchantIPs(in *pb.ListPayoutMerchantIPsReq) (*pb.ListPayoutMerchantIPsResp, error) {
-	var conds []string
-	var args []any
+	where := sq.And{}
 	if in.MerchantId > 0 {
-		conds = append(conds, "`merchant_id` = ?")
-		args = append(args, in.MerchantId)
+		where = append(where, sq.Eq{"`merchant_id`": in.MerchantId})
 	}
 	if in.AppId > 0 {
-		conds = append(conds, "`app_id` = ?")
-		args = append(args, in.AppId)
+		where = append(where, sq.Eq{"`app_id`": in.AppId})
 	}
 	if in.Status > 0 {
-		conds = append(conds, "`status` = ?")
-		args = append(args, in.Status)
+		where = append(where, sq.Eq{"`status`": in.Status})
 	}
-	where := ""
-	if len(conds) > 0 {
-		where = "WHERE " + strings.Join(conds, " AND ")
+
+	sqlStr, args, err := dbx.Builder().
+		Select("`id`", "`merchant_id`", "`app_id`", "`ip_addr`", "`status`", "`remark`", "`created_by`", "`updated_by`", "`created_at`", "`updated_at`").
+		From("`t_payout_merchant_ip`").
+		Where(where).
+		OrderBy("`id` DESC").
+		ToSql()
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "build payout merchant ips query failed: %v", err)
 	}
+
 	var rows []model.TPayoutMerchantIp
-	if err := l.svcCtx.DB.QueryRowsCtx(l.ctx, &rows,
-		"SELECT `id`,`merchant_id`,`app_id`,`ip_addr`,`status`,`remark`,`created_by`,`updated_by`,`created_at`,`updated_at` FROM `t_payout_merchant_ip` "+where+" ORDER BY `id` DESC LIMIT 200",
-		args...,
-	); err != nil {
-		return nil, status.Errorf(codes.Internal, "list payout merchant ips: %v", err)
+	if err := l.svcCtx.DB.QueryRowsCtx(l.ctx, &rows, sqlStr, args...); err != nil {
+		return nil, status.Errorf(codes.Internal, "query payout merchant ips failed: %v", err)
 	}
+
 	items := make([]*pb.PayoutMerchantIPInfo, 0, len(rows))
 	for i := range rows {
-		items = append(items, ipToPB(&rows[i]))
+		items = append(items, toPayoutMerchantIPInfo(&rows[i]))
 	}
 	return &pb.ListPayoutMerchantIPsResp{Items: items}, nil
 }

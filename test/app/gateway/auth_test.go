@@ -166,3 +166,77 @@ func TestGatewayAuthPayinPayoutIsolationRSAAndReplay(t *testing.T) {
 		t.Fatalf("expected 401 on expired timestamp, got %d", recExp.Code)
 	}
 }
+
+// TestGatewayAuthMultiKeyGracePeriodRotation 验证密钥轮换宽限期内同时挂载多把有效密钥（新 RSA2 + 旧 HMAC-SHA256）：
+// 新旧密钥发起的合法请求均可验签放行，而未登记密钥必须被 401 拒绝。
+func TestGatewayAuthMultiKeyGracePeriodRotation(t *testing.T) {
+	privPEM, pubPEM := generateTestRSAKeyPair(t)
+	now := time.Date(2026, 12, 7, 15, 0, 0, 0, time.UTC)
+
+	provider := &stubCredProvider{
+		byScope: map[auth.BizScope]*auth.MerchantAPIAuth{
+			auth.ScopePayin: {
+				MerchantID: 2001,
+				MerchantNo: "M2001",
+				Allowed:    true,
+				Keys: []auth.AuthKeyMaterial{
+					{KeyNo: "PIK_NEW", SignAlg: auth.SignAlgRSA2, PublicKeyPEM: pubPEM},
+					{KeyNo: "PIK_OLD", SignAlg: auth.SignAlgHMACSHA256, HMACSecret: "old_grace_secret"},
+				},
+			},
+		},
+	}
+
+	mw := auth.NewMiddleware(auth.ScopePayin, provider, auth.Options{
+		Enabled:      true,
+		MaxClockSkew: 5 * time.Minute,
+		NowFunc:      func() time.Time { return now },
+	})
+	okHandler := func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusOK) }
+
+	tsStr := strconv.FormatInt(now.Unix(), 10)
+	bodyStr := `{"amount":"50.00"}`
+
+	// 1. 新 RSA2 密钥签名通过
+	canonicalNew := auth.BuildCanonicalString(http.MethodPost, "/api/v1/payin/orders", "", tsStr, "nonce_rot_new", []byte(bodyStr))
+	rsaSig, err := auth.SignRSA2(privPEM, canonicalNew)
+	if err != nil {
+		t.Fatalf("SignRSA2: %v", err)
+	}
+	reqNew := httptest.NewRequest(http.MethodPost, "/api/v1/payin/orders", bytes.NewBufferString(bodyStr))
+	reqNew.Header.Set(auth.HeaderMerchantNo, "M2001")
+	reqNew.Header.Set(auth.HeaderTimestamp, tsStr)
+	reqNew.Header.Set(auth.HeaderNonce, "nonce_rot_new")
+	reqNew.Header.Set(auth.HeaderSignature, rsaSig)
+	recNew := httptest.NewRecorder()
+	mw(okHandler)(recNew, reqNew)
+	if recNew.Code != http.StatusOK {
+		t.Fatalf("expected 200 with new active RSA2 key, got %d", recNew.Code)
+	}
+
+	// 2. 宽限期旧 HMAC 密钥签名依然通过
+	canonicalOld := auth.BuildCanonicalString(http.MethodPost, "/api/v1/payin/orders", "", tsStr, "nonce_rot_old", []byte(bodyStr))
+	reqOld := httptest.NewRequest(http.MethodPost, "/api/v1/payin/orders", bytes.NewBufferString(bodyStr))
+	reqOld.Header.Set(auth.HeaderMerchantNo, "M2001")
+	reqOld.Header.Set(auth.HeaderTimestamp, tsStr)
+	reqOld.Header.Set(auth.HeaderNonce, "nonce_rot_old")
+	reqOld.Header.Set(auth.HeaderSignature, auth.SignHMAC("old_grace_secret", canonicalOld))
+	recOld := httptest.NewRecorder()
+	mw(okHandler)(recOld, reqOld)
+	if recOld.Code != http.StatusOK {
+		t.Fatalf("expected 200 with grace-period HMAC key, got %d", recOld.Code)
+	}
+
+	// 3. 错误密钥签名必须返回 401
+	canonicalBad := auth.BuildCanonicalString(http.MethodPost, "/api/v1/payin/orders", "", tsStr, "nonce_rot_bad", []byte(bodyStr))
+	reqBad := httptest.NewRequest(http.MethodPost, "/api/v1/payin/orders", bytes.NewBufferString(bodyStr))
+	reqBad.Header.Set(auth.HeaderMerchantNo, "M2001")
+	reqBad.Header.Set(auth.HeaderTimestamp, tsStr)
+	reqBad.Header.Set(auth.HeaderNonce, "nonce_rot_bad")
+	reqBad.Header.Set(auth.HeaderSignature, auth.SignHMAC("wrong_secret", canonicalBad))
+	recBad := httptest.NewRecorder()
+	mw(okHandler)(recBad, reqBad)
+	if recBad.Code != http.StatusUnauthorized {
+		t.Fatalf("expected 401 with unrecognized key, got %d", recBad.Code)
+	}
+}

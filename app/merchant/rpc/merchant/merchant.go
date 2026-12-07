@@ -14,27 +14,53 @@ import (
 )
 
 type (
-	AuthenticateMerchantUserReq  = pb.AuthenticateMerchantUserReq
-	AuthenticateMerchantUserResp = pb.AuthenticateMerchantUserResp
-	BindReferrerReq              = pb.BindReferrerReq
-	BindReferrerResp             = pb.BindReferrerResp
-	CreateMerchantReq            = pb.CreateMerchantReq
-	CreateMerchantResp           = pb.CreateMerchantResp
-	GetMerchantReq               = pb.GetMerchantReq
-	GetMerchantResp              = pb.GetMerchantResp
-	ListMerchantsReq             = pb.ListMerchantsReq
-	ListMerchantsResp            = pb.ListMerchantsResp
-	ListReferrersReq             = pb.ListReferrersReq
-	ListReferrersResp            = pb.ListReferrersResp
-	MerchantInfo                 = pb.MerchantInfo
-	MerchantUserInfo             = pb.MerchantUserInfo
-	ReferrerBindingInfo          = pb.ReferrerBindingInfo
-	UpdateMerchantStatusReq      = pb.UpdateMerchantStatusReq
-	UpdateMerchantStatusResp     = pb.UpdateMerchantStatusResp
-	UpsertMerchantUserReq        = pb.UpsertMerchantUserReq
-	UpsertMerchantUserResp       = pb.UpsertMerchantUserResp
-	VerifyMerchantAccessReq      = pb.VerifyMerchantAccessReq
-	VerifyMerchantAccessResp     = pb.VerifyMerchantAccessResp
+	AuthenticateMerchantUserReq     = pb.AuthenticateMerchantUserReq
+	AuthenticateMerchantUserResp    = pb.AuthenticateMerchantUserResp
+	BindReferrerReq                 = pb.BindReferrerReq
+	BindReferrerResp                = pb.BindReferrerResp
+	CheckMerchantNoReq              = pb.CheckMerchantNoReq
+	CheckMerchantNoResp             = pb.CheckMerchantNoResp
+	CreateMerchantGroupReq          = pb.CreateMerchantGroupReq
+	CreateMerchantGroupResp         = pb.CreateMerchantGroupResp
+	CreateMerchantReq               = pb.CreateMerchantReq
+	CreateMerchantResp              = pb.CreateMerchantResp
+	GetMerchantReq                  = pb.GetMerchantReq
+	GetMerchantResp                 = pb.GetMerchantResp
+	InitialUserCredential           = pb.InitialUserCredential
+	ListMerchantAppsReq             = pb.ListMerchantAppsReq
+	ListMerchantAppsResp            = pb.ListMerchantAppsResp
+	ListMerchantGroupsReq           = pb.ListMerchantGroupsReq
+	ListMerchantGroupsResp          = pb.ListMerchantGroupsResp
+	ListMerchantUsersReq            = pb.ListMerchantUsersReq
+	ListMerchantUsersResp           = pb.ListMerchantUsersResp
+	ListMerchantsReq                = pb.ListMerchantsReq
+	ListMerchantsResp               = pb.ListMerchantsResp
+	ListReferrersReq                = pb.ListReferrersReq
+	ListReferrersResp               = pb.ListReferrersResp
+	MerchantAppInfo                 = pb.MerchantAppInfo
+	MerchantGroupBrief              = pb.MerchantGroupBrief
+	MerchantGroupInfo               = pb.MerchantGroupInfo
+	MerchantInfo                    = pb.MerchantInfo
+	MerchantUserInfo                = pb.MerchantUserInfo
+	ReferrerBindingInfo             = pb.ReferrerBindingInfo
+	ResetMerchantUserCredentialReq  = pb.ResetMerchantUserCredentialReq
+	ResetMerchantUserCredentialResp = pb.ResetMerchantUserCredentialResp
+	UpdateMerchantGroupReq          = pb.UpdateMerchantGroupReq
+	UpdateMerchantGroupResp         = pb.UpdateMerchantGroupResp
+	UpdateMerchantPortalIPReq       = pb.UpdateMerchantPortalIPReq
+	UpdateMerchantPortalIPResp      = pb.UpdateMerchantPortalIPResp
+	UpdateMerchantReq               = pb.UpdateMerchantReq
+	UpdateMerchantResp              = pb.UpdateMerchantResp
+	UpdateMerchantStatusReq         = pb.UpdateMerchantStatusReq
+	UpdateMerchantStatusResp        = pb.UpdateMerchantStatusResp
+	UpdateMerchantUserStatusReq     = pb.UpdateMerchantUserStatusReq
+	UpdateMerchantUserStatusResp    = pb.UpdateMerchantUserStatusResp
+	UpsertMerchantAppReq            = pb.UpsertMerchantAppReq
+	UpsertMerchantAppResp           = pb.UpsertMerchantAppResp
+	UpsertMerchantUserReq           = pb.UpsertMerchantUserReq
+	UpsertMerchantUserResp          = pb.UpsertMerchantUserResp
+	VerifyMerchantAccessReq         = pb.VerifyMerchantAccessReq
+	VerifyMerchantAccessResp        = pb.VerifyMerchantAccessResp
 
 	Merchant interface {
 		CreateMerchant(ctx context.Context, in *CreateMerchantReq, opts ...grpc.CallOption) (*CreateMerchantResp, error)
@@ -44,8 +70,19 @@ type (
 		BindReferrer(ctx context.Context, in *BindReferrerReq, opts ...grpc.CallOption) (*BindReferrerResp, error)
 		VerifyMerchantAccess(ctx context.Context, in *VerifyMerchantAccessReq, opts ...grpc.CallOption) (*VerifyMerchantAccessResp, error)
 		ListReferrers(ctx context.Context, in *ListReferrersReq, opts ...grpc.CallOption) (*ListReferrersResp, error)
+		CheckMerchantNo(ctx context.Context, in *CheckMerchantNoReq, opts ...grpc.CallOption) (*CheckMerchantNoResp, error)
+		UpdateMerchant(ctx context.Context, in *UpdateMerchantReq, opts ...grpc.CallOption) (*UpdateMerchantResp, error)
+		UpdateMerchantPortalIP(ctx context.Context, in *UpdateMerchantPortalIPReq, opts ...grpc.CallOption) (*UpdateMerchantPortalIPResp, error)
+		ListMerchantGroups(ctx context.Context, in *ListMerchantGroupsReq, opts ...grpc.CallOption) (*ListMerchantGroupsResp, error)
+		CreateMerchantGroup(ctx context.Context, in *CreateMerchantGroupReq, opts ...grpc.CallOption) (*CreateMerchantGroupResp, error)
+		UpdateMerchantGroup(ctx context.Context, in *UpdateMerchantGroupReq, opts ...grpc.CallOption) (*UpdateMerchantGroupResp, error)
+		ListMerchantUsers(ctx context.Context, in *ListMerchantUsersReq, opts ...grpc.CallOption) (*ListMerchantUsersResp, error)
 		UpsertMerchantUser(ctx context.Context, in *UpsertMerchantUserReq, opts ...grpc.CallOption) (*UpsertMerchantUserResp, error)
 		AuthenticateMerchantUser(ctx context.Context, in *AuthenticateMerchantUserReq, opts ...grpc.CallOption) (*AuthenticateMerchantUserResp, error)
+		UpdateMerchantUserStatus(ctx context.Context, in *UpdateMerchantUserStatusReq, opts ...grpc.CallOption) (*UpdateMerchantUserStatusResp, error)
+		ResetMerchantUserCredential(ctx context.Context, in *ResetMerchantUserCredentialReq, opts ...grpc.CallOption) (*ResetMerchantUserCredentialResp, error)
+		ListMerchantApps(ctx context.Context, in *ListMerchantAppsReq, opts ...grpc.CallOption) (*ListMerchantAppsResp, error)
+		UpsertMerchantApp(ctx context.Context, in *UpsertMerchantAppReq, opts ...grpc.CallOption) (*UpsertMerchantAppResp, error)
 	}
 
 	defaultMerchant struct {
@@ -94,6 +131,41 @@ func (m *defaultMerchant) ListReferrers(ctx context.Context, in *ListReferrersRe
 	return client.ListReferrers(ctx, in, opts...)
 }
 
+func (m *defaultMerchant) CheckMerchantNo(ctx context.Context, in *CheckMerchantNoReq, opts ...grpc.CallOption) (*CheckMerchantNoResp, error) {
+	client := pb.NewMerchantClient(m.cli.Conn())
+	return client.CheckMerchantNo(ctx, in, opts...)
+}
+
+func (m *defaultMerchant) UpdateMerchant(ctx context.Context, in *UpdateMerchantReq, opts ...grpc.CallOption) (*UpdateMerchantResp, error) {
+	client := pb.NewMerchantClient(m.cli.Conn())
+	return client.UpdateMerchant(ctx, in, opts...)
+}
+
+func (m *defaultMerchant) UpdateMerchantPortalIP(ctx context.Context, in *UpdateMerchantPortalIPReq, opts ...grpc.CallOption) (*UpdateMerchantPortalIPResp, error) {
+	client := pb.NewMerchantClient(m.cli.Conn())
+	return client.UpdateMerchantPortalIP(ctx, in, opts...)
+}
+
+func (m *defaultMerchant) ListMerchantGroups(ctx context.Context, in *ListMerchantGroupsReq, opts ...grpc.CallOption) (*ListMerchantGroupsResp, error) {
+	client := pb.NewMerchantClient(m.cli.Conn())
+	return client.ListMerchantGroups(ctx, in, opts...)
+}
+
+func (m *defaultMerchant) CreateMerchantGroup(ctx context.Context, in *CreateMerchantGroupReq, opts ...grpc.CallOption) (*CreateMerchantGroupResp, error) {
+	client := pb.NewMerchantClient(m.cli.Conn())
+	return client.CreateMerchantGroup(ctx, in, opts...)
+}
+
+func (m *defaultMerchant) UpdateMerchantGroup(ctx context.Context, in *UpdateMerchantGroupReq, opts ...grpc.CallOption) (*UpdateMerchantGroupResp, error) {
+	client := pb.NewMerchantClient(m.cli.Conn())
+	return client.UpdateMerchantGroup(ctx, in, opts...)
+}
+
+func (m *defaultMerchant) ListMerchantUsers(ctx context.Context, in *ListMerchantUsersReq, opts ...grpc.CallOption) (*ListMerchantUsersResp, error) {
+	client := pb.NewMerchantClient(m.cli.Conn())
+	return client.ListMerchantUsers(ctx, in, opts...)
+}
+
 func (m *defaultMerchant) UpsertMerchantUser(ctx context.Context, in *UpsertMerchantUserReq, opts ...grpc.CallOption) (*UpsertMerchantUserResp, error) {
 	client := pb.NewMerchantClient(m.cli.Conn())
 	return client.UpsertMerchantUser(ctx, in, opts...)
@@ -102,4 +174,24 @@ func (m *defaultMerchant) UpsertMerchantUser(ctx context.Context, in *UpsertMerc
 func (m *defaultMerchant) AuthenticateMerchantUser(ctx context.Context, in *AuthenticateMerchantUserReq, opts ...grpc.CallOption) (*AuthenticateMerchantUserResp, error) {
 	client := pb.NewMerchantClient(m.cli.Conn())
 	return client.AuthenticateMerchantUser(ctx, in, opts...)
+}
+
+func (m *defaultMerchant) UpdateMerchantUserStatus(ctx context.Context, in *UpdateMerchantUserStatusReq, opts ...grpc.CallOption) (*UpdateMerchantUserStatusResp, error) {
+	client := pb.NewMerchantClient(m.cli.Conn())
+	return client.UpdateMerchantUserStatus(ctx, in, opts...)
+}
+
+func (m *defaultMerchant) ResetMerchantUserCredential(ctx context.Context, in *ResetMerchantUserCredentialReq, opts ...grpc.CallOption) (*ResetMerchantUserCredentialResp, error) {
+	client := pb.NewMerchantClient(m.cli.Conn())
+	return client.ResetMerchantUserCredential(ctx, in, opts...)
+}
+
+func (m *defaultMerchant) ListMerchantApps(ctx context.Context, in *ListMerchantAppsReq, opts ...grpc.CallOption) (*ListMerchantAppsResp, error) {
+	client := pb.NewMerchantClient(m.cli.Conn())
+	return client.ListMerchantApps(ctx, in, opts...)
+}
+
+func (m *defaultMerchant) UpsertMerchantApp(ctx context.Context, in *UpsertMerchantAppReq, opts ...grpc.CallOption) (*UpsertMerchantAppResp, error) {
+	client := pb.NewMerchantClient(m.cli.Conn())
+	return client.UpsertMerchantApp(ctx, in, opts...)
 }

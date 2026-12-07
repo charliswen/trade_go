@@ -58,6 +58,41 @@ func (s *MerchantServer) ListReferrers(ctx context.Context, in *pb.ListReferrers
 	return l.ListReferrers(in)
 }
 
+func (s *MerchantServer) CheckMerchantNo(ctx context.Context, in *pb.CheckMerchantNoReq) (*pb.CheckMerchantNoResp, error) {
+	l := logic.NewCheckMerchantNoLogic(ctx, s.svcCtx)
+	return l.CheckMerchantNo(in)
+}
+
+func (s *MerchantServer) UpdateMerchant(ctx context.Context, in *pb.UpdateMerchantReq) (*pb.UpdateMerchantResp, error) {
+	l := logic.NewUpdateMerchantLogic(ctx, s.svcCtx)
+	return l.UpdateMerchant(in)
+}
+
+func (s *MerchantServer) UpdateMerchantPortalIP(ctx context.Context, in *pb.UpdateMerchantPortalIPReq) (*pb.UpdateMerchantPortalIPResp, error) {
+	l := logic.NewUpdateMerchantPortalIPLogic(ctx, s.svcCtx)
+	return l.UpdateMerchantPortalIP(in)
+}
+
+func (s *MerchantServer) ListMerchantGroups(ctx context.Context, in *pb.ListMerchantGroupsReq) (*pb.ListMerchantGroupsResp, error) {
+	l := logic.NewListMerchantGroupsLogic(ctx, s.svcCtx)
+	return l.ListMerchantGroups(in)
+}
+
+func (s *MerchantServer) CreateMerchantGroup(ctx context.Context, in *pb.CreateMerchantGroupReq) (*pb.CreateMerchantGroupResp, error) {
+	l := logic.NewCreateMerchantGroupLogic(ctx, s.svcCtx)
+	return l.CreateMerchantGroup(in)
+}
+
+func (s *MerchantServer) UpdateMerchantGroup(ctx context.Context, in *pb.UpdateMerchantGroupReq) (*pb.UpdateMerchantGroupResp, error) {
+	l := logic.NewUpdateMerchantGroupLogic(ctx, s.svcCtx)
+	return l.UpdateMerchantGroup(in)
+}
+
+func (s *MerchantServer) ListMerchantUsers(ctx context.Context, in *pb.ListMerchantUsersReq) (*pb.ListMerchantUsersResp, error) {
+	l := logic.NewListMerchantUsersLogic(ctx, s.svcCtx)
+	return l.ListMerchantUsers(in)
+}
+
 func (s *MerchantServer) UpsertMerchantUser(ctx context.Context, in *pb.UpsertMerchantUserReq) (*pb.UpsertMerchantUserResp, error) {
 	l := logic.NewUpsertMerchantUserLogic(ctx, s.svcCtx)
 	return l.UpsertMerchantUser(in)
@@ -66,4 +101,24 @@ func (s *MerchantServer) UpsertMerchantUser(ctx context.Context, in *pb.UpsertMe
 func (s *MerchantServer) AuthenticateMerchantUser(ctx context.Context, in *pb.AuthenticateMerchantUserReq) (*pb.AuthenticateMerchantUserResp, error) {
 	l := logic.NewAuthenticateMerchantUserLogic(ctx, s.svcCtx)
 	return l.AuthenticateMerchantUser(in)
+}
+
+func (s *MerchantServer) UpdateMerchantUserStatus(ctx context.Context, in *pb.UpdateMerchantUserStatusReq) (*pb.UpdateMerchantUserStatusResp, error) {
+	l := logic.NewUpdateMerchantUserStatusLogic(ctx, s.svcCtx)
+	return l.UpdateMerchantUserStatus(in)
+}
+
+func (s *MerchantServer) ResetMerchantUserCredential(ctx context.Context, in *pb.ResetMerchantUserCredentialReq) (*pb.ResetMerchantUserCredentialResp, error) {
+	l := logic.NewResetMerchantUserCredentialLogic(ctx, s.svcCtx)
+	return l.ResetMerchantUserCredential(in)
+}
+
+func (s *MerchantServer) ListMerchantApps(ctx context.Context, in *pb.ListMerchantAppsReq) (*pb.ListMerchantAppsResp, error) {
+	l := logic.NewListMerchantAppsLogic(ctx, s.svcCtx)
+	return l.ListMerchantApps(in)
+}
+
+func (s *MerchantServer) UpsertMerchantApp(ctx context.Context, in *pb.UpsertMerchantAppReq) (*pb.UpsertMerchantAppResp, error) {
+	l := logic.NewUpsertMerchantAppLogic(ctx, s.svcCtx)
+	return l.UpsertMerchantApp(in)
 }

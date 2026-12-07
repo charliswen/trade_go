@@ -19,15 +19,26 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	Merchant_CreateMerchant_FullMethodName           = "/merchant.Merchant/CreateMerchant"
-	Merchant_GetMerchant_FullMethodName              = "/merchant.Merchant/GetMerchant"
-	Merchant_ListMerchants_FullMethodName            = "/merchant.Merchant/ListMerchants"
-	Merchant_UpdateMerchantStatus_FullMethodName     = "/merchant.Merchant/UpdateMerchantStatus"
-	Merchant_BindReferrer_FullMethodName             = "/merchant.Merchant/BindReferrer"
-	Merchant_VerifyMerchantAccess_FullMethodName     = "/merchant.Merchant/VerifyMerchantAccess"
-	Merchant_ListReferrers_FullMethodName            = "/merchant.Merchant/ListReferrers"
-	Merchant_UpsertMerchantUser_FullMethodName       = "/merchant.Merchant/UpsertMerchantUser"
-	Merchant_AuthenticateMerchantUser_FullMethodName = "/merchant.Merchant/AuthenticateMerchantUser"
+	Merchant_CreateMerchant_FullMethodName              = "/merchant.Merchant/CreateMerchant"
+	Merchant_GetMerchant_FullMethodName                 = "/merchant.Merchant/GetMerchant"
+	Merchant_ListMerchants_FullMethodName               = "/merchant.Merchant/ListMerchants"
+	Merchant_UpdateMerchantStatus_FullMethodName        = "/merchant.Merchant/UpdateMerchantStatus"
+	Merchant_BindReferrer_FullMethodName                = "/merchant.Merchant/BindReferrer"
+	Merchant_VerifyMerchantAccess_FullMethodName        = "/merchant.Merchant/VerifyMerchantAccess"
+	Merchant_ListReferrers_FullMethodName               = "/merchant.Merchant/ListReferrers"
+	Merchant_CheckMerchantNo_FullMethodName             = "/merchant.Merchant/CheckMerchantNo"
+	Merchant_UpdateMerchant_FullMethodName              = "/merchant.Merchant/UpdateMerchant"
+	Merchant_UpdateMerchantPortalIP_FullMethodName      = "/merchant.Merchant/UpdateMerchantPortalIP"
+	Merchant_ListMerchantGroups_FullMethodName          = "/merchant.Merchant/ListMerchantGroups"
+	Merchant_CreateMerchantGroup_FullMethodName         = "/merchant.Merchant/CreateMerchantGroup"
+	Merchant_UpdateMerchantGroup_FullMethodName         = "/merchant.Merchant/UpdateMerchantGroup"
+	Merchant_ListMerchantUsers_FullMethodName           = "/merchant.Merchant/ListMerchantUsers"
+	Merchant_UpsertMerchantUser_FullMethodName          = "/merchant.Merchant/UpsertMerchantUser"
+	Merchant_AuthenticateMerchantUser_FullMethodName    = "/merchant.Merchant/AuthenticateMerchantUser"
+	Merchant_UpdateMerchantUserStatus_FullMethodName    = "/merchant.Merchant/UpdateMerchantUserStatus"
+	Merchant_ResetMerchantUserCredential_FullMethodName = "/merchant.Merchant/ResetMerchantUserCredential"
+	Merchant_ListMerchantApps_FullMethodName            = "/merchant.Merchant/ListMerchantApps"
+	Merchant_UpsertMerchantApp_FullMethodName           = "/merchant.Merchant/UpsertMerchantApp"
 )
 
 // MerchantClient is the client API for Merchant service.
@@ -41,8 +52,19 @@ type MerchantClient interface {
 	BindReferrer(ctx context.Context, in *BindReferrerReq, opts ...grpc.CallOption) (*BindReferrerResp, error)
 	VerifyMerchantAccess(ctx context.Context, in *VerifyMerchantAccessReq, opts ...grpc.CallOption) (*VerifyMerchantAccessResp, error)
 	ListReferrers(ctx context.Context, in *ListReferrersReq, opts ...grpc.CallOption) (*ListReferrersResp, error)
+	CheckMerchantNo(ctx context.Context, in *CheckMerchantNoReq, opts ...grpc.CallOption) (*CheckMerchantNoResp, error)
+	UpdateMerchant(ctx context.Context, in *UpdateMerchantReq, opts ...grpc.CallOption) (*UpdateMerchantResp, error)
+	UpdateMerchantPortalIP(ctx context.Context, in *UpdateMerchantPortalIPReq, opts ...grpc.CallOption) (*UpdateMerchantPortalIPResp, error)
+	ListMerchantGroups(ctx context.Context, in *ListMerchantGroupsReq, opts ...grpc.CallOption) (*ListMerchantGroupsResp, error)
+	CreateMerchantGroup(ctx context.Context, in *CreateMerchantGroupReq, opts ...grpc.CallOption) (*CreateMerchantGroupResp, error)
+	UpdateMerchantGroup(ctx context.Context, in *UpdateMerchantGroupReq, opts ...grpc.CallOption) (*UpdateMerchantGroupResp, error)
+	ListMerchantUsers(ctx context.Context, in *ListMerchantUsersReq, opts ...grpc.CallOption) (*ListMerchantUsersResp, error)
 	UpsertMerchantUser(ctx context.Context, in *UpsertMerchantUserReq, opts ...grpc.CallOption) (*UpsertMerchantUserResp, error)
 	AuthenticateMerchantUser(ctx context.Context, in *AuthenticateMerchantUserReq, opts ...grpc.CallOption) (*AuthenticateMerchantUserResp, error)
+	UpdateMerchantUserStatus(ctx context.Context, in *UpdateMerchantUserStatusReq, opts ...grpc.CallOption) (*UpdateMerchantUserStatusResp, error)
+	ResetMerchantUserCredential(ctx context.Context, in *ResetMerchantUserCredentialReq, opts ...grpc.CallOption) (*ResetMerchantUserCredentialResp, error)
+	ListMerchantApps(ctx context.Context, in *ListMerchantAppsReq, opts ...grpc.CallOption) (*ListMerchantAppsResp, error)
+	UpsertMerchantApp(ctx context.Context, in *UpsertMerchantAppReq, opts ...grpc.CallOption) (*UpsertMerchantAppResp, error)
 }
 
 type merchantClient struct {
@@ -123,6 +145,76 @@ func (c *merchantClient) ListReferrers(ctx context.Context, in *ListReferrersReq
 	return out, nil
 }
 
+func (c *merchantClient) CheckMerchantNo(ctx context.Context, in *CheckMerchantNoReq, opts ...grpc.CallOption) (*CheckMerchantNoResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CheckMerchantNoResp)
+	err := c.cc.Invoke(ctx, Merchant_CheckMerchantNo_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *merchantClient) UpdateMerchant(ctx context.Context, in *UpdateMerchantReq, opts ...grpc.CallOption) (*UpdateMerchantResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdateMerchantResp)
+	err := c.cc.Invoke(ctx, Merchant_UpdateMerchant_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *merchantClient) UpdateMerchantPortalIP(ctx context.Context, in *UpdateMerchantPortalIPReq, opts ...grpc.CallOption) (*UpdateMerchantPortalIPResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdateMerchantPortalIPResp)
+	err := c.cc.Invoke(ctx, Merchant_UpdateMerchantPortalIP_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *merchantClient) ListMerchantGroups(ctx context.Context, in *ListMerchantGroupsReq, opts ...grpc.CallOption) (*ListMerchantGroupsResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListMerchantGroupsResp)
+	err := c.cc.Invoke(ctx, Merchant_ListMerchantGroups_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *merchantClient) CreateMerchantGroup(ctx context.Context, in *CreateMerchantGroupReq, opts ...grpc.CallOption) (*CreateMerchantGroupResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CreateMerchantGroupResp)
+	err := c.cc.Invoke(ctx, Merchant_CreateMerchantGroup_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *merchantClient) UpdateMerchantGroup(ctx context.Context, in *UpdateMerchantGroupReq, opts ...grpc.CallOption) (*UpdateMerchantGroupResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdateMerchantGroupResp)
+	err := c.cc.Invoke(ctx, Merchant_UpdateMerchantGroup_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *merchantClient) ListMerchantUsers(ctx context.Context, in *ListMerchantUsersReq, opts ...grpc.CallOption) (*ListMerchantUsersResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListMerchantUsersResp)
+	err := c.cc.Invoke(ctx, Merchant_ListMerchantUsers_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *merchantClient) UpsertMerchantUser(ctx context.Context, in *UpsertMerchantUserReq, opts ...grpc.CallOption) (*UpsertMerchantUserResp, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(UpsertMerchantUserResp)
@@ -143,6 +235,46 @@ func (c *merchantClient) AuthenticateMerchantUser(ctx context.Context, in *Authe
 	return out, nil
 }
 
+func (c *merchantClient) UpdateMerchantUserStatus(ctx context.Context, in *UpdateMerchantUserStatusReq, opts ...grpc.CallOption) (*UpdateMerchantUserStatusResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdateMerchantUserStatusResp)
+	err := c.cc.Invoke(ctx, Merchant_UpdateMerchantUserStatus_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *merchantClient) ResetMerchantUserCredential(ctx context.Context, in *ResetMerchantUserCredentialReq, opts ...grpc.CallOption) (*ResetMerchantUserCredentialResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ResetMerchantUserCredentialResp)
+	err := c.cc.Invoke(ctx, Merchant_ResetMerchantUserCredential_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *merchantClient) ListMerchantApps(ctx context.Context, in *ListMerchantAppsReq, opts ...grpc.CallOption) (*ListMerchantAppsResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListMerchantAppsResp)
+	err := c.cc.Invoke(ctx, Merchant_ListMerchantApps_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *merchantClient) UpsertMerchantApp(ctx context.Context, in *UpsertMerchantAppReq, opts ...grpc.CallOption) (*UpsertMerchantAppResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpsertMerchantAppResp)
+	err := c.cc.Invoke(ctx, Merchant_UpsertMerchantApp_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // MerchantServer is the server API for Merchant service.
 // All implementations must embed UnimplementedMerchantServer
 // for forward compatibility.
@@ -154,8 +286,19 @@ type MerchantServer interface {
 	BindReferrer(context.Context, *BindReferrerReq) (*BindReferrerResp, error)
 	VerifyMerchantAccess(context.Context, *VerifyMerchantAccessReq) (*VerifyMerchantAccessResp, error)
 	ListReferrers(context.Context, *ListReferrersReq) (*ListReferrersResp, error)
+	CheckMerchantNo(context.Context, *CheckMerchantNoReq) (*CheckMerchantNoResp, error)
+	UpdateMerchant(context.Context, *UpdateMerchantReq) (*UpdateMerchantResp, error)
+	UpdateMerchantPortalIP(context.Context, *UpdateMerchantPortalIPReq) (*UpdateMerchantPortalIPResp, error)
+	ListMerchantGroups(context.Context, *ListMerchantGroupsReq) (*ListMerchantGroupsResp, error)
+	CreateMerchantGroup(context.Context, *CreateMerchantGroupReq) (*CreateMerchantGroupResp, error)
+	UpdateMerchantGroup(context.Context, *UpdateMerchantGroupReq) (*UpdateMerchantGroupResp, error)
+	ListMerchantUsers(context.Context, *ListMerchantUsersReq) (*ListMerchantUsersResp, error)
 	UpsertMerchantUser(context.Context, *UpsertMerchantUserReq) (*UpsertMerchantUserResp, error)
 	AuthenticateMerchantUser(context.Context, *AuthenticateMerchantUserReq) (*AuthenticateMerchantUserResp, error)
+	UpdateMerchantUserStatus(context.Context, *UpdateMerchantUserStatusReq) (*UpdateMerchantUserStatusResp, error)
+	ResetMerchantUserCredential(context.Context, *ResetMerchantUserCredentialReq) (*ResetMerchantUserCredentialResp, error)
+	ListMerchantApps(context.Context, *ListMerchantAppsReq) (*ListMerchantAppsResp, error)
+	UpsertMerchantApp(context.Context, *UpsertMerchantAppReq) (*UpsertMerchantAppResp, error)
 	mustEmbedUnimplementedMerchantServer()
 }
 
@@ -187,11 +330,44 @@ func (UnimplementedMerchantServer) VerifyMerchantAccess(context.Context, *Verify
 func (UnimplementedMerchantServer) ListReferrers(context.Context, *ListReferrersReq) (*ListReferrersResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListReferrers not implemented")
 }
+func (UnimplementedMerchantServer) CheckMerchantNo(context.Context, *CheckMerchantNoReq) (*CheckMerchantNoResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method CheckMerchantNo not implemented")
+}
+func (UnimplementedMerchantServer) UpdateMerchant(context.Context, *UpdateMerchantReq) (*UpdateMerchantResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpdateMerchant not implemented")
+}
+func (UnimplementedMerchantServer) UpdateMerchantPortalIP(context.Context, *UpdateMerchantPortalIPReq) (*UpdateMerchantPortalIPResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpdateMerchantPortalIP not implemented")
+}
+func (UnimplementedMerchantServer) ListMerchantGroups(context.Context, *ListMerchantGroupsReq) (*ListMerchantGroupsResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListMerchantGroups not implemented")
+}
+func (UnimplementedMerchantServer) CreateMerchantGroup(context.Context, *CreateMerchantGroupReq) (*CreateMerchantGroupResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method CreateMerchantGroup not implemented")
+}
+func (UnimplementedMerchantServer) UpdateMerchantGroup(context.Context, *UpdateMerchantGroupReq) (*UpdateMerchantGroupResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpdateMerchantGroup not implemented")
+}
+func (UnimplementedMerchantServer) ListMerchantUsers(context.Context, *ListMerchantUsersReq) (*ListMerchantUsersResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListMerchantUsers not implemented")
+}
 func (UnimplementedMerchantServer) UpsertMerchantUser(context.Context, *UpsertMerchantUserReq) (*UpsertMerchantUserResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method UpsertMerchantUser not implemented")
 }
 func (UnimplementedMerchantServer) AuthenticateMerchantUser(context.Context, *AuthenticateMerchantUserReq) (*AuthenticateMerchantUserResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method AuthenticateMerchantUser not implemented")
+}
+func (UnimplementedMerchantServer) UpdateMerchantUserStatus(context.Context, *UpdateMerchantUserStatusReq) (*UpdateMerchantUserStatusResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpdateMerchantUserStatus not implemented")
+}
+func (UnimplementedMerchantServer) ResetMerchantUserCredential(context.Context, *ResetMerchantUserCredentialReq) (*ResetMerchantUserCredentialResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method ResetMerchantUserCredential not implemented")
+}
+func (UnimplementedMerchantServer) ListMerchantApps(context.Context, *ListMerchantAppsReq) (*ListMerchantAppsResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListMerchantApps not implemented")
+}
+func (UnimplementedMerchantServer) UpsertMerchantApp(context.Context, *UpsertMerchantAppReq) (*UpsertMerchantAppResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpsertMerchantApp not implemented")
 }
 func (UnimplementedMerchantServer) mustEmbedUnimplementedMerchantServer() {}
 func (UnimplementedMerchantServer) testEmbeddedByValue()                  {}
@@ -340,6 +516,132 @@ func _Merchant_ListReferrers_Handler(srv interface{}, ctx context.Context, dec f
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Merchant_CheckMerchantNo_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CheckMerchantNoReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MerchantServer).CheckMerchantNo(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Merchant_CheckMerchantNo_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MerchantServer).CheckMerchantNo(ctx, req.(*CheckMerchantNoReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Merchant_UpdateMerchant_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateMerchantReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MerchantServer).UpdateMerchant(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Merchant_UpdateMerchant_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MerchantServer).UpdateMerchant(ctx, req.(*UpdateMerchantReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Merchant_UpdateMerchantPortalIP_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateMerchantPortalIPReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MerchantServer).UpdateMerchantPortalIP(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Merchant_UpdateMerchantPortalIP_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MerchantServer).UpdateMerchantPortalIP(ctx, req.(*UpdateMerchantPortalIPReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Merchant_ListMerchantGroups_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListMerchantGroupsReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MerchantServer).ListMerchantGroups(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Merchant_ListMerchantGroups_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MerchantServer).ListMerchantGroups(ctx, req.(*ListMerchantGroupsReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Merchant_CreateMerchantGroup_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CreateMerchantGroupReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MerchantServer).CreateMerchantGroup(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Merchant_CreateMerchantGroup_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MerchantServer).CreateMerchantGroup(ctx, req.(*CreateMerchantGroupReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Merchant_UpdateMerchantGroup_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateMerchantGroupReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MerchantServer).UpdateMerchantGroup(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Merchant_UpdateMerchantGroup_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MerchantServer).UpdateMerchantGroup(ctx, req.(*UpdateMerchantGroupReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Merchant_ListMerchantUsers_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListMerchantUsersReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MerchantServer).ListMerchantUsers(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Merchant_ListMerchantUsers_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MerchantServer).ListMerchantUsers(ctx, req.(*ListMerchantUsersReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _Merchant_UpsertMerchantUser_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(UpsertMerchantUserReq)
 	if err := dec(in); err != nil {
@@ -372,6 +674,78 @@ func _Merchant_AuthenticateMerchantUser_Handler(srv interface{}, ctx context.Con
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(MerchantServer).AuthenticateMerchantUser(ctx, req.(*AuthenticateMerchantUserReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Merchant_UpdateMerchantUserStatus_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateMerchantUserStatusReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MerchantServer).UpdateMerchantUserStatus(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Merchant_UpdateMerchantUserStatus_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MerchantServer).UpdateMerchantUserStatus(ctx, req.(*UpdateMerchantUserStatusReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Merchant_ResetMerchantUserCredential_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ResetMerchantUserCredentialReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MerchantServer).ResetMerchantUserCredential(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Merchant_ResetMerchantUserCredential_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MerchantServer).ResetMerchantUserCredential(ctx, req.(*ResetMerchantUserCredentialReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Merchant_ListMerchantApps_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListMerchantAppsReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MerchantServer).ListMerchantApps(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Merchant_ListMerchantApps_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MerchantServer).ListMerchantApps(ctx, req.(*ListMerchantAppsReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Merchant_UpsertMerchantApp_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpsertMerchantAppReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MerchantServer).UpsertMerchantApp(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Merchant_UpsertMerchantApp_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MerchantServer).UpsertMerchantApp(ctx, req.(*UpsertMerchantAppReq))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -412,12 +786,56 @@ var Merchant_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _Merchant_ListReferrers_Handler,
 		},
 		{
+			MethodName: "CheckMerchantNo",
+			Handler:    _Merchant_CheckMerchantNo_Handler,
+		},
+		{
+			MethodName: "UpdateMerchant",
+			Handler:    _Merchant_UpdateMerchant_Handler,
+		},
+		{
+			MethodName: "UpdateMerchantPortalIP",
+			Handler:    _Merchant_UpdateMerchantPortalIP_Handler,
+		},
+		{
+			MethodName: "ListMerchantGroups",
+			Handler:    _Merchant_ListMerchantGroups_Handler,
+		},
+		{
+			MethodName: "CreateMerchantGroup",
+			Handler:    _Merchant_CreateMerchantGroup_Handler,
+		},
+		{
+			MethodName: "UpdateMerchantGroup",
+			Handler:    _Merchant_UpdateMerchantGroup_Handler,
+		},
+		{
+			MethodName: "ListMerchantUsers",
+			Handler:    _Merchant_ListMerchantUsers_Handler,
+		},
+		{
 			MethodName: "UpsertMerchantUser",
 			Handler:    _Merchant_UpsertMerchantUser_Handler,
 		},
 		{
 			MethodName: "AuthenticateMerchantUser",
 			Handler:    _Merchant_AuthenticateMerchantUser_Handler,
+		},
+		{
+			MethodName: "UpdateMerchantUserStatus",
+			Handler:    _Merchant_UpdateMerchantUserStatus_Handler,
+		},
+		{
+			MethodName: "ResetMerchantUserCredential",
+			Handler:    _Merchant_ResetMerchantUserCredential_Handler,
+		},
+		{
+			MethodName: "ListMerchantApps",
+			Handler:    _Merchant_ListMerchantApps_Handler,
+		},
+		{
+			MethodName: "UpsertMerchantApp",
+			Handler:    _Merchant_UpsertMerchantApp_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

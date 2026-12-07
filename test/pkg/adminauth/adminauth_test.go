@@ -1,8 +1,12 @@
 package adminauth_test
 
 import (
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -101,5 +105,78 @@ func TestVerifierRejectsExpiredAndTampered(t *testing.T) {
 	}))(rec, reqNoPerm)
 	if rec.Code != http.StatusForbidden {
 		t.Fatalf("expected 403, got %d", rec.Code)
+	}
+}
+
+// TestVerifierMatchesPlatformAdmin10LineCanonical 验证按 platform_admin 10 行规范构造的请求可验签通过，
+// 且篡改 X-Admin-Login-Name 或 X-Trace-Id 时必须拒绝。
+func TestVerifierMatchesPlatformAdmin10LineCanonical(t *testing.T) {
+	now := time.Date(2026, 12, 4, 13, 0, 0, 0, time.UTC)
+	secret := []byte("0123456789abcdef0123456789abcdef")
+
+	verifier := adminauth.NewVerifier(adminauth.Config{
+		ExpectedBizDomain: "acquiring",
+		SigningKeys:       map[string][]byte{"v1": secret},
+		MaxClockSkew:      60 * time.Second,
+		NowFunc:           func() time.Time { return now },
+	})
+
+	perms := "acquiring.access,acquiring.merchant.view"
+	digestSum := sha256.Sum256([]byte(perms))
+	permsDigest := hex.EncodeToString(digestSum[:])
+	ts := "1796389200"
+	traceID := "5b32fadcf6286e2c3f80d6248449d9cd"
+
+	canonical := strings.Join([]string{
+		ts,
+		"acquiring",
+		http.MethodGet,
+		"/v1/me",
+		"1",
+		"root",
+		"true",
+		permsDigest,
+		"127.0.0.1",
+		traceID,
+	}, "\n")
+	mac := hmac.New(sha256.New, secret)
+	_, _ = mac.Write([]byte(canonical))
+	sig := hex.EncodeToString(mac.Sum(nil))
+
+	newReq := func() *http.Request {
+		r := httptest.NewRequest(http.MethodGet, "/v1/me", nil)
+		r.Header.Set(adminauth.HeaderBizDomain, "acquiring")
+		r.Header.Set(adminauth.HeaderAccountID, "1")
+		r.Header.Set(adminauth.HeaderLoginName, "root")
+		r.Header.Set(adminauth.HeaderDisplayName, "%E8%B6%85%E7%AE%A1")
+		r.Header.Set(adminauth.HeaderIsSuper, "true")
+		r.Header.Set(adminauth.HeaderPermissions, perms)
+		r.Header.Set(adminauth.HeaderPermissionsDigest, permsDigest)
+		r.Header.Set(adminauth.HeaderClientIP, "127.0.0.1")
+		r.Header.Set("X-Trace-Id", traceID)
+		r.Header.Set(adminauth.HeaderTimestamp, ts)
+		r.Header.Set(adminauth.HeaderKeyVersion, "v1")
+		r.Header.Set(adminauth.HeaderSignature, sig)
+		return r
+	}
+
+	ac, err := verifier.Verify(newReq())
+	if err != nil {
+		t.Fatalf("expected 10-line canonical verify success, got err: %v", err)
+	}
+	if ac.AccountID != 1 || ac.LoginName != "root" || ac.TraceID != traceID || !ac.IsSuper {
+		t.Fatalf("unexpected admin context: %+v", ac)
+	}
+
+	reqTamperLogin := newReq()
+	reqTamperLogin.Header.Set(adminauth.HeaderLoginName, "attacker")
+	if _, err := verifier.Verify(reqTamperLogin); err == nil {
+		t.Fatal("expected tampered X-Admin-Login-Name to fail verification")
+	}
+
+	reqTamperTrace := newReq()
+	reqTamperTrace.Header.Set("X-Trace-Id", "00000000000000000000000000000000")
+	if _, err := verifier.Verify(reqTamperTrace); err == nil {
+		t.Fatal("expected tampered X-Trace-Id to fail verification")
 	}
 }

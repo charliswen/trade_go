@@ -3,6 +3,7 @@ package svc
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"time"
 
@@ -57,9 +58,9 @@ func NewServiceContext(c config.Config) *ServiceContext {
 	}
 }
 
-// rpcCredentialProvider 为 gateway 默认凭据提供者：
-//   - 先调用 merchant-rpc.VerifyMerchantAccess 校验商户状态、业务开关与分组/代理链；
-//   - 再按 BizScope 物理隔离拉取专属密钥与白名单：代收调 payin-rpc，代付调 payout-rpc，严禁跨业务混用。
+// rpcCredentialProvider 为 gateway 隔离凭据提供者：
+// 先调用 merchant-rpc.VerifyMerchantAccess 校验商户状态、业务开关与分组/代理链；
+// 再严格按 scope 分别调用 payin-rpc.ResolvePayinAPIAuth 或 payout-rpc.ResolvePayoutAPIAuth 加载隔离的 IP 白名单与多密钥轮换集合。
 type rpcCredentialProvider struct {
 	merchantRpc merchant.Merchant
 	payinRpc    payin.Payin
@@ -91,40 +92,58 @@ func (p *rpcCredentialProvider) LoadMerchantAPIAuth(ctx context.Context, scope a
 		return out, nil
 	}
 
-	// 按业务域物理隔离加载专属密钥与 IP 白名单
+	const productionEnv int32 = 2
 	switch scope {
 	case auth.ScopePayin:
-		if p.payinRpc != nil {
-			authResp, err := p.payinRpc.GetMerchantPayinAuth(ctx, &payinpb.GetMerchantPayinAuthReq{
-				MerchantId: out.MerchantID,
-				AppId:      appID,
+		authResp, err := p.payinRpc.ResolvePayinAPIAuth(ctx, &payinpb.ResolvePayinAPIAuthReq{
+			MerchantId: out.MerchantID,
+			AppId:      appID,
+			Env:        productionEnv,
+		})
+		if err != nil {
+			return nil, err
+		}
+		out.IPWhitelist = authResp.IpWhitelist
+		for _, k := range authResp.Keys {
+			if k == nil {
+				continue
+			}
+			out.Keys = append(out.Keys, auth.AuthKeyMaterial{
+				KeyNo:        k.KeyNo,
+				SignAlg:      k.SignAlg,
+				PublicKeyPEM: k.PublicKey,
+				HMACSecret:   k.HmacSecret,
 			})
-			if err != nil {
-				return nil, err
-			}
-			if authResp != nil {
-				out.IPWhitelist = authResp.IpWhitelist
-				out.SignAlg = authResp.SignAlg
-				out.PublicKeyPEM = authResp.PublicKeyPem
-				out.HMACSecret = authResp.HmacSecret
-			}
 		}
 	case auth.ScopePayout:
-		if p.payoutRpc != nil {
-			authResp, err := p.payoutRpc.GetMerchantPayoutAuth(ctx, &payoutpb.GetMerchantPayoutAuthReq{
-				MerchantId: out.MerchantID,
-				AppId:      appID,
-			})
-			if err != nil {
-				return nil, err
-			}
-			if authResp != nil {
-				out.IPWhitelist = authResp.IpWhitelist
-				out.SignAlg = authResp.SignAlg
-				out.PublicKeyPEM = authResp.PublicKeyPem
-				out.HMACSecret = authResp.HmacSecret
-			}
+		authResp, err := p.payoutRpc.ResolvePayoutAPIAuth(ctx, &payoutpb.ResolvePayoutAPIAuthReq{
+			MerchantId: out.MerchantID,
+			AppId:      appID,
+			Env:        productionEnv,
+		})
+		if err != nil {
+			return nil, err
 		}
+		out.IPWhitelist = authResp.IpWhitelist
+		for _, k := range authResp.Keys {
+			if k == nil {
+				continue
+			}
+			out.Keys = append(out.Keys, auth.AuthKeyMaterial{
+				KeyNo:        k.KeyNo,
+				SignAlg:      k.SignAlg,
+				PublicKeyPEM: k.PublicKey,
+				HMACSecret:   k.HmacSecret,
+			})
+		}
+	default:
+		return nil, fmt.Errorf("gateway: unsupported auth scope %d", scope)
+	}
+
+	if len(out.Keys) > 0 {
+		out.SignAlg = out.Keys[0].SignAlg
+		out.PublicKeyPEM = out.Keys[0].PublicKeyPEM
+		out.HMACSecret = out.Keys[0].HMACSecret
 	}
 	return out, nil
 }

@@ -92,8 +92,7 @@ func TestPayinEndToEndFullChainWithMySQL(t *testing.T) {
 	costCode := "E2E_COST_" + runTag
 	feeRulePayin := "E2E_FEE_PI_" + runTag
 	feeRuleRefund := "E2E_FEE_RF_" + runTag
-	keyNo := "E2E_KEY_" + runTag
-	hmacSecret := "e2e-payin-hmac-secret-" + runTag
+	hmacSecret := ""
 	notifySignSecret := "e2e-notify-sign-secret-" + runTag
 
 	var createdMerchantID uint64
@@ -365,18 +364,17 @@ ImRpc:
 	}
 	createdMerchantID = mResp.Merchant.Id
 
-	if _, err := payinCli.UpsertPayinMerchantKey(ctx, &payinpb.UpsertPayinMerchantKeyReq{
-		KeyNo:           keyNo,
-		MerchantId:      createdMerchantID,
-		Env:             1,
-		KeyName:         "E2E HMAC Key",
-		SignAlg:         auth.SignAlgHMACSHA256,
-		HmacSecretPlain: hmacSecret,
-		Status:          1,
-		OperatorId:      1001,
-	}); err != nil {
-		t.Fatalf("UpsertPayinMerchantKey failed: %v", err)
+	keyResp, err := payinCli.CreatePayinMerchantKey(ctx, &payinpb.CreatePayinMerchantKeyReq{
+		MerchantId: createdMerchantID,
+		Env:        2, // 2: Production（匹配 gateway.ResolvePayinAPIAuth）
+		KeyName:    "E2E HMAC Key",
+		SignAlg:    auth.SignAlgHMACSHA256,
+		OperatorId: 1001,
+	})
+	if err != nil || keyResp.HmacSecret == "" {
+		t.Fatalf("CreatePayinMerchantKey failed: resp=%+v err=%v", keyResp, err)
 	}
+	hmacSecret = keyResp.HmacSecret
 	if _, err := payinCli.UpsertPayinMerchantIP(ctx, &payinpb.UpsertPayinMerchantIPReq{
 		MerchantId: createdMerchantID, IpAddr: "127.0.0.1/32", Status: 1, OperatorId: 1001,
 	}); err != nil {

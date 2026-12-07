@@ -55,7 +55,7 @@ func (l *AuthenticateMerchantUserLogic) AuthenticateMerchantUser(in *pb.Authenti
 		return &pb.AuthenticateMerchantUserResp{Authenticated: false, DenyReason: "merchant is not active"}, nil
 	}
 
-	u, err := l.svcCtx.MerchantUserModel.FindOneByMerchantIdUserName(l.ctx, m.Id, userName)
+	u, err := l.svcCtx.UserModel.FindOneByMerchantIdUserName(l.ctx, m.Id, userName)
 	if err != nil {
 		if errors.Is(err, model.ErrNotFound) {
 			l.recordLoginLog(m.Id, 0, userName, "password", clientIP, "401", "user not found")
@@ -76,7 +76,7 @@ func (l *AuthenticateMerchantUserLogic) AuthenticateMerchantUser(in *pb.Authenti
 			u.FrozenReason = "password failed attempts exceeded"
 			denyReason = "account frozen due to too many failed password attempts"
 		}
-		_ = l.svcCtx.MerchantUserModel.Update(l.ctx, u)
+		_ = l.svcCtx.UserModel.Update(l.ctx, u)
 		l.recordLoginLog(m.Id, u.Id, userName, "password", clientIP, "401", denyReason)
 		return &pb.AuthenticateMerchantUserResp{Authenticated: false, DenyReason: denyReason}, nil
 	}
@@ -93,7 +93,7 @@ func (l *AuthenticateMerchantUserLogic) AuthenticateMerchantUser(in *pb.Authenti
 				u.FrozenReason = "ga failed attempts exceeded"
 				denyReason = "account frozen due to too many failed totp attempts"
 			}
-			_ = l.svcCtx.MerchantUserModel.Update(l.ctx, u)
+			_ = l.svcCtx.UserModel.Update(l.ctx, u)
 			l.recordLoginLog(m.Id, u.Id, userName, authType, clientIP, "401", denyReason)
 			return &pb.AuthenticateMerchantUserResp{Authenticated: false, DenyReason: denyReason}, nil
 		}
@@ -106,7 +106,7 @@ func (l *AuthenticateMerchantUserLogic) AuthenticateMerchantUser(in *pb.Authenti
 	if clientIP != "" {
 		u.LoginIp = clientIP
 	}
-	if updErr := l.svcCtx.MerchantUserModel.Update(l.ctx, u); updErr != nil {
+	if updErr := l.svcCtx.UserModel.Update(l.ctx, u); updErr != nil {
 		return nil, status.Errorf(codes.Internal, "update user login metadata failed: %v", updErr)
 	}
 

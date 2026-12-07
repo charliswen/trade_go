@@ -837,8 +837,8 @@ HotCache:
 	// e2. 仅开通代收 APPLE_PAY：只需填写 payin 组凭据，无需填写 payout 组，同时一行配置单笔限额与默认费率
 	savePayinOnly, err := cli.SaveChannelAccountSetup(ctx, &pb.SaveChannelAccountSetupReq{
 		AccountCode: acctPP, ChannelCode: chPP, AccountName: "PayPlus US Merchant 01", Mid: "PP_MID_01",
-		ConfigJson:   `{"app_id":"109001","api_key":"pp_pi_secret","client_id":"pp_cli_1","public_key":"MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8A"}`,
-		DailyLimit:   "50000.00", MonthlyLimit: "500000.00", LimitCurrency: "USD", Status: 1, OperatorId: 1001,
+		ConfigJson: `{"app_id":"109001","api_key":"pp_pi_secret","client_id":"pp_cli_1","public_key":"MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8A"}`,
+		DailyLimit: "50000.00", MonthlyLimit: "500000.00", LimitCurrency: "USD", Status: 1, OperatorId: 1001,
 		Products: []*pb.AccountSetupProductItem{
 			{
 				BizType: 1, MethodCode: "APPLE_PAY", CountryCode: "US", Currency: "USD",
@@ -866,7 +866,7 @@ HotCache:
 	// e4. 补填 payout 组密钥（留空 payin 密钥不重填）-> 自动保留历史 payin 密钥并成功开通代付产品与成本
 	saveBoth, err := cli.SaveChannelAccountSetup(ctx, &pb.SaveChannelAccountSetupReq{
 		AccountCode: acctPP, ChannelCode: chPP, AccountName: "PayPlus US Merchant 01", Status: 1, OperatorId: 1001,
-		ConfigJson:  `{"payout_base_url":"https://sandbox-api.payplus.net","payout_app_id":"200087","payout_api_key":"pp_po_secret"}`,
+		ConfigJson: `{"payout_base_url":"https://sandbox-api.payplus.net","payout_app_id":"200087","payout_api_key":"pp_po_secret"}`,
 		Products: []*pb.AccountSetupProductItem{
 			{ProductCode: appleProdCode, BizType: 1, MethodCode: "APPLE_PAY", CountryCode: "US", Currency: "USD", MinAmount: "1.00", MaxAmount: "2000.00", Status: 1, CostCalcMode: 3, CostRate: "0.028", CostFixedFee: "0.30"},
 			{BizType: 2, MethodCode: "PAYPAL", CountryCode: "US", Currency: "USD", MinAmount: "5.00", MaxAmount: "1000.00", Status: 1, CostCalcMode: 2, CostFixedFee: "1.00"},

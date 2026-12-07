@@ -4,25 +4,25 @@ import (
 	"context"
 	"errors"
 	"strings"
-	"time"
 
 	"github.com/zeromicro/go-zero/core/logx"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	"trade_go/app/payin/domain"
 	"trade_go/app/payin/model"
 	"trade_go/app/payin/rpc/internal/svc"
 	"trade_go/app/payin/rpc/pb"
 )
 
-// UpsertPayinMerchantIPLogic 新增或更新商户代收 API IP 白名单条目（与代付 IP 白名单物理隔离）。
+// UpsertPayinMerchantIPLogic 负责新增或编辑代收 API 调用 IP/CIDR 白名单条目。
 type UpsertPayinMerchantIPLogic struct {
 	ctx    context.Context
 	svcCtx *svc.ServiceContext
 	logx.Logger
 }
 
-// NewUpsertPayinMerchantIPLogic 创建代收 IP 白名单维护处理器。
+// NewUpsertPayinMerchantIPLogic 创建代收 API IP 白名单新增/编辑处理器。
 func NewUpsertPayinMerchantIPLogic(ctx context.Context, svcCtx *svc.ServiceContext) *UpsertPayinMerchantIPLogic {
 	return &UpsertPayinMerchantIPLogic{
 		ctx:    ctx,
@@ -31,59 +31,100 @@ func NewUpsertPayinMerchantIPLogic(ctx context.Context, svcCtx *svc.ServiceConte
 	}
 }
 
-// UpsertPayinMerchantIP 按 (merchant_id, app_id, ip_addr) 幂等写入或更新 t_payin_merchant_ip。
+// UpsertPayinMerchantIP 校验单条 IPv4/IPv6 或 CIDR 后按 id=0 新增、id>0 编辑并清理新旧唯一索引缓存。
 func (l *UpsertPayinMerchantIPLogic) UpsertPayinMerchantIP(in *pb.UpsertPayinMerchantIPReq) (*pb.UpsertPayinMerchantIPResp, error) {
-	ipAddr := strings.TrimSpace(in.IpAddr)
-	if in.MerchantId == 0 || ipAddr == "" {
-		return nil, status.Error(codes.InvalidArgument, "merchant_id and ip_addr are required")
+	ipAddr, err := domain.ValidateSingleIPOrCIDR(in.IpAddr)
+	if err != nil {
+		return nil, status.Error(codes.InvalidArgument, err.Error())
 	}
-	st := int64(in.Status)
-	if st != 1 && st != 2 {
+	st := in.Status
+	if st == 0 {
 		st = 1
 	}
-
-	existing, err := l.svcCtx.MerchantIPModel.FindOneByMerchantIdAppIdIpAddr(l.ctx, int64(in.MerchantId), int64(in.AppId), ipAddr)
-	if err != nil && !errors.Is(err, model.ErrNotFound) {
-		return nil, status.Errorf(codes.Internal, "query payin merchant ip: %v", err)
+	if st != 1 && st != 2 {
+		return nil, status.Error(codes.InvalidArgument, "status must be 1 (enabled) or 2 (disabled)")
 	}
-	if existing != nil {
-		existing.Status = st
-		existing.Remark = truncateStr(strings.TrimSpace(in.Remark), 250)
-		existing.UpdatedBy = int64(in.OperatorId)
-		if err := l.svcCtx.MerchantIPModel.Update(l.ctx, existing); err != nil {
-			return nil, status.Errorf(codes.Internal, "update payin merchant ip: %v", err)
+	remark := strings.TrimSpace(in.Remark)
+	if len(remark) > 255 {
+		return nil, status.Error(codes.InvalidArgument, "remark exceeds 255 characters")
+	}
+
+	if in.Id == 0 {
+		if in.MerchantId == 0 {
+			return nil, status.Error(codes.InvalidArgument, "merchant_id is required")
 		}
-		return &pb.UpsertPayinMerchantIPResp{Item: ipToPB(existing)}, nil
+		if existing, err := l.svcCtx.MerchantIPModel.FindOneByMerchantIdAppIdIpAddr(l.ctx, int64(in.MerchantId), int64(in.AppId), ipAddr); err == nil && existing != nil {
+			return nil, status.Error(codes.AlreadyExists, "payin ip whitelist entry already exists")
+		} else if err != nil && !errors.Is(err, model.ErrNotFound) {
+			return nil, status.Errorf(codes.Internal, "check duplicate payin ip failed: %v", err)
+		}
+
+		res, err := l.svcCtx.MerchantIPModel.Insert(l.ctx, &model.TPayinMerchantIp{
+			MerchantId: int64(in.MerchantId),
+			AppId:      int64(in.AppId),
+			IpAddr:     ipAddr,
+			Status:     int64(st),
+			Remark:     remark,
+			CreatedBy:  int64(in.OperatorId),
+			UpdatedBy:  int64(in.OperatorId),
+		})
+		if err != nil {
+			if isDuplicateEntryErr(err) {
+				return nil, status.Error(codes.AlreadyExists, "payin ip whitelist entry already exists")
+			}
+			return nil, status.Errorf(codes.Internal, "insert payin ip failed: %v", err)
+		}
+		id, err := res.LastInsertId()
+		if err != nil {
+			return nil, status.Errorf(codes.Internal, "read inserted payin ip id failed: %v", err)
+		}
+		created, err := l.svcCtx.MerchantIPModel.FindOne(l.ctx, id)
+		if err != nil {
+			return nil, status.Errorf(codes.Internal, "load created payin ip failed: %v", err)
+		}
+		return &pb.UpsertPayinMerchantIPResp{Item: toPayinMerchantIPInfo(created)}, nil
 	}
 
-	row := &model.TPayinMerchantIp{
-		MerchantId: int64(in.MerchantId),
-		AppId:      int64(in.AppId),
-		IpAddr:     ipAddr,
-		Status:     st,
-		Remark:     truncateStr(strings.TrimSpace(in.Remark), 250),
-		CreatedBy:  int64(in.OperatorId),
-		UpdatedBy:  int64(in.OperatorId),
-	}
-	res, err := l.svcCtx.MerchantIPModel.Insert(l.ctx, row)
+	current, err := l.svcCtx.MerchantIPModel.FindOne(l.ctx, int64(in.Id))
 	if err != nil {
-		return nil, status.Errorf(codes.Internal, "insert payin merchant ip: %v", err)
+		if errors.Is(err, model.ErrNotFound) {
+			return nil, status.Error(codes.NotFound, "payin merchant ip not found")
+		}
+		return nil, status.Errorf(codes.Internal, "query payin merchant ip failed: %v", err)
 	}
-	if id, idErr := res.LastInsertId(); idErr == nil {
-		row.Id = id
+	if in.MerchantId > 0 && int64(in.MerchantId) != current.MerchantId {
+		return nil, status.Error(codes.InvalidArgument, "cannot change merchant_id of existing ip rule")
 	}
-	row.CreatedAt = time.Now().UTC()
-	return &pb.UpsertPayinMerchantIPResp{Item: ipToPB(row)}, nil
-}
 
-func ipToPB(r *model.TPayinMerchantIp) *pb.PayinMerchantIPInfo {
-	return &pb.PayinMerchantIPInfo{
-		Id:         uint64(r.Id),
-		MerchantId: uint64(r.MerchantId),
-		AppId:      uint64(r.AppId),
-		IpAddr:     r.IpAddr,
-		Status:     int32(r.Status),
-		Remark:     r.Remark,
-		CreatedAt:  r.CreatedAt.UTC().Format(time.RFC3339),
+	oldAppID := current.AppId
+	oldIP := current.IpAddr
+	newAppID := int64(in.AppId)
+	if newAppID != oldAppID || ipAddr != oldIP {
+		if dup, err := l.svcCtx.MerchantIPModel.FindOneByMerchantIdAppIdIpAddr(l.ctx, current.MerchantId, newAppID, ipAddr); err == nil && dup != nil && dup.Id != current.Id {
+			return nil, status.Error(codes.AlreadyExists, "payin ip whitelist entry already exists")
+		} else if err != nil && !errors.Is(err, model.ErrNotFound) {
+			return nil, status.Errorf(codes.Internal, "check duplicate payin ip failed: %v", err)
+		}
 	}
+
+	current.AppId = newAppID
+	current.IpAddr = ipAddr
+	current.Status = int64(st)
+	current.Remark = remark
+	current.UpdatedBy = int64(in.OperatorId)
+	if err := l.svcCtx.MerchantIPModel.Update(l.ctx, current); err != nil {
+		if isDuplicateEntryErr(err) {
+			return nil, status.Error(codes.AlreadyExists, "payin ip whitelist entry already exists")
+		}
+		return nil, status.Errorf(codes.Internal, "update payin merchant ip failed: %v", err)
+	}
+	// 同时清理更新前与更新后的唯一索引缓存，避免旧键命中脏数据。
+	_ = l.svcCtx.MerchantIPModel.EvictCache(l.ctx, current.Id, current.MerchantId, oldAppID, oldIP)
+	_ = l.svcCtx.MerchantIPModel.EvictCache(l.ctx, current.Id, current.MerchantId, current.AppId, current.IpAddr)
+
+	updated, err := l.svcCtx.MerchantIPModel.FindOne(l.ctx, current.Id)
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "reload payin merchant ip failed: %v", err)
+	}
+	return &pb.UpsertPayinMerchantIPResp{Item: toPayinMerchantIPInfo(updated)}, nil
 }

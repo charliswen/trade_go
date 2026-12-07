@@ -128,18 +128,19 @@ func NewVerifier(cfg Config) *Verifier {
 	}
 }
 
-// BuildCanonical 按与 platform_admin 约定的规范（Section 3.3）拼接待签名原文（换行符分隔）。
-func BuildCanonical(ts, keyVer, bizDomain, method, path, accountID, isSuper, permsDigest, clientIP string) string {
+// BuildCanonical 按与 platform_admin（gatewayproxy.CanonicalString）约定的 10 行规范拼接待签名原文（换行符分隔）。
+func BuildCanonical(ts, bizDomain, method, path, accountID, loginName, isSuper, permsDigest, clientIP, traceID string) string {
 	return strings.Join([]string{
 		ts,
-		keyVer,
 		bizDomain,
 		method,
 		path,
 		accountID,
+		loginName,
 		isSuper,
 		permsDigest,
 		clientIP,
+		traceID,
 	}, "\n")
 }
 
@@ -157,7 +158,7 @@ func SignRequest(r *http.Request, keyVersion string, key []byte, ac *AdminContex
 	accountIDStr := strconv.FormatUint(ac.AccountID, 10)
 	isSuperStr := strconv.FormatBool(ac.IsSuper)
 
-	canonical := BuildCanonical(ts, keyVersion, ac.BizDomain, r.Method, r.URL.Path, accountIDStr, isSuperStr, permsDigest, ac.ClientIP)
+	canonical := BuildCanonical(ts, ac.BizDomain, r.Method, r.URL.Path, accountIDStr, ac.LoginName, isSuperStr, permsDigest, ac.ClientIP, ac.TraceID)
 	sig := crypto.SignHMACSHA256(key, canonical)
 
 	r.Header.Set(HeaderBizDomain, ac.BizDomain)
@@ -184,10 +185,12 @@ func (v *Verifier) Verify(r *http.Request) (*AdminContext, error) {
 	sig := strings.TrimSpace(r.Header.Get(HeaderSignature))
 	bizDomain := strings.TrimSpace(r.Header.Get(HeaderBizDomain))
 	accountIDStr := strings.TrimSpace(r.Header.Get(HeaderAccountID))
+	loginName := strings.TrimSpace(r.Header.Get(HeaderLoginName))
 	isSuperStr := strings.TrimSpace(r.Header.Get(HeaderIsSuper))
 	permsCSV := strings.TrimSpace(r.Header.Get(HeaderPermissions))
 	permsDigest := strings.TrimSpace(r.Header.Get(HeaderPermissionsDigest))
 	clientIP := strings.TrimSpace(r.Header.Get(HeaderClientIP))
+	traceIDHeader := strings.TrimSpace(r.Header.Get(trace.HeaderTraceID))
 
 	if tsStr == "" || keyVer == "" || sig == "" || accountIDStr == "" {
 		return nil, errx.Unauthenticated("missing gateway authentication headers")
@@ -220,7 +223,7 @@ func (v *Verifier) Verify(r *http.Request) (*AdminContext, error) {
 		return nil, errx.Unauthenticated("invalid permissions digest")
 	}
 
-	canonical := BuildCanonical(tsStr, keyVer, bizDomain, r.Method, r.URL.Path, accountIDStr, isSuperStr, permsDigest, clientIP)
+	canonical := BuildCanonical(tsStr, bizDomain, r.Method, r.URL.Path, accountIDStr, loginName, isSuperStr, permsDigest, clientIP, traceIDHeader)
 	if !crypto.VerifyHMACSHA256(key, canonical, sig) {
 		return nil, errx.Unauthenticated("invalid gateway signature")
 	}
@@ -251,7 +254,7 @@ func (v *Verifier) Verify(r *http.Request) (*AdminContext, error) {
 	return &AdminContext{
 		BizDomain:   bizDomain,
 		AccountID:   accountID,
-		LoginName:   strings.TrimSpace(r.Header.Get(HeaderLoginName)),
+		LoginName:   loginName,
 		DisplayName: displayName,
 		IsSuper:     isSuper,
 		Permissions: permSet,

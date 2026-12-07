@@ -2,8 +2,6 @@
 package svc
 
 import (
-	"encoding/hex"
-	"fmt"
 	"os"
 	"strings"
 
@@ -25,24 +23,24 @@ import (
 type ServiceContext struct {
 	Config               config.Config
 	DB                   sqlx.SqlConn
-	IDGen                *idgen.Generator                   // 代付单号生成器（节点 ID=5）
-	AEAD                 *crypto.VersionedAEAD              // 商户代付对称密钥 AEAD 加解密器
-	OrderModel           model.TPayoutOrderModel            // 代付主订单 Model
-	OrderLogModel        model.TPayoutOrderLogModel         // 代付状态机操作流水 Model
-	ConfirmModel         model.TPayoutConfirmModel          // 大额/突发二次确认单 Model
-	PartialRefundModel   model.TPayoutPartialRefundModel    // 代付部分成功退回任务 Model
-	CreateFailModel      model.TPayoutCreateFailModel       // 代付下单失败排查 Model
-	FeeRuleModel         model.TPayoutFeeRuleModel          // 商户代付收费规则 Model
-	MerchantKeyModel     model.TPayoutMerchantKeyModel      // 代付商户密钥 Model（与代收物理隔离）
-	MerchantIPModel      model.TPayoutMerchantIpModel       // 代付商户 IP 白名单 Model（与代收物理隔离）
-	MerchantProductModel model.TPayoutMerchantProductModel  // 商户代付产品开通与限额 Model
-	MerchantPolicyModel  model.TPayoutMerchantPolicyModel   // 商户代付风控与扣款策略 Model
-	MerchantWebhookModel model.TPayoutMerchantWebhookModel  // 商户代付回调地址 Model
-	MerchantRpc          merchant.Merchant                  // 商户域 RPC 客户端（可选）
-	ChannelRpc           channel.Channel                    // 渠道域 RPC 客户端
-	LedgerRpc            ledger.Ledger                      // 账务域 RPC 客户端
-	NotifyRpc            notify.Notify                      // 商户通知域 RPC 客户端（可选）
-	RiskRpc              risk.Risk                          // 风控域 RPC 客户端（可选）
+	IDGen                *idgen.Generator                  // 代付单号生成器（节点 ID=5）
+	AEAD                 *crypto.VersionedAEAD             // 商户代付对称密钥 AEAD 加解密器
+	OrderModel           model.TPayoutOrderModel           // 代付主订单 Model
+	OrderLogModel        model.TPayoutOrderLogModel        // 代付状态机操作流水 Model
+	ConfirmModel         model.TPayoutConfirmModel         // 大额/突发二次确认单 Model
+	PartialRefundModel   model.TPayoutPartialRefundModel   // 代付部分成功退回任务 Model
+	CreateFailModel      model.TPayoutCreateFailModel      // 代付下单失败排查 Model
+	FeeRuleModel         model.TPayoutFeeRuleModel         // 商户代付收费规则 Model
+	MerchantKeyModel     model.TPayoutMerchantKeyModel     // 代付商户密钥 Model（与代收物理隔离）
+	MerchantIPModel      model.TPayoutMerchantIpModel      // 代付商户 IP 白名单 Model（与代收物理隔离）
+	MerchantProductModel model.TPayoutMerchantProductModel // 商户代付产品开通与限额 Model
+	MerchantPolicyModel  model.TPayoutMerchantPolicyModel  // 商户代付风控与扣款策略 Model
+	MerchantWebhookModel model.TPayoutMerchantWebhookModel // 商户代付回调地址 Model
+	MerchantRpc          merchant.Merchant                 // 商户域 RPC 客户端（可选）
+	ChannelRpc           channel.Channel                   // 渠道域 RPC 客户端
+	LedgerRpc            ledger.Ledger                     // 账务域 RPC 客户端
+	NotifyRpc            notify.Notify                     // 商户通知域 RPC 客户端（可选）
+	RiskRpc              risk.Risk                         // 风控域 RPC 客户端（可选）
 }
 
 // NewServiceContext 初始化 trade_payout 数据库连接、AEAD 密钥环与代付域全部依赖。
@@ -93,29 +91,24 @@ func hasRPCTarget(c zrpc.RpcClientConf) bool {
 }
 
 func buildPayoutAEAD(cfg config.CredentialCryptoConf) (*crypto.VersionedAEAD, error) {
-	ver := strings.TrimSpace(cfg.CurrentVersion)
-	if ver == "" {
-		ver = "v1"
+	merged := make(map[string]string, len(cfg.Keys)+len(cfg.KeysHex))
+	for k, v := range cfg.KeysHex {
+		merged[k] = v
 	}
-	keys := make(map[string][]byte)
-	for k, hexStr := range cfg.KeysHex {
-		raw, err := hex.DecodeString(strings.TrimSpace(hexStr))
-		if err != nil {
-			return nil, fmt.Errorf("invalid payout credential key %q: %w", k, err)
-		}
-		keys[k] = raw
+	for k, v := range cfg.Keys {
+		merged[k] = v
 	}
-	if len(keys) == 0 {
-		envHex := strings.TrimSpace(os.Getenv("TRADE_PAYOUT_MASTER_KEY_HEX"))
-		if envHex == "" {
-			// 本地开发与单测兜底密钥（与代收密钥物理分离）；生产必须注入 32 字节密钥
-			envHex = "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f"
-		}
-		raw, err := hex.DecodeString(envHex)
-		if err != nil {
-			return nil, fmt.Errorf("invalid TRADE_PAYOUT_MASTER_KEY_HEX: %w", err)
-		}
-		keys[ver] = raw
+	aead, err := crypto.NewVersionedAEADFromMap(cfg.CurrentVersion, merged, "PAYOUT_CRED_KEY_V1")
+	if err != nil {
+		return nil, err
 	}
-	return crypto.NewVersionedAEAD(ver, keys)
+	if aead != nil {
+		return aead, nil
+	}
+	// 兼容旧环境变量及本地开发兜底密钥（与代收密钥物理分离）；生产必须通过配置或 PAYOUT_CRED_KEY_V1 注入 32 字节密钥
+	fallback := strings.TrimSpace(os.Getenv("TRADE_PAYOUT_MASTER_KEY_HEX"))
+	if fallback == "" {
+		fallback = "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f"
+	}
+	return crypto.NewVersionedAEADFromMap("v1", map[string]string{"v1": fallback}, "")
 }

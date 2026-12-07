@@ -1,0 +1,668 @@
+import { useEffect, useState } from 'react';
+import {
+  CheckCircle2,
+  Loader2,
+  Plus,
+  ShieldCheck,
+  Sparkles,
+  UserPlus,
+  XCircle,
+} from 'lucide-react';
+import {
+  adminApi,
+  type CreateMerchantResp,
+  type MerchantGroupInfo,
+  type MerchantInfo,
+} from '@/lib/api';
+import {
+  Alert,
+  Badge,
+  Button,
+  Drawer,
+  Input,
+  Label,
+  Select,
+  Textarea,
+} from '@/components/ui';
+import { cn } from '@/lib/cn';
+import {
+  BUSINESS_TYPE_PRESETS,
+  COUNTRY_PRESETS,
+  MERCHANT_TYPE_META,
+} from './constants';
+
+interface CheckState {
+  status: 'idle' | 'checking' | 'available' | 'unavailable';
+  message?: string;
+}
+
+export function CreateMerchantDrawer({
+  open,
+  onClose,
+  groups,
+  agents,
+  currencies,
+  onCreated,
+}: {
+  open: boolean;
+  onClose: () => void;
+  groups: MerchantGroupInfo[];
+  agents: MerchantInfo[];
+  currencies: string[];
+  onCreated: (resp: CreateMerchantResp) => void;
+}) {
+  const [merchantType, setMerchantType] = useState<number>(2);
+  const [merchantNo, setMerchantNo] = useState('');
+  const [noCheck, setNoCheck] = useState<CheckState>({ status: 'idle' });
+  const [merchantName, setMerchantName] = useState('');
+  const [businessType, setBusinessType] = useState('ECOM');
+  const [agentId, setAgentId] = useState<string>('');
+  const [countryCode, setCountryCode] = useState('BR');
+  const [timezone, setTimezone] = useState('America/Sao_Paulo');
+  const [locale, setLocale] = useState('pt-BR');
+  const [email, setEmail] = useState('');
+  const [phoneCode, setPhoneCode] = useState('+55');
+  const [phone, setPhone] = useState('');
+  const [selectedCurrencies, setSelectedCurrencies] = useState<string[]>(['BRL', 'USD']);
+  const [customCurrency, setCustomCurrency] = useState('');
+  const [selectedGroupIds, setSelectedGroupIds] = useState<number[]>([]);
+  const [payinEnabled, setPayinEnabled] = useState(true);
+  const [payoutEnabled, setPayoutEnabled] = useState(true);
+  const [withdrawEnabled, setWithdrawEnabled] = useState(true);
+  const [createMasterUser, setCreateMasterUser] = useState(true);
+  const [enableIpWhitelist, setEnableIpWhitelist] = useState(false);
+  const [ipWhitelist, setIpWhitelist] = useState('');
+  const [remark, setRemark] = useState('');
+
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!open) return;
+    setMerchantType(2);
+    setMerchantNo('');
+    setNoCheck({ status: 'idle' });
+    setMerchantName('');
+    setBusinessType('ECOM');
+    setAgentId('');
+    setCountryCode('BR');
+    setTimezone('America/Sao_Paulo');
+    setLocale('pt-BR');
+    setEmail('');
+    setPhoneCode('+55');
+    setPhone('');
+    setSelectedCurrencies(['BRL', 'USD']);
+    setCustomCurrency('');
+    setSelectedGroupIds([]);
+    setPayinEnabled(true);
+    setPayoutEnabled(true);
+    setWithdrawEnabled(true);
+    setCreateMasterUser(true);
+    setEnableIpWhitelist(false);
+    setIpWhitelist('');
+    setRemark('');
+    setError('');
+  }, [open]);
+
+  const activeGroups = groups.filter((g) => (g.status ?? 1) === 1);
+  const allCurrencyChoices = Array.from(new Set([...currencies, ...selectedCurrencies]));
+
+  const handleCheckMerchantNo = async (raw?: string) => {
+    const val = (raw ?? merchantNo).trim().toUpperCase();
+    if (!val) {
+      setNoCheck({ status: 'idle' });
+      return;
+    }
+    setNoCheck({ status: 'checking' });
+    try {
+      const res = await adminApi.checkMerchantNo(val);
+      if (res.available) {
+        setNoCheck({ status: 'available', message: '商户号格式合规且未被占用' });
+      } else {
+        setNoCheck({ status: 'unavailable', message: res.reason || '商户号不可用' });
+      }
+    } catch (err) {
+      setNoCheck({
+        status: 'unavailable',
+        message: err instanceof Error ? err.message : '校验商户号失败',
+      });
+    }
+  };
+
+  const handleSelectCountryPreset = (code: string) => {
+    setCountryCode(code);
+    const preset = COUNTRY_PRESETS.find((p) => p.code === code);
+    if (!preset) return;
+    setTimezone(preset.timezone);
+    setLocale(preset.locale);
+    setPhoneCode(preset.phoneCode);
+    setSelectedCurrencies((prev) =>
+      prev.includes(preset.defaultCurrency) ? prev : [preset.defaultCurrency, ...prev],
+    );
+  };
+
+  const toggleCurrency = (code: string) => {
+    setSelectedCurrencies((prev) =>
+      prev.includes(code) ? prev.filter((c) => c !== code) : [...prev, code],
+    );
+  };
+
+  const handleAddCustomCurrency = () => {
+    const c = customCurrency.trim().toUpperCase();
+    if (!/^[A-Z0-9]{2,8}$/.test(c)) return;
+    if (!selectedCurrencies.includes(c)) {
+      setSelectedCurrencies((prev) => [...prev, c]);
+    }
+    setCustomCurrency('');
+  };
+
+  const toggleGroup = (id: number) => {
+    setSelectedGroupIds((prev) =>
+      prev.includes(id) ? prev.filter((g) => g !== id) : [...prev, id],
+    );
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+
+    const name = merchantName.trim();
+    if (!name) {
+      setError('请填写商户 / 主体名称');
+      return;
+    }
+    if (enableIpWhitelist && !ipWhitelist.trim()) {
+      setError('已启用后台登录 IP 白名单时，请至少填写 1 个 IP 或 CIDR 网段');
+      return;
+    }
+    if (noCheck.status === 'unavailable') {
+      setError(noCheck.message || '当前指定的商户号不可用，请调整后再提交');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const resp = await adminApi.createMerchant({
+        merchant_no: merchantNo.trim() ? merchantNo.trim().toUpperCase() : undefined,
+        merchant_name: name,
+        merchant_type: merchantType,
+        business_type: businessType.trim() || undefined,
+        country_code: countryCode.trim().toUpperCase() || undefined,
+        timezone: timezone.trim() || undefined,
+        locale: locale.trim() || undefined,
+        email: email.trim() || undefined,
+        phone_code: phoneCode.trim() || undefined,
+        phone: phone.trim() || undefined,
+        agent_id: merchantType !== 3 && agentId ? Number(agentId) : 0,
+        payin_enabled: payinEnabled,
+        payout_enabled: payoutEnabled,
+        withdraw_enabled: withdrawEnabled,
+        remark: remark.trim() || undefined,
+        currencies: selectedCurrencies,
+        group_ids: selectedGroupIds,
+        enable_ip_whitelist: enableIpWhitelist,
+        ip_whitelist: enableIpWhitelist ? ipWhitelist.trim() : '',
+        create_master_user: createMasterUser,
+      });
+      onCreated(resp);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '创建商户失败');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <Drawer
+      open={open}
+      onClose={onClose}
+      size="lg"
+      title="新增商户 / 代理 / 介绍人"
+      subtitle="配置主体档案、开通币种、所属分组及初始商户门户主账号"
+      badge={<Badge tone="cyan">Phase 1 · Onboarding</Badge>}
+      footer={
+        <>
+          <Button type="button" variant="secondary" size="sm" onClick={onClose} disabled={submitting}>
+            取消
+          </Button>
+          <Button type="submit" form="create-merchant-form" size="sm" disabled={submitting}>
+            {submitting ? '创建中...' : '确认创建'}
+          </Button>
+        </>
+      }
+    >
+      <form id="create-merchant-form" onSubmit={handleSubmit} className="space-y-6">
+        {error && <Alert tone="red">{error}</Alert>}
+
+        {/* 1. 主体类型与唯一标识 */}
+        <section className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+              1. 主体类型与标识
+            </h4>
+            <span className="text-[11px] text-slate-400">商户号留空将由系统自动分配</span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            {([2, 1, 3] as const).map((t) => {
+              const meta = MERCHANT_TYPE_META[t];
+              const active = merchantType === t;
+              return (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => setMerchantType(t)}
+                  className={cn(
+                    'rounded-xl border p-3 text-left transition-all cursor-pointer',
+                    active
+                      ? 'border-slate-900 bg-slate-900 text-white shadow-xs'
+                      : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/70',
+                  )}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-semibold">{meta.label}</span>
+                    {active && <span className="h-2 w-2 rounded-full bg-emerald-400" />}
+                  </div>
+                  <p
+                    className={cn(
+                      'text-[11px] mt-1 leading-relaxed',
+                      active ? 'text-slate-300' : 'text-slate-500',
+                    )}
+                  >
+                    {meta.desc}
+                  </p>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+            <div>
+              <Label>商户号（选填，不填自动生成）</Label>
+              <div className="flex gap-2">
+                <Input
+                  placeholder="如 M20260001（留空自动生成）"
+                  value={merchantNo}
+                  onChange={(e) => {
+                    setMerchantNo(e.target.value);
+                    if (noCheck.status !== 'idle') setNoCheck({ status: 'idle' });
+                  }}
+                  onBlur={() => void handleCheckMerchantNo()}
+                  className="font-mono uppercase"
+                />
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => void handleCheckMerchantNo()}
+                  disabled={!merchantNo.trim() || noCheck.status === 'checking'}
+                  className="h-9 shrink-0"
+                >
+                  {noCheck.status === 'checking' ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Sparkles className="h-3.5 w-3.5" />
+                  )}
+                  查重
+                </Button>
+              </div>
+              {noCheck.status === 'available' && (
+                <p className="mt-1 flex items-center gap-1 text-[11px] text-emerald-700">
+                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                  {noCheck.message}
+                </p>
+              )}
+              {noCheck.status === 'unavailable' && (
+                <p className="mt-1 flex items-center gap-1 text-[11px] text-rose-600">
+                  <XCircle className="h-3.5 w-3.5 shrink-0" />
+                  {noCheck.message}
+                </p>
+              )}
+            </div>
+
+            <div>
+              <Label required>商户 / 主体名称</Label>
+              <Input
+                required
+                placeholder="如 Acme CrossBorder Tech"
+                value={merchantName}
+                onChange={(e) => setMerchantName(e.target.value)}
+              />
+            </div>
+
+            <div>
+              <Label>行业 / 业务类型</Label>
+              <Input
+                placeholder="如 ECOM / GAMING / DIGITAL"
+                value={businessType}
+                onChange={(e) => setBusinessType(e.target.value.toUpperCase())}
+                className="font-mono"
+              />
+              <div className="flex flex-wrap gap-1.5 mt-1.5">
+                {BUSINESS_TYPE_PRESETS.map((bt) => (
+                  <button
+                    key={bt}
+                    type="button"
+                    onClick={() => setBusinessType(bt)}
+                    className={cn(
+                      'px-2 py-0.5 rounded-md text-[11px] font-mono border transition-colors cursor-pointer',
+                      businessType === bt
+                        ? 'bg-slate-900 text-white border-slate-900'
+                        : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100',
+                    )}
+                  >
+                    {bt}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {merchantType !== 3 && (
+              <div>
+                <Label>上级代理（可选，支持代理树继承）</Label>
+                <Select value={agentId} onChange={(e) => setAgentId(e.target.value)}>
+                  <option value="">直属平台（无上级代理）</option>
+                  {agents.map((ag) => (
+                    <option key={ag.id} value={ag.id}>
+                      {ag.merchant_no} · {ag.merchant_name}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* 2. 国家地区与联系方式 */}
+        <section className="space-y-3 border-t border-slate-200 pt-5">
+          <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+            2. 地区与联系信息
+          </h4>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <Label>国家快捷模板</Label>
+              <Select
+                value={COUNTRY_PRESETS.some((p) => p.code === countryCode) ? countryCode : ''}
+                onChange={(e) => handleSelectCountryPreset(e.target.value)}
+              >
+                <option value="">自定义地区参数</option>
+                {COUNTRY_PRESETS.map((p) => (
+                  <option key={p.code} value={p.code}>
+                    {p.name}
+                  </option>
+                ))}
+              </Select>
+            </div>
+            <div>
+              <Label>国家代码 (ISO-2)</Label>
+              <Input
+                placeholder="如 BR / US / SG"
+                value={countryCode}
+                onChange={(e) => setCountryCode(e.target.value.toUpperCase())}
+                className="font-mono uppercase"
+              />
+            </div>
+            <div>
+              <Label>默认时区 (IANA)</Label>
+              <Input
+                placeholder="America/Sao_Paulo"
+                value={timezone}
+                onChange={(e) => setTimezone(e.target.value)}
+                className="font-mono"
+              />
+            </div>
+            <div>
+              <Label>默认语言</Label>
+              <Input
+                placeholder="pt-BR / en-US / zh-CN"
+                value={locale}
+                onChange={(e) => setLocale(e.target.value)}
+                className="font-mono"
+              />
+            </div>
+            <div>
+              <Label>联系邮箱</Label>
+              <Input
+                type="email"
+                placeholder="ops@merchant.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
+            </div>
+            <div>
+              <Label>联系电话</Label>
+              <div className="flex gap-2">
+                <Input
+                  placeholder="+55"
+                  value={phoneCode}
+                  onChange={(e) => setPhoneCode(e.target.value)}
+                  className="w-20 font-mono shrink-0"
+                />
+                <Input
+                  placeholder="手机号或座机"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  className="font-mono"
+                />
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* 3. 开通币种与所属分组 */}
+        <section className="space-y-4 border-t border-slate-200 pt-5">
+          <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+            3. 开通币种与商户分组
+          </h4>
+
+          <div>
+            <div className="flex items-center justify-between mb-1.5">
+              <Label className="mb-0">开通交易币种（多选，已选 {selectedCurrencies.length} 项）</Label>
+              <div className="flex items-center gap-1.5">
+                <Input
+                  placeholder="补充币种如 ARS"
+                  value={customCurrency}
+                  onChange={(e) => setCustomCurrency(e.target.value.toUpperCase())}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleAddCustomCurrency();
+                    }
+                  }}
+                  className="h-7 w-28 text-xs font-mono uppercase"
+                />
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={handleAddCustomCurrency}
+                  className="h-7 px-2 text-xs"
+                >
+                  <Plus className="h-3 w-3" />
+                  添加
+                </Button>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-1.5 rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+              {allCurrencyChoices.map((code) => {
+                const active = selectedCurrencies.includes(code);
+                return (
+                  <button
+                    key={code}
+                    type="button"
+                    onClick={() => toggleCurrency(code)}
+                    className={cn(
+                      'px-2.5 py-1 rounded-lg text-xs font-mono font-medium border transition-colors cursor-pointer',
+                      active
+                        ? 'bg-sky-600 text-white border-sky-600 shadow-2xs'
+                        : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300',
+                    )}
+                  >
+                    {code}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div>
+            <Label>所属商户分组（用于运营归类与批量渠道路由策略，已选 {selectedGroupIds.length} 项）</Label>
+            {activeGroups.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-slate-200 px-4 py-3 text-xs text-slate-500">
+                暂无启用的商户分组，可先在列表页右上角「商户分组管理」中新建。
+              </div>
+            ) : (
+              <div className="flex flex-wrap gap-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+                {activeGroups.map((g) => {
+                  const active = selectedGroupIds.includes(g.id);
+                  return (
+                    <button
+                      key={g.id}
+                      type="button"
+                      onClick={() => toggleGroup(g.id)}
+                      className={cn(
+                        'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs border transition-colors cursor-pointer',
+                        active
+                          ? 'bg-indigo-600 text-white border-indigo-600 shadow-2xs'
+                          : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300',
+                      )}
+                    >
+                      <span className="font-mono opacity-80">{g.group_code}</span>
+                      <span className="font-medium">{g.group_name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* 4. 业务权限与门户安全 */}
+        <section className="space-y-4 border-t border-slate-200 pt-5">
+          <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+            4. 业务能力开关与门户安全
+          </h4>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            {[
+              {
+                key: 'payin',
+                label: '开通代收 (PayIn)',
+                desc: '允许商户发起收单交易',
+                value: payinEnabled,
+                toggle: () => setPayinEnabled((v) => !v),
+              },
+              {
+                key: 'payout',
+                label: '开通代付 (PayOut)',
+                desc: '允许发起单笔/批量出款',
+                value: payoutEnabled,
+                toggle: () => setPayoutEnabled((v) => !v),
+              },
+              {
+                key: 'withdraw',
+                label: '允许后台提现',
+                desc: '允许商户门户申请结算提现',
+                value: withdrawEnabled,
+                toggle: () => setWithdrawEnabled((v) => !v),
+              },
+            ].map((item) => (
+              <button
+                key={item.key}
+                type="button"
+                onClick={item.toggle}
+                className={cn(
+                  'rounded-xl border p-3 text-left transition-all cursor-pointer',
+                  item.value
+                    ? 'border-emerald-300 bg-emerald-50/70'
+                    : 'border-slate-200 bg-slate-50/50',
+                )}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-slate-900">{item.label}</span>
+                  <Badge tone={item.value ? 'green' : 'slate'} dot>
+                    {item.value ? '开启' : '关闭'}
+                  </Badge>
+                </div>
+                <p className="text-[11px] text-slate-500 mt-1">{item.desc}</p>
+              </button>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <button
+              type="button"
+              onClick={() => setCreateMasterUser((v) => !v)}
+              className={cn(
+                'rounded-xl border p-3 text-left transition-colors cursor-pointer',
+                createMasterUser
+                  ? 'border-sky-300 bg-sky-50/70'
+                  : 'border-slate-200 bg-white',
+              )}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-900">
+                  <UserPlus className="h-3.5 w-3.5 text-sky-700" />
+                  同步生成默认主账号
+                </span>
+                <Badge tone={createMasterUser ? 'cyan' : 'slate'}>
+                  {createMasterUser ? '生成' : '暂不生成'}
+                </Badge>
+              </div>
+              <p className="text-[11px] text-slate-500 mt-1">
+                创建后弹窗返回一次性初始登录密码与资金密码（首次登录强制修改）
+              </p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setEnableIpWhitelist((v) => !v)}
+              className={cn(
+                'rounded-xl border p-3 text-left transition-colors cursor-pointer',
+                enableIpWhitelist
+                  ? 'border-indigo-300 bg-indigo-50/70'
+                  : 'border-slate-200 bg-white',
+              )}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-900">
+                  <ShieldCheck className="h-3.5 w-3.5 text-indigo-700" />
+                  启用门户登录 IP 白名单
+                </span>
+                <Badge tone={enableIpWhitelist ? 'indigo' : 'slate'}>
+                  {enableIpWhitelist ? '已启用' : '不限制'}
+                </Badge>
+              </div>
+              <p className="text-[11px] text-slate-500 mt-1">
+                仅限商户控制台 Web 登录校验（与 API 代收/代付白名单相互独立）
+              </p>
+            </button>
+          </div>
+
+          {enableIpWhitelist && (
+            <div>
+              <Label required>商户门户登录 IP / CIDR 白名单（逗号或换行分隔）</Label>
+              <Textarea
+                rows={3}
+                placeholder={'203.0.113.10\n198.51.100.0/24'}
+                value={ipWhitelist}
+                onChange={(e) => setIpWhitelist(e.target.value)}
+                className="font-mono text-xs"
+              />
+            </div>
+          )}
+
+          <div>
+            <Label>运营备注</Label>
+            <Textarea
+              rows={2}
+              placeholder="可选：商务来源、对接群或特别风控说明"
+              value={remark}
+              onChange={(e) => setRemark(e.target.value)}
+            />
+          </div>
+        </section>
+      </form>
+    </Drawer>
+  );
+}

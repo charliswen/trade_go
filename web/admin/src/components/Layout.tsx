@@ -1,98 +1,108 @@
-import { useEffect, useState } from 'react';
-import { NavLink, Outlet } from 'react-router-dom';
-import { Building2, LayoutDashboard, Layers, ShieldCheck, SlidersHorizontal } from 'lucide-react';
-import { adminApi, type AdminProfile } from '@/lib/api';
-import { cn } from '@/lib/cn';
+import { useCallback, useEffect, useState } from 'react';
+import { Outlet, useLocation } from 'react-router-dom';
+import { ApiError } from '@trade/shared';
+import { ArrowRight, Lock, RefreshCw } from 'lucide-react';
+import { adminApi } from '@/lib/api';
 
-const navItems = [
-  { to: '/', label: '概览', icon: LayoutDashboard, end: true },
-  { to: '/channels', label: '通道与商户', icon: Layers },
-  { to: '/channels/setup', label: '一页式通道配置', icon: SlidersHorizontal },
-  { to: '/merchants', label: '下游商户', icon: Building2 },
-];
+type AuthState = 'checking' | 'authenticated' | 'unauthenticated' | 'error';
 
 export function Layout() {
-  const [me, setMe] = useState<AdminProfile | null>(null);
-  const [apiOnline, setApiOnline] = useState<boolean | null>(null);
+  const location = useLocation();
+  const [authState, setAuthState] = useState<AuthState>('checking');
+  const [errorMessage, setErrorMessage] = useState('');
 
+  // 当嵌入在 platform_admin 同源 iframe 中时，实时向宿主上报内部路由变更以同步菜单高亮、标题与 URL。
   useEffect(() => {
-    adminApi
-      .getMe()
-      .then((res) => {
-        setMe(res);
-        setApiOnline(true);
-      })
-      .catch(() => setApiOnline(false));
+    if (typeof window === 'undefined' || window.parent === window) return;
+    const src = `${window.location.pathname}${window.location.search}`;
+    try {
+      window.parent.postMessage(
+        { type: 'platform-admin:route-change', src },
+        window.location.origin,
+      );
+    } catch {
+      // 忽略跨域或宿主窗口不可达等异常
+    }
+  }, [location.pathname, location.search]);
+
+  const loadProfile = useCallback(async () => {
+    setAuthState('checking');
+    setErrorMessage('');
+    try {
+      await adminApi.getMe();
+      setAuthState('authenticated');
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        setAuthState('unauthenticated');
+        return;
+      }
+      setErrorMessage(err instanceof Error ? err.message : '无法连接平台网关或收单后端');
+      setAuthState('error');
+    }
   }, []);
 
+  useEffect(() => {
+    void loadProfile();
+  }, [loadProfile]);
+
   return (
-    <div className="min-h-screen flex bg-slate-50">
-      <aside className="w-60 shrink-0 border-r border-slate-200/80 bg-white flex flex-col">
-        <div className="h-14 px-5 flex items-center gap-2.5 border-b border-slate-100">
-          <div className="h-7 w-7 rounded-lg bg-indigo-600 text-white flex items-center justify-center font-semibold text-sm">
-            T
-          </div>
-          <div>
-            <div className="text-sm font-semibold tracking-tight text-slate-900">TradeGo Admin</div>
-            <div className="text-[11px] text-slate-400 leading-none mt-0.5">Acquiring Ops</div>
-          </div>
-        </div>
+    <div className="relative min-h-screen bg-[#F7F9FC] text-slate-900 overflow-x-hidden">
+      <div className="light-grid pointer-events-none fixed inset-0 z-0 opacity-65" />
 
-        <nav className="flex-1 px-3 py-4 space-y-1">
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            return (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.end}
-                className={({ isActive }) =>
-                  cn(
-                    'flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
-                    isActive
-                      ? 'bg-indigo-50 text-indigo-700'
-                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
-                  )
-                }
+      {authState === 'checking' && (
+        <main className="relative z-10 min-h-screen flex items-center justify-center px-6">
+          <div className="inline-flex items-center gap-3 rounded-full border border-slate-200 bg-white/90 px-5 py-2.5 shadow-sm backdrop-blur-md text-xs font-medium text-slate-700">
+            <RefreshCw className="h-4 w-4 text-sky-600 animate-spin" />
+            正在通过 platform_admin 网关校验会话与收单权限…
+          </div>
+        </main>
+      )}
+
+      {(authState === 'unauthenticated' || authState === 'error') && (
+        <main className="relative z-10 min-h-screen flex items-center justify-center px-6">
+          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white/95 p-7 shadow-sm space-y-4">
+            <div className="flex items-center gap-3">
+              <div className="h-10 w-10 rounded-xl bg-slate-900 text-white flex items-center justify-center shrink-0">
+                <Lock className="h-5 w-5" />
+              </div>
+              <div>
+                <h1 className="text-base font-semibold text-slate-900">
+                  {authState === 'unauthenticated' ? '登录会话已失效' : '无法访问收单模块'}
+                </h1>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  {authState === 'unauthenticated'
+                    ? '请重新在平台管理后台完成登录后刷新页面。'
+                    : errorMessage}
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2.5 pt-1">
+              <a
+                href="/"
+                target="_top"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-xs font-medium text-white hover:bg-slate-800 transition-colors"
               >
-                <Icon className="h-4 w-4 shrink-0" />
-                {item.label}
-              </NavLink>
-            );
-          })}
-        </nav>
-
-        <div className="p-3 border-t border-slate-100">
-          <div className="rounded-lg bg-slate-50 px-3 py-2.5 text-xs">
-            <div className="flex items-center justify-between">
-              <span className="font-medium text-slate-700 flex items-center gap-1.5">
-                <ShieldCheck className="h-3.5 w-3.5 text-indigo-600" />
-                {me ? me.display_name || me.login_name : '本地开发态'}
-              </span>
-              <span
-                className={cn(
-                  'h-2 w-2 rounded-full',
-                  apiOnline === true ? 'bg-emerald-500' : apiOnline === false ? 'bg-rose-400' : 'bg-slate-300',
-                )}
-                title={apiOnline ? 'admin_api 已连接' : 'admin_api 未连接'}
-              />
-            </div>
-            <div className="text-[11px] text-slate-400 mt-1">
-              {apiOnline === true
-                ? `域: ${me?.biz_domain || 'acquiring'}`
-                : apiOnline === false
-                  ? '请启动 admin_api (18090)'
-                  : '检测接口中...'}
+                前往平台登录
+                <ArrowRight className="h-3.5 w-3.5" />
+              </a>
+              <button
+                type="button"
+                onClick={() => void loadProfile()}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                重新检测
+              </button>
             </div>
           </div>
-        </div>
-      </aside>
+        </main>
+      )}
 
-      <main className="flex-1 min-w-0">
-        <div className="max-w-6xl mx-auto px-6 py-6">
+      {authState === 'authenticated' && (
+        <main className="relative z-10 w-full px-5 sm:px-8 py-6">
           <Outlet />
-        </div>
-      </main>
+        </main>
+      )}
     </div>
   );
 }

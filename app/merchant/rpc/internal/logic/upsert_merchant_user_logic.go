@@ -48,7 +48,7 @@ func (l *UpsertMerchantUserLogic) UpsertMerchantUser(in *pb.UpsertMerchantUserRe
 		return nil, status.Errorf(codes.Internal, "query merchant failed: %v", err)
 	}
 
-	existing, err := l.svcCtx.MerchantUserModel.FindOneByMerchantIdUserName(l.ctx, m.Id, userName)
+	existing, err := l.svcCtx.UserModel.FindOneByMerchantIdUserName(l.ctx, m.Id, userName)
 	if err != nil && !errors.Is(err, model.ErrNotFound) {
 		return nil, status.Errorf(codes.Internal, "query merchant user failed: %v", err)
 	}
@@ -90,7 +90,7 @@ func (l *UpsertMerchantUserLogic) UpsertMerchantUser(in *pb.UpsertMerchantUserRe
 			Timezone:   tz,
 			CreateIp:   strings.TrimSpace(in.ClientIp),
 		}
-		res, insErr := l.svcCtx.MerchantUserModel.Insert(l.ctx, row)
+		res, insErr := l.svcCtx.UserModel.Insert(l.ctx, row)
 		if insErr != nil {
 			return nil, status.Errorf(codes.Internal, "insert merchant user failed: %v", insErr)
 		}
@@ -133,7 +133,7 @@ func (l *UpsertMerchantUserLogic) UpsertMerchantUser(in *pb.UpsertMerchantUserRe
 		existing.Password = pwdHash
 		existing.PwdFailed = 0
 	}
-	if updErr := l.svcCtx.MerchantUserModel.Update(l.ctx, existing); updErr != nil {
+	if updErr := l.svcCtx.UserModel.Update(l.ctx, existing); updErr != nil {
 		return nil, status.Errorf(codes.Internal, "update merchant user failed: %v", updErr)
 	}
 	return &pb.UpsertMerchantUserResp{User: toMerchantUserInfo(existing, m.MerchantNo)}, nil

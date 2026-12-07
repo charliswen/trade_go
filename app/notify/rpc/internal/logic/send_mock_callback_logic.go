@@ -14,6 +14,7 @@ import (
 	"trade_go/app/notify/model"
 	"trade_go/app/notify/rpc/internal/svc"
 	"trade_go/app/notify/rpc/pb"
+	"trade_go/pkg/httpx"
 	"trade_go/pkg/idgen"
 )
 
@@ -39,6 +40,10 @@ func (l *SendMockCallbackLogic) SendMockCallback(in *pb.SendMockCallbackReq) (*p
 	if in.MerchantId == 0 || in.BizType <= 0 || targetURL == "" {
 		return nil, status.Error(codes.InvalidArgument, "merchant_id, biz_type and target_url are required")
 	}
+	// 入口先执行 SSRF 与传输协议校验，阻断内网探测与云元数据回显
+	if err := httpx.ValidateOutboundURL(targetURL, l.svcCtx.OutboundURLOpts); err != nil {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid target_url: %v", err)
+	}
 
 	mockNo := l.svcCtx.IDGen.Next(idgen.PrefixNotifyMock)
 	mockOrderNo := strings.TrimSpace(in.MockOrderNo)
@@ -63,15 +68,21 @@ func (l *SendMockCallbackLogic) SendMockCallback(in *pb.SendMockCallbackReq) (*p
 		payloadJSON = string(raw)
 	}
 
+	signType := dispatcher.SignTypeHMACSHA256
+	if l.svcCtx.RSAPrivateKey != nil {
+		signType = dispatcher.SignTypeRSA2
+	}
 	res := l.svcCtx.Dispatcher.Deliver(l.ctx, dispatcher.DeliverRequest{
-		NotifyNo:   mockNo,
-		EventType:  "MOCK_" + mockStatus,
-		TargetURL:  targetURL,
-		SignType:   "HMAC-SHA256",
-		SignSecret: l.svcCtx.Config.Webhook.SignSecret,
-		Payload:    []byte(payloadJSON),
-		TraceID:    strings.TrimSpace(in.TraceId),
-		IsMock:     true,
+		NotifyNo:      mockNo,
+		EventType:     "MOCK_" + mockStatus,
+		TargetURL:     targetURL,
+		SignType:      signType,
+		KeyVersion:    l.svcCtx.PlatformKeyVersion,
+		RSAPrivateKey: l.svcCtx.RSAPrivateKey,
+		SignSecret:    l.svcCtx.Config.Webhook.SignSecret,
+		Payload:       []byte(payloadJSON),
+		TraceID:       strings.TrimSpace(in.TraceId),
+		IsMock:        true,
 	})
 
 	var isSucc int64

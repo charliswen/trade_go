@@ -2,6 +2,8 @@
 package svc
 
 import (
+	"fmt"
+	"strings"
 	"time"
 
 	"github.com/zeromicro/go-zero/zrpc"
@@ -38,8 +40,45 @@ type ServiceContext struct {
 	AnalyticsRpc   analytics.Analytics
 }
 
+// ValidateSecurityConfig 在生产模式（Mode == "pro"）下强校验网关验签密钥与内部平台调用密钥，
+// 拒绝空配置、不足 32 字节弱密钥以及开发占位串（dev-only / change-me），防止带默认密钥上线。
+func ValidateSecurityConfig(c config.Config) error {
+	if !strings.EqualFold(strings.TrimSpace(c.Mode), "pro") {
+		return nil
+	}
+	if len(c.GatewayAuth.SigningKeys) == 0 {
+		return fmt.Errorf("admin_api: GatewayAuth.SigningKeys is required in pro mode")
+	}
+	for ver, secret := range c.GatewayAuth.SigningKeys {
+		if err := validateProSecret("GatewayAuth.SigningKeys["+ver+"]", secret); err != nil {
+			return err
+		}
+	}
+	if c.PlatformInternal.Enabled {
+		if err := validateProSecret("PlatformInternal.SigningKey", c.PlatformInternal.SigningKey); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func validateProSecret(field, secret string) error {
+	s := strings.TrimSpace(secret)
+	if len(s) < 32 {
+		return fmt.Errorf("admin_api: %s must be at least 32 bytes in pro mode", field)
+	}
+	lower := strings.ToLower(s)
+	if strings.Contains(lower, "dev-only") || strings.Contains(lower, "change-me") || strings.Contains(lower, "change_me") {
+		return fmt.Errorf("admin_api: %s must not use a development placeholder in pro mode", field)
+	}
+	return nil
+}
+
 // NewServiceContext 根据配置初始化 admin_api 服务上下文与所有下游 RPC 连接。
 func NewServiceContext(c config.Config) *ServiceContext {
+	if err := ValidateSecurityConfig(c); err != nil {
+		panic(err)
+	}
 	keys := make(map[string][]byte, len(c.GatewayAuth.SigningKeys))
 	for ver, secret := range c.GatewayAuth.SigningKeys {
 		keys[ver] = []byte(secret)

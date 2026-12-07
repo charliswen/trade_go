@@ -206,6 +206,7 @@ Cache:
 
 	channelCfg := writeCfg("channel.yaml", fmt.Sprintf(`Name: channel.rpc
 ListenOn: 127.0.0.1:%d
+Mode: dev
 DB:
   DataSource: %q
 Cache:
@@ -224,6 +225,7 @@ Cache:
 
 	notifyCfg := writeCfg("notify.yaml", fmt.Sprintf(`Name: notify.rpc
 ListenOn: 127.0.0.1:%d
+Mode: dev
 DB:
   DataSource: %q
 Cache:
@@ -232,6 +234,7 @@ Cache:
 Webhook:
   HTTPTimeoutMs: 5000
   SignSecret: %q
+  AllowPrivateNetwork: true
   MaxRetryCount: 3
   RetryIntervalSeconds: 0
 `, notifyPort, dsnFor("trade_notify"), redisAddr, notifySignSecret))
@@ -588,6 +591,13 @@ ImRpc:
 	})
 	if err != nil || refResp.Status != statemachine.RefundStatusPending || refResp.RefundFee != "0.5" {
 		t.Fatalf("CreateRefund expected PENDING with refund_fee=0.5, got resp=%+v err=%v", refResp, err)
+	}
+	// 在 30.00 BRL 退款单仍处于 PENDING 在途态时发起第二笔 75.00 部分退款，必须在行锁事务内计入在途额度并被拦截（防并发超退 TOCTOU）
+	if _, inFlightOverErr := payinCli.CreateRefund(ctx, &payinpb.CreateRefundReq{
+		TraceId: "tr-e2e-ref-inflight-over", IdempotentKey: "REF_INFLIGHT_OVER_" + runTag, OrderNo: orderNo,
+		RefundAmount: "75.00", ReasonType: 3, OperatorId: 1001,
+	}); inFlightOverErr == nil {
+		t.Fatal("expected over-refund 75.00 while 30.00 refund is in-flight PENDING to be rejected")
 	}
 	refCbPayload, _ := json.Marshal(map[string]any{
 		"biz_type":  3,

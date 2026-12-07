@@ -100,3 +100,30 @@ func TestPayoutFeeCalculatorTieredAndSpecificity(t *testing.T) {
 		t.Fatalf("expected PO_TIER_LARGE fee=5.00, got %+v", rLarge)
 	}
 }
+
+// TestPayoutConfirmApproverAndExpiry 验证代付二次确认审批人白名单（JSON/逗号列表、忽略大小写与 @）以及超时过期判定。
+func TestPayoutConfirmApproverAndExpiry(t *testing.T) {
+	if !statemachine.IsAllowedApprover("", "anyone", 0) {
+		t.Fatal("empty allowed_approvers should allow any operator")
+	}
+	if !statemachine.IsAllowedApprover(`["@ops_alice", "1001"]`, "OPS_ALICE", 0) {
+		t.Fatal("expected case-insensitive username match without @")
+	}
+	if !statemachine.IsAllowedApprover("ops_alice, 1002", "other_user", 1002) {
+		t.Fatal("expected match by operator_id")
+	}
+	if statemachine.IsAllowedApprover("ops_alice, 1002", "mallory", 9999) {
+		t.Fatal("expected unlisted approver rejected")
+	}
+
+	now := time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC)
+	if statemachine.IsConfirmExpired(now.Add(5*time.Minute), true, now) {
+		t.Fatal("future expire_at must not be expired")
+	}
+	if !statemachine.IsConfirmExpired(now.Add(-time.Second), true, now) {
+		t.Fatal("past expire_at must be expired")
+	}
+	if statemachine.IsConfirmExpired(now.Add(-time.Hour), false, now) {
+		t.Fatal("unset expire_at (valid=false) must not be expired")
+	}
+}

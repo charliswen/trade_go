@@ -136,33 +136,57 @@ func channelWebhookHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	}
 }
 
-// imWebhookHandler 接收 Telegram / Lark / Slack 机器人群指令与交互按钮回调，转发至 im-rpc 处理。
+// imWebhookHandler 接收 Telegram / Lark / Slack / Custom 机器人群指令与交互按钮回调，透传全部签名头交由 im-rpc 强制验签并解析执行。
 func imWebhookHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		vars := pathvar.Vars(r)
-		var platform int32 = 1 // 1:Telegram 2:Lark/飞书 3:Slack
-		switch strings.ToLower(vars["platform"]) {
+		botCode := strings.TrimSpace(vars["bot_code"])
+		if botCode == "" {
+			errx.WriteError(w, r, errx.BadRequest("missing bot_code"))
+			return
+		}
+		var platform int32
+		switch strings.ToLower(strings.TrimSpace(vars["platform"])) {
 		case "telegram", "tg":
 			platform = 1
 		case "lark", "feishu":
 			platform = 2
 		case "slack":
 			platform = 3
+		case "custom", "webhook":
+			platform = 4
+		default:
+			errx.WriteError(w, r, errx.BadRequest("unsupported im platform"))
+			return
 		}
 		body, err := io.ReadAll(io.LimitReader(r.Body, 2<<20))
-		if err != nil {
+		if err != nil || len(body) == 0 {
 			errx.WriteError(w, r, errx.BadRequest("failed to read im webhook body"))
 			return
+		}
+		hdrs := make(map[string]string, len(r.Header))
+		for k, vals := range r.Header {
+			hdrs[k] = strings.Join(vals, ",")
 		}
 
 		_, err = svcCtx.ImRpc.HandleInboundEvent(r.Context(), &impb.HandleInboundEventReq{
 			TraceId:    trace.FromContext(r.Context()),
 			ImPlatform: platform,
-			BotCode:    vars["bot_code"],
+			BotCode:    botCode,
 			RawPayload: body,
+			Headers:    hdrs,
 		})
 		if err != nil {
-			errx.WriteError(w, r, errx.Internal("handle im event failed", err))
+			switch status.Code(err) {
+			case codes.PermissionDenied:
+				errx.WriteError(w, r, errx.Forbidden("im webhook signature verification failed"))
+			case codes.InvalidArgument:
+				errx.WriteError(w, r, errx.BadRequest("invalid im webhook payload"))
+			case codes.NotFound:
+				errx.WriteError(w, r, errx.NotFound("im bot not found"))
+			default:
+				errx.WriteError(w, r, errx.Internal("handle im event failed", err))
+			}
 			return
 		}
 		w.WriteHeader(http.StatusOK)

@@ -70,19 +70,88 @@ func (l *ApproveConfirmLogic) ApproveConfirm(in *pb.ApproveConfirmReq) (*pb.Appr
 		}, nil
 	}
 
-	now := time.Now().UTC()
+	// 1. 审批人白名单强校验（配置了 allowed_approvers 时仅白名单内运营/财务人员可审批或拒绝）
+	confirmedBy := strings.TrimSpace(in.ConfirmedBy)
+	if !statemachine.IsAllowedApprover(cf.AllowedApprovers, confirmedBy, in.OperatorId) {
+		return nil, status.Errorf(codes.PermissionDenied, "approver %q (operator_id=%d) is not in allowed_approvers", confirmedBy, in.OperatorId)
+	}
+
+	now := time.Now().UTC().Truncate(time.Second)
 	srcCh := int64(in.SourceChannel)
 	if srcCh <= 0 {
 		srcCh = 1
 	}
+
+	// 2. 超时校验：已超过 expire_at 时禁止人工放行出款，原子转入 TIMEOUT 并解冻退回商户资金
+	if statemachine.IsConfirmExpired(cf.ExpireAt.Time, cf.ExpireAt.Valid, now) {
+		expiredCF := *cf
+		expiredCF.Status = int64(statemachine.ConfirmStatusTimeout)
+		expiredCF.ConfirmChannel = srcCh
+		expiredCF.ConfirmedBy = confirmedBy
+		expiredCF.ConfirmedAt = sql.NullTime{Time: now, Valid: true}
+		expiredCF.RejectReason = "confirm expired before review"
+		won, casErr := l.svcCtx.ConfirmModel.UpdateStatusCAS(l.ctx, &expiredCF, int64(statemachine.ConfirmStatusPending))
+		if casErr != nil {
+			return nil, status.Errorf(codes.Internal, "expire confirm record: %v", casErr)
+		}
+		if won {
+			_, curStatus, cancelErr := applyPayoutTransition(l.ctx, l.svcCtx, order, payoutTransitionInput{
+				TraceID:        strings.TrimSpace(in.TraceId),
+				EventType:      statemachine.EventConfirmReview,
+				OperatorType:   3,
+				OperatorID:     in.OperatorId,
+				StandardStatus: "CANCELED",
+				StdErrorCode:   "CONFIRM_TIMEOUT",
+				FailReason:     expiredCF.RejectReason,
+			})
+			if cancelErr != nil {
+				return nil, cancelErr
+			}
+			if in.Approved {
+				return nil, status.Error(codes.FailedPrecondition, "payout confirm record has expired and order was canceled")
+			}
+			return &pb.ApproveConfirmResp{
+				ConfirmStatus: int32(statemachine.ConfirmStatusTimeout),
+				OrderStatus:   curStatus,
+			}, nil
+		}
+		// 并发下已被其他协程推进，回读最新状态返回
+		if latestCF, rErr := l.svcCtx.ConfirmModel.FindOne(l.ctx, cf.Id); rErr == nil && latestCF != nil {
+			cf = latestCF
+		}
+		if latestOrd, oErr := l.svcCtx.OrderModel.FindOneByOrderNo(l.ctx, cf.OrderNo); oErr == nil && latestOrd != nil {
+			order = latestOrd
+		}
+		if in.Approved {
+			return nil, status.Error(codes.FailedPrecondition, "payout confirm record is no longer pending")
+		}
+		return &pb.ApproveConfirmResp{
+			ConfirmStatus: int32(cf.Status),
+			OrderStatus:   int32(order.Status),
+		}, nil
+	}
+
 	cf.ConfirmChannel = srcCh
-	cf.ConfirmedBy = strings.TrimSpace(in.ConfirmedBy)
+	cf.ConfirmedBy = confirmedBy
 	cf.ConfirmedAt = sql.NullTime{Time: now, Valid: true}
 
 	if in.Approved {
 		cf.Status = int64(statemachine.ConfirmStatusApproved)
-		if err := l.svcCtx.ConfirmModel.Update(l.ctx, cf); err != nil {
+		won, err := l.svcCtx.ConfirmModel.UpdateStatusCAS(l.ctx, cf, int64(statemachine.ConfirmStatusPending))
+		if err != nil {
 			return nil, status.Errorf(codes.Internal, "approve confirm record: %v", err)
+		}
+		if !won {
+			if latestCF, rErr := l.svcCtx.ConfirmModel.FindOne(l.ctx, cf.Id); rErr == nil && latestCF != nil {
+				cf = latestCF
+			}
+			if latestOrd, oErr := l.svcCtx.OrderModel.FindOneByOrderNo(l.ctx, cf.OrderNo); oErr == nil && latestOrd != nil {
+				order = latestOrd
+			}
+			return &pb.ApproveConfirmResp{
+				ConfirmStatus: int32(cf.Status),
+				OrderStatus:   int32(order.Status),
+			}, nil
 		}
 		updated := *order
 		updated.Status = int64(statemachine.OrderStatusQueued)
@@ -115,11 +184,24 @@ func (l *ApproveConfirmLogic) ApproveConfirm(in *pb.ApproveConfirmReq) (*pb.Appr
 		}, nil
 	}
 
-	// 拒绝审批：更新确认单为 REJECTED，推进订单至 CANCELED(7) 并解冻商户冻结金额
+	// 拒绝审批：CAS 抢占确认单为 REJECTED，推进订单至 CANCELED(7) 并解冻商户冻结金额
 	cf.Status = int64(statemachine.ConfirmStatusRejected)
 	cf.RejectReason = truncateStr(firstNonEmpty(strings.TrimSpace(in.Remark), "confirm rejected"), 500)
-	if err := l.svcCtx.ConfirmModel.Update(l.ctx, cf); err != nil {
+	won, err := l.svcCtx.ConfirmModel.UpdateStatusCAS(l.ctx, cf, int64(statemachine.ConfirmStatusPending))
+	if err != nil {
 		return nil, status.Errorf(codes.Internal, "reject confirm record: %v", err)
+	}
+	if !won {
+		if latestCF, rErr := l.svcCtx.ConfirmModel.FindOne(l.ctx, cf.Id); rErr == nil && latestCF != nil {
+			cf = latestCF
+		}
+		if latestOrd, oErr := l.svcCtx.OrderModel.FindOneByOrderNo(l.ctx, cf.OrderNo); oErr == nil && latestOrd != nil {
+			order = latestOrd
+		}
+		return &pb.ApproveConfirmResp{
+			ConfirmStatus: int32(cf.Status),
+			OrderStatus:   int32(order.Status),
+		}, nil
 	}
 	_, curStatus, err := applyPayoutTransition(l.ctx, l.svcCtx, order, payoutTransitionInput{
 		TraceID:        strings.TrimSpace(in.TraceId),

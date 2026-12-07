@@ -22,6 +22,8 @@ import (
 	_ "github.com/go-sql-driver/mysql"
 	"github.com/shopspring/decimal"
 	"github.com/zeromicro/go-zero/zrpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	"trade_go/app/channel/rpc/channel"
 	chpb "trade_go/app/channel/rpc/pb"
@@ -178,9 +180,9 @@ func TestPayoutEndToEndFullChainWithMySQL(t *testing.T) {
 	}
 
 	merchantCfg := writeCfg("merchant.yaml", fmt.Sprintf("Name: merchant.rpc\nListenOn: 127.0.0.1:%d\nDB:\n  DataSource: %q\nCache:\n  - Host: %s\n    Type: node\n", merchantPort, dsnFor("trade_merchant"), redisAddr))
-	channelCfg := writeCfg("channel.yaml", fmt.Sprintf("Name: channel.rpc\nListenOn: 127.0.0.1:%d\nDB:\n  DataSource: %q\nCache:\n  - Host: %s\n    Type: node\n", channelPort, dsnFor("trade_channel"), redisAddr))
+	channelCfg := writeCfg("channel.yaml", fmt.Sprintf("Name: channel.rpc\nListenOn: 127.0.0.1:%d\nMode: dev\nDB:\n  DataSource: %q\nCache:\n  - Host: %s\n    Type: node\n", channelPort, dsnFor("trade_channel"), redisAddr))
 	ledgerCfg := writeCfg("ledger.yaml", fmt.Sprintf("Name: ledger.rpc\nListenOn: 127.0.0.1:%d\nDB:\n  DataSource: %q\nCache:\n  - Host: %s\n    Type: node\n", ledgerPort, dsnFor("trade_ledger"), redisAddr))
-	notifyCfg := writeCfg("notify.yaml", fmt.Sprintf("Name: notify.rpc\nListenOn: 127.0.0.1:%d\nDB:\n  DataSource: %q\nCache:\n  - Host: %s\n    Type: node\nWebhook:\n  HTTPTimeoutMs: 5000\n  SignSecret: %q\n  MaxRetryCount: 3\n  RetryIntervalSeconds: 0\n", notifyPort, dsnFor("trade_notify"), redisAddr, notifySignSecret))
+	notifyCfg := writeCfg("notify.yaml", fmt.Sprintf("Name: notify.rpc\nListenOn: 127.0.0.1:%d\nMode: dev\nDB:\n  DataSource: %q\nCache:\n  - Host: %s\n    Type: node\nWebhook:\n  HTTPTimeoutMs: 5000\n  SignSecret: %q\n  AllowPrivateNetwork: true\n  MaxRetryCount: 3\n  RetryIntervalSeconds: 0\n", notifyPort, dsnFor("trade_notify"), redisAddr, notifySignSecret))
 	payoutCfg := writeCfg("payout.yaml", fmt.Sprintf(`Name: payout.rpc
 ListenOn: 127.0.0.1:%d
 Mode: dev
@@ -507,6 +509,13 @@ ImRpc:
 	}
 	// 250 * 1.5% + 1.00 = 4.75 -> 冻结 254.75，可用 80.25
 	assertBalance("80.25", "254.75")
+
+	// 非白名单审批人尝试通过或拒绝必须被拦截（PermissionDenied）
+	if _, deniedErr := payoutCli.ApproveConfirm(ctx, &payoutpb.ApproveConfirmReq{
+		TraceId: "tr-po-unauth", ConfirmNo: po3.ConfirmNo, Approved: true, ConfirmedBy: "mallory", SourceChannel: 1, OperatorId: 9999,
+	}); status.Code(deniedErr) != codes.PermissionDenied {
+		t.Fatalf("expected unauthorized approver rejected with PermissionDenied, got %v", deniedErr)
+	}
 
 	rejResp, err := payoutCli.ApproveConfirm(ctx, &payoutpb.ApproveConfirmReq{
 		TraceId: "tr-po-rej", ConfirmNo: po3.ConfirmNo, Approved: false, ConfirmedBy: "ops_alice", SourceChannel: 1, Remark: "risk review reject", OperatorId: 1001,

@@ -15,6 +15,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -23,9 +24,12 @@ import (
 	_ "github.com/go-sql-driver/mysql"
 	"github.com/shopspring/decimal"
 	"github.com/zeromicro/go-zero/zrpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	"trade_go/app/analytics/rpc/analytics"
 	anapb "trade_go/app/analytics/rpc/pb"
+	"trade_go/app/im/command"
 	"trade_go/app/im/rpc/im"
 	impb "trade_go/app/im/rpc/pb"
 	"trade_go/app/ledger/rpc/ledger"
@@ -186,6 +190,7 @@ Cache:
 
 	channelCfg := writeYAML("channel.yaml", fmt.Sprintf(`Name: channel-fnd-e2e
 ListenOn: 127.0.0.1:%d
+Mode: dev
 DB:
   DataSource: %q
 Cache:
@@ -204,11 +209,14 @@ Cache:
 
 	notifyCfg := writeYAML("notify.yaml", fmt.Sprintf(`Name: notify-fnd-e2e
 ListenOn: 127.0.0.1:%d
+Mode: dev
 DB:
   DataSource: %q
 Cache:
   - Host: %s
     Type: node
+Webhook:
+  AllowPrivateNetwork: true
 `, notifyPort, dsnFor("trade_notify"), redisAddr))
 
 	payinCfg := writeYAML("payin.yaml", fmt.Sprintf(`Name: payin-fnd-e2e
@@ -268,6 +276,7 @@ ExportDir: %q
 	imCfg := writeYAML("im.yaml", fmt.Sprintf(`Name: im-fnd-e2e
 ListenOn: 127.0.0.1:%d
 Mode: dev
+AllowPrivateNetwork: true
 DB:
   DataSource: %q
 Cache:
@@ -570,26 +579,56 @@ NotifyRpc:
 		t.Fatalf("expected exactly 1 webhook delivery due to idempotency, got %d", deliveredCount)
 	}
 
-	balEvt, err := imCli.HandleInboundEvent(ctx, &impb.HandleInboundEventReq{
+	// 未签名入站请求必须被 fail-closed 拦截（PermissionDenied）
+	if _, unsignedErr := imCli.HandleInboundEvent(ctx, &impb.HandleInboundEventReq{
 		ImPlatform:     4,
 		BotCode:        botCode,
 		ExternalChatId: chatID,
-		ExternalMsgId:  "msg-bal-" + runTag,
+		ExternalMsgId:  "msg-unsigned-" + runTag,
 		SenderUserId:   "u-1",
 		SenderUsername: "ops_chief",
 		RawText:        "/balance BRL",
+	}); status.Code(unsignedErr) != codes.PermissionDenied {
+		t.Fatalf("unsigned HandleInboundEvent expected PermissionDenied, got err=%v", unsignedErr)
+	}
+
+	signCustomInbound := func(payload map[string]any) ([]byte, map[string]string) {
+		raw, _ := json.Marshal(payload)
+		ts := strconv.FormatInt(time.Now().UTC().Unix(), 10)
+		return raw, map[string]string{
+			command.HeaderCustomTimestamp: ts,
+			command.HeaderCustomSignature: command.SignCustomWebhook("super-secret-bot-token", ts, raw),
+		}
+	}
+
+	balPayload, balHdrs := signCustomInbound(map[string]any{
+		"chat_id":         chatID,
+		"msg_id":          "msg-bal-" + runTag,
+		"sender_user_id":  "u-1",
+		"sender_username": "ops_chief",
+		"text":            "/balance BRL",
+	})
+	balEvt, err := imCli.HandleInboundEvent(ctx, &impb.HandleInboundEventReq{
+		ImPlatform: 4,
+		BotCode:    botCode,
+		RawPayload: balPayload,
+		Headers:    balHdrs,
 	})
 	if err != nil || balEvt.ExecStatus != 1 || !strings.Contains(balEvt.ReplyText, "888.50") {
 		t.Fatalf("/balance inbound failed: resp=%+v err=%v", balEvt, err)
 	}
+	denyPayload, denyHdrs := signCustomInbound(map[string]any{
+		"chat_id":         chatID,
+		"msg_id":          "msg-deny-" + runTag,
+		"sender_user_id":  "u-999",
+		"sender_username": "mallory",
+		"text":            "/approve CF_FAKE_001",
+	})
 	denyEvt, err := imCli.HandleInboundEvent(ctx, &impb.HandleInboundEventReq{
-		ImPlatform:     4,
-		BotCode:        botCode,
-		ExternalChatId: chatID,
-		ExternalMsgId:  "msg-deny-" + runTag,
-		SenderUserId:   "u-999",
-		SenderUsername: "mallory",
-		RawText:        "/approve CF_FAKE_001",
+		ImPlatform: 4,
+		BotCode:    botCode,
+		RawPayload: denyPayload,
+		Headers:    denyHdrs,
 	})
 	if err != nil || denyEvt.ExecStatus == 1 {
 		t.Fatalf("unauthorized /approve should be rejected: resp=%+v err=%v", denyEvt, err)

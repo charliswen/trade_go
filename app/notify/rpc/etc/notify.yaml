@@ -1,5 +1,6 @@
 Name: notify.rpc
 ListenOn: 127.0.0.1:19007
+Mode: dev
 
 DB:
   DataSource: "root:change_me@tcp(127.0.0.1:3306)/trade_notify?charset=utf8mb4&parseTime=true&loc=UTC"
@@ -10,6 +11,8 @@ Cache:
 
 Webhook:
   HTTPTimeoutMs: 8000
+  PlatformKeyVersion: v1
+  AllowPrivateNetwork: false
   MaxRetryCount: 8
   RetryIntervalSeconds: 10
   RetryBatchSize: 50

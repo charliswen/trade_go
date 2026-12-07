@@ -13,6 +13,7 @@ import (
 	"trade_go/app/im/model"
 	"trade_go/app/im/rpc/internal/svc"
 	"trade_go/app/im/rpc/pb"
+	"trade_go/pkg/httpx"
 )
 
 // UpsertBotLogic 维护 Telegram / Lark / Slack / Webhook 机器人配置（密钥经 AEAD 加密落库，不回显明文）。
@@ -37,6 +38,12 @@ func (l *UpsertBotLogic) UpsertBot(in *pb.UpsertBotReq) (*pb.UpsertBotResp, erro
 	botName := strings.TrimSpace(in.BotName)
 	if botCode == "" || botName == "" || in.ImPlatform < 1 || in.ImPlatform > 4 {
 		return nil, status.Error(codes.InvalidArgument, "bot_code, bot_name and valid im_platform (1..4) are required")
+	}
+	webhookURL := strings.TrimSpace(in.WebhookUrl)
+	if webhookURL != "" {
+		if err := httpx.ValidateOutboundURL(webhookURL, l.svcCtx.OutboundURLOpts); err != nil {
+			return nil, status.Errorf(codes.InvalidArgument, "invalid webhook_url: %v", err)
+		}
 	}
 	st := int64(in.Status)
 	if st != 1 && st != 2 {

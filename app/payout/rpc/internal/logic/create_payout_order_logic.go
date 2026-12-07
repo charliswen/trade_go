@@ -21,6 +21,7 @@ import (
 	"trade_go/app/payout/rpc/internal/svc"
 	"trade_go/app/payout/rpc/pb"
 	"trade_go/app/payout/statemachine"
+	"trade_go/pkg/httpx"
 	"trade_go/pkg/idgen"
 	"trade_go/pkg/money"
 )
@@ -199,11 +200,16 @@ func (l *CreatePayoutOrderLogic) CreatePayoutOrder(in *pb.CreatePayoutOrderReq) 
 		}
 	}
 
-	// 5. 商户回调地址兜底
+	// 5. 商户回调地址兜底与 SSRF 校验
 	notifyURL := strings.TrimSpace(in.NotifyUrl)
 	if notifyURL == "" {
 		if wh := l.findMerchantWebhook(merchantID, in.AppId); wh != nil && wh.Status == 1 {
 			notifyURL = wh.NotifyUrl
+		}
+	}
+	if notifyURL != "" {
+		if urlErr := httpx.ValidateOutboundURL(notifyURL, httpx.OutboundURLOptionsForMode(l.svcCtx.Config.Mode, true)); urlErr != nil {
+			return nil, status.Errorf(codes.InvalidArgument, "invalid notify_url: %v", urlErr)
 		}
 	}
 

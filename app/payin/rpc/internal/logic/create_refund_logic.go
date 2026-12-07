@@ -11,6 +11,7 @@ import (
 
 	"github.com/shopspring/decimal"
 	"github.com/zeromicro/go-zero/core/logx"
+	"github.com/zeromicro/go-zero/core/stores/sqlx"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
@@ -111,7 +112,7 @@ func (l *CreateRefundLogic) CreateRefund(in *pb.CreateRefundReq) (*pb.CreateRefu
 	}
 	deductTotal := money.RoundAmount(refundAmt.Add(refundFee))
 
-	// 4. 落库退款单（status=2 退款中）并记录售后时间轴
+	// 4. 在原订单行锁（SELECT ... FOR UPDATE）事务保护下复核幂等与在途+已完成累计退款额，同事务落库退款单杜绝并发超退（TOCTOU）
 	refundNo := l.svcCtx.IDGen.Next(idgen.PrefixRefund)
 	reasonCode := int64(in.ReasonType)
 	if reasonCode <= 0 {
@@ -145,13 +146,94 @@ func (l *CreateRefundLogic) CreateRefund(in *pb.CreateRefundReq) (*pb.CreateRefu
 		OperatorType:         opType,
 		OperatorId:           int64(in.OperatorId),
 	}
-	res, err := l.svcCtx.RefundModel.Insert(l.ctx, ref)
+
+	var dupRefundID int64
+	err = l.svcCtx.DB.TransactCtx(l.ctx, func(ctx context.Context, session sqlx.Session) error {
+		// 锁住原代收订单行，使同一笔订单的并发部分退款在数据库层串行化校验剩余额度
+		var locked struct {
+			Status           int64           `db:"status"`
+			Amount           decimal.Decimal `db:"amount"`
+			ActualPaidAmount decimal.Decimal `db:"actual_paid_amount"`
+			RefundedAmount   decimal.Decimal `db:"refunded_amount"`
+		}
+		if qErr := session.QueryRowCtx(ctx, &locked,
+			"SELECT `status`, `amount`, `actual_paid_amount`, `refunded_amount` FROM `t_payin_order` WHERE `order_no` = ? FOR UPDATE",
+			order.OrderNo,
+		); qErr != nil {
+			if errors.Is(qErr, sqlx.ErrNotFound) {
+				return status.Error(codes.NotFound, "original payin order not found")
+			}
+			return status.Errorf(codes.Internal, "lock original payin order: %v", qErr)
+		}
+		if int32(locked.Status) != statemachine.OrderStatusSuccess {
+			return status.Errorf(codes.FailedPrecondition, "cannot refund payin order in status %d", locked.Status)
+		}
+
+		// 事务内复查幂等键，防止等待行锁期间相同 idempotent_key 已被另一并发请求落库
+		var existingID int64
+		if idErr := session.QueryRowCtx(ctx, &existingID,
+			"SELECT `id` FROM `t_payin_refund` WHERE `idempotent_key` = ? LIMIT 1",
+			idemKey,
+		); idErr == nil && existingID > 0 {
+			dupRefundID = existingID
+			return nil
+		} else if idErr != nil && !errors.Is(idErr, sqlx.ErrNotFound) {
+			return status.Errorf(codes.Internal, "recheck refund idempotent key: %v", idErr)
+		}
+
+		// 汇总该订单全部未失败退款单（status IN (1:待处理, 2:退款中, 3:退款成功)）以计入在途冻结额度
+		var sumRow struct {
+			Total decimal.Decimal `db:"total"`
+		}
+		if sErr := session.QueryRowCtx(ctx, &sumRow,
+			"SELECT COALESCE(SUM(`refund_amount`), 0) AS `total` FROM `t_payin_refund` WHERE `order_no` = ? AND `status` IN (1, 2, 3)",
+			order.OrderNo,
+		); sErr != nil {
+			return status.Errorf(codes.Internal, "sum reserved payin refunds: %v", sErr)
+		}
+		reservedSum := sumRow.Total
+		lockedPaidBase := locked.ActualPaidAmount
+		if !lockedPaidBase.IsPositive() {
+			lockedPaidBase = locked.Amount
+		}
+		effectiveReserved := reservedSum
+		if locked.RefundedAmount.GreaterThan(effectiveReserved) {
+			effectiveReserved = locked.RefundedAmount
+		}
+		lockedRemaining := money.RoundAmount(lockedPaidBase.Sub(effectiveReserved))
+		if refundAmt.GreaterThan(lockedRemaining) {
+			return status.Errorf(codes.FailedPrecondition, "refund_amount %s exceeds remaining refundable %s (including in-flight refunds)", refundAmt.String(), lockedRemaining.String())
+		}
+
+		ref.OrderAmount = lockedPaidBase
+		res, insErr := l.svcCtx.RefundModel.InsertTx(ctx, session, ref)
+		if insErr != nil {
+			return status.Errorf(codes.Internal, "insert payin refund: %v", insErr)
+		}
+		if id, idErr := res.LastInsertId(); idErr == nil {
+			ref.Id = id
+		}
+		return nil
+	})
 	if err != nil {
-		return nil, status.Errorf(codes.Internal, "insert payin refund: %v", err)
+		return nil, err
 	}
-	if id, idErr := res.LastInsertId(); idErr == nil {
-		ref.Id = id
+	if dupRefundID > 0 {
+		existing, fErr := l.svcCtx.RefundModel.FindOne(l.ctx, dupRefundID)
+		if fErr != nil {
+			return nil, status.Errorf(codes.Internal, "load existing concurrent refund: %v", fErr)
+		}
+		return &pb.CreateRefundResp{
+			RefundNo:        existing.RefundNo,
+			Status:          int32(existing.Status),
+			DeductStatus:    int32(existing.DeductStatus),
+			RefundFee:       existing.RefundFee.String(),
+			LedgerJournalNo: existing.LedgerJournalNo,
+			PendingDeductNo: existing.PendingDeductNo,
+		}, nil
 	}
+	// 事务提交后主动淘汰负缓存，避免后续按 idempotent_key/refund_no 查询命中旧 ErrNotFound 缓存
+	_ = l.svcCtx.RefundModel.EvictCache(l.ctx, ref.Id, ref.IdempotentKey, ref.RefundNo)
 	l.appendTimeline(ref, "CREATE", "INIT", "PENDING", opType, int64(in.OperatorId), "refund created and dispatched to channel")
 
 	// 5. 派发上游退款（channel-rpc.CreateRefund）

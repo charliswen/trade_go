@@ -184,7 +184,7 @@ func (x *SendMessageResp) GetStatus() int32 {
 type HandleInboundEventReq struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	TraceId        string                 `protobuf:"bytes,1,opt,name=trace_id,json=traceId,proto3" json:"trace_id,omitempty"`
-	ImPlatform     int32                  `protobuf:"varint,2,opt,name=im_platform,json=imPlatform,proto3" json:"im_platform,omitempty"` // 1:Telegram; 2:Lark; 3:Slack
+	ImPlatform     int32                  `protobuf:"varint,2,opt,name=im_platform,json=imPlatform,proto3" json:"im_platform,omitempty"` // 1:Telegram; 2:Lark; 3:Slack; 4:Custom Webhook
 	BotCode        string                 `protobuf:"bytes,3,opt,name=bot_code,json=botCode,proto3" json:"bot_code,omitempty"`
 	ExternalChatId string                 `protobuf:"bytes,4,opt,name=external_chat_id,json=externalChatId,proto3" json:"external_chat_id,omitempty"`
 	ExternalMsgId  string                 `protobuf:"bytes,5,opt,name=external_msg_id,json=externalMsgId,proto3" json:"external_msg_id,omitempty"`
@@ -192,6 +192,7 @@ type HandleInboundEventReq struct {
 	SenderUsername string                 `protobuf:"bytes,7,opt,name=sender_username,json=senderUsername,proto3" json:"sender_username,omitempty"`
 	RawText        string                 `protobuf:"bytes,8,opt,name=raw_text,json=rawText,proto3" json:"raw_text,omitempty"`
 	RawPayload     []byte                 `protobuf:"bytes,9,opt,name=raw_payload,json=rawPayload,proto3" json:"raw_payload,omitempty"`
+	Headers        map[string]string      `protobuf:"bytes,10,rep,name=headers,proto3" json:"headers,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"` // 入站 HTTP 请求头，用于平台签名/Secret Token 校验
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -285,6 +286,13 @@ func (x *HandleInboundEventReq) GetRawText() string {
 func (x *HandleInboundEventReq) GetRawPayload() []byte {
 	if x != nil {
 		return x.RawPayload
+	}
+	return nil
+}
+
+func (x *HandleInboundEventReq) GetHeaders() map[string]string {
+	if x != nil {
+		return x.Headers
 	}
 	return nil
 }
@@ -1753,7 +1761,7 @@ const file_app_im_rpc_im_proto_rawDesc = "" +
 	"\x12template_vars_json\x18\t \x01(\tR\x10templateVarsJson\"@\n" +
 	"\x0fSendMessageResp\x12\x15\n" +
 	"\x06msg_no\x18\x01 \x01(\tR\x05msgNo\x12\x16\n" +
-	"\x06status\x18\x02 \x01(\x05R\x06status\"\xcb\x02\n" +
+	"\x06status\x18\x02 \x01(\x05R\x06status\"\xc9\x03\n" +
 	"\x15HandleInboundEventReq\x12\x19\n" +
 	"\btrace_id\x18\x01 \x01(\tR\atraceId\x12\x1f\n" +
 	"\vim_platform\x18\x02 \x01(\x05R\n" +
@@ -1765,7 +1773,12 @@ const file_app_im_rpc_im_proto_rawDesc = "" +
 	"\x0fsender_username\x18\a \x01(\tR\x0esenderUsername\x12\x19\n" +
 	"\braw_text\x18\b \x01(\tR\arawText\x12\x1f\n" +
 	"\vraw_payload\x18\t \x01(\fR\n" +
-	"rawPayload\"o\n" +
+	"rawPayload\x12@\n" +
+	"\aheaders\x18\n" +
+	" \x03(\v2&.im.HandleInboundEventReq.HeadersEntryR\aheaders\x1a:\n" +
+	"\fHeadersEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"o\n" +
 	"\x16HandleInboundEventResp\x12\x15\n" +
 	"\x06cmd_no\x18\x01 \x01(\tR\x05cmdNo\x12\x1f\n" +
 	"\vexec_status\x18\x02 \x01(\x05R\n" +
@@ -1949,7 +1962,7 @@ func file_app_im_rpc_im_proto_rawDescGZIP() []byte {
 	return file_app_im_rpc_im_proto_rawDescData
 }
 
-var file_app_im_rpc_im_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
+var file_app_im_rpc_im_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
 var file_app_im_rpc_im_proto_goTypes = []any{
 	(*SendMessageReq)(nil),         // 0: im.SendMessageReq
 	(*SendMessageResp)(nil),        // 1: im.SendMessageResp
@@ -1971,35 +1984,37 @@ var file_app_im_rpc_im_proto_goTypes = []any{
 	(*IMCommandLogInfo)(nil),       // 17: im.IMCommandLogInfo
 	(*ListCommandLogsReq)(nil),     // 18: im.ListCommandLogsReq
 	(*ListCommandLogsResp)(nil),    // 19: im.ListCommandLogsResp
+	nil,                            // 20: im.HandleInboundEventReq.HeadersEntry
 }
 var file_app_im_rpc_im_proto_depIdxs = []int32{
-	4,  // 0: im.UpsertBotResp.bot:type_name -> im.IMBotInfo
-	4,  // 1: im.ListBotsResp.items:type_name -> im.IMBotInfo
-	9,  // 2: im.UpsertGroupResp.group:type_name -> im.IMGroupInfo
-	9,  // 3: im.ListGroupsResp.items:type_name -> im.IMGroupInfo
-	14, // 4: im.ListMessageTasksResp.items:type_name -> im.IMMessageTaskInfo
-	17, // 5: im.ListCommandLogsResp.items:type_name -> im.IMCommandLogInfo
-	0,  // 6: im.Im.SendMessage:input_type -> im.SendMessageReq
-	2,  // 7: im.Im.HandleInboundEvent:input_type -> im.HandleInboundEventReq
-	5,  // 8: im.Im.UpsertBot:input_type -> im.UpsertBotReq
-	7,  // 9: im.Im.ListBots:input_type -> im.ListBotsReq
-	10, // 10: im.Im.UpsertGroup:input_type -> im.UpsertGroupReq
-	12, // 11: im.Im.ListGroups:input_type -> im.ListGroupsReq
-	15, // 12: im.Im.ListMessageTasks:input_type -> im.ListMessageTasksReq
-	18, // 13: im.Im.ListCommandLogs:input_type -> im.ListCommandLogsReq
-	1,  // 14: im.Im.SendMessage:output_type -> im.SendMessageResp
-	3,  // 15: im.Im.HandleInboundEvent:output_type -> im.HandleInboundEventResp
-	6,  // 16: im.Im.UpsertBot:output_type -> im.UpsertBotResp
-	8,  // 17: im.Im.ListBots:output_type -> im.ListBotsResp
-	11, // 18: im.Im.UpsertGroup:output_type -> im.UpsertGroupResp
-	13, // 19: im.Im.ListGroups:output_type -> im.ListGroupsResp
-	16, // 20: im.Im.ListMessageTasks:output_type -> im.ListMessageTasksResp
-	19, // 21: im.Im.ListCommandLogs:output_type -> im.ListCommandLogsResp
-	14, // [14:22] is the sub-list for method output_type
-	6,  // [6:14] is the sub-list for method input_type
-	6,  // [6:6] is the sub-list for extension type_name
-	6,  // [6:6] is the sub-list for extension extendee
-	0,  // [0:6] is the sub-list for field type_name
+	20, // 0: im.HandleInboundEventReq.headers:type_name -> im.HandleInboundEventReq.HeadersEntry
+	4,  // 1: im.UpsertBotResp.bot:type_name -> im.IMBotInfo
+	4,  // 2: im.ListBotsResp.items:type_name -> im.IMBotInfo
+	9,  // 3: im.UpsertGroupResp.group:type_name -> im.IMGroupInfo
+	9,  // 4: im.ListGroupsResp.items:type_name -> im.IMGroupInfo
+	14, // 5: im.ListMessageTasksResp.items:type_name -> im.IMMessageTaskInfo
+	17, // 6: im.ListCommandLogsResp.items:type_name -> im.IMCommandLogInfo
+	0,  // 7: im.Im.SendMessage:input_type -> im.SendMessageReq
+	2,  // 8: im.Im.HandleInboundEvent:input_type -> im.HandleInboundEventReq
+	5,  // 9: im.Im.UpsertBot:input_type -> im.UpsertBotReq
+	7,  // 10: im.Im.ListBots:input_type -> im.ListBotsReq
+	10, // 11: im.Im.UpsertGroup:input_type -> im.UpsertGroupReq
+	12, // 12: im.Im.ListGroups:input_type -> im.ListGroupsReq
+	15, // 13: im.Im.ListMessageTasks:input_type -> im.ListMessageTasksReq
+	18, // 14: im.Im.ListCommandLogs:input_type -> im.ListCommandLogsReq
+	1,  // 15: im.Im.SendMessage:output_type -> im.SendMessageResp
+	3,  // 16: im.Im.HandleInboundEvent:output_type -> im.HandleInboundEventResp
+	6,  // 17: im.Im.UpsertBot:output_type -> im.UpsertBotResp
+	8,  // 18: im.Im.ListBots:output_type -> im.ListBotsResp
+	11, // 19: im.Im.UpsertGroup:output_type -> im.UpsertGroupResp
+	13, // 20: im.Im.ListGroups:output_type -> im.ListGroupsResp
+	16, // 21: im.Im.ListMessageTasks:output_type -> im.ListMessageTasksResp
+	19, // 22: im.Im.ListCommandLogs:output_type -> im.ListCommandLogsResp
+	15, // [15:23] is the sub-list for method output_type
+	7,  // [7:15] is the sub-list for method input_type
+	7,  // [7:7] is the sub-list for extension type_name
+	7,  // [7:7] is the sub-list for extension extendee
+	0,  // [0:7] is the sub-list for field type_name
 }
 
 func init() { file_app_im_rpc_im_proto_init() }
@@ -2013,7 +2028,7 @@ func file_app_im_rpc_im_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_app_im_rpc_im_proto_rawDesc), len(file_app_im_rpc_im_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   20,
+			NumMessages:   21,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

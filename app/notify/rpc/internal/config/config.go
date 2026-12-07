@@ -14,10 +14,13 @@ type Config struct {
 	}
 	Cache   cache.CacheConf // Redis 行缓存配置
 	Webhook struct {
-		HTTPTimeoutMs        int    `json:",default=8000"`  // 单次向商户 POST 回调超时（毫秒）
-		SignSecret           string `json:",optional"`      // 平台默认回调回签密钥（HMAC-SHA256，可选）
-		MaxRetryCount        int    `json:",default=8"`     // 最大自动重试次数
-		RetryIntervalSeconds int    `json:",default=10"`    // 后台重试扫描周期（秒；<=0 禁用后台循环）
-		RetryBatchSize       int    `json:",default=50"`    // 单轮最多拉取重试任务数
+		HTTPTimeoutMs        int    `json:",default=8000"` // 单次向商户 POST 回调超时（毫秒）
+		RSAPrivateKeyPEM     string `json:",optional"`     // 平台回调回签 RSA2 私钥 PEM/Base64（亦支持环境变量 TRADE_NOTIFY_RSA_PRIVATE_KEY_PEM；pro 模式强制必填）
+		PlatformKeyVersion   string `json:",default=v1"`   // 平台 RSA2 密钥版本号（写入 X-Key-Version，与商户接入配置 platform_key_ver 对齐）
+		SignSecret           string `json:",optional"`     // 非 pro 兼容模式对称 HMAC-SHA256 回调密钥（pro 模式禁用共享对称密钥）
+		AllowPrivateNetwork  bool   `json:",optional"`     // 是否允许向内网/回环地址推送回调（仅非 pro 本地联调显式开启，pro 模式启动即阻断）
+		MaxRetryCount        int    `json:",default=8"`    // 最大自动重试次数
+		RetryIntervalSeconds int    `json:",default=10"`   // 后台重试扫描周期（秒；<=0 禁用后台循环）
+		RetryBatchSize       int    `json:",default=50"`   // 单轮最多拉取重试任务数
 	}
 }

@@ -15,6 +15,7 @@ import (
 	"trade_go/app/notify/model"
 	"trade_go/app/notify/rpc/internal/svc"
 	"trade_go/app/notify/rpc/pb"
+	"trade_go/pkg/httpx"
 	"trade_go/pkg/idgen"
 )
 
@@ -43,6 +44,9 @@ func (l *EnqueueWebhookLogic) EnqueueWebhook(in *pb.EnqueueWebhookReq) (*pb.Enqu
 	if in.BizType <= 0 || orderNo == "" || eventType == "" || in.MerchantId == 0 || notifyURL == "" {
 		return nil, status.Error(codes.InvalidArgument, "biz_type, order_no, event_type, merchant_id and notify_url are required")
 	}
+	if err := httpx.ValidateOutboundURL(notifyURL, l.svcCtx.OutboundURLOpts); err != nil {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid notify_url: %v", err)
+	}
 
 	// 幂等检查：相同 (biz_type, order_no, event_type) 已存在任务时直接返回原 notify_no
 	existing, err := l.svcCtx.WebhookTaskModel.FindOneByBizTypeOrderNoEventType(l.ctx, int64(in.BizType), orderNo, eventType)
@@ -58,8 +62,10 @@ func (l *EnqueueWebhookLogic) EnqueueWebhook(in *pb.EnqueueWebhookReq) (*pb.Enqu
 		maxRetry = 8
 	}
 	signType := strings.TrimSpace(in.SignType)
-	if signType == "" {
-		signType = "HMAC-SHA256"
+	if l.svcCtx.RSAPrivateKey != nil {
+		signType = dispatcher.SignTypeRSA2
+	} else if signType == "" {
+		signType = dispatcher.SignTypeHMACSHA256
 	}
 	notifyNo := l.svcCtx.IDGen.Next(idgen.PrefixNotifyWebhook)
 	now := time.Now().UTC()

@@ -242,6 +242,11 @@ func TestDispatcherAutoLoadAndDisabledGuard(t *testing.T) {
 	}); !errors.Is(tokErr, adapter.ErrWebhookSignInvalid) || tokRes == nil || tokRes.VerifyStatus != adapter.VerifySignFailed {
 		t.Fatalf("expected Dispatcher to reject wrong callback token, got res=%+v err=%v", tokRes, tokErr)
 	}
+	if emptyTokRes, emptyTokErr := dispatcher.ParseCallback(ctx, "SBX_WL", adapter.CallbackRequest{
+		BizType: adapter.BizPayin, SourceIP: "10.77.2.3", CallbackToken: "", RawBody: cbBody,
+	}); !errors.Is(emptyTokErr, adapter.ErrWebhookSignInvalid) || emptyTokRes == nil || emptyTokRes.VerifyStatus != adapter.VerifySignFailed {
+		t.Fatalf("expected Dispatcher to fail-closed on empty callback token when configured, got res=%+v err=%v", emptyTokRes, emptyTokErr)
+	}
 	deniedRes, deniedErr := dispatcher.ParseCallback(ctx, "SBX_WL", adapter.CallbackRequest{
 		BizType: adapter.BizPayin, SourceIP: "198.51.100.1", CallbackToken: "tok_secret_99", RawBody: cbBody,
 	})

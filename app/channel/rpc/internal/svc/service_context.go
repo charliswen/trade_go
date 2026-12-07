@@ -61,6 +61,9 @@ func NewServiceContext(c config.Config) *ServiceContext {
 	if err != nil {
 		panic(err)
 	}
+	if aead == nil && strings.EqualFold(strings.TrimSpace(c.Mode), "pro") {
+		panic("channel_rpc: CredentialCrypto.Keys or CHANNEL_CRED_KEY_V1 is required in pro mode")
+	}
 
 	channelModel := model.NewTChannelModel(conn, c.Cache)
 	accountModel := model.NewTChannelAccountModel(conn, c.Cache)

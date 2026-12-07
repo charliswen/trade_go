@@ -197,7 +197,7 @@ func (d *Dispatcher) GetPayoutReceipt(ctx context.Context, code string, req Payo
 
 // ParseCallback 仅凭自定义通道编码自动加载配置并解析上游异步通知：
 // 在调用具体适配器前，框架层统一强制执行：
-// 1. 回调路径防猜测 Token 常量时间比对（当通道配置了 CallbackToken 且回调路径传入了 CallbackToken 时）；
+// 1. 回调路径防猜测 Token 常量时间比对（只要通道配置了 CallbackToken 就强制校验，空值一律 fail-closed 拦截）；
 // 2. 回调来源 IP 白名单校验（只要通道配置了 WebhookIPWhitelist 就必检）；
 // 避免任一上游适配器遗漏基础安全校验导致伪造回调穿透。
 func (d *Dispatcher) ParseCallback(ctx context.Context, code string, req CallbackRequest) (*CallbackResult, error) {
@@ -206,8 +206,8 @@ func (d *Dispatcher) ParseCallback(ctx context.Context, code string, req Callbac
 		return nil, err
 	}
 	if expectedTok := strings.TrimSpace(cred.CallbackToken); expectedTok != "" {
-		if gotTok := strings.TrimSpace(req.CallbackToken); gotTok != "" &&
-			subtle.ConstantTimeCompare([]byte(gotTok), []byte(expectedTok)) != 1 {
+		gotTok := strings.TrimSpace(req.CallbackToken)
+		if gotTok == "" || subtle.ConstantTimeCompare([]byte(gotTok), []byte(expectedTok)) != 1 {
 			return &CallbackResult{
 				VerifyStatus:     VerifySignFailed,
 				BizType:          req.BizType,

@@ -2,6 +2,10 @@
 package svc
 
 import (
+	"crypto/rsa"
+	"fmt"
+	"os"
+	"strings"
 	"time"
 
 	"github.com/zeromicro/go-zero/core/stores/sqlx"
@@ -9,22 +13,57 @@ import (
 	"trade_go/app/notify/dispatcher"
 	"trade_go/app/notify/model"
 	"trade_go/app/notify/rpc/internal/config"
+	"trade_go/pkg/crypto"
+	"trade_go/pkg/httpx"
 	"trade_go/pkg/idgen"
 )
 
 // ServiceContext 保存 notify-rpc 全局共享依赖。
 type ServiceContext struct {
-	Config           config.Config
-	DB               sqlx.SqlConn
-	IDGen            *idgen.Generator              // 通知任务与模拟回调单号生成器（节点 ID=7）
-	Dispatcher       *dispatcher.HTTPDispatcher    // 商户异步回调 HTTP 签名投递器
-	WebhookTaskModel model.TNotifyWebhookTaskModel // 商户 Webhook 异步重试任务 Model
-	WebhookLogModel  model.TNotifyWebhookLogModel  // 每次投递的 HTTP 响应流水 Model
-	MockLogModel     model.TNotifyMockLogModel     // 授权测试模拟回调审计日志 Model
+	Config             config.Config
+	DB                 sqlx.SqlConn
+	IDGen              *idgen.Generator              // 通知任务与模拟回调单号生成器（节点 ID=7）
+	RSAPrivateKey      *rsa.PrivateKey               // 平台商户回调非对称 RSA2 回签私钥（pro 模式强制配置）
+	PlatformKeyVersion string                        // 平台 RSA2 密钥版本号（写入 X-Key-Version）
+	OutboundURLOpts    httpx.OutboundURLOptions      // 出站回调 URL SSRF 与 HTTPS 校验策略
+	Dispatcher         *dispatcher.HTTPDispatcher    // 商户异步回调 HTTP 签名投递器
+	WebhookTaskModel   model.TNotifyWebhookTaskModel // 商户 Webhook 异步重试任务 Model
+	WebhookLogModel    model.TNotifyWebhookLogModel  // 每次投递的 HTTP 响应流水 Model
+	MockLogModel       model.TNotifyMockLogModel     // 授权测试模拟回调审计日志 Model
 }
 
-// NewServiceContext 初始化 trade_notify 数据库连接、HTTP 投递器与通知域依赖。
+// ValidateSecurityConfig 校验 notify-rpc 安全启动基线（pro 模式强制启用平台 RSA2 非对称回签并禁止放行内网地址）。
+func ValidateSecurityConfig(c config.Config) (*rsa.PrivateKey, httpx.OutboundURLOptions, error) {
+	isPro := strings.EqualFold(strings.TrimSpace(c.Mode), "pro")
+	if isPro && c.Webhook.AllowPrivateNetwork {
+		return nil, httpx.OutboundURLOptions{}, fmt.Errorf("notify_rpc: Webhook.AllowPrivateNetwork is forbidden in pro mode")
+	}
+
+	rawKey := strings.TrimSpace(c.Webhook.RSAPrivateKeyPEM)
+	if rawKey == "" {
+		rawKey = strings.TrimSpace(os.Getenv("TRADE_NOTIFY_RSA_PRIVATE_KEY_PEM"))
+	}
+	var rsaPriv *rsa.PrivateKey
+	if rawKey != "" {
+		parsed, err := crypto.ParseRSAPrivateKey(rawKey)
+		if err != nil {
+			return nil, httpx.OutboundURLOptions{}, fmt.Errorf("notify_rpc: parse Webhook RSA2 private key: %w", err)
+		}
+		rsaPriv = parsed
+	} else if isPro {
+		return nil, httpx.OutboundURLOptions{}, fmt.Errorf("notify_rpc: Webhook.RSAPrivateKeyPEM (or TRADE_NOTIFY_RSA_PRIVATE_KEY_PEM) is required in pro mode")
+	}
+
+	urlOpts := httpx.OutboundURLOptionsForMode(c.Mode, c.Webhook.AllowPrivateNetwork)
+	return rsaPriv, urlOpts, nil
+}
+
+// NewServiceContext 初始化 trade_notify 数据库连接、平台 RSA2 回签密钥、SSRF 安全 HTTP 投递器与通知域依赖。
 func NewServiceContext(c config.Config) *ServiceContext {
+	rsaPriv, urlOpts, err := ValidateSecurityConfig(c)
+	if err != nil {
+		panic(err)
+	}
 	conn := sqlx.NewMysql(c.DB.DataSource)
 	gen, err := idgen.NewGenerator(7)
 	if err != nil {
@@ -34,13 +73,20 @@ func NewServiceContext(c config.Config) *ServiceContext {
 	if timeout <= 0 {
 		timeout = 8 * time.Second
 	}
+	keyVer := strings.TrimSpace(c.Webhook.PlatformKeyVersion)
+	if keyVer == "" {
+		keyVer = "v1"
+	}
 	return &ServiceContext{
-		Config:           c,
-		DB:               conn,
-		IDGen:            gen,
-		Dispatcher:       dispatcher.NewHTTPDispatcher(timeout),
-		WebhookTaskModel: model.NewTNotifyWebhookTaskModel(conn, c.Cache),
-		WebhookLogModel:  model.NewTNotifyWebhookLogModel(conn, c.Cache),
-		MockLogModel:     model.NewTNotifyMockLogModel(conn, c.Cache),
+		Config:             c,
+		DB:                 conn,
+		IDGen:              gen,
+		RSAPrivateKey:      rsaPriv,
+		PlatformKeyVersion: keyVer,
+		OutboundURLOpts:    urlOpts,
+		Dispatcher:         dispatcher.NewHTTPDispatcherWithOptions(timeout, urlOpts),
+		WebhookTaskModel:   model.NewTNotifyWebhookTaskModel(conn, c.Cache),
+		WebhookLogModel:    model.NewTNotifyWebhookLogModel(conn, c.Cache),
+		MockLogModel:       model.NewTNotifyMockLogModel(conn, c.Cache),
 	}
 }

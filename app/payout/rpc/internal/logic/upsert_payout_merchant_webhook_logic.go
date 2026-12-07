@@ -13,6 +13,7 @@ import (
 	"trade_go/app/payout/model"
 	"trade_go/app/payout/rpc/internal/svc"
 	"trade_go/app/payout/rpc/pb"
+	"trade_go/pkg/httpx"
 )
 
 // UpsertPayoutMerchantWebhookLogic 负责按 (merchant_id, app_id) 创建或更新代付异步回调配置。
@@ -47,6 +48,11 @@ func (l *UpsertPayoutMerchantWebhookLogic) UpsertPayoutMerchantWebhook(in *pb.Up
 	notifyURL, err := domain.ValidateWebhookURL(in.NotifyUrl, st == 1)
 	if err != nil {
 		return nil, status.Error(codes.InvalidArgument, err.Error())
+	}
+	if notifyURL != "" {
+		if urlErr := httpx.ValidateOutboundURL(notifyURL, httpx.OutboundURLOptionsForMode(l.svcCtx.Config.Mode, true)); urlErr != nil {
+			return nil, status.Errorf(codes.InvalidArgument, "invalid notify_url: %v", urlErr)
+		}
 	}
 	events, err := domain.NormalizeWebhookEvents(in.SubscribeEvents)
 	if err != nil {

@@ -3,8 +3,11 @@ package notify_test
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
+	"crypto/rsa"
 	"io"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -80,5 +83,80 @@ func TestNotifyDispatcherDeliverAndSign(t *testing.T) {
 	if dispatcher.NextRetryDelay(1) != 15*time.Second || dispatcher.NextRetryDelay(4) != 5*time.Minute || dispatcher.NextRetryDelay(99) != 2*time.Hour {
 		t.Fatalf("unexpected retry schedule: d1=%v d4=%v d99=%v",
 			dispatcher.NextRetryDelay(1), dispatcher.NextRetryDelay(4), dispatcher.NextRetryDelay(99))
+	}
+}
+
+// TestNotifyDispatcherRSA2AndSSRFGuard 验证平台非对称 RSA2 回调回签与验签闭环（消除跨商户共享对称密钥）
+// 以及默认 SSRF 策略拦截云元数据与私网地址，绝不发出底层 HTTP 请求。
+func TestNotifyDispatcherRSA2AndSSRFGuard(t *testing.T) {
+	privKey, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatalf("generate rsa key: %v", err)
+	}
+
+	called := 0
+	var gotSignType, gotKeyVer, gotSig, gotTs, gotNo string
+	var gotBody []byte
+	cli := &http.Client{
+		Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+			called++
+			gotSignType = r.Header.Get(dispatcher.HeaderSignType)
+			gotKeyVer = r.Header.Get(dispatcher.HeaderKeyVersion)
+			gotSig = r.Header.Get(dispatcher.HeaderSignature)
+			gotTs = r.Header.Get(dispatcher.HeaderTimestamp)
+			gotNo = r.Header.Get(dispatcher.HeaderNotifyNo)
+			gotBody, _ = io.ReadAll(r.Body)
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Body:       io.NopCloser(bytes.NewBufferString("SUCCESS")),
+				Header:     make(http.Header),
+			}, nil
+		}),
+	}
+	d := dispatcher.NewHTTPDispatcherWithClient(cli)
+
+	// 1. 平台 RSA2 非对称签名投递 + 公钥验签通过
+	payload := []byte(`{"order_no":"PI_RSA2_01","status":"SUCCESS"}`)
+	res := d.Deliver(context.Background(), dispatcher.DeliverRequest{
+		NotifyNo:      "NT_RSA2_01",
+		EventType:     "PAYIN_SUCCESS",
+		TargetURL:     "https://merchant.example/rsa-cb",
+		SignType:      dispatcher.SignTypeRSA2,
+		KeyVersion:    "v2",
+		RSAPrivateKey: privKey,
+		Payload:       payload,
+	})
+	if !res.IsSuccess || gotSignType != dispatcher.SignTypeRSA2 || gotKeyVer != "v2" {
+		t.Fatalf("expected RSA2 delivery with X-Key-Version=v2, got res=%+v type=%q ver=%q", res, gotSignType, gotKeyVer)
+	}
+	if err := dispatcher.VerifyPayloadRSA2(&privKey.PublicKey, gotTs, gotNo, gotBody, gotSig); err != nil {
+		t.Fatalf("RSA2 signature verification failed: %v", err)
+	}
+	if err := dispatcher.VerifyPayloadRSA2(&privKey.PublicKey, gotTs, gotNo, []byte(`{"tampered":true}`), gotSig); err == nil {
+		t.Fatalf("expected tampered body to fail RSA2 verification")
+	}
+
+	// 2. SSRF 目标必须在发起 HTTP 请求前即被阻断，called 计数不增加
+	prevCalled := called
+	for _, evilURL := range []string{
+		"http://169.254.169.254/latest/meta-data/",
+		"http://127.0.0.1:18090/livez",
+		"https://10.0.0.1/admin",
+		"https://localhost/internal",
+	} {
+		ssrfRes := d.Deliver(context.Background(), dispatcher.DeliverRequest{
+			NotifyNo:      "NT_SSRF",
+			EventType:     "MOCK_SUCCESS",
+			TargetURL:     evilURL,
+			RSAPrivateKey: privKey,
+			Payload:       payload,
+			IsMock:        true,
+		})
+		if ssrfRes.IsSuccess || ssrfRes.HTTPStatus != 0 || ssrfRes.ResponseBody != "" || !strings.Contains(ssrfRes.ErrorMsg, "httpx:") {
+			t.Fatalf("expected SSRF url %q blocked before HTTP call, got %+v", evilURL, ssrfRes)
+		}
+	}
+	if called != prevCalled {
+		t.Fatalf("expected zero HTTP calls for SSRF urls, got %d extra calls", called-prevCalled)
 	}
 }

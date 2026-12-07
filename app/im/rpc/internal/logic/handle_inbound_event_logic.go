@@ -2,8 +2,10 @@ package logic
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/zeromicro/go-zero/core/logx"
 	"google.golang.org/grpc/codes"
@@ -19,8 +21,9 @@ import (
 	"trade_go/pkg/idgen"
 )
 
-// HandleInboundEventLogic 处理来自 Telegram/Lark/Slack 的群双向指令与代付审批交互：
-// 按消息唯一 ID 幂等去重 -> 匹配绑定群与功能开关 -> 校验审批白名单 -> 调用 ledger/payin/payout RPC -> 写审计日志。
+// HandleInboundEventLogic 处理来自 Telegram/Lark/Slack/Custom 的群双向指令与代付审批交互：
+// 按 bot_code 解密密钥并强制验签 -> 按平台协议解析报文 -> 消息唯一 ID 幂等去重 -> 匹配绑定群与功能开关 ->
+// 校验审批白名单 -> 调用 ledger/payin/payout RPC -> 写审计日志。
 type HandleInboundEventLogic struct {
 	ctx    context.Context
 	svcCtx *svc.ServiceContext
@@ -36,10 +39,69 @@ func NewHandleInboundEventLogic(ctx context.Context, svcCtx *svc.ServiceContext)
 	}
 }
 
-// HandleInboundEvent 解析群指令并安全路由至对应业务域 RPC 执行。
+// HandleInboundEvent 先校验机器人状态与平台入站签名（fail-closed），再解析群指令并安全路由至业务域 RPC。
 func (l *HandleInboundEventLogic) HandleInboundEvent(in *pb.HandleInboundEventReq) (*pb.HandleInboundEventResp, error) {
+	botCode := strings.TrimSpace(in.BotCode)
+	if botCode == "" {
+		return nil, status.Error(codes.InvalidArgument, "bot_code is required")
+	}
+
+	// 1. 强校验机器人存在、启用、平台一致并解密入站验签密钥（fail-closed）
+	bot, err := l.svcCtx.BotModel.FindOneByBotCode(l.ctx, botCode)
+	if err != nil {
+		if errors.Is(err, model.ErrNotFound) {
+			return nil, status.Errorf(codes.NotFound, "im bot %q not found", botCode)
+		}
+		return nil, status.Errorf(codes.Internal, "query im bot: %v", err)
+	}
+	if bot.Status != 1 {
+		return nil, status.Errorf(codes.PermissionDenied, "im bot %q is disabled", botCode)
+	}
+	if bot.ImPlatform != int64(in.ImPlatform) {
+		return nil, status.Errorf(codes.PermissionDenied, "im bot %q platform mismatch", botCode)
+	}
+	if !bot.SecretCiphertext.Valid || strings.TrimSpace(bot.SecretCiphertext.String) == "" {
+		return nil, status.Errorf(codes.PermissionDenied, "im bot %q inbound secret not configured", botCode)
+	}
+	secretPlain, err := l.svcCtx.AEAD.Decrypt(bot.SecretCiphertext.String)
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "decrypt im bot secret: %v", err)
+	}
+	if err := command.VerifyInboundSignature(in.ImPlatform, string(secretPlain), in.Headers, in.RawPayload, time.Now().UTC()); err != nil {
+		return nil, status.Errorf(codes.PermissionDenied, "verify im inbound signature: %v", err)
+	}
+
+	// 2. 从平台原始 JSON 解析事件字段（若调用方已显式传入则仅补齐空字段）
 	chatID := strings.TrimSpace(in.ExternalChatId)
 	msgID := strings.TrimSpace(in.ExternalMsgId)
+	senderUserID := strings.TrimSpace(in.SenderUserId)
+	senderUsername := strings.TrimSpace(in.SenderUsername)
+	rawText := strings.TrimSpace(in.RawText)
+
+	if len(in.RawPayload) > 0 {
+		evt, parseErr := command.ParseInboundPayload(in.ImPlatform, in.RawPayload)
+		if parseErr != nil {
+			if chatID == "" {
+				return nil, status.Errorf(codes.InvalidArgument, "parse im payload: %v", parseErr)
+			}
+		} else if evt != nil {
+			if chatID == "" {
+				chatID = evt.ExternalChatID
+			}
+			if msgID == "" {
+				msgID = evt.ExternalMsgID
+			}
+			if senderUserID == "" {
+				senderUserID = evt.SenderUserID
+			}
+			if senderUsername == "" {
+				senderUsername = evt.SenderUsername
+			}
+			if rawText == "" {
+				rawText = evt.RawText
+			}
+		}
+	}
 	if chatID == "" {
 		return nil, status.Error(codes.InvalidArgument, "external_chat_id is required")
 	}
@@ -47,7 +109,7 @@ func (l *HandleInboundEventLogic) HandleInboundEvent(in *pb.HandleInboundEventRe
 		msgID = l.svcCtx.IDGen.Next("EM")
 	}
 
-	// 1. 消息唯一 ID 幂等防重
+	// 3. 消息唯一 ID 幂等防重
 	if dup, err := l.svcCtx.CommandLogModel.FindOneByImPlatformExternalChatIdExternalMsgId(l.ctx, int64(in.ImPlatform), chatID, msgID); err == nil && dup != nil {
 		return &pb.HandleInboundEventResp{
 			CmdNo:      dup.CmdNo,
@@ -56,26 +118,13 @@ func (l *HandleInboundEventLogic) HandleInboundEvent(in *pb.HandleInboundEventRe
 		}, nil
 	}
 
-	// 2. 解析指令与匹配绑定群
-	parsed := command.Parse(in.RawText)
+	// 4. 解析指令并严格按 (platform, chat_id, bot.Id) 匹配绑定群，禁止跨机器人越权操作
+	parsed := command.Parse(rawText)
 	cmdNo := l.svcCtx.IDGen.Next(idgen.PrefixIMCommand)
 
 	var grp *model.TImGroup
-	if botCode := strings.TrimSpace(in.BotCode); botCode != "" {
-		if bot, err := l.svcCtx.BotModel.FindOneByBotCode(l.ctx, botCode); err == nil && bot != nil {
-			if g, gErr := l.svcCtx.GroupModel.FindOneByImPlatformExternalChatIdBotId(l.ctx, int64(in.ImPlatform), chatID, bot.Id); gErr == nil {
-				grp = g
-			}
-		}
-	}
-	if grp == nil {
-		var rows []model.TImGroup
-		if err := l.svcCtx.DB.QueryRowsCtx(l.ctx, &rows,
-			"SELECT `id`,`group_code`,`group_name`,`group_type`,`im_platform`,`bot_id`,`external_chat_id`,`merchant_id`,`channel_code`,`locale`,`subscribed_scenes`,`enable_balance_query`,`enable_order_query`,`enable_success_rate`,`enable_fail_reason`,`enable_payout_confirm`,`enable_deposit_cmd`,`authorized_users`,`status`,`remark`,`updated_by`,`created_at`,`updated_at` FROM `t_im_group` WHERE `im_platform` = ? AND `external_chat_id` = ? AND `status` = 1 LIMIT 1",
-			in.ImPlatform, chatID,
-		); err == nil && len(rows) > 0 {
-			grp = &rows[0]
-		}
+	if g, gErr := l.svcCtx.GroupModel.FindOneByImPlatformExternalChatIdBotId(l.ctx, int64(in.ImPlatform), chatID, bot.Id); gErr == nil && g != nil && g.Status == 1 {
+		grp = g
 	}
 
 	execStatus := int64(1) // 1: 成功
@@ -87,7 +136,7 @@ func (l *HandleInboundEventLogic) HandleInboundEvent(in *pb.HandleInboundEventRe
 	} else {
 		groupID = grp.Id
 		merchantID = grp.MerchantId
-		execStatus, reply = l.executeCommand(grp, parsed, in)
+		execStatus, reply = l.executeCommand(grp, parsed, strings.TrimSpace(in.TraceId), in.ImPlatform, senderUserID, senderUsername)
 	}
 
 	_, _ = l.svcCtx.CommandLogModel.Insert(l.ctx, &model.TImCommandLog{
@@ -96,12 +145,12 @@ func (l *HandleInboundEventLogic) HandleInboundEvent(in *pb.HandleInboundEventRe
 		GroupId:        groupID,
 		ExternalChatId: chatID,
 		ExternalMsgId:  msgID,
-		SenderUserId:   strings.TrimSpace(in.SenderUserId),
-		SenderUsername: strings.TrimSpace(in.SenderUsername),
+		SenderUserId:   senderUserID,
+		SenderUsername: senderUsername,
 		CommandType:    parsed.Type,
 		MerchantId:     merchantID,
 		BizRefNo:       truncateStr(parsed.Target, 64),
-		RawText:        truncateStr(strings.TrimSpace(in.RawText), 1000),
+		RawText:        truncateStr(rawText, 1000),
 		ExecStatus:     execStatus,
 		ReplySummary:   truncateStr(reply, 500),
 		TraceId:        strings.TrimSpace(in.TraceId),
@@ -114,7 +163,7 @@ func (l *HandleInboundEventLogic) HandleInboundEvent(in *pb.HandleInboundEventRe
 	}, nil
 }
 
-func (l *HandleInboundEventLogic) executeCommand(grp *model.TImGroup, parsed command.Parsed, in *pb.HandleInboundEventReq) (int64, string) {
+func (l *HandleInboundEventLogic) executeCommand(grp *model.TImGroup, parsed command.Parsed, traceID string, imPlatform int32, senderUserID, senderUsername string) (int64, string) {
 	switch parsed.Type {
 	case command.CmdBalanceQuery:
 		if grp.EnableBalanceQuery != 1 || grp.MerchantId == 0 {
@@ -174,7 +223,7 @@ func (l *HandleInboundEventLogic) executeCommand(grp *model.TImGroup, parsed com
 		if grp.EnablePayoutConfirm != 1 {
 			return 2, "payout confirmation disabled in this group"
 		}
-		if !command.IsAuthorizedUser(grp.AuthorizedUsers.String, in.SenderUserId, in.SenderUsername) {
+		if !command.IsAuthorizedUser(grp.AuthorizedUsers.String, senderUserID, senderUsername) {
 			return 2, "sender not in authorized_users whitelist"
 		}
 		if parsed.Target == "" {
@@ -185,10 +234,10 @@ func (l *HandleInboundEventLogic) executeCommand(grp *model.TImGroup, parsed com
 		}
 		approved := parsed.Type == command.CmdPayoutApprove
 		req := &payoutpb.ApproveConfirmReq{
-			TraceId:       strings.TrimSpace(in.TraceId),
+			TraceId:       traceID,
 			Approved:      approved,
-			ConfirmedBy:   firstNonEmpty(strings.TrimSpace(in.SenderUsername), strings.TrimSpace(in.SenderUserId)),
-			SourceChannel: int32(in.ImPlatform) + 1, // 2:Telegram; 3:Lark
+			ConfirmedBy:   firstNonEmpty(senderUsername, senderUserID),
+			SourceChannel: imPlatform + 1, // 2:Telegram; 3:Lark
 			Remark:        parsed.ExtraArg,
 		}
 		if strings.HasPrefix(strings.ToUpper(parsed.Target), "CF") {

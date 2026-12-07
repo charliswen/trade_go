@@ -21,15 +21,21 @@ func DeliverWebhookTask(ctx context.Context, svcCtx *svc.ServiceContext, task *m
 		traceID = task.TraceId
 	}
 
+	signType := task.SignType
+	if svcCtx.RSAPrivateKey != nil {
+		signType = dispatcher.SignTypeRSA2
+	}
 	res := svcCtx.Dispatcher.Deliver(ctx, dispatcher.DeliverRequest{
-		NotifyNo:   task.NotifyNo,
-		EventType:  task.EventType,
-		TargetURL:  task.NotifyUrl,
-		SignType:   task.SignType,
-		SignSecret: svcCtx.Config.Webhook.SignSecret,
-		Payload:    []byte(task.PayloadJson.String),
-		TraceID:    traceID,
-		IsMock:     false,
+		NotifyNo:      task.NotifyNo,
+		EventType:     task.EventType,
+		TargetURL:     task.NotifyUrl,
+		SignType:      signType,
+		KeyVersion:    svcCtx.PlatformKeyVersion,
+		RSAPrivateKey: svcCtx.RSAPrivateKey,
+		SignSecret:    svcCtx.Config.Webhook.SignSecret,
+		Payload:       []byte(task.PayloadJson.String),
+		TraceID:       traceID,
+		IsMock:        false,
 	})
 
 	isManual := triggerType == 3 || triggerType == 4

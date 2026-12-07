@@ -21,6 +21,7 @@ import (
 	"trade_go/app/payin/rpc/internal/svc"
 	"trade_go/app/payin/rpc/pb"
 	"trade_go/app/payin/statemachine"
+	"trade_go/pkg/httpx"
 	"trade_go/pkg/idgen"
 	"trade_go/pkg/money"
 )
@@ -161,6 +162,11 @@ func (l *CreatePayinOrderLogic) CreatePayinOrder(in *pb.CreatePayinOrderReq) (*p
 			if returnURL == "" {
 				returnURL = wh.ReturnUrl
 			}
+		}
+	}
+	if notifyURL != "" {
+		if urlErr := httpx.ValidateOutboundURL(notifyURL, httpx.OutboundURLOptionsForMode(l.svcCtx.Config.Mode, true)); urlErr != nil {
+			return nil, status.Errorf(codes.InvalidArgument, "invalid notify_url: %v", urlErr)
 		}
 	}
 

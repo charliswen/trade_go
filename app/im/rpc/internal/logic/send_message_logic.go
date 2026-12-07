@@ -20,6 +20,7 @@ import (
 	"trade_go/app/im/model"
 	"trade_go/app/im/rpc/internal/svc"
 	"trade_go/app/im/rpc/pb"
+	"trade_go/pkg/httpx"
 	"trade_go/pkg/idgen"
 )
 
@@ -114,8 +115,16 @@ func (l *SendMessageLogic) SendMessage(in *pb.SendMessageReq) (*pb.SendMessageRe
 		task.Id = id
 	}
 
-	// 若绑定机器人配置了 webhook_url，立即投递
+	// 若绑定机器人配置了 webhook_url，先通过 SSRF 安全校验后再立即投递
 	if bot, bErr := l.svcCtx.BotModel.FindOne(l.ctx, grp.BotId); bErr == nil && bot != nil && bot.Status == 1 && strings.TrimSpace(bot.WebhookUrl) != "" {
+		if urlErr := httpx.ValidateOutboundURL(bot.WebhookUrl, l.svcCtx.OutboundURLOpts); urlErr != nil {
+			task.Status = 3 // 3: 等待重试（阻断非法内网/非 HTTPS Webhook）
+			task.RetryCount = 1
+			task.LastError = truncateStr(urlErr.Error(), 500)
+			task.NextRetryAt = now.Add(30 * time.Second)
+			_ = l.svcCtx.MessageTaskModel.Update(l.ctx, task)
+			return &pb.SendMessageResp{MsgNo: msgNo, Status: int32(task.Status)}, nil
+		}
 		payload, _ := json.Marshal(map[string]any{
 			"msg_no":     msgNo,
 			"scene_code": sceneCode,

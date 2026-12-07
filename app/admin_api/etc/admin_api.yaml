@@ -1,6 +1,7 @@
 Name: trade-admin-api
 Host: 127.0.0.1
 Port: 18090
+Mode: dev
 Timeout: 30000
 
 GatewayAuth:

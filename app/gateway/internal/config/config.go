@@ -6,16 +6,24 @@ import (
 	"github.com/zeromicro/go-zero/zrpc"
 )
 
-// AuthConf 定义 OpenAPI 网关鉴权开关与防重放时间窗参数。
+// AuthConf 定义 OpenAPI 网关鉴权开关、接入环境与防重放时间窗参数。
 type AuthConf struct {
 	Enabled        bool  `json:",default=false"` // 生产环境务必设为 true，开启代收/代付独立验签与 IP 白名单拦截
+	Env            int32 `json:",default=2"`     // 接入环境标识（1:Sandbox; 2:Production）
 	MaxSkewSeconds int64 `json:",default=300"`   // 允许客户端时间戳最大偏差（秒，默认 5 分钟）
 }
 
-// Config 包含 HTTP 监听配置、OpenAPI 鉴权配置以及商户、代收、代付三个下游 RPC 客户端配置。
+// RedisConf 定义网关多实例共享的分布式防重放 Nonce Redis 连接配置。
+type RedisConf struct {
+	Addrs    []string `json:",optional"` // Redis 节点地址列表（为空时回退至单机内存防重放）
+	Password string   `json:",optional"` // Redis 认证密码
+}
+
+// Config 包含 HTTP 监听配置、OpenAPI 鉴权配置、可选 Redis 防重放配置以及商户/代收/代付下游 RPC 客户端配置。
 type Config struct {
 	rest.RestConf
 	Auth        AuthConf           `json:",optional"` // OpenAPI 鉴权与防重放配置
+	Redis       RedisConf          `json:",optional"` // 分布式 Nonce 防重放 Redis（多副本部署必填）
 	MerchantRpc zrpc.RpcClientConf // 商户配置与准入校验 RPC
 	PayinRpc    zrpc.RpcClientConf // 代收交易核心 RPC
 	PayoutRpc   zrpc.RpcClientConf // 代付交易核心 RPC

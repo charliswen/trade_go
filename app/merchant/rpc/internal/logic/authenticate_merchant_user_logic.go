@@ -14,6 +14,7 @@ import (
 	"trade_go/app/merchant/model"
 	"trade_go/app/merchant/rpc/internal/svc"
 	"trade_go/app/merchant/rpc/pb"
+	"trade_go/pkg/payutil"
 	"trade_go/pkg/totp"
 )
 
@@ -53,6 +54,17 @@ func (l *AuthenticateMerchantUserLogic) AuthenticateMerchantUser(in *pb.Authenti
 	if m.Status != 1 {
 		l.recordLoginLog(m.Id, 0, userName, "password", clientIP, "403", "merchant inactive")
 		return &pb.AuthenticateMerchantUserResp{Authenticated: false, DenyReason: "merchant is not active"}, nil
+	}
+	if m.EnableIpWhitelist == 1 {
+		wl := ""
+		if m.IpWhitelist.Valid {
+			wl = strings.TrimSpace(m.IpWhitelist.String)
+		}
+		// 启用后台登录 IP 白名单后，白名单为空或客户端 IP 未命中均严格拦截（fail-closed）
+		if wl == "" || !payutil.VerifyIPWhitelist(clientIP, wl) {
+			l.recordLoginLog(m.Id, 0, userName, "password", clientIP, "403", "ip not in portal whitelist")
+			return &pb.AuthenticateMerchantUserResp{Authenticated: false, DenyReason: "client ip is not in merchant portal whitelist"}, nil
+		}
 	}
 
 	u, err := l.svcCtx.UserModel.FindOneByMerchantIdUserName(l.ctx, m.Id, userName)

@@ -1,5 +1,6 @@
 Name: payin.rpc
 ListenOn: 127.0.0.1:19004
+Mode: dev
 
 DB:
   DataSource: "root:change_me@tcp(127.0.0.1:3306)/trade_payin?charset=utf8mb4&parseTime=true&loc=UTC"

@@ -50,4 +50,8 @@ func TestDynamicQueryAndOrderByAllowlist(t *testing.T) {
 	if err := dbx.RequireRowsAffected(fakeResult{rows: 1}, 1, errConflict); err != nil {
 		t.Fatalf("expected nil, got %v", err)
 	}
+
+	if got := dbx.EscapeLike(`100%_a\b`); got != `100\%\_a\\b` {
+		t.Fatalf("EscapeLike = %q, want %q", got, `100\%\_a\\b`)
+	}
 }

@@ -98,7 +98,8 @@ func (l *UpsertPayinFeeRuleLogic) UpsertPayinFeeRule(in *pb.UpsertPayinFeeRuleRe
 		return nil, status.Error(codes.InvalidArgument, "remark exceeds 512 characters")
 	}
 
-	effectiveAt := time.Now().UTC()
+	// 截断至秒级，规避 MySQL 5.7 DATETIME 四舍五入进位导致刚配置的费率在 500ms 内误判为尚未生效
+	effectiveAt := time.Now().UTC().Truncate(time.Second)
 	if strings.TrimSpace(in.EffectiveAt) != "" {
 		effNull, err := domain.ParseOptionalRFC3339(in.EffectiveAt)
 		if err != nil {

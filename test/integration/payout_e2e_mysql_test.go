@@ -183,6 +183,7 @@ func TestPayoutEndToEndFullChainWithMySQL(t *testing.T) {
 	notifyCfg := writeCfg("notify.yaml", fmt.Sprintf("Name: notify.rpc\nListenOn: 127.0.0.1:%d\nDB:\n  DataSource: %q\nCache:\n  - Host: %s\n    Type: node\nWebhook:\n  HTTPTimeoutMs: 5000\n  SignSecret: %q\n  MaxRetryCount: 3\n  RetryIntervalSeconds: 0\n", notifyPort, dsnFor("trade_notify"), redisAddr, notifySignSecret))
 	payoutCfg := writeCfg("payout.yaml", fmt.Sprintf(`Name: payout.rpc
 ListenOn: 127.0.0.1:%d
+Mode: dev
 DB:
   DataSource: %q
 Cache:
@@ -210,7 +211,10 @@ Host: 127.0.0.1
 Port: %d
 Auth:
   Enabled: true
+  Env: 2
   MaxSkewSeconds: 300
+Redis:
+  Addrs: ["%s"]
 MerchantRpc:
   Endpoints: ["127.0.0.1:%d"]
   NonBlock: true
@@ -223,7 +227,7 @@ PayoutRpc:
   Endpoints: ["127.0.0.1:%d"]
   NonBlock: true
   Timeout: 10000
-`, gatewayPort, merchantPort, payinPlaceholder, payoutPort))
+`, gatewayPort, redisAddr, merchantPort, payinPlaceholder, payoutPort))
 	webhookCfg := writeCfg("webhook.yaml", fmt.Sprintf(`Name: webhook.api
 Host: 127.0.0.1
 Port: %d

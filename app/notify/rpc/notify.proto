@@ -41,6 +41,7 @@ message ResendWebhookReq {
   string notify_no = 2;
   uint64 operator_id = 3;
   int32 trigger_type = 4; // 3:运营补发; 4:商户自助补发
+  uint64 merchant_id = 5; // 可选：>0 时强制校验通知任务归属该商户，防越权补发
 }
 
 message ResendWebhookResp {
@@ -74,6 +75,7 @@ message ListWebhookTasksReq {
   uint64 merchant_id = 3;
   string order_no = 4;
   int32 status = 5;
+  string notify_no = 6; // 可选：按通知单号精确筛选
 }
 
 message ListWebhookTasksResp {

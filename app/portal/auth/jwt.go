@@ -10,12 +10,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net"
 	"net/http"
 	"strings"
 	"time"
 
 	"trade_go/pkg/errx"
+	"trade_go/pkg/payutil"
 )
 
 var (
@@ -29,15 +29,16 @@ type ctxKey struct{}
 
 // Session 表示已通过商户门户鉴权的登录子账号会话载荷。
 type Session struct {
-	UserID     uint64 `json:"uid"`
-	MerchantID uint64 `json:"mid"`
-	MerchantNo string `json:"mno"`
-	UserName   string `json:"usr"`
-	RoleID     uint64 `json:"rid"`
-	IsMaster   bool   `json:"mst"`
-	IssuedAt   int64  `json:"iat"`
-	ExpiresAt  int64  `json:"exp"`
-	ClientIP   string `json:"-"`
+	UserID        uint64 `json:"uid"`
+	MerchantID    uint64 `json:"mid"`
+	MerchantNo    string `json:"mno"`
+	UserName      string `json:"usr"`
+	RoleID        uint64 `json:"rid"`
+	IsMaster      bool   `json:"mst"`
+	MustChangePwd bool   `json:"mcp,omitempty"`
+	IssuedAt      int64  `json:"iat"`
+	ExpiresAt     int64  `json:"exp"`
+	ClientIP      string `json:"-"`
 }
 
 // JWTManager 负责签发与验证商户门户 Bearer JWT（固定 HS256，防止 alg=none 降级攻击）。
@@ -162,22 +163,9 @@ func FromContext(ctx context.Context) (*Session, bool) {
 	return sess, ok && sess != nil
 }
 
-// ExtractClientIP 从反代头或 RemoteAddr 提取客户端 IP。
+// ExtractClientIP 通过可信代理链抗伪造地提取真实客户端 IP（防止直连公网客户端伪造 X-Forwarded-For 绕过门户白名单）。
 func ExtractClientIP(r *http.Request) string {
-	if xff := strings.TrimSpace(r.Header.Get("X-Forwarded-For")); xff != "" {
-		if first, _, ok := strings.Cut(xff, ","); ok {
-			return strings.TrimSpace(first)
-		}
-		return xff
-	}
-	if xri := strings.TrimSpace(r.Header.Get("X-Real-IP")); xri != "" {
-		return xri
-	}
-	host, _, err := net.SplitHostPort(strings.TrimSpace(r.RemoteAddr))
-	if err == nil {
-		return host
-	}
-	return strings.TrimSpace(r.RemoteAddr)
+	return payutil.ExtractTrustedClientIP(r)
 }
 
 func (m *JWTManager) sign(input string) []byte {

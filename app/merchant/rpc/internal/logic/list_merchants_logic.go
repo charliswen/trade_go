@@ -81,7 +81,7 @@ func (l *ListMerchantsLogic) ListMerchants(in *pb.ListMerchantsReq) (*pb.ListMer
 		))
 	}
 	if kw := strings.TrimSpace(in.Keyword); kw != "" {
-		like := "%" + kw + "%"
+		like := "%" + dbx.EscapeLike(kw) + "%"
 		cond = append(cond, sq.Or{
 			sq.Like{"merchant_no": like},
 			sq.Like{"merchant_name": like},

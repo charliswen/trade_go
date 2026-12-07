@@ -107,9 +107,10 @@ func TestJWTMiddleware(t *testing.T) {
 		t.Fatalf("missing bearer status = %d, want 401", rec1.Code)
 	}
 
-	// 2. 携带合法 Bearer Token 与 X-Forwarded-For 应放行并解析首跳 IP
+	// 2. 经内网反代携带合法 Bearer Token 与 X-Forwarded-For 应放行并采信可信代理前的真实客户端公网 IP
 	rec2 := httptest.NewRecorder()
 	req2 := httptest.NewRequest(http.MethodGet, "/portal/v1/profile", nil)
+	req2.RemoteAddr = "10.0.0.1:45678"
 	req2.Header.Set("Authorization", "Bearer "+tok)
 	req2.Header.Set("X-Forwarded-For", "203.0.113.10, 10.0.0.1")
 	handler(rec2, req2)
@@ -118,5 +119,16 @@ func TestJWTMiddleware(t *testing.T) {
 	}
 	if gotSess == nil || gotSess.MerchantID != 99 || gotSess.ClientIP != "203.0.113.10" {
 		t.Fatalf("unexpected injected session: %+v", gotSess)
+	}
+
+	// 3. 公网直连客户端伪造 X-Forwarded-For 时必须忽略伪造头，仅采信 RemoteAddr
+	rec3 := httptest.NewRecorder()
+	req3 := httptest.NewRequest(http.MethodGet, "/portal/v1/profile", nil)
+	req3.RemoteAddr = "198.51.100.7:54321"
+	req3.Header.Set("Authorization", "Bearer "+tok)
+	req3.Header.Set("X-Forwarded-For", "127.0.0.1")
+	handler(rec3, req3)
+	if rec3.Code != http.StatusOK || gotSess.ClientIP != "198.51.100.7" {
+		t.Fatalf("spoofed XFF must be ignored, got status=%d ip=%s", rec3.Code, gotSess.ClientIP)
 	}
 }

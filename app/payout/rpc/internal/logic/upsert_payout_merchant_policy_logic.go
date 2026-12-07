@@ -128,7 +128,7 @@ func (l *UpsertPayoutMerchantPolicyLogic) UpsertPayoutMerchantPolicy(in *pb.Upse
 	// 默认不清空既有的短时突发挂起标记，仅当运营人工确认解除时才复位并写解除时间戳。
 	if in.ReleaseBurstHold {
 		current.BurstHoldActive = 0
-		current.BurstReleasedAt = sql.NullTime{Time: time.Now().UTC(), Valid: true}
+		current.BurstReleasedAt = sql.NullTime{Time: time.Now().UTC().Truncate(time.Second), Valid: true}
 	}
 	current.ConfirmApprovers = approvers
 	current.ConfirmRemind1Min = int64(in.ConfirmRemind_1Min)

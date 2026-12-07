@@ -76,3 +76,8 @@ func RequireRowsAffected(res sql.Result, expected int64, onMismatch error) error
 	}
 	return nil
 }
+
+// EscapeLike 转义 MySQL LIKE 查询中的反斜杠与通配符（%、_），防止用户输入触发意外全表模糊匹配。
+func EscapeLike(s string) string {
+	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(s)
+}

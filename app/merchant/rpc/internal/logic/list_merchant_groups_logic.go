@@ -45,7 +45,7 @@ func (l *ListMerchantGroupsLogic) ListMerchantGroups(in *pb.ListMerchantGroupsRe
 		cond = append(cond, sq.Eq{"status": in.Status})
 	}
 	if kw := strings.TrimSpace(in.Keyword); kw != "" {
-		like := "%" + kw + "%"
+		like := "%" + dbx.EscapeLike(kw) + "%"
 		cond = append(cond, sq.Or{
 			sq.Like{"group_code": like},
 			sq.Like{"group_name": like},

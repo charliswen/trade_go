@@ -46,6 +46,9 @@ func NewServiceContext(c config.Config) *ServiceContext {
 	}
 	hexKey := strings.TrimSpace(os.Getenv("TRADE_IM_MASTER_KEY_HEX"))
 	if hexKey == "" {
+		if strings.EqualFold(strings.TrimSpace(c.Mode), "pro") {
+			panic("im_rpc: TRADE_IM_MASTER_KEY_HEX is required in pro mode")
+		}
 		hexKey = "606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f"
 	}
 	rawKey, err := hex.DecodeString(hexKey)

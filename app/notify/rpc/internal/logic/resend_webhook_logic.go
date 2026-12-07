@@ -44,6 +44,10 @@ func (l *ResendWebhookLogic) ResendWebhook(in *pb.ResendWebhookReq) (*pb.ResendW
 		}
 		return nil, status.Errorf(codes.Internal, "query webhook task: %v", err)
 	}
+	if in.MerchantId > 0 && uint64(task.MerchantId) != in.MerchantId {
+		// 严格按商户归属隔离，不泄露他人通知任务存在性
+		return nil, status.Errorf(codes.NotFound, "webhook task %q not found", notifyNo)
+	}
 
 	triggerType := in.TriggerType
 	if triggerType != 3 && triggerType != 4 {

@@ -2,6 +2,7 @@ Name: trade-portal
 Host: 0.0.0.0
 Port: 18092
 Timeout: 15000
+Mode: dev
 
 Auth:
   JWTSecret: dev-portal-jwt-secret-change-in-production-32b

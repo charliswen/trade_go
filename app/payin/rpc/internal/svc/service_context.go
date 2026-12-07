@@ -2,6 +2,7 @@
 package svc
 
 import (
+	"errors"
 	"os"
 	"strings"
 
@@ -49,7 +50,7 @@ func NewServiceContext(c config.Config) *ServiceContext {
 	if err != nil {
 		panic(err)
 	}
-	aead, err := buildPayinAEAD(c.CredentialCrypto)
+	aead, err := buildPayinAEAD(c.Mode, c.CredentialCrypto)
 	if err != nil {
 		panic(err)
 	}
@@ -90,7 +91,7 @@ func hasRPCTarget(c zrpc.RpcClientConf) bool {
 	return len(c.Endpoints) > 0 || strings.TrimSpace(c.Target) != "" || len(c.Etcd.Hosts) > 0
 }
 
-func buildPayinAEAD(cfg config.CredentialCryptoConf) (*crypto.VersionedAEAD, error) {
+func buildPayinAEAD(mode string, cfg config.CredentialCryptoConf) (*crypto.VersionedAEAD, error) {
 	merged := make(map[string]string, len(cfg.Keys)+len(cfg.KeysHex))
 	for k, v := range cfg.KeysHex {
 		merged[k] = v
@@ -105,10 +106,13 @@ func buildPayinAEAD(cfg config.CredentialCryptoConf) (*crypto.VersionedAEAD, err
 	if aead != nil {
 		return aead, nil
 	}
-	// 兼容旧环境变量及本地开发兜底密钥；生产必须通过配置或 PAYIN_CRED_KEY_V1 注入 32 字节密钥
 	fallback := strings.TrimSpace(os.Getenv("TRADE_PAYIN_MASTER_KEY_HEX"))
-	if fallback == "" {
-		fallback = "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f"
+	if fallback != "" {
+		return crypto.NewVersionedAEADFromMap("v1", map[string]string{"v1": fallback}, "")
 	}
-	return crypto.NewVersionedAEADFromMap("v1", map[string]string{"v1": fallback}, "")
+	// 生产模式（pro）严禁使用源码内置开发密钥，缺配时直接 fail-fast 阻止启动
+	if strings.EqualFold(strings.TrimSpace(mode), "pro") {
+		return nil, errors.New("payin_rpc: CredentialCrypto.Keys or PAYIN_CRED_KEY_V1 is required in pro mode")
+	}
+	return crypto.NewVersionedAEADFromMap("v1", map[string]string{"v1": "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f"}, "")
 }

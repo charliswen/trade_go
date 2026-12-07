@@ -319,6 +319,7 @@ type ResendWebhookReq struct {
 	NotifyNo      string                 `protobuf:"bytes,2,opt,name=notify_no,json=notifyNo,proto3" json:"notify_no,omitempty"`
 	OperatorId    uint64                 `protobuf:"varint,3,opt,name=operator_id,json=operatorId,proto3" json:"operator_id,omitempty"`
 	TriggerType   int32                  `protobuf:"varint,4,opt,name=trigger_type,json=triggerType,proto3" json:"trigger_type,omitempty"` // 3:运营补发; 4:商户自助补发
+	MerchantId    uint64                 `protobuf:"varint,5,opt,name=merchant_id,json=merchantId,proto3" json:"merchant_id,omitempty"`    // 可选：>0 时强制校验通知任务归属该商户，防越权补发
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -377,6 +378,13 @@ func (x *ResendWebhookReq) GetOperatorId() uint64 {
 func (x *ResendWebhookReq) GetTriggerType() int32 {
 	if x != nil {
 		return x.TriggerType
+	}
+	return 0
+}
+
+func (x *ResendWebhookReq) GetMerchantId() uint64 {
+	if x != nil {
+		return x.MerchantId
 	}
 	return 0
 }
@@ -624,6 +632,7 @@ type ListWebhookTasksReq struct {
 	MerchantId    uint64                 `protobuf:"varint,3,opt,name=merchant_id,json=merchantId,proto3" json:"merchant_id,omitempty"`
 	OrderNo       string                 `protobuf:"bytes,4,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"`
 	Status        int32                  `protobuf:"varint,5,opt,name=status,proto3" json:"status,omitempty"`
+	NotifyNo      string                 `protobuf:"bytes,6,opt,name=notify_no,json=notifyNo,proto3" json:"notify_no,omitempty"` // 可选：按通知单号精确筛选
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -691,6 +700,13 @@ func (x *ListWebhookTasksReq) GetStatus() int32 {
 		return x.Status
 	}
 	return 0
+}
+
+func (x *ListWebhookTasksReq) GetNotifyNo() string {
+	if x != nil {
+		return x.NotifyNo
+	}
+	return ""
 }
 
 type ListWebhookTasksResp struct {
@@ -1030,13 +1046,15 @@ const file_app_notify_rpc_notify_proto_rawDesc = "" +
 	"\fpayload_json\x18\n" +
 	" \x01(\tR\vpayloadJson\"1\n" +
 	"\x12EnqueueWebhookResp\x12\x1b\n" +
-	"\tnotify_no\x18\x01 \x01(\tR\bnotifyNo\"\x8e\x01\n" +
+	"\tnotify_no\x18\x01 \x01(\tR\bnotifyNo\"\xaf\x01\n" +
 	"\x10ResendWebhookReq\x12\x19\n" +
 	"\btrace_id\x18\x01 \x01(\tR\atraceId\x12\x1b\n" +
 	"\tnotify_no\x18\x02 \x01(\tR\bnotifyNo\x12\x1f\n" +
 	"\voperator_id\x18\x03 \x01(\x04R\n" +
 	"operatorId\x12!\n" +
-	"\ftrigger_type\x18\x04 \x01(\x05R\vtriggerType\"/\n" +
+	"\ftrigger_type\x18\x04 \x01(\x05R\vtriggerType\x12\x1f\n" +
+	"\vmerchant_id\x18\x05 \x01(\x04R\n" +
+	"merchantId\"/\n" +
 	"\x11ResendWebhookResp\x12\x1a\n" +
 	"\baccepted\x18\x01 \x01(\bR\baccepted\"\xf2\x02\n" +
 	"\x13SendMockCallbackReq\x12\x19\n" +
@@ -1062,14 +1080,15 @@ const file_app_notify_rpc_notify_proto_rawDesc = "" +
 	"httpStatus\x12\x1d\n" +
 	"\n" +
 	"is_success\x18\x03 \x01(\bR\tisSuccess\x12#\n" +
-	"\rresponse_body\x18\x04 \x01(\tR\fresponseBody\"\x9a\x01\n" +
+	"\rresponse_body\x18\x04 \x01(\tR\fresponseBody\"\xb7\x01\n" +
 	"\x13ListWebhookTasksReq\x12\x12\n" +
 	"\x04page\x18\x01 \x01(\x03R\x04page\x12\x1b\n" +
 	"\tpage_size\x18\x02 \x01(\x03R\bpageSize\x12\x1f\n" +
 	"\vmerchant_id\x18\x03 \x01(\x04R\n" +
 	"merchantId\x12\x19\n" +
 	"\border_no\x18\x04 \x01(\tR\aorderNo\x12\x16\n" +
-	"\x06status\x18\x05 \x01(\x05R\x06status\"[\n" +
+	"\x06status\x18\x05 \x01(\x05R\x06status\x12\x1b\n" +
+	"\tnotify_no\x18\x06 \x01(\tR\bnotifyNo\"[\n" +
 	"\x14ListWebhookTasksResp\x12\x14\n" +
 	"\x05total\x18\x01 \x01(\x03R\x05total\x12-\n" +
 	"\x05items\x18\x02 \x03(\v2\x17.notify.WebhookTaskInfoR\x05items\"\xd4\x02\n" +

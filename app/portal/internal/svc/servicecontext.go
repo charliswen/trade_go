@@ -2,6 +2,8 @@
 package svc
 
 import (
+	"os"
+	"strings"
 	"time"
 
 	"github.com/zeromicro/go-zero/zrpc"
@@ -17,6 +19,8 @@ import (
 	"trade_go/pkg/health"
 )
 
+const defaultDevPortalJWTSecret = "dev-portal-jwt-secret-change-in-production-32b"
+
 // ServiceContext 保存 portal 全局共享依赖。
 type ServiceContext struct {
 	Config      config.Config
@@ -30,10 +34,17 @@ type ServiceContext struct {
 	NotifyRpc   notify.Notify
 }
 
-// NewServiceContext 初始化 portal 服务上下文。
+// NewServiceContext 初始化 portal 服务上下文；生产模式（pro）严禁使用内置开发默认 JWT 密钥。
 func NewServiceContext(c config.Config) *ServiceContext {
+	secret := strings.TrimSpace(os.Getenv("PORTAL_JWT_SECRET"))
+	if secret == "" {
+		secret = strings.TrimSpace(c.Auth.JWTSecret)
+	}
+	if strings.EqualFold(strings.TrimSpace(c.Mode), "pro") && (secret == "" || secret == defaultDevPortalJWTSecret) {
+		panic("portal: Auth.JWTSecret or PORTAL_JWT_SECRET must be set to a non-default secret in pro mode")
+	}
 	ttl := time.Duration(c.Auth.TokenTTLSeconds) * time.Second
-	jwtMgr, err := auth.NewJWTManager(c.Auth.JWTSecret, ttl)
+	jwtMgr, err := auth.NewJWTManager(secret, ttl)
 	if err != nil {
 		panic(err)
 	}

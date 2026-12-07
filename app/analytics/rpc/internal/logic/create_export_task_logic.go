@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -75,12 +76,54 @@ func (l *CreateExportTaskLogic) CreateExportTask(in *pb.CreateExportTaskReq) (*p
 		task.Id = id
 	}
 
+	// 解析 FilterParams 筛选条件（租户隔离：请求头/会话指定的 in.MerchantId > 0 时禁止被过滤 JSON 覆盖）
+	var filter struct {
+		StartDate   string `json:"start_date"`
+		EndDate     string `json:"end_date"`
+		Currency    string `json:"currency"`
+		BizType     int32  `json:"biz_type"`
+		ChannelCode string `json:"channel_code"`
+		MethodCode  string `json:"method_code"`
+		MerchantID  uint64 `json:"merchant_id"`
+	}
+	if rawFilter := strings.TrimSpace(in.FilterParams); rawFilter != "" {
+		_ = json.Unmarshal([]byte(rawFilter), &filter)
+	}
+
 	// 查询数据并利用 pkg/csvx 生成防公式注入 CSV
 	conds := []string{"1=1"}
 	var args []any
-	if in.MerchantId > 0 {
+	effectiveMerchantID := in.MerchantId
+	if effectiveMerchantID == 0 && filter.MerchantID > 0 {
+		effectiveMerchantID = filter.MerchantID
+	}
+	if effectiveMerchantID > 0 {
 		conds = append(conds, "`merchant_id` = ?")
-		args = append(args, in.MerchantId)
+		args = append(args, effectiveMerchantID)
+	}
+	if sd := strings.TrimSpace(filter.StartDate); sd != "" {
+		conds = append(conds, "`stat_date` >= ?")
+		args = append(args, sd)
+	}
+	if ed := strings.TrimSpace(filter.EndDate); ed != "" {
+		conds = append(conds, "`stat_date` <= ?")
+		args = append(args, ed)
+	}
+	if ccy := strings.ToUpper(strings.TrimSpace(filter.Currency)); ccy != "" {
+		conds = append(conds, "`currency` = ?")
+		args = append(args, ccy)
+	}
+	if filter.BizType > 0 {
+		conds = append(conds, "`biz_type` = ?")
+		args = append(args, filter.BizType)
+	}
+	if ch := strings.TrimSpace(filter.ChannelCode); ch != "" {
+		conds = append(conds, "`channel_code` = ?")
+		args = append(args, ch)
+	}
+	if mc := strings.TrimSpace(filter.MethodCode); mc != "" {
+		conds = append(conds, "`method_code` = ?")
+		args = append(args, mc)
 	}
 	var rows []model.TStatsTradeDaily
 	if err := l.svcCtx.DB.QueryRowsCtx(l.ctx, &rows,

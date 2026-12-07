@@ -132,6 +132,7 @@ func (l *UpsertMerchantUserLogic) UpsertMerchantUser(in *pb.UpsertMerchantUserRe
 		}
 		existing.Password = pwdHash
 		existing.PwdFailed = 0
+		existing.MustChangePwd = 0
 	}
 	if updErr := l.svcCtx.UserModel.Update(l.ctx, existing); updErr != nil {
 		return nil, status.Errorf(codes.Internal, "update merchant user failed: %v", updErr)

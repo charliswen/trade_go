@@ -238,6 +238,7 @@ Webhook:
 
 	payinCfg := writeCfg("payin.yaml", fmt.Sprintf(`Name: payin.rpc
 ListenOn: 127.0.0.1:%d
+Mode: dev
 DB:
   DataSource: %q
 Cache:
@@ -267,7 +268,10 @@ Host: 127.0.0.1
 Port: %d
 Auth:
   Enabled: true
+  Env: 2
   MaxSkewSeconds: 300
+Redis:
+  Addrs: ["%s"]
 MerchantRpc:
   Endpoints: ["127.0.0.1:%d"]
   NonBlock: true
@@ -280,7 +284,7 @@ PayoutRpc:
   Endpoints: ["127.0.0.1:%d"]
   NonBlock: true
   Timeout: 5000
-`, gatewayPort, merchantPort, payinPort, payoutPort))
+`, gatewayPort, redisAddr, merchantPort, payinPort, payoutPort))
 
 	webhookCfg := writeCfg("webhook.yaml", fmt.Sprintf(`Name: webhook.api
 Host: 127.0.0.1

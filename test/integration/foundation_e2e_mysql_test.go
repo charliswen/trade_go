@@ -213,6 +213,7 @@ Cache:
 
 	payinCfg := writeYAML("payin.yaml", fmt.Sprintf(`Name: payin-fnd-e2e
 ListenOn: 127.0.0.1:%d
+Mode: dev
 DB:
   DataSource: %q
 Cache:
@@ -234,6 +235,7 @@ NotifyRpc:
 
 	payoutCfg := writeYAML("payout.yaml", fmt.Sprintf(`Name: payout-fnd-e2e
 ListenOn: 127.0.0.1:%d
+Mode: dev
 DB:
   DataSource: %q
 Cache:
@@ -265,6 +267,7 @@ ExportDir: %q
 
 	imCfg := writeYAML("im.yaml", fmt.Sprintf(`Name: im-fnd-e2e
 ListenOn: 127.0.0.1:%d
+Mode: dev
 DB:
   DataSource: %q
 Cache:
@@ -480,6 +483,20 @@ NotifyRpc:
 	if hex.EncodeToString(sum[:]) != expResp.FileSha256 {
 		t.Fatalf("csv sha256 mismatch: got %s want %s", hex.EncodeToString(sum[:]), expResp.FileSha256)
 	}
+	// 验证 FilterParams 按 channel_code 精确过滤导出（应仅导出 1 行）
+	expFiltered, err := analyticsCli.CreateExportTask(ctx, &anapb.CreateExportTaskReq{
+		RequesterType: 1,
+		RequesterId:   1,
+		MerchantId:    createdMerchantID,
+		ReportType:    "DAILY_PROFIT",
+		FileFormat:    "csv",
+		FilterParams:  fmt.Sprintf(`{"start_date":%q,"end_date":%q,"currency":"BRL","channel_code":%q}`, statDate, statDate, statChA),
+	})
+	if err != nil || expFiltered.RowCount != 1 {
+		t.Fatalf("CreateExportTask filtered by channel_code expected 1 row, got resp=%+v err=%v", expFiltered, err)
+	}
+	_, _ = dbAnalytics.Exec("DELETE FROM t_report_export_task WHERE export_no = ?", expFiltered.ExportNo)
+
 	listExp, err := analyticsCli.ListExportTasks(ctx, &anapb.ListExportTasksReq{
 		Page: 1, PageSize: 10, RequesterType: 1, MerchantId: createdMerchantID,
 	})
@@ -626,14 +643,40 @@ NotifyRpc:
 		return resp.StatusCode, raw
 	}
 
-	// 4.1 错误密码必须返回 401
+	// 4.1 开启后台 IP 白名单（仅允许 203.0.113.0/24）时，本机 127.0.0.1 登录必须被拦截返回 401
+	if _, err := merchantCli.UpdateMerchantPortalIP(ctx, &merchantpb.UpdateMerchantPortalIPReq{
+		MerchantId:        createdMerchantID,
+		EnableIpWhitelist: true,
+		IpWhitelist:       "203.0.113.0/24",
+		OperatorId:        1,
+		ClientIp:          "127.0.0.1",
+	}); err != nil {
+		t.Fatalf("UpdateMerchantPortalIP(deny): %v", err)
+	}
+	if code, rawDeny := doPortal(http.MethodPost, "/portal/v1/auth/login", "", map[string]string{
+		"merchant_no": merchantNo, "user_name": "portal_admin", "password": "StrongPass!2026",
+	}); code != http.StatusUnauthorized || !strings.Contains(string(rawDeny), "whitelist") {
+		t.Fatalf("login outside portal ip whitelist got %d body=%s, want 401 whitelist deny", code, string(rawDeny))
+	}
+	// 将 127.0.0.1/32 加入白名单后放行
+	if _, err := merchantCli.UpdateMerchantPortalIP(ctx, &merchantpb.UpdateMerchantPortalIPReq{
+		MerchantId:        createdMerchantID,
+		EnableIpWhitelist: true,
+		IpWhitelist:       "203.0.113.0/24,127.0.0.1/32",
+		OperatorId:        1,
+		ClientIp:          "127.0.0.1",
+	}); err != nil {
+		t.Fatalf("UpdateMerchantPortalIP(allow): %v", err)
+	}
+
+	// 4.2 错误密码必须返回 401
 	if code, _ := doPortal(http.MethodPost, "/portal/v1/auth/login", "", map[string]string{
 		"merchant_no": merchantNo, "user_name": "portal_admin", "password": "WrongPassword!1",
 	}); code != http.StatusUnauthorized {
 		t.Fatalf("wrong password login got %d, want 401", code)
 	}
 
-	// 4.2 正确密码登录获取 Bearer JWT
+	// 4.3 正确密码登录获取 Bearer JWT
 	code, raw := doPortal(http.MethodPost, "/portal/v1/auth/login", "", map[string]string{
 		"merchant_no": merchantNo, "user_name": "portal_admin", "password": "StrongPass!2026",
 	})
@@ -646,6 +689,26 @@ NotifyRpc:
 	}
 	if err := json.Unmarshal(raw, &loginResp); err != nil || loginResp.AccessToken == "" {
 		t.Fatalf("parse login resp: %v raw=%s", err, string(raw))
+	}
+
+	// 4.4 验证商户门户自助改密与新令牌换发
+	code, raw = doPortal(http.MethodPost, "/portal/v1/auth/change-password", loginResp.AccessToken, map[string]string{
+		"old_password": "StrongPass!2026",
+		"new_password": "NewStrongPass!2026",
+	})
+	if code != http.StatusOK {
+		t.Fatalf("portal change-password got %d: %s", code, string(raw))
+	}
+	if err := json.Unmarshal(raw, &loginResp); err != nil || loginResp.AccessToken == "" {
+		t.Fatalf("parse refreshed token: %v raw=%s", err, string(raw))
+	}
+
+	// 4.5 未开启代付开关时，门户创建代付必须被 VerifyMerchantAccess 实时拦截返回 403
+	if code, _ := doPortal(http.MethodPost, "/portal/v1/payout/orders", loginResp.AccessToken, map[string]any{
+		"merchant_order_no": "MPO_BLOCK_" + runTag, "method_code": "PIX", "country_code": "BR",
+		"currency": "BRL", "apply_amount": "10.00", "account_no": "pix-1", "account_name": "Alice",
+	}); code != http.StatusForbidden {
+		t.Fatalf("portal payout with payout_enabled=false got %d, want 403", code)
 	}
 
 	// 4.3 未携带 Token 访问 profile 必须返回 401

@@ -2,6 +2,16 @@ Name: trade-gateway
 Host: 0.0.0.0
 Port: 18091
 Timeout: 15000
+Mode: dev
+
+Auth:
+  Enabled: false
+  Env: 2
+  MaxSkewSeconds: 300
+
+Redis:
+  Addrs:
+    - 127.0.0.1:16379
 
 MerchantRpc:
   Endpoints:

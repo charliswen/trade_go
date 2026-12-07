@@ -45,6 +45,10 @@ func (l *ListWebhookTasksLogic) ListWebhookTasks(in *pb.ListWebhookTasksReq) (*p
 		conds = append(conds, "`order_no` = ?")
 		args = append(args, orderNo)
 	}
+	if notifyNo := strings.TrimSpace(in.NotifyNo); notifyNo != "" {
+		conds = append(conds, "`notify_no` = ?")
+		args = append(args, notifyNo)
+	}
 	if in.Status > 0 {
 		conds = append(conds, "`status` = ?")
 		args = append(args, in.Status)

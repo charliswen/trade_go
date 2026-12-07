@@ -38,8 +38,9 @@ func RegisterHandlers(server *rest.Server, svcCtx *svc.ServiceContext) {
 		{Method: http.MethodGet, Path: "/readyz", Handler: svcCtx.HealthProbe.ReadyzHandler},
 		{Method: http.MethodGet, Path: "/portal/v1/ping", Handler: trace.Middleware(pingHandler)},
 
-		// 商户子账号登录（公开入口）
+		// 商户子账号登录（公开入口）与改密（受保护入口）
 		{Method: http.MethodPost, Path: "/portal/v1/auth/login", Handler: trace.Middleware(loginHandler(svcCtx))},
+		{Method: http.MethodPost, Path: "/portal/v1/auth/change-password", Handler: protect(changePasswordHandler(svcCtx))},
 
 		// 受保护商户自助接口（强制按 JWT 中 merchant_id 隔离）
 		{Method: http.MethodGet, Path: "/portal/v1/profile", Handler: protect(profileHandler(svcCtx))},
@@ -99,22 +100,96 @@ func loginHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 		}
 
 		token, exp, err := svcCtx.JWT.Issue(auth.Session{
-			UserID:     resp.User.Id,
-			MerchantID: resp.User.MerchantId,
-			MerchantNo: resp.User.MerchantNo,
-			UserName:   resp.User.UserName,
-			RoleID:     resp.User.RoleId,
-			IsMaster:   resp.User.IsMaster,
+			UserID:        resp.User.Id,
+			MerchantID:    resp.User.MerchantId,
+			MerchantNo:    resp.User.MerchantNo,
+			UserName:      resp.User.UserName,
+			RoleID:        resp.User.RoleId,
+			IsMaster:      resp.User.IsMaster,
+			MustChangePwd: resp.User.MustChangePwd,
 		})
 		if err != nil {
 			errx.WriteError(w, r, errx.Internal("failed to issue session token", err))
 			return
 		}
 		writeJSON(w, http.StatusOK, map[string]any{
-			"access_token": token,
-			"token_type":   "Bearer",
-			"expires_at":   exp.UTC().Format(time.RFC3339),
-			"user":         resp.User,
+			"access_token":    token,
+			"token_type":      "Bearer",
+			"expires_at":      exp.UTC().Format(time.RFC3339),
+			"must_change_pwd": resp.User.MustChangePwd,
+			"user":            resp.User,
+		})
+	}
+}
+
+// changePasswordHandler 允许当前登录子账号在校验原密码后修改密码，解除首次登录强制改密标记并换发新令牌。
+func changePasswordHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		sess, _ := auth.FromContext(r.Context())
+		var body struct {
+			OldPassword string `json:"old_password"`
+			NewPassword string `json:"new_password"`
+			TOTPCode    string `json:"totp_code"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			errx.WriteError(w, r, errx.BadRequest("invalid change password payload"))
+			return
+		}
+		if len(body.NewPassword) < 8 {
+			errx.WriteError(w, r, errx.BadRequest("new_password must be at least 8 characters"))
+			return
+		}
+		if body.NewPassword == body.OldPassword {
+			errx.WriteError(w, r, errx.BadRequest("new_password must differ from old_password"))
+			return
+		}
+		authResp, err := svcCtx.MerchantRpc.AuthenticateMerchantUser(r.Context(), &merchantpb.AuthenticateMerchantUserReq{
+			MerchantNo:    sess.MerchantNo,
+			UserName:      sess.UserName,
+			PasswordPlain: body.OldPassword,
+			TotpCode:      strings.TrimSpace(body.TOTPCode),
+			ClientIp:      sess.ClientIP,
+		})
+		if err != nil {
+			writeRPCError(w, r, "verify old password failed", err)
+			return
+		}
+		if !authResp.Authenticated || authResp.User == nil {
+			errx.WriteError(w, r, errx.Unauthenticated(authResp.DenyReason))
+			return
+		}
+
+		updResp, err := svcCtx.MerchantRpc.UpsertMerchantUser(r.Context(), &merchantpb.UpsertMerchantUserReq{
+			MerchantId:    sess.MerchantID,
+			UserName:      sess.UserName,
+			PasswordPlain: body.NewPassword,
+			IsMaster:      sess.IsMaster,
+			ClientIp:      sess.ClientIP,
+		})
+		if err != nil {
+			writeRPCError(w, r, "update merchant user password failed", err)
+			return
+		}
+
+		newToken, exp, err := svcCtx.JWT.Issue(auth.Session{
+			UserID:        sess.UserID,
+			MerchantID:    sess.MerchantID,
+			MerchantNo:    sess.MerchantNo,
+			UserName:      sess.UserName,
+			RoleID:        sess.RoleID,
+			IsMaster:      sess.IsMaster,
+			MustChangePwd: false,
+		})
+		if err != nil {
+			errx.WriteError(w, r, errx.Internal("failed to refresh session token", err))
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{
+			"access_token":    newToken,
+			"token_type":      "Bearer",
+			"expires_at":      exp.UTC().Format(time.RFC3339),
+			"must_change_pwd": false,
+			"user":            updResp.User,
 		})
 	}
 }
@@ -274,10 +349,14 @@ func getPayoutOrderHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	}
 }
 
-// createPayoutOrderHandler 商户在自助后台发起单笔代付下单（固定 order_from=2 并强制绑定当前商户身份）。
+// createPayoutOrderHandler 商户在自助后台发起单笔代付下单（固定 order_from=2，前置复核商户状态/代付开关与强制改密状态）。
 func createPayoutOrderHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		sess, _ := auth.FromContext(r.Context())
+		if sess.MustChangePwd {
+			errx.WriteError(w, r, errx.Forbidden("must change initial password before submitting payout"))
+			return
+		}
 		var body struct {
 			AppID           uint64 `json:"app_id"`
 			MerchantOrderNo string `json:"merchant_order_no"`
@@ -299,6 +378,23 @@ func createPayoutOrderHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 			errx.WriteError(w, r, errx.BadRequest("invalid create payout body"))
 			return
 		}
+
+		// 资金写操作前实时校验商户状态、代付开关与分组/代理链（防止旧 JWT 在商户被冻结或关闭代付后继续出款）
+		accessResp, err := svcCtx.MerchantRpc.VerifyMerchantAccess(r.Context(), &merchantpb.VerifyMerchantAccessReq{
+			MerchantId: sess.MerchantID,
+			MerchantNo: sess.MerchantNo,
+			AppId:      body.AppID,
+			BizType:    2, // 2: 代付
+		})
+		if err != nil {
+			writeRPCError(w, r, "failed to verify merchant payout access", err)
+			return
+		}
+		if !accessResp.Allowed {
+			errx.WriteError(w, r, errx.Forbidden(accessResp.DenyReason))
+			return
+		}
+
 		resp, err := svcCtx.PayoutRpc.CreatePayoutOrder(r.Context(), &payoutpb.CreatePayoutOrderReq{
 			TraceId:         trace.FromContext(r.Context()),
 			MerchantId:      sess.MerchantID,
@@ -321,6 +417,8 @@ func createPayoutOrderHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 			Remark:          strings.TrimSpace(body.Remark),
 			OrderFrom:       2, // 2: 商户后台自助下单
 			T1UnixMs:        time.Now().UTC().UnixMilli(),
+			GroupIds:        accessResp.GroupIds,
+			AgentChain:      accessResp.AgentChain,
 		})
 		if err != nil {
 			writeRPCError(w, r, "failed to create payout order", err)
@@ -350,48 +448,23 @@ func listNotifyTasksHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	}
 }
 
-// resendNotifyHandler 商户自助补发回调通知；补发前先验证 notify_no 属于当前商户。
+// resendNotifyHandler 商户自助补发回调通知（交由 notify_rpc 原子校验 notify_no 归属当前商户，无分页截断）。
 func resendNotifyHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		sess, _ := auth.FromContext(r.Context())
 		var body struct {
 			NotifyNo string `json:"notify_no"`
-			OrderNo  string `json:"order_no"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil || strings.TrimSpace(body.NotifyNo) == "" {
 			errx.WriteError(w, r, errx.BadRequest("notify_no is required"))
 			return
 		}
-		notifyNo := strings.TrimSpace(body.NotifyNo)
-
-		// 强制归属校验：仅允许补发属于当前商户的回调任务
-		tasks, err := svcCtx.NotifyRpc.ListWebhookTasks(r.Context(), &notifypb.ListWebhookTasksReq{
-			Page:       1,
-			PageSize:   50,
-			MerchantId: sess.MerchantID,
-			OrderNo:    strings.TrimSpace(body.OrderNo),
-		})
-		if err != nil {
-			writeRPCError(w, r, "failed to verify notify task ownership", err)
-			return
-		}
-		owned := false
-		for _, item := range tasks.Items {
-			if item.NotifyNo == notifyNo && item.MerchantId == sess.MerchantID {
-				owned = true
-				break
-			}
-		}
-		if !owned {
-			errx.WriteError(w, r, errx.NotFound("notify task not found"))
-			return
-		}
-
 		resp, err := svcCtx.NotifyRpc.ResendWebhook(r.Context(), &notifypb.ResendWebhookReq{
 			TraceId:     trace.FromContext(r.Context()),
-			NotifyNo:    notifyNo,
+			NotifyNo:    strings.TrimSpace(body.NotifyNo),
 			OperatorId:  sess.UserID,
 			TriggerType: 4, // 4: 商户门户自助补发
+			MerchantId:  sess.MerchantID,
 		})
 		if err != nil {
 			writeRPCError(w, r, "failed to resend webhook", err)

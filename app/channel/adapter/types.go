@@ -127,10 +127,10 @@ const (
 type IntegrationMode string
 
 const (
-	ModeHosted    IntegrationMode = "HOSTED"    // 托管收银台跳转模式（Checkout URL）
-	ModeComponent IntegrationMode = "COMPONENT" // 前置嵌入组件模式（ClientToken / JS SDK）
+	ModeHosted    IntegrationMode = "HOSTED"     // 托管收银台跳转模式（Checkout URL）
+	ModeComponent IntegrationMode = "COMPONENT"  // 前置嵌入组件模式（ClientToken / JS SDK）
 	ModeDirectAPI IntegrationMode = "DIRECT_API" // 纯服务端 API 直连模式（返回 QR/VA/卡直扣）
-	ModeSDK       IntegrationMode = "SDK"       // 移动端原生 SDK 模式
+	ModeSDK       IntegrationMode = "SDK"        // 移动端原生 SDK 模式
 )
 
 // ChannelCapabilities 声明单个上游适配器支持的业务与扩展能力矩阵。

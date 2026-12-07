@@ -388,7 +388,7 @@ func TruncateForLog(s string, maxLen int) string {
 }
 
 // ParseContentDispositionFilename 从 HTTP Content-Disposition 响应头解析下载文件名，
-// 兼容标准 filename="..." 与 RFC 5987 的 filename*=UTF-8''... 写法（如 HaiPay PDF/ZIP 凭证接口）。
+// 兼容标准 filename="..." 与 RFC 5987 的 filename*=UTF-8”... 写法（如 HaiPay PDF/ZIP 凭证接口）。
 func ParseContentDispositionFilename(cd string) string {
 	trimmed := strings.TrimSpace(cd)
 	if trimmed == "" {

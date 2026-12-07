@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"time"
 
 	"github.com/zeromicro/go-zero/core/logx"
 	"google.golang.org/grpc/codes"
@@ -14,7 +15,7 @@ import (
 	"trade_go/app/merchant/rpc/pb"
 )
 
-// GetMerchantLogic 负责按主键 ID 或商户号查询商户基础档案、已开通币种及生效介绍人列表。
+// GetMerchantLogic 负责按主键 ID 或商户号查询商户基础档案、已开通币种、分组、介绍人及应用站点详情。
 type GetMerchantLogic struct {
 	ctx    context.Context
 	svcCtx *svc.ServiceContext
@@ -30,7 +31,7 @@ func NewGetMerchantLogic(ctx context.Context, svcCtx *svc.ServiceContext) *GetMe
 	}
 }
 
-// GetMerchant 查询商户主档并聚合已启用币种和未软删的介绍人 ID 列表。
+// GetMerchant 查询商户主档并聚合已启用币种、所属启用分组详情、有效介绍人绑定与应用列表。
 func (l *GetMerchantLogic) GetMerchant(in *pb.GetMerchantReq) (*pb.GetMerchantResp, error) {
 	var (
 		m   *model.TMerchant
@@ -51,23 +52,66 @@ func (l *GetMerchantLogic) GetMerchant(in *pb.GetMerchantReq) (*pb.GetMerchantRe
 		return nil, status.Errorf(codes.Internal, "query merchant failed: %v", err)
 	}
 
-	// 聚合商户当前已启用的业务币种
-	var currencies []string
-	_ = l.svcCtx.DB.QueryRowsCtx(l.ctx, &currencies,
-		"SELECT currency FROM t_merchant_currency WHERE merchant_id = ? AND status = 1 ORDER BY id ASC", m.Id)
+	info := toMerchantInfo(m)
+	if err := enrichMerchantInfos(l.ctx, l.svcCtx.DB, []*pb.MerchantInfo{info}); err != nil {
+		return nil, err
+	}
 
-	// 聚合有效且未软删的介绍人绑定关系
-	var referrerIDs []uint64
-	_ = l.svcCtx.DB.QueryRowsCtx(l.ctx, &referrerIDs,
-		"SELECT referrer_id FROM t_merchant_referrer WHERE merchant_id = ? AND status = 1 AND deleted_ts = 0 ORDER BY id ASC", m.Id)
+	groupIDs := make([]uint64, 0, len(info.Groups))
+	for _, g := range info.Groups {
+		groupIDs = append(groupIDs, g.Id)
+	}
 
-	// 聚合商户所属启用中的商户分组 ID 列表
-	groupIDs := loadActiveGroupIDs(l.ctx, l.svcCtx.DB, m.Id)
+	// 聚合有效且未软删的介绍人绑定关系（同步构造 ID 列表与结构化绑定详情）。
+	var refRows []model.TMerchantReferrer
+	if err := l.svcCtx.DB.QueryRowsCtx(l.ctx, &refRows,
+		`SELECT id, merchant_id, referrer_id, coop_mode, effective_at, expire_at, status, deleted_ts, remark, operator_id, created_at, updated_at
+		 FROM t_merchant_referrer
+		 WHERE merchant_id = ? AND status = 1 AND deleted_ts = 0
+		 ORDER BY id ASC`, m.Id); err != nil {
+		return nil, status.Errorf(codes.Internal, "query merchant referrers failed: %v", err)
+	}
+	referrerIDs := make([]uint64, 0, len(refRows))
+	referrers := make([]*pb.ReferrerBindingInfo, 0, len(refRows))
+	for _, r := range refRows {
+		referrerIDs = append(referrerIDs, uint64(r.ReferrerId))
+		refInfo := &pb.ReferrerBindingInfo{
+			Id:         uint64(r.Id),
+			MerchantId: uint64(r.MerchantId),
+			ReferrerId: uint64(r.ReferrerId),
+			CoopMode:   int32(r.CoopMode),
+			Status:     int32(r.Status),
+		}
+		if r.EffectiveAt.Valid {
+			refInfo.EffectiveAt = r.EffectiveAt.Time.UTC().Format(time.RFC3339)
+		}
+		if r.ExpireAt.Valid {
+			refInfo.ExpireAt = r.ExpireAt.Time.UTC().Format(time.RFC3339)
+		}
+		referrers = append(referrers, refInfo)
+	}
+
+	// 聚合商户下属应用/独立站列表。
+	var appRows []model.TMerchantApp
+	if err := l.svcCtx.DB.QueryRowsCtx(l.ctx, &appRows,
+		`SELECT id, merchant_id, app_no, app_name, app_type, domain, mcc, billing_descriptor, status, remark, created_at, updated_at
+		 FROM t_merchant_app
+		 WHERE merchant_id = ?
+		 ORDER BY id ASC`, m.Id); err != nil {
+		return nil, status.Errorf(codes.Internal, "query merchant apps failed: %v", err)
+	}
+	apps := make([]*pb.MerchantAppInfo, 0, len(appRows))
+	for i := range appRows {
+		apps = append(apps, toMerchantAppInfo(&appRows[i]))
+	}
 
 	return &pb.GetMerchantResp{
-		Merchant:    toMerchantInfo(m),
-		Currencies:  currencies,
+		Merchant:    info,
+		Currencies:  info.Currencies,
 		ReferrerIds: referrerIDs,
 		GroupIds:    groupIDs,
+		Groups:      info.Groups,
+		Referrers:   referrers,
+		Apps:        apps,
 	}, nil
 }

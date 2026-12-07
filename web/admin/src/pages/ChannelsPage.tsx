@@ -1,15 +1,18 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, RefreshCw, Settings2 } from 'lucide-react';
-import { formatAmount } from '@trade/shared';
+import { formatAmount, formatDateTime } from '@trade/shared';
+import { Eye, Plus, RefreshCw, Search, Settings2, ShieldCheck } from 'lucide-react';
 import { adminApi, type AdapterMetadata, type ChannelAccountInfo, type ChannelInfo } from '@/lib/api';
-import { Alert, Badge, Button, Card, Input, Label, Select } from '@/components/ui';
+import { Alert, Badge, Button, Card, Drawer, Input, Label, PageHeader, Select } from '@/components/ui';
+import { cn } from '@/lib/cn';
 
 export function ChannelsPage() {
   const [channels, setChannels] = useState<ChannelInfo[]>([]);
   const [accounts, setAccounts] = useState<ChannelAccountInfo[]>([]);
   const [adapters, setAdapters] = useState<AdapterMetadata[]>([]);
   const [selectedChannel, setSelectedChannel] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [drawerAccount, setDrawerAccount] = useState<ChannelAccountInfo | null>(null);
   const [showCreate, setShowCreate] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -43,6 +46,18 @@ export function ChannelsPage() {
     load();
   }, [selectedChannel]);
 
+  const filteredAccounts = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return accounts;
+    return accounts.filter(
+      (a) =>
+        a.account_code.toLowerCase().includes(q) ||
+        a.account_name.toLowerCase().includes(q) ||
+        (a.mid || '').toLowerCase().includes(q) ||
+        a.channel_code.toLowerCase().includes(q),
+    );
+  }, [accounts, searchQuery]);
+
   const handleCreateChannel = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
@@ -70,37 +85,42 @@ export function ChannelsPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-semibold text-slate-900">上游通道与商户（MID）</h1>
-          <p className="text-sm text-slate-500 mt-0.5">
-            管理上游通道主配置及其名下各商户账号，点击“一页配置”即可一次完成 API 凭据、代收/代付方式与成本设置
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button variant="secondary" size="sm" onClick={load}>
-            <RefreshCw className="h-3.5 w-3.5" />
-            刷新
-          </Button>
-          <Button variant="secondary" size="sm" onClick={() => setShowCreate((v) => !v)}>
-            <Plus className="h-3.5 w-3.5" />
-            新建上游通道
-          </Button>
-          <Link to={selectedChannel ? `/channels/setup?channel_code=${encodeURIComponent(selectedChannel)}` : '/channels/setup'}>
-            <Button size="sm">
-              <Settings2 className="h-3.5 w-3.5" />
-              新建上游商户
+    <div className="space-y-6 py-6">
+      <PageHeader
+        eyebrow={<Badge tone="cyan" dot>PSP Channels &amp; MIDs</Badge>}
+        title="上游通道与商户（MID）"
+        subtitle="管理上游通道主配置及其名下商户账号；点击任意行可打开详情抽屉，或进入「一页配置」一次完成凭据与费率设置"
+        actions={
+          <>
+            <Button variant="secondary" size="sm" onClick={load}>
+              <RefreshCw className="h-3.5 w-3.5" />
+              刷新
             </Button>
-          </Link>
-        </div>
-      </div>
+            <Button variant="secondary" size="sm" onClick={() => setShowCreate((v) => !v)}>
+              <Plus className="h-3.5 w-3.5" />
+              新建上游通道
+            </Button>
+            <Link to={selectedChannel ? `/channels/setup?channel_code=${encodeURIComponent(selectedChannel)}` : '/channels/setup'}>
+              <Button size="sm">
+                <Settings2 className="h-3.5 w-3.5" />
+                新建上游商户
+              </Button>
+            </Link>
+          </>
+        }
+      />
 
       {error && <Alert tone="red">{error}</Alert>}
 
       {showCreate && (
-        <Card className="p-5">
-          <h2 className="text-sm font-semibold text-slate-900 mb-4">新建上游通道（全平台只需建一次）</h2>
+        <Card className="p-5 sm:p-6 border-slate-300">
+          <div className="flex items-center justify-between border-b border-slate-200 pb-3 mb-4">
+            <div>
+              <h2 className="text-sm font-semibold text-slate-900">新建上游通道（全平台只需建一次）</h2>
+              <p className="text-xs text-slate-500 mt-0.5">绑定适配器、环境及网关基础地址后，即可在其下配置多个商户 MID</p>
+            </div>
+            <Badge tone="indigo">Channel Registry</Badge>
+          </div>
           <form onSubmit={handleCreateChannel} className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
               <Label required>通道编码</Label>
@@ -167,94 +187,205 @@ export function ChannelsPage() {
         </Card>
       )}
 
-      {/* 上游通道卡片条 */}
-      <div className="flex flex-wrap items-center gap-2">
-        <button
-          onClick={() => setSelectedChannel('')}
-          className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
-            selectedChannel === ''
-              ? 'bg-slate-900 text-white border-slate-900'
-              : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
-          }`}
-        >
-          全部通道 ({channels.length})
-        </button>
-        {channels.map((ch) => (
+      {/* 通道筛选条 + 搜索框 */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
           <button
-            key={ch.channel_code}
-            onClick={() => setSelectedChannel(ch.channel_code)}
-            className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer flex items-center gap-1.5 ${
-              selectedChannel === ch.channel_code
-                ? 'bg-indigo-600 text-white border-indigo-600'
-                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-            }`}
+            type="button"
+            onClick={() => setSelectedChannel('')}
+            className={cn(
+              'px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer',
+              selectedChannel === ''
+                ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
+                : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:text-slate-900',
+            )}
           >
-            <span>{ch.channel_name}</span>
-            <span className="opacity-70 font-mono">{ch.adapter_code}</span>
+            全部通道 ({channels.length})
           </button>
-        ))}
+          {channels.map((ch) => (
+            <button
+              type="button"
+              key={ch.channel_code}
+              onClick={() => setSelectedChannel(ch.channel_code)}
+              className={cn(
+                'px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer flex items-center gap-2',
+                selectedChannel === ch.channel_code
+                  ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
+                  : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:text-slate-900',
+              )}
+            >
+              <span>{ch.channel_name}</span>
+              <span className="opacity-75 font-mono">{ch.adapter_code}</span>
+              <span
+                className={cn(
+                  'rounded px-1.5 py-0.5 text-[10px] font-mono',
+                  selectedChannel === ch.channel_code
+                    ? 'bg-white/15 text-white'
+                    : ch.env === 2
+                      ? 'bg-emerald-50 text-emerald-700'
+                      : 'bg-indigo-50 text-indigo-700',
+                )}
+              >
+                {ch.env === 2 ? 'PROD' : 'SBX'}
+              </span>
+            </button>
+          ))}
+        </div>
+
+        <div className="relative w-full sm:w-64">
+          <Search className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Input
+            placeholder="搜索账号编码 / 名称 / MID..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="pl-8"
+          />
+        </div>
       </div>
 
-      {/* 上游商户账号列表 */}
+      {/* 上游商户账号表格 */}
       <Card className="overflow-hidden">
-        <table className="w-full text-sm text-left">
-          <thead className="bg-slate-50 border-b border-slate-200/80 text-xs font-medium text-slate-500">
-            <tr>
-              <th className="px-4 py-3">商户账号编码</th>
-              <th className="px-4 py-3">所属通道</th>
-              <th className="px-4 py-3">名称 / MID</th>
-              <th className="px-4 py-3">API 凭据</th>
-              <th className="px-4 py-3">日 / 月限额</th>
-              <th className="px-4 py-3">状态</th>
-              <th className="px-4 py-3 text-right">操作</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {accounts.length === 0 ? (
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm text-left">
+            <thead className="bg-slate-50 border-b border-slate-200 text-xs font-medium text-slate-500">
               <tr>
-                <td colSpan={7} className="px-4 py-10 text-center text-slate-400">
-                  暂无上游商户账号，点击右上角「新建上游商户」开始配置
-                </td>
+                <th className="px-4 py-3">商户账号编码</th>
+                <th className="px-4 py-3">所属通道</th>
+                <th className="px-4 py-3">名称 / MID</th>
+                <th className="px-4 py-3">API 凭据</th>
+                <th className="px-4 py-3">日 / 月限额</th>
+                <th className="px-4 py-3">状态</th>
+                <th className="px-4 py-3 text-right">操作</th>
               </tr>
-            ) : (
-              accounts.map((acc) => (
-                <tr key={acc.account_code} className="hover:bg-slate-50/70">
-                  <td className="px-4 py-3 font-mono text-xs text-slate-800">{acc.account_code}</td>
-                  <td className="px-4 py-3">
-                    <Badge tone="indigo">{acc.channel_code}</Badge>
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="font-medium text-slate-900">{acc.account_name}</div>
-                    {acc.mid && <div className="text-xs text-slate-400 font-mono">MID: {acc.mid}</div>}
-                  </td>
-                  <td className="px-4 py-3">
-                    <Badge tone={acc.has_credentials ? 'green' : 'amber'}>
-                      {acc.has_credentials ? '已加密存储' : '未配置'}
-                    </Badge>
-                  </td>
-                  <td className="px-4 py-3 text-xs text-slate-600">
-                    <div>日: {formatAmount(acc.daily_limit, acc.limit_currency)}</div>
-                    <div className="text-slate-400">月: {formatAmount(acc.monthly_limit, acc.limit_currency)}</div>
-                  </td>
-                  <td className="px-4 py-3">
-                    <Badge tone={acc.status === 1 ? 'green' : acc.status === 2 ? 'amber' : 'slate'}>
-                      {acc.status === 1 ? '启用' : acc.status === 2 ? '熔断降级' : '禁用'}
-                    </Badge>
-                  </td>
-                  <td className="px-4 py-3 text-right">
-                    <Link to={`/channels/setup?account_code=${encodeURIComponent(acc.account_code)}`}>
-                      <Button variant="secondary" size="sm">
-                        <Settings2 className="h-3.5 w-3.5" />
-                        一页配置
-                      </Button>
-                    </Link>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {filteredAccounts.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="px-4 py-12 text-center text-slate-500 text-sm">
+                    {accounts.length === 0
+                      ? '暂无上游商户账号，点击右上角「新建上游商户」开始配置'
+                      : '没有匹配筛选条件的商户账号'}
                   </td>
                 </tr>
-              ))
-            )}
-          </tbody>
-        </table>
+              ) : (
+                filteredAccounts.map((acc) => (
+                  <tr
+                    key={acc.account_code}
+                    onClick={() => setDrawerAccount(acc)}
+                    className="hover:bg-slate-50/80 transition-colors cursor-pointer"
+                  >
+                    <td className="px-4 py-3.5 font-mono text-xs font-medium text-sky-700">{acc.account_code}</td>
+                    <td className="px-4 py-3.5">
+                      <Badge tone="indigo">{acc.channel_code}</Badge>
+                    </td>
+                    <td className="px-4 py-3.5">
+                      <div className="font-medium text-slate-900">{acc.account_name}</div>
+                      {acc.mid && <div className="text-xs text-slate-500 font-mono">MID: {acc.mid}</div>}
+                    </td>
+                    <td className="px-4 py-3.5">
+                      <Badge tone={acc.has_credentials ? 'green' : 'amber'} dot>
+                        {acc.has_credentials ? '已加密存储' : '未配置'}
+                      </Badge>
+                    </td>
+                    <td className="px-4 py-3.5 text-xs font-mono tabular-nums text-slate-700">
+                      <div>日: {formatAmount(acc.daily_limit, acc.limit_currency)}</div>
+                      <div className="text-slate-500">月: {formatAmount(acc.monthly_limit, acc.limit_currency)}</div>
+                    </td>
+                    <td className="px-4 py-3.5">
+                      <Badge tone={acc.status === 1 ? 'green' : acc.status === 2 ? 'amber' : 'slate'} dot>
+                        {acc.status === 1 ? '启用' : acc.status === 2 ? '熔断降级' : '禁用'}
+                      </Badge>
+                    </td>
+                    <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                      <div className="inline-flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                        <Button variant="ghost" size="sm" onClick={() => setDrawerAccount(acc)}>
+                          <Eye className="h-3.5 w-3.5" />
+                          详情
+                        </Button>
+                        <Link to={`/channels/setup?account_code=${encodeURIComponent(acc.account_code)}`}>
+                          <Button variant="secondary" size="sm">
+                            <Settings2 className="h-3.5 w-3.5" />
+                            一页配置
+                          </Button>
+                        </Link>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
       </Card>
+
+      {/* 右侧 MID 详情抽屉 */}
+      <Drawer
+        open={!!drawerAccount}
+        onClose={() => setDrawerAccount(null)}
+        title={drawerAccount?.account_code}
+        subtitle={drawerAccount?.account_name}
+        badge={
+          drawerAccount && (
+            <Badge tone={drawerAccount.status === 1 ? 'green' : drawerAccount.status === 2 ? 'amber' : 'slate'} dot>
+              {drawerAccount.status === 1 ? '启用' : drawerAccount.status === 2 ? '熔断降级' : '禁用'}
+            </Badge>
+          )
+        }
+        footer={
+          drawerAccount && (
+            <>
+              <Button variant="secondary" size="sm" onClick={() => setDrawerAccount(null)}>
+                关闭
+              </Button>
+              <Link to={`/channels/setup?account_code=${encodeURIComponent(drawerAccount.account_code)}`}>
+                <Button size="sm">
+                  <Settings2 className="h-3.5 w-3.5" />
+                  进入一页式配置
+                </Button>
+              </Link>
+            </>
+          )
+        }
+      >
+        {drawerAccount && (
+          <div className="space-y-4">
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <ShieldCheck className="h-4 w-4 text-sky-600" />
+                <span className="text-xs font-medium text-slate-700">API 凭据安全状态</span>
+              </div>
+              <Badge tone={drawerAccount.has_credentials ? 'green' : 'amber'} dot>
+                {drawerAccount.has_credentials ? 'AES-256-GCM 已加密' : '未配置密钥'}
+              </Badge>
+            </div>
+
+            <div className="rounded-xl border border-slate-200 bg-white divide-y divide-slate-100 text-xs">
+              {[
+                ['所属通道', drawerAccount.channel_code],
+                ['上游 MID', drawerAccount.mid || '-'],
+                ['默认路由权重', String(drawerAccount.weight ?? 100)],
+                ['日累计限额', formatAmount(drawerAccount.daily_limit, drawerAccount.limit_currency)],
+                ['月累计限额', formatAmount(drawerAccount.monthly_limit, drawerAccount.limit_currency)],
+                ['结算币种', drawerAccount.settlement_currency || drawerAccount.limit_currency || '-'],
+                ['出口代理', drawerAccount.egress_proxy || '直连（默认）'],
+                ['创建时间', formatDateTime(drawerAccount.created_at)],
+              ].map(([k, v]) => (
+                <div key={k} className="px-4 py-2.5 flex items-center justify-between gap-4">
+                  <span className="text-slate-500 shrink-0">{k}</span>
+                  <span className="font-mono text-slate-900 text-right break-all">{v}</span>
+                </div>
+              ))}
+            </div>
+
+            {drawerAccount.remark && (
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-1">
+                <div className="text-xs font-medium text-slate-500">备注说明</div>
+                <p className="text-xs text-slate-700 leading-relaxed">{drawerAccount.remark}</p>
+              </div>
+            )}
+          </div>
+        )}
+      </Drawer>
     </div>
   );
 }

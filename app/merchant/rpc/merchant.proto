@@ -4,6 +4,14 @@ package merchant;
 
 option go_package = "./pb";
 
+// 商户分组简要信息（用于列表与详情聚合展示）。
+message MerchantGroupBrief {
+  uint64 id = 1;         // 分组ID
+  string group_code = 2; // 分组编码
+  string group_name = 3; // 分组名称
+}
+
+// 商户基础信息及聚合展示字段。
 message MerchantInfo {
   uint64 id = 1;
   string merchant_no = 2;
@@ -26,6 +34,21 @@ message MerchantInfo {
   string remark = 19;
   string created_at = 20;
   string updated_at = 21;
+  bool enable_ip_whitelist = 22;           // 是否启用后台登录 IP 白名单
+  string ip_whitelist = 23;                // 后台登录 IP 白名单（逗号/换行分隔，支持 CIDR）
+  string create_ip = 24;                   // 创建来源 IP
+  string agent_no = 25;                    // 直属上级代理商户号（展示聚合）
+  string agent_name = 26;                  // 直属上级代理名称（展示聚合）
+  repeated string currencies = 27;         // 已开通启用币种列表（展示聚合）
+  repeated MerchantGroupBrief groups = 28; // 所属启用商户组列表（展示聚合）
+}
+
+// 商户初始主账号一次性凭证（仅开户瞬间返回，严禁落日志）。
+message InitialUserCredential {
+  uint64 user_id = 1;        // 子账号ID
+  string user_name = 2;      // 登录用户名
+  string login_password = 3; // 一次性明文初始登录密码（严禁落日志）
+  string funds_password = 4; // 一次性明文初始资金密码（严禁落日志）
 }
 
 message CreateMerchantReq {
@@ -46,10 +69,16 @@ message CreateMerchantReq {
   string remark = 15;
   string create_ip = 16;
   uint64 operator_id = 17;
+  repeated string currencies = 18; // 初始开通币种列表
+  repeated uint64 group_ids = 19;  // 初始绑定商户组 ID 列表
+  bool enable_ip_whitelist = 20;   // 是否启用后台登录 IP 白名单
+  string ip_whitelist = 21;        // 后台登录 IP 白名单（支持 CIDR）
+  bool create_master_user = 22;    // 是否同步创建默认主账号
 }
 
 message CreateMerchantResp {
   MerchantInfo merchant = 1;
+  InitialUserCredential initial_user = 2; // 同步创建的默认主账号一次性凭证
 }
 
 message GetMerchantReq {
@@ -61,7 +90,10 @@ message GetMerchantResp {
   MerchantInfo merchant = 1;
   repeated string currencies = 2;
   repeated uint64 referrer_ids = 3;
-  repeated uint64 group_ids = 4; // 商户所属启用中的商户组 ID 列表
+  repeated uint64 group_ids = 4;            // 商户所属启用中的商户组 ID 列表
+  repeated MerchantGroupBrief groups = 5;   // 所属启用商户组详情列表
+  repeated ReferrerBindingInfo referrers = 6; // 生效介绍人绑定详情列表
+  repeated MerchantAppInfo apps = 7;        // 商户应用/站点列表
 }
 
 message ListMerchantsReq {
@@ -75,6 +107,9 @@ message ListMerchantsReq {
   string keyword = 8;      // 匹配 merchant_no / merchant_name / email
   string sort_field = 9;
   string sort_order = 10;
+  uint64 group_id = 11;      // 按所属商户组筛选（0 表示不限）
+  uint64 agent_path_id = 12; // 按代理线子树筛选（匹配 agent_ids 包含该代理 ID）
+  string currency = 13;      // 按已开通币种筛选
 }
 
 message ListMerchantsResp {
@@ -143,6 +178,233 @@ message ListReferrersResp {
   repeated ReferrerBindingInfo items = 1;
 }
 
+// 商户号可用性校验请求。
+message CheckMerchantNoReq {
+  string merchant_no = 1; // 待校验的商户号
+}
+
+// 商户号可用性校验响应。
+message CheckMerchantNoResp {
+  bool available = 1; // 是否可用
+  string reason = 2;  // 不可用原因说明
+}
+
+// 编辑商户基础资料、业务开关、币种与分组请求。
+message UpdateMerchantReq {
+  uint64 merchant_id = 1;
+  string merchant_name = 2;
+  string business_type = 3;
+  string country_code = 4;
+  string timezone = 5;
+  string locale = 6;
+  string email = 7;
+  string phone_code = 8;
+  string phone = 9;
+  bool payin_enabled = 10;
+  bool payout_enabled = 11;
+  bool withdraw_enabled = 12;
+  uint32 risk_level = 13;
+  string remark = 14;
+  bool update_currencies = 15;     // true 时按 currencies 全量同步 t_merchant_currency
+  repeated string currencies = 16; // 开通币种列表
+  bool update_groups = 17;         // true 时按 group_ids 全量同步 t_merchant_group_rel
+  repeated uint64 group_ids = 18;  // 所属商户组 ID 列表
+  uint64 operator_id = 19;         // 操作人 ID
+  string client_ip = 20;           // 操作来源 IP
+}
+
+// 编辑商户响应。
+message UpdateMerchantResp {
+  MerchantInfo merchant = 1;
+}
+
+// 更新商户后台登录 IP 白名单请求（对应独立权限 AccessPortalIPManage）。
+message UpdateMerchantPortalIPReq {
+  uint64 merchant_id = 1;
+  bool enable_ip_whitelist = 2; // 是否启用后台登录 IP 白名单
+  string ip_whitelist = 3;      // 后台登录 IP/CIDR 白名单（逗号或换行分隔）
+  uint64 operator_id = 4;       // 操作人 ID
+  string client_ip = 5;         // 操作来源 IP
+}
+
+// 更新商户后台登录 IP 白名单响应。
+message UpdateMerchantPortalIPResp {
+  bool enable_ip_whitelist = 1;
+  string ip_whitelist = 2;
+}
+
+// 商户分组完整信息。
+message MerchantGroupInfo {
+  uint64 id = 1;
+  string group_code = 2;
+  string group_name = 3;
+  int32 status = 4;         // 1:启用; 2:禁用
+  string remark = 5;
+  int64 merchant_count = 6; // 关联商户数量
+  string created_at = 7;
+  string updated_at = 8;
+}
+
+// 分页查询商户分组请求。
+message ListMerchantGroupsReq {
+  int64 page = 1;
+  int64 page_size = 2;
+  int32 status = 3;   // 0:全部; 1:启用; 2:禁用
+  string keyword = 4; // 匹配 group_code / group_name
+}
+
+// 分页查询商户分组响应。
+message ListMerchantGroupsResp {
+  int64 total = 1;
+  repeated MerchantGroupInfo items = 2;
+}
+
+// 新增商户分组请求。
+message CreateMerchantGroupReq {
+  string group_code = 1;
+  string group_name = 2;
+  int32 status = 3; // 1:启用; 2:禁用
+  string remark = 4;
+  uint64 operator_id = 5;
+}
+
+// 新增商户分组响应。
+message CreateMerchantGroupResp {
+  MerchantGroupInfo group = 1;
+}
+
+// 编辑商户分组请求。
+message UpdateMerchantGroupReq {
+  uint64 id = 1;
+  string group_name = 2;
+  int32 status = 3; // 1:启用; 2:禁用
+  string remark = 4;
+  uint64 operator_id = 5;
+}
+
+// 编辑商户分组响应。
+message UpdateMerchantGroupResp {
+  MerchantGroupInfo group = 1;
+}
+
+// 商户后台子账号信息（严禁包含密码哈希与 GA 密钥原文）。
+message MerchantUserInfo {
+  uint64 id = 1;
+  uint64 merchant_id = 2;
+  string user_name = 3;
+  string email = 4;
+  uint64 role_id = 5;
+  string role_name = 6;
+  bool is_master = 7;
+  bool must_change_pwd = 8;
+  bool ga_enabled = 9;
+  uint32 pwd_failed = 10;
+  uint32 funds_pwd_failed = 11;
+  uint32 ga_failed = 12;
+  int32 status = 13; // 1:正常; 2:禁用; 3:冻结
+  string frozen_reason = 14;
+  string remark = 15;
+  string locale = 16;
+  string timezone = 17;
+  string login_at = 18;
+  string login_ip = 19;
+  string create_ip = 20;
+  string created_at = 21;
+  string updated_at = 22;
+}
+
+// 查询商户子账号列表请求。
+message ListMerchantUsersReq {
+  uint64 merchant_id = 1;
+  int32 status = 2; // 0:全部; 1:正常; 2:禁用; 3:冻结
+}
+
+// 查询商户子账号列表响应。
+message ListMerchantUsersResp {
+  repeated MerchantUserInfo items = 1;
+}
+
+// 更新商户子账号状态请求（支持启停与解冻清零失败计数）。
+message UpdateMerchantUserStatusReq {
+  uint64 merchant_id = 1;
+  uint64 user_id = 2;
+  int32 target_status = 3; // 1:正常; 2:禁用; 3:冻结
+  string reason = 4;
+  uint64 operator_id = 5;
+  string client_ip = 6;
+}
+
+// 更新商户子账号状态响应。
+message UpdateMerchantUserStatusResp {
+  int32 before_status = 1;
+  int32 after_status = 2;
+}
+
+// 重置商户子账号安全凭证请求。
+message ResetMerchantUserCredentialReq {
+  uint64 merchant_id = 1;
+  uint64 user_id = 2;
+  int32 credential_type = 3; // 1:登录密码; 2:资金密码; 3:谷歌验证器(GA)
+  string reason = 4;
+  uint64 operator_id = 5;
+  string client_ip = 6;
+}
+
+// 重置商户子账号安全凭证响应（仅重置登录/资金密码时一次性返回明文，重置 GA 为空）。
+message ResetMerchantUserCredentialResp {
+  uint64 user_id = 1;
+  string user_name = 2;
+  int32 credential_type = 3;
+  string plain_password = 4;
+}
+
+// 商户应用/站点信息。
+message MerchantAppInfo {
+  uint64 id = 1;
+  uint64 merchant_id = 2;
+  string app_no = 3;
+  string app_name = 4;
+  int32 app_type = 5; // 1:Web独立站; 2:iOS; 3:Android; 4:API直连
+  string domain = 6;
+  string mcc = 7;
+  string billing_descriptor = 8;
+  int32 status = 9; // 1:正常; 2:禁用; 3:审核中
+  string remark = 10;
+  string created_at = 11;
+  string updated_at = 12;
+}
+
+// 查询商户应用/站点列表请求。
+message ListMerchantAppsReq {
+  uint64 merchant_id = 1;
+  int32 status = 2; // 0:全部; 1:正常; 2:禁用; 3:审核中
+}
+
+// 查询商户应用/站点列表响应。
+message ListMerchantAppsResp {
+  repeated MerchantAppInfo items = 1;
+}
+
+// 新增或更新商户应用/站点请求（id=0 表示新增，>0 表示编辑）。
+message UpsertMerchantAppReq {
+  uint64 id = 1;
+  uint64 merchant_id = 2;
+  string app_no = 3;
+  string app_name = 4;
+  int32 app_type = 5; // 1:Web独立站; 2:iOS; 3:Android; 4:API直连
+  string domain = 6;
+  string mcc = 7;
+  string billing_descriptor = 8;
+  int32 status = 9; // 1:正常; 2:禁用; 3:审核中
+  string remark = 10;
+  uint64 operator_id = 11;
+}
+
+// 新增或更新商户应用/站点响应。
+message UpsertMerchantAppResp {
+  MerchantAppInfo app = 1;
+}
+
 service Merchant {
   rpc CreateMerchant(CreateMerchantReq) returns (CreateMerchantResp);
   rpc GetMerchant(GetMerchantReq) returns (GetMerchantResp);
@@ -151,4 +413,15 @@ service Merchant {
   rpc BindReferrer(BindReferrerReq) returns (BindReferrerResp);
   rpc VerifyMerchantAccess(VerifyMerchantAccessReq) returns (VerifyMerchantAccessResp);
   rpc ListReferrers(ListReferrersReq) returns (ListReferrersResp);
+  rpc CheckMerchantNo(CheckMerchantNoReq) returns (CheckMerchantNoResp);
+  rpc UpdateMerchant(UpdateMerchantReq) returns (UpdateMerchantResp);
+  rpc UpdateMerchantPortalIP(UpdateMerchantPortalIPReq) returns (UpdateMerchantPortalIPResp);
+  rpc ListMerchantGroups(ListMerchantGroupsReq) returns (ListMerchantGroupsResp);
+  rpc CreateMerchantGroup(CreateMerchantGroupReq) returns (CreateMerchantGroupResp);
+  rpc UpdateMerchantGroup(UpdateMerchantGroupReq) returns (UpdateMerchantGroupResp);
+  rpc ListMerchantUsers(ListMerchantUsersReq) returns (ListMerchantUsersResp);
+  rpc UpdateMerchantUserStatus(UpdateMerchantUserStatusReq) returns (UpdateMerchantUserStatusResp);
+  rpc ResetMerchantUserCredential(ResetMerchantUserCredentialReq) returns (ResetMerchantUserCredentialResp);
+  rpc ListMerchantApps(ListMerchantAppsReq) returns (ListMerchantAppsResp);
+  rpc UpsertMerchantApp(UpsertMerchantAppReq) returns (UpsertMerchantAppResp);
 }

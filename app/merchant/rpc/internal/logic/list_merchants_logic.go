@@ -2,6 +2,7 @@ package logic
 
 import (
 	"context"
+	"fmt"
 	"strings"
 
 	sq "github.com/Masterminds/squirrel"
@@ -15,7 +16,7 @@ import (
 	"trade_go/pkg/dbx"
 )
 
-// ListMerchantsLogic 处理商户多条件组合筛选与白名单安全排序分页查询。
+// ListMerchantsLogic 处理商户多条件组合筛选、白名单安全排序及防 N+1 聚合分页查询。
 type ListMerchantsLogic struct {
 	ctx    context.Context
 	svcCtx *svc.ServiceContext
@@ -40,7 +41,8 @@ var merchantSortAllowlist = map[string]string{
 	"merchant_no": "merchant_no",
 }
 
-// ListMerchants 按类型、行业、国家、状态、上级代理与模糊关键词分页返回商户列表。
+// ListMerchants 按类型、行业、国家、状态、上级代理、代理线子树、商户组、开通币种与模糊关键词分页返回商户列表，
+// 并批量回填直属代理信息、开通币种和启用分组。
 func (l *ListMerchantsLogic) ListMerchants(in *pb.ListMerchantsReq) (*pb.ListMerchantsResp, error) {
 	_, size, offset := (dbx.PageReq{Page: in.Page, PageSize: in.PageSize}).Normalize()
 
@@ -59,6 +61,24 @@ func (l *ListMerchantsLogic) ListMerchants(in *pb.ListMerchantsReq) (*pb.ListMer
 	}
 	if in.AgentId > 0 {
 		cond = append(cond, sq.Eq{"agent_id": in.AgentId})
+	}
+	if in.AgentPathId > 0 {
+		cond = append(cond, sq.Or{
+			sq.Eq{"agent_id": in.AgentPathId},
+			sq.Like{"agent_ids": fmt.Sprintf("%%,%d,%%", in.AgentPathId)},
+		})
+	}
+	if in.GroupId > 0 {
+		cond = append(cond, sq.Expr(
+			"EXISTS (SELECT 1 FROM `t_merchant_group_rel` gr WHERE gr.`merchant_id` = `t_merchant`.`id` AND gr.`group_id` = ?)",
+			in.GroupId,
+		))
+	}
+	if ccy := strings.ToUpper(strings.TrimSpace(in.Currency)); ccy != "" {
+		cond = append(cond, sq.Expr(
+			"EXISTS (SELECT 1 FROM `t_merchant_currency` mc WHERE mc.`merchant_id` = `t_merchant`.`id` AND mc.`currency` = ? AND mc.`status` = 1)",
+			ccy,
+		))
 	}
 	if kw := strings.TrimSpace(in.Keyword); kw != "" {
 		like := "%" + kw + "%"
@@ -105,6 +125,9 @@ func (l *ListMerchantsLogic) ListMerchants(in *pb.ListMerchantsReq) (*pb.ListMer
 	items := make([]*pb.MerchantInfo, 0, len(rows))
 	for _, r := range rows {
 		items = append(items, toMerchantInfo(r))
+	}
+	if err := enrichMerchantInfos(l.ctx, l.svcCtx.DB, items); err != nil {
+		return nil, err
 	}
 	return &pb.ListMerchantsResp{
 		Total: total,

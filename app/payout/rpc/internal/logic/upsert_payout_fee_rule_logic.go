@@ -10,19 +10,20 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	"trade_go/app/payout/domain"
 	"trade_go/app/payout/model"
 	"trade_go/app/payout/rpc/internal/svc"
 	"trade_go/app/payout/rpc/pb"
 )
 
-// UpsertPayoutFeeRuleLogic 新增或更新商户代付收费规则（支持阶梯金额、纯 decimal 费率与版本号递增）。
+// UpsertPayoutFeeRuleLogic 负责新增或修订代付及部分成功退回阶梯收费规则（修订自动递增版本号）。
 type UpsertPayoutFeeRuleLogic struct {
 	ctx    context.Context
 	svcCtx *svc.ServiceContext
 	logx.Logger
 }
 
-// NewUpsertPayoutFeeRuleLogic 创建代付收费规则维护处理器。
+// NewUpsertPayoutFeeRuleLogic 创建代付收费规则保存处理器。
 func NewUpsertPayoutFeeRuleLogic(ctx context.Context, svcCtx *svc.ServiceContext) *UpsertPayoutFeeRuleLogic {
 	return &UpsertPayoutFeeRuleLogic{
 		ctx:    ctx,
@@ -31,143 +32,222 @@ func NewUpsertPayoutFeeRuleLogic(ctx context.Context, svcCtx *svc.ServiceContext
 	}
 }
 
-// UpsertPayoutFeeRule 按 rule_code 新增或更新 t_payout_fee_rule。
+// UpsertPayoutFeeRule 校验规则维度、场景、阶梯区间与十进制费率边界后，
+// 按 id>0 或既有 rule_code 更新（version+1），否则新增（version=1）。
 func (l *UpsertPayoutFeeRuleLogic) UpsertPayoutFeeRule(in *pb.UpsertPayoutFeeRuleReq) (*pb.UpsertPayoutFeeRuleResp, error) {
-	ruleCode := strings.TrimSpace(in.RuleCode)
-	if ruleCode == "" {
-		ruleCode = l.svcCtx.IDGen.Next("OF")
-	}
-	if in.TargetType < 1 || in.TargetType > 5 || in.FeeScene < 1 || in.FeeScene > 3 {
-		return nil, status.Error(codes.InvalidArgument, "valid target_type (1..5) and fee_scene (1..3) are required")
-	}
-	calcMode := in.CalcMode
-	if calcMode < 1 || calcMode > 3 {
-		calcMode = 3
-	}
-	rate, err := parseOptionalRate(in.Rate)
+	targetType, targetValue, err := domain.NormalizeFeeRuleTarget(in.TargetType, in.TargetValue)
 	if err != nil {
-		return nil, status.Errorf(codes.InvalidArgument, "invalid rate: %v", err)
+		return nil, status.Error(codes.InvalidArgument, err.Error())
 	}
-	fixedFee, err := parseOptionalNonNegDecimal(in.FixedFee)
+	if err := domain.ValidatePayoutFeeScene(in.FeeScene); err != nil {
+		return nil, status.Error(codes.InvalidArgument, err.Error())
+	}
+	methodCode, err := domain.NormalizeMethodCode(in.MethodCode, false)
 	if err != nil {
-		return nil, status.Errorf(codes.InvalidArgument, "invalid fixed_fee: %v", err)
+		return nil, status.Error(codes.InvalidArgument, err.Error())
 	}
-	minFee, err := parseOptionalNonNegDecimal(in.MinFee)
+	countryCode, err := domain.NormalizeCountryCode(in.CountryCode)
 	if err != nil {
-		return nil, status.Errorf(codes.InvalidArgument, "invalid min_fee: %v", err)
+		return nil, status.Error(codes.InvalidArgument, err.Error())
 	}
-	maxFee, err := parseOptionalNonNegDecimal(in.MaxFee)
+	currency, err := domain.NormalizeCurrency(in.Currency, false)
 	if err != nil {
-		return nil, status.Errorf(codes.InvalidArgument, "invalid max_fee: %v", err)
+		return nil, status.Error(codes.InvalidArgument, err.Error())
 	}
-	if maxFee.IsPositive() && minFee.GreaterThan(maxFee) {
-		return nil, status.Error(codes.InvalidArgument, "min_fee cannot exceed max_fee")
-	}
-	tierMin, err := parseOptionalNonNegDecimal(in.TierMinAmount)
+	feeCurrency, err := domain.NormalizeCurrency(in.FeeCurrency, false)
 	if err != nil {
-		return nil, status.Errorf(codes.InvalidArgument, "invalid tier_min_amount: %v", err)
+		return nil, status.Error(codes.InvalidArgument, err.Error())
 	}
-	tierMax, err := parseOptionalNonNegDecimal(in.TierMaxAmount)
+	channelCode := strings.ToUpper(strings.TrimSpace(in.ChannelCode))
+	if len(channelCode) > 64 {
+		return nil, status.Error(codes.InvalidArgument, "channel_code exceeds 64 characters")
+	}
+
+	rawTierMin, err := domain.ParseNonNegativeDecimal(in.TierMinAmount, "tier_min_amount")
 	if err != nil {
-		return nil, status.Errorf(codes.InvalidArgument, "invalid tier_max_amount: %v", err)
+		return nil, status.Error(codes.InvalidArgument, err.Error())
 	}
-	prio := in.Priority
-	if prio <= 0 {
-		prio = 100
+	rawTierMax, err := domain.ParseNonNegativeDecimal(in.TierMaxAmount, "tier_max_amount")
+	if err != nil {
+		return nil, status.Error(codes.InvalidArgument, err.Error())
 	}
-	st := int64(in.Status)
-	if st != 1 && st != 2 {
+	tierMin, tierMax, err := domain.ValidateTierRange(in.TierType, rawTierMin, rawTierMax)
+	if err != nil {
+		return nil, status.Error(codes.InvalidArgument, err.Error())
+	}
+
+	rate, err := domain.ParseNonNegativeDecimal(in.Rate, "rate")
+	if err != nil {
+		return nil, status.Error(codes.InvalidArgument, err.Error())
+	}
+	fixedFee, err := domain.ParseNonNegativeDecimal(in.FixedFee, "fixed_fee")
+	if err != nil {
+		return nil, status.Error(codes.InvalidArgument, err.Error())
+	}
+	minFee, err := domain.ParseNonNegativeDecimal(in.MinFee, "min_fee")
+	if err != nil {
+		return nil, status.Error(codes.InvalidArgument, err.Error())
+	}
+	maxFee, err := domain.ParseNonNegativeDecimal(in.MaxFee, "max_fee")
+	if err != nil {
+		return nil, status.Error(codes.InvalidArgument, err.Error())
+	}
+	if err := domain.ValidatePayoutFeeValues(in.CalcMode, rate, fixedFee, minFee, maxFee); err != nil {
+		return nil, status.Error(codes.InvalidArgument, err.Error())
+	}
+
+	priority := in.Priority
+	if priority <= 0 {
+		priority = 100
+	}
+	st := in.Status
+	if st == 0 {
 		st = 1
 	}
-
-	existing, err := l.svcCtx.FeeRuleModel.FindOneByRuleCode(l.ctx, ruleCode)
-	if err != nil && !errors.Is(err, model.ErrNotFound) {
-		return nil, status.Errorf(codes.Internal, "query payout fee rule: %v", err)
+	if st != 1 && st != 2 {
+		return nil, status.Error(codes.InvalidArgument, "status must be 1 (enabled) or 2 (disabled)")
 	}
-	if existing != nil {
-		existing.TargetType = int64(in.TargetType)
-		existing.TargetValue = strings.TrimSpace(in.TargetValue)
-		existing.FeeScene = int64(in.FeeScene)
-		existing.MethodCode = strings.ToUpper(strings.TrimSpace(in.MethodCode))
-		existing.CountryCode = strings.ToUpper(strings.TrimSpace(in.CountryCode))
-		existing.Currency = strings.ToUpper(strings.TrimSpace(in.Currency))
-		existing.ChannelCode = strings.TrimSpace(in.ChannelCode)
-		existing.TierType = int64(in.TierType)
-		existing.TierMinAmount = tierMin
-		existing.TierMaxAmount = tierMax
-		existing.CalcMode = int64(calcMode)
-		existing.Rate = rate
-		existing.FixedFee = fixedFee
-		existing.MinFee = minFee
-		existing.MaxFee = maxFee
-		existing.FeeCurrency = strings.ToUpper(strings.TrimSpace(in.FeeCurrency))
-		existing.Priority = prio
-		existing.Version++
-		existing.Status = st
-		existing.Remark = truncateStr(strings.TrimSpace(in.Remark), 500)
-		if err := l.svcCtx.FeeRuleModel.Update(l.ctx, existing); err != nil {
-			return nil, status.Errorf(codes.Internal, "update payout fee rule: %v", err)
+	remark := strings.TrimSpace(in.Remark)
+	if len(remark) > 512 {
+		return nil, status.Error(codes.InvalidArgument, "remark exceeds 512 characters")
+	}
+
+	effectiveAt := time.Now().UTC()
+	if strings.TrimSpace(in.EffectiveAt) != "" {
+		effNull, err := domain.ParseOptionalRFC3339(in.EffectiveAt)
+		if err != nil {
+			return nil, status.Error(codes.InvalidArgument, err.Error())
 		}
-		return &pb.UpsertPayoutFeeRuleResp{Item: feeRuleToPB(existing)}, nil
+		effectiveAt = effNull.Time
 	}
-
-	row := &model.TPayoutFeeRule{
-		RuleCode:      ruleCode,
-		TargetType:    int64(in.TargetType),
-		TargetValue:   strings.TrimSpace(in.TargetValue),
-		FeeScene:      int64(in.FeeScene),
-		MethodCode:    strings.ToUpper(strings.TrimSpace(in.MethodCode)),
-		CountryCode:   strings.ToUpper(strings.TrimSpace(in.CountryCode)),
-		Currency:      strings.ToUpper(strings.TrimSpace(in.Currency)),
-		ChannelCode:   strings.TrimSpace(in.ChannelCode),
-		TierType:      int64(in.TierType),
-		TierMinAmount: tierMin,
-		TierMaxAmount: tierMax,
-		CalcMode:      int64(calcMode),
-		Rate:          rate,
-		FixedFee:      fixedFee,
-		MinFee:        minFee,
-		MaxFee:        maxFee,
-		FeeCurrency:   strings.ToUpper(strings.TrimSpace(in.FeeCurrency)),
-		Priority:      prio,
-		EffectiveAt:   time.Now().UTC().Truncate(time.Second),
-		Version:       1,
-		Status:        st,
-		Remark:        truncateStr(strings.TrimSpace(in.Remark), 500),
-	}
-	res, err := l.svcCtx.FeeRuleModel.Insert(l.ctx, row)
+	expiredAt, err := domain.ParseOptionalRFC3339(in.ExpiredAt)
 	if err != nil {
-		return nil, status.Errorf(codes.Internal, "insert payout fee rule: %v", err)
+		return nil, status.Error(codes.InvalidArgument, err.Error())
 	}
-	if id, idErr := res.LastInsertId(); idErr == nil {
-		row.Id = id
+	if err := domain.ValidateEffectiveWindow(effectiveAt, expiredAt); err != nil {
+		return nil, status.Error(codes.InvalidArgument, err.Error())
 	}
-	return &pb.UpsertPayoutFeeRuleResp{Item: feeRuleToPB(row)}, nil
-}
 
-func feeRuleToPB(r *model.TPayoutFeeRule) *pb.PayoutFeeRuleInfo {
-	return &pb.PayoutFeeRuleInfo{
-		Id:            uint64(r.Id),
-		RuleCode:      r.RuleCode,
-		TargetType:    int32(r.TargetType),
-		TargetValue:   r.TargetValue,
-		FeeScene:      int32(r.FeeScene),
-		MethodCode:    r.MethodCode,
-		CountryCode:   r.CountryCode,
-		Currency:      r.Currency,
-		ChannelCode:   r.ChannelCode,
-		TierType:      int32(r.TierType),
-		TierMinAmount: r.TierMinAmount.String(),
-		TierMaxAmount: r.TierMaxAmount.String(),
-		CalcMode:      int32(r.CalcMode),
-		Rate:          r.Rate.String(),
-		FixedFee:      r.FixedFee.String(),
-		MinFee:        r.MinFee.String(),
-		MaxFee:        r.MaxFee.String(),
-		FeeCurrency:   r.FeeCurrency,
-		Priority:      r.Priority,
-		Version:       uint64(r.Version),
-		Status:        int32(r.Status),
-		Remark:        r.Remark,
+	rawRuleCode := strings.TrimSpace(in.RuleCode)
+	if rawRuleCode != "" {
+		rawRuleCode, err = domain.ValidateRuleCode(rawRuleCode)
+		if err != nil {
+			return nil, status.Error(codes.InvalidArgument, err.Error())
+		}
 	}
+
+	var current *model.TPayoutFeeRule
+	if in.Id > 0 {
+		current, err = l.svcCtx.FeeRuleModel.FindOne(l.ctx, int64(in.Id))
+		if err != nil {
+			if errors.Is(err, model.ErrNotFound) {
+				return nil, status.Error(codes.NotFound, "payout fee rule not found")
+			}
+			return nil, status.Errorf(codes.Internal, "query payout fee rule failed: %v", err)
+		}
+	} else if rawRuleCode != "" {
+		existing, err := l.svcCtx.FeeRuleModel.FindOneByRuleCode(l.ctx, rawRuleCode)
+		if err != nil && !errors.Is(err, model.ErrNotFound) {
+			return nil, status.Errorf(codes.Internal, "query payout fee rule by rule_code failed: %v", err)
+		}
+		current = existing
+	}
+
+	if current == nil {
+		ruleCode := rawRuleCode
+		if ruleCode == "" {
+			ruleCode, err = domain.GenerateFeeRuleCode()
+			if err != nil {
+				return nil, status.Errorf(codes.Internal, "generate payout rule_code failed: %v", err)
+			}
+		}
+		res, err := l.svcCtx.FeeRuleModel.Insert(l.ctx, &model.TPayoutFeeRule{
+			RuleCode:      ruleCode,
+			TargetType:    int64(targetType),
+			TargetValue:   targetValue,
+			FeeScene:      int64(in.FeeScene),
+			MethodCode:    methodCode,
+			CountryCode:   countryCode,
+			Currency:      currency,
+			ChannelCode:   channelCode,
+			TierType:      int64(in.TierType),
+			TierMinAmount: tierMin,
+			TierMaxAmount: tierMax,
+			CalcMode:      int64(in.CalcMode),
+			Rate:          rate,
+			FixedFee:      fixedFee,
+			MinFee:        minFee,
+			MaxFee:        maxFee,
+			FeeCurrency:   feeCurrency,
+			Priority:      int64(priority),
+			EffectiveAt:   effectiveAt,
+			ExpiredAt:     expiredAt,
+			Version:       1,
+			Status:        int64(st),
+			Remark:        remark,
+		})
+		if err != nil {
+			if isDuplicateEntryErr(err) {
+				return nil, status.Error(codes.AlreadyExists, "payout fee rule_code already exists")
+			}
+			return nil, status.Errorf(codes.Internal, "insert payout fee rule failed: %v", err)
+		}
+		id, err := res.LastInsertId()
+		if err != nil {
+			return nil, status.Errorf(codes.Internal, "read inserted payout fee rule id failed: %v", err)
+		}
+		created, err := l.svcCtx.FeeRuleModel.FindOne(l.ctx, id)
+		if err != nil {
+			return nil, status.Errorf(codes.Internal, "load created payout fee rule failed: %v", err)
+		}
+		return &pb.UpsertPayoutFeeRuleResp{Item: toPayoutFeeRuleInfo(created)}, nil
+	}
+
+	oldRuleCode := current.RuleCode
+	if rawRuleCode != "" && rawRuleCode != oldRuleCode {
+		if dup, err := l.svcCtx.FeeRuleModel.FindOneByRuleCode(l.ctx, rawRuleCode); err == nil && dup != nil && dup.Id != current.Id {
+			return nil, status.Error(codes.AlreadyExists, "payout fee rule_code already exists")
+		} else if err != nil && !errors.Is(err, model.ErrNotFound) {
+			return nil, status.Errorf(codes.Internal, "check duplicate rule_code failed: %v", err)
+		}
+		current.RuleCode = rawRuleCode
+	}
+
+	current.TargetType = int64(targetType)
+	current.TargetValue = targetValue
+	current.FeeScene = int64(in.FeeScene)
+	current.MethodCode = methodCode
+	current.CountryCode = countryCode
+	current.Currency = currency
+	current.ChannelCode = channelCode
+	current.TierType = int64(in.TierType)
+	current.TierMinAmount = tierMin
+	current.TierMaxAmount = tierMax
+	current.CalcMode = int64(in.CalcMode)
+	current.Rate = rate
+	current.FixedFee = fixedFee
+	current.MinFee = minFee
+	current.MaxFee = maxFee
+	current.FeeCurrency = feeCurrency
+	current.Priority = int64(priority)
+	current.EffectiveAt = effectiveAt
+	current.ExpiredAt = expiredAt
+	current.Version++
+	current.Status = int64(st)
+	current.Remark = remark
+
+	if err := l.svcCtx.FeeRuleModel.Update(l.ctx, current); err != nil {
+		if isDuplicateEntryErr(err) {
+			return nil, status.Error(codes.AlreadyExists, "payout fee rule_code already exists")
+		}
+		return nil, status.Errorf(codes.Internal, "update payout fee rule failed: %v", err)
+	}
+	_ = l.svcCtx.FeeRuleModel.EvictCache(l.ctx, current.Id, oldRuleCode)
+	_ = l.svcCtx.FeeRuleModel.EvictCache(l.ctx, current.Id, current.RuleCode)
+
+	updated, err := l.svcCtx.FeeRuleModel.FindOne(l.ctx, current.Id)
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "reload payout fee rule failed: %v", err)
+	}
+	return &pb.UpsertPayoutFeeRuleResp{Item: toPayoutFeeRuleInfo(updated)}, nil
 }

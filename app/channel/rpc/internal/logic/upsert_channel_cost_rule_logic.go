@@ -44,10 +44,10 @@ func (l *UpsertChannelCostRuleLogic) UpsertChannelCostRule(in *pb.UpsertChannelC
 
 	chCode := strings.TrimSpace(in.ChannelCode)
 	var (
-		chID     int64
-		accID    = int64(in.ChannelAccountId)
-		prodID   = int64(in.ChannelProductId)
-		bizType  = int64(in.BizType)
+		chID    int64
+		accID   = int64(in.ChannelAccountId)
+		prodID  = int64(in.ChannelProductId)
+		bizType = int64(in.BizType)
 	)
 	if prodID > 0 && l.svcCtx.ProductModel != nil {
 		prod, err := l.svcCtx.ProductModel.FindOne(l.ctx, prodID)

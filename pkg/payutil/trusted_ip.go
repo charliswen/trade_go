@@ -65,10 +65,10 @@ func IsTrustedProxyIP(ip netip.Addr) bool {
 }
 
 // ExtractTrustedClientIP 沿可信代理链抗伪造地提取真实客户端 IP（参考生产防伪造实践）：
-// 1. 若直连对端（RemoteAddr）既非内网代理也非 Cloudflare，则直接返回 RemoteAddr（客户端伪造的 XFF 全部忽略）；
-// 2. 若直连对端为 Cloudflare 回源，优先采信 CF-Connecting-IP；
-// 3. 若直连对端为内网入口代理，则从右向左逆序扫描 X-Forwarded-For，跳过内网代理跳，
-//    遇到首个公网跳时：若为 Cloudflare 则采信 CF-Connecting-IP，否则即视为真实客户端 IP。
+//  1. 若直连对端（RemoteAddr）既非内网代理也非 Cloudflare，则直接返回 RemoteAddr（客户端伪造的 XFF 全部忽略）；
+//  2. 若直连对端为 Cloudflare 回源，优先采信 CF-Connecting-IP；
+//  3. 若直连对端为内网入口代理，则从右向左逆序扫描 X-Forwarded-For，跳过内网代理跳，
+//     遇到首个公网跳时：若为 Cloudflare 则采信 CF-Connecting-IP，否则即视为真实客户端 IP。
 func ExtractTrustedClientIP(r *http.Request) string {
 	if r == nil {
 		return ""

@@ -46,6 +46,14 @@ const (
 	SignAlgHMACSHA256 = "HMAC-SHA256"
 )
 
+// AuthKeyMaterial 封装单把已解密/可验签的商户密钥材料（支持轮换宽限期多把密钥并行验签）。
+type AuthKeyMaterial struct {
+	KeyNo        string
+	SignAlg      string // RSA2 或 HMAC-SHA256
+	PublicKeyPEM string // RSA2 商户公钥 PEM
+	HMACSecret   string // HMAC-SHA256 解密后的对称密钥
+}
+
 // MerchantAPIAuth 封装按业务域（代收或代付）加载后的商户准入状态、验签密钥、白名单与路由继承上下文。
 type MerchantAPIAuth struct {
 	MerchantID   uint64
@@ -53,12 +61,13 @@ type MerchantAPIAuth struct {
 	AppID        uint64
 	Allowed      bool
 	DenyReason   string
-	IPWhitelist  string   // 该业务域专属 API IP/CIDR 白名单（为空不限制）
-	SignAlg      string   // RSA2 或 HMAC-SHA256
-	PublicKeyPEM string   // RSA2 商户公钥 PEM
-	HMACSecret   string   // HMAC-SHA256 解密后的对称密钥
-	GroupIDs     []uint64 // 商户所属启用分组 ID（透传给下游路由）
-	AgentChain   []uint64 // 上级代理链（由近及远，透传给下游路由）
+	IPWhitelist  string            // 该业务域专属 API IP/CIDR 白名单（为空不限制）
+	SignAlg      string            // RSA2 或 HMAC-SHA256（单密钥兼容字段）
+	PublicKeyPEM string            // RSA2 商户公钥 PEM（单密钥兼容字段）
+	HMACSecret   string            // HMAC-SHA256 解密后的对称密钥（单密钥兼容字段）
+	Keys         []AuthKeyMaterial // 生效及宽限期密钥集合（非空时优先按列表逐一验签）
+	GroupIDs     []uint64          // 商户所属启用分组 ID（透传给下游路由）
+	AgentChain   []uint64          // 上级代理链（由近及远，透传给下游路由）
 }
 
 // CredentialProvider 由业务服务实现，严格按 BizScope 隔离加载代收或代付商户凭证与白名单。
@@ -270,21 +279,39 @@ func NewMiddleware(scope BizScope, provider CredentialProvider, opts Options) fu
 }
 
 func verifySignature(cred *MerchantAPIAuth, canonical, sig string) error {
-	alg := strings.ToUpper(strings.TrimSpace(cred.SignAlg))
+	if len(cred.Keys) > 0 {
+		var lastErr error
+		for _, k := range cred.Keys {
+			if err := verifySingleKey(k.SignAlg, k.PublicKeyPEM, k.HMACSecret, canonical, sig); err == nil {
+				return nil
+			} else {
+				lastErr = err
+			}
+		}
+		if lastErr != nil {
+			return lastErr
+		}
+		return errors.New("no valid signature matched")
+	}
+	return verifySingleKey(cred.SignAlg, cred.PublicKeyPEM, cred.HMACSecret, canonical, sig)
+}
+
+func verifySingleKey(signAlg, publicKeyPEM, hmacSecret, canonical, sig string) error {
+	alg := strings.ToUpper(strings.TrimSpace(signAlg))
 	if alg == "" {
 		alg = SignAlgRSA2
 	}
 	switch alg {
 	case SignAlgRSA2:
-		if strings.TrimSpace(cred.PublicKeyPEM) == "" {
+		if strings.TrimSpace(publicKeyPEM) == "" {
 			return errors.New("empty rsa public key")
 		}
-		return crypto.VerifySHA256WithRSA(cred.PublicKeyPEM, []byte(canonical), sig)
+		return crypto.VerifySHA256WithRSA(publicKeyPEM, []byte(canonical), sig)
 	case SignAlgHMACSHA256:
-		if strings.TrimSpace(cred.HMACSecret) == "" {
+		if strings.TrimSpace(hmacSecret) == "" {
 			return errors.New("empty hmac secret")
 		}
-		if !crypto.VerifyHMACSHA256([]byte(cred.HMACSecret), canonical, sig) {
+		if !crypto.VerifyHMACSHA256([]byte(hmacSecret), canonical, sig) {
 			return errors.New("hmac signature mismatch")
 		}
 		return nil

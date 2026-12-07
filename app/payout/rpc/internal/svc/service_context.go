@@ -98,8 +98,15 @@ func buildPayoutAEAD(cfg config.CredentialCryptoConf) (*crypto.VersionedAEAD, er
 		ver = "v1"
 	}
 	keys := make(map[string][]byte)
-	for k, hexStr := range cfg.KeysHex {
-		raw, err := hex.DecodeString(strings.TrimSpace(hexStr))
+	for k, v := range cfg.KeysHex {
+		raw, err := crypto.ParseAES256Key(v)
+		if err != nil {
+			return nil, fmt.Errorf("invalid payout credential key %q: %w", k, err)
+		}
+		keys[k] = raw
+	}
+	for k, v := range cfg.Keys {
+		raw, err := crypto.ParseAES256Key(v)
 		if err != nil {
 			return nil, fmt.Errorf("invalid payout credential key %q: %w", k, err)
 		}
@@ -107,6 +114,9 @@ func buildPayoutAEAD(cfg config.CredentialCryptoConf) (*crypto.VersionedAEAD, er
 	}
 	if len(keys) == 0 {
 		envHex := strings.TrimSpace(os.Getenv("TRADE_PAYOUT_MASTER_KEY_HEX"))
+		if envHex == "" {
+			envHex = strings.TrimSpace(os.Getenv("PAYOUT_CRED_KEY_V1"))
+		}
 		if envHex == "" {
 			// 本地开发与单测兜底密钥（与代收密钥物理分离）；生产必须注入 32 字节密钥
 			envHex = "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f"

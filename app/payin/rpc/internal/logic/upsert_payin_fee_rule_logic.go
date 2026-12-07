@@ -6,25 +6,24 @@ import (
 	"strings"
 	"time"
 
-	"github.com/shopspring/decimal"
 	"github.com/zeromicro/go-zero/core/logx"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	"trade_go/app/payin/domain"
 	"trade_go/app/payin/model"
 	"trade_go/app/payin/rpc/internal/svc"
 	"trade_go/app/payin/rpc/pb"
-	"trade_go/pkg/money"
 )
 
-// UpsertPayinFeeRuleLogic 新增或更新商户代收及争议收费规则（纯 decimal 精确费率，支持版本递增）。
+// UpsertPayinFeeRuleLogic 负责新增或修订代收及默认/退款/拒付处理费规则（修订自动递增版本号）。
 type UpsertPayinFeeRuleLogic struct {
 	ctx    context.Context
 	svcCtx *svc.ServiceContext
 	logx.Logger
 }
 
-// NewUpsertPayinFeeRuleLogic 创建商户收费规则维护处理器。
+// NewUpsertPayinFeeRuleLogic 创建代收收费规则保存处理器。
 func NewUpsertPayinFeeRuleLogic(ctx context.Context, svcCtx *svc.ServiceContext) *UpsertPayinFeeRuleLogic {
 	return &UpsertPayinFeeRuleLogic{
 		ctx:    ctx,
@@ -33,143 +32,202 @@ func NewUpsertPayinFeeRuleLogic(ctx context.Context, svcCtx *svc.ServiceContext)
 	}
 }
 
-// UpsertPayinFeeRule 按 rule_code 新增或更新 t_payin_fee_rule。
+// UpsertPayinFeeRule 校验规则维度、场景与十进制费率边界后，按 id>0 或既有 rule_code 更新（version+1），否则新增（version=1）。
 func (l *UpsertPayinFeeRuleLogic) UpsertPayinFeeRule(in *pb.UpsertPayinFeeRuleReq) (*pb.UpsertPayinFeeRuleResp, error) {
-	ruleCode := strings.TrimSpace(in.RuleCode)
-	if ruleCode == "" {
-		ruleCode = l.svcCtx.IDGen.Next("FR")
+	targetType, targetValue, err := domain.NormalizeFeeRuleTarget(in.TargetType, in.TargetValue)
+	if err != nil {
+		return nil, status.Error(codes.InvalidArgument, err.Error())
 	}
-	if in.TargetType < 1 || in.TargetType > 5 || in.FeeScene < 1 || in.FeeScene > 6 {
-		return nil, status.Error(codes.InvalidArgument, "valid target_type (1..5) and fee_scene (1..6) are required")
+	if err := domain.ValidatePayinFeeScene(in.FeeScene); err != nil {
+		return nil, status.Error(codes.InvalidArgument, err.Error())
 	}
-	calcMode := in.CalcMode
-	if calcMode < 1 || calcMode > 4 {
-		calcMode = 3
+	methodCode, err := domain.NormalizeMethodCode(in.MethodCode, false)
+	if err != nil {
+		return nil, status.Error(codes.InvalidArgument, err.Error())
+	}
+	countryCode, err := domain.NormalizeCountryCode(in.CountryCode)
+	if err != nil {
+		return nil, status.Error(codes.InvalidArgument, err.Error())
+	}
+	currency, err := domain.NormalizeCurrency(in.Currency, false)
+	if err != nil {
+		return nil, status.Error(codes.InvalidArgument, err.Error())
+	}
+	feeCurrency, err := domain.NormalizeCurrency(in.FeeCurrency, false)
+	if err != nil {
+		return nil, status.Error(codes.InvalidArgument, err.Error())
+	}
+	channelCode := strings.ToUpper(strings.TrimSpace(in.ChannelCode))
+	if len(channelCode) > 64 {
+		return nil, status.Error(codes.InvalidArgument, "channel_code exceeds 64 characters")
 	}
 
-	rate, err := parseOptionalRate(in.Rate)
+	rate, err := domain.ParseNonNegativeDecimal(in.Rate, "rate")
 	if err != nil {
-		return nil, status.Errorf(codes.InvalidArgument, "invalid rate: %v", err)
+		return nil, status.Error(codes.InvalidArgument, err.Error())
 	}
-	fixedFee, err := parseOptionalNonNegDecimal(in.FixedFee)
+	fixedFee, err := domain.ParseNonNegativeDecimal(in.FixedFee, "fixed_fee")
 	if err != nil {
-		return nil, status.Errorf(codes.InvalidArgument, "invalid fixed_fee: %v", err)
+		return nil, status.Error(codes.InvalidArgument, err.Error())
 	}
-	minFee, err := parseOptionalNonNegDecimal(in.MinFee)
+	minFee, err := domain.ParseNonNegativeDecimal(in.MinFee, "min_fee")
 	if err != nil {
-		return nil, status.Errorf(codes.InvalidArgument, "invalid min_fee: %v", err)
+		return nil, status.Error(codes.InvalidArgument, err.Error())
 	}
-	maxFee, err := parseOptionalNonNegDecimal(in.MaxFee)
+	maxFee, err := domain.ParseNonNegativeDecimal(in.MaxFee, "max_fee")
 	if err != nil {
-		return nil, status.Errorf(codes.InvalidArgument, "invalid max_fee: %v", err)
+		return nil, status.Error(codes.InvalidArgument, err.Error())
 	}
-	if maxFee.IsPositive() && minFee.GreaterThan(maxFee) {
-		return nil, status.Error(codes.InvalidArgument, "min_fee cannot exceed max_fee")
+	if err := domain.ValidatePayinFeeValues(in.CalcMode, rate, fixedFee, minFee, maxFee); err != nil {
+		return nil, status.Error(codes.InvalidArgument, err.Error())
 	}
 
-	prio := in.Priority
-	if prio <= 0 {
-		prio = 100
+	priority := in.Priority
+	if priority <= 0 {
+		priority = 100
 	}
-	st := int64(in.Status)
-	if st != 1 && st != 2 {
+	st := in.Status
+	if st == 0 {
 		st = 1
 	}
-
-	existing, err := l.svcCtx.FeeRuleModel.FindOneByRuleCode(l.ctx, ruleCode)
-	if err != nil && !errors.Is(err, model.ErrNotFound) {
-		return nil, status.Errorf(codes.Internal, "query payin fee rule: %v", err)
+	if st != 1 && st != 2 {
+		return nil, status.Error(codes.InvalidArgument, "status must be 1 (enabled) or 2 (disabled)")
 	}
-	if existing != nil {
-		existing.TargetType = int64(in.TargetType)
-		existing.TargetValue = strings.TrimSpace(in.TargetValue)
-		existing.FeeScene = int64(in.FeeScene)
-		existing.MethodCode = strings.ToUpper(strings.TrimSpace(in.MethodCode))
-		existing.CountryCode = strings.ToUpper(strings.TrimSpace(in.CountryCode))
-		existing.Currency = strings.ToUpper(strings.TrimSpace(in.Currency))
-		existing.ChannelCode = strings.TrimSpace(in.ChannelCode)
-		existing.CalcMode = int64(calcMode)
-		existing.Rate = rate
-		existing.FixedFee = fixedFee
-		existing.MinFee = minFee
-		existing.MaxFee = maxFee
-		existing.FeeCurrency = strings.ToUpper(strings.TrimSpace(in.FeeCurrency))
-		existing.Priority = prio
-		existing.Version++
-		existing.Status = st
-		existing.Remark = truncateStr(strings.TrimSpace(in.Remark), 500)
-		if err := l.svcCtx.FeeRuleModel.Update(l.ctx, existing); err != nil {
-			return nil, status.Errorf(codes.Internal, "update payin fee rule: %v", err)
+	remark := strings.TrimSpace(in.Remark)
+	if len(remark) > 512 {
+		return nil, status.Error(codes.InvalidArgument, "remark exceeds 512 characters")
+	}
+
+	effectiveAt := time.Now().UTC()
+	if strings.TrimSpace(in.EffectiveAt) != "" {
+		effNull, err := domain.ParseOptionalRFC3339(in.EffectiveAt)
+		if err != nil {
+			return nil, status.Error(codes.InvalidArgument, err.Error())
 		}
-		return &pb.UpsertPayinFeeRuleResp{Item: feeRuleToPB(existing)}, nil
+		effectiveAt = effNull.Time
 	}
-
-	row := &model.TPayinFeeRule{
-		RuleCode:    ruleCode,
-		TargetType:  int64(in.TargetType),
-		TargetValue: strings.TrimSpace(in.TargetValue),
-		FeeScene:    int64(in.FeeScene),
-		MethodCode:  strings.ToUpper(strings.TrimSpace(in.MethodCode)),
-		CountryCode: strings.ToUpper(strings.TrimSpace(in.CountryCode)),
-		Currency:    strings.ToUpper(strings.TrimSpace(in.Currency)),
-		ChannelCode: strings.TrimSpace(in.ChannelCode),
-		CalcMode:    int64(calcMode),
-		Rate:        rate,
-		FixedFee:    fixedFee,
-		MinFee:      minFee,
-		MaxFee:      maxFee,
-		FeeCurrency: strings.ToUpper(strings.TrimSpace(in.FeeCurrency)),
-		Priority:    prio,
-		EffectiveAt: time.Now().UTC().Truncate(time.Second),
-		Version:     1,
-		Status:      st,
-		Remark:      truncateStr(strings.TrimSpace(in.Remark), 500),
-	}
-	res, err := l.svcCtx.FeeRuleModel.Insert(l.ctx, row)
+	expiredAt, err := domain.ParseOptionalRFC3339(in.ExpiredAt)
 	if err != nil {
-		return nil, status.Errorf(codes.Internal, "insert payin fee rule: %v", err)
+		return nil, status.Error(codes.InvalidArgument, err.Error())
 	}
-	if id, idErr := res.LastInsertId(); idErr == nil {
-		row.Id = id
+	if err := domain.ValidateEffectiveWindow(effectiveAt, expiredAt); err != nil {
+		return nil, status.Error(codes.InvalidArgument, err.Error())
 	}
-	return &pb.UpsertPayinFeeRuleResp{Item: feeRuleToPB(row)}, nil
-}
 
-func parseOptionalRate(raw string) (decimal.Decimal, error) {
-	trimmed := strings.TrimSpace(raw)
-	if trimmed == "" {
-		return decimal.Zero, nil
+	rawRuleCode := strings.TrimSpace(in.RuleCode)
+	if rawRuleCode != "" {
+		rawRuleCode, err = domain.ValidateRuleCode(rawRuleCode)
+		if err != nil {
+			return nil, status.Error(codes.InvalidArgument, err.Error())
+		}
 	}
-	d, err := money.Parse(trimmed)
+
+	var current *model.TPayinFeeRule
+	if in.Id > 0 {
+		current, err = l.svcCtx.FeeRuleModel.FindOne(l.ctx, int64(in.Id))
+		if err != nil {
+			if errors.Is(err, model.ErrNotFound) {
+				return nil, status.Error(codes.NotFound, "payin fee rule not found")
+			}
+			return nil, status.Errorf(codes.Internal, "query payin fee rule failed: %v", err)
+		}
+	} else if rawRuleCode != "" {
+		existing, err := l.svcCtx.FeeRuleModel.FindOneByRuleCode(l.ctx, rawRuleCode)
+		if err != nil && !errors.Is(err, model.ErrNotFound) {
+			return nil, status.Errorf(codes.Internal, "query payin fee rule by rule_code failed: %v", err)
+		}
+		current = existing
+	}
+
+	if current == nil {
+		ruleCode := rawRuleCode
+		if ruleCode == "" {
+			ruleCode, err = domain.GenerateFeeRuleCode()
+			if err != nil {
+				return nil, status.Errorf(codes.Internal, "generate payin rule_code failed: %v", err)
+			}
+		}
+		res, err := l.svcCtx.FeeRuleModel.Insert(l.ctx, &model.TPayinFeeRule{
+			RuleCode:    ruleCode,
+			TargetType:  int64(targetType),
+			TargetValue: targetValue,
+			FeeScene:    int64(in.FeeScene),
+			MethodCode:  methodCode,
+			CountryCode: countryCode,
+			Currency:    currency,
+			ChannelCode: channelCode,
+			CalcMode:    int64(in.CalcMode),
+			Rate:        rate,
+			FixedFee:    fixedFee,
+			MinFee:      minFee,
+			MaxFee:      maxFee,
+			FeeCurrency: feeCurrency,
+			Priority:    int64(priority),
+			EffectiveAt: effectiveAt,
+			ExpiredAt:   expiredAt,
+			Version:     1,
+			Status:      int64(st),
+			Remark:      remark,
+		})
+		if err != nil {
+			if isDuplicateEntryErr(err) {
+				return nil, status.Error(codes.AlreadyExists, "payin fee rule_code already exists")
+			}
+			return nil, status.Errorf(codes.Internal, "insert payin fee rule failed: %v", err)
+		}
+		id, err := res.LastInsertId()
+		if err != nil {
+			return nil, status.Errorf(codes.Internal, "read inserted payin fee rule id failed: %v", err)
+		}
+		created, err := l.svcCtx.FeeRuleModel.FindOne(l.ctx, id)
+		if err != nil {
+			return nil, status.Errorf(codes.Internal, "load created payin fee rule failed: %v", err)
+		}
+		return &pb.UpsertPayinFeeRuleResp{Item: toPayinFeeRuleInfo(created)}, nil
+	}
+
+	oldRuleCode := current.RuleCode
+	if rawRuleCode != "" && rawRuleCode != oldRuleCode {
+		if dup, err := l.svcCtx.FeeRuleModel.FindOneByRuleCode(l.ctx, rawRuleCode); err == nil && dup != nil && dup.Id != current.Id {
+			return nil, status.Error(codes.AlreadyExists, "payin fee rule_code already exists")
+		} else if err != nil && !errors.Is(err, model.ErrNotFound) {
+			return nil, status.Errorf(codes.Internal, "check duplicate rule_code failed: %v", err)
+		}
+		current.RuleCode = rawRuleCode
+	}
+
+	current.TargetType = int64(targetType)
+	current.TargetValue = targetValue
+	current.FeeScene = int64(in.FeeScene)
+	current.MethodCode = methodCode
+	current.CountryCode = countryCode
+	current.Currency = currency
+	current.ChannelCode = channelCode
+	current.CalcMode = int64(in.CalcMode)
+	current.Rate = rate
+	current.FixedFee = fixedFee
+	current.MinFee = minFee
+	current.MaxFee = maxFee
+	current.FeeCurrency = feeCurrency
+	current.Priority = int64(priority)
+	current.EffectiveAt = effectiveAt
+	current.ExpiredAt = expiredAt
+	current.Version++
+	current.Status = int64(st)
+	current.Remark = remark
+
+	if err := l.svcCtx.FeeRuleModel.Update(l.ctx, current); err != nil {
+		if isDuplicateEntryErr(err) {
+			return nil, status.Error(codes.AlreadyExists, "payin fee rule_code already exists")
+		}
+		return nil, status.Errorf(codes.Internal, "update payin fee rule failed: %v", err)
+	}
+	_ = l.svcCtx.FeeRuleModel.EvictCache(l.ctx, current.Id, oldRuleCode)
+	_ = l.svcCtx.FeeRuleModel.EvictCache(l.ctx, current.Id, current.RuleCode)
+
+	updated, err := l.svcCtx.FeeRuleModel.FindOne(l.ctx, current.Id)
 	if err != nil {
-		return decimal.Zero, err
+		return nil, status.Errorf(codes.Internal, "reload payin fee rule failed: %v", err)
 	}
-	if d.IsNegative() || d.GreaterThan(decimal.NewFromInt(1)) {
-		return decimal.Zero, errors.New("rate must be in [0, 1]")
-	}
-	return d, nil
-}
-
-func feeRuleToPB(r *model.TPayinFeeRule) *pb.PayinFeeRuleInfo {
-	return &pb.PayinFeeRuleInfo{
-		Id:          uint64(r.Id),
-		RuleCode:    r.RuleCode,
-		TargetType:  int32(r.TargetType),
-		TargetValue: r.TargetValue,
-		FeeScene:    int32(r.FeeScene),
-		MethodCode:  r.MethodCode,
-		CountryCode: r.CountryCode,
-		Currency:    r.Currency,
-		ChannelCode: r.ChannelCode,
-		CalcMode:    int32(r.CalcMode),
-		Rate:        r.Rate.String(),
-		FixedFee:    r.FixedFee.String(),
-		MinFee:      r.MinFee.String(),
-		MaxFee:      r.MaxFee.String(),
-		FeeCurrency: r.FeeCurrency,
-		Priority:    r.Priority,
-		Version:     uint64(r.Version),
-		Status:      int32(r.Status),
-		Remark:      r.Remark,
-	}
+	return &pb.UpsertPayinFeeRuleResp{Item: toPayinFeeRuleInfo(updated)}, nil
 }

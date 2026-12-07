@@ -18,7 +18,7 @@ import (
 
 // tradeRoutes 声明代收、代付、售后退款与代收接入安全配置后台路由（分别转发至 payin-rpc / payout-rpc）。
 func tradeRoutes(svcCtx *svc.ServiceContext) []RouteSpec {
-	return []RouteSpec{
+	specs := []RouteSpec{
 		// 代收订单查询、轨迹、主动补单与人工关单
 		{Method: http.MethodGet, Path: "/v1/payin/orders", Auth: AuthPerm, Perms: []string{perm.TradePayinView}, Handler: listPayinOrdersHandler(svcCtx)},
 		{Method: http.MethodGet, Path: "/v1/payin/orders/:order_no", Auth: AuthPerm, Perms: []string{perm.TradePayinView}, Handler: getPayinOrderHandler(svcCtx)},
@@ -69,6 +69,7 @@ func tradeRoutes(svcCtx *svc.ServiceContext) []RouteSpec {
 		{Method: http.MethodGet, Path: "/v1/payout/fee-rules", Auth: AuthPerm, Perms: []string{perm.AccessView}, Handler: listPayoutFeeRulesHandler(svcCtx)},
 		{Method: http.MethodPost, Path: "/v1/payout/fee-rules", Auth: AuthPerm, Perms: []string{perm.AccessPayoutManage}, Handler: upsertPayoutFeeRuleHandler(svcCtx)},
 	}
+	return append(specs, accessRoutes(svcCtx)...)
 }
 
 // listPayinOrdersHandler 分页查询代收订单列表（GET /v1/payin/orders）。

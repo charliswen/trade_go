@@ -98,8 +98,15 @@ func buildPayinAEAD(cfg config.CredentialCryptoConf) (*crypto.VersionedAEAD, err
 		ver = "v1"
 	}
 	keys := make(map[string][]byte)
-	for k, hexStr := range cfg.KeysHex {
-		raw, err := hex.DecodeString(strings.TrimSpace(hexStr))
+	for k, v := range cfg.KeysHex {
+		raw, err := crypto.ParseAES256Key(v)
+		if err != nil {
+			return nil, fmt.Errorf("invalid payin credential key %q: %w", k, err)
+		}
+		keys[k] = raw
+	}
+	for k, v := range cfg.Keys {
+		raw, err := crypto.ParseAES256Key(v)
 		if err != nil {
 			return nil, fmt.Errorf("invalid payin credential key %q: %w", k, err)
 		}
@@ -107,6 +114,9 @@ func buildPayinAEAD(cfg config.CredentialCryptoConf) (*crypto.VersionedAEAD, err
 	}
 	if len(keys) == 0 {
 		envHex := strings.TrimSpace(os.Getenv("TRADE_PAYIN_MASTER_KEY_HEX"))
+		if envHex == "" {
+			envHex = strings.TrimSpace(os.Getenv("PAYIN_CRED_KEY_V1"))
+		}
 		if envHex == "" {
 			// 本地开发与单测兜底密钥；生产环境必须通过配置或环境变量注入 32 字节密钥
 			envHex = "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f"

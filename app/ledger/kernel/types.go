@@ -36,10 +36,10 @@ const (
 
 // 账户状态常量（对应 t_account.status）。
 const (
-	AccountStatusNormal       int64 = 1 // 正常
-	AccountStatusFreezeOut    int64 = 2 // 冻结出金/只进不出
-	AccountStatusFreezeAll    int64 = 3 // 全冻结
-	AccountStatusClosed       int64 = 4 // 已销户
+	AccountStatusNormal    int64 = 1 // 正常
+	AccountStatusFreezeOut int64 = 2 // 冻结出金/只进不出
+	AccountStatusFreezeAll int64 = 3 // 全冻结
+	AccountStatusClosed    int64 = 4 // 已销户
 )
 
 // 子账户类型常量（对应 t_account.account_sub_type）。
@@ -225,18 +225,18 @@ type AdvanceRepayApply struct {
 
 // PayinCreditInput 封装代收入账精算所需的全部输入。
 type PayinCreditInput struct {
-	OrderNo          string
-	Currency         string
-	OrderAmount      decimal.Decimal
-	MerchantFee      decimal.Decimal
-	Now              time.Time
-	MerchantAccount  AccountState
-	ClearingAccount  AccountState
-	FeeAccount       AccountState
-	AdvanceAccount   AccountState
-	Policy           PolicySnapshot
-	PendingDeducts   []PendingDeductSnapshot // 按 created_at ASC
-	OpenAdvances     []AdvanceSnapshot       // 按 created_at ASC
+	OrderNo         string
+	Currency        string
+	OrderAmount     decimal.Decimal
+	MerchantFee     decimal.Decimal
+	Now             time.Time
+	MerchantAccount AccountState
+	ClearingAccount AccountState
+	FeeAccount      AccountState
+	AdvanceAccount  AccountState
+	Policy          PolicySnapshot
+	PendingDeducts  []PendingDeductSnapshot // 按 created_at ASC
+	OpenAdvances    []AdvanceSnapshot       // 按 created_at ASC
 }
 
 // PayinCreditPlan 是代收入账的完整不可变记账计划。

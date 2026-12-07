@@ -6,10 +6,11 @@ import (
 	"github.com/zeromicro/go-zero/zrpc"
 )
 
-// CredentialCryptoConf 定义商户代付 HMAC 对称密钥加解密配置（版本化 AES-256-GCM，与代收域独立）。
+// CredentialCryptoConf 定义用于加解密代付商户 HMAC 对称密钥密文的版本化 AES-256-GCM 密钥环配置（与代收域独立）。
 type CredentialCryptoConf struct {
 	CurrentVersion string            `json:",default=v1"` // 当前加密密钥版本
 	KeysHex        map[string]string `json:",optional"`   // 版本 -> 64 位 Hex 密钥（32 字节）
+	Keys           map[string]string `json:",optional"`   // 兼容本地覆盖配置：版本号 -> 32 字节原始或 64 位 Hex 密钥
 }
 
 // Config 包含 gRPC 服务端配置、trade_payout 数据库连接以及商户/渠道/账务/通知/风控 RPC 客户端配置。

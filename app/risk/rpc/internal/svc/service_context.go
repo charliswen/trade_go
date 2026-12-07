@@ -13,14 +13,14 @@ import (
 type ServiceContext struct {
 	Config           config.Config
 	DB               sqlx.SqlConn
-	IDGen            *idgen.Generator             // 评估流水与预警事件单号生成器（节点 ID=6）
+	IDGen            *idgen.Generator               // 评估流水与预警事件单号生成器（节点 ID=6）
 	PolicyModel      model.TRiskMerchantPolicyModel // 商户风控策略（含影子模式与三方降级）Model
-	RuleModel        model.TRiskRuleModel         // 事前风控评分规则 Model
-	NameListModel    model.TRiskNameListModel     // 统一黑白灰名单 Model
-	CardProfileModel model.TRiskCardProfileModel  // PCI 合规卡指纹风险画像 Model
-	EvalLogModel     model.TRiskEvalLogModel      // 实时风控评估流水 Model
-	AlertRuleModel   model.TRiskAlertRuleModel    // 运营监控预警规则 Model
-	AlertEventModel  model.TRiskAlertEventModel   // 运营监控预警事件 Model
+	RuleModel        model.TRiskRuleModel           // 事前风控评分规则 Model
+	NameListModel    model.TRiskNameListModel       // 统一黑白灰名单 Model
+	CardProfileModel model.TRiskCardProfileModel    // PCI 合规卡指纹风险画像 Model
+	EvalLogModel     model.TRiskEvalLogModel        // 实时风控评估流水 Model
+	AlertRuleModel   model.TRiskAlertRuleModel      // 运营监控预警规则 Model
+	AlertEventModel  model.TRiskAlertEventModel     // 运营监控预警事件 Model
 }
 
 // NewServiceContext 初始化 trade_risk 数据库连接与风控域依赖。

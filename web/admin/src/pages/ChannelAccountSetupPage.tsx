@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, CheckCircle2, KeyRound, Plus, Save, Trash2 } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Eye, EyeOff, KeyRound, Plus, Save, ShieldCheck, Trash2 } from 'lucide-react';
 import { trimDecimal } from '@trade/shared';
 import {
   adminApi,
@@ -11,6 +11,7 @@ import {
   type TradeWaySpec,
 } from '@/lib/api';
 import { Alert, Badge, Button, Card, Input, Label, Select, Textarea } from '@/components/ui';
+import { cn } from '@/lib/cn';
 
 interface EditableProductRow extends AccountSetupProductItem {
   _uid: string;
@@ -53,9 +54,10 @@ export function ChannelAccountSetupPage() {
   const [remark, setRemark] = useState('');
   const [disableUnlisted, setDisableUnlisted] = useState(true);
 
-  // 分组 API 配置表单值与已保存敏感键集合
+  // 分组 API 配置表单值、已保存敏感键集合与明文预览开关
   const [configValues, setConfigValues] = useState<Record<string, string>>({});
   const [configuredSecrets, setConfiguredSecrets] = useState<Set<string>>(new Set());
+  const [revealedSecrets, setRevealedSecrets] = useState<Set<string>>(new Set());
 
   // 已勾选开放的代收/代付方式列表
   const [rows, setRows] = useState<EditableProductRow[]>([]);
@@ -195,6 +197,15 @@ export function ChannelAccountSetupPage() {
     setRows((prev) => prev.filter((r) => r._uid !== uid));
   };
 
+  const toggleReveal = (key: string) => {
+    setRevealedSecrets((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
@@ -238,48 +249,58 @@ export function ChannelAccountSetupPage() {
   };
 
   return (
-    <form onSubmit={handleSave} className="space-y-6 pb-12">
-      {/* 顶栏 */}
-      <div className="flex items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <Button type="button" variant="ghost" size="sm" onClick={() => navigate('/channels')}>
-            <ArrowLeft className="h-4 w-4" />
+    <form onSubmit={handleSave} className="space-y-6 pt-2 pb-12">
+      {/* 吸顶浅色顶栏 */}
+      <div className="sticky top-14 z-10 -mx-5 sm:-mx-8 lg:-mx-10 px-5 sm:px-8 lg:px-10 py-3.5 border-b border-slate-200 bg-[#F7F9FC]/95 backdrop-blur-md flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-3 min-w-0">
+          <Button type="button" variant="secondary" size="sm" onClick={() => navigate('/channels')}>
+            <ArrowLeft className="h-3.5 w-3.5" />
             返回
           </Button>
-          <div>
-            <h1 className="text-xl font-semibold text-slate-900">
+          <div className="min-w-0">
+            <h1 className="text-base sm:text-lg font-semibold text-slate-900 truncate">
               {paramAccountCode ? `编辑上游商户：${paramAccountCode}` : '一页式新建上游商户'}
             </h1>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-slate-500 truncate mt-0.5">
               填一次商户 API 凭据 → 勾选开放的代收/代付方式 → 内联配置限额与默认成本，一键原子保存
             </p>
           </div>
         </div>
-        <Button type="submit" disabled={saving || loading}>
-          <Save className="h-4 w-4" />
-          {saving ? '保存中...' : '保存全部配置'}
-        </Button>
+
+        <div className="flex items-center gap-2.5 shrink-0">
+          <div className="hidden xl:flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs text-slate-500">
+            <a href="#setup-step-1" className="hover:text-slate-900 transition-colors">1. 基础信息</a>
+            <span>·</span>
+            <a href="#setup-step-2" className="hover:text-slate-900 transition-colors">2. 开放方式 ({rows.length})</a>
+            <span>·</span>
+            <a href="#setup-step-3" className="hover:text-slate-900 transition-colors">3. 加密密钥舱</a>
+          </div>
+          <Button type="submit" disabled={saving || loading}>
+            <Save className="h-4 w-4" />
+            {saving ? '保存中...' : '保存全部配置'}
+          </Button>
+        </div>
       </div>
 
       {error && <Alert tone="red">{error}</Alert>}
       {notice && (
         <Alert tone="green">
           <span className="inline-flex items-center gap-1.5">
-            <CheckCircle2 className="h-4 w-4" />
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
             {notice}
           </span>
         </Alert>
       )}
 
       {/* 第 1 步：商户基本信息与限额 */}
-      <Card className="p-5 space-y-4">
-        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+      <Card id="setup-step-1" className="p-5 sm:p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3.5">
           <div>
             <h2 className="text-sm font-semibold text-slate-900">1. 商户基础信息与总限额</h2>
             <p className="text-xs text-slate-500 mt-0.5">对应你在上游（如 PayPlus）的单个商户账号 / MID</p>
           </div>
           {setup?.adapter && (
-            <Badge tone="indigo">
+            <Badge tone="cyan" dot>
               适配器: {setup.adapter.name} ({setup.adapter.code})
             </Badge>
           )}
@@ -308,6 +329,7 @@ export function ChannelAccountSetupPage() {
               placeholder="如 PAYPLUS_US_MID01"
               value={accountCode}
               onChange={(e) => setAccountCode(e.target.value)}
+              className="font-mono"
             />
           </div>
           <div>
@@ -321,23 +343,32 @@ export function ChannelAccountSetupPage() {
           </div>
           <div>
             <Label>上游 MID / 商户号</Label>
-            <Input placeholder="可选" value={mid} onChange={(e) => setMid(e.target.value)} />
+            <Input placeholder="可选" value={mid} onChange={(e) => setMid(e.target.value)} className="font-mono" />
           </div>
           <div>
             <Label>日累计限额（0 不限）</Label>
-            <Input value={dailyLimit} onChange={(e) => setDailyLimit(e.target.value)} />
+            <Input value={dailyLimit} onChange={(e) => setDailyLimit(e.target.value)} className="font-mono tabular-nums" />
           </div>
           <div>
             <Label>月累计限额（0 不限）</Label>
-            <Input value={monthlyLimit} onChange={(e) => setMonthlyLimit(e.target.value)} />
+            <Input value={monthlyLimit} onChange={(e) => setMonthlyLimit(e.target.value)} className="font-mono tabular-nums" />
           </div>
           <div>
             <Label>限额统计币种</Label>
-            <Input value={limitCurrency} onChange={(e) => setLimitCurrency(e.target.value.toUpperCase())} />
+            <Input
+              value={limitCurrency}
+              onChange={(e) => setLimitCurrency(e.target.value.toUpperCase())}
+              className="font-mono"
+            />
           </div>
           <div>
             <Label>默认路由权重</Label>
-            <Input type="number" value={weight} onChange={(e) => setWeight(Number(e.target.value))} />
+            <Input
+              type="number"
+              value={weight}
+              onChange={(e) => setWeight(Number(e.target.value))}
+              className="font-mono tabular-nums"
+            />
           </div>
           <div>
             <Label>状态</Label>
@@ -351,10 +382,10 @@ export function ChannelAccountSetupPage() {
       </Card>
 
       {/* 第 2 步：选择开放的代收 / 代付方式 + 单笔限额与默认成本 */}
-      <Card className="p-5 space-y-4">
-        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+      <Card id="setup-step-2" className="p-5 sm:p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3.5">
           <div>
-            <h2 className="text-sm font-semibold text-slate-900">2. 选择开放的代收 / 代付方式（限额 & 成本）</h2>
+            <h2 className="text-sm font-semibold text-slate-900">2. 选择开放的代收 / 代付方式（限额 &amp; 成本）</h2>
             <p className="text-xs text-slate-500 mt-0.5">
               点击下方芯片即可添加开放方式，可为同一方式按不同币种/限额档位添加多行
             </p>
@@ -364,7 +395,7 @@ export function ChannelAccountSetupPage() {
               type="checkbox"
               checked={disableUnlisted}
               onChange={(e) => setDisableUnlisted(e.target.checked)}
-              className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+              className="rounded border-slate-300 bg-white accent-slate-900"
             />
             保存时自动停用未列出的历史方式
           </label>
@@ -385,11 +416,16 @@ export function ChannelAccountSetupPage() {
                     key={`${w.biz_type}_${w.method_code}`}
                     type="button"
                     onClick={() => addTradeWayRow(w)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 transition-colors cursor-pointer"
+                    className={cn(
+                      'inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer',
+                      biz === 1
+                        ? 'border-sky-200 bg-sky-50 text-sky-800 hover:bg-sky-100 hover:border-sky-300'
+                        : 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 hover:border-emerald-300',
+                    )}
                   >
                     <Plus className="h-3 w-3" />
-                    {w.name}
-                    <span className="text-[11px] text-slate-400">
+                    <span>{w.name}</span>
+                    <span className="text-[11px] opacity-75 font-mono">
                       ({(w.supported_currencies ?? []).join('/')})
                     </span>
                   </button>
@@ -401,7 +437,7 @@ export function ChannelAccountSetupPage() {
 
         {/* 已添加方式明细表 */}
         {rows.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-slate-200 py-8 text-center text-xs text-slate-400">
+          <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 py-8 text-center text-xs text-slate-500">
             尚未选择开放任何代收/代付方式，请点击上方芯片添加
           </div>
         ) : (
@@ -416,24 +452,24 @@ export function ChannelAccountSetupPage() {
               return (
                 <div
                   key={row._uid}
-                  className="rounded-lg border border-slate-200 bg-slate-50/50 p-3.5 space-y-3"
+                  className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <Badge tone={row.biz_type === 1 ? 'indigo' : 'green'}>
-                        {row.biz_type === 1 ? '代收' : '代付'}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge tone={row.biz_type === 1 ? 'cyan' : 'green'} dot>
+                        {row.biz_type === 1 ? '代收 PayIn' : '代付 PayOut'}
                       </Badge>
-                      <span className="text-sm font-semibold text-slate-900">{row.method_code}</span>
+                      <span className="text-sm font-semibold font-mono text-slate-900">{row.method_code}</span>
                       {row.product_code && (
-                        <span className="text-xs font-mono text-slate-400">{row.product_code}</span>
+                        <span className="text-xs font-mono text-slate-500">{row.product_code}</span>
                       )}
                     </div>
                     <Button type="button" variant="ghost" size="sm" onClick={() => removeRow(row._uid)}>
-                      <Trash2 className="h-3.5 w-3.5 text-rose-500" />
+                      <Trash2 className="h-3.5 w-3.5 text-rose-600" />
                     </Button>
                   </div>
 
-                  <div className="grid grid-cols-2 md:grid-cols-6 gap-2.5">
+                  <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
                     <div>
                       <Label required>币种</Label>
                       {ccyOpts.length > 0 ? (
@@ -451,6 +487,7 @@ export function ChannelAccountSetupPage() {
                         <Input
                           value={row.currency}
                           onChange={(e) => updateRow(row._uid, { currency: e.target.value.toUpperCase() })}
+                          className="font-mono"
                         />
                       )}
                     </div>
@@ -473,6 +510,7 @@ export function ChannelAccountSetupPage() {
                           placeholder="如 US"
                           value={row.country_code || ''}
                           onChange={(e) => updateRow(row._uid, { country_code: e.target.value.toUpperCase() })}
+                          className="font-mono"
                         />
                       )}
                     </div>
@@ -482,6 +520,7 @@ export function ChannelAccountSetupPage() {
                         value={row.min_amount || ''}
                         placeholder="1.00"
                         onChange={(e) => updateRow(row._uid, { min_amount: e.target.value })}
+                        className="font-mono tabular-nums"
                       />
                     </div>
                     <div>
@@ -490,6 +529,7 @@ export function ChannelAccountSetupPage() {
                         value={row.max_amount || ''}
                         placeholder="0=不限"
                         onChange={(e) => updateRow(row._uid, { max_amount: e.target.value })}
+                        className="font-mono tabular-nums"
                       />
                     </div>
                     <div>
@@ -498,6 +538,7 @@ export function ChannelAccountSetupPage() {
                         value={row.cost_rate || ''}
                         placeholder="0.028"
                         onChange={(e) => updateRow(row._uid, { cost_rate: e.target.value })}
+                        className="font-mono tabular-nums"
                       />
                     </div>
                     <div>
@@ -506,6 +547,7 @@ export function ChannelAccountSetupPage() {
                         value={row.cost_fixed_fee || ''}
                         placeholder="0.30"
                         onChange={(e) => updateRow(row._uid, { cost_fixed_fee: e.target.value })}
+                        className="font-mono tabular-nums"
                       />
                     </div>
                   </div>
@@ -516,22 +558,28 @@ export function ChannelAccountSetupPage() {
         )}
       </Card>
 
-      {/* 第 3 步：商户 API 凭据（按分组动态高亮必填） */}
-      <Card className="p-5 space-y-5">
-        <div className="border-b border-slate-100 pb-3">
-          <h2 className="text-sm font-semibold text-slate-900 flex items-center gap-1.5">
-            <KeyRound className="h-4 w-4 text-indigo-600" />
-            3. 商户 API 凭据与密钥
-          </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            敏感字段提交后经后端 AES-256-GCM 加密存储，编辑态留空将自动保留历史密钥
-          </p>
+      {/* 第 3 步：商户加密 API 密钥舱（按分组动态高亮必填） */}
+      <Card id="setup-step-3" className="p-5 sm:p-6 space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3.5">
+          <div>
+            <h2 className="text-sm font-semibold text-slate-900 flex items-center gap-2">
+              <KeyRound className="h-4 w-4 text-sky-600" />
+              3. 商户加密 API 密钥舱
+            </h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              敏感字段提交后经后端 AES-256-GCM 加密存储，编辑态留空将自动保留历史密钥
+            </p>
+          </div>
+          <Badge tone="green" dot>
+            <ShieldCheck className="h-3 w-3" />
+            AES-256-GCM Vault
+          </Badge>
         </div>
 
         {groupedSchema.length === 0 ? (
-          <div className="text-xs text-slate-400">当前适配器无需填写额外 API 密钥（如内置沙盒通道）</div>
+          <div className="text-xs text-slate-500">当前适配器无需填写额外 API 密钥（如内置沙盒通道）</div>
         ) : (
-          <div className="space-y-5">
+          <div className="space-y-4">
             {groupedSchema.map(([groupKey, fields]) => {
               const info = GROUP_LABELS[groupKey] || { title: groupKey, hint: '' };
               const isActive =
@@ -542,16 +590,19 @@ export function ChannelAccountSetupPage() {
               return (
                 <div
                   key={groupKey}
-                  className={`rounded-xl border p-4 space-y-3 transition-colors ${
-                    isActive ? 'border-indigo-200/80 bg-indigo-50/20' : 'border-slate-200 bg-slate-50/40 opacity-75'
-                  }`}
+                  className={cn(
+                    'rounded-xl border p-4 sm:p-5 space-y-4 transition-colors',
+                    isActive
+                      ? 'border-sky-200 bg-sky-50/40'
+                      : 'border-slate-200 bg-slate-50/60 opacity-75',
+                  )}
                 >
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <div className="text-sm font-medium text-slate-900">{info.title}</div>
-                      <div className="text-xs text-slate-500">{info.hint}</div>
+                      <div className="text-sm font-semibold text-slate-900">{info.title}</div>
+                      <div className="text-xs text-slate-500 mt-0.5">{info.hint}</div>
                     </div>
-                    <Badge tone={isActive ? 'indigo' : 'slate'}>
+                    <Badge tone={isActive ? 'cyan' : 'slate'} dot>
                       {isActive ? '已激活（按规则校验必填）' : '未勾选此业务（可选）'}
                     </Badge>
                   </div>
@@ -560,13 +611,20 @@ export function ChannelAccountSetupPage() {
                     {fields.map((f) => {
                       const saved = configuredSecrets.has(f.key);
                       const isReq = Boolean(f.required && isActive && !saved);
+                      const revealed = revealedSecrets.has(f.key);
+
                       return (
                         <div key={f.key} className={f.field_type === 'textarea' ? 'md:col-span-2' : ''}>
-                          <div className="flex items-center justify-between mb-1">
+                          <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
                             <Label required={isReq} className="mb-0">
-                              {f.name} <span className="font-mono text-[11px] text-slate-400">({f.key})</span>
+                              {f.name}{' '}
+                              <span className="font-mono text-[11px] text-slate-500">({f.key})</span>
                             </Label>
-                            {f.secret && saved && <Badge tone="green">已加密保存（留空不改）</Badge>}
+                            {f.secret && saved && (
+                              <Badge tone="green" dot>
+                                已加密保存（留空不改）
+                              </Badge>
+                            )}
                           </div>
                           {f.field_type === 'textarea' ? (
                             <Textarea
@@ -575,15 +633,29 @@ export function ChannelAccountSetupPage() {
                               placeholder={saved ? '已配置，留空保持不变；输入新值将覆盖' : f.description}
                               value={configValues[f.key] ?? ''}
                               onChange={(e) => setConfigValues({ ...configValues, [f.key]: e.target.value })}
+                              className="font-mono text-xs"
                             />
                           ) : (
-                            <Input
-                              type={f.secret ? 'password' : 'text'}
-                              required={isReq}
-                              placeholder={saved ? '已配置，留空保持不变' : f.description}
-                              value={configValues[f.key] ?? ''}
-                              onChange={(e) => setConfigValues({ ...configValues, [f.key]: e.target.value })}
-                            />
+                            <div className="relative">
+                              <Input
+                                type={f.secret && !revealed ? 'password' : 'text'}
+                                required={isReq}
+                                placeholder={saved ? '已配置，留空保持不变' : f.description}
+                                value={configValues[f.key] ?? ''}
+                                onChange={(e) => setConfigValues({ ...configValues, [f.key]: e.target.value })}
+                                className={cn('font-mono', f.secret && 'pr-9')}
+                              />
+                              {f.secret && (
+                                <button
+                                  type="button"
+                                  onClick={() => toggleReveal(f.key)}
+                                  aria-label={revealed ? '隐藏密钥' : '显示密钥'}
+                                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                                >
+                                  {revealed ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                                </button>
+                              )}
+                            </div>
                           )}
                         </div>
                       );

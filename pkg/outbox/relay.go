@@ -9,14 +9,14 @@ import (
 
 // RelayConfig 定义通用 Outbox 中继工作器（RelayWorker）的调度与容错参数。
 type RelayConfig struct {
-	BatchSize      int                           // 单轮最多捞取的事件数（默认 100）
-	PollInterval   time.Duration                 // 空闲轮询间隔（默认 1 秒）
-	MaxRetries     uint32                        // 最大投递重试次数，达到后转入死信（默认 8）
-	PublishTimeout time.Duration                 // 单条事件调用 Publisher 的超时时间（默认 5 秒）
+	BatchSize      int                                   // 单轮最多捞取的事件数（默认 100）
+	PollInterval   time.Duration                         // 空闲轮询间隔（默认 1 秒）
+	MaxRetries     uint32                                // 最大投递重试次数，达到后转入死信（默认 8）
+	PublishTimeout time.Duration                         // 单条事件调用 Publisher 的超时时间（默认 5 秒）
 	BackoffFunc    func(retryCount uint32) time.Duration // 退避计算函数（默认采用阶梯指数退避）
-	NowFunc        func() time.Time              // 当前时间函数（便于单测注入）
-	OnError        func(ev Event, err error)     // 可选：单条投递失败回调（接入日志/指标）
-	OnDeadLetter   func(ev Event, err error)     // 可选：事件进入死信回调（接入运营告警）
+	NowFunc        func() time.Time                      // 当前时间函数（便于单测注入）
+	OnError        func(ev Event, err error)             // 可选：单条投递失败回调（接入日志/指标）
+	OnDeadLetter   func(ev Event, err error)             // 可选：事件进入死信回调（接入运营告警）
 }
 
 // DefaultBackoff 按阶梯退避计算第 retryCount 次失败后的等待时长（5s -> 15s -> 30s -> 1m -> 5m -> 15m -> 30m -> 1h 封顶）。

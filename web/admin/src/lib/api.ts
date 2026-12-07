@@ -697,6 +697,721 @@ export interface UpsertPayoutPolicyReq {
   remark?: string;
 }
 
+// --- 财务与账务清结算（3A 账户/策略/流水/台账 + 3B 资金运营） ---
+
+export interface FinanceAccountInfo {
+  id: number;
+  account_no: string;
+  owner_type: number; // 1:商户; 2:代理; 3:平台; 4:介绍人
+  owner_id: number;
+  account_sub_type: string;
+  currency: string;
+  available_balance: string;
+  pending_balance: string;
+  frozen_balance: string;
+  rolling_reserve_balance: string;
+  fixed_reserve_balance: string;
+  advance_balance: string;
+  status: number; // 1:正常; 2:冻结出金/只进不出; 3:全冻结; 4:已销户
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface EnsureFinanceAccountReq {
+  owner_type: number;
+  owner_id: number;
+  currency: string;
+  account_sub_type?: string;
+}
+
+export interface UpdateFinanceAccountStatusReq {
+  status: number;
+  remark?: string;
+}
+
+export interface FinanceAccountPolicyInfo {
+  id: number;
+  account_id: number;
+  owner_type: number;
+  owner_id: number;
+  currency: string;
+  settle_cycle_type: number; // 1:D+N自然日; 2:T+N工作日; 3:实时T+0
+  settle_days: number;
+  settle_time: string;
+  settle_timezone: string;
+  rolling_reserve_enabled: boolean;
+  rolling_reserve_rate: string;
+  rolling_reserve_days: number;
+  rolling_reserve_cap: string;
+  fixed_reserve_target: string;
+  fixed_reserve_auto_fill: boolean;
+  advance_enabled: boolean;
+  advance_limit: string;
+  advance_auto_repay: boolean;
+  warn_balance: string;
+  withdraw_fee_type: number; // 1:单笔固定; 2:比例; 3:比例+固定
+  withdraw_fee_rate: string;
+  withdraw_fee_fixed: string;
+  withdraw_fx_markup: string;
+  remark?: string;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface UpsertFinanceAccountPolicyReq {
+  settle_cycle_type: number;
+  settle_days: number;
+  settle_time: string;
+  settle_timezone: string;
+  rolling_reserve_enabled: boolean;
+  rolling_reserve_rate?: string;
+  rolling_reserve_days?: number;
+  rolling_reserve_cap?: string;
+  fixed_reserve_target?: string;
+  fixed_reserve_auto_fill: boolean;
+  advance_enabled: boolean;
+  advance_limit?: string;
+  advance_auto_repay: boolean;
+  warn_balance?: string;
+  withdraw_fee_type: number;
+  withdraw_fee_rate?: string;
+  withdraw_fee_fixed?: string;
+  withdraw_fx_markup?: string;
+  remark?: string;
+}
+
+export interface LedgerEntryInfo {
+  id: number;
+  entry_no: string;
+  journal_no: string;
+  account_id: number;
+  owner_type: number;
+  owner_id: number;
+  currency: string;
+  pool_type: number; // 1:可用; 2:待结算; 3:冻结; 4:滚保; 5:定额保; 6:已预支
+  direction: number; // 1:增加; 2:减少
+  biz_type: string;
+  biz_no: string;
+  amount: string;
+  balance_before: string;
+  balance_after: string;
+  remark?: string;
+  created_at?: string;
+}
+
+export interface FreezeRecordInfo {
+  id: number;
+  freeze_no: string;
+  account_id: number;
+  owner_type: number;
+  owner_id: number;
+  currency: string;
+  freeze_type: number; // 1:代付; 2:拒付; 3:退款; 4:风控/人工
+  biz_no: string;
+  freeze_amount: string;
+  unfrozen_amount: string;
+  deducted_amount: string;
+  remain_amount: string;
+  status: number; // 1:冻结中; 2:部分处理; 3:已全部解冻; 4:已全部扣减; 5:混合完结
+  freeze_journal_no: string;
+  reason?: string;
+  operator_type: number;
+  operator_id: number;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface PendingItemInfo {
+  id: number;
+  item_no: string;
+  account_id: number;
+  merchant_id: number;
+  currency: string;
+  biz_type: string;
+  biz_no: string;
+  amount: string;
+  settled_amount: string;
+  settle_at?: string;
+  settled_at?: string;
+  hold_journal_no: string;
+  settle_journal_no?: string;
+  status: number; // 1:待结算; 2:已结算; 3:已冲销; 4:暂停结算
+  remark?: string;
+  created_at?: string;
+}
+
+export interface ReserveRecordInfo {
+  id: number;
+  reserve_no: string;
+  account_id: number;
+  merchant_id: number;
+  currency: string;
+  reserve_type: number; // 1:滚动保证金; 2:定额保证金
+  source_type: number; // 1:交易计提; 2:可用转入; 3:线下存入; 4:结算缺口补足
+  biz_no: string;
+  amount: string;
+  released_amount: string;
+  deducted_amount: string;
+  remain_amount: string;
+  release_at?: string;
+  released_at?: string;
+  status: number; // 1:锁定中; 2:部分释放; 3:已全部释放; 4:已扣抵完结; 5:暂停释放
+  hold_journal_no: string;
+  release_journal_no?: string;
+  operator_id: number;
+  remark?: string;
+  created_at?: string;
+}
+
+export interface AdvanceRecordInfo {
+  id: number;
+  advance_no: string;
+  account_id: number;
+  owner_type: number;
+  owner_id: number;
+  currency: string;
+  advance_type: number; // 1:人工预支发放; 2:代付自动透支
+  biz_no: string;
+  principal_amount: string;
+  fee_amount: string;
+  repaid_amount: string;
+  remain_amount: string;
+  due_at?: string;
+  repaid_at?: string;
+  status: number; // 1:待归还; 2:部分归还; 3:已结清; 4:已核销
+  grant_journal_no: string;
+  operator_id: number;
+  remark?: string;
+  created_at?: string;
+}
+
+export interface PendingDeductInfo {
+  id: number;
+  deduct_no: string;
+  account_id: number;
+  merchant_id: number;
+  currency: string;
+  source_type: number; // 1:退款本金; 2:退款费; 3:预拒付费; 4:拒付本金; 5:拒付费; 6:转争议补扣费; 7:其他
+  biz_no: string;
+  total_amount: string;
+  deducted_amount: string;
+  remain_amount: string;
+  status: number; // 1:待扣; 2:扣款中; 3:部分已扣; 4:已全部扣款; 5:已撤销/核销
+  last_journal_no?: string;
+  last_fail_reason?: string;
+  deducted_at?: string;
+  created_at?: string;
+}
+
+export interface DepositOrderInfo {
+  id: number;
+  deposit_no: string;
+  account_id: number;
+  merchant_id: number;
+  merchant_no: string;
+  origin_currency: string;
+  origin_amount: string;
+  target_currency: string;
+  fx_rate: string;
+  credit_amount: string;
+  merchant_voucher?: string;
+  platform_voucher?: string;
+  status: number; // 1:待财务审核; 2:已入账; 3:已驳回; 4:已取消
+  source_channel: number;
+  ext_request_id?: string;
+  journal_no?: string;
+  reject_reason?: string;
+  applicant_id: number;
+  reviewer_id: number;
+  reviewed_at?: string;
+  completed_at?: string;
+  remark?: string;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface CreateDepositOrderReq {
+  merchant_id: number;
+  merchant_no?: string;
+  origin_currency: string;
+  origin_amount: string;
+  target_currency: string;
+  fx_rate?: string;
+  merchant_voucher?: string;
+  source_channel?: number;
+  ext_request_id?: string;
+  remark?: string;
+}
+
+export interface ReviewDepositOrderReq {
+  action: number; // 1:通过并入账; 2:驳回; 3:取消
+  platform_voucher?: string;
+  reject_reason?: string;
+  remark?: string;
+}
+
+export interface WithdrawOrderInfo {
+  id: number;
+  withdraw_no: string;
+  account_id: number;
+  merchant_id: number;
+  merchant_no: string;
+  currency: string;
+  apply_amount: string;
+  fee_amount: string;
+  payout_currency: string;
+  base_fx_rate: string;
+  fx_markup_rate: string;
+  fx_rate: string;
+  payout_amount: string;
+  wallet_address: string;
+  wallet_network?: string;
+  is_first_test: boolean;
+  source_channel: number;
+  status: number; // 1:待审核; 2:审核通过待打款; 3:已完成; 4:已拒绝; 5:已取消
+  freeze_no?: string;
+  journal_no?: string;
+  transfer_voucher?: string;
+  tx_hash?: string;
+  reject_reason?: string;
+  applicant_id: number;
+  reviewer_id: number;
+  reviewed_at?: string;
+  payer_id: number;
+  completed_at?: string;
+  remark?: string;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface CreateWithdrawOrderReq {
+  merchant_id: number;
+  merchant_no?: string;
+  currency: string;
+  apply_amount: string;
+  payout_currency?: string;
+  base_fx_rate?: string;
+  fx_markup_rate?: string;
+  fx_rate?: string;
+  fee_amount?: string;
+  wallet_address: string;
+  wallet_network?: string;
+  is_first_test?: boolean;
+  source_channel?: number;
+  remark?: string;
+}
+
+export interface ReviewWithdrawOrderReq {
+  approved: boolean;
+  fx_rate?: string;
+  fee_amount?: string;
+  reject_reason?: string;
+  remark?: string;
+}
+
+export interface CompleteWithdrawOrderReq {
+  transfer_voucher?: string;
+  tx_hash?: string;
+  remark?: string;
+}
+
+export interface AdjustOrderInfo {
+  id: number;
+  adjust_no: string;
+  account_id: number;
+  owner_type: number;
+  owner_id: number;
+  currency: string;
+  pool_type: number;
+  direction: number; // 1:调增; 2:调减
+  adjust_type: number; // 1:线下充值; 2:差错调账; 3:定额保划转/释放; 4:预支发放/核销; 5:费用补扣/退费
+  amount: string;
+  status: number; // 1:待审核; 2:已通过并入账; 3:已驳回; 4:已撤回
+  source_channel: number;
+  ext_request_id?: string;
+  journal_no?: string;
+  reason: string;
+  attachments?: string;
+  applicant_id: number;
+  reviewer_id: number;
+  reviewed_at?: string;
+  reject_reason?: string;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface CreateAdjustOrderReq {
+  account_id: number;
+  pool_type: number;
+  direction: number;
+  adjust_type: number;
+  amount: string;
+  reason: string;
+  attachments?: string;
+  source_channel?: number;
+  ext_request_id?: string;
+}
+
+export interface ReviewAdjustOrderReq {
+  action: number; // 1:通过并入账; 2:驳回; 3:发起人撤回
+  reject_reason?: string;
+}
+
+export interface OperateFixedReserveReq {
+  idempotency_key: string;
+  account_id: number;
+  action: number; // 1:划转锁定; 2:释放
+  amount: string;
+  remark?: string;
+}
+
+export interface OperateFixedReserveResp {
+  journal_no: string;
+  reserve_no: string;
+  account?: FinanceAccountInfo;
+}
+
+export interface GrantAdvanceReq {
+  idempotency_key: string;
+  account_id: number;
+  amount: string;
+  due_at?: string;
+  remark?: string;
+}
+
+export interface GrantAdvanceResp {
+  journal_no: string;
+  advance_no: string;
+  account?: FinanceAccountInfo;
+}
+
+export interface OperateManualFreezeReq {
+  idempotency_key: string;
+  account_id: number;
+  action: number; // 1:冻结; 2:解冻
+  amount: string;
+  freeze_no?: string;
+  reason: string;
+}
+
+export interface OperateManualFreezeResp {
+  journal_no: string;
+  freeze_no: string;
+  account?: FinanceAccountInfo;
+}
+
+export interface TransferMerchantBalanceReq {
+  idempotency_key: string;
+  from_merchant_id: number;
+  to_merchant_id: number;
+  currency: string;
+  amount: string;
+  remark?: string;
+}
+
+export interface TransferMerchantBalanceResp {
+  journal_no: string;
+  from_account?: FinanceAccountInfo;
+  to_account?: FinanceAccountInfo;
+}
+
+// --- 财务与清结算（3C 节假日、返佣规则/方案/结算单与三方对账） ---
+
+export interface HolidayInfo {
+  id: number;
+  country_code: string;
+  calendar_date: string;
+  day_type: number; // 1:休市/节假日; 2:调休工作日
+  name: string;
+  created_at?: string;
+}
+
+export interface UpsertHolidayReq {
+  country_code: string;
+  calendar_date: string;
+  day_type: number;
+  name: string;
+}
+
+export interface SyncHolidaysReq {
+  country_code: string;
+  year: number;
+  overwrite?: boolean;
+  include_regional?: boolean;
+}
+
+export interface SyncHolidaysResp {
+  fetched_count?: number;
+  inserted_count?: number;
+  updated_count?: number;
+  skipped_count?: number;
+  items?: HolidayInfo[];
+}
+
+export interface CommissionRuleInfo {
+  id: number;
+  rule_code: string;
+  beneficiary_type: number; // 1:代理; 2:介绍人
+  beneficiary_id: number;
+  merchant_id: number;
+  biz_type: number; // 1:代收; 2:代付
+  method_code: string;
+  country_code: string;
+  currency: string;
+  calc_mode: number; // 1:底价差价; 2:比例+固定; 3:毛利分成
+  base_fee_rate: string;
+  base_fixed_fee: string;
+  comm_rate: string;
+  comm_fixed_amount: string;
+  min_comm_amount: string;
+  max_comm_amount: string;
+  priority: number;
+  effective_at?: string;
+  expire_at?: string;
+  status: number; // 1:启用; 2:停用
+  remark?: string;
+  created_by: number;
+  updated_by: number;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface UpsertCommissionRuleReq {
+  id?: number;
+  rule_code?: string;
+  beneficiary_type: number;
+  beneficiary_id: number;
+  merchant_id?: number;
+  biz_type: number;
+  method_code?: string;
+  country_code?: string;
+  currency: string;
+  calc_mode: number;
+  base_fee_rate?: string;
+  base_fixed_fee?: string;
+  comm_rate?: string;
+  comm_fixed_amount?: string;
+  min_comm_amount?: string;
+  max_comm_amount?: string;
+  priority?: number;
+  effective_at?: string;
+  expire_at?: string;
+  status?: number;
+  remark?: string;
+}
+
+export interface CommissionPlanInfo {
+  id: number;
+  plan_code: string;
+  beneficiary_type: number;
+  beneficiary_id: number;
+  currency: string;
+  settle_cycle: number; // 1:实时; 2:日结; 3:周结; 4:双周结; 5:月结
+  settle_day: number;
+  settle_time: string;
+  settle_timezone: string;
+  holiday_defer: boolean;
+  grace_days: number;
+  min_payout_amount: string;
+  deduct_refund: boolean;
+  deduct_dispute: boolean;
+  payout_mode: number; // 1:入托管可用余额; 2:财务线下/USDT打款
+  auto_approve: boolean;
+  payout_currency?: string;
+  payout_target_info?: string;
+  status: number;
+  remark?: string;
+  updated_by: number;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface UpsertCommissionPlanReq {
+  id?: number;
+  plan_code?: string;
+  beneficiary_type: number;
+  beneficiary_id: number;
+  currency: string;
+  settle_cycle: number;
+  settle_day: number;
+  settle_time: string;
+  settle_timezone: string;
+  holiday_defer: boolean;
+  grace_days: number;
+  min_payout_amount?: string;
+  deduct_refund: boolean;
+  deduct_dispute: boolean;
+  payout_mode: number;
+  auto_approve: boolean;
+  payout_currency?: string;
+  payout_target_info?: string;
+  status?: number;
+  remark?: string;
+}
+
+export interface CommissionRecordInfo {
+  id: number;
+  commission_no: string;
+  beneficiary_type: number;
+  agent_id: number;
+  merchant_id: number;
+  biz_type: string;
+  biz_no: string;
+  entry_type: number;
+  method_code: string;
+  calc_mode: number;
+  rule_id: number;
+  currency: string;
+  order_amount: string;
+  merchant_fee: string;
+  base_fee_amount: string;
+  commission_rate: string;
+  comm_fixed_amount: string;
+  commission_amount: string;
+  status: number; // 1:待结算; 2:已锁定入单; 3:已结算发放; 4:已作废
+  statement_no?: string;
+  journal_no?: string;
+  settled_at?: string;
+  created_at?: string;
+}
+
+export interface CommissionStatementInfo {
+  id: number;
+  statement_no: string;
+  plan_id: number;
+  beneficiary_type: number;
+  beneficiary_id: number;
+  settle_cycle: number;
+  period_key: string;
+  period_start_at?: string;
+  period_end_at?: string;
+  currency: string;
+  trade_count: number;
+  clawback_count: number;
+  carry_over_in_amount: string;
+  gross_comm_amount: string;
+  clawback_amount: string;
+  manual_adjust_amount: string;
+  net_payable_amount: string;
+  min_payout_threshold: string;
+  carry_over_out_amount: string;
+  payout_mode: number;
+  payout_currency?: string;
+  fx_rate: string;
+  payout_amount: string;
+  payout_target_info?: string;
+  voucher_url?: string;
+  journal_no?: string;
+  status: number; // 1:待复核; 2:已通过待打款; 3:已发放完结; 4:未达门槛滚存; 5:已驳回
+  reviewer_id: number;
+  reviewed_at?: string;
+  paid_by: number;
+  paid_at?: string;
+  remark?: string;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface GenerateCommissionStatementReq {
+  beneficiary_type: number;
+  beneficiary_id: number;
+  currency: string;
+  period_key: string;
+  period_start_at: string;
+  period_end_at: string;
+  carry_over_in_amount?: string;
+  manual_adjust_amount?: string;
+  remark?: string;
+}
+
+export interface ReviewCommissionStatementReq {
+  action: number; // 1:通过; 2:驳回
+  manual_adjust_amount?: string;
+  remark?: string;
+}
+
+export interface PayCommissionStatementReq {
+  payout_currency?: string;
+  fx_rate?: string;
+  voucher_url?: string;
+  remark?: string;
+}
+
+export interface ReconcileBatchInfo {
+  id: number;
+  batch_no: string;
+  channel_code: string;
+  reconcile_date: string;
+  biz_type: string;
+  currency: string;
+  local_count: number;
+  local_amount: string;
+  channel_count: number;
+  channel_amount: string;
+  channel_fee_amount: string;
+  diff_count: number;
+  status: number; // 1:对账中; 2:平账; 3:有差异; 4:差异已处理; 5:失败
+  bill_file_key?: string;
+  error_msg?: string;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface CreateReconcileDiffInput {
+  order_no?: string;
+  channel_order_no?: string;
+  diff_type: number;
+  local_amount?: string;
+  channel_amount?: string;
+  local_status?: string;
+  channel_status?: string;
+  remark?: string;
+}
+
+export interface CreateReconcileBatchReq {
+  channel_code: string;
+  reconcile_date: string;
+  biz_type: string;
+  currency: string;
+  local_count: number;
+  local_amount?: string;
+  channel_count: number;
+  channel_amount?: string;
+  channel_fee_amount?: string;
+  bill_file_key?: string;
+  diffs?: CreateReconcileDiffInput[];
+}
+
+export interface ReconcileDiffInfo {
+  id: number;
+  diff_no: string;
+  batch_no: string;
+  channel_code: string;
+  reconcile_date: string;
+  biz_type: string;
+  currency: string;
+  order_no?: string;
+  channel_order_no?: string;
+  diff_type: number;
+  local_amount: string;
+  channel_amount: string;
+  local_status?: string;
+  channel_status?: string;
+  handle_status: number; // 1:待处理; 2:补单/调账中; 3:已平账; 4:挂账忽略
+  adjust_no?: string;
+  handler_id: number;
+  handled_at?: string;
+  remark?: string;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface HandleReconcileDiffReq {
+  handle_status: number; // 2:补单/调账中; 3:已平账; 4:挂账忽略
+  adjust_no?: string;
+  remark?: string;
+}
+
 export const adminApi = {
   getMe: () => http<AdminProfile>('/v1/me'),
   listCurrencies: (params?: { status?: number }) =>
@@ -892,4 +1607,258 @@ export const adminApi = {
       method: 'POST',
       body,
     }),
+
+  // --- 财务与账务（3A 托管账户、策略、分录与五类台账） ---
+  listFinanceAccounts: (params?: {
+    page?: number;
+    page_size?: number;
+    owner_type?: number;
+    owner_id?: number;
+    currency?: string;
+  }) => http<{ total?: number; items?: FinanceAccountInfo[] }>('/v1/finance/accounts', { query: params }),
+  ensureFinanceAccount: (body: EnsureFinanceAccountReq) =>
+    http<{ account?: FinanceAccountInfo }>('/v1/finance/accounts', { method: 'POST', body }),
+  updateFinanceAccountStatus: (id: number, body: UpdateFinanceAccountStatusReq) =>
+    http<{ account?: FinanceAccountInfo }>(`/v1/finance/accounts/${id}/status`, {
+      method: 'POST',
+      body,
+    }),
+  getFinanceAccountPolicy: (id: number) =>
+    http<{ exists?: boolean; policy?: FinanceAccountPolicyInfo }>(`/v1/finance/accounts/${id}/policy`),
+  upsertFinanceAccountPolicy: (id: number, body: UpsertFinanceAccountPolicyReq) =>
+    http<{ policy?: FinanceAccountPolicyInfo }>(`/v1/finance/accounts/${id}/policy`, {
+      method: 'PUT',
+      body,
+    }),
+  listLedgerEntries: (params?: {
+    page?: number;
+    page_size?: number;
+    account_id?: number;
+    owner_type?: number;
+    owner_id?: number;
+    currency?: string;
+    biz_type?: string;
+    biz_no?: string;
+  }) => http<{ total?: number; items?: LedgerEntryInfo[] }>('/v1/finance/entries', { query: params }),
+  listFinanceFreezes: (params?: {
+    page?: number;
+    page_size?: number;
+    account_id?: number;
+    owner_type?: number;
+    owner_id?: number;
+    currency?: string;
+    freeze_type?: number;
+    status?: number;
+    biz_no?: string;
+  }) => http<{ total?: number; items?: FreezeRecordInfo[] }>('/v1/finance/freezes', { query: params }),
+  listFinancePendingItems: (params?: {
+    page?: number;
+    page_size?: number;
+    account_id?: number;
+    merchant_id?: number;
+    currency?: string;
+    status?: number;
+    biz_no?: string;
+  }) => http<{ total?: number; items?: PendingItemInfo[] }>('/v1/finance/pending-items', { query: params }),
+  listFinanceReserves: (params?: {
+    page?: number;
+    page_size?: number;
+    account_id?: number;
+    merchant_id?: number;
+    currency?: string;
+    reserve_type?: number;
+    status?: number;
+    biz_no?: string;
+  }) => http<{ total?: number; items?: ReserveRecordInfo[] }>('/v1/finance/reserves', { query: params }),
+  listFinanceAdvances: (params?: {
+    page?: number;
+    page_size?: number;
+    account_id?: number;
+    owner_type?: number;
+    owner_id?: number;
+    currency?: string;
+    status?: number;
+    biz_no?: string;
+  }) => http<{ total?: number; items?: AdvanceRecordInfo[] }>('/v1/finance/advances', { query: params }),
+  listFinancePendingDeducts: (params?: {
+    page?: number;
+    page_size?: number;
+    account_id?: number;
+    merchant_id?: number;
+    currency?: string;
+    source_type?: number;
+    status?: number;
+    biz_no?: string;
+  }) => http<{ total?: number; items?: PendingDeductInfo[] }>('/v1/finance/pending-deducts', { query: params }),
+
+  // --- 财务与账务（3B 内充、提现、人工调账与专项运营） ---
+  listFinanceDeposits: (params?: {
+    page?: number;
+    page_size?: number;
+    merchant_id?: number;
+    target_currency?: string;
+    status?: number;
+    deposit_no?: string;
+  }) => http<{ total?: number; items?: DepositOrderInfo[] }>('/v1/finance/deposits', { query: params }),
+  createFinanceDeposit: (body: CreateDepositOrderReq) =>
+    http<{ order?: DepositOrderInfo }>('/v1/finance/deposits', { method: 'POST', body }),
+  reviewFinanceDeposit: (depositNo: string, body: ReviewDepositOrderReq) =>
+    http<{ order?: DepositOrderInfo }>(`/v1/finance/deposits/${encodeURIComponent(depositNo)}/review`, {
+      method: 'POST',
+      body,
+    }),
+  listFinanceWithdraws: (params?: {
+    page?: number;
+    page_size?: number;
+    merchant_id?: number;
+    currency?: string;
+    status?: number;
+    withdraw_no?: string;
+  }) => http<{ total?: number; items?: WithdrawOrderInfo[] }>('/v1/finance/withdraws', { query: params }),
+  createFinanceWithdraw: (body: CreateWithdrawOrderReq) =>
+    http<{ order?: WithdrawOrderInfo }>('/v1/finance/withdraws', { method: 'POST', body }),
+  reviewFinanceWithdraw: (withdrawNo: string, body: ReviewWithdrawOrderReq) =>
+    http<{ order?: WithdrawOrderInfo }>(`/v1/finance/withdraws/${encodeURIComponent(withdrawNo)}/review`, {
+      method: 'POST',
+      body,
+    }),
+  completeFinanceWithdraw: (withdrawNo: string, body: CompleteWithdrawOrderReq) =>
+    http<{ order?: WithdrawOrderInfo }>(`/v1/finance/withdraws/${encodeURIComponent(withdrawNo)}/complete`, {
+      method: 'POST',
+      body,
+    }),
+  listFinanceAdjusts: (params?: {
+    page?: number;
+    page_size?: number;
+    account_id?: number;
+    owner_type?: number;
+    owner_id?: number;
+    currency?: string;
+    status?: number;
+    adjust_no?: string;
+  }) => http<{ total?: number; items?: AdjustOrderInfo[] }>('/v1/finance/adjusts', { query: params }),
+  createFinanceAdjust: (body: CreateAdjustOrderReq) =>
+    http<{ order?: AdjustOrderInfo }>('/v1/finance/adjusts', { method: 'POST', body }),
+  reviewFinanceAdjust: (adjustNo: string, body: ReviewAdjustOrderReq) =>
+    http<{ order?: AdjustOrderInfo }>(`/v1/finance/adjusts/${encodeURIComponent(adjustNo)}/review`, {
+      method: 'POST',
+      body,
+    }),
+  operateFinanceFixedReserve: (body: OperateFixedReserveReq) =>
+    http<OperateFixedReserveResp>('/v1/finance/reserves/operate', { method: 'POST', body }),
+  grantFinanceAdvance: (body: GrantAdvanceReq) =>
+    http<GrantAdvanceResp>('/v1/finance/advances/grant', { method: 'POST', body }),
+  operateFinanceManualFreeze: (body: OperateManualFreezeReq) =>
+    http<OperateManualFreezeResp>('/v1/finance/freezes/operate', { method: 'POST', body }),
+  transferFinanceMerchantBalance: (body: TransferMerchantBalanceReq) =>
+    http<TransferMerchantBalanceResp>('/v1/finance/transfers', { method: 'POST', body }),
+
+  // --- 财务与清结算（3C 节假日、返佣规则/方案/结算单与三方对账） ---
+  listFinanceHolidays: (params?: {
+    page?: number;
+    page_size?: number;
+    country_code?: string;
+    start_date?: string;
+    end_date?: string;
+    day_type?: number;
+  }) => http<{ total?: number; items?: HolidayInfo[] }>('/v1/finance/holidays', { query: params }),
+  upsertFinanceHoliday: (body: UpsertHolidayReq) =>
+    http<{ holiday?: HolidayInfo }>('/v1/finance/holidays', { method: 'POST', body }),
+  deleteFinanceHoliday: (id: number) =>
+    http<{ deleted?: boolean }>(`/v1/finance/holidays/${id}`, { method: 'DELETE' }),
+  syncFinanceHolidays: (body: SyncHolidaysReq) =>
+    http<SyncHolidaysResp>('/v1/finance/holidays/sync', { method: 'POST', body }),
+
+  listFinanceCommissionRules: (params?: {
+    page?: number;
+    page_size?: number;
+    beneficiary_type?: number;
+    beneficiary_id?: number;
+    merchant_id?: number;
+    biz_type?: number;
+    currency?: string;
+    status?: number;
+  }) => http<{ total?: number; items?: CommissionRuleInfo[] }>('/v1/finance/commission-rules', { query: params }),
+  upsertFinanceCommissionRule: (body: UpsertCommissionRuleReq) =>
+    http<{ rule?: CommissionRuleInfo }>('/v1/finance/commission-rules', { method: 'POST', body }),
+
+  listFinanceCommissionPlans: (params?: {
+    page?: number;
+    page_size?: number;
+    beneficiary_type?: number;
+    beneficiary_id?: number;
+    currency?: string;
+    settle_cycle?: number;
+    status?: number;
+  }) => http<{ total?: number; items?: CommissionPlanInfo[] }>('/v1/finance/commission-plans', { query: params }),
+  upsertFinanceCommissionPlan: (body: UpsertCommissionPlanReq) =>
+    http<{ plan?: CommissionPlanInfo }>('/v1/finance/commission-plans', { method: 'POST', body }),
+
+  listFinanceCommissions: (params?: {
+    page?: number;
+    page_size?: number;
+    beneficiary_type?: number;
+    beneficiary_id?: number;
+    merchant_id?: number;
+    currency?: string;
+    status?: number;
+    statement_no?: string;
+    biz_no?: string;
+  }) => http<{ total?: number; items?: CommissionRecordInfo[] }>('/v1/finance/commissions', { query: params }),
+  listFinanceCommissionStatements: (params?: {
+    page?: number;
+    page_size?: number;
+    beneficiary_type?: number;
+    beneficiary_id?: number;
+    status?: number;
+    period_key?: string;
+    currency?: string;
+    statement_no?: string;
+  }) => http<{ total?: number; items?: CommissionStatementInfo[] }>('/v1/finance/commission-statements', { query: params }),
+  generateFinanceCommissionStatement: (body: GenerateCommissionStatementReq) =>
+    http<{ statement?: CommissionStatementInfo }>('/v1/finance/commission-statements/generate', {
+      method: 'POST',
+      body,
+    }),
+  reviewFinanceCommissionStatement: (statementNo: string, body: ReviewCommissionStatementReq) =>
+    http<{ statement?: CommissionStatementInfo }>(
+      `/v1/finance/commission-statements/${encodeURIComponent(statementNo)}/review`,
+      { method: 'POST', body },
+    ),
+  payFinanceCommissionStatement: (statementNo: string, body: PayCommissionStatementReq) =>
+    http<{ statement?: CommissionStatementInfo }>(
+      `/v1/finance/commission-statements/${encodeURIComponent(statementNo)}/pay`,
+      { method: 'POST', body },
+    ),
+
+  listFinanceReconcileBatches: (params?: {
+    page?: number;
+    page_size?: number;
+    channel_code?: string;
+    reconcile_date?: string;
+    biz_type?: string;
+    currency?: string;
+    status?: number;
+    batch_no?: string;
+  }) => http<{ total?: number; items?: ReconcileBatchInfo[] }>('/v1/finance/reconcile/batches', { query: params }),
+  createFinanceReconcileBatch: (body: CreateReconcileBatchReq) =>
+    http<{ batch?: ReconcileBatchInfo; diffs?: ReconcileDiffInfo[] }>('/v1/finance/reconcile/batches', {
+      method: 'POST',
+      body,
+    }),
+  listFinanceReconcileDiffs: (params?: {
+    page?: number;
+    page_size?: number;
+    batch_no?: string;
+    channel_code?: string;
+    reconcile_date?: string;
+    diff_type?: number;
+    handle_status?: number;
+    order_no?: string;
+  }) => http<{ total?: number; items?: ReconcileDiffInfo[] }>('/v1/finance/reconcile/diffs', { query: params }),
+  handleFinanceReconcileDiff: (diffNo: string, body: HandleReconcileDiffReq) =>
+    http<{ diff?: ReconcileDiffInfo }>(
+      `/v1/finance/reconcile/diffs/${encodeURIComponent(diffNo)}/handle`,
+      { method: 'POST', body },
+    ),
 };

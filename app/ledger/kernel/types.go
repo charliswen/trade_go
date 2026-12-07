@@ -54,12 +54,69 @@ const (
 
 // 账务业务事件类型常量（对应 t_ledger_journal.biz_type）。
 const (
-	BizPayinCredit    = "PAYIN_CREDIT"    // 代收成功入账
-	BizPayoutFreeze   = "PAYOUT_FREEZE"   // 代付下单预冻结
-	BizPayoutSettle   = "PAYOUT_SETTLE"   // 代付终态成功实扣
-	BizPayoutUnfreeze = "PAYOUT_UNFREEZE" // 代付明确终态失败解冻退回
-	BizPayoutPartial  = "PAYOUT_PARTIAL"  // 代付部分成功实扣/退回
-	BizDisputeDeduct  = "DISPUTE_DEDUCT"  // 退款/预拒付/正式拒付扣款
+	BizPayinCredit         = "PAYIN_CREDIT"      // 代收成功入账
+	BizPayoutFreeze        = "PAYOUT_FREEZE"     // 代付下单预冻结
+	BizPayoutSettle        = "PAYOUT_SETTLE"     // 代付终态成功实扣
+	BizPayoutUnfreeze      = "PAYOUT_UNFREEZE"   // 代付明确终态失败解冻退回
+	BizPayoutPartial       = "PAYOUT_PARTIAL"    // 代付部分成功实扣/退回
+	BizDisputeDeduct       = "DISPUTE_DEDUCT"    // 退款/预拒付/正式拒付扣款
+	BizDepositCredit       = "DEPOSIT_CREDIT"    // 商户内充审核通过入账
+	BizWithdrawFreeze      = "WITHDRAW_FREEZE"   // 商户提现下单预冻结
+	BizWithdrawComplete    = "WITHDRAW_COMPLETE" // 商户提现打款完成实扣
+	BizWithdrawUnfreeze    = "WITHDRAW_UNFREEZE" // 商户提现驳回/取消解冻
+	BizManualAdjust        = "ADJUST"            // 人工调账审批入账
+	BizFixedReserveHold    = "FIXED_HOLD"        // 定额保证金人工划转锁定
+	BizFixedReserveRelease = "FIXED_RELEASE"     // 定额保证金人工释放
+	BizAdvanceGrant        = "ADVANCE_GRANT"     // 人工预支发放
+	BizManualFreeze        = "MANUAL_FREEZE"     // 人工/风控余额冻结
+	BizManualUnfreeze      = "MANUAL_UNFREEZE"   // 人工/风控余额解冻
+	BizMerchantTransfer    = "MERCHANT_TRANSFER" // 商户间同币种余额互转
+	BizCommissionPayout    = "COMMISSION_PAYOUT" // 返佣周期结算单发放至托管可用余额
+)
+
+// 返佣受益人类型常量（对应 t_ledger_commission_rule / plan / statement.beneficiary_type）。
+const (
+	BeneficiaryAgent    int64 = 1 // 代理
+	BeneficiaryReferrer int64 = 2 // 介绍人
+)
+
+// 返佣计佣模式常量（对应 t_ledger_commission_rule.calc_mode）。
+const (
+	CommissionCalcSpread      int64 = 1 // 底价差价（商户手续费 - 底价费用）
+	CommissionCalcRateFixed   int64 = 2 // 交易额固定比例 + 单笔固定额
+	CommissionCalcProfitShare int64 = 3 // 平台毛利分成
+)
+
+// 返佣周期结算单状态常量（对应 t_ledger_commission_statement.status）。
+const (
+	StatementStatusPending   int64 = 1 // 待财务复核
+	StatementStatusApproved  int64 = 2 // 已通过待打款
+	StatementStatusPaid      int64 = 3 // 已入余额/已打款完结
+	StatementStatusCarryOver int64 = 4 // 未达门槛滚存下期
+	StatementStatusRejected  int64 = 5 // 已驳回/作废
+)
+
+// 节假日日历类型常量（对应 t_holiday_calendar.day_type）。
+const (
+	HolidayTypeOff     int64 = 1 // 法定节假日/休市
+	HolidayTypeWorkday int64 = 2 // 调休工作日
+)
+
+// 对账批次状态常量（对应 t_ledger_reconcile_batch.status）。
+const (
+	ReconcileBatchRunning  int64 = 1 // 对账中
+	ReconcileBatchBalanced int64 = 2 // 平账
+	ReconcileBatchHasDiff  int64 = 3 // 有差异
+	ReconcileBatchResolved int64 = 4 // 差异已处理
+	ReconcileBatchFailed   int64 = 5 // 执行失败
+)
+
+// 对账差错处置状态常量（对应 t_ledger_reconcile_diff.handle_status）。
+const (
+	ReconcileDiffPending  int64 = 1 // 待处理
+	ReconcileDiffHandling int64 = 2 // 补单/调账中
+	ReconcileDiffResolved int64 = 3 // 已平账
+	ReconcileDiffIgnored  int64 = 4 // 挂账忽略
 )
 
 // 冻结台账状态常量（对应 t_ledger_freeze_record.status）。
@@ -80,13 +137,23 @@ const (
 
 // 标准账务内核错误。
 var (
-	ErrInvalidAmount       = errors.New("ledger: invalid amount")
-	ErrInvalidOutcome      = errors.New("ledger: invalid payout outcome")
-	ErrUnknownOutcomeDeny  = errors.New("ledger: UNKNOWN payout outcome MUST NOT mutate balance")
-	ErrAccountRestricted   = errors.New("ledger: account status does not allow operation")
-	ErrInsufficientBalance = errors.New("ledger: insufficient available balance")
-	ErrInsufficientFrozen  = errors.New("ledger: insufficient frozen balance")
-	ErrUnbalancedEntries   = errors.New("ledger: double-entry entries are not balanced")
+	ErrInvalidAmount         = errors.New("ledger: invalid amount")
+	ErrInvalidOutcome        = errors.New("ledger: invalid payout outcome")
+	ErrUnknownOutcomeDeny    = errors.New("ledger: UNKNOWN payout outcome MUST NOT mutate balance")
+	ErrAccountRestricted     = errors.New("ledger: account status does not allow operation")
+	ErrInsufficientBalance   = errors.New("ledger: insufficient available balance")
+	ErrInsufficientFrozen    = errors.New("ledger: insufficient frozen balance")
+	ErrUnbalancedEntries     = errors.New("ledger: double-entry entries are not balanced")
+	ErrSelfApprovalDeny      = errors.New("ledger: maker-checker violation: reviewer cannot be applicant")
+	ErrInvalidPoolType       = errors.New("ledger: invalid pool type")
+	ErrInvalidDirection      = errors.New("ledger: invalid direction")
+	ErrAdvanceDisabled       = errors.New("ledger: advance is disabled for account")
+	ErrAdvanceLimitExceed    = errors.New("ledger: advance amount exceeds limit")
+	ErrSameAccountTransfer   = errors.New("ledger: cannot transfer to same account")
+	ErrCurrencyMismatch      = errors.New("ledger: currency mismatch")
+	ErrInvalidHoliday        = errors.New("ledger: invalid holiday calendar entry")
+	ErrInvalidCommissionRule = errors.New("ledger: invalid commission rule")
+	ErrInvalidCommissionPlan = errors.New("ledger: invalid commission plan")
 )
 
 // AccountState 表示已加行锁（FOR UPDATE）的账户六池余额快照。
@@ -139,8 +206,14 @@ type PolicySnapshot struct {
 	RollingReserveCap     decimal.Decimal // 滚保封顶上限（0 不限）
 	FixedReserveTarget    decimal.Decimal // 人工定额保证金目标金额
 	FixedReserveAutoFill  bool            // 入账时是否自动按缺口补足定额保证金
+	AdvanceEnabled        bool            // 是否允许预支
+	AdvanceLimit          decimal.Decimal // 预支额度上限（0 表示不限）
 	AdvanceAutoRepay      bool            // 入账时是否优先自动抵扣已预支金额
 	WarnBalance           decimal.Decimal // 可用余额低水位预警阈值
+	WithdrawFeeType       int64           // 提现手续费类型（1:单笔固定; 2:比例; 3:比例+固定）
+	WithdrawFeeRate       decimal.Decimal // 提现比例手续费
+	WithdrawFeeFixed      decimal.Decimal // 提现单笔固定手续费
+	WithdrawFxMarkup      decimal.Decimal // 提现汇率上浮比例
 }
 
 // DefaultPolicy 返回账户未显式配置 t_account_policy 时的默认策略（实时 T+0，无滚保/定额/预支）。
@@ -318,4 +391,202 @@ type DisputeDeductPlan struct {
 	Deltas            map[int64]*AccountDelta
 	Entries           []EntryLeg
 	AfterMerchant     AccountState
+}
+
+// 提现手续费计算类型常量（对应 t_account_policy.withdraw_fee_type）。
+const (
+	WithdrawFeeFixed     int64 = 1 // 单笔固定
+	WithdrawFeeRate      int64 = 2 // 纯比例
+	WithdrawFeeRateFixed int64 = 3 // 比例 + 固定
+)
+
+// OpsPlan 为资金运营类动账（内充/提现/调账/定额保/预支/人工冻结/互转）的统一复式记账计划。
+type OpsPlan struct {
+	BizType      string
+	Deltas       map[int64]*AccountDelta
+	Entries      []EntryLeg
+	AfterPrimary AccountState
+	AfterCounter AccountState
+}
+
+// WithdrawQuoteInput 封装提现手续费与兑换汇率精算输入。
+type WithdrawQuoteInput struct {
+	Currency       string
+	PayoutCurrency string
+	ApplyAmount    decimal.Decimal
+	BaseFxRate     decimal.Decimal
+	FxMarkupRate   decimal.Decimal
+	OverrideFxRate decimal.Decimal
+	FeeType        int64
+	FeeRate        decimal.Decimal
+	FeeFixed       decimal.Decimal
+	OverrideFee    decimal.Decimal
+	HasOverrideFee bool
+}
+
+// WithdrawQuoteResult 返回提现手续费、净出金金额、成交汇率与实际转出金额。
+type WithdrawQuoteResult struct {
+	FeeAmount    decimal.Decimal
+	NetAmount    decimal.Decimal
+	BaseFxRate   decimal.Decimal
+	FxMarkupRate decimal.Decimal
+	ExecRate     decimal.Decimal
+	PayoutAmount decimal.Decimal
+}
+
+// DepositCreditInput 封装商户内充审核通过入账输入。
+type DepositCreditInput struct {
+	DepositNo       string
+	CreditAmount    decimal.Decimal
+	MerchantAccount AccountState
+	ClearingAccount AccountState
+}
+
+// WithdrawFreezeInput 封装商户提现下单预冻结输入。
+type WithdrawFreezeInput struct {
+	WithdrawNo      string
+	ApplyAmount     decimal.Decimal
+	MerchantAccount AccountState
+}
+
+// WithdrawCompleteInput 封装商户提现打款完成实扣输入（本金入清算户、手续费拆入平台手续费户）。
+type WithdrawCompleteInput struct {
+	WithdrawNo      string
+	ApplyAmount     decimal.Decimal
+	FeeAmount       decimal.Decimal
+	MerchantAccount AccountState
+	ClearingAccount AccountState
+	FeeAccount      AccountState
+}
+
+// WithdrawUnfreezeInput 封装商户提现驳回/取消全额解冻输入。
+type WithdrawUnfreezeInput struct {
+	WithdrawNo      string
+	UnfreezeAmount  decimal.Decimal
+	MerchantAccount AccountState
+}
+
+// ManualAdjustInput 封装强制双人复核（Maker-Checker）的人工调账入账输入。
+type ManualAdjustInput struct {
+	AdjustNo        string
+	PoolType        int64
+	Direction       int64
+	Amount          decimal.Decimal
+	ApplicantID     uint64
+	ReviewerID      uint64
+	TargetAccount   AccountState
+	ClearingAccount AccountState
+	AdvanceAccount  AccountState
+}
+
+// FixedReserveOpInput 封装定额保证金人工划转（Action=1）与释放（Action=2）输入。
+type FixedReserveOpInput struct {
+	ReserveNo       string
+	Action          int32 // 1:划转锁定(available->fixed_reserve); 2:释放(fixed_reserve->available)
+	Amount          decimal.Decimal
+	MerchantAccount AccountState
+}
+
+// AdvanceGrantInput 封装人工预支发放输入。
+type AdvanceGrantInput struct {
+	AdvanceNo       string
+	Amount          decimal.Decimal
+	Policy          PolicySnapshot
+	MerchantAccount AccountState
+	AdvanceAccount  AccountState
+}
+
+// ManualFreezeOpInput 封装人工/风控冻结（Action=1）与解冻（Action=2）输入。
+type ManualFreezeOpInput struct {
+	FreezeNo        string
+	Action          int32 // 1:冻结(available->frozen); 2:解冻(frozen->available)
+	Amount          decimal.Decimal
+	MerchantAccount AccountState
+}
+
+// MerchantTransferInput 封装商户间同币种可用余额互转输入。
+type MerchantTransferInput struct {
+	TransferNo  string
+	Amount      decimal.Decimal
+	FromAccount AccountState
+	ToAccount   AccountState
+}
+
+// HolidayEntry 表示校验规范化后的单条节假日日历记录。
+type HolidayEntry struct {
+	CountryCode string
+	Date        time.Time
+	DayType     int64
+	Name        string
+}
+
+// CommissionRuleInput 封装返佣费率规则的数值参数快照。
+type CommissionRuleInput struct {
+	CalcMode        int64
+	BaseFeeRate     decimal.Decimal
+	BaseFixedFee    decimal.Decimal
+	CommRate        decimal.Decimal
+	CommFixedAmount decimal.Decimal
+	MinCommAmount   decimal.Decimal
+	MaxCommAmount   decimal.Decimal
+}
+
+// CommissionCalcInput 封装单笔交易佣金试算输入。
+type CommissionCalcInput struct {
+	Rule        CommissionRuleInput
+	OrderAmount decimal.Decimal
+	MerchantFee decimal.Decimal
+	GrossProfit decimal.Decimal
+}
+
+// CommissionCalcResult 返回单笔交易计提佣金与模式1底价成本快照。
+type CommissionCalcResult struct {
+	CommissionAmount decimal.Decimal
+	BaseFeeAmount    decimal.Decimal
+}
+
+// CommissionPlanSpec 封装定时返佣结算方案的核心规则参数。
+type CommissionPlanSpec struct {
+	BeneficiaryType int64
+	SettleCycle     int64
+	SettleDay       uint32
+	SettleTime      string
+	SettleTimezone  string
+	MinPayoutAmount decimal.Decimal
+	PayoutMode      int64
+	AutoApprove     bool
+}
+
+// StatementSummaryInput 封装周期返佣结算单净额与滚存判定输入。
+type StatementSummaryInput struct {
+	CarryOverIn        decimal.Decimal
+	GrossComm          decimal.Decimal
+	Clawback           decimal.Decimal // 正数表示倒扣总额
+	ManualAdjust       decimal.Decimal
+	MinPayoutThreshold decimal.Decimal
+}
+
+// StatementSummaryResult 返回结算单净应付额、滚存判定及初始状态。
+type StatementSummaryResult struct {
+	NetPayable      decimal.Decimal
+	CarryOverOut    decimal.Decimal
+	PayoutAmount    decimal.Decimal
+	ShouldCarryOver bool
+	InitialStatus   int64
+}
+
+// CommissionPayoutInput 封装周期返佣结算单发放至受益人托管可用余额的记账输入。
+type CommissionPayoutInput struct {
+	StatementNo        string
+	PayoutAmount       decimal.Decimal
+	BeneficiaryAccount AccountState
+	CommPayableAccount AccountState
+}
+
+// NagerHolidayItem 表示 Nager.Date 接口返回的单条法定节假日 JSON 记录。
+type NagerHolidayItem struct {
+	Date      string `json:"date"`
+	LocalName string `json:"localName"`
+	Name      string `json:"name"`
+	Global    bool   `json:"global"`
 }

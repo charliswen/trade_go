@@ -23,6 +23,12 @@ type ServiceContext struct {
 	ReserveModel        model.TLedgerReserveRecordModel       // 滚动/定额保证金台账 Model
 	AdvanceModel        model.TLedgerAdvanceRecordModel       // 预支资金台账 Model
 	PendingDeductModel  model.TLedgerPendingDeductModel       // 余额不足待补扣队列 Model
+	DepositOrderModel   model.TLedgerDepositOrderModel        // 商户内充审批单 Model
+	WithdrawOrderModel  model.TLedgerWithdrawOrderModel       // 商户提现审批单 Model
+	AdjustOrderModel    model.TLedgerAdjustOrderModel         // 人工调账审批单 Model
+	HolidayModel        model.THolidayCalendarModel           // 结算节假日日历 Model
+	ReconcileBatchModel model.TLedgerReconcileBatchModel      // 日终三方对账批次 Model
+	ReconcileDiffModel  model.TLedgerReconcileDiffModel       // 对账差错明细 Model
 	CommissionModel     model.TLedgerCommissionModel          // 返佣计提明细 Model
 	CommissionPlanModel model.TLedgerCommissionPlanModel      // 返佣周期结算方案 Model
 	CommissionRuleModel model.TLedgerCommissionRuleModel      // 返佣费率规则 Model
@@ -50,6 +56,12 @@ func NewServiceContext(c config.Config) *ServiceContext {
 		ReserveModel:        model.NewTLedgerReserveRecordModel(conn, c.Cache),
 		AdvanceModel:        model.NewTLedgerAdvanceRecordModel(conn, c.Cache),
 		PendingDeductModel:  model.NewTLedgerPendingDeductModel(conn, c.Cache),
+		DepositOrderModel:   model.NewTLedgerDepositOrderModel(conn, c.Cache),
+		WithdrawOrderModel:  model.NewTLedgerWithdrawOrderModel(conn, c.Cache),
+		AdjustOrderModel:    model.NewTLedgerAdjustOrderModel(conn, c.Cache),
+		HolidayModel:        model.NewTHolidayCalendarModel(conn, c.Cache),
+		ReconcileBatchModel: model.NewTLedgerReconcileBatchModel(conn, c.Cache),
+		ReconcileDiffModel:  model.NewTLedgerReconcileDiffModel(conn, c.Cache),
 		CommissionModel:     model.NewTLedgerCommissionModel(conn, c.Cache),
 		CommissionPlanModel: model.NewTLedgerCommissionPlanModel(conn, c.Cache),
 		CommissionRuleModel: model.NewTLedgerCommissionRuleModel(conn, c.Cache),

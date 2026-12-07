@@ -18,6 +18,8 @@ message AccountInfo {
   string fixed_reserve_balance = 11;
   string advance_balance = 12;
   int32 status = 13;
+  string created_at = 14;
+  string updated_at = 15;
 }
 
 message GetAccountReq {
@@ -159,6 +161,29 @@ message CommissionStatementInfo {
   int32 payout_mode = 9;
   int32 status = 10;
   string created_at = 11;
+  uint64 plan_id = 12;
+  string period_start_at = 13;
+  string period_end_at = 14;
+  uint32 trade_count = 15;
+  uint32 clawback_count = 16;
+  string carry_over_in_amount = 17;
+  string gross_comm_amount = 18;
+  string clawback_amount = 19;
+  string manual_adjust_amount = 20;
+  string min_payout_threshold = 21;
+  string carry_over_out_amount = 22;
+  string payout_currency = 23;
+  string fx_rate = 24;
+  string payout_amount = 25;
+  string payout_target_info = 26;
+  string voucher_url = 27;
+  string journal_no = 28;
+  uint64 reviewer_id = 29;
+  string reviewed_at = 30;
+  uint64 paid_by = 31;
+  string paid_at = 32;
+  string remark = 33;
+  string updated_at = 34;
 }
 
 message ListCommissionStatementsReq {
@@ -168,11 +193,992 @@ message ListCommissionStatementsReq {
   uint64 beneficiary_id = 4;
   int32 status = 5;
   string period_key = 6;
+  string currency = 7;
+  string statement_no = 8;
 }
 
 message ListCommissionStatementsResp {
   int64 total = 1;
   repeated CommissionStatementInfo items = 2;
+}
+
+// ---------- 3A 账户开户/状态、结算策略与资金台账查询 ----------
+
+message EnsureAccountReq {
+  int32 owner_type = 1;
+  uint64 owner_id = 2;
+  string currency = 3;
+  string account_sub_type = 4;
+}
+
+message EnsureAccountResp {
+  AccountInfo account = 1;
+}
+
+message UpdateAccountStatusReq {
+  uint64 account_id = 1;
+  int32 status = 2; // 1:正常; 2:冻结出金/只进不出; 3:全冻结; 4:已销户
+  uint64 operator_id = 3;
+  string remark = 4;
+}
+
+message UpdateAccountStatusResp {
+  AccountInfo account = 1;
+}
+
+message AccountPolicyInfo {
+  uint64 id = 1;
+  uint64 account_id = 2;
+  int32 owner_type = 3;
+  uint64 owner_id = 4;
+  string currency = 5;
+  int32 settle_cycle_type = 6; // 1:D+N自然日; 2:T+N工作日; 3:实时T+0
+  uint32 settle_days = 7;
+  string settle_time = 8;
+  string settle_timezone = 9;
+  bool rolling_reserve_enabled = 10;
+  string rolling_reserve_rate = 11;
+  uint32 rolling_reserve_days = 12;
+  string rolling_reserve_cap = 13;
+  string fixed_reserve_target = 14;
+  bool fixed_reserve_auto_fill = 15;
+  bool advance_enabled = 16;
+  string advance_limit = 17;
+  bool advance_auto_repay = 18;
+  string warn_balance = 19;
+  int32 withdraw_fee_type = 20; // 1:单笔固定; 2:比例; 3:比例+固定
+  string withdraw_fee_rate = 21;
+  string withdraw_fee_fixed = 22;
+  string withdraw_fx_markup = 23;
+  string remark = 24;
+  string created_at = 25;
+  string updated_at = 26;
+}
+
+message GetAccountPolicyReq {
+  uint64 account_id = 1;
+}
+
+message GetAccountPolicyResp {
+  bool exists = 1;
+  AccountPolicyInfo policy = 2;
+}
+
+message UpsertAccountPolicyReq {
+  uint64 account_id = 1;
+  int32 settle_cycle_type = 2;
+  uint32 settle_days = 3;
+  string settle_time = 4;
+  string settle_timezone = 5;
+  bool rolling_reserve_enabled = 6;
+  string rolling_reserve_rate = 7;
+  uint32 rolling_reserve_days = 8;
+  string rolling_reserve_cap = 9;
+  string fixed_reserve_target = 10;
+  bool fixed_reserve_auto_fill = 11;
+  bool advance_enabled = 12;
+  string advance_limit = 13;
+  bool advance_auto_repay = 14;
+  string warn_balance = 15;
+  int32 withdraw_fee_type = 16;
+  string withdraw_fee_rate = 17;
+  string withdraw_fee_fixed = 18;
+  string withdraw_fx_markup = 19;
+  string remark = 20;
+  uint64 operator_id = 21;
+}
+
+message UpsertAccountPolicyResp {
+  AccountPolicyInfo policy = 1;
+}
+
+message FreezeRecordInfo {
+  uint64 id = 1;
+  string freeze_no = 2;
+  uint64 account_id = 3;
+  int32 owner_type = 4;
+  uint64 owner_id = 5;
+  string currency = 6;
+  int32 freeze_type = 7; // 1:代付; 2:拒付; 3:退款; 4:风控/人工
+  string biz_no = 8;
+  string freeze_amount = 9;
+  string unfrozen_amount = 10;
+  string deducted_amount = 11;
+  string remain_amount = 12;
+  int32 status = 13; // 1:冻结中; 2:部分处理; 3:已全部解冻; 4:已全部扣减; 5:混合完结
+  string freeze_journal_no = 14;
+  string reason = 15;
+  int32 operator_type = 16;
+  uint64 operator_id = 17;
+  string created_at = 18;
+  string updated_at = 19;
+}
+
+message ListFreezeRecordsReq {
+  int64 page = 1;
+  int64 page_size = 2;
+  uint64 account_id = 3;
+  int32 owner_type = 4;
+  uint64 owner_id = 5;
+  string currency = 6;
+  int32 freeze_type = 7;
+  int32 status = 8;
+  string biz_no = 9;
+}
+
+message ListFreezeRecordsResp {
+  int64 total = 1;
+  repeated FreezeRecordInfo items = 2;
+}
+
+message PendingItemInfo {
+  uint64 id = 1;
+  string item_no = 2;
+  uint64 account_id = 3;
+  uint64 merchant_id = 4;
+  string currency = 5;
+  string biz_type = 6;
+  string biz_no = 7;
+  string amount = 8;
+  string settled_amount = 9;
+  string settle_at = 10;
+  string settled_at = 11;
+  string hold_journal_no = 12;
+  string settle_journal_no = 13;
+  int32 status = 14; // 1:待结算; 2:已结算; 3:已冲销; 4:暂停结算
+  string remark = 15;
+  string created_at = 16;
+}
+
+message ListPendingItemsReq {
+  int64 page = 1;
+  int64 page_size = 2;
+  uint64 account_id = 3;
+  uint64 merchant_id = 4;
+  string currency = 5;
+  int32 status = 6;
+  string biz_no = 7;
+}
+
+message ListPendingItemsResp {
+  int64 total = 1;
+  repeated PendingItemInfo items = 2;
+}
+
+message ReserveRecordInfo {
+  uint64 id = 1;
+  string reserve_no = 2;
+  uint64 account_id = 3;
+  uint64 merchant_id = 4;
+  string currency = 5;
+  int32 reserve_type = 6; // 1:滚动保证金; 2:定额保证金
+  int32 source_type = 7;  // 1:交易计提; 2:可用转入; 3:线下存入; 4:结算缺口补足
+  string biz_no = 8;
+  string amount = 9;
+  string released_amount = 10;
+  string deducted_amount = 11;
+  string remain_amount = 12;
+  string release_at = 13;
+  string released_at = 14;
+  int32 status = 15; // 1:锁定中; 2:部分释放; 3:已全部释放; 4:已扣抵完结; 5:暂停释放
+  string hold_journal_no = 16;
+  string release_journal_no = 17;
+  uint64 operator_id = 18;
+  string remark = 19;
+  string created_at = 20;
+}
+
+message ListReserveRecordsReq {
+  int64 page = 1;
+  int64 page_size = 2;
+  uint64 account_id = 3;
+  uint64 merchant_id = 4;
+  string currency = 5;
+  int32 reserve_type = 6;
+  int32 status = 7;
+  string biz_no = 8;
+}
+
+message ListReserveRecordsResp {
+  int64 total = 1;
+  repeated ReserveRecordInfo items = 2;
+}
+
+message AdvanceRecordInfo {
+  uint64 id = 1;
+  string advance_no = 2;
+  uint64 account_id = 3;
+  int32 owner_type = 4;
+  uint64 owner_id = 5;
+  string currency = 6;
+  int32 advance_type = 7; // 1:人工预支发放; 2:代付自动透支
+  string biz_no = 8;
+  string principal_amount = 9;
+  string fee_amount = 10;
+  string repaid_amount = 11;
+  string remain_amount = 12;
+  string due_at = 13;
+  string repaid_at = 14;
+  int32 status = 15; // 1:待归还; 2:部分归还; 3:已结清; 4:已核销
+  string grant_journal_no = 16;
+  uint64 operator_id = 17;
+  string remark = 18;
+  string created_at = 19;
+}
+
+message ListAdvanceRecordsReq {
+  int64 page = 1;
+  int64 page_size = 2;
+  uint64 account_id = 3;
+  int32 owner_type = 4;
+  uint64 owner_id = 5;
+  string currency = 6;
+  int32 status = 7;
+  string biz_no = 8;
+}
+
+message ListAdvanceRecordsResp {
+  int64 total = 1;
+  repeated AdvanceRecordInfo items = 2;
+}
+
+message PendingDeductInfo {
+  uint64 id = 1;
+  string deduct_no = 2;
+  uint64 account_id = 3;
+  uint64 merchant_id = 4;
+  string currency = 5;
+  int32 source_type = 6; // 1:退款本金; 2:退款费; 3:预拒付费; 4:拒付本金; 5:拒付费; 6:转争议补扣费; 7:其他
+  string biz_no = 7;
+  string total_amount = 8;
+  string deducted_amount = 9;
+  string remain_amount = 10;
+  int32 status = 11; // 1:待扣; 2:扣款中; 3:部分已扣; 4:已全部扣款; 5:已撤销/核销
+  string last_journal_no = 12;
+  string last_fail_reason = 13;
+  string deducted_at = 14;
+  string created_at = 15;
+}
+
+message ListPendingDeductsReq {
+  int64 page = 1;
+  int64 page_size = 2;
+  uint64 account_id = 3;
+  uint64 merchant_id = 4;
+  string currency = 5;
+  int32 source_type = 6;
+  int32 status = 7;
+  string biz_no = 8;
+}
+
+message ListPendingDeductsResp {
+  int64 total = 1;
+  repeated PendingDeductInfo items = 2;
+}
+
+// ---------- 3B 资金运营（内充 / 提现 / 人工调账 / 定额保 / 预支 / 冻结 / 互转） ----------
+
+message DepositOrderInfo {
+  uint64 id = 1;
+  string deposit_no = 2;
+  uint64 account_id = 3;
+  uint64 merchant_id = 4;
+  string merchant_no = 5;
+  string origin_currency = 6;
+  string origin_amount = 7;
+  string target_currency = 8;
+  string fx_rate = 9;
+  string credit_amount = 10;
+  string merchant_voucher = 11;
+  string platform_voucher = 12;
+  int32 status = 13; // 1:待财务审核; 2:已入账; 3:已驳回; 4:已取消
+  int32 source_channel = 14;
+  string ext_request_id = 15;
+  string journal_no = 16;
+  string reject_reason = 17;
+  uint64 applicant_id = 18;
+  uint64 reviewer_id = 19;
+  string reviewed_at = 20;
+  string completed_at = 21;
+  string remark = 22;
+  string created_at = 23;
+  string updated_at = 24;
+}
+
+message CreateDepositOrderReq {
+  uint64 merchant_id = 1;
+  string merchant_no = 2;
+  string origin_currency = 3;
+  string origin_amount = 4;
+  string target_currency = 5;
+  string fx_rate = 6;
+  string merchant_voucher = 7;
+  int32 source_channel = 8;
+  string ext_request_id = 9;
+  uint64 applicant_id = 10;
+  string remark = 11;
+}
+
+message CreateDepositOrderResp {
+  DepositOrderInfo order = 1;
+}
+
+message ListDepositOrdersReq {
+  int64 page = 1;
+  int64 page_size = 2;
+  uint64 merchant_id = 3;
+  string target_currency = 4;
+  int32 status = 5;
+  string deposit_no = 6;
+}
+
+message ListDepositOrdersResp {
+  int64 total = 1;
+  repeated DepositOrderInfo items = 2;
+}
+
+message ReviewDepositOrderReq {
+  string deposit_no = 1;
+  int32 action = 2; // 1:通过并入账; 2:驳回; 3:取消
+  string platform_voucher = 3;
+  string reject_reason = 4;
+  uint64 reviewer_id = 5;
+  string remark = 6;
+}
+
+message ReviewDepositOrderResp {
+  DepositOrderInfo order = 1;
+}
+
+message WithdrawOrderInfo {
+  uint64 id = 1;
+  string withdraw_no = 2;
+  uint64 account_id = 3;
+  uint64 merchant_id = 4;
+  string merchant_no = 5;
+  string currency = 6;
+  string apply_amount = 7;
+  string fee_amount = 8;
+  string payout_currency = 9;
+  string base_fx_rate = 10;
+  string fx_markup_rate = 11;
+  string fx_rate = 12;
+  string payout_amount = 13;
+  string wallet_address = 14;
+  string wallet_network = 15;
+  bool is_first_test = 16;
+  int32 source_channel = 17;
+  int32 status = 18; // 1:待审核; 2:审核通过待打款; 3:已完成; 4:已拒绝; 5:已取消
+  string freeze_no = 19;
+  string journal_no = 20;
+  string transfer_voucher = 21;
+  string tx_hash = 22;
+  string reject_reason = 23;
+  uint64 applicant_id = 24;
+  uint64 reviewer_id = 25;
+  string reviewed_at = 26;
+  uint64 payer_id = 27;
+  string completed_at = 28;
+  string remark = 29;
+  string created_at = 30;
+  string updated_at = 31;
+}
+
+message CreateWithdrawOrderReq {
+  uint64 merchant_id = 1;
+  string merchant_no = 2;
+  string currency = 3;
+  string apply_amount = 4;
+  string payout_currency = 5;
+  string base_fx_rate = 6;
+  string fx_markup_rate = 7;
+  string fx_rate = 8;
+  string fee_amount = 9;
+  string wallet_address = 10;
+  string wallet_network = 11;
+  bool is_first_test = 12;
+  int32 source_channel = 13;
+  uint64 applicant_id = 14;
+  string remark = 15;
+}
+
+message CreateWithdrawOrderResp {
+  WithdrawOrderInfo order = 1;
+}
+
+message ListWithdrawOrdersReq {
+  int64 page = 1;
+  int64 page_size = 2;
+  uint64 merchant_id = 3;
+  string currency = 4;
+  int32 status = 5;
+  string withdraw_no = 6;
+}
+
+message ListWithdrawOrdersResp {
+  int64 total = 1;
+  repeated WithdrawOrderInfo items = 2;
+}
+
+message ReviewWithdrawOrderReq {
+  string withdraw_no = 1;
+  bool approved = 2;
+  string fx_rate = 3;
+  string fee_amount = 4;
+  string reject_reason = 5;
+  uint64 reviewer_id = 6;
+  string remark = 7;
+}
+
+message ReviewWithdrawOrderResp {
+  WithdrawOrderInfo order = 1;
+}
+
+message CompleteWithdrawOrderReq {
+  string withdraw_no = 1;
+  string transfer_voucher = 2;
+  string tx_hash = 3;
+  uint64 payer_id = 4;
+  string remark = 5;
+}
+
+message CompleteWithdrawOrderResp {
+  WithdrawOrderInfo order = 1;
+}
+
+message AdjustOrderInfo {
+  uint64 id = 1;
+  string adjust_no = 2;
+  uint64 account_id = 3;
+  int32 owner_type = 4;
+  uint64 owner_id = 5;
+  string currency = 6;
+  int32 pool_type = 7;    // 1:可用; 2:待结算; 3:冻结; 4:滚保; 5:定额保; 6:已预支
+  int32 direction = 8;    // 1:调增; 2:调减
+  int32 adjust_type = 9;  // 1:线下充值; 2:差错调账; 3:定额保划转/释放; 4:预支发放/核销; 5:费用补扣/退费
+  string amount = 10;
+  int32 status = 11;      // 1:待审核; 2:已通过并入账; 3:已驳回; 4:已撤回
+  int32 source_channel = 12;
+  string ext_request_id = 13;
+  string journal_no = 14;
+  string reason = 15;
+  string attachments = 16;
+  uint64 applicant_id = 17;
+  uint64 reviewer_id = 18;
+  string reviewed_at = 19;
+  string reject_reason = 20;
+  string created_at = 21;
+  string updated_at = 22;
+}
+
+message CreateAdjustOrderReq {
+  uint64 account_id = 1;
+  int32 pool_type = 2;
+  int32 direction = 3;
+  int32 adjust_type = 4;
+  string amount = 5;
+  string reason = 6;
+  string attachments = 7;
+  int32 source_channel = 8;
+  string ext_request_id = 9;
+  uint64 applicant_id = 10;
+}
+
+message CreateAdjustOrderResp {
+  AdjustOrderInfo order = 1;
+}
+
+message ListAdjustOrdersReq {
+  int64 page = 1;
+  int64 page_size = 2;
+  uint64 account_id = 3;
+  int32 owner_type = 4;
+  uint64 owner_id = 5;
+  string currency = 6;
+  int32 status = 7;
+  string adjust_no = 8;
+}
+
+message ListAdjustOrdersResp {
+  int64 total = 1;
+  repeated AdjustOrderInfo items = 2;
+}
+
+message ReviewAdjustOrderReq {
+  string adjust_no = 1;
+  int32 action = 2; // 1:通过并入账(强制 reviewer_id != applicant_id); 2:驳回; 3:发起人撤回
+  string reject_reason = 3;
+  uint64 reviewer_id = 4;
+}
+
+message ReviewAdjustOrderResp {
+  AdjustOrderInfo order = 1;
+}
+
+message OperateFixedReserveReq {
+  string idempotency_key = 1;
+  uint64 account_id = 2;
+  int32 action = 3; // 1:划转锁定(available->fixed_reserve); 2:释放(fixed_reserve->available)
+  string amount = 4;
+  uint64 operator_id = 5;
+  string remark = 6;
+}
+
+message OperateFixedReserveResp {
+  string journal_no = 1;
+  string reserve_no = 2;
+  AccountInfo account = 3;
+}
+
+message GrantAdvanceReq {
+  string idempotency_key = 1;
+  uint64 account_id = 2;
+  string amount = 3;
+  string due_at = 4; // 可选约定归还时间（UTC RFC3339）
+  uint64 operator_id = 5;
+  string remark = 6;
+}
+
+message GrantAdvanceResp {
+  string journal_no = 1;
+  string advance_no = 2;
+  AccountInfo account = 3;
+}
+
+message OperateManualFreezeReq {
+  string idempotency_key = 1;
+  uint64 account_id = 2;
+  int32 action = 3; // 1:冻结(available->frozen); 2:解冻(frozen->available)
+  string amount = 4;
+  string freeze_no = 5; // action=2 时可指定原冻结单号
+  uint64 operator_id = 6;
+  string reason = 7;
+}
+
+message OperateManualFreezeResp {
+  string journal_no = 1;
+  string freeze_no = 2;
+  AccountInfo account = 3;
+}
+
+message TransferMerchantBalanceReq {
+  string idempotency_key = 1;
+  uint64 from_merchant_id = 2;
+  uint64 to_merchant_id = 3;
+  string currency = 4;
+  string amount = 5;
+  uint64 operator_id = 6;
+  string remark = 7;
+}
+
+message TransferMerchantBalanceResp {
+  string journal_no = 1;
+  AccountInfo from_account = 2;
+  AccountInfo to_account = 3;
+}
+
+// ---------- 3C 节假日、返佣规则/方案/结算单与三方对账 ----------
+
+message HolidayInfo {
+  uint64 id = 1;
+  string country_code = 2;
+  string calendar_date = 3; // YYYY-MM-DD
+  int32 day_type = 4;       // 1:休市/节假日; 2:调休工作日
+  string name = 5;
+  string created_at = 6;
+}
+
+message ListHolidaysReq {
+  int64 page = 1;
+  int64 page_size = 2;
+  string country_code = 3;
+  string start_date = 4;
+  string end_date = 5;
+  int32 day_type = 6;
+}
+
+message ListHolidaysResp {
+  int64 total = 1;
+  repeated HolidayInfo items = 2;
+}
+
+message UpsertHolidayReq {
+  string country_code = 1;
+  string calendar_date = 2; // YYYY-MM-DD
+  int32 day_type = 3;       // 1:休市; 2:调休工作日
+  string name = 4;
+}
+
+message UpsertHolidayResp {
+  HolidayInfo holiday = 1;
+}
+
+message DeleteHolidayReq {
+  uint64 id = 1;
+}
+
+message DeleteHolidayResp {
+  bool deleted = 1;
+}
+
+message SyncHolidaysReq {
+  string country_code = 1;   // 2 位 ISO 国家码（如 BR/US/SG）
+  int32 year = 2;            // 年份（2000..2100）
+  bool overwrite = 3;        // true: 覆盖已有同日记录; false(默认): 跳过已有日期保护人工修改
+  bool include_regional = 4; // true: 包含地方性假日(global=false); false(默认): 仅全国性假日
+}
+
+message SyncHolidaysResp {
+  uint32 fetched_count = 1;
+  uint32 inserted_count = 2;
+  uint32 updated_count = 3;
+  uint32 skipped_count = 4;
+  repeated HolidayInfo items = 5;
+}
+
+message CommissionRuleInfo {
+  uint64 id = 1;
+  string rule_code = 2;
+  int32 beneficiary_type = 3;
+  uint64 beneficiary_id = 4;
+  uint64 merchant_id = 5;
+  int32 biz_type = 6;
+  string method_code = 7;
+  string country_code = 8;
+  string currency = 9;
+  int32 calc_mode = 10; // 1:底价差价; 2:比例+固定; 3:毛利分成
+  string base_fee_rate = 11;
+  string base_fixed_fee = 12;
+  string comm_rate = 13;
+  string comm_fixed_amount = 14;
+  string min_comm_amount = 15;
+  string max_comm_amount = 16;
+  int32 priority = 17;
+  string effective_at = 18;
+  string expire_at = 19;
+  int32 status = 20;
+  string remark = 21;
+  uint64 created_by = 22;
+  uint64 updated_by = 23;
+  string created_at = 24;
+  string updated_at = 25;
+}
+
+message ListCommissionRulesReq {
+  int64 page = 1;
+  int64 page_size = 2;
+  int32 beneficiary_type = 3;
+  uint64 beneficiary_id = 4;
+  uint64 merchant_id = 5;
+  int32 biz_type = 6;
+  string currency = 7;
+  int32 status = 8;
+}
+
+message ListCommissionRulesResp {
+  int64 total = 1;
+  repeated CommissionRuleInfo items = 2;
+}
+
+message UpsertCommissionRuleReq {
+  uint64 id = 1;
+  string rule_code = 2;
+  int32 beneficiary_type = 3;
+  uint64 beneficiary_id = 4;
+  uint64 merchant_id = 5;
+  int32 biz_type = 6;
+  string method_code = 7;
+  string country_code = 8;
+  string currency = 9;
+  int32 calc_mode = 10;
+  string base_fee_rate = 11;
+  string base_fixed_fee = 12;
+  string comm_rate = 13;
+  string comm_fixed_amount = 14;
+  string min_comm_amount = 15;
+  string max_comm_amount = 16;
+  int32 priority = 17;
+  string effective_at = 18;
+  string expire_at = 19;
+  int32 status = 20;
+  string remark = 21;
+  uint64 operator_id = 22;
+}
+
+message UpsertCommissionRuleResp {
+  CommissionRuleInfo rule = 1;
+}
+
+message CommissionPlanInfo {
+  uint64 id = 1;
+  string plan_code = 2;
+  int32 beneficiary_type = 3;
+  uint64 beneficiary_id = 4;
+  string currency = 5;
+  int32 settle_cycle = 6; // 1:实时; 2:日结; 3:周结; 4:双周结; 5:月结
+  uint32 settle_day = 7;
+  string settle_time = 8;
+  string settle_timezone = 9;
+  bool holiday_defer = 10;
+  uint32 grace_days = 11;
+  string min_payout_amount = 12;
+  bool deduct_refund = 13;
+  bool deduct_dispute = 14;
+  int32 payout_mode = 15; // 1:入托管可用余额; 2:财务线下/USDT打款
+  bool auto_approve = 16;
+  string payout_currency = 17;
+  string payout_target_info = 18;
+  int32 status = 19;
+  string remark = 20;
+  uint64 updated_by = 21;
+  string created_at = 22;
+  string updated_at = 23;
+}
+
+message ListCommissionPlansReq {
+  int64 page = 1;
+  int64 page_size = 2;
+  int32 beneficiary_type = 3;
+  uint64 beneficiary_id = 4;
+  string currency = 5;
+  int32 settle_cycle = 6;
+  int32 status = 7;
+}
+
+message ListCommissionPlansResp {
+  int64 total = 1;
+  repeated CommissionPlanInfo items = 2;
+}
+
+message UpsertCommissionPlanReq {
+  uint64 id = 1;
+  string plan_code = 2;
+  int32 beneficiary_type = 3;
+  uint64 beneficiary_id = 4;
+  string currency = 5;
+  int32 settle_cycle = 6;
+  uint32 settle_day = 7;
+  string settle_time = 8;
+  string settle_timezone = 9;
+  bool holiday_defer = 10;
+  uint32 grace_days = 11;
+  string min_payout_amount = 12;
+  bool deduct_refund = 13;
+  bool deduct_dispute = 14;
+  int32 payout_mode = 15;
+  bool auto_approve = 16;
+  string payout_currency = 17;
+  string payout_target_info = 18;
+  int32 status = 19;
+  string remark = 20;
+  uint64 operator_id = 21;
+}
+
+message UpsertCommissionPlanResp {
+  CommissionPlanInfo plan = 1;
+}
+
+message CommissionRecordInfo {
+  uint64 id = 1;
+  string commission_no = 2;
+  int32 beneficiary_type = 3;
+  uint64 agent_id = 4;
+  uint64 merchant_id = 5;
+  string biz_type = 6;
+  string biz_no = 7;
+  int32 entry_type = 8; // 1:交易计提; 2:退款倒扣; 3:拒付倒扣; 4:人工补差
+  string method_code = 9;
+  int32 calc_mode = 10;
+  uint64 rule_id = 11;
+  string currency = 12;
+  string order_amount = 13;
+  string merchant_fee = 14;
+  string base_fee_amount = 15;
+  string commission_rate = 16;
+  string comm_fixed_amount = 17;
+  string commission_amount = 18;
+  int32 status = 19; // 1:待结算; 2:已锁定入结算单; 3:已结算发放; 4:已作废
+  string statement_no = 20;
+  string journal_no = 21;
+  string settled_at = 22;
+  string created_at = 23;
+}
+
+message ListCommissionsReq {
+  int64 page = 1;
+  int64 page_size = 2;
+  int32 beneficiary_type = 3;
+  uint64 beneficiary_id = 4;
+  uint64 merchant_id = 5;
+  string currency = 6;
+  int32 status = 7;
+  string statement_no = 8;
+  string biz_no = 9;
+}
+
+message ListCommissionsResp {
+  int64 total = 1;
+  repeated CommissionRecordInfo items = 2;
+}
+
+message GenerateCommissionStatementReq {
+  int32 beneficiary_type = 1;
+  uint64 beneficiary_id = 2;
+  string currency = 3;
+  string period_key = 4;
+  string period_start_at = 5; // UTC RFC3339
+  string period_end_at = 6;   // UTC RFC3339
+  string carry_over_in_amount = 7;
+  string manual_adjust_amount = 8;
+  string remark = 9;
+  uint64 operator_id = 10;
+}
+
+message GenerateCommissionStatementResp {
+  CommissionStatementInfo statement = 1;
+}
+
+message ReviewCommissionStatementReq {
+  string statement_no = 1;
+  int32 action = 2; // 1:通过; 2:驳回
+  string manual_adjust_amount = 3;
+  string remark = 4;
+  uint64 reviewer_id = 5;
+}
+
+message ReviewCommissionStatementResp {
+  CommissionStatementInfo statement = 1;
+}
+
+message PayCommissionStatementReq {
+  string statement_no = 1;
+  string payout_currency = 2;
+  string fx_rate = 3;
+  string voucher_url = 4;
+  string remark = 5;
+  uint64 paid_by = 6;
+}
+
+message PayCommissionStatementResp {
+  CommissionStatementInfo statement = 1;
+}
+
+message ReconcileBatchInfo {
+  uint64 id = 1;
+  string batch_no = 2;
+  string channel_code = 3;
+  string reconcile_date = 4; // YYYY-MM-DD
+  string biz_type = 5;
+  string currency = 6;
+  uint32 local_count = 7;
+  string local_amount = 8;
+  uint32 channel_count = 9;
+  string channel_amount = 10;
+  string channel_fee_amount = 11;
+  uint32 diff_count = 12;
+  int32 status = 13; // 1:对账中; 2:平账; 3:有差异; 4:差异已处理; 5:执行失败
+  string bill_file_key = 14;
+  string error_msg = 15;
+  string created_at = 16;
+  string updated_at = 17;
+}
+
+message ListReconcileBatchesReq {
+  int64 page = 1;
+  int64 page_size = 2;
+  string channel_code = 3;
+  string reconcile_date = 4;
+  string biz_type = 5;
+  string currency = 6;
+  int32 status = 7;
+  string batch_no = 8;
+}
+
+message ListReconcileBatchesResp {
+  int64 total = 1;
+  repeated ReconcileBatchInfo items = 2;
+}
+
+message CreateReconcileDiffInput {
+  string order_no = 1;
+  string channel_order_no = 2;
+  int32 diff_type = 3; // 1..6
+  string local_amount = 4;
+  string channel_amount = 5;
+  string local_status = 6;
+  string channel_status = 7;
+  string remark = 8;
+}
+
+message CreateReconcileBatchReq {
+  string channel_code = 1;
+  string reconcile_date = 2; // YYYY-MM-DD
+  string biz_type = 3;       // PAYIN/PAYOUT/REFUND/DISPUTE
+  string currency = 4;
+  uint32 local_count = 5;
+  string local_amount = 6;
+  uint32 channel_count = 7;
+  string channel_amount = 8;
+  string channel_fee_amount = 9;
+  string bill_file_key = 10;
+  repeated CreateReconcileDiffInput diffs = 11;
+}
+
+message CreateReconcileBatchResp {
+  ReconcileBatchInfo batch = 1;
+  repeated ReconcileDiffInfo diffs = 2;
+}
+
+message ReconcileDiffInfo {
+  uint64 id = 1;
+  string diff_no = 2;
+  string batch_no = 3;
+  string channel_code = 4;
+  string reconcile_date = 5;
+  string biz_type = 6;
+  string currency = 7;
+  string order_no = 8;
+  string channel_order_no = 9;
+  int32 diff_type = 10;
+  string local_amount = 11;
+  string channel_amount = 12;
+  string local_status = 13;
+  string channel_status = 14;
+  int32 handle_status = 15; // 1:待处理; 2:补单/调账中; 3:已平账; 4:挂账忽略
+  string adjust_no = 16;
+  uint64 handler_id = 17;
+  string handled_at = 18;
+  string remark = 19;
+  string created_at = 20;
+  string updated_at = 21;
+}
+
+message ListReconcileDiffsReq {
+  int64 page = 1;
+  int64 page_size = 2;
+  string batch_no = 3;
+  string channel_code = 4;
+  string reconcile_date = 5;
+  int32 diff_type = 6;
+  int32 handle_status = 7;
+  string order_no = 8;
+}
+
+message ListReconcileDiffsResp {
+  int64 total = 1;
+  repeated ReconcileDiffInfo items = 2;
+}
+
+message HandleReconcileDiffReq {
+  string diff_no = 1;
+  int32 handle_status = 2; // 2:补单/调账中; 3:已平账; 4:挂账忽略
+  string adjust_no = 3;
+  string remark = 4;
+  uint64 handler_id = 5;
+}
+
+message HandleReconcileDiffResp {
+  ReconcileDiffInfo diff = 1;
 }
 
 service Ledger {
@@ -184,4 +1190,49 @@ service Ledger {
   rpc DeductForDispute(DeductForDisputeReq) returns (DeductForDisputeResp);
   rpc ListLedgerEntries(ListLedgerEntriesReq) returns (ListLedgerEntriesResp);
   rpc ListCommissionStatements(ListCommissionStatementsReq) returns (ListCommissionStatementsResp);
+
+  // 3A: 账户管理、结算策略与 5 类台账查询
+  rpc EnsureAccount(EnsureAccountReq) returns (EnsureAccountResp);
+  rpc UpdateAccountStatus(UpdateAccountStatusReq) returns (UpdateAccountStatusResp);
+  rpc GetAccountPolicy(GetAccountPolicyReq) returns (GetAccountPolicyResp);
+  rpc UpsertAccountPolicy(UpsertAccountPolicyReq) returns (UpsertAccountPolicyResp);
+  rpc ListFreezeRecords(ListFreezeRecordsReq) returns (ListFreezeRecordsResp);
+  rpc ListPendingItems(ListPendingItemsReq) returns (ListPendingItemsResp);
+  rpc ListReserveRecords(ListReserveRecordsReq) returns (ListReserveRecordsResp);
+  rpc ListAdvanceRecords(ListAdvanceRecordsReq) returns (ListAdvanceRecordsResp);
+  rpc ListPendingDeducts(ListPendingDeductsReq) returns (ListPendingDeductsResp);
+
+  // 3B: 内充、提现、人工调账与专项资金运营
+  rpc CreateDepositOrder(CreateDepositOrderReq) returns (CreateDepositOrderResp);
+  rpc ListDepositOrders(ListDepositOrdersReq) returns (ListDepositOrdersResp);
+  rpc ReviewDepositOrder(ReviewDepositOrderReq) returns (ReviewDepositOrderResp);
+  rpc CreateWithdrawOrder(CreateWithdrawOrderReq) returns (CreateWithdrawOrderResp);
+  rpc ListWithdrawOrders(ListWithdrawOrdersReq) returns (ListWithdrawOrdersResp);
+  rpc ReviewWithdrawOrder(ReviewWithdrawOrderReq) returns (ReviewWithdrawOrderResp);
+  rpc CompleteWithdrawOrder(CompleteWithdrawOrderReq) returns (CompleteWithdrawOrderResp);
+  rpc CreateAdjustOrder(CreateAdjustOrderReq) returns (CreateAdjustOrderResp);
+  rpc ListAdjustOrders(ListAdjustOrdersReq) returns (ListAdjustOrdersResp);
+  rpc ReviewAdjustOrder(ReviewAdjustOrderReq) returns (ReviewAdjustOrderResp);
+  rpc OperateFixedReserve(OperateFixedReserveReq) returns (OperateFixedReserveResp);
+  rpc GrantAdvance(GrantAdvanceReq) returns (GrantAdvanceResp);
+  rpc OperateManualFreeze(OperateManualFreezeReq) returns (OperateManualFreezeResp);
+  rpc TransferMerchantBalance(TransferMerchantBalanceReq) returns (TransferMerchantBalanceResp);
+
+  // 3C: 节假日日历、返佣规则/方案/结算单与三方对账
+  rpc ListHolidays(ListHolidaysReq) returns (ListHolidaysResp);
+  rpc UpsertHoliday(UpsertHolidayReq) returns (UpsertHolidayResp);
+  rpc DeleteHoliday(DeleteHolidayReq) returns (DeleteHolidayResp);
+  rpc SyncHolidays(SyncHolidaysReq) returns (SyncHolidaysResp);
+  rpc ListCommissionRules(ListCommissionRulesReq) returns (ListCommissionRulesResp);
+  rpc UpsertCommissionRule(UpsertCommissionRuleReq) returns (UpsertCommissionRuleResp);
+  rpc ListCommissionPlans(ListCommissionPlansReq) returns (ListCommissionPlansResp);
+  rpc UpsertCommissionPlan(UpsertCommissionPlanReq) returns (UpsertCommissionPlanResp);
+  rpc ListCommissions(ListCommissionsReq) returns (ListCommissionsResp);
+  rpc GenerateCommissionStatement(GenerateCommissionStatementReq) returns (GenerateCommissionStatementResp);
+  rpc ReviewCommissionStatement(ReviewCommissionStatementReq) returns (ReviewCommissionStatementResp);
+  rpc PayCommissionStatement(PayCommissionStatementReq) returns (PayCommissionStatementResp);
+  rpc ListReconcileBatches(ListReconcileBatchesReq) returns (ListReconcileBatchesResp);
+  rpc CreateReconcileBatch(CreateReconcileBatchReq) returns (CreateReconcileBatchResp);
+  rpc ListReconcileDiffs(ListReconcileDiffsReq) returns (ListReconcileDiffsResp);
+  rpc HandleReconcileDiff(HandleReconcileDiffReq) returns (HandleReconcileDiffResp);
 }

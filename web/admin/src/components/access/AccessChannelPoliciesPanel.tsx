@@ -8,7 +8,7 @@ import {
   type MerchantAppInfo,
   type MerchantGroupInfo,
 } from '@/lib/api';
-import { Alert, Badge, Button, Card, Input, Label, Modal, Select } from '@/components/ui';
+import { Alert, Badge, Button, Card, Input, Label, Modal, PaginationBar, Select, useClientPagination } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { CHANNEL_POLICY_TYPE_META, formatAppScopeLabel } from './constants';
 
@@ -32,6 +32,16 @@ export function AccessChannelPoliciesPanel({
   const [policies, setPolicies] = useState<ChannelPolicyInfo[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+
+  const {
+    page,
+    pageSize,
+    total,
+    pageItems: pagedPolicies,
+    setPage,
+    setPageSize,
+    resetPage,
+  } = useClientPagination(policies, 20);
 
   // 批量指派弹窗
   const [assignOpen, setAssignOpen] = useState(false);
@@ -82,6 +92,10 @@ export function AccessChannelPoliciesPanel({
       setLoading(false);
     }
   }, [targetType, effectiveTargetId, bizType]);
+
+  useEffect(() => {
+    resetPage();
+  }, [targetType, effectiveTargetId, bizType, resetPage]);
 
   useEffect(() => {
     void loadPolicies();
@@ -292,7 +306,7 @@ export function AccessChannelPoliciesPanel({
                   </td>
                 </tr>
               ) : (
-                policies.map((p) => {
+                pagedPolicies.map((p) => {
                   const ptMeta = CHANNEL_POLICY_TYPE_META[p.policy_type ?? 1] ?? {
                     label: `类型 ${p.policy_type}`,
                     tone: 'slate' as const,
@@ -340,6 +354,15 @@ export function AccessChannelPoliciesPanel({
             </tbody>
           </table>
         </div>
+        <PaginationBar
+          total={total}
+          page={page}
+          pageSize={pageSize}
+          loading={loading}
+          unit="条通道策略"
+          onPageChange={setPage}
+          onPageSizeChange={setPageSize}
+        />
       </Card>
 
       {/* 批量指派通道产品弹窗 */}

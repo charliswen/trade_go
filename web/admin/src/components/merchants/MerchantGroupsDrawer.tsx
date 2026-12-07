@@ -10,6 +10,7 @@ import {
   Drawer,
   Input,
   Label,
+  PaginationBar,
   Select,
   Textarea,
 } from '@/components/ui';
@@ -26,10 +27,13 @@ export function MerchantGroupsDrawer({
   onChanged: () => void;
 }) {
   const [items, setItems] = useState<MerchantGroupInfo[]>([]);
+  const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [keyword, setKeyword] = useState('');
   const [statusFilter, setStatusFilter] = useState<number>(0);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
   // 编辑/新增表单状态
   const [formOpen, setFormOpen] = useState(false);
@@ -46,18 +50,20 @@ export function MerchantGroupsDrawer({
     setError('');
     try {
       const res = await adminApi.listMerchantGroups({
-        page: 1,
-        page_size: 100,
+        page,
+        page_size: pageSize,
         status: statusFilter,
         keyword: keyword.trim() || undefined,
       });
-      setItems(res.items ?? []);
+      const list = res.items ?? [];
+      setItems(list);
+      setTotal(res.total ?? list.length);
     } catch (err) {
       setError(err instanceof Error ? err.message : '加载商户分组失败');
     } finally {
       setLoading(false);
     }
-  }, [keyword, statusFilter]);
+  }, [page, pageSize, keyword, statusFilter]);
 
   useEffect(() => {
     if (!open) return;
@@ -149,7 +155,7 @@ export function MerchantGroupsDrawer({
       size="lg"
       title="商户分组管理"
       subtitle="按客群或风控等级归类商户，并供智能路由策略按组引用"
-      badge={<Badge tone="indigo">{items.length} 个分组</Badge>}
+      badge={<Badge tone="indigo">{total} 个分组</Badge>}
       footer={
         <Button variant="secondary" size="sm" onClick={onClose}>
           关闭
@@ -166,7 +172,10 @@ export function MerchantGroupsDrawer({
             <Input
               placeholder="搜索分组编码或名称..."
               value={keyword}
-              onChange={(e) => setKeyword(e.target.value)}
+              onChange={(e) => {
+                setKeyword(e.target.value);
+                setPage(1);
+              }}
               className="pl-8 h-8 text-xs"
             />
           </div>
@@ -179,7 +188,10 @@ export function MerchantGroupsDrawer({
               <button
                 key={opt.value}
                 type="button"
-                onClick={() => setStatusFilter(opt.value)}
+                onClick={() => {
+                  setStatusFilter(opt.value);
+                  setPage(1);
+                }}
                 className={cn(
                   'px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer',
                   statusFilter === opt.value
@@ -341,6 +353,20 @@ export function MerchantGroupsDrawer({
           })
         )}
       </div>
+
+      <PaginationBar
+        total={total}
+        page={page}
+        pageSize={pageSize}
+        loading={loading}
+        unit="个分组"
+        onPageChange={setPage}
+        onPageSizeChange={(nextSize) => {
+          setPageSize(nextSize);
+          setPage(1);
+        }}
+        className="rounded-xl border border-slate-200"
+      />
     </Drawer>
   );
 }

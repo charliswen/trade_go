@@ -1,6 +1,9 @@
 package model
 
 import (
+	"context"
+	"fmt"
+
 	"github.com/zeromicro/go-zero/core/stores/cache"
 	"github.com/zeromicro/go-zero/core/stores/sqlx"
 )
@@ -12,6 +15,7 @@ type (
 	// and implement the added methods in customTLedgerWithdrawOrderModel.
 	TLedgerWithdrawOrderModel interface {
 		tLedgerWithdrawOrderModel
+		EvictCache(ctx context.Context, data *TLedgerWithdrawOrder) error
 	}
 
 	customTLedgerWithdrawOrderModel struct {
@@ -24,4 +28,15 @@ func NewTLedgerWithdrawOrderModel(conn sqlx.SqlConn, c cache.CacheConf, opts ...
 	return &customTLedgerWithdrawOrderModel{
 		defaultTLedgerWithdrawOrderModel: newTLedgerWithdrawOrderModel(conn, c, opts...),
 	}
+}
+
+// EvictCache 清理提现单主键及 withdraw_no 唯一索引缓存。
+func (m *customTLedgerWithdrawOrderModel) EvictCache(ctx context.Context, data *TLedgerWithdrawOrder) error {
+	if data == nil {
+		return nil
+	}
+	return m.DelCacheCtx(ctx,
+		fmt.Sprintf("%s%v", cacheTLedgerWithdrawOrderIdPrefix, data.Id),
+		fmt.Sprintf("%s%v", cacheTLedgerWithdrawOrderWithdrawNoPrefix, data.WithdrawNo),
+	)
 }

@@ -6,7 +6,7 @@ import {
   type MerchantAppInfo,
   type PayoutMerchantPolicyInfo,
 } from '@/lib/api';
-import { Alert, Badge, Button, Card, Input, Label, Modal, Select } from '@/components/ui';
+import { Alert, Badge, Button, Card, Input, Label, Modal, PaginationBar, Select, useClientPagination } from '@/components/ui';
 import { formatAppScopeLabel, PAYOUT_DEDUCT_MODE_LABELS } from './constants';
 
 export function PayoutPolicyPanel({
@@ -24,6 +24,16 @@ export function PayoutPolicyPanel({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [releasingId, setReleasingId] = useState<number | null>(null);
+
+  const {
+    page,
+    pageSize,
+    total,
+    pageItems: pagedItems,
+    setPage,
+    setPageSize,
+    resetPage,
+  } = useClientPagination(items, 20);
 
   // 编辑弹窗
   const [editOpen, setEditOpen] = useState(false);
@@ -58,6 +68,10 @@ export function PayoutPolicyPanel({
       setLoading(false);
     }
   }, [merchantId]);
+
+  useEffect(() => {
+    resetPage();
+  }, [merchantId, resetPage]);
 
   useEffect(() => {
     void loadPolicies();
@@ -175,8 +189,9 @@ export function PayoutPolicyPanel({
           </div>
         </Card>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          {items.map((p) => {
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            {pagedItems.map((p) => {
             const held = Boolean(p.burst_hold_active);
             return (
               <Card key={p.id} className="p-5 space-y-4">
@@ -260,6 +275,17 @@ export function PayoutPolicyPanel({
               </Card>
             );
           })}
+          </div>
+          <PaginationBar
+            total={total}
+            page={page}
+            pageSize={pageSize}
+            loading={loading}
+            unit="条代付策略"
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
+            className="rounded-xl border border-slate-200"
+          />
         </div>
       )}
 

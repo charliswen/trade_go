@@ -19,14 +19,53 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	Ledger_GetAccount_FullMethodName               = "/ledger.Ledger/GetAccount"
-	Ledger_ListAccounts_FullMethodName             = "/ledger.Ledger/ListAccounts"
-	Ledger_CreditPayin_FullMethodName              = "/ledger.Ledger/CreditPayin"
-	Ledger_FreezeForPayout_FullMethodName          = "/ledger.Ledger/FreezeForPayout"
-	Ledger_SettlePayout_FullMethodName             = "/ledger.Ledger/SettlePayout"
-	Ledger_DeductForDispute_FullMethodName         = "/ledger.Ledger/DeductForDispute"
-	Ledger_ListLedgerEntries_FullMethodName        = "/ledger.Ledger/ListLedgerEntries"
-	Ledger_ListCommissionStatements_FullMethodName = "/ledger.Ledger/ListCommissionStatements"
+	Ledger_GetAccount_FullMethodName                  = "/ledger.Ledger/GetAccount"
+	Ledger_ListAccounts_FullMethodName                = "/ledger.Ledger/ListAccounts"
+	Ledger_CreditPayin_FullMethodName                 = "/ledger.Ledger/CreditPayin"
+	Ledger_FreezeForPayout_FullMethodName             = "/ledger.Ledger/FreezeForPayout"
+	Ledger_SettlePayout_FullMethodName                = "/ledger.Ledger/SettlePayout"
+	Ledger_DeductForDispute_FullMethodName            = "/ledger.Ledger/DeductForDispute"
+	Ledger_ListLedgerEntries_FullMethodName           = "/ledger.Ledger/ListLedgerEntries"
+	Ledger_ListCommissionStatements_FullMethodName    = "/ledger.Ledger/ListCommissionStatements"
+	Ledger_EnsureAccount_FullMethodName               = "/ledger.Ledger/EnsureAccount"
+	Ledger_UpdateAccountStatus_FullMethodName         = "/ledger.Ledger/UpdateAccountStatus"
+	Ledger_GetAccountPolicy_FullMethodName            = "/ledger.Ledger/GetAccountPolicy"
+	Ledger_UpsertAccountPolicy_FullMethodName         = "/ledger.Ledger/UpsertAccountPolicy"
+	Ledger_ListFreezeRecords_FullMethodName           = "/ledger.Ledger/ListFreezeRecords"
+	Ledger_ListPendingItems_FullMethodName            = "/ledger.Ledger/ListPendingItems"
+	Ledger_ListReserveRecords_FullMethodName          = "/ledger.Ledger/ListReserveRecords"
+	Ledger_ListAdvanceRecords_FullMethodName          = "/ledger.Ledger/ListAdvanceRecords"
+	Ledger_ListPendingDeducts_FullMethodName          = "/ledger.Ledger/ListPendingDeducts"
+	Ledger_CreateDepositOrder_FullMethodName          = "/ledger.Ledger/CreateDepositOrder"
+	Ledger_ListDepositOrders_FullMethodName           = "/ledger.Ledger/ListDepositOrders"
+	Ledger_ReviewDepositOrder_FullMethodName          = "/ledger.Ledger/ReviewDepositOrder"
+	Ledger_CreateWithdrawOrder_FullMethodName         = "/ledger.Ledger/CreateWithdrawOrder"
+	Ledger_ListWithdrawOrders_FullMethodName          = "/ledger.Ledger/ListWithdrawOrders"
+	Ledger_ReviewWithdrawOrder_FullMethodName         = "/ledger.Ledger/ReviewWithdrawOrder"
+	Ledger_CompleteWithdrawOrder_FullMethodName       = "/ledger.Ledger/CompleteWithdrawOrder"
+	Ledger_CreateAdjustOrder_FullMethodName           = "/ledger.Ledger/CreateAdjustOrder"
+	Ledger_ListAdjustOrders_FullMethodName            = "/ledger.Ledger/ListAdjustOrders"
+	Ledger_ReviewAdjustOrder_FullMethodName           = "/ledger.Ledger/ReviewAdjustOrder"
+	Ledger_OperateFixedReserve_FullMethodName         = "/ledger.Ledger/OperateFixedReserve"
+	Ledger_GrantAdvance_FullMethodName                = "/ledger.Ledger/GrantAdvance"
+	Ledger_OperateManualFreeze_FullMethodName         = "/ledger.Ledger/OperateManualFreeze"
+	Ledger_TransferMerchantBalance_FullMethodName     = "/ledger.Ledger/TransferMerchantBalance"
+	Ledger_ListHolidays_FullMethodName                = "/ledger.Ledger/ListHolidays"
+	Ledger_UpsertHoliday_FullMethodName               = "/ledger.Ledger/UpsertHoliday"
+	Ledger_DeleteHoliday_FullMethodName               = "/ledger.Ledger/DeleteHoliday"
+	Ledger_SyncHolidays_FullMethodName                = "/ledger.Ledger/SyncHolidays"
+	Ledger_ListCommissionRules_FullMethodName         = "/ledger.Ledger/ListCommissionRules"
+	Ledger_UpsertCommissionRule_FullMethodName        = "/ledger.Ledger/UpsertCommissionRule"
+	Ledger_ListCommissionPlans_FullMethodName         = "/ledger.Ledger/ListCommissionPlans"
+	Ledger_UpsertCommissionPlan_FullMethodName        = "/ledger.Ledger/UpsertCommissionPlan"
+	Ledger_ListCommissions_FullMethodName             = "/ledger.Ledger/ListCommissions"
+	Ledger_GenerateCommissionStatement_FullMethodName = "/ledger.Ledger/GenerateCommissionStatement"
+	Ledger_ReviewCommissionStatement_FullMethodName   = "/ledger.Ledger/ReviewCommissionStatement"
+	Ledger_PayCommissionStatement_FullMethodName      = "/ledger.Ledger/PayCommissionStatement"
+	Ledger_ListReconcileBatches_FullMethodName        = "/ledger.Ledger/ListReconcileBatches"
+	Ledger_CreateReconcileBatch_FullMethodName        = "/ledger.Ledger/CreateReconcileBatch"
+	Ledger_ListReconcileDiffs_FullMethodName          = "/ledger.Ledger/ListReconcileDiffs"
+	Ledger_HandleReconcileDiff_FullMethodName         = "/ledger.Ledger/HandleReconcileDiff"
 )
 
 // LedgerClient is the client API for Ledger service.
@@ -41,6 +80,48 @@ type LedgerClient interface {
 	DeductForDispute(ctx context.Context, in *DeductForDisputeReq, opts ...grpc.CallOption) (*DeductForDisputeResp, error)
 	ListLedgerEntries(ctx context.Context, in *ListLedgerEntriesReq, opts ...grpc.CallOption) (*ListLedgerEntriesResp, error)
 	ListCommissionStatements(ctx context.Context, in *ListCommissionStatementsReq, opts ...grpc.CallOption) (*ListCommissionStatementsResp, error)
+	// 3A: 账户管理、结算策略与 5 类台账查询
+	EnsureAccount(ctx context.Context, in *EnsureAccountReq, opts ...grpc.CallOption) (*EnsureAccountResp, error)
+	UpdateAccountStatus(ctx context.Context, in *UpdateAccountStatusReq, opts ...grpc.CallOption) (*UpdateAccountStatusResp, error)
+	GetAccountPolicy(ctx context.Context, in *GetAccountPolicyReq, opts ...grpc.CallOption) (*GetAccountPolicyResp, error)
+	UpsertAccountPolicy(ctx context.Context, in *UpsertAccountPolicyReq, opts ...grpc.CallOption) (*UpsertAccountPolicyResp, error)
+	ListFreezeRecords(ctx context.Context, in *ListFreezeRecordsReq, opts ...grpc.CallOption) (*ListFreezeRecordsResp, error)
+	ListPendingItems(ctx context.Context, in *ListPendingItemsReq, opts ...grpc.CallOption) (*ListPendingItemsResp, error)
+	ListReserveRecords(ctx context.Context, in *ListReserveRecordsReq, opts ...grpc.CallOption) (*ListReserveRecordsResp, error)
+	ListAdvanceRecords(ctx context.Context, in *ListAdvanceRecordsReq, opts ...grpc.CallOption) (*ListAdvanceRecordsResp, error)
+	ListPendingDeducts(ctx context.Context, in *ListPendingDeductsReq, opts ...grpc.CallOption) (*ListPendingDeductsResp, error)
+	// 3B: 内充、提现、人工调账与专项资金运营
+	CreateDepositOrder(ctx context.Context, in *CreateDepositOrderReq, opts ...grpc.CallOption) (*CreateDepositOrderResp, error)
+	ListDepositOrders(ctx context.Context, in *ListDepositOrdersReq, opts ...grpc.CallOption) (*ListDepositOrdersResp, error)
+	ReviewDepositOrder(ctx context.Context, in *ReviewDepositOrderReq, opts ...grpc.CallOption) (*ReviewDepositOrderResp, error)
+	CreateWithdrawOrder(ctx context.Context, in *CreateWithdrawOrderReq, opts ...grpc.CallOption) (*CreateWithdrawOrderResp, error)
+	ListWithdrawOrders(ctx context.Context, in *ListWithdrawOrdersReq, opts ...grpc.CallOption) (*ListWithdrawOrdersResp, error)
+	ReviewWithdrawOrder(ctx context.Context, in *ReviewWithdrawOrderReq, opts ...grpc.CallOption) (*ReviewWithdrawOrderResp, error)
+	CompleteWithdrawOrder(ctx context.Context, in *CompleteWithdrawOrderReq, opts ...grpc.CallOption) (*CompleteWithdrawOrderResp, error)
+	CreateAdjustOrder(ctx context.Context, in *CreateAdjustOrderReq, opts ...grpc.CallOption) (*CreateAdjustOrderResp, error)
+	ListAdjustOrders(ctx context.Context, in *ListAdjustOrdersReq, opts ...grpc.CallOption) (*ListAdjustOrdersResp, error)
+	ReviewAdjustOrder(ctx context.Context, in *ReviewAdjustOrderReq, opts ...grpc.CallOption) (*ReviewAdjustOrderResp, error)
+	OperateFixedReserve(ctx context.Context, in *OperateFixedReserveReq, opts ...grpc.CallOption) (*OperateFixedReserveResp, error)
+	GrantAdvance(ctx context.Context, in *GrantAdvanceReq, opts ...grpc.CallOption) (*GrantAdvanceResp, error)
+	OperateManualFreeze(ctx context.Context, in *OperateManualFreezeReq, opts ...grpc.CallOption) (*OperateManualFreezeResp, error)
+	TransferMerchantBalance(ctx context.Context, in *TransferMerchantBalanceReq, opts ...grpc.CallOption) (*TransferMerchantBalanceResp, error)
+	// 3C: 节假日日历、返佣规则/方案/结算单与三方对账
+	ListHolidays(ctx context.Context, in *ListHolidaysReq, opts ...grpc.CallOption) (*ListHolidaysResp, error)
+	UpsertHoliday(ctx context.Context, in *UpsertHolidayReq, opts ...grpc.CallOption) (*UpsertHolidayResp, error)
+	DeleteHoliday(ctx context.Context, in *DeleteHolidayReq, opts ...grpc.CallOption) (*DeleteHolidayResp, error)
+	SyncHolidays(ctx context.Context, in *SyncHolidaysReq, opts ...grpc.CallOption) (*SyncHolidaysResp, error)
+	ListCommissionRules(ctx context.Context, in *ListCommissionRulesReq, opts ...grpc.CallOption) (*ListCommissionRulesResp, error)
+	UpsertCommissionRule(ctx context.Context, in *UpsertCommissionRuleReq, opts ...grpc.CallOption) (*UpsertCommissionRuleResp, error)
+	ListCommissionPlans(ctx context.Context, in *ListCommissionPlansReq, opts ...grpc.CallOption) (*ListCommissionPlansResp, error)
+	UpsertCommissionPlan(ctx context.Context, in *UpsertCommissionPlanReq, opts ...grpc.CallOption) (*UpsertCommissionPlanResp, error)
+	ListCommissions(ctx context.Context, in *ListCommissionsReq, opts ...grpc.CallOption) (*ListCommissionsResp, error)
+	GenerateCommissionStatement(ctx context.Context, in *GenerateCommissionStatementReq, opts ...grpc.CallOption) (*GenerateCommissionStatementResp, error)
+	ReviewCommissionStatement(ctx context.Context, in *ReviewCommissionStatementReq, opts ...grpc.CallOption) (*ReviewCommissionStatementResp, error)
+	PayCommissionStatement(ctx context.Context, in *PayCommissionStatementReq, opts ...grpc.CallOption) (*PayCommissionStatementResp, error)
+	ListReconcileBatches(ctx context.Context, in *ListReconcileBatchesReq, opts ...grpc.CallOption) (*ListReconcileBatchesResp, error)
+	CreateReconcileBatch(ctx context.Context, in *CreateReconcileBatchReq, opts ...grpc.CallOption) (*CreateReconcileBatchResp, error)
+	ListReconcileDiffs(ctx context.Context, in *ListReconcileDiffsReq, opts ...grpc.CallOption) (*ListReconcileDiffsResp, error)
+	HandleReconcileDiff(ctx context.Context, in *HandleReconcileDiffReq, opts ...grpc.CallOption) (*HandleReconcileDiffResp, error)
 }
 
 type ledgerClient struct {
@@ -131,6 +212,396 @@ func (c *ledgerClient) ListCommissionStatements(ctx context.Context, in *ListCom
 	return out, nil
 }
 
+func (c *ledgerClient) EnsureAccount(ctx context.Context, in *EnsureAccountReq, opts ...grpc.CallOption) (*EnsureAccountResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(EnsureAccountResp)
+	err := c.cc.Invoke(ctx, Ledger_EnsureAccount_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *ledgerClient) UpdateAccountStatus(ctx context.Context, in *UpdateAccountStatusReq, opts ...grpc.CallOption) (*UpdateAccountStatusResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdateAccountStatusResp)
+	err := c.cc.Invoke(ctx, Ledger_UpdateAccountStatus_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *ledgerClient) GetAccountPolicy(ctx context.Context, in *GetAccountPolicyReq, opts ...grpc.CallOption) (*GetAccountPolicyResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetAccountPolicyResp)
+	err := c.cc.Invoke(ctx, Ledger_GetAccountPolicy_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *ledgerClient) UpsertAccountPolicy(ctx context.Context, in *UpsertAccountPolicyReq, opts ...grpc.CallOption) (*UpsertAccountPolicyResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpsertAccountPolicyResp)
+	err := c.cc.Invoke(ctx, Ledger_UpsertAccountPolicy_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *ledgerClient) ListFreezeRecords(ctx context.Context, in *ListFreezeRecordsReq, opts ...grpc.CallOption) (*ListFreezeRecordsResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListFreezeRecordsResp)
+	err := c.cc.Invoke(ctx, Ledger_ListFreezeRecords_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *ledgerClient) ListPendingItems(ctx context.Context, in *ListPendingItemsReq, opts ...grpc.CallOption) (*ListPendingItemsResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListPendingItemsResp)
+	err := c.cc.Invoke(ctx, Ledger_ListPendingItems_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *ledgerClient) ListReserveRecords(ctx context.Context, in *ListReserveRecordsReq, opts ...grpc.CallOption) (*ListReserveRecordsResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListReserveRecordsResp)
+	err := c.cc.Invoke(ctx, Ledger_ListReserveRecords_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *ledgerClient) ListAdvanceRecords(ctx context.Context, in *ListAdvanceRecordsReq, opts ...grpc.CallOption) (*ListAdvanceRecordsResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListAdvanceRecordsResp)
+	err := c.cc.Invoke(ctx, Ledger_ListAdvanceRecords_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *ledgerClient) ListPendingDeducts(ctx context.Context, in *ListPendingDeductsReq, opts ...grpc.CallOption) (*ListPendingDeductsResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListPendingDeductsResp)
+	err := c.cc.Invoke(ctx, Ledger_ListPendingDeducts_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *ledgerClient) CreateDepositOrder(ctx context.Context, in *CreateDepositOrderReq, opts ...grpc.CallOption) (*CreateDepositOrderResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CreateDepositOrderResp)
+	err := c.cc.Invoke(ctx, Ledger_CreateDepositOrder_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *ledgerClient) ListDepositOrders(ctx context.Context, in *ListDepositOrdersReq, opts ...grpc.CallOption) (*ListDepositOrdersResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListDepositOrdersResp)
+	err := c.cc.Invoke(ctx, Ledger_ListDepositOrders_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *ledgerClient) ReviewDepositOrder(ctx context.Context, in *ReviewDepositOrderReq, opts ...grpc.CallOption) (*ReviewDepositOrderResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ReviewDepositOrderResp)
+	err := c.cc.Invoke(ctx, Ledger_ReviewDepositOrder_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *ledgerClient) CreateWithdrawOrder(ctx context.Context, in *CreateWithdrawOrderReq, opts ...grpc.CallOption) (*CreateWithdrawOrderResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CreateWithdrawOrderResp)
+	err := c.cc.Invoke(ctx, Ledger_CreateWithdrawOrder_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *ledgerClient) ListWithdrawOrders(ctx context.Context, in *ListWithdrawOrdersReq, opts ...grpc.CallOption) (*ListWithdrawOrdersResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListWithdrawOrdersResp)
+	err := c.cc.Invoke(ctx, Ledger_ListWithdrawOrders_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *ledgerClient) ReviewWithdrawOrder(ctx context.Context, in *ReviewWithdrawOrderReq, opts ...grpc.CallOption) (*ReviewWithdrawOrderResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ReviewWithdrawOrderResp)
+	err := c.cc.Invoke(ctx, Ledger_ReviewWithdrawOrder_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *ledgerClient) CompleteWithdrawOrder(ctx context.Context, in *CompleteWithdrawOrderReq, opts ...grpc.CallOption) (*CompleteWithdrawOrderResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CompleteWithdrawOrderResp)
+	err := c.cc.Invoke(ctx, Ledger_CompleteWithdrawOrder_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *ledgerClient) CreateAdjustOrder(ctx context.Context, in *CreateAdjustOrderReq, opts ...grpc.CallOption) (*CreateAdjustOrderResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CreateAdjustOrderResp)
+	err := c.cc.Invoke(ctx, Ledger_CreateAdjustOrder_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *ledgerClient) ListAdjustOrders(ctx context.Context, in *ListAdjustOrdersReq, opts ...grpc.CallOption) (*ListAdjustOrdersResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListAdjustOrdersResp)
+	err := c.cc.Invoke(ctx, Ledger_ListAdjustOrders_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *ledgerClient) ReviewAdjustOrder(ctx context.Context, in *ReviewAdjustOrderReq, opts ...grpc.CallOption) (*ReviewAdjustOrderResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ReviewAdjustOrderResp)
+	err := c.cc.Invoke(ctx, Ledger_ReviewAdjustOrder_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *ledgerClient) OperateFixedReserve(ctx context.Context, in *OperateFixedReserveReq, opts ...grpc.CallOption) (*OperateFixedReserveResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(OperateFixedReserveResp)
+	err := c.cc.Invoke(ctx, Ledger_OperateFixedReserve_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *ledgerClient) GrantAdvance(ctx context.Context, in *GrantAdvanceReq, opts ...grpc.CallOption) (*GrantAdvanceResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GrantAdvanceResp)
+	err := c.cc.Invoke(ctx, Ledger_GrantAdvance_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *ledgerClient) OperateManualFreeze(ctx context.Context, in *OperateManualFreezeReq, opts ...grpc.CallOption) (*OperateManualFreezeResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(OperateManualFreezeResp)
+	err := c.cc.Invoke(ctx, Ledger_OperateManualFreeze_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *ledgerClient) TransferMerchantBalance(ctx context.Context, in *TransferMerchantBalanceReq, opts ...grpc.CallOption) (*TransferMerchantBalanceResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(TransferMerchantBalanceResp)
+	err := c.cc.Invoke(ctx, Ledger_TransferMerchantBalance_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *ledgerClient) ListHolidays(ctx context.Context, in *ListHolidaysReq, opts ...grpc.CallOption) (*ListHolidaysResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListHolidaysResp)
+	err := c.cc.Invoke(ctx, Ledger_ListHolidays_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *ledgerClient) UpsertHoliday(ctx context.Context, in *UpsertHolidayReq, opts ...grpc.CallOption) (*UpsertHolidayResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpsertHolidayResp)
+	err := c.cc.Invoke(ctx, Ledger_UpsertHoliday_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *ledgerClient) DeleteHoliday(ctx context.Context, in *DeleteHolidayReq, opts ...grpc.CallOption) (*DeleteHolidayResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteHolidayResp)
+	err := c.cc.Invoke(ctx, Ledger_DeleteHoliday_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *ledgerClient) SyncHolidays(ctx context.Context, in *SyncHolidaysReq, opts ...grpc.CallOption) (*SyncHolidaysResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SyncHolidaysResp)
+	err := c.cc.Invoke(ctx, Ledger_SyncHolidays_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *ledgerClient) ListCommissionRules(ctx context.Context, in *ListCommissionRulesReq, opts ...grpc.CallOption) (*ListCommissionRulesResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListCommissionRulesResp)
+	err := c.cc.Invoke(ctx, Ledger_ListCommissionRules_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *ledgerClient) UpsertCommissionRule(ctx context.Context, in *UpsertCommissionRuleReq, opts ...grpc.CallOption) (*UpsertCommissionRuleResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpsertCommissionRuleResp)
+	err := c.cc.Invoke(ctx, Ledger_UpsertCommissionRule_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *ledgerClient) ListCommissionPlans(ctx context.Context, in *ListCommissionPlansReq, opts ...grpc.CallOption) (*ListCommissionPlansResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListCommissionPlansResp)
+	err := c.cc.Invoke(ctx, Ledger_ListCommissionPlans_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *ledgerClient) UpsertCommissionPlan(ctx context.Context, in *UpsertCommissionPlanReq, opts ...grpc.CallOption) (*UpsertCommissionPlanResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpsertCommissionPlanResp)
+	err := c.cc.Invoke(ctx, Ledger_UpsertCommissionPlan_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *ledgerClient) ListCommissions(ctx context.Context, in *ListCommissionsReq, opts ...grpc.CallOption) (*ListCommissionsResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListCommissionsResp)
+	err := c.cc.Invoke(ctx, Ledger_ListCommissions_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *ledgerClient) GenerateCommissionStatement(ctx context.Context, in *GenerateCommissionStatementReq, opts ...grpc.CallOption) (*GenerateCommissionStatementResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GenerateCommissionStatementResp)
+	err := c.cc.Invoke(ctx, Ledger_GenerateCommissionStatement_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *ledgerClient) ReviewCommissionStatement(ctx context.Context, in *ReviewCommissionStatementReq, opts ...grpc.CallOption) (*ReviewCommissionStatementResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ReviewCommissionStatementResp)
+	err := c.cc.Invoke(ctx, Ledger_ReviewCommissionStatement_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *ledgerClient) PayCommissionStatement(ctx context.Context, in *PayCommissionStatementReq, opts ...grpc.CallOption) (*PayCommissionStatementResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PayCommissionStatementResp)
+	err := c.cc.Invoke(ctx, Ledger_PayCommissionStatement_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *ledgerClient) ListReconcileBatches(ctx context.Context, in *ListReconcileBatchesReq, opts ...grpc.CallOption) (*ListReconcileBatchesResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListReconcileBatchesResp)
+	err := c.cc.Invoke(ctx, Ledger_ListReconcileBatches_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *ledgerClient) CreateReconcileBatch(ctx context.Context, in *CreateReconcileBatchReq, opts ...grpc.CallOption) (*CreateReconcileBatchResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CreateReconcileBatchResp)
+	err := c.cc.Invoke(ctx, Ledger_CreateReconcileBatch_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *ledgerClient) ListReconcileDiffs(ctx context.Context, in *ListReconcileDiffsReq, opts ...grpc.CallOption) (*ListReconcileDiffsResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListReconcileDiffsResp)
+	err := c.cc.Invoke(ctx, Ledger_ListReconcileDiffs_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *ledgerClient) HandleReconcileDiff(ctx context.Context, in *HandleReconcileDiffReq, opts ...grpc.CallOption) (*HandleReconcileDiffResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(HandleReconcileDiffResp)
+	err := c.cc.Invoke(ctx, Ledger_HandleReconcileDiff_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // LedgerServer is the server API for Ledger service.
 // All implementations must embed UnimplementedLedgerServer
 // for forward compatibility.
@@ -143,6 +614,48 @@ type LedgerServer interface {
 	DeductForDispute(context.Context, *DeductForDisputeReq) (*DeductForDisputeResp, error)
 	ListLedgerEntries(context.Context, *ListLedgerEntriesReq) (*ListLedgerEntriesResp, error)
 	ListCommissionStatements(context.Context, *ListCommissionStatementsReq) (*ListCommissionStatementsResp, error)
+	// 3A: 账户管理、结算策略与 5 类台账查询
+	EnsureAccount(context.Context, *EnsureAccountReq) (*EnsureAccountResp, error)
+	UpdateAccountStatus(context.Context, *UpdateAccountStatusReq) (*UpdateAccountStatusResp, error)
+	GetAccountPolicy(context.Context, *GetAccountPolicyReq) (*GetAccountPolicyResp, error)
+	UpsertAccountPolicy(context.Context, *UpsertAccountPolicyReq) (*UpsertAccountPolicyResp, error)
+	ListFreezeRecords(context.Context, *ListFreezeRecordsReq) (*ListFreezeRecordsResp, error)
+	ListPendingItems(context.Context, *ListPendingItemsReq) (*ListPendingItemsResp, error)
+	ListReserveRecords(context.Context, *ListReserveRecordsReq) (*ListReserveRecordsResp, error)
+	ListAdvanceRecords(context.Context, *ListAdvanceRecordsReq) (*ListAdvanceRecordsResp, error)
+	ListPendingDeducts(context.Context, *ListPendingDeductsReq) (*ListPendingDeductsResp, error)
+	// 3B: 内充、提现、人工调账与专项资金运营
+	CreateDepositOrder(context.Context, *CreateDepositOrderReq) (*CreateDepositOrderResp, error)
+	ListDepositOrders(context.Context, *ListDepositOrdersReq) (*ListDepositOrdersResp, error)
+	ReviewDepositOrder(context.Context, *ReviewDepositOrderReq) (*ReviewDepositOrderResp, error)
+	CreateWithdrawOrder(context.Context, *CreateWithdrawOrderReq) (*CreateWithdrawOrderResp, error)
+	ListWithdrawOrders(context.Context, *ListWithdrawOrdersReq) (*ListWithdrawOrdersResp, error)
+	ReviewWithdrawOrder(context.Context, *ReviewWithdrawOrderReq) (*ReviewWithdrawOrderResp, error)
+	CompleteWithdrawOrder(context.Context, *CompleteWithdrawOrderReq) (*CompleteWithdrawOrderResp, error)
+	CreateAdjustOrder(context.Context, *CreateAdjustOrderReq) (*CreateAdjustOrderResp, error)
+	ListAdjustOrders(context.Context, *ListAdjustOrdersReq) (*ListAdjustOrdersResp, error)
+	ReviewAdjustOrder(context.Context, *ReviewAdjustOrderReq) (*ReviewAdjustOrderResp, error)
+	OperateFixedReserve(context.Context, *OperateFixedReserveReq) (*OperateFixedReserveResp, error)
+	GrantAdvance(context.Context, *GrantAdvanceReq) (*GrantAdvanceResp, error)
+	OperateManualFreeze(context.Context, *OperateManualFreezeReq) (*OperateManualFreezeResp, error)
+	TransferMerchantBalance(context.Context, *TransferMerchantBalanceReq) (*TransferMerchantBalanceResp, error)
+	// 3C: 节假日日历、返佣规则/方案/结算单与三方对账
+	ListHolidays(context.Context, *ListHolidaysReq) (*ListHolidaysResp, error)
+	UpsertHoliday(context.Context, *UpsertHolidayReq) (*UpsertHolidayResp, error)
+	DeleteHoliday(context.Context, *DeleteHolidayReq) (*DeleteHolidayResp, error)
+	SyncHolidays(context.Context, *SyncHolidaysReq) (*SyncHolidaysResp, error)
+	ListCommissionRules(context.Context, *ListCommissionRulesReq) (*ListCommissionRulesResp, error)
+	UpsertCommissionRule(context.Context, *UpsertCommissionRuleReq) (*UpsertCommissionRuleResp, error)
+	ListCommissionPlans(context.Context, *ListCommissionPlansReq) (*ListCommissionPlansResp, error)
+	UpsertCommissionPlan(context.Context, *UpsertCommissionPlanReq) (*UpsertCommissionPlanResp, error)
+	ListCommissions(context.Context, *ListCommissionsReq) (*ListCommissionsResp, error)
+	GenerateCommissionStatement(context.Context, *GenerateCommissionStatementReq) (*GenerateCommissionStatementResp, error)
+	ReviewCommissionStatement(context.Context, *ReviewCommissionStatementReq) (*ReviewCommissionStatementResp, error)
+	PayCommissionStatement(context.Context, *PayCommissionStatementReq) (*PayCommissionStatementResp, error)
+	ListReconcileBatches(context.Context, *ListReconcileBatchesReq) (*ListReconcileBatchesResp, error)
+	CreateReconcileBatch(context.Context, *CreateReconcileBatchReq) (*CreateReconcileBatchResp, error)
+	ListReconcileDiffs(context.Context, *ListReconcileDiffsReq) (*ListReconcileDiffsResp, error)
+	HandleReconcileDiff(context.Context, *HandleReconcileDiffReq) (*HandleReconcileDiffResp, error)
 	mustEmbedUnimplementedLedgerServer()
 }
 
@@ -176,6 +689,123 @@ func (UnimplementedLedgerServer) ListLedgerEntries(context.Context, *ListLedgerE
 }
 func (UnimplementedLedgerServer) ListCommissionStatements(context.Context, *ListCommissionStatementsReq) (*ListCommissionStatementsResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListCommissionStatements not implemented")
+}
+func (UnimplementedLedgerServer) EnsureAccount(context.Context, *EnsureAccountReq) (*EnsureAccountResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method EnsureAccount not implemented")
+}
+func (UnimplementedLedgerServer) UpdateAccountStatus(context.Context, *UpdateAccountStatusReq) (*UpdateAccountStatusResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpdateAccountStatus not implemented")
+}
+func (UnimplementedLedgerServer) GetAccountPolicy(context.Context, *GetAccountPolicyReq) (*GetAccountPolicyResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetAccountPolicy not implemented")
+}
+func (UnimplementedLedgerServer) UpsertAccountPolicy(context.Context, *UpsertAccountPolicyReq) (*UpsertAccountPolicyResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpsertAccountPolicy not implemented")
+}
+func (UnimplementedLedgerServer) ListFreezeRecords(context.Context, *ListFreezeRecordsReq) (*ListFreezeRecordsResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListFreezeRecords not implemented")
+}
+func (UnimplementedLedgerServer) ListPendingItems(context.Context, *ListPendingItemsReq) (*ListPendingItemsResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListPendingItems not implemented")
+}
+func (UnimplementedLedgerServer) ListReserveRecords(context.Context, *ListReserveRecordsReq) (*ListReserveRecordsResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListReserveRecords not implemented")
+}
+func (UnimplementedLedgerServer) ListAdvanceRecords(context.Context, *ListAdvanceRecordsReq) (*ListAdvanceRecordsResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListAdvanceRecords not implemented")
+}
+func (UnimplementedLedgerServer) ListPendingDeducts(context.Context, *ListPendingDeductsReq) (*ListPendingDeductsResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListPendingDeducts not implemented")
+}
+func (UnimplementedLedgerServer) CreateDepositOrder(context.Context, *CreateDepositOrderReq) (*CreateDepositOrderResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method CreateDepositOrder not implemented")
+}
+func (UnimplementedLedgerServer) ListDepositOrders(context.Context, *ListDepositOrdersReq) (*ListDepositOrdersResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListDepositOrders not implemented")
+}
+func (UnimplementedLedgerServer) ReviewDepositOrder(context.Context, *ReviewDepositOrderReq) (*ReviewDepositOrderResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method ReviewDepositOrder not implemented")
+}
+func (UnimplementedLedgerServer) CreateWithdrawOrder(context.Context, *CreateWithdrawOrderReq) (*CreateWithdrawOrderResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method CreateWithdrawOrder not implemented")
+}
+func (UnimplementedLedgerServer) ListWithdrawOrders(context.Context, *ListWithdrawOrdersReq) (*ListWithdrawOrdersResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListWithdrawOrders not implemented")
+}
+func (UnimplementedLedgerServer) ReviewWithdrawOrder(context.Context, *ReviewWithdrawOrderReq) (*ReviewWithdrawOrderResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method ReviewWithdrawOrder not implemented")
+}
+func (UnimplementedLedgerServer) CompleteWithdrawOrder(context.Context, *CompleteWithdrawOrderReq) (*CompleteWithdrawOrderResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method CompleteWithdrawOrder not implemented")
+}
+func (UnimplementedLedgerServer) CreateAdjustOrder(context.Context, *CreateAdjustOrderReq) (*CreateAdjustOrderResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method CreateAdjustOrder not implemented")
+}
+func (UnimplementedLedgerServer) ListAdjustOrders(context.Context, *ListAdjustOrdersReq) (*ListAdjustOrdersResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListAdjustOrders not implemented")
+}
+func (UnimplementedLedgerServer) ReviewAdjustOrder(context.Context, *ReviewAdjustOrderReq) (*ReviewAdjustOrderResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method ReviewAdjustOrder not implemented")
+}
+func (UnimplementedLedgerServer) OperateFixedReserve(context.Context, *OperateFixedReserveReq) (*OperateFixedReserveResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method OperateFixedReserve not implemented")
+}
+func (UnimplementedLedgerServer) GrantAdvance(context.Context, *GrantAdvanceReq) (*GrantAdvanceResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method GrantAdvance not implemented")
+}
+func (UnimplementedLedgerServer) OperateManualFreeze(context.Context, *OperateManualFreezeReq) (*OperateManualFreezeResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method OperateManualFreeze not implemented")
+}
+func (UnimplementedLedgerServer) TransferMerchantBalance(context.Context, *TransferMerchantBalanceReq) (*TransferMerchantBalanceResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method TransferMerchantBalance not implemented")
+}
+func (UnimplementedLedgerServer) ListHolidays(context.Context, *ListHolidaysReq) (*ListHolidaysResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListHolidays not implemented")
+}
+func (UnimplementedLedgerServer) UpsertHoliday(context.Context, *UpsertHolidayReq) (*UpsertHolidayResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpsertHoliday not implemented")
+}
+func (UnimplementedLedgerServer) DeleteHoliday(context.Context, *DeleteHolidayReq) (*DeleteHolidayResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteHoliday not implemented")
+}
+func (UnimplementedLedgerServer) SyncHolidays(context.Context, *SyncHolidaysReq) (*SyncHolidaysResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method SyncHolidays not implemented")
+}
+func (UnimplementedLedgerServer) ListCommissionRules(context.Context, *ListCommissionRulesReq) (*ListCommissionRulesResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListCommissionRules not implemented")
+}
+func (UnimplementedLedgerServer) UpsertCommissionRule(context.Context, *UpsertCommissionRuleReq) (*UpsertCommissionRuleResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpsertCommissionRule not implemented")
+}
+func (UnimplementedLedgerServer) ListCommissionPlans(context.Context, *ListCommissionPlansReq) (*ListCommissionPlansResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListCommissionPlans not implemented")
+}
+func (UnimplementedLedgerServer) UpsertCommissionPlan(context.Context, *UpsertCommissionPlanReq) (*UpsertCommissionPlanResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpsertCommissionPlan not implemented")
+}
+func (UnimplementedLedgerServer) ListCommissions(context.Context, *ListCommissionsReq) (*ListCommissionsResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListCommissions not implemented")
+}
+func (UnimplementedLedgerServer) GenerateCommissionStatement(context.Context, *GenerateCommissionStatementReq) (*GenerateCommissionStatementResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method GenerateCommissionStatement not implemented")
+}
+func (UnimplementedLedgerServer) ReviewCommissionStatement(context.Context, *ReviewCommissionStatementReq) (*ReviewCommissionStatementResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method ReviewCommissionStatement not implemented")
+}
+func (UnimplementedLedgerServer) PayCommissionStatement(context.Context, *PayCommissionStatementReq) (*PayCommissionStatementResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method PayCommissionStatement not implemented")
+}
+func (UnimplementedLedgerServer) ListReconcileBatches(context.Context, *ListReconcileBatchesReq) (*ListReconcileBatchesResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListReconcileBatches not implemented")
+}
+func (UnimplementedLedgerServer) CreateReconcileBatch(context.Context, *CreateReconcileBatchReq) (*CreateReconcileBatchResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method CreateReconcileBatch not implemented")
+}
+func (UnimplementedLedgerServer) ListReconcileDiffs(context.Context, *ListReconcileDiffsReq) (*ListReconcileDiffsResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListReconcileDiffs not implemented")
+}
+func (UnimplementedLedgerServer) HandleReconcileDiff(context.Context, *HandleReconcileDiffReq) (*HandleReconcileDiffResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method HandleReconcileDiff not implemented")
 }
 func (UnimplementedLedgerServer) mustEmbedUnimplementedLedgerServer() {}
 func (UnimplementedLedgerServer) testEmbeddedByValue()                {}
@@ -342,6 +972,708 @@ func _Ledger_ListCommissionStatements_Handler(srv interface{}, ctx context.Conte
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Ledger_EnsureAccount_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(EnsureAccountReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LedgerServer).EnsureAccount(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Ledger_EnsureAccount_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LedgerServer).EnsureAccount(ctx, req.(*EnsureAccountReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Ledger_UpdateAccountStatus_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateAccountStatusReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LedgerServer).UpdateAccountStatus(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Ledger_UpdateAccountStatus_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LedgerServer).UpdateAccountStatus(ctx, req.(*UpdateAccountStatusReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Ledger_GetAccountPolicy_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetAccountPolicyReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LedgerServer).GetAccountPolicy(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Ledger_GetAccountPolicy_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LedgerServer).GetAccountPolicy(ctx, req.(*GetAccountPolicyReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Ledger_UpsertAccountPolicy_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpsertAccountPolicyReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LedgerServer).UpsertAccountPolicy(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Ledger_UpsertAccountPolicy_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LedgerServer).UpsertAccountPolicy(ctx, req.(*UpsertAccountPolicyReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Ledger_ListFreezeRecords_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListFreezeRecordsReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LedgerServer).ListFreezeRecords(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Ledger_ListFreezeRecords_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LedgerServer).ListFreezeRecords(ctx, req.(*ListFreezeRecordsReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Ledger_ListPendingItems_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListPendingItemsReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LedgerServer).ListPendingItems(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Ledger_ListPendingItems_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LedgerServer).ListPendingItems(ctx, req.(*ListPendingItemsReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Ledger_ListReserveRecords_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListReserveRecordsReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LedgerServer).ListReserveRecords(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Ledger_ListReserveRecords_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LedgerServer).ListReserveRecords(ctx, req.(*ListReserveRecordsReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Ledger_ListAdvanceRecords_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListAdvanceRecordsReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LedgerServer).ListAdvanceRecords(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Ledger_ListAdvanceRecords_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LedgerServer).ListAdvanceRecords(ctx, req.(*ListAdvanceRecordsReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Ledger_ListPendingDeducts_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListPendingDeductsReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LedgerServer).ListPendingDeducts(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Ledger_ListPendingDeducts_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LedgerServer).ListPendingDeducts(ctx, req.(*ListPendingDeductsReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Ledger_CreateDepositOrder_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CreateDepositOrderReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LedgerServer).CreateDepositOrder(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Ledger_CreateDepositOrder_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LedgerServer).CreateDepositOrder(ctx, req.(*CreateDepositOrderReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Ledger_ListDepositOrders_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListDepositOrdersReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LedgerServer).ListDepositOrders(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Ledger_ListDepositOrders_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LedgerServer).ListDepositOrders(ctx, req.(*ListDepositOrdersReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Ledger_ReviewDepositOrder_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ReviewDepositOrderReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LedgerServer).ReviewDepositOrder(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Ledger_ReviewDepositOrder_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LedgerServer).ReviewDepositOrder(ctx, req.(*ReviewDepositOrderReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Ledger_CreateWithdrawOrder_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CreateWithdrawOrderReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LedgerServer).CreateWithdrawOrder(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Ledger_CreateWithdrawOrder_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LedgerServer).CreateWithdrawOrder(ctx, req.(*CreateWithdrawOrderReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Ledger_ListWithdrawOrders_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListWithdrawOrdersReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LedgerServer).ListWithdrawOrders(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Ledger_ListWithdrawOrders_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LedgerServer).ListWithdrawOrders(ctx, req.(*ListWithdrawOrdersReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Ledger_ReviewWithdrawOrder_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ReviewWithdrawOrderReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LedgerServer).ReviewWithdrawOrder(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Ledger_ReviewWithdrawOrder_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LedgerServer).ReviewWithdrawOrder(ctx, req.(*ReviewWithdrawOrderReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Ledger_CompleteWithdrawOrder_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CompleteWithdrawOrderReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LedgerServer).CompleteWithdrawOrder(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Ledger_CompleteWithdrawOrder_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LedgerServer).CompleteWithdrawOrder(ctx, req.(*CompleteWithdrawOrderReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Ledger_CreateAdjustOrder_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CreateAdjustOrderReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LedgerServer).CreateAdjustOrder(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Ledger_CreateAdjustOrder_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LedgerServer).CreateAdjustOrder(ctx, req.(*CreateAdjustOrderReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Ledger_ListAdjustOrders_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListAdjustOrdersReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LedgerServer).ListAdjustOrders(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Ledger_ListAdjustOrders_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LedgerServer).ListAdjustOrders(ctx, req.(*ListAdjustOrdersReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Ledger_ReviewAdjustOrder_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ReviewAdjustOrderReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LedgerServer).ReviewAdjustOrder(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Ledger_ReviewAdjustOrder_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LedgerServer).ReviewAdjustOrder(ctx, req.(*ReviewAdjustOrderReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Ledger_OperateFixedReserve_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(OperateFixedReserveReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LedgerServer).OperateFixedReserve(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Ledger_OperateFixedReserve_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LedgerServer).OperateFixedReserve(ctx, req.(*OperateFixedReserveReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Ledger_GrantAdvance_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GrantAdvanceReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LedgerServer).GrantAdvance(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Ledger_GrantAdvance_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LedgerServer).GrantAdvance(ctx, req.(*GrantAdvanceReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Ledger_OperateManualFreeze_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(OperateManualFreezeReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LedgerServer).OperateManualFreeze(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Ledger_OperateManualFreeze_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LedgerServer).OperateManualFreeze(ctx, req.(*OperateManualFreezeReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Ledger_TransferMerchantBalance_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(TransferMerchantBalanceReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LedgerServer).TransferMerchantBalance(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Ledger_TransferMerchantBalance_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LedgerServer).TransferMerchantBalance(ctx, req.(*TransferMerchantBalanceReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Ledger_ListHolidays_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListHolidaysReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LedgerServer).ListHolidays(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Ledger_ListHolidays_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LedgerServer).ListHolidays(ctx, req.(*ListHolidaysReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Ledger_UpsertHoliday_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpsertHolidayReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LedgerServer).UpsertHoliday(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Ledger_UpsertHoliday_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LedgerServer).UpsertHoliday(ctx, req.(*UpsertHolidayReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Ledger_DeleteHoliday_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteHolidayReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LedgerServer).DeleteHoliday(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Ledger_DeleteHoliday_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LedgerServer).DeleteHoliday(ctx, req.(*DeleteHolidayReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Ledger_SyncHolidays_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SyncHolidaysReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LedgerServer).SyncHolidays(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Ledger_SyncHolidays_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LedgerServer).SyncHolidays(ctx, req.(*SyncHolidaysReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Ledger_ListCommissionRules_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListCommissionRulesReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LedgerServer).ListCommissionRules(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Ledger_ListCommissionRules_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LedgerServer).ListCommissionRules(ctx, req.(*ListCommissionRulesReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Ledger_UpsertCommissionRule_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpsertCommissionRuleReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LedgerServer).UpsertCommissionRule(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Ledger_UpsertCommissionRule_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LedgerServer).UpsertCommissionRule(ctx, req.(*UpsertCommissionRuleReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Ledger_ListCommissionPlans_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListCommissionPlansReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LedgerServer).ListCommissionPlans(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Ledger_ListCommissionPlans_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LedgerServer).ListCommissionPlans(ctx, req.(*ListCommissionPlansReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Ledger_UpsertCommissionPlan_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpsertCommissionPlanReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LedgerServer).UpsertCommissionPlan(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Ledger_UpsertCommissionPlan_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LedgerServer).UpsertCommissionPlan(ctx, req.(*UpsertCommissionPlanReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Ledger_ListCommissions_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListCommissionsReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LedgerServer).ListCommissions(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Ledger_ListCommissions_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LedgerServer).ListCommissions(ctx, req.(*ListCommissionsReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Ledger_GenerateCommissionStatement_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GenerateCommissionStatementReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LedgerServer).GenerateCommissionStatement(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Ledger_GenerateCommissionStatement_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LedgerServer).GenerateCommissionStatement(ctx, req.(*GenerateCommissionStatementReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Ledger_ReviewCommissionStatement_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ReviewCommissionStatementReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LedgerServer).ReviewCommissionStatement(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Ledger_ReviewCommissionStatement_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LedgerServer).ReviewCommissionStatement(ctx, req.(*ReviewCommissionStatementReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Ledger_PayCommissionStatement_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PayCommissionStatementReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LedgerServer).PayCommissionStatement(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Ledger_PayCommissionStatement_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LedgerServer).PayCommissionStatement(ctx, req.(*PayCommissionStatementReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Ledger_ListReconcileBatches_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListReconcileBatchesReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LedgerServer).ListReconcileBatches(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Ledger_ListReconcileBatches_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LedgerServer).ListReconcileBatches(ctx, req.(*ListReconcileBatchesReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Ledger_CreateReconcileBatch_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CreateReconcileBatchReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LedgerServer).CreateReconcileBatch(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Ledger_CreateReconcileBatch_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LedgerServer).CreateReconcileBatch(ctx, req.(*CreateReconcileBatchReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Ledger_ListReconcileDiffs_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListReconcileDiffsReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LedgerServer).ListReconcileDiffs(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Ledger_ListReconcileDiffs_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LedgerServer).ListReconcileDiffs(ctx, req.(*ListReconcileDiffsReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Ledger_HandleReconcileDiff_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(HandleReconcileDiffReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LedgerServer).HandleReconcileDiff(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Ledger_HandleReconcileDiff_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LedgerServer).HandleReconcileDiff(ctx, req.(*HandleReconcileDiffReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // Ledger_ServiceDesc is the grpc.ServiceDesc for Ledger service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -380,6 +1712,162 @@ var Ledger_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ListCommissionStatements",
 			Handler:    _Ledger_ListCommissionStatements_Handler,
+		},
+		{
+			MethodName: "EnsureAccount",
+			Handler:    _Ledger_EnsureAccount_Handler,
+		},
+		{
+			MethodName: "UpdateAccountStatus",
+			Handler:    _Ledger_UpdateAccountStatus_Handler,
+		},
+		{
+			MethodName: "GetAccountPolicy",
+			Handler:    _Ledger_GetAccountPolicy_Handler,
+		},
+		{
+			MethodName: "UpsertAccountPolicy",
+			Handler:    _Ledger_UpsertAccountPolicy_Handler,
+		},
+		{
+			MethodName: "ListFreezeRecords",
+			Handler:    _Ledger_ListFreezeRecords_Handler,
+		},
+		{
+			MethodName: "ListPendingItems",
+			Handler:    _Ledger_ListPendingItems_Handler,
+		},
+		{
+			MethodName: "ListReserveRecords",
+			Handler:    _Ledger_ListReserveRecords_Handler,
+		},
+		{
+			MethodName: "ListAdvanceRecords",
+			Handler:    _Ledger_ListAdvanceRecords_Handler,
+		},
+		{
+			MethodName: "ListPendingDeducts",
+			Handler:    _Ledger_ListPendingDeducts_Handler,
+		},
+		{
+			MethodName: "CreateDepositOrder",
+			Handler:    _Ledger_CreateDepositOrder_Handler,
+		},
+		{
+			MethodName: "ListDepositOrders",
+			Handler:    _Ledger_ListDepositOrders_Handler,
+		},
+		{
+			MethodName: "ReviewDepositOrder",
+			Handler:    _Ledger_ReviewDepositOrder_Handler,
+		},
+		{
+			MethodName: "CreateWithdrawOrder",
+			Handler:    _Ledger_CreateWithdrawOrder_Handler,
+		},
+		{
+			MethodName: "ListWithdrawOrders",
+			Handler:    _Ledger_ListWithdrawOrders_Handler,
+		},
+		{
+			MethodName: "ReviewWithdrawOrder",
+			Handler:    _Ledger_ReviewWithdrawOrder_Handler,
+		},
+		{
+			MethodName: "CompleteWithdrawOrder",
+			Handler:    _Ledger_CompleteWithdrawOrder_Handler,
+		},
+		{
+			MethodName: "CreateAdjustOrder",
+			Handler:    _Ledger_CreateAdjustOrder_Handler,
+		},
+		{
+			MethodName: "ListAdjustOrders",
+			Handler:    _Ledger_ListAdjustOrders_Handler,
+		},
+		{
+			MethodName: "ReviewAdjustOrder",
+			Handler:    _Ledger_ReviewAdjustOrder_Handler,
+		},
+		{
+			MethodName: "OperateFixedReserve",
+			Handler:    _Ledger_OperateFixedReserve_Handler,
+		},
+		{
+			MethodName: "GrantAdvance",
+			Handler:    _Ledger_GrantAdvance_Handler,
+		},
+		{
+			MethodName: "OperateManualFreeze",
+			Handler:    _Ledger_OperateManualFreeze_Handler,
+		},
+		{
+			MethodName: "TransferMerchantBalance",
+			Handler:    _Ledger_TransferMerchantBalance_Handler,
+		},
+		{
+			MethodName: "ListHolidays",
+			Handler:    _Ledger_ListHolidays_Handler,
+		},
+		{
+			MethodName: "UpsertHoliday",
+			Handler:    _Ledger_UpsertHoliday_Handler,
+		},
+		{
+			MethodName: "DeleteHoliday",
+			Handler:    _Ledger_DeleteHoliday_Handler,
+		},
+		{
+			MethodName: "SyncHolidays",
+			Handler:    _Ledger_SyncHolidays_Handler,
+		},
+		{
+			MethodName: "ListCommissionRules",
+			Handler:    _Ledger_ListCommissionRules_Handler,
+		},
+		{
+			MethodName: "UpsertCommissionRule",
+			Handler:    _Ledger_UpsertCommissionRule_Handler,
+		},
+		{
+			MethodName: "ListCommissionPlans",
+			Handler:    _Ledger_ListCommissionPlans_Handler,
+		},
+		{
+			MethodName: "UpsertCommissionPlan",
+			Handler:    _Ledger_UpsertCommissionPlan_Handler,
+		},
+		{
+			MethodName: "ListCommissions",
+			Handler:    _Ledger_ListCommissions_Handler,
+		},
+		{
+			MethodName: "GenerateCommissionStatement",
+			Handler:    _Ledger_GenerateCommissionStatement_Handler,
+		},
+		{
+			MethodName: "ReviewCommissionStatement",
+			Handler:    _Ledger_ReviewCommissionStatement_Handler,
+		},
+		{
+			MethodName: "PayCommissionStatement",
+			Handler:    _Ledger_PayCommissionStatement_Handler,
+		},
+		{
+			MethodName: "ListReconcileBatches",
+			Handler:    _Ledger_ListReconcileBatches_Handler,
+		},
+		{
+			MethodName: "CreateReconcileBatch",
+			Handler:    _Ledger_CreateReconcileBatch_Handler,
+		},
+		{
+			MethodName: "ListReconcileDiffs",
+			Handler:    _Ledger_ListReconcileDiffs_Handler,
+		},
+		{
+			MethodName: "HandleReconcileDiff",
+			Handler:    _Ledger_HandleReconcileDiff_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

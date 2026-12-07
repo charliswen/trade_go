@@ -9,8 +9,10 @@ import {
   Card,
   Input,
   Label,
+  PaginationBar,
   Select,
   Textarea,
+  useClientPagination,
 } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { APP_STATUS_META, APP_TYPE_META, copyToClipboard } from './constants';
@@ -26,6 +28,15 @@ export function MerchantAppsTab({
 }) {
   const [apps, setApps] = useState<MerchantAppInfo[]>(initialApps);
   const [statusFilter, setStatusFilter] = useState<number>(0);
+  const {
+    page,
+    pageSize,
+    total,
+    pageItems: pagedApps,
+    setPage,
+    setPageSize,
+    resetPage,
+  } = useClientPagination(apps, 10);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -47,11 +58,12 @@ export function MerchantAppsTab({
   useEffect(() => {
     setApps(initialApps);
     setStatusFilter(0);
+    resetPage();
     setFormOpen(false);
     setEditingApp(null);
     setError('');
     setNotice('');
-  }, [initialApps, merchant.id]);
+  }, [initialApps, merchant.id, resetPage]);
 
   const loadApps = useCallback(
     async (targetStatus: number) => {
@@ -73,6 +85,7 @@ export function MerchantAppsTab({
 
   const handleFilterChange = (next: number) => {
     setStatusFilter(next);
+    resetPage();
     void loadApps(next);
   };
 
@@ -323,7 +336,7 @@ export function MerchantAppsTab({
         </Card>
       ) : (
         <div className="space-y-2.5">
-          {apps.map((app) => {
+          {pagedApps.map((app) => {
             const tp = APP_TYPE_META[app.app_type ?? 1] ?? {
               label: `类型 ${app.app_type}`,
               tone: 'slate' as const,
@@ -400,6 +413,16 @@ export function MerchantAppsTab({
               </Card>
             );
           })}
+          <PaginationBar
+            total={total}
+            page={page}
+            pageSize={pageSize}
+            loading={loading}
+            unit="个应用"
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
+            className="rounded-xl border border-slate-200"
+          />
         </div>
       )}
     </div>

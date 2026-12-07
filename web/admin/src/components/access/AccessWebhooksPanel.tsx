@@ -7,7 +7,7 @@ import {
   type AccessScope,
   type MerchantAppInfo,
 } from '@/lib/api';
-import { Alert, Badge, Button, Card, Input, Label, Modal, Select } from '@/components/ui';
+import { Alert, Badge, Button, Card, Input, Label, Modal, PaginationBar, Select, useClientPagination } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import {
   formatAppScopeLabel,
@@ -30,6 +30,16 @@ export function AccessWebhooksPanel({
   const [items, setItems] = useState<AccessMerchantWebhookInfo[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+
+  const {
+    page,
+    pageSize,
+    total,
+    pageItems: pagedItems,
+    setPage,
+    setPageSize,
+    resetPage,
+  } = useClientPagination(items, 20);
 
   // 编辑 / 新增弹窗
   const [editOpen, setEditOpen] = useState(false);
@@ -56,6 +66,10 @@ export function AccessWebhooksPanel({
       setLoading(false);
     }
   }, [scope, merchantId]);
+
+  useEffect(() => {
+    resetPage();
+  }, [scope, merchantId, resetPage]);
 
   useEffect(() => {
     void loadWebhooks();
@@ -162,7 +176,7 @@ export function AccessWebhooksPanel({
                   </td>
                 </tr>
               ) : (
-                items.map((item) => {
+                pagedItems.map((item) => {
                   const stMeta = RULE_STATUS_META[item.status ?? 1] ?? {
                     label: `状态 ${item.status}`,
                     tone: 'slate' as const,
@@ -222,6 +236,15 @@ export function AccessWebhooksPanel({
             </tbody>
           </table>
         </div>
+        <PaginationBar
+          total={total}
+          page={page}
+          pageSize={pageSize}
+          loading={loading}
+          unit="条回调配置"
+          onPageChange={setPage}
+          onPageSizeChange={setPageSize}
+        />
       </Card>
 
       <Modal

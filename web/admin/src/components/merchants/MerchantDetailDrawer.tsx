@@ -9,16 +9,20 @@ import {
   Copy,
   FileText,
   KeyRound,
+  Landmark,
   RefreshCw,
   ShieldCheck,
   Users,
+  Wallet,
 } from 'lucide-react';
 import {
   adminApi,
+  type FinanceAccountInfo,
   type GetMerchantResp,
   type MerchantGroupInfo,
   type MerchantInfo,
 } from '@/lib/api';
+import { formatMoneyCell, ACCOUNT_STATUS_META } from '@/components/finance/constants';
 import {
   Alert,
   Badge,
@@ -70,6 +74,9 @@ export function MerchantDetailDrawer({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [copiedNo, setCopiedNo] = useState(false);
+  const [financeAccounts, setFinanceAccounts] = useState<FinanceAccountInfo[]>([]);
+  const [financeLoading, setFinanceLoading] = useState(false);
+  const [financeNotice, setFinanceNotice] = useState('');
 
   // 状态变更弹窗
   const [statusModalOpen, setStatusModalOpen] = useState(false);
@@ -82,13 +89,32 @@ export function MerchantDetailDrawer({
     if (!merchantId) return;
     setLoading(true);
     setError('');
+    setFinanceLoading(true);
+    setFinanceNotice('');
     try {
-      const res = await adminApi.getMerchant(merchantId);
+      const [res, finRes] = await Promise.all([
+        adminApi.getMerchant(merchantId),
+        adminApi
+          .listFinanceAccounts({
+            page: 1,
+            page_size: 20,
+            owner_type: 1,
+            owner_id: merchantId,
+          })
+          .catch(() => null),
+      ]);
       setDetail(res);
+      if (finRes) {
+        setFinanceAccounts(finRes.items ?? []);
+      } else {
+        setFinanceAccounts([]);
+        setFinanceNotice('暂无资金账户查询权限或账务服务未就绪');
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : '加载商户详情失败');
     } finally {
       setLoading(false);
+      setFinanceLoading(false);
     }
   }, [merchantId]);
 
@@ -96,6 +122,8 @@ export function MerchantDetailDrawer({
     if (!merchantId) {
       setDetail(null);
       setError('');
+      setFinanceAccounts([]);
+      setFinanceNotice('');
       setStatusModalOpen(false);
       return;
     }
@@ -297,6 +325,115 @@ export function MerchantDetailDrawer({
                     变更商户状态
                   </Button>
                 </div>
+              </div>
+
+              {/* 多币种六池余额概览卡片 */}
+              <div className="rounded-xl border border-slate-200 bg-white p-3.5 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Wallet className="h-4 w-4 text-indigo-600" />
+                    <span className="text-xs font-semibold text-slate-900">
+                      多币种六池资金概览
+                    </span>
+                    <Badge tone="indigo">{financeAccounts.length} 个币种账户</Badge>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        onClose();
+                        navigate(`/finance/accounts?owner_type=1&owner_id=${merchant.id}`);
+                      }}
+                    >
+                      <Wallet className="h-3.5 w-3.5" />
+                      账户与流水
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => {
+                        onClose();
+                        navigate(`/finance/operations?merchant_id=${merchant.id}`);
+                      }}
+                    >
+                      <Landmark className="h-3.5 w-3.5" />
+                      提现 / 内充 / 调账
+                    </Button>
+                  </div>
+                </div>
+
+                {financeLoading && financeAccounts.length === 0 ? (
+                  <div className="text-xs text-slate-400 py-2">正在加载账户余额...</div>
+                ) : financeNotice ? (
+                  <div className="text-xs text-slate-400 py-1">{financeNotice}</div>
+                ) : financeAccounts.length === 0 ? (
+                  <div className="text-xs text-slate-400 py-1">
+                    暂未开立资金账户，可在「账户与流水」中开户或等待首笔交易入账自动创建。
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {financeAccounts.map((acc) => {
+                      const accSt = ACCOUNT_STATUS_META[acc.status];
+                      return (
+                        <div
+                          key={acc.id}
+                          className="rounded-lg border border-slate-200/80 bg-slate-50/70 px-3 py-2 flex flex-wrap items-center justify-between gap-3 text-xs"
+                        >
+                          <div className="flex items-center gap-2 min-w-[140px]">
+                            <Badge tone="slate">{acc.currency}</Badge>
+                            <Badge tone={accSt?.tone ?? 'slate'}>
+                              {accSt?.label ?? `状态${acc.status}`}
+                            </Badge>
+                            <span className="font-mono text-[11px] text-slate-400">
+                              #{acc.id}
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono">
+                            <span>
+                              <span className="text-slate-400 mr-1">可用</span>
+                              <strong className="text-emerald-700">
+                                {formatMoneyCell(acc.available_balance)}
+                              </strong>
+                            </span>
+                            <span>
+                              <span className="text-slate-400 mr-1">待结</span>
+                              <span className="text-sky-700">
+                                {formatMoneyCell(acc.pending_balance)}
+                              </span>
+                            </span>
+                            <span>
+                              <span className="text-slate-400 mr-1">冻结</span>
+                              <span className="text-amber-700">
+                                {formatMoneyCell(acc.frozen_balance)}
+                              </span>
+                            </span>
+                            <span>
+                              <span className="text-slate-400 mr-1">滚保</span>
+                              <span className="text-indigo-700">
+                                {formatMoneyCell(acc.rolling_reserve_balance)}
+                              </span>
+                            </span>
+                            <span>
+                              <span className="text-slate-400 mr-1">定额保</span>
+                              <span className="text-indigo-700">
+                                {formatMoneyCell(acc.fixed_reserve_balance)}
+                              </span>
+                            </span>
+                            <span>
+                              <span className="text-slate-400 mr-1">预支</span>
+                              <span className="text-rose-700">
+                                {formatMoneyCell(acc.advance_balance)}
+                              </span>
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
 
               {/* 4 标签切换栏 */}

@@ -3,6 +3,9 @@ import { Layout } from '@/components/Layout';
 import { AccessSecurityPage } from '@/pages/AccessSecurityPage';
 import { ChannelsPage } from '@/pages/ChannelsPage';
 import { ChannelAccountSetupPage } from '@/pages/ChannelAccountSetupPage';
+import { FinanceAccountsPage } from '@/pages/FinanceAccountsPage';
+import { FinanceOperationsPage } from '@/pages/FinanceOperationsPage';
+import { FinanceSettlementPage } from '@/pages/FinanceSettlementPage';
 import { MerchantsPage } from '@/pages/MerchantsPage';
 import { ModuleWorkspacePage } from '@/pages/ModuleWorkspacePage';
 import { OverviewPage } from '@/pages/OverviewPage';
@@ -26,9 +29,9 @@ export default function App() {
         <Route path="/disputes" element={<ModuleWorkspacePage />} />
 
         {/* 财务与清结算 */}
-        <Route path="/finance/accounts" element={<ModuleWorkspacePage />} />
-        <Route path="/finance/operations" element={<ModuleWorkspacePage />} />
-        <Route path="/finance/settlement" element={<ModuleWorkspacePage />} />
+        <Route path="/finance/accounts" element={<FinanceAccountsPage />} />
+        <Route path="/finance/operations" element={<FinanceOperationsPage />} />
+        <Route path="/finance/settlement" element={<FinanceSettlementPage />} />
 
         {/* 渠道与路由 */}
         <Route path="/channels" element={<ChannelsPage />} />

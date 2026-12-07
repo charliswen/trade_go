@@ -1,5 +1,8 @@
 import {
+  useCallback,
   useEffect,
+  useMemo,
+  useState,
   type ButtonHTMLAttributes,
   type HTMLAttributes,
   type InputHTMLAttributes,
@@ -8,7 +11,7 @@ import {
   type TextareaHTMLAttributes,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { cn } from '@/lib/cn';
 
 type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
@@ -396,4 +399,121 @@ export function Modal({
     </div>,
     document.body,
   );
+}
+
+export const DEFAULT_PAGE_SIZE_OPTIONS = [10, 20, 50, 100] as const;
+
+export function PaginationBar({
+  total,
+  page,
+  pageSize,
+  loading = false,
+  unit = '条记录',
+  pageSizeOptions = DEFAULT_PAGE_SIZE_OPTIONS,
+  onPageChange,
+  onPageSizeChange,
+  className,
+}: {
+  total: number;
+  page: number;
+  pageSize: number;
+  loading?: boolean;
+  unit?: string;
+  pageSizeOptions?: readonly number[];
+  onPageChange: (nextPage: number) => void;
+  onPageSizeChange: (nextPageSize: number) => void;
+  className?: string;
+}) {
+  const safePageSize = Math.max(1, pageSize);
+  const totalPages = Math.max(1, Math.ceil(total / safePageSize));
+  const safePage = Math.min(Math.max(1, page), totalPages);
+
+  return (
+    <div
+      className={cn(
+        'px-4 py-3 border-t border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600',
+        className,
+      )}
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        <span>
+          共 <strong className="font-mono text-slate-900">{total}</strong> {unit}
+        </span>
+        <span className="text-slate-300">|</span>
+        <span>每页</span>
+        <Select
+          value={safePageSize}
+          disabled={loading}
+          onChange={(e) => onPageSizeChange(Number(e.target.value))}
+          className="h-7 w-22 text-xs"
+        >
+          {pageSizeOptions.map((opt) => (
+            <option key={opt} value={opt}>
+              {opt} 条
+            </option>
+          ))}
+        </Select>
+      </div>
+
+      <div className="flex items-center gap-2">
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          disabled={safePage <= 1 || loading}
+          onClick={() => onPageChange(Math.max(1, safePage - 1))}
+        >
+          <ChevronLeft className="h-3.5 w-3.5" />
+          上一页
+        </Button>
+        <span className="font-mono px-1.5 text-slate-700">
+          第 {safePage} / {totalPages} 页
+        </span>
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          disabled={safePage >= totalPages || loading}
+          onClick={() => onPageChange(Math.min(totalPages, safePage + 1))}
+        >
+          下一页
+          <ChevronRight className="h-3.5 w-3.5" />
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+export function useClientPagination<T>(items: readonly T[], initialPageSize = 20) {
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSizeState] = useState(initialPageSize);
+
+  const total = items.length;
+  const totalPages = Math.max(1, Math.ceil(total / Math.max(1, pageSize)));
+  const safePage = Math.min(Math.max(1, page), totalPages);
+
+  const pageItems = useMemo(() => {
+    const start = (safePage - 1) * pageSize;
+    return items.slice(start, start + pageSize);
+  }, [items, safePage, pageSize]);
+
+  const setPageSize = useCallback((nextSize: number) => {
+    setPageSizeState(nextSize);
+    setPage(1);
+  }, []);
+
+  const resetPage = useCallback(() => {
+    setPage(1);
+  }, []);
+
+  return {
+    page: safePage,
+    pageSize,
+    total,
+    totalPages,
+    pageItems,
+    setPage,
+    setPageSize,
+    resetPage,
+  };
 }

@@ -7,3 +7,7 @@ DB:
 Cache:
   - Host: 127.0.0.1:16379
     Type: node
+
+HolidaySync:
+  BaseURL: "https://date.nager.at"
+  TimeoutMs: 10000

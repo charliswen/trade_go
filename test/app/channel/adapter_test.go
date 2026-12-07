@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/charliswen/trade_go/app/channel/adapter"
-	"github.com/charliswen/trade_go/app/channel/adapter/sandbox"
+	"github.com/charliswen/trade_go/app/channel/adapter/impls/sandbox"
 	"github.com/charliswen/trade_go/pkg/crypto"
 	"github.com/charliswen/trade_go/pkg/httpx"
 )

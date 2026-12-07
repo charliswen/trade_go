@@ -18,7 +18,7 @@ import (
 	"github.com/shopspring/decimal"
 
 	"github.com/charliswen/trade_go/app/channel/adapter"
-	"github.com/charliswen/trade_go/app/channel/adapter/payplus"
+	"github.com/charliswen/trade_go/app/channel/adapter/impls/payplus"
 	pkcrypto "github.com/charliswen/trade_go/pkg/crypto"
 )
 

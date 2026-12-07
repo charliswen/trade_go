@@ -10,7 +10,7 @@ import (
 	"github.com/shopspring/decimal"
 
 	"github.com/charliswen/trade_go/app/channel/adapter"
-	"github.com/charliswen/trade_go/app/channel/adapter/sandbox"
+	"github.com/charliswen/trade_go/app/channel/adapter/impls/sandbox"
 )
 
 func newSandboxTestCred(whitelist string) adapter.AccountCredentials {

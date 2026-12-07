@@ -23,8 +23,7 @@ import (
 	"github.com/zeromicro/go-zero/core/stores/sqlx"
 
 	"github.com/charliswen/trade_go/app/channel/adapter"
-	"github.com/charliswen/trade_go/app/channel/adapter/payplus"
-	"github.com/charliswen/trade_go/app/channel/adapter/sandbox"
+	"github.com/charliswen/trade_go/app/channel/adapter/impls"
 	"github.com/charliswen/trade_go/app/channel/job/internal/config"
 	"github.com/charliswen/trade_go/app/channel/job/worker"
 	"github.com/charliswen/trade_go/app/channel/model"
@@ -46,13 +45,7 @@ func main() {
 	conf.MustLoad(*configFile, &c)
 
 	conn := sqlx.NewMysql(c.DB.DataSource)
-	reg := adapter.NewRegistry()
-	if err := reg.Register(sandbox.New()); err != nil {
-		panic(err)
-	}
-	if err := reg.Register(payplus.New()); err != nil {
-		panic(err)
-	}
+	reg := impls.MustNewRegistry()
 
 	aead, err := buildAEAD(c.CredentialCrypto)
 	if err != nil {

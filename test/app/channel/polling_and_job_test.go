@@ -6,6 +6,7 @@ import (
 
 	"github.com/shopspring/decimal"
 
+	"github.com/charliswen/trade_go/app/channel/adapter/impls"
 	"github.com/charliswen/trade_go/app/channel/governor"
 	"github.com/charliswen/trade_go/app/channel/job/worker"
 	"github.com/charliswen/trade_go/app/channel/router"
@@ -91,5 +92,18 @@ func TestChannelJobPublishersBasic(t *testing.T) {
 	bridge := worker.NewHTTPBridgePublisher("", "", 0)
 	if err := bridge.Publish(context.Background(), "trade.channel.balance_low", "ACC_1", []byte(`{}`)); err == nil {
 		t.Fatal("expected HTTPBridgePublisher with empty endpoint to fail")
+	}
+}
+
+// TestImplsAdapterRegistry 验证集中注册入口 impls.NewRegistry 可无冲突注册全部内置与真实上游适配器。
+func TestImplsAdapterRegistry(t *testing.T) {
+	reg, err := impls.NewRegistry()
+	if err != nil {
+		t.Fatalf("impls.NewRegistry failed: %v", err)
+	}
+	for _, code := range []string{"sandbox", "payplus"} {
+		if _, ok := reg.Get(code); !ok {
+			t.Fatalf("expected adapter %q to be registered", code)
+		}
 	}
 }

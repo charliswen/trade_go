@@ -48,9 +48,12 @@ func channelWebhookHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 			errx.WriteError(w, r, errx.BadRequest("missing channel or callback token"))
 			return
 		}
-		var bizType int32 = 1 // 1: 代收，2: 代付
-		if bizStr == "payout" {
+		var bizType int32 = 1 // 1: 代收，2: 代付，3: 代收退款
+		switch bizStr {
+		case "payout":
 			bizType = 2
+		case "refund":
+			bizType = 3
 		}
 
 		// 限制单次回调请求体最大 2MB，防止恶意大包攻击
@@ -101,6 +104,14 @@ func channelWebhookHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 				StandardStatus: parsed.StandardStatus,
 				SuccessAmount:  parsed.SuccessAmount,
 				ChannelLogId:   parsed.ChannelLogId,
+			})
+		} else if bizType == 3 {
+			_, err = svcCtx.PayinRpc.HandleRefundCallback(r.Context(), &payinpb.HandleRefundCallbackReq{
+				TraceId:         traceID,
+				RefundNo:        parsed.OrderNo,
+				ChannelRefundNo: parsed.ChannelOrderNo,
+				StandardStatus:  parsed.StandardStatus,
+				ChannelLogId:    parsed.ChannelLogId,
 			})
 		} else {
 			_, err = svcCtx.PayinRpc.HandleChannelCallback(r.Context(), &payinpb.HandleChannelCallbackReq{

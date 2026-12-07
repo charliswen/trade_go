@@ -21,6 +21,21 @@ message PayinOrderInfo {
   int32 notify_status = 14;
   string pay_url = 15;
   string created_at = 16;
+  string merchant_no = 17;
+  string actual_paid_amount = 18;
+  string channel_cost_fee = 19;
+  string platform_profit = 20;
+  string settle_amount = 21;
+  string refunded_amount = 22;
+  string account_code = 23;
+  uint64 channel_product_id = 24;
+  int32 ledger_status = 25;
+  string std_error_code = 26;
+  string raw_error_code = 27;
+  string fail_reason = 28;
+  string paid_at = 29;
+  string notify_url = 30;
+  string return_url = 31;
 }
 
 message CreatePayinOrderReq {
@@ -35,6 +50,18 @@ message CreatePayinOrderReq {
   string client_ip = 9;
   string return_url = 10;
   string notify_url = 11;
+  string merchant_no = 12;
+  string subject = 13;
+  string member_id = 14;
+  string payer_name = 15;
+  string payer_email = 16;
+  string payer_phone = 17;
+  string device_id = 18;
+  string extra_param = 19;
+  int32 order_from = 20; // 1:API网关; 2:商户后台; 3:运营后台; 4:测试网关
+  int64 t1_unix_ms = 21;
+  repeated uint64 group_ids = 22;
+  repeated uint64 agent_chain = 23;
 }
 
 message CreatePayinOrderResp {
@@ -59,6 +86,8 @@ message ListPayinOrdersReq {
   string currency = 5;
   int32 status = 6;
   string order_no = 7;
+  string merchant_order_no = 8;
+  string method_code = 9;
 }
 
 message ListPayinOrdersResp {
@@ -73,11 +102,83 @@ message HandleChannelCallbackReq {
   string standard_status = 4;
   string paid_amount = 5;
   uint64 channel_log_id = 6;
+  string std_error_code = 7;
+  string raw_error_code = 8;
+  string fail_reason = 9;
 }
 
 message HandleChannelCallbackResp {
   bool transitioned = 1;
   int32 current_status = 2;
+}
+
+message HandleRefundCallbackReq {
+  string trace_id = 1;
+  string refund_no = 2;
+  string channel_refund_no = 3;
+  string standard_status = 4;
+  uint64 channel_log_id = 5;
+  string fail_reason = 6;
+}
+
+message HandleRefundCallbackResp {
+  bool transitioned = 1;
+  int32 current_status = 2;
+  int32 deduct_status = 3;
+  string ledger_journal_no = 4;
+}
+
+message SyncPayinOrderReq {
+  string trace_id = 1;
+  string order_no = 2;
+  int32 trigger_type = 3; // 1:定时查单; 3:人工同步
+  uint64 operator_id = 4;
+}
+
+message SyncPayinOrderResp {
+  bool transitioned = 1;
+  PayinOrderInfo order = 2;
+}
+
+message ClosePayinOrderReq {
+  string trace_id = 1;
+  string order_no = 2;
+  string reason = 3;
+  uint64 operator_id = 4;
+}
+
+message ClosePayinOrderResp {
+  bool closed = 1;
+  int32 current_status = 2;
+}
+
+message PayinOrderLogInfo {
+  uint64 id = 1;
+  string order_no = 2;
+  uint64 merchant_id = 3;
+  int32 event_type = 4;
+  int32 from_status = 5;
+  int32 to_status = 6;
+  string channel_code = 7;
+  uint64 channel_log_id = 8;
+  string notify_no = 9;
+  int32 operator_type = 10;
+  uint64 operator_id = 11;
+  string trace_id = 12;
+  string result_code = 13;
+  string remark = 14;
+  string created_at = 15;
+}
+
+message ListPayinOrderLogsReq {
+  string order_no = 1;
+  int64 page = 2;
+  int64 page_size = 3;
+}
+
+message ListPayinOrderLogsResp {
+  int64 total = 1;
+  repeated PayinOrderLogInfo items = 2;
 }
 
 message CreateRefundReq {
@@ -88,11 +189,312 @@ message CreateRefundReq {
   int32 reason_type = 5;
   string reason_detail = 6;
   uint64 operator_id = 7;
+  int32 operator_type = 8; // 1:系统自动; 2:运营人工; 3:商户发起
+  string merchant_refund_no = 9;
 }
 
 message CreateRefundResp {
   string refund_no = 1;
   int32 status = 2;
+  int32 deduct_status = 3;
+  string refund_fee = 4;
+  string ledger_journal_no = 5;
+  string pending_deduct_no = 6;
+}
+
+message PayinRefundInfo {
+  uint64 id = 1;
+  string refund_no = 2;
+  string idempotent_key = 3;
+  string order_no = 4;
+  uint64 merchant_id = 5;
+  string merchant_order_no = 6;
+  string merchant_refund_no = 7;
+  string channel_code = 8;
+  string channel_refund_no = 9;
+  string currency = 10;
+  string order_amount = 11;
+  string refund_amount = 12;
+  string refund_fee = 13;
+  string merchant_deduct_amount = 14;
+  int32 reason_code = 15;
+  string reason_detail = 16;
+  int32 status = 17;
+  int32 deduct_status = 18;
+  string ledger_journal_no = 19;
+  string pending_deduct_no = 20;
+  string fail_reason = 21;
+  string created_at = 22;
+}
+
+message ListPayinRefundsReq {
+  int64 page = 1;
+  int64 page_size = 2;
+  uint64 merchant_id = 3;
+  string order_no = 4;
+  string refund_no = 5;
+  int32 status = 6;
+}
+
+message ListPayinRefundsResp {
+  int64 total = 1;
+  repeated PayinRefundInfo items = 2;
+}
+
+message PayinCreateFailInfo {
+  uint64 id = 1;
+  string fail_no = 2;
+  uint64 merchant_id = 3;
+  string merchant_no = 4;
+  string merchant_order_no = 5;
+  string order_no = 6;
+  string method_code = 7;
+  string currency = 8;
+  string amount = 9;
+  string channel_code = 10;
+  int32 fail_stage = 11;
+  string std_error_code = 12;
+  string raw_error_code = 13;
+  string fail_reason = 14;
+  int32 handle_status = 15;
+  string created_at = 16;
+}
+
+message ListPayinCreateFailsReq {
+  int64 page = 1;
+  int64 page_size = 2;
+  uint64 merchant_id = 3;
+  string merchant_order_no = 4;
+  string channel_code = 5;
+  int32 fail_stage = 6;
+}
+
+message ListPayinCreateFailsResp {
+  int64 total = 1;
+  repeated PayinCreateFailInfo items = 2;
+}
+
+// 供 gateway 独立拉取商户代收验签凭据与代收 IP 白名单（物理隔离于代付域）。
+message GetMerchantPayinAuthReq {
+  uint64 merchant_id = 1;
+  uint64 app_id = 2;
+  int32 env = 3; // 0:不限; 1:Sandbox; 2:Production
+}
+
+message GetMerchantPayinAuthResp {
+  bool has_key = 1;
+  string key_no = 2;
+  string sign_alg = 3;
+  string public_key_pem = 4;
+  string hmac_secret = 5; // 经 AEAD 解密后仅在内网 RPC 透传给 gateway 验签
+  string ip_whitelist = 6; // 逗号分隔的启用中代收 IP/CIDR 白名单
+}
+
+message PayinMerchantKeyInfo {
+  uint64 id = 1;
+  string key_no = 2;
+  uint64 merchant_id = 3;
+  uint64 app_id = 4;
+  int32 env = 5;
+  string key_name = 6;
+  string sign_alg = 7;
+  uint32 key_bits = 8;
+  string public_key = 9;
+  bool has_secret = 10;
+  int32 status = 11;
+  string created_at = 12;
+}
+
+message UpsertPayinMerchantKeyReq {
+  string key_no = 1;
+  uint64 merchant_id = 2;
+  uint64 app_id = 3;
+  int32 env = 4;
+  string key_name = 5;
+  string sign_alg = 6;
+  uint32 key_bits = 7;
+  string public_key = 8;
+  string hmac_secret_plain = 9; // 明文传入后由 payin-rpc 用 AEAD 加密落库，不回显
+  int32 status = 10;
+  uint64 operator_id = 11;
+}
+
+message UpsertPayinMerchantKeyResp {
+  PayinMerchantKeyInfo key = 1;
+}
+
+message ListPayinMerchantKeysReq {
+  uint64 merchant_id = 1;
+  uint64 app_id = 2;
+  int32 status = 3;
+}
+
+message ListPayinMerchantKeysResp {
+  repeated PayinMerchantKeyInfo items = 1;
+}
+
+message PayinMerchantIPInfo {
+  uint64 id = 1;
+  uint64 merchant_id = 2;
+  uint64 app_id = 3;
+  string ip_addr = 4;
+  int32 status = 5;
+  string remark = 6;
+  string created_at = 7;
+}
+
+message UpsertPayinMerchantIPReq {
+  uint64 merchant_id = 1;
+  uint64 app_id = 2;
+  string ip_addr = 3;
+  int32 status = 4;
+  string remark = 5;
+  uint64 operator_id = 6;
+}
+
+message UpsertPayinMerchantIPResp {
+  PayinMerchantIPInfo item = 1;
+}
+
+message ListPayinMerchantIPsReq {
+  uint64 merchant_id = 1;
+  uint64 app_id = 2;
+  int32 status = 3;
+}
+
+message ListPayinMerchantIPsResp {
+  repeated PayinMerchantIPInfo items = 1;
+}
+
+message PayinMerchantProductInfo {
+  uint64 id = 1;
+  uint64 merchant_id = 2;
+  uint64 app_id = 3;
+  string method_code = 4;
+  string country_code = 5;
+  string currency = 6;
+  string min_amount = 7;
+  string max_amount = 8;
+  string daily_limit = 9;
+  int32 status = 10;
+  string remark = 11;
+}
+
+message UpsertPayinMerchantProductReq {
+  uint64 merchant_id = 1;
+  uint64 app_id = 2;
+  string method_code = 3;
+  string country_code = 4;
+  string currency = 5;
+  string min_amount = 6;
+  string max_amount = 7;
+  string daily_limit = 8;
+  int32 status = 9;
+  string remark = 10;
+}
+
+message UpsertPayinMerchantProductResp {
+  PayinMerchantProductInfo item = 1;
+}
+
+message ListPayinMerchantProductsReq {
+  uint64 merchant_id = 1;
+  uint64 app_id = 2;
+  int32 status = 3;
+}
+
+message ListPayinMerchantProductsResp {
+  repeated PayinMerchantProductInfo items = 1;
+}
+
+message PayinMerchantWebhookInfo {
+  uint64 id = 1;
+  uint64 merchant_id = 2;
+  uint64 app_id = 3;
+  string notify_url = 4;
+  string return_url = 5;
+  string subscribe_events = 6;
+  int32 status = 7;
+}
+
+message UpsertPayinMerchantWebhookReq {
+  uint64 merchant_id = 1;
+  uint64 app_id = 2;
+  string notify_url = 3;
+  string return_url = 4;
+  string subscribe_events = 5;
+  int32 status = 6;
+  uint64 operator_id = 7;
+}
+
+message UpsertPayinMerchantWebhookResp {
+  PayinMerchantWebhookInfo item = 1;
+}
+
+message GetPayinMerchantWebhookReq {
+  uint64 merchant_id = 1;
+  uint64 app_id = 2;
+}
+
+message GetPayinMerchantWebhookResp {
+  PayinMerchantWebhookInfo item = 1;
+}
+
+message PayinFeeRuleInfo {
+  uint64 id = 1;
+  string rule_code = 2;
+  int32 target_type = 3;
+  string target_value = 4;
+  int32 fee_scene = 5;
+  string method_code = 6;
+  string country_code = 7;
+  string currency = 8;
+  string channel_code = 9;
+  int32 calc_mode = 10;
+  string rate = 11;
+  string fixed_fee = 12;
+  string min_fee = 13;
+  string max_fee = 14;
+  string fee_currency = 15;
+  int64 priority = 16;
+  uint64 version = 17;
+  int32 status = 18;
+  string remark = 19;
+}
+
+message UpsertPayinFeeRuleReq {
+  string rule_code = 1;
+  int32 target_type = 2;
+  string target_value = 3;
+  int32 fee_scene = 4;
+  string method_code = 5;
+  string country_code = 6;
+  string currency = 7;
+  string channel_code = 8;
+  int32 calc_mode = 9;
+  string rate = 10;
+  string fixed_fee = 11;
+  string min_fee = 12;
+  string max_fee = 13;
+  string fee_currency = 14;
+  int64 priority = 15;
+  int32 status = 16;
+  string remark = 17;
+}
+
+message UpsertPayinFeeRuleResp {
+  PayinFeeRuleInfo item = 1;
+}
+
+message ListPayinFeeRulesReq {
+  int32 fee_scene = 1;
+  int32 target_type = 2;
+  string target_value = 3;
+  int32 status = 4;
+}
+
+message ListPayinFeeRulesResp {
+  repeated PayinFeeRuleInfo items = 1;
 }
 
 service Payin {
@@ -100,5 +502,24 @@ service Payin {
   rpc GetPayinOrder(GetPayinOrderReq) returns (GetPayinOrderResp);
   rpc ListPayinOrders(ListPayinOrdersReq) returns (ListPayinOrdersResp);
   rpc HandleChannelCallback(HandleChannelCallbackReq) returns (HandleChannelCallbackResp);
+  rpc HandleRefundCallback(HandleRefundCallbackReq) returns (HandleRefundCallbackResp);
+  rpc SyncPayinOrder(SyncPayinOrderReq) returns (SyncPayinOrderResp);
+  rpc ClosePayinOrder(ClosePayinOrderReq) returns (ClosePayinOrderResp);
+  rpc ListPayinOrderLogs(ListPayinOrderLogsReq) returns (ListPayinOrderLogsResp);
   rpc CreateRefund(CreateRefundReq) returns (CreateRefundResp);
+  rpc ListPayinRefunds(ListPayinRefundsReq) returns (ListPayinRefundsResp);
+  rpc ListPayinCreateFails(ListPayinCreateFailsReq) returns (ListPayinCreateFailsResp);
+
+  // 代收商户接入安全与收费规则（物理隔离于代付域）
+  rpc GetMerchantPayinAuth(GetMerchantPayinAuthReq) returns (GetMerchantPayinAuthResp);
+  rpc UpsertPayinMerchantKey(UpsertPayinMerchantKeyReq) returns (UpsertPayinMerchantKeyResp);
+  rpc ListPayinMerchantKeys(ListPayinMerchantKeysReq) returns (ListPayinMerchantKeysResp);
+  rpc UpsertPayinMerchantIP(UpsertPayinMerchantIPReq) returns (UpsertPayinMerchantIPResp);
+  rpc ListPayinMerchantIPs(ListPayinMerchantIPsReq) returns (ListPayinMerchantIPsResp);
+  rpc UpsertPayinMerchantProduct(UpsertPayinMerchantProductReq) returns (UpsertPayinMerchantProductResp);
+  rpc ListPayinMerchantProducts(ListPayinMerchantProductsReq) returns (ListPayinMerchantProductsResp);
+  rpc UpsertPayinMerchantWebhook(UpsertPayinMerchantWebhookReq) returns (UpsertPayinMerchantWebhookResp);
+  rpc GetPayinMerchantWebhook(GetPayinMerchantWebhookReq) returns (GetPayinMerchantWebhookResp);
+  rpc UpsertPayinFeeRule(UpsertPayinFeeRuleReq) returns (UpsertPayinFeeRuleResp);
+  rpc ListPayinFeeRules(ListPayinFeeRulesReq) returns (ListPayinFeeRulesResp);
 }

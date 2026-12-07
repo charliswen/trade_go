@@ -43,7 +43,93 @@ func (s *PayinServer) HandleChannelCallback(ctx context.Context, in *pb.HandleCh
 	return l.HandleChannelCallback(in)
 }
 
+func (s *PayinServer) HandleRefundCallback(ctx context.Context, in *pb.HandleRefundCallbackReq) (*pb.HandleRefundCallbackResp, error) {
+	l := logic.NewHandleRefundCallbackLogic(ctx, s.svcCtx)
+	return l.HandleRefundCallback(in)
+}
+
+func (s *PayinServer) SyncPayinOrder(ctx context.Context, in *pb.SyncPayinOrderReq) (*pb.SyncPayinOrderResp, error) {
+	l := logic.NewSyncPayinOrderLogic(ctx, s.svcCtx)
+	return l.SyncPayinOrder(in)
+}
+
+func (s *PayinServer) ClosePayinOrder(ctx context.Context, in *pb.ClosePayinOrderReq) (*pb.ClosePayinOrderResp, error) {
+	l := logic.NewClosePayinOrderLogic(ctx, s.svcCtx)
+	return l.ClosePayinOrder(in)
+}
+
+func (s *PayinServer) ListPayinOrderLogs(ctx context.Context, in *pb.ListPayinOrderLogsReq) (*pb.ListPayinOrderLogsResp, error) {
+	l := logic.NewListPayinOrderLogsLogic(ctx, s.svcCtx)
+	return l.ListPayinOrderLogs(in)
+}
+
 func (s *PayinServer) CreateRefund(ctx context.Context, in *pb.CreateRefundReq) (*pb.CreateRefundResp, error) {
 	l := logic.NewCreateRefundLogic(ctx, s.svcCtx)
 	return l.CreateRefund(in)
+}
+
+func (s *PayinServer) ListPayinRefunds(ctx context.Context, in *pb.ListPayinRefundsReq) (*pb.ListPayinRefundsResp, error) {
+	l := logic.NewListPayinRefundsLogic(ctx, s.svcCtx)
+	return l.ListPayinRefunds(in)
+}
+
+func (s *PayinServer) ListPayinCreateFails(ctx context.Context, in *pb.ListPayinCreateFailsReq) (*pb.ListPayinCreateFailsResp, error) {
+	l := logic.NewListPayinCreateFailsLogic(ctx, s.svcCtx)
+	return l.ListPayinCreateFails(in)
+}
+
+// 代收商户接入安全与收费规则（物理隔离于代付域）
+func (s *PayinServer) GetMerchantPayinAuth(ctx context.Context, in *pb.GetMerchantPayinAuthReq) (*pb.GetMerchantPayinAuthResp, error) {
+	l := logic.NewGetMerchantPayinAuthLogic(ctx, s.svcCtx)
+	return l.GetMerchantPayinAuth(in)
+}
+
+func (s *PayinServer) UpsertPayinMerchantKey(ctx context.Context, in *pb.UpsertPayinMerchantKeyReq) (*pb.UpsertPayinMerchantKeyResp, error) {
+	l := logic.NewUpsertPayinMerchantKeyLogic(ctx, s.svcCtx)
+	return l.UpsertPayinMerchantKey(in)
+}
+
+func (s *PayinServer) ListPayinMerchantKeys(ctx context.Context, in *pb.ListPayinMerchantKeysReq) (*pb.ListPayinMerchantKeysResp, error) {
+	l := logic.NewListPayinMerchantKeysLogic(ctx, s.svcCtx)
+	return l.ListPayinMerchantKeys(in)
+}
+
+func (s *PayinServer) UpsertPayinMerchantIP(ctx context.Context, in *pb.UpsertPayinMerchantIPReq) (*pb.UpsertPayinMerchantIPResp, error) {
+	l := logic.NewUpsertPayinMerchantIPLogic(ctx, s.svcCtx)
+	return l.UpsertPayinMerchantIP(in)
+}
+
+func (s *PayinServer) ListPayinMerchantIPs(ctx context.Context, in *pb.ListPayinMerchantIPsReq) (*pb.ListPayinMerchantIPsResp, error) {
+	l := logic.NewListPayinMerchantIPsLogic(ctx, s.svcCtx)
+	return l.ListPayinMerchantIPs(in)
+}
+
+func (s *PayinServer) UpsertPayinMerchantProduct(ctx context.Context, in *pb.UpsertPayinMerchantProductReq) (*pb.UpsertPayinMerchantProductResp, error) {
+	l := logic.NewUpsertPayinMerchantProductLogic(ctx, s.svcCtx)
+	return l.UpsertPayinMerchantProduct(in)
+}
+
+func (s *PayinServer) ListPayinMerchantProducts(ctx context.Context, in *pb.ListPayinMerchantProductsReq) (*pb.ListPayinMerchantProductsResp, error) {
+	l := logic.NewListPayinMerchantProductsLogic(ctx, s.svcCtx)
+	return l.ListPayinMerchantProducts(in)
+}
+
+func (s *PayinServer) UpsertPayinMerchantWebhook(ctx context.Context, in *pb.UpsertPayinMerchantWebhookReq) (*pb.UpsertPayinMerchantWebhookResp, error) {
+	l := logic.NewUpsertPayinMerchantWebhookLogic(ctx, s.svcCtx)
+	return l.UpsertPayinMerchantWebhook(in)
+}
+
+func (s *PayinServer) GetPayinMerchantWebhook(ctx context.Context, in *pb.GetPayinMerchantWebhookReq) (*pb.GetPayinMerchantWebhookResp, error) {
+	l := logic.NewGetPayinMerchantWebhookLogic(ctx, s.svcCtx)
+	return l.GetPayinMerchantWebhook(in)
+}
+
+func (s *PayinServer) UpsertPayinFeeRule(ctx context.Context, in *pb.UpsertPayinFeeRuleReq) (*pb.UpsertPayinFeeRuleResp, error) {
+	l := logic.NewUpsertPayinFeeRuleLogic(ctx, s.svcCtx)
+	return l.UpsertPayinFeeRule(in)
+}
+
+func (s *PayinServer) ListPayinFeeRules(ctx context.Context, in *pb.ListPayinFeeRulesReq) (*pb.ListPayinFeeRulesResp, error) {
+	l := logic.NewListPayinFeeRulesLogic(ctx, s.svcCtx)
+	return l.ListPayinFeeRules(in)
 }

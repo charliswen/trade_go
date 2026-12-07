@@ -13,6 +13,7 @@ import (
 	"trade_go/app/merchant/rpc/merchant"
 	merchantpb "trade_go/app/merchant/rpc/pb"
 	"trade_go/app/payin/rpc/payin"
+	payinpb "trade_go/app/payin/rpc/pb"
 	"trade_go/app/payout/rpc/payout"
 	"trade_go/pkg/health"
 )
@@ -38,7 +39,10 @@ func NewServiceContext(c config.Config) *ServiceContext {
 		Enabled:      c.Auth.Enabled,
 		MaxClockSkew: time.Duration(c.Auth.MaxSkewSeconds) * time.Second,
 	}
-	provider := &rpcCredentialProvider{merchantRpc: merchantCli}
+	provider := &rpcCredentialProvider{
+		merchantRpc: merchantCli,
+		payinRpc:    payinCli,
+	}
 
 	return &ServiceContext{
 		Config:      c,
@@ -52,10 +56,11 @@ func NewServiceContext(c config.Config) *ServiceContext {
 }
 
 // rpcCredentialProvider 为 gateway 默认凭据提供者：
-// 先调用 merchant-rpc.VerifyMerchantAccess 校验商户状态、业务开关与分组/代理链；
-// 待 payin-rpc / payout-rpc 补齐商户 API 密钥与白名单查询接口后，在此按 scope 分别拉取即可无缝启用生产验签。
+//   - 先调用 merchant-rpc.VerifyMerchantAccess 校验商户状态、业务开关与分组/代理链；
+//   - 再按 BizScope 物理隔离拉取专属密钥与白名单：代收调 payin-rpc.GetMerchantPayinAuth，严禁与代付混用。
 type rpcCredentialProvider struct {
 	merchantRpc merchant.Merchant
+	payinRpc    payin.Payin
 }
 
 func (p *rpcCredentialProvider) LoadMerchantAPIAuth(ctx context.Context, scope auth.BizScope, merchantNo string, appID uint64) (*auth.MerchantAPIAuth, error) {
@@ -78,6 +83,26 @@ func (p *rpcCredentialProvider) LoadMerchantAPIAuth(ctx context.Context, scope a
 	if resp.Merchant != nil {
 		out.MerchantID = resp.Merchant.Id
 		out.MerchantNo = resp.Merchant.MerchantNo
+	}
+	if !out.Allowed || out.MerchantID == 0 {
+		return out, nil
+	}
+
+	// 代收域独立拉取代收密钥与代收 IP 白名单
+	if scope == auth.ScopePayin && p.payinRpc != nil {
+		authResp, err := p.payinRpc.GetMerchantPayinAuth(ctx, &payinpb.GetMerchantPayinAuthReq{
+			MerchantId: out.MerchantID,
+			AppId:      appID,
+		})
+		if err != nil {
+			return nil, err
+		}
+		if authResp != nil {
+			out.IPWhitelist = authResp.IpWhitelist
+			out.SignAlg = authResp.SignAlg
+			out.PublicKeyPEM = authResp.PublicKeyPem
+			out.HMACSecret = authResp.HmacSecret
+		}
 	}
 	return out, nil
 }

@@ -91,6 +91,14 @@ func (l *ParseCallbackLogic) ParseCallback(in *pb.ParseCallbackReq) (*pb.ParseCa
 		}
 		orderNo = res.OrderNo
 		channelOrderNo = res.ChannelOrderNo
+		if in.BizType == 3 {
+			if res.RefundNo != "" {
+				orderNo = res.RefundNo
+			}
+			if res.ChannelRefundNo != "" {
+				channelOrderNo = res.ChannelRefundNo
+			}
+		}
 		stdStatus = string(res.Status)
 		rawCode = res.RawCode
 		amountStr = res.Amount.String()

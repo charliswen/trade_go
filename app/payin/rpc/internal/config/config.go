@@ -6,13 +6,24 @@ import (
 	"github.com/zeromicro/go-zero/zrpc"
 )
 
-// Config 包含 gRPC 服务端配置、trade_payin 数据库连接以及依赖的渠道与风控 RPC 客户端配置。
+// CredentialCryptoConf 定义商户代收 HMAC 密钥加解密配置（版本化 AES-256-GCM）。
+type CredentialCryptoConf struct {
+	CurrentVersion string            `json:",default=v1"` // 当前加密密钥版本
+	KeysHex        map[string]string `json:",optional"`   // 版本 -> 64 位 Hex 密钥（32 字节）
+}
+
+// Config 包含 gRPC 服务端配置、trade_payin 数据库连接以及依赖的商户/渠道/账务/通知/风控 RPC 客户端配置。
 type Config struct {
 	zrpc.RpcServerConf
 	DB struct {
 		DataSource string // trade_payin MySQL DSN
 	}
-	Cache      cache.CacheConf    // Redis 行缓存配置
-	ChannelRpc zrpc.RpcClientConf // 渠道域 RPC（代收不直连任何外部 PSP）
-	RiskRpc    zrpc.RpcClientConf // 事前风控评估 RPC
+	Cache            cache.CacheConf      // Redis 行缓存配置
+	CredentialCrypto CredentialCryptoConf `json:",optional"` // 代收商户密钥 AEAD 配置
+	MerchantRpc      zrpc.RpcClientConf   `json:",optional"` // 商户域 RPC（准入校验/分组/代理链）
+	ChannelRpc       zrpc.RpcClientConf   // 渠道域 RPC（代收不直连任何外部 PSP）
+	LedgerRpc        zrpc.RpcClientConf   `json:",optional"` // 账务域 RPC（成功入账/退款扣款）
+	NotifyRpc        zrpc.RpcClientConf   `json:",optional"` // 商户通知域 RPC（异步回调投递）
+	RiskRpc          zrpc.RpcClientConf   `json:",optional"` // 事前风控评估 RPC
+	OrderExpireMins  int                  `json:",default=30"` // 默认代收订单过期分钟数
 }

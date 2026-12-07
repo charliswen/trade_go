@@ -113,13 +113,39 @@ func (l *UpsertChannelAccountLogic) UpsertChannelAccount(in *pb.UpsertChannelAcc
 	}
 
 	dailyLimit, err := parseOptionalDecimal(in.DailyLimit)
-	if err != nil {
+	if err != nil || dailyLimit.IsNegative() {
 		return nil, status.Errorf(codes.InvalidArgument, "invalid daily_limit: %v", err)
 	}
 	monthlyLimit, err := parseOptionalDecimal(in.MonthlyLimit)
-	if err != nil {
+	if err != nil || monthlyLimit.IsNegative() {
 		return nil, status.Errorf(codes.InvalidArgument, "invalid monthly_limit: %v", err)
 	}
+	pollingMin, err := parseOptionalDecimal(in.PollingMin)
+	if err != nil || pollingMin.IsNegative() {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid polling_min: %v", err)
+	}
+	pollingMax, err := parseOptionalDecimal(in.PollingMax)
+	if err != nil || pollingMax.IsNegative() {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid polling_max: %v", err)
+	}
+	if pollingMax.IsPositive() && pollingMin.GreaterThan(pollingMax) {
+		return nil, status.Error(codes.InvalidArgument, "polling_min cannot exceed polling_max")
+	}
+	pollingRoundLimit, err := parseOptionalDecimal(in.PollingRoundLimit)
+	if err != nil || pollingRoundLimit.IsNegative() {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid polling_round_limit: %v", err)
+	}
+	if in.ProxyPoolId > 0 && l.svcCtx.ProxyPoolModel != nil {
+		if prx, pErr := l.svcCtx.ProxyPoolModel.FindOne(l.ctx, int64(in.ProxyPoolId)); pErr != nil {
+			if errors.Is(pErr, model.ErrNotFound) {
+				return nil, status.Errorf(codes.NotFound, "proxy_pool_id %d not found", in.ProxyPoolId)
+			}
+			return nil, status.Errorf(codes.Internal, "query proxy pool %d failed: %v", in.ProxyPoolId, pErr)
+		} else if prx.Status != 1 {
+			return nil, status.Errorf(codes.InvalidArgument, "proxy_pool_id %d is disabled", in.ProxyPoolId)
+		}
+	}
+
 	limitCurrency := payutil.NormalizeCurrencyCode(in.LimitCurrency)
 	if limitCurrency == "" {
 		limitCurrency = "USD"
@@ -146,12 +172,18 @@ func (l *UpsertChannelAccountLogic) UpsertChannelAccount(in *pb.UpsertChannelAcc
 		CredentialsCiphertext: nullString(cipherText),
 		ExtraConfig:           nullString(extraJSON),
 		EgressProxy:           strings.TrimSpace(in.EgressProxy),
+		ProxyPoolId:           int64(in.ProxyPoolId),
 		SettlementCurrency:    payutil.NormalizeCurrencyCode(in.SettlementCurrency),
 		DailyLimit:            dailyLimit,
 		MonthlyLimit:          monthlyLimit,
 		LimitCurrency:         limitCurrency,
 		LimitTimezone:         limitTZ,
 		Weight:                weight,
+		PollingMin:            pollingMin,
+		PollingMax:            pollingMax,
+		PollingRoundLimit:     pollingRoundLimit,
+		PollingForceDrain:     boolToInt64(in.PollingForceDrain),
+		LinkedPayoutAccountId: int64(in.LinkedPayoutAccountId),
 		Status:                st,
 		Remark:                strings.TrimSpace(in.Remark),
 	}
@@ -170,12 +202,7 @@ func (l *UpsertChannelAccountLogic) UpsertChannelAccount(in *pb.UpsertChannelAcc
 		row.Id = existing.Id
 		row.MccWhitelist = existing.MccWhitelist
 		row.DomainPoolId = existing.DomainPoolId
-		row.ProxyPoolId = existing.ProxyPoolId
-		row.PollingMin = existing.PollingMin
-		row.PollingMax = existing.PollingMax
-		row.PollingRoundLimit = existing.PollingRoundLimit
-		row.PollingForceDrain = existing.PollingForceDrain
-		row.LinkedPayoutAccountId = existing.LinkedPayoutAccountId
+		// 若本次未传水位或代理池相关字段则允许按新值覆盖（显式设 0 即解除绑定）
 		if err := l.svcCtx.AccountModel.Update(l.ctx, row); err != nil {
 			return nil, status.Errorf(codes.Internal, "update channel account %q failed: %v", acctCode, err)
 		}

@@ -87,8 +87,15 @@ func (l *SelectRouteLogic) SelectRoute(in *pb.SelectRouteReq) (*pb.SelectRouteRe
 	defaultDomains := l.svcCtx.ConfigCache.ResolveDefaultDomains(l.ctx, country)
 	chCache := make(map[int64]*model.TChannel, len(products))
 	accCache := make(map[int64]*model.TChannelAccount, len(products))
+	balCache := make(map[int64]*model.TChannelBalance, len(products))
 	costSpecsCache := make(map[string][]governor.CostRuleSpec, 4)
 	pool := make([]router.ProductCandidate, 0, len(products))
+
+	// 预加载关联到代付账号的高水位代收账号集合（用于代付优先消水）
+	drainingLinkedPayoutIDs := make(map[int64]bool)
+	if in.BizType == 2 {
+		drainingLinkedPayoutIDs = l.loadDrainingLinkedPayoutAccounts(currency)
+	}
 
 	for _, prod := range products {
 		ch, ok := chCache[prod.ChannelId]
@@ -175,6 +182,46 @@ func (l *SelectRouteLogic) SelectRoute(in *pb.SelectRouteReq) (*pb.SelectRouteRe
 			}
 		}
 
+		// 3.3.1 余额水位轮循过滤与高水位优先代付消水调度（polling_min / polling_max / polling_force_drain / linked_payout_account_id）
+		drainPriority := false
+		if acc.PollingMin.IsPositive() || acc.PollingMax.IsPositive() || acc.PollingRoundLimit.IsPositive() ||
+			acc.PollingForceDrain == 1 || drainingLinkedPayoutIDs[acc.Id] {
+			balRow, loaded := balCache[acc.Id]
+			if !loaded {
+				if l.svcCtx.BalanceModel != nil {
+					if b, bErr := l.svcCtx.BalanceModel.FindOneByChannelAccountIdCurrency(l.ctx, acc.Id, currency); bErr == nil {
+						balRow = b
+					}
+				}
+				balCache[acc.Id] = balRow
+			}
+			hasBal := balRow != nil && balRow.LastQueryStatus == 1
+			avail := decimal.Zero
+			if hasBal {
+				avail = balRow.AvailableBalance
+			}
+			pDec := governor.EvaluateWaterLevelPolling(
+				int64(in.BizType),
+				governor.PollingAccountConfig{
+					AccountID:             acc.Id,
+					PollingMin:            acc.PollingMin,
+					PollingMax:            acc.PollingMax,
+					PollingRoundLimit:     acc.PollingRoundLimit,
+					ForceDrain:            acc.PollingForceDrain == 1,
+					LinkedPayoutAccountID: acc.LinkedPayoutAccountId,
+				},
+				hasBal,
+				avail,
+				amount,
+				decimal.Zero,
+				drainingLinkedPayoutIDs[acc.Id],
+			)
+			if pDec.SkipPayin || pDec.SkipPayout {
+				continue
+			}
+			drainPriority = pDec.PreferDrainPayout
+		}
+
 		// 3.4 结合 t_channel_cost_rule 预估单笔渠道成本（供路由策略 3「成本最低优先」排序）
 		estimatedFee := decimal.Zero
 		if amount.IsPositive() {
@@ -228,6 +275,7 @@ func (l *SelectRouteLogic) SelectRoute(in *pb.SelectRouteReq) (*pb.SelectRouteRe
 			ForcedWeight:             forcedWeight,
 			EstimatedFee:             estimatedFee,
 			SuccessRate:              succRate,
+			DrainPriority:            drainPriority,
 			ChannelEnabled:           ch.Status == 1,
 			AccountEnabled:           acc.Status == 1,
 			ProductEnabled:           prod.Status == 1,
@@ -310,9 +358,55 @@ func (l *SelectRouteLogic) SelectRoute(in *pb.SelectRouteReq) (*pb.SelectRouteRe
 			ProductCode:              s.ProductCode,
 			ProductName:              s.ProductName,
 			PolicyScope:              s.PolicyScope,
+			DrainPriority:            s.DrainPriority,
 		})
 	}
 	return &pb.SelectRouteResp{Candidates: out}, nil
+}
+
+// loadDrainingLinkedPayoutAccounts 查询所有配置了 linked_payout_account_id > 0 且当前命中高水位/强消水的代收账号，
+// 返回需要优先分配代付消水的代付账号 ID 集合。
+func (l *SelectRouteLogic) loadDrainingLinkedPayoutAccounts(currency string) map[int64]bool {
+	out := make(map[int64]bool)
+	if l.svcCtx == nil || l.svcCtx.DB == nil {
+		return out
+	}
+	const q = "SELECT `id`,`polling_min`,`polling_max`,`polling_round_limit`,`polling_force_drain`,`linked_payout_account_id` " +
+		"FROM `t_channel_account` WHERE `status` = 1 AND `linked_payout_account_id` > 0"
+	type linkedRow struct {
+		ID                    int64           `db:"id"`
+		PollingMin            decimal.Decimal `db:"polling_min"`
+		PollingMax            decimal.Decimal `db:"polling_max"`
+		PollingRoundLimit     decimal.Decimal `db:"polling_round_limit"`
+		PollingForceDrain     int64           `db:"polling_force_drain"`
+		LinkedPayoutAccountID int64           `db:"linked_payout_account_id"`
+	}
+	var rows []linkedRow
+	if err := l.svcCtx.DB.QueryRowsCtx(l.ctx, &rows, q); err != nil || len(rows) == 0 {
+		return out
+	}
+	for _, r := range rows {
+		cfg := governor.PollingAccountConfig{
+			AccountID:             r.ID,
+			PollingMin:            r.PollingMin,
+			PollingMax:            r.PollingMax,
+			PollingRoundLimit:     r.PollingRoundLimit,
+			ForceDrain:            r.PollingForceDrain == 1,
+			LinkedPayoutAccountID: r.LinkedPayoutAccountID,
+		}
+		hasBal := false
+		avail := decimal.Zero
+		if !cfg.ForceDrain && cfg.PollingMax.IsPositive() && l.svcCtx.BalanceModel != nil {
+			if b, err := l.svcCtx.BalanceModel.FindOneByChannelAccountIdCurrency(l.ctx, r.ID, currency); err == nil && b != nil && b.LastQueryStatus == 1 {
+				hasBal = true
+				avail = b.AvailableBalance
+			}
+		}
+		if governor.IsAccountDraining(cfg, hasBal, avail) {
+			out[r.LinkedPayoutAccountID] = true
+		}
+	}
+	return out
 }
 
 func (l *SelectRouteLogic) loadScopedPolicies(bizType int64, merchantID uint64, groupIDs, agentChain []uint64) ([]router.MerchantPolicy, error) {

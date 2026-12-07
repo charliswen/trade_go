@@ -183,6 +183,7 @@ type ProductCandidate struct {
 	ForcedWeight             *int64          // 非 nil 时由维护/熔断降权强制覆写权重（高于规则与策略权重）
 	EstimatedFee             decimal.Decimal // 预估通道单笔成本（仅策略 3 成本优先使用）
 	SuccessRate              decimal.Decimal // 近期成功率 0~1（仅策略 4 成功率优先使用，零值视为 1）
+	DrainPriority            bool            // 代付命中余额高水位/强消水时为 true，优先调度以压低上游沉淀资金
 	ChannelEnabled           bool
 	AccountEnabled           bool
 	ProductEnabled           bool
@@ -247,6 +248,7 @@ type SelectedCandidate struct {
 	ProductPriority          int64
 	MatchedRuleCode          string
 	PolicyScope              string // MERCHANT / GROUP / AGENT / GLOBAL
+	DrainPriority            bool   // 代付是否命中高水位优先消水调度
 }
 
 // EvaluateRoute 执行确定性纯内存智能路由筛选与排序：
@@ -375,6 +377,7 @@ func EvaluateRoute(
 		forcedWeight  *int64
 		estimatedFee  decimal.Decimal
 		successRate   decimal.Decimal
+		drainPriority bool
 		locked        bool
 		ruleMatched   bool
 		policyApplied bool
@@ -473,12 +476,14 @@ func EvaluateRoute(
 				SortOrder:                1000,
 				ProductPriority:          prodPrio,
 				PolicyScope:              winningScope,
+				DrainPriority:            c.DrainPriority,
 			},
 			productID:     c.ProductID,
 			accountID:     c.AccountID,
 			forcedWeight:  c.ForcedWeight,
 			estimatedFee:  c.EstimatedFee,
 			successRate:   succRate,
+			drainPriority: c.DrainPriority,
 			locked:        lockedMatch,
 			policyApplied: policySetFailover,
 		})
@@ -521,8 +526,11 @@ func EvaluateRoute(
 		}
 	}
 
-	// 4. 按命中路由规则策略稳定排序（全链路零 float64）
+	// 4. 按命中路由规则策略稳定排序（全链路零 float64；代付高水位消水候选优先）
 	sort.SliceStable(items, func(i, j int) bool {
+		if in.BizType == 2 && items[i].drainPriority != items[j].drainPriority {
+			return items[i].drainPriority
+		}
 		if items[i].ruleMatched != items[j].ruleMatched {
 			return items[i].ruleMatched
 		}

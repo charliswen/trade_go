@@ -132,6 +132,12 @@ message ChannelAccountInfo {
   int32 status = 16;
   string remark = 17;
   string created_at = 18;
+  uint64 proxy_pool_id = 19;            // 关联网络代理池 ID（0 表示直连或使用 egress_proxy）
+  string polling_min = 20;              // 余额水位轮循最低底线（代付保留底线，0 不限）
+  string polling_max = 21;              // 余额水位轮循最高上限（代收达上限暂停分配，0 不限）
+  string polling_round_limit = 22;      // 单轮累计切量金额上限（0 不限）
+  bool polling_force_drain = 23;        // 代付强制优先消水开关
+  uint64 linked_payout_account_id = 24; // 代收账户关联的同上游代付账户 ID（用于高水位优先代付消水）
 }
 
 message ListChannelAccountsReq {
@@ -162,6 +168,12 @@ message UpsertChannelAccountReq {
   int32 status = 13; // 1:启用; 2:熔断降级; 3:禁用
   string remark = 14;
   uint64 operator_id = 15;
+  uint64 proxy_pool_id = 16;            // 可选：关联网络代理池 ID（t_channel_proxy_pool.id，0 不关联）
+  string polling_min = 17;              // 可选：余额水位轮循最低底线（代付保留底线，0 不限）
+  string polling_max = 18;              // 可选：余额水位轮循最高上限（代收达上限自动切走，0 不限）
+  string polling_round_limit = 19;      // 可选：单轮累计切量金额上限（0 不限）
+  bool polling_force_drain = 20;        // 可选：代付是否强制优先消水
+  uint64 linked_payout_account_id = 21; // 可选：代收账户关联的同上游代付账户 ID
 }
 
 message UpsertChannelAccountResp {
@@ -484,6 +496,7 @@ message RouteCandidate {
   string product_code = 10;  // 命中的通道产品编码
   string product_name = 11;  // 命中的通道产品名称
   string policy_scope = 12;  // 命中的策略层级：MERCHANT / GROUP / AGENT / GLOBAL
+  bool drain_priority = 13;  // 代付是否命中高水位优先消水调度
 }
 
 message SelectRouteResp {
@@ -1402,6 +1415,12 @@ message SaveChannelAccountSetupReq {
   repeated AccountSetupProductItem products = 15; // 本次勾选开放/更新的代收/代付方式列表
   bool disable_unlisted_products = 16;            // true 时自动停用该账号下未在本次列表中的历史产品（软停用不物理删）
   uint64 operator_id = 17;
+  uint64 proxy_pool_id = 18;                      // 可选：关联网络代理池 ID（0 不关联）
+  string polling_min = 19;                        // 可选：余额水位轮循最低底线
+  string polling_max = 20;                        // 可选：余额水位轮循最高上限
+  string polling_round_limit = 21;                // 可选：单轮累计切量金额上限
+  bool polling_force_drain = 22;                  // 可选：代付强制优先消水开关
+  uint64 linked_payout_account_id = 23;           // 可选：代收账户关联的同上游代付账户 ID
 }
 
 message SaveChannelAccountSetupResp {

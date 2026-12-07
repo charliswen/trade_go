@@ -54,9 +54,23 @@ func (l *DBCredentialLoader) effectiveDefaultDomains(ctx context.Context, countr
 	return EffectiveDomains{}
 }
 
-// resolveEgressProxy 同时支持直填代理 URL（如 http://host:port）与出口代理池引用（pool:<name> 或裸 <name>）；
-// 若命中 t_channel_proxy_pool 则自动用 AEAD 解密认证凭据并组装完整代理 URL。
-func (l *DBCredentialLoader) resolveEgressProxy(ctx context.Context, raw string) string {
+// resolveEgressProxy 解析通道子商户的最终出口代理 URL：
+//   - 优先级 1：若账户配置了 proxy_pool_id > 0，优先按 ID 从启用中的 t_channel_proxy_pool 关联解析并解密认证凭据；
+//   - 优先级 2：直填代理 URL（如 http://host:port）或按名称引用代理池（pool:<name> / <name>）。
+func (l *DBCredentialLoader) resolveEgressProxy(ctx context.Context, proxyPoolID int64, raw string) string {
+	if proxyPoolID > 0 && l.configCache != nil {
+		if proxies, err := l.configCache.GetActiveProxies(ctx); err == nil && len(proxies) > 0 {
+			for _, p := range proxies {
+				if p.Id == proxyPoolID {
+					if resolved := l.formatProxyURL(p); resolved != "" {
+						return resolved
+					}
+					break
+				}
+			}
+		}
+	}
+
 	trimmed := strings.TrimSpace(raw)
 	if trimmed == "" || strings.Contains(trimmed, "://") {
 		return trimmed
@@ -76,6 +90,10 @@ func (l *DBCredentialLoader) resolveEgressProxy(ctx context.Context, raw string)
 	if !ok {
 		return trimmed
 	}
+	return l.formatProxyURL(p)
+}
+
+func (l *DBCredentialLoader) formatProxyURL(p model.TChannelProxyPool) string {
 	scheme := strings.ToLower(strings.TrimSpace(p.ProxyType))
 	if scheme == "" {
 		scheme = "http"
@@ -185,7 +203,7 @@ func (l *DBCredentialLoader) LoadAccount(ctx context.Context, code string, check
 	if acc != nil {
 		cred.AccountCode = acc.AccountCode
 		cred.MID = acc.Mid
-		cred.EgressProxy = l.resolveEgressProxy(ctx, acc.EgressProxy)
+		cred.EgressProxy = l.resolveEgressProxy(ctx, acc.ProxyPoolId, acc.EgressProxy)
 
 		if acc.ExtraConfig.Valid && strings.TrimSpace(acc.ExtraConfig.String) != "" {
 			extra, jErr := httpx.DecodeJSONMap([]byte(acc.ExtraConfig.String))

@@ -13,7 +13,7 @@ import (
 	"github.com/zeromicro/go-zero/core/logx"
 	"github.com/zeromicro/go-zero/core/stores/sqlx"
 
-	"github.com/charliswen/trade_go/pkg/outbox"
+	"trade_go/pkg/outbox"
 )
 
 // RedisStreamPublisher 基于 Redis Streams（XADD）的持久化 Outbox 投递器，

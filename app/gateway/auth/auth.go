@@ -18,9 +18,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/charliswen/trade_go/pkg/crypto"
-	"github.com/charliswen/trade_go/pkg/errx"
-	"github.com/charliswen/trade_go/pkg/payutil"
+	"trade_go/pkg/crypto"
+	"trade_go/pkg/errx"
+	"trade_go/pkg/payutil"
 )
 
 // OpenAPI 标准鉴权请求头常量。

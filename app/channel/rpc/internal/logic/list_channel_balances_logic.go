@@ -9,9 +9,9 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/charliswen/trade_go/app/channel/model"
-	"github.com/charliswen/trade_go/app/channel/rpc/internal/svc"
-	"github.com/charliswen/trade_go/app/channel/rpc/pb"
+	"trade_go/app/channel/model"
+	"trade_go/app/channel/rpc/internal/svc"
+	"trade_go/app/channel/rpc/pb"
 )
 
 // ListChannelBalancesLogic 负责查询各上游通道账号的余额快照看板及低水位预警状态。

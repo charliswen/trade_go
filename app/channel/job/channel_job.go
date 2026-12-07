@@ -22,15 +22,15 @@ import (
 	"github.com/zeromicro/go-zero/core/logx"
 	"github.com/zeromicro/go-zero/core/stores/sqlx"
 
-	"github.com/charliswen/trade_go/app/channel/adapter"
-	"github.com/charliswen/trade_go/app/channel/adapter/impls"
-	"github.com/charliswen/trade_go/app/channel/job/internal/config"
-	"github.com/charliswen/trade_go/app/channel/job/worker"
-	"github.com/charliswen/trade_go/app/channel/model"
-	"github.com/charliswen/trade_go/pkg/crypto"
-	"github.com/charliswen/trade_go/pkg/httpx"
-	"github.com/charliswen/trade_go/pkg/idgen"
-	"github.com/charliswen/trade_go/pkg/outbox"
+	"trade_go/app/channel/adapter"
+	"trade_go/app/channel/adapter/impls"
+	"trade_go/app/channel/job/internal/config"
+	"trade_go/app/channel/job/worker"
+	"trade_go/app/channel/model"
+	"trade_go/pkg/crypto"
+	"trade_go/pkg/httpx"
+	"trade_go/pkg/idgen"
+	"trade_go/pkg/outbox"
 )
 
 var (

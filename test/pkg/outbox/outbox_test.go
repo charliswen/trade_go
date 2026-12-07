@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/charliswen/trade_go/pkg/outbox"
+	"trade_go/pkg/outbox"
 )
 
 // memoryStore 是 outbox.Store 的线程安全内存替身，用于离线验证 RelayWorker 状态流转。

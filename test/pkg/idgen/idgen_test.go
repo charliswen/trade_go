@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/charliswen/trade_go/pkg/idgen"
+	"trade_go/pkg/idgen"
 )
 
 // TestGeneratorUniqueAndPrefixed 验证高密度连续发号时的业务前缀正确性与全局唯一性。

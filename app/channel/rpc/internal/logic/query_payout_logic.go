@@ -10,10 +10,10 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/charliswen/trade_go/app/channel/adapter"
-	"github.com/charliswen/trade_go/app/channel/model"
-	"github.com/charliswen/trade_go/app/channel/rpc/internal/svc"
-	"github.com/charliswen/trade_go/app/channel/rpc/pb"
+	"trade_go/app/channel/adapter"
+	"trade_go/app/channel/model"
+	"trade_go/app/channel/rpc/internal/svc"
+	"trade_go/app/channel/rpc/pb"
 )
 
 // QueryPayoutLogic 负责通过 Dispatcher 自动加载通道配置并主动向上游查询代付订单终态（核实 UNKNOWN/PENDING）。

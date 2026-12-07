@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/charliswen/trade_go/app/gateway/auth"
+	"trade_go/app/gateway/auth"
 )
 
 type stubCredProvider struct {

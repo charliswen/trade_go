@@ -4,11 +4,11 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"github.com/charliswen/trade_go/app/admin_api/perm"
-	"github.com/charliswen/trade_go/app/admin_api/svc"
-	riskpb "github.com/charliswen/trade_go/app/risk/rpc/pb"
-	"github.com/charliswen/trade_go/pkg/adminauth"
-	"github.com/charliswen/trade_go/pkg/errx"
+	"trade_go/app/admin_api/perm"
+	"trade_go/app/admin_api/svc"
+	riskpb "trade_go/app/risk/rpc/pb"
+	"trade_go/pkg/adminauth"
+	"trade_go/pkg/errx"
 )
 
 // riskRoutes 声明风控黑白灰名单与运营预警域后台路由（转发至 risk-rpc）。

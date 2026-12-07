@@ -8,13 +8,13 @@ import (
 
 	"github.com/zeromicro/go-zero/zrpc"
 
-	"github.com/charliswen/trade_go/app/gateway/auth"
-	"github.com/charliswen/trade_go/app/gateway/internal/config"
-	"github.com/charliswen/trade_go/app/merchant/rpc/merchant"
-	merchantpb "github.com/charliswen/trade_go/app/merchant/rpc/pb"
-	"github.com/charliswen/trade_go/app/payin/rpc/payin"
-	"github.com/charliswen/trade_go/app/payout/rpc/payout"
-	"github.com/charliswen/trade_go/pkg/health"
+	"trade_go/app/gateway/auth"
+	"trade_go/app/gateway/internal/config"
+	"trade_go/app/merchant/rpc/merchant"
+	merchantpb "trade_go/app/merchant/rpc/pb"
+	"trade_go/app/payin/rpc/payin"
+	"trade_go/app/payout/rpc/payout"
+	"trade_go/pkg/health"
 )
 
 // ServiceContext 保存 gateway 共享的健康探针、代收/代付隔离鉴权中间件及 RPC 客户端实例。

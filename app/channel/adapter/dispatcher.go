@@ -8,8 +8,8 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/charliswen/trade_go/pkg/httpx"
-	"github.com/charliswen/trade_go/pkg/payutil"
+	"trade_go/pkg/httpx"
+	"trade_go/pkg/payutil"
 )
 
 // ResolvedAccount 表示按自定义通道编码（channel_code 或 account_code）自动加载并解密后的可执行上下文。

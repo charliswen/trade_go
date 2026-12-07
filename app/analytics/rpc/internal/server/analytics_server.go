@@ -7,9 +7,9 @@ package server
 import (
 	"context"
 
-	"github.com/charliswen/trade_go/app/analytics/rpc/internal/logic"
-	"github.com/charliswen/trade_go/app/analytics/rpc/internal/svc"
-	"github.com/charliswen/trade_go/app/analytics/rpc/pb"
+	"trade_go/app/analytics/rpc/internal/logic"
+	"trade_go/app/analytics/rpc/internal/svc"
+	"trade_go/app/analytics/rpc/pb"
 )
 
 type AnalyticsServer struct {

@@ -11,12 +11,12 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/charliswen/trade_go/app/channel/adapter"
-	"github.com/charliswen/trade_go/app/channel/model"
-	"github.com/charliswen/trade_go/app/channel/rpc/internal/svc"
-	"github.com/charliswen/trade_go/app/channel/rpc/pb"
-	"github.com/charliswen/trade_go/pkg/httpx"
-	"github.com/charliswen/trade_go/pkg/mask"
+	"trade_go/app/channel/adapter"
+	"trade_go/app/channel/model"
+	"trade_go/app/channel/rpc/internal/svc"
+	"trade_go/app/channel/rpc/pb"
+	"trade_go/pkg/httpx"
+	"trade_go/pkg/mask"
 )
 
 // ParseCallbackLogic 负责上游 Webhook 回调的验签、标准化解析及脱敏审计日志落库。

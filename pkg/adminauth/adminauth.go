@@ -12,9 +12,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/charliswen/trade_go/pkg/crypto"
-	"github.com/charliswen/trade_go/pkg/errx"
-	"github.com/charliswen/trade_go/pkg/trace"
+	"trade_go/pkg/crypto"
+	"trade_go/pkg/errx"
+	"trade_go/pkg/trace"
 )
 
 // platform_admin 统一入口网关反向代理时注入的可信身份与签名请求头。

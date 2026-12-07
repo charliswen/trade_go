@@ -4,7 +4,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/charliswen/trade_go/app/channel/adapter"
+	"trade_go/app/channel/adapter"
 )
 
 // isUncertainPayPlusCode 判断 PayPlus 业务响应码是否属于系统/服务异常（不可判定交易已失败）。

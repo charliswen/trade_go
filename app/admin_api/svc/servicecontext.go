@@ -6,19 +6,19 @@ import (
 
 	"github.com/zeromicro/go-zero/zrpc"
 
-	"github.com/charliswen/trade_go/app/admin_api/config"
-	"github.com/charliswen/trade_go/app/analytics/rpc/analytics"
-	"github.com/charliswen/trade_go/app/channel/rpc/channel"
-	"github.com/charliswen/trade_go/app/im/rpc/im"
-	"github.com/charliswen/trade_go/app/ledger/rpc/ledger"
-	"github.com/charliswen/trade_go/app/merchant/rpc/merchant"
-	"github.com/charliswen/trade_go/app/notify/rpc/notify"
-	"github.com/charliswen/trade_go/app/payin/rpc/payin"
-	"github.com/charliswen/trade_go/app/payout/rpc/payout"
-	"github.com/charliswen/trade_go/app/risk/rpc/risk"
-	"github.com/charliswen/trade_go/pkg/adminauth"
-	"github.com/charliswen/trade_go/pkg/health"
-	"github.com/charliswen/trade_go/pkg/platformclient"
+	"trade_go/app/admin_api/config"
+	"trade_go/app/analytics/rpc/analytics"
+	"trade_go/app/channel/rpc/channel"
+	"trade_go/app/im/rpc/im"
+	"trade_go/app/ledger/rpc/ledger"
+	"trade_go/app/merchant/rpc/merchant"
+	"trade_go/app/notify/rpc/notify"
+	"trade_go/app/payin/rpc/payin"
+	"trade_go/app/payout/rpc/payout"
+	"trade_go/app/risk/rpc/risk"
+	"trade_go/pkg/adminauth"
+	"trade_go/pkg/health"
+	"trade_go/pkg/platformclient"
 )
 
 // ServiceContext 保存 admin_api 全局共享的客户端与基础组件实例。

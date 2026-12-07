@@ -9,11 +9,11 @@ import (
 	"os"
 	"strings"
 
-	"github.com/charliswen/trade_go/app/channel/adapter"
-	"github.com/charliswen/trade_go/app/channel/model"
-	"github.com/charliswen/trade_go/app/channel/rpc/internal/config"
-	"github.com/charliswen/trade_go/pkg/crypto"
-	"github.com/charliswen/trade_go/pkg/httpx"
+	"trade_go/app/channel/adapter"
+	"trade_go/app/channel/model"
+	"trade_go/app/channel/rpc/internal/config"
+	"trade_go/pkg/crypto"
+	"trade_go/pkg/httpx"
 )
 
 // DBCredentialLoader 实现 adapter.CredentialLoader 接口，按自定义通道编码（account_code 或 channel_code）

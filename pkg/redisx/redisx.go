@@ -16,7 +16,7 @@ import (
 
 	red "github.com/redis/go-redis/v9"
 
-	"github.com/charliswen/trade_go/pkg/crypto"
+	"trade_go/pkg/crypto"
 )
 
 var (

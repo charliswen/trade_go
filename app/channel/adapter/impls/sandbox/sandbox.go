@@ -16,8 +16,8 @@ import (
 
 	"github.com/shopspring/decimal"
 
-	"github.com/charliswen/trade_go/app/channel/adapter"
-	"github.com/charliswen/trade_go/pkg/payutil"
+	"trade_go/app/channel/adapter"
+	"trade_go/pkg/payutil"
 )
 
 // AdapterCode 为内置沙盒测试通道在注册表与 t_channel.adapter_code 中的固定标识。

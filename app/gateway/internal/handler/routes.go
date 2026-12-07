@@ -7,12 +7,12 @@ import (
 
 	"github.com/zeromicro/go-zero/rest"
 
-	"github.com/charliswen/trade_go/app/gateway/auth"
-	"github.com/charliswen/trade_go/app/gateway/internal/svc"
-	payinpb "github.com/charliswen/trade_go/app/payin/rpc/pb"
-	payoutpb "github.com/charliswen/trade_go/app/payout/rpc/pb"
-	"github.com/charliswen/trade_go/pkg/errx"
-	"github.com/charliswen/trade_go/pkg/trace"
+	"trade_go/app/gateway/auth"
+	"trade_go/app/gateway/internal/svc"
+	payinpb "trade_go/app/payin/rpc/pb"
+	payoutpb "trade_go/app/payout/rpc/pb"
+	"trade_go/pkg/errx"
+	"trade_go/pkg/trace"
 )
 
 // RegisterHandlers 注册商户 OpenAPI 路由。

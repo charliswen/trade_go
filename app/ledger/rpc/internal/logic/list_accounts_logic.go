@@ -9,10 +9,10 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/charliswen/trade_go/app/ledger/model"
-	"github.com/charliswen/trade_go/app/ledger/rpc/internal/svc"
-	"github.com/charliswen/trade_go/app/ledger/rpc/pb"
-	"github.com/charliswen/trade_go/pkg/dbx"
+	"trade_go/app/ledger/model"
+	"trade_go/app/ledger/rpc/internal/svc"
+	"trade_go/app/ledger/rpc/pb"
+	"trade_go/pkg/dbx"
 )
 
 // ListAccountsLogic 处理多币种六池资金账户分页查询（直连 MySQL 保证余额展示实时准确）。

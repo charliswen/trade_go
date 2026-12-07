@@ -2,7 +2,7 @@
 // 路由声明、单元测试防漏检与 platform_admin 权限目录同步均直接引用本包常量与 Catalog。
 package perm
 
-import "github.com/charliswen/trade_go/pkg/platformclient"
+import "trade_go/pkg/platformclient"
 
 // 权限码常量与 docs/architecture/收单运营权限码清单.md 一一对应。
 // 所有权限码必须以 "acquiring." 开头，并同步登记在下方 Catalog 中。

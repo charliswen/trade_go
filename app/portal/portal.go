@@ -9,9 +9,9 @@ import (
 	"github.com/zeromicro/go-zero/core/conf"
 	"github.com/zeromicro/go-zero/rest"
 
-	"github.com/charliswen/trade_go/app/portal/internal/config"
-	"github.com/charliswen/trade_go/app/portal/internal/handler"
-	"github.com/charliswen/trade_go/app/portal/internal/svc"
+	"trade_go/app/portal/internal/config"
+	"trade_go/app/portal/internal/handler"
+	"trade_go/app/portal/internal/svc"
 )
 
 var configFile = flag.String("f", "app/portal/etc/portal.yaml", "the config file")

@@ -7,9 +7,9 @@ package server
 import (
 	"context"
 
-	"github.com/charliswen/trade_go/app/payout/rpc/internal/logic"
-	"github.com/charliswen/trade_go/app/payout/rpc/internal/svc"
-	"github.com/charliswen/trade_go/app/payout/rpc/pb"
+	"trade_go/app/payout/rpc/internal/logic"
+	"trade_go/app/payout/rpc/internal/svc"
+	"trade_go/app/payout/rpc/pb"
 )
 
 type PayoutServer struct {

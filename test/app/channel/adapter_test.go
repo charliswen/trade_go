@@ -8,10 +8,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/charliswen/trade_go/app/channel/adapter"
-	"github.com/charliswen/trade_go/app/channel/adapter/impls/sandbox"
-	"github.com/charliswen/trade_go/pkg/crypto"
-	"github.com/charliswen/trade_go/pkg/httpx"
+	"trade_go/app/channel/adapter"
+	"trade_go/app/channel/adapter/impls/sandbox"
+	"trade_go/pkg/crypto"
+	"trade_go/pkg/httpx"
 )
 
 type roundTripFunc func(*http.Request) (*http.Response, error)

@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/charliswen/trade_go/pkg/crypto"
-	"github.com/charliswen/trade_go/pkg/platformclient"
+	"trade_go/pkg/crypto"
+	"trade_go/pkg/platformclient"
 )
 
 // roundTripFunc 内存 HTTP 传输替身，用于在无网络沙箱/CI 环境下测试签名 HTTP 客户端。

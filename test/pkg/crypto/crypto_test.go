@@ -13,7 +13,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/charliswen/trade_go/pkg/crypto"
+	"trade_go/pkg/crypto"
 )
 
 // TestVersionedAEADRotation 验证带版本前缀的 AES-256-GCM 加解密在密钥从 v1 平滑轮换到 v2 后，

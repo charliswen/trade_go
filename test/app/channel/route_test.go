@@ -5,7 +5,7 @@ import (
 
 	"github.com/shopspring/decimal"
 
-	"github.com/charliswen/trade_go/app/channel/router"
+	"trade_go/app/channel/router"
 )
 
 // TestNormalizeCountryAndCurrencyLists 验证国家码/币种码归一化（大写去重、通配符 * 折叠与非法码拦截）。

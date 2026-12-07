@@ -13,7 +13,7 @@ import (
 
 	"github.com/shopspring/decimal"
 
-	"github.com/charliswen/trade_go/app/channel/adapter"
+	"trade_go/app/channel/adapter"
 )
 
 // 编译期接口契约断言。

@@ -6,10 +6,10 @@ import (
 
 	"github.com/shopspring/decimal"
 
-	"github.com/charliswen/trade_go/app/channel/adapter/impls"
-	"github.com/charliswen/trade_go/app/channel/governor"
-	"github.com/charliswen/trade_go/app/channel/job/worker"
-	"github.com/charliswen/trade_go/app/channel/router"
+	"trade_go/app/channel/adapter/impls"
+	"trade_go/app/channel/governor"
+	"trade_go/app/channel/job/worker"
+	"trade_go/app/channel/router"
 )
 
 // TestWaterLevelPollingAndRouterDrainPriority 验证余额水位轮循纯领域裁决引擎与代付高水位优先消水排序不变量：

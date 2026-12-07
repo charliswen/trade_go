@@ -11,14 +11,14 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	chpb "github.com/charliswen/trade_go/app/channel/rpc/pb"
-	impb "github.com/charliswen/trade_go/app/im/rpc/pb"
-	payinpb "github.com/charliswen/trade_go/app/payin/rpc/pb"
-	payoutpb "github.com/charliswen/trade_go/app/payout/rpc/pb"
-	"github.com/charliswen/trade_go/app/webhook/internal/svc"
-	"github.com/charliswen/trade_go/pkg/errx"
-	"github.com/charliswen/trade_go/pkg/payutil"
-	"github.com/charliswen/trade_go/pkg/trace"
+	chpb "trade_go/app/channel/rpc/pb"
+	impb "trade_go/app/im/rpc/pb"
+	payinpb "trade_go/app/payin/rpc/pb"
+	payoutpb "trade_go/app/payout/rpc/pb"
+	"trade_go/app/webhook/internal/svc"
+	"trade_go/pkg/errx"
+	"trade_go/pkg/payutil"
+	"trade_go/pkg/trace"
 )
 
 // RegisterHandlers 注册上游 PSP 异步回调与 Telegram/Lark/Slack 机器人回调路由。

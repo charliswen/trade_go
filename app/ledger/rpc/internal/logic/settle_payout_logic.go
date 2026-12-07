@@ -12,11 +12,11 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/charliswen/trade_go/app/ledger/kernel"
-	"github.com/charliswen/trade_go/app/ledger/rpc/internal/svc"
-	"github.com/charliswen/trade_go/app/ledger/rpc/pb"
-	"github.com/charliswen/trade_go/pkg/money"
-	"github.com/charliswen/trade_go/pkg/outbox"
+	"trade_go/app/ledger/kernel"
+	"trade_go/app/ledger/rpc/internal/svc"
+	"trade_go/app/ledger/rpc/pb"
+	"trade_go/pkg/money"
+	"trade_go/pkg/outbox"
 )
 
 // SettlePayoutLogic 负责代付明确终态结算（SUCCESS 实扣 / FINAL_FAIL 解冻退回 / PARTIAL_SUCCESS 两段式处理）。

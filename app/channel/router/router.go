@@ -12,8 +12,8 @@ import (
 
 	"github.com/shopspring/decimal"
 
-	"github.com/charliswen/trade_go/pkg/conv"
-	"github.com/charliswen/trade_go/pkg/payutil"
+	"trade_go/pkg/conv"
+	"trade_go/pkg/payutil"
 )
 
 // 策略绑定主体类型常量（与 t_merchant_channel_policy.target_type 严格对齐）。

@@ -7,8 +7,8 @@ import (
 
 	"github.com/zeromicro/go-zero/rest"
 
-	"github.com/charliswen/trade_go/app/portal/internal/svc"
-	"github.com/charliswen/trade_go/pkg/trace"
+	"trade_go/app/portal/internal/svc"
+	"trade_go/pkg/trace"
 )
 
 // RegisterHandlers 注册商户 Web 门户 BFF 路由（后续承载商户子账号登录、2FA、自助对账与提现接口）。

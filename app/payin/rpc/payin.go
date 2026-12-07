@@ -4,10 +4,10 @@ import (
 	"flag"
 	"fmt"
 
-	"github.com/charliswen/trade_go/app/payin/rpc/internal/config"
-	"github.com/charliswen/trade_go/app/payin/rpc/internal/server"
-	"github.com/charliswen/trade_go/app/payin/rpc/internal/svc"
-	"github.com/charliswen/trade_go/app/payin/rpc/pb"
+	"trade_go/app/payin/rpc/internal/config"
+	"trade_go/app/payin/rpc/internal/server"
+	"trade_go/app/payin/rpc/internal/svc"
+	"trade_go/app/payin/rpc/pb"
 
 	"github.com/zeromicro/go-zero/core/conf"
 	"github.com/zeromicro/go-zero/core/service"

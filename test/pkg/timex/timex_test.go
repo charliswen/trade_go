@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/charliswen/trade_go/pkg/timex"
+	"trade_go/pkg/timex"
 )
 
 // TestParseAndFormatMultiLayouts 验证多种常见日期时间格式、纯数字秒/毫秒时间戳解析，

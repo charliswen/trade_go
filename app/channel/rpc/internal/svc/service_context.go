@@ -9,14 +9,14 @@ import (
 	zredis "github.com/zeromicro/go-zero/core/stores/redis"
 	"github.com/zeromicro/go-zero/core/stores/sqlx"
 
-	"github.com/charliswen/trade_go/app/channel/adapter"
-	"github.com/charliswen/trade_go/app/channel/adapter/impls"
-	"github.com/charliswen/trade_go/app/channel/governor"
-	"github.com/charliswen/trade_go/app/channel/model"
-	"github.com/charliswen/trade_go/app/channel/rpc/internal/config"
-	"github.com/charliswen/trade_go/pkg/crypto"
-	"github.com/charliswen/trade_go/pkg/hotcache"
-	"github.com/charliswen/trade_go/pkg/idgen"
+	"trade_go/app/channel/adapter"
+	"trade_go/app/channel/adapter/impls"
+	"trade_go/app/channel/governor"
+	"trade_go/app/channel/model"
+	"trade_go/app/channel/rpc/internal/config"
+	"trade_go/pkg/crypto"
+	"trade_go/pkg/hotcache"
+	"trade_go/pkg/idgen"
 )
 
 // ServiceContext 保存 channel-rpc 全局共享依赖。

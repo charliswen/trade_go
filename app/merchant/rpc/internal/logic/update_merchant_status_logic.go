@@ -11,11 +11,11 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/charliswen/trade_go/app/merchant/model"
-	"github.com/charliswen/trade_go/app/merchant/rpc/internal/svc"
-	"github.com/charliswen/trade_go/app/merchant/rpc/pb"
-	"github.com/charliswen/trade_go/pkg/dbx"
-	"github.com/charliswen/trade_go/pkg/outbox"
+	"trade_go/app/merchant/model"
+	"trade_go/app/merchant/rpc/internal/svc"
+	"trade_go/app/merchant/rpc/pb"
+	"trade_go/pkg/dbx"
+	"trade_go/pkg/outbox"
 )
 
 // UpdateMerchantStatusLogic 负责以乐观锁（CAS）方式变更商户状态，并同步记录状态变更流水与 Outbox 审计事件。

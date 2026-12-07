@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/charliswen/trade_go/pkg/safex"
+	"trade_go/pkg/safex"
 )
 
 // TestSafeGoRecoversPanic 验证 safex.GoWithHandler 可安全拦截后台协程 Panic 并回调告警处理器而不崩溃进程。

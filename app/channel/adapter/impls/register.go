@@ -5,9 +5,9 @@ package impls
 import (
 	"fmt"
 
-	"github.com/charliswen/trade_go/app/channel/adapter"
-	"github.com/charliswen/trade_go/app/channel/adapter/impls/payplus"
-	"github.com/charliswen/trade_go/app/channel/adapter/impls/sandbox"
+	"trade_go/app/channel/adapter"
+	"trade_go/app/channel/adapter/impls/payplus"
+	"trade_go/app/channel/adapter/impls/sandbox"
 )
 
 // RegisterAll 向指定注册表集中注册全部内置与真实上游适配器。

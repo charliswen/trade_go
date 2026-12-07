@@ -3,7 +3,7 @@ package money_test
 import (
 	"testing"
 
-	"github.com/charliswen/trade_go/pkg/money"
+	"trade_go/pkg/money"
 )
 
 // TestMinorUnitsAndProfitAndReserve 验证多币种精度（USD=2/JPY=0/KWD=3）最小单位换算、

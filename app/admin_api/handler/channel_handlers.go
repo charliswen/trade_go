@@ -8,11 +8,11 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/charliswen/trade_go/app/admin_api/perm"
-	"github.com/charliswen/trade_go/app/admin_api/svc"
-	chpb "github.com/charliswen/trade_go/app/channel/rpc/pb"
-	"github.com/charliswen/trade_go/pkg/adminauth"
-	"github.com/charliswen/trade_go/pkg/errx"
+	"trade_go/app/admin_api/perm"
+	"trade_go/app/admin_api/svc"
+	chpb "trade_go/app/channel/rpc/pb"
+	"trade_go/pkg/adminauth"
+	"trade_go/pkg/errx"
 )
 
 // channelRoutes 声明渠道与路由域全部后台路由（转发至 channel-rpc）。

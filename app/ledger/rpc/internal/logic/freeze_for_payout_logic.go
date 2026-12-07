@@ -9,11 +9,11 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/charliswen/trade_go/app/ledger/kernel"
-	"github.com/charliswen/trade_go/app/ledger/rpc/internal/svc"
-	"github.com/charliswen/trade_go/app/ledger/rpc/pb"
-	"github.com/charliswen/trade_go/pkg/money"
-	"github.com/charliswen/trade_go/pkg/outbox"
+	"trade_go/app/ledger/kernel"
+	"trade_go/app/ledger/rpc/internal/svc"
+	"trade_go/app/ledger/rpc/pb"
+	"trade_go/pkg/money"
+	"trade_go/pkg/outbox"
 )
 
 // FreezeForPayoutLogic 负责代付下单前的强一致可用余额预冻结（available -> frozen），防并发超扣并强幂等。

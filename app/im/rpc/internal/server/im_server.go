@@ -7,9 +7,9 @@ package server
 import (
 	"context"
 
-	"github.com/charliswen/trade_go/app/im/rpc/internal/logic"
-	"github.com/charliswen/trade_go/app/im/rpc/internal/svc"
-	"github.com/charliswen/trade_go/app/im/rpc/pb"
+	"trade_go/app/im/rpc/internal/logic"
+	"trade_go/app/im/rpc/internal/svc"
+	"trade_go/app/im/rpc/pb"
 )
 
 type ImServer struct {

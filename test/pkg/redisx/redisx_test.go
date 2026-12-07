@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/charliswen/trade_go/pkg/redisx"
+	"trade_go/pkg/redisx"
 )
 
 // TestRedisXDistributedLockSafeUnlockAndRenew 验证分布式互斥锁的抢占互斥、过期后防止旧持锁人误删新锁、

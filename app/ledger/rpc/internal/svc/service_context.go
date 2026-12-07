@@ -4,9 +4,9 @@ package svc
 import (
 	"github.com/zeromicro/go-zero/core/stores/sqlx"
 
-	"github.com/charliswen/trade_go/app/ledger/model"
-	"github.com/charliswen/trade_go/app/ledger/rpc/internal/config"
-	"github.com/charliswen/trade_go/pkg/idgen"
+	"trade_go/app/ledger/model"
+	"trade_go/app/ledger/rpc/internal/config"
+	"trade_go/pkg/idgen"
 )
 
 // ServiceContext 保存 ledger-rpc 全局共享依赖。

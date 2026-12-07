@@ -7,7 +7,7 @@ package payin
 import (
 	"context"
 
-	"github.com/charliswen/trade_go/app/payin/rpc/pb"
+	"trade_go/app/payin/rpc/pb"
 
 	"github.com/zeromicro/go-zero/zrpc"
 	"google.golang.org/grpc"

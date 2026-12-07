@@ -14,8 +14,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/charliswen/trade_go/pkg/crypto"
-	"github.com/charliswen/trade_go/pkg/trace"
+	"trade_go/pkg/crypto"
+	"trade_go/pkg/trace"
 )
 
 // 与 platform_admin 约定的内部接口签名请求头与固定路径。

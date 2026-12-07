@@ -5,11 +5,11 @@ import (
 	"github.com/zeromicro/go-zero/core/stores/sqlx"
 	"github.com/zeromicro/go-zero/zrpc"
 
-	"github.com/charliswen/trade_go/app/channel/rpc/channel"
-	"github.com/charliswen/trade_go/app/payin/model"
-	"github.com/charliswen/trade_go/app/payin/rpc/internal/config"
-	"github.com/charliswen/trade_go/app/risk/rpc/risk"
-	"github.com/charliswen/trade_go/pkg/idgen"
+	"trade_go/app/channel/rpc/channel"
+	"trade_go/app/payin/model"
+	"trade_go/app/payin/rpc/internal/config"
+	"trade_go/app/risk/rpc/risk"
+	"trade_go/pkg/idgen"
 )
 
 // ServiceContext 保存 payin-rpc 全局共享依赖。

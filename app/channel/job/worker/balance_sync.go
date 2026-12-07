@@ -16,10 +16,10 @@ import (
 	"github.com/zeromicro/go-zero/core/logx"
 	"github.com/zeromicro/go-zero/core/stores/sqlx"
 
-	"github.com/charliswen/trade_go/app/channel/adapter"
-	"github.com/charliswen/trade_go/app/channel/model"
-	"github.com/charliswen/trade_go/pkg/idgen"
-	"github.com/charliswen/trade_go/pkg/outbox"
+	"trade_go/app/channel/adapter"
+	"trade_go/app/channel/model"
+	"trade_go/pkg/idgen"
+	"trade_go/pkg/outbox"
 )
 
 // BalanceSyncConfig 定义渠道余额定时巡检刷新任务的调度与并发参数。

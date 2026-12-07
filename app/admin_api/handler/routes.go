@@ -11,11 +11,11 @@ import (
 
 	"github.com/zeromicro/go-zero/rest"
 
-	"github.com/charliswen/trade_go/app/admin_api/perm"
-	"github.com/charliswen/trade_go/app/admin_api/svc"
-	"github.com/charliswen/trade_go/pkg/adminauth"
-	"github.com/charliswen/trade_go/pkg/errx"
-	"github.com/charliswen/trade_go/pkg/trace"
+	"trade_go/app/admin_api/perm"
+	"trade_go/app/admin_api/svc"
+	"trade_go/pkg/adminauth"
+	"trade_go/pkg/errx"
+	"trade_go/pkg/trace"
 )
 
 // AuthMode 声明每条 admin_api 路由的鉴权级别，杜绝遗漏鉴权中间件。

@@ -14,17 +14,67 @@ import (
 )
 
 type (
-	ApproveConfirmReq         = pb.ApproveConfirmReq
-	ApproveConfirmResp        = pb.ApproveConfirmResp
-	CreatePayoutOrderReq      = pb.CreatePayoutOrderReq
-	CreatePayoutOrderResp     = pb.CreatePayoutOrderResp
-	GetPayoutOrderReq         = pb.GetPayoutOrderReq
-	GetPayoutOrderResp        = pb.GetPayoutOrderResp
-	HandleChannelCallbackReq  = pb.HandleChannelCallbackReq
-	HandleChannelCallbackResp = pb.HandleChannelCallbackResp
-	ListPayoutOrdersReq       = pb.ListPayoutOrdersReq
-	ListPayoutOrdersResp      = pb.ListPayoutOrdersResp
-	PayoutOrderInfo           = pb.PayoutOrderInfo
+	ApproveConfirmReq               = pb.ApproveConfirmReq
+	ApproveConfirmResp              = pb.ApproveConfirmResp
+	CancelPayoutOrderReq            = pb.CancelPayoutOrderReq
+	CancelPayoutOrderResp           = pb.CancelPayoutOrderResp
+	CreatePayoutOrderReq            = pb.CreatePayoutOrderReq
+	CreatePayoutOrderResp           = pb.CreatePayoutOrderResp
+	GetMerchantPayoutAuthReq        = pb.GetMerchantPayoutAuthReq
+	GetMerchantPayoutAuthResp       = pb.GetMerchantPayoutAuthResp
+	GetPayoutMerchantPolicyReq      = pb.GetPayoutMerchantPolicyReq
+	GetPayoutMerchantPolicyResp     = pb.GetPayoutMerchantPolicyResp
+	GetPayoutMerchantWebhookReq     = pb.GetPayoutMerchantWebhookReq
+	GetPayoutMerchantWebhookResp    = pb.GetPayoutMerchantWebhookResp
+	GetPayoutOrderReq               = pb.GetPayoutOrderReq
+	GetPayoutOrderResp              = pb.GetPayoutOrderResp
+	HandleChannelCallbackReq        = pb.HandleChannelCallbackReq
+	HandleChannelCallbackResp       = pb.HandleChannelCallbackResp
+	ListPayoutConfirmsReq           = pb.ListPayoutConfirmsReq
+	ListPayoutConfirmsResp          = pb.ListPayoutConfirmsResp
+	ListPayoutCreateFailsReq        = pb.ListPayoutCreateFailsReq
+	ListPayoutCreateFailsResp       = pb.ListPayoutCreateFailsResp
+	ListPayoutFeeRulesReq           = pb.ListPayoutFeeRulesReq
+	ListPayoutFeeRulesResp          = pb.ListPayoutFeeRulesResp
+	ListPayoutMerchantIPsReq        = pb.ListPayoutMerchantIPsReq
+	ListPayoutMerchantIPsResp       = pb.ListPayoutMerchantIPsResp
+	ListPayoutMerchantKeysReq       = pb.ListPayoutMerchantKeysReq
+	ListPayoutMerchantKeysResp      = pb.ListPayoutMerchantKeysResp
+	ListPayoutMerchantProductsReq   = pb.ListPayoutMerchantProductsReq
+	ListPayoutMerchantProductsResp  = pb.ListPayoutMerchantProductsResp
+	ListPayoutOrderLogsReq          = pb.ListPayoutOrderLogsReq
+	ListPayoutOrderLogsResp         = pb.ListPayoutOrderLogsResp
+	ListPayoutOrdersReq             = pb.ListPayoutOrdersReq
+	ListPayoutOrdersResp            = pb.ListPayoutOrdersResp
+	ListPayoutPartialRefundsReq     = pb.ListPayoutPartialRefundsReq
+	ListPayoutPartialRefundsResp    = pb.ListPayoutPartialRefundsResp
+	PayoutConfirmInfo               = pb.PayoutConfirmInfo
+	PayoutCreateFailInfo            = pb.PayoutCreateFailInfo
+	PayoutFeeRuleInfo               = pb.PayoutFeeRuleInfo
+	PayoutMerchantIPInfo            = pb.PayoutMerchantIPInfo
+	PayoutMerchantKeyInfo           = pb.PayoutMerchantKeyInfo
+	PayoutMerchantPolicyInfo        = pb.PayoutMerchantPolicyInfo
+	PayoutMerchantProductInfo       = pb.PayoutMerchantProductInfo
+	PayoutMerchantWebhookInfo       = pb.PayoutMerchantWebhookInfo
+	PayoutOrderInfo                 = pb.PayoutOrderInfo
+	PayoutOrderLogInfo              = pb.PayoutOrderLogInfo
+	PayoutPartialRefundInfo         = pb.PayoutPartialRefundInfo
+	ProcessPartialRefundReq         = pb.ProcessPartialRefundReq
+	ProcessPartialRefundResp        = pb.ProcessPartialRefundResp
+	SyncPayoutOrderReq              = pb.SyncPayoutOrderReq
+	SyncPayoutOrderResp             = pb.SyncPayoutOrderResp
+	UpsertPayoutFeeRuleReq          = pb.UpsertPayoutFeeRuleReq
+	UpsertPayoutFeeRuleResp         = pb.UpsertPayoutFeeRuleResp
+	UpsertPayoutMerchantIPReq       = pb.UpsertPayoutMerchantIPReq
+	UpsertPayoutMerchantIPResp      = pb.UpsertPayoutMerchantIPResp
+	UpsertPayoutMerchantKeyReq      = pb.UpsertPayoutMerchantKeyReq
+	UpsertPayoutMerchantKeyResp     = pb.UpsertPayoutMerchantKeyResp
+	UpsertPayoutMerchantPolicyReq   = pb.UpsertPayoutMerchantPolicyReq
+	UpsertPayoutMerchantPolicyResp  = pb.UpsertPayoutMerchantPolicyResp
+	UpsertPayoutMerchantProductReq  = pb.UpsertPayoutMerchantProductReq
+	UpsertPayoutMerchantProductResp = pb.UpsertPayoutMerchantProductResp
+	UpsertPayoutMerchantWebhookReq  = pb.UpsertPayoutMerchantWebhookReq
+	UpsertPayoutMerchantWebhookResp = pb.UpsertPayoutMerchantWebhookResp
 
 	Payout interface {
 		CreatePayoutOrder(ctx context.Context, in *CreatePayoutOrderReq, opts ...grpc.CallOption) (*CreatePayoutOrderResp, error)
@@ -32,6 +82,27 @@ type (
 		ListPayoutOrders(ctx context.Context, in *ListPayoutOrdersReq, opts ...grpc.CallOption) (*ListPayoutOrdersResp, error)
 		ApproveConfirm(ctx context.Context, in *ApproveConfirmReq, opts ...grpc.CallOption) (*ApproveConfirmResp, error)
 		HandleChannelCallback(ctx context.Context, in *HandleChannelCallbackReq, opts ...grpc.CallOption) (*HandleChannelCallbackResp, error)
+		SyncPayoutOrder(ctx context.Context, in *SyncPayoutOrderReq, opts ...grpc.CallOption) (*SyncPayoutOrderResp, error)
+		CancelPayoutOrder(ctx context.Context, in *CancelPayoutOrderReq, opts ...grpc.CallOption) (*CancelPayoutOrderResp, error)
+		ProcessPartialRefund(ctx context.Context, in *ProcessPartialRefundReq, opts ...grpc.CallOption) (*ProcessPartialRefundResp, error)
+		ListPayoutOrderLogs(ctx context.Context, in *ListPayoutOrderLogsReq, opts ...grpc.CallOption) (*ListPayoutOrderLogsResp, error)
+		ListPayoutConfirms(ctx context.Context, in *ListPayoutConfirmsReq, opts ...grpc.CallOption) (*ListPayoutConfirmsResp, error)
+		ListPayoutPartialRefunds(ctx context.Context, in *ListPayoutPartialRefundsReq, opts ...grpc.CallOption) (*ListPayoutPartialRefundsResp, error)
+		ListPayoutCreateFails(ctx context.Context, in *ListPayoutCreateFailsReq, opts ...grpc.CallOption) (*ListPayoutCreateFailsResp, error)
+		// 代付商户接入安全、业务策略与收费规则（与代收域物理隔离）
+		GetMerchantPayoutAuth(ctx context.Context, in *GetMerchantPayoutAuthReq, opts ...grpc.CallOption) (*GetMerchantPayoutAuthResp, error)
+		UpsertPayoutMerchantKey(ctx context.Context, in *UpsertPayoutMerchantKeyReq, opts ...grpc.CallOption) (*UpsertPayoutMerchantKeyResp, error)
+		ListPayoutMerchantKeys(ctx context.Context, in *ListPayoutMerchantKeysReq, opts ...grpc.CallOption) (*ListPayoutMerchantKeysResp, error)
+		UpsertPayoutMerchantIP(ctx context.Context, in *UpsertPayoutMerchantIPReq, opts ...grpc.CallOption) (*UpsertPayoutMerchantIPResp, error)
+		ListPayoutMerchantIPs(ctx context.Context, in *ListPayoutMerchantIPsReq, opts ...grpc.CallOption) (*ListPayoutMerchantIPsResp, error)
+		UpsertPayoutMerchantProduct(ctx context.Context, in *UpsertPayoutMerchantProductReq, opts ...grpc.CallOption) (*UpsertPayoutMerchantProductResp, error)
+		ListPayoutMerchantProducts(ctx context.Context, in *ListPayoutMerchantProductsReq, opts ...grpc.CallOption) (*ListPayoutMerchantProductsResp, error)
+		UpsertPayoutMerchantPolicy(ctx context.Context, in *UpsertPayoutMerchantPolicyReq, opts ...grpc.CallOption) (*UpsertPayoutMerchantPolicyResp, error)
+		GetPayoutMerchantPolicy(ctx context.Context, in *GetPayoutMerchantPolicyReq, opts ...grpc.CallOption) (*GetPayoutMerchantPolicyResp, error)
+		UpsertPayoutMerchantWebhook(ctx context.Context, in *UpsertPayoutMerchantWebhookReq, opts ...grpc.CallOption) (*UpsertPayoutMerchantWebhookResp, error)
+		GetPayoutMerchantWebhook(ctx context.Context, in *GetPayoutMerchantWebhookReq, opts ...grpc.CallOption) (*GetPayoutMerchantWebhookResp, error)
+		UpsertPayoutFeeRule(ctx context.Context, in *UpsertPayoutFeeRuleReq, opts ...grpc.CallOption) (*UpsertPayoutFeeRuleResp, error)
+		ListPayoutFeeRules(ctx context.Context, in *ListPayoutFeeRulesReq, opts ...grpc.CallOption) (*ListPayoutFeeRulesResp, error)
 	}
 
 	defaultPayout struct {
@@ -68,4 +139,105 @@ func (m *defaultPayout) ApproveConfirm(ctx context.Context, in *ApproveConfirmRe
 func (m *defaultPayout) HandleChannelCallback(ctx context.Context, in *HandleChannelCallbackReq, opts ...grpc.CallOption) (*HandleChannelCallbackResp, error) {
 	client := pb.NewPayoutClient(m.cli.Conn())
 	return client.HandleChannelCallback(ctx, in, opts...)
+}
+
+func (m *defaultPayout) SyncPayoutOrder(ctx context.Context, in *SyncPayoutOrderReq, opts ...grpc.CallOption) (*SyncPayoutOrderResp, error) {
+	client := pb.NewPayoutClient(m.cli.Conn())
+	return client.SyncPayoutOrder(ctx, in, opts...)
+}
+
+func (m *defaultPayout) CancelPayoutOrder(ctx context.Context, in *CancelPayoutOrderReq, opts ...grpc.CallOption) (*CancelPayoutOrderResp, error) {
+	client := pb.NewPayoutClient(m.cli.Conn())
+	return client.CancelPayoutOrder(ctx, in, opts...)
+}
+
+func (m *defaultPayout) ProcessPartialRefund(ctx context.Context, in *ProcessPartialRefundReq, opts ...grpc.CallOption) (*ProcessPartialRefundResp, error) {
+	client := pb.NewPayoutClient(m.cli.Conn())
+	return client.ProcessPartialRefund(ctx, in, opts...)
+}
+
+func (m *defaultPayout) ListPayoutOrderLogs(ctx context.Context, in *ListPayoutOrderLogsReq, opts ...grpc.CallOption) (*ListPayoutOrderLogsResp, error) {
+	client := pb.NewPayoutClient(m.cli.Conn())
+	return client.ListPayoutOrderLogs(ctx, in, opts...)
+}
+
+func (m *defaultPayout) ListPayoutConfirms(ctx context.Context, in *ListPayoutConfirmsReq, opts ...grpc.CallOption) (*ListPayoutConfirmsResp, error) {
+	client := pb.NewPayoutClient(m.cli.Conn())
+	return client.ListPayoutConfirms(ctx, in, opts...)
+}
+
+func (m *defaultPayout) ListPayoutPartialRefunds(ctx context.Context, in *ListPayoutPartialRefundsReq, opts ...grpc.CallOption) (*ListPayoutPartialRefundsResp, error) {
+	client := pb.NewPayoutClient(m.cli.Conn())
+	return client.ListPayoutPartialRefunds(ctx, in, opts...)
+}
+
+func (m *defaultPayout) ListPayoutCreateFails(ctx context.Context, in *ListPayoutCreateFailsReq, opts ...grpc.CallOption) (*ListPayoutCreateFailsResp, error) {
+	client := pb.NewPayoutClient(m.cli.Conn())
+	return client.ListPayoutCreateFails(ctx, in, opts...)
+}
+
+// 代付商户接入安全、业务策略与收费规则（与代收域物理隔离）
+func (m *defaultPayout) GetMerchantPayoutAuth(ctx context.Context, in *GetMerchantPayoutAuthReq, opts ...grpc.CallOption) (*GetMerchantPayoutAuthResp, error) {
+	client := pb.NewPayoutClient(m.cli.Conn())
+	return client.GetMerchantPayoutAuth(ctx, in, opts...)
+}
+
+func (m *defaultPayout) UpsertPayoutMerchantKey(ctx context.Context, in *UpsertPayoutMerchantKeyReq, opts ...grpc.CallOption) (*UpsertPayoutMerchantKeyResp, error) {
+	client := pb.NewPayoutClient(m.cli.Conn())
+	return client.UpsertPayoutMerchantKey(ctx, in, opts...)
+}
+
+func (m *defaultPayout) ListPayoutMerchantKeys(ctx context.Context, in *ListPayoutMerchantKeysReq, opts ...grpc.CallOption) (*ListPayoutMerchantKeysResp, error) {
+	client := pb.NewPayoutClient(m.cli.Conn())
+	return client.ListPayoutMerchantKeys(ctx, in, opts...)
+}
+
+func (m *defaultPayout) UpsertPayoutMerchantIP(ctx context.Context, in *UpsertPayoutMerchantIPReq, opts ...grpc.CallOption) (*UpsertPayoutMerchantIPResp, error) {
+	client := pb.NewPayoutClient(m.cli.Conn())
+	return client.UpsertPayoutMerchantIP(ctx, in, opts...)
+}
+
+func (m *defaultPayout) ListPayoutMerchantIPs(ctx context.Context, in *ListPayoutMerchantIPsReq, opts ...grpc.CallOption) (*ListPayoutMerchantIPsResp, error) {
+	client := pb.NewPayoutClient(m.cli.Conn())
+	return client.ListPayoutMerchantIPs(ctx, in, opts...)
+}
+
+func (m *defaultPayout) UpsertPayoutMerchantProduct(ctx context.Context, in *UpsertPayoutMerchantProductReq, opts ...grpc.CallOption) (*UpsertPayoutMerchantProductResp, error) {
+	client := pb.NewPayoutClient(m.cli.Conn())
+	return client.UpsertPayoutMerchantProduct(ctx, in, opts...)
+}
+
+func (m *defaultPayout) ListPayoutMerchantProducts(ctx context.Context, in *ListPayoutMerchantProductsReq, opts ...grpc.CallOption) (*ListPayoutMerchantProductsResp, error) {
+	client := pb.NewPayoutClient(m.cli.Conn())
+	return client.ListPayoutMerchantProducts(ctx, in, opts...)
+}
+
+func (m *defaultPayout) UpsertPayoutMerchantPolicy(ctx context.Context, in *UpsertPayoutMerchantPolicyReq, opts ...grpc.CallOption) (*UpsertPayoutMerchantPolicyResp, error) {
+	client := pb.NewPayoutClient(m.cli.Conn())
+	return client.UpsertPayoutMerchantPolicy(ctx, in, opts...)
+}
+
+func (m *defaultPayout) GetPayoutMerchantPolicy(ctx context.Context, in *GetPayoutMerchantPolicyReq, opts ...grpc.CallOption) (*GetPayoutMerchantPolicyResp, error) {
+	client := pb.NewPayoutClient(m.cli.Conn())
+	return client.GetPayoutMerchantPolicy(ctx, in, opts...)
+}
+
+func (m *defaultPayout) UpsertPayoutMerchantWebhook(ctx context.Context, in *UpsertPayoutMerchantWebhookReq, opts ...grpc.CallOption) (*UpsertPayoutMerchantWebhookResp, error) {
+	client := pb.NewPayoutClient(m.cli.Conn())
+	return client.UpsertPayoutMerchantWebhook(ctx, in, opts...)
+}
+
+func (m *defaultPayout) GetPayoutMerchantWebhook(ctx context.Context, in *GetPayoutMerchantWebhookReq, opts ...grpc.CallOption) (*GetPayoutMerchantWebhookResp, error) {
+	client := pb.NewPayoutClient(m.cli.Conn())
+	return client.GetPayoutMerchantWebhook(ctx, in, opts...)
+}
+
+func (m *defaultPayout) UpsertPayoutFeeRule(ctx context.Context, in *UpsertPayoutFeeRuleReq, opts ...grpc.CallOption) (*UpsertPayoutFeeRuleResp, error) {
+	client := pb.NewPayoutClient(m.cli.Conn())
+	return client.UpsertPayoutFeeRule(ctx, in, opts...)
+}
+
+func (m *defaultPayout) ListPayoutFeeRules(ctx context.Context, in *ListPayoutFeeRulesReq, opts ...grpc.CallOption) (*ListPayoutFeeRulesResp, error) {
+	client := pb.NewPayoutClient(m.cli.Conn())
+	return client.ListPayoutFeeRules(ctx, in, opts...)
 }

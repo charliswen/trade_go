@@ -2,19 +2,28 @@ package logic
 
 import (
 	"context"
-
-	"trade_go/app/payout/rpc/internal/svc"
-	"trade_go/app/payout/rpc/pb"
+	"errors"
+	"strings"
 
 	"github.com/zeromicro/go-zero/core/logx"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+
+	"trade_go/app/payout/model"
+	"trade_go/app/payout/rpc/internal/svc"
+	"trade_go/app/payout/rpc/pb"
+	"trade_go/app/payout/statemachine"
 )
 
+// HandleChannelCallbackLogic 接收经 webhook 边缘与 channel-rpc 验签标准化后的上游代付异步通知，
+// 强幂等推进订单状态、完成 ledger 实扣/解冻/部分成功二段结算，并投递商户异步回调。
 type HandleChannelCallbackLogic struct {
 	ctx    context.Context
 	svcCtx *svc.ServiceContext
 	logx.Logger
 }
 
+// NewHandleChannelCallbackLogic 创建上游代付回调处理器。
 func NewHandleChannelCallbackLogic(ctx context.Context, svcCtx *svc.ServiceContext) *HandleChannelCallbackLogic {
 	return &HandleChannelCallbackLogic{
 		ctx:    ctx,
@@ -23,8 +32,53 @@ func NewHandleChannelCallbackLogic(ctx context.Context, svcCtx *svc.ServiceConte
 	}
 }
 
+// HandleChannelCallback 根据 order_no（或兜底 channel_order_no）定位代付订单并驱动原子状态机流转。
 func (l *HandleChannelCallbackLogic) HandleChannelCallback(in *pb.HandleChannelCallbackReq) (*pb.HandleChannelCallbackResp, error) {
-	// todo: add your logic here and delete this line
+	orderNo := strings.TrimSpace(in.OrderNo)
+	chOrderNo := strings.TrimSpace(in.ChannelOrderNo)
+	if orderNo == "" && chOrderNo == "" {
+		return nil, status.Error(codes.InvalidArgument, "order_no or channel_order_no is required")
+	}
 
-	return &pb.HandleChannelCallbackResp{}, nil
+	var (
+		order *model.TPayoutOrder
+		err   error
+	)
+	if orderNo != "" {
+		order, err = l.svcCtx.OrderModel.FindOneByOrderNo(l.ctx, orderNo)
+	}
+	if (order == nil || errors.Is(err, model.ErrNotFound)) && chOrderNo != "" {
+		var resolvedOrderNo string
+		qErr := l.svcCtx.DB.QueryRowCtx(l.ctx, &resolvedOrderNo,
+			"SELECT `order_no` FROM `t_payout_order` WHERE `channel_order_no` = ? ORDER BY `id` DESC LIMIT 1", chOrderNo)
+		if qErr == nil && resolvedOrderNo != "" {
+			order, err = l.svcCtx.OrderModel.FindOneByOrderNo(l.ctx, resolvedOrderNo)
+		}
+	}
+	if err != nil || order == nil {
+		if errors.Is(err, model.ErrNotFound) || order == nil {
+			return nil, status.Errorf(codes.NotFound, "payout order not found (order_no=%s channel_order_no=%s)", orderNo, chOrderNo)
+		}
+		return nil, status.Errorf(codes.Internal, "query payout order for callback: %v", err)
+	}
+
+	transitioned, curStatus, err := applyPayoutTransition(l.ctx, l.svcCtx, order, payoutTransitionInput{
+		TraceID:        strings.TrimSpace(in.TraceId),
+		EventType:      statemachine.EventUpstreamNotify,
+		OperatorType:   2, // 2: 上游回调
+		ChannelOrderNo: chOrderNo,
+		StandardStatus: in.StandardStatus,
+		SuccessAmount:  in.SuccessAmount,
+		ChannelLogID:   in.ChannelLogId,
+		StdErrorCode:   in.StdErrorCode,
+		RawErrorCode:   in.RawErrorCode,
+		FailReason:     in.FailReason,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &pb.HandleChannelCallbackResp{
+		Transitioned:  transitioned,
+		CurrentStatus: curStatus,
+	}, nil
 }

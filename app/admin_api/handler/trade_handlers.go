@@ -43,8 +43,31 @@ func tradeRoutes(svcCtx *svc.ServiceContext) []RouteSpec {
 		{Method: http.MethodGet, Path: "/v1/payin/fee-rules", Auth: AuthPerm, Perms: []string{perm.AccessView}, Handler: listPayinFeeRulesHandler(svcCtx)},
 		{Method: http.MethodPost, Path: "/v1/payin/fee-rules", Auth: AuthPerm, Perms: []string{perm.AccessPayinManage}, Handler: upsertPayinFeeRuleHandler(svcCtx)},
 
-		// 代付订单列表
+		// 代付订单、轨迹、补单、撤单、二次确认审批与部分成功人工退回
 		{Method: http.MethodGet, Path: "/v1/payout/orders", Auth: AuthPerm, Perms: []string{perm.TradePayoutView}, Handler: listPayoutOrdersHandler(svcCtx)},
+		{Method: http.MethodGet, Path: "/v1/payout/orders/:order_no", Auth: AuthPerm, Perms: []string{perm.TradePayoutView}, Handler: getPayoutOrderHandler(svcCtx)},
+		{Method: http.MethodGet, Path: "/v1/payout/orders/:order_no/logs", Auth: AuthPerm, Perms: []string{perm.TradePayoutView}, Handler: listPayoutOrderLogsHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/payout/orders/:order_no/sync", Auth: AuthPerm, Perms: []string{perm.TradePayoutSync}, Handler: syncPayoutOrderHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/payout/orders/:order_no/cancel", Auth: AuthPerm, Perms: []string{perm.TradePayoutSync}, Handler: cancelPayoutOrderHandler(svcCtx)},
+		{Method: http.MethodGet, Path: "/v1/payout/confirms", Auth: AuthPerm, Perms: []string{perm.TradePayoutView}, Handler: listPayoutConfirmsHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/payout/confirms/approve", Auth: AuthPerm, Perms: []string{perm.TradePayoutConfirm}, Handler: approvePayoutConfirmHandler(svcCtx)},
+		{Method: http.MethodGet, Path: "/v1/payout/partial-refunds", Auth: AuthPerm, Perms: []string{perm.TradePayoutView}, Handler: listPayoutPartialRefundsHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/payout/partial-refunds/process", Auth: AuthPerm, Perms: []string{perm.TradePayoutPartialRefund}, Handler: processPayoutPartialRefundHandler(svcCtx)},
+		{Method: http.MethodGet, Path: "/v1/payout/create-fails", Auth: AuthPerm, Perms: []string{perm.TradePayoutView}, Handler: listPayoutCreateFailsHandler(svcCtx)},
+
+		// 商户代付接入安全、策略与收费规则（与代收接入配置物理隔离）
+		{Method: http.MethodGet, Path: "/v1/payout/merchant-keys", Auth: AuthPerm, Perms: []string{perm.AccessView}, Handler: listPayoutMerchantKeysHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/payout/merchant-keys", Auth: AuthPerm, Perms: []string{perm.AccessPayoutManage}, Handler: upsertPayoutMerchantKeyHandler(svcCtx)},
+		{Method: http.MethodGet, Path: "/v1/payout/merchant-ips", Auth: AuthPerm, Perms: []string{perm.AccessView}, Handler: listPayoutMerchantIPsHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/payout/merchant-ips", Auth: AuthPerm, Perms: []string{perm.AccessPayoutManage}, Handler: upsertPayoutMerchantIPHandler(svcCtx)},
+		{Method: http.MethodGet, Path: "/v1/payout/merchant-products", Auth: AuthPerm, Perms: []string{perm.AccessView}, Handler: listPayoutMerchantProductsHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/payout/merchant-products", Auth: AuthPerm, Perms: []string{perm.AccessPayoutManage}, Handler: upsertPayoutMerchantProductHandler(svcCtx)},
+		{Method: http.MethodGet, Path: "/v1/payout/merchant-policies", Auth: AuthPerm, Perms: []string{perm.AccessView}, Handler: getPayoutMerchantPolicyHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/payout/merchant-policies", Auth: AuthPerm, Perms: []string{perm.AccessPayoutManage}, Handler: upsertPayoutMerchantPolicyHandler(svcCtx)},
+		{Method: http.MethodGet, Path: "/v1/payout/merchant-webhooks", Auth: AuthPerm, Perms: []string{perm.AccessView}, Handler: getPayoutMerchantWebhookHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/payout/merchant-webhooks", Auth: AuthPerm, Perms: []string{perm.AccessPayoutManage}, Handler: upsertPayoutMerchantWebhookHandler(svcCtx)},
+		{Method: http.MethodGet, Path: "/v1/payout/fee-rules", Auth: AuthPerm, Perms: []string{perm.AccessView}, Handler: listPayoutFeeRulesHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/payout/fee-rules", Auth: AuthPerm, Perms: []string{perm.AccessPayoutManage}, Handler: upsertPayoutFeeRuleHandler(svcCtx)},
 	}
 }
 

@@ -8,6 +8,12 @@ Cache:
   - Host: 127.0.0.1:16379
     Type: node
 
+MerchantRpc:
+  Endpoints:
+    - 127.0.0.1:19001
+  NonBlock: true
+  Timeout: 3000
+
 ChannelRpc:
   Endpoints:
     - 127.0.0.1:19002
@@ -19,6 +25,12 @@ LedgerRpc:
     - 127.0.0.1:19003
   NonBlock: true
   Timeout: 5000
+
+NotifyRpc:
+  Endpoints:
+    - 127.0.0.1:19007
+  NonBlock: true
+  Timeout: 10000
 
 RiskRpc:
   Endpoints:

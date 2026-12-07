@@ -88,7 +88,7 @@ func queryPayinHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	}
 }
 
-// createPayoutHandler 接收商户代付下单请求，强制使用鉴权上下文覆盖商户 ID/AppID 防越权并透传 TraceID 至 payout-rpc。
+// createPayoutHandler 接收商户代付下单请求，强制使用鉴权上下文覆盖商户 ID/AppID 防越权并透传 TraceID/T1 至 payout-rpc。
 func createPayoutHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		var req payoutpb.CreatePayoutOrderReq
@@ -97,9 +97,21 @@ func createPayoutHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 			return
 		}
 		req.TraceId = trace.FromContext(r.Context())
-		if ac, ok := auth.FromContext(r.Context()); ok && ac.MerchantID > 0 {
-			req.MerchantId = ac.MerchantID
-			req.AppId = ac.AppID
+		req.T1UnixMs = time.Now().UTC().UnixMilli()
+		if req.OrderFrom == 0 {
+			req.OrderFrom = 1 // 1: API 网关
+		}
+		if ac, ok := auth.FromContext(r.Context()); ok {
+			if ac.MerchantID > 0 {
+				req.MerchantId = ac.MerchantID
+				req.MerchantNo = ac.MerchantNo
+				req.AppId = ac.AppID
+				req.GroupIds = ac.GroupIDs
+				req.AgentChain = ac.AgentChain
+			}
+			if req.ClientIp == "" {
+				req.ClientIp = ac.ClientIP
+			}
 		}
 		resp, err := svcCtx.PayoutRpc.CreatePayoutOrder(r.Context(), &req)
 		if err != nil {

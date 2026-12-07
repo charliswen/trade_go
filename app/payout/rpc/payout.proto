@@ -22,6 +22,29 @@ message PayoutOrderInfo {
   int32 status = 15;
   int32 notify_status = 16;
   string created_at = 17;
+  string merchant_no = 18;
+  int32 deduct_mode = 19;
+  string actual_deduct_amount = 20;
+  string payee_receive_amount = 21;
+  string refunded_amount = 22;
+  string pending_refund_amount = 23;
+  string channel_cost_fee = 24;
+  string platform_profit = 25;
+  string account_code = 26;
+  uint64 channel_product_id = 27;
+  string freeze_no = 28;
+  string ledger_journal_no = 29;
+  int32 partial_refund_mode = 30;
+  int32 partial_refund_status = 31;
+  string bank_code = 32;
+  string payee_account = 33;
+  string payee_name = 34;
+  string draw_url = 35;
+  string std_error_code = 36;
+  string raw_error_code = 37;
+  string fail_reason = 38;
+  string notify_url = 39;
+  string completed_at = 40;
 }
 
 message CreatePayoutOrderReq {
@@ -37,11 +60,27 @@ message CreatePayoutOrderReq {
   string account_no = 10;
   string account_name = 11;
   string notify_url = 12;
+  string merchant_no = 13;
+  string payee_type = 14;
+  string bank_name = 15;
+  string bank_branch = 16;
+  string swift_bic = 17;
+  string routing_no = 18;
+  string payee_phone = 19;
+  string payee_email = 20;
+  string client_ip = 21;
+  string extra_param = 22;
+  string remark = 23;
+  int32 order_from = 24;
+  int64 t1_unix_ms = 25;
+  repeated uint64 group_ids = 26;
+  repeated uint64 agent_chain = 27;
 }
 
 message CreatePayoutOrderResp {
   PayoutOrderInfo order = 1;
   bool require_confirm = 2;
+  string confirm_no = 3;
 }
 
 message GetPayoutOrderReq {
@@ -62,6 +101,8 @@ message ListPayoutOrdersReq {
   string currency = 5;
   int32 status = 6;
   string order_no = 7;
+  string merchant_order_no = 8;
+  string method_code = 9;
 }
 
 message ListPayoutOrdersResp {
@@ -77,6 +118,7 @@ message ApproveConfirmReq {
   string confirmed_by = 5;
   int32 source_channel = 6; // 1:运营后台; 2:Telegram; 3:Lark
   string remark = 7;
+  uint64 operator_id = 8;
 }
 
 message ApproveConfirmResp {
@@ -91,11 +133,452 @@ message HandleChannelCallbackReq {
   string standard_status = 4;
   string success_amount = 5;
   uint64 channel_log_id = 6;
+  string std_error_code = 7;
+  string raw_error_code = 8;
+  string fail_reason = 9;
 }
 
 message HandleChannelCallbackResp {
   bool transitioned = 1;
   int32 current_status = 2;
+}
+
+message SyncPayoutOrderReq {
+  string trace_id = 1;
+  string order_no = 2;
+  int32 trigger_type = 3; // 1:定时查单; 3:运营手动同步
+  uint64 operator_id = 4;
+}
+
+message SyncPayoutOrderResp {
+  bool transitioned = 1;
+  PayoutOrderInfo order = 2;
+}
+
+message CancelPayoutOrderReq {
+  string trace_id = 1;
+  string order_no = 2;
+  string reason = 3;
+  uint64 operator_id = 4;
+}
+
+message CancelPayoutOrderResp {
+  bool canceled = 1;
+  int32 current_status = 2;
+  string ledger_journal_no = 3;
+}
+
+// 运营审批并执行代付部分成功未出款差额的人工退回（二段式解冻退还商户余额）。
+message ProcessPartialRefundReq {
+  string trace_id = 1;
+  string order_no = 2;
+  string refund_no = 3;
+  string refund_amount = 4; // 留空则按全部剩余 pending_refund_amount 退回
+  string upstream_verify_note = 5;
+  uint64 operator_id = 6;
+  string remark = 7;
+}
+
+message ProcessPartialRefundResp {
+  string refund_no = 1;
+  int32 status = 2;
+  string refunded_amount = 3;
+  string ledger_journal_no = 4;
+}
+
+message PayoutOrderLogInfo {
+  uint64 id = 1;
+  string order_no = 2;
+  uint64 merchant_id = 3;
+  int32 event_type = 4;
+  int32 from_status = 5;
+  int32 to_status = 6;
+  string channel_code = 7;
+  uint64 channel_log_id = 8;
+  string notify_no = 9;
+  int32 operator_type = 10;
+  uint64 operator_id = 11;
+  string trace_id = 12;
+  string result_code = 13;
+  string remark = 14;
+  string created_at = 15;
+}
+
+message ListPayoutOrderLogsReq {
+  string order_no = 1;
+  int64 page = 2;
+  int64 page_size = 3;
+}
+
+message ListPayoutOrderLogsResp {
+  int64 total = 1;
+  repeated PayoutOrderLogInfo items = 2;
+}
+
+message PayoutConfirmInfo {
+  uint64 id = 1;
+  string confirm_no = 2;
+  string order_no = 3;
+  uint64 merchant_id = 4;
+  string merchant_no = 5;
+  string currency = 6;
+  string amount = 7;
+  int32 confirm_reason = 8;
+  int32 status = 9;
+  string confirmed_by = 10;
+  string reject_reason = 11;
+  string expire_at = 12;
+  string created_at = 13;
+}
+
+message ListPayoutConfirmsReq {
+  int64 page = 1;
+  int64 page_size = 2;
+  uint64 merchant_id = 3;
+  string order_no = 4;
+  int32 status = 5;
+}
+
+message ListPayoutConfirmsResp {
+  int64 total = 1;
+  repeated PayoutConfirmInfo items = 2;
+}
+
+message PayoutPartialRefundInfo {
+  uint64 id = 1;
+  string refund_no = 2;
+  string order_no = 3;
+  uint64 merchant_id = 4;
+  string channel_code = 5;
+  string currency = 6;
+  string apply_amount = 7;
+  string success_amount = 8;
+  string failed_amount = 9;
+  string refund_amount = 10;
+  int32 handle_mode = 11;
+  int32 status = 12;
+  string ledger_journal_no = 13;
+  string upstream_verify_note = 14;
+  string created_at = 15;
+}
+
+message ListPayoutPartialRefundsReq {
+  int64 page = 1;
+  int64 page_size = 2;
+  uint64 merchant_id = 3;
+  string order_no = 4;
+  int32 status = 5;
+}
+
+message ListPayoutPartialRefundsResp {
+  int64 total = 1;
+  repeated PayoutPartialRefundInfo items = 2;
+}
+
+message PayoutCreateFailInfo {
+  uint64 id = 1;
+  string fail_no = 2;
+  uint64 merchant_id = 3;
+  string merchant_no = 4;
+  string merchant_order_no = 5;
+  string order_no = 6;
+  string method_code = 7;
+  string currency = 8;
+  string amount = 9;
+  string channel_code = 10;
+  int32 fail_stage = 11;
+  string std_error_code = 12;
+  string raw_error_code = 13;
+  string fail_reason = 14;
+  string created_at = 15;
+}
+
+message ListPayoutCreateFailsReq {
+  int64 page = 1;
+  int64 page_size = 2;
+  uint64 merchant_id = 3;
+  string merchant_order_no = 4;
+  int32 fail_stage = 5;
+}
+
+message ListPayoutCreateFailsResp {
+  int64 total = 1;
+  repeated PayoutCreateFailInfo items = 2;
+}
+
+// 供 gateway 独立拉取商户代付验签凭据与代付 IP 白名单（与代收物理隔离）。
+message GetMerchantPayoutAuthReq {
+  uint64 merchant_id = 1;
+  uint64 app_id = 2;
+  int32 env = 3;
+}
+
+message GetMerchantPayoutAuthResp {
+  bool has_key = 1;
+  string key_no = 2;
+  string sign_alg = 3;
+  string public_key_pem = 4;
+  string hmac_secret = 5;
+  string ip_whitelist = 6;
+}
+
+message PayoutMerchantKeyInfo {
+  uint64 id = 1;
+  string key_no = 2;
+  uint64 merchant_id = 3;
+  uint64 app_id = 4;
+  int32 env = 5;
+  string key_name = 6;
+  string sign_alg = 7;
+  uint32 key_bits = 8;
+  string public_key = 9;
+  bool has_secret = 10;
+  int32 status = 11;
+  string created_at = 12;
+}
+
+message UpsertPayoutMerchantKeyReq {
+  string key_no = 1;
+  uint64 merchant_id = 2;
+  uint64 app_id = 3;
+  int32 env = 4;
+  string key_name = 5;
+  string sign_alg = 6;
+  uint32 key_bits = 7;
+  string public_key = 8;
+  string hmac_secret_plain = 9;
+  int32 status = 10;
+  uint64 operator_id = 11;
+}
+
+message UpsertPayoutMerchantKeyResp {
+  PayoutMerchantKeyInfo key = 1;
+}
+
+message ListPayoutMerchantKeysReq {
+  uint64 merchant_id = 1;
+  uint64 app_id = 2;
+  int32 status = 3;
+}
+
+message ListPayoutMerchantKeysResp {
+  repeated PayoutMerchantKeyInfo items = 1;
+}
+
+message PayoutMerchantIPInfo {
+  uint64 id = 1;
+  uint64 merchant_id = 2;
+  uint64 app_id = 3;
+  string ip_addr = 4;
+  int32 status = 5;
+  string remark = 6;
+  string created_at = 7;
+}
+
+message UpsertPayoutMerchantIPReq {
+  uint64 merchant_id = 1;
+  uint64 app_id = 2;
+  string ip_addr = 3;
+  int32 status = 4;
+  string remark = 5;
+  uint64 operator_id = 6;
+}
+
+message UpsertPayoutMerchantIPResp {
+  PayoutMerchantIPInfo item = 1;
+}
+
+message ListPayoutMerchantIPsReq {
+  uint64 merchant_id = 1;
+  uint64 app_id = 2;
+  int32 status = 3;
+}
+
+message ListPayoutMerchantIPsResp {
+  repeated PayoutMerchantIPInfo items = 1;
+}
+
+message PayoutMerchantProductInfo {
+  uint64 id = 1;
+  uint64 merchant_id = 2;
+  uint64 app_id = 3;
+  string method_code = 4;
+  string country_code = 5;
+  string currency = 6;
+  string min_amount = 7;
+  string max_amount = 8;
+  string daily_limit = 9;
+  int32 status = 10;
+  string remark = 11;
+}
+
+message UpsertPayoutMerchantProductReq {
+  uint64 merchant_id = 1;
+  uint64 app_id = 2;
+  string method_code = 3;
+  string country_code = 4;
+  string currency = 5;
+  string min_amount = 6;
+  string max_amount = 7;
+  string daily_limit = 8;
+  int32 status = 9;
+  string remark = 10;
+}
+
+message UpsertPayoutMerchantProductResp {
+  PayoutMerchantProductInfo item = 1;
+}
+
+message ListPayoutMerchantProductsReq {
+  uint64 merchant_id = 1;
+  uint64 app_id = 2;
+  int32 status = 3;
+}
+
+message ListPayoutMerchantProductsResp {
+  repeated PayoutMerchantProductInfo items = 1;
+}
+
+message PayoutMerchantPolicyInfo {
+  uint64 id = 1;
+  uint64 merchant_id = 2;
+  uint64 app_id = 3;
+  string currency = 4;
+  int32 deduct_mode = 5;
+  string balance_ratio_limit = 6;
+  uint32 dup_check_interval_sec = 7;
+  string confirm_amount_threshold = 8;
+  uint32 burst_window_sec = 9;
+  uint32 burst_count_threshold = 10;
+  bool burst_hold_active = 11;
+  string confirm_approvers = 12;
+  uint32 confirm_timeout_min = 13;
+  bool unclaimed_enabled = 14;
+  string remark = 15;
+}
+
+message UpsertPayoutMerchantPolicyReq {
+  uint64 merchant_id = 1;
+  uint64 app_id = 2;
+  string currency = 3;
+  int32 deduct_mode = 4;
+  string balance_ratio_limit = 5;
+  uint32 dup_check_interval_sec = 6;
+  string confirm_amount_threshold = 7;
+  uint32 burst_window_sec = 8;
+  uint32 burst_count_threshold = 9;
+  string confirm_approvers = 10;
+  uint32 confirm_timeout_min = 11;
+  bool unclaimed_enabled = 12;
+  string remark = 13;
+}
+
+message UpsertPayoutMerchantPolicyResp {
+  PayoutMerchantPolicyInfo item = 1;
+}
+
+message GetPayoutMerchantPolicyReq {
+  uint64 merchant_id = 1;
+  uint64 app_id = 2;
+  string currency = 3;
+}
+
+message GetPayoutMerchantPolicyResp {
+  PayoutMerchantPolicyInfo item = 1;
+}
+
+message PayoutMerchantWebhookInfo {
+  uint64 id = 1;
+  uint64 merchant_id = 2;
+  uint64 app_id = 3;
+  string notify_url = 4;
+  string subscribe_events = 5;
+  int32 status = 6;
+}
+
+message UpsertPayoutMerchantWebhookReq {
+  uint64 merchant_id = 1;
+  uint64 app_id = 2;
+  string notify_url = 3;
+  string subscribe_events = 4;
+  int32 status = 5;
+  uint64 operator_id = 6;
+}
+
+message UpsertPayoutMerchantWebhookResp {
+  PayoutMerchantWebhookInfo item = 1;
+}
+
+message GetPayoutMerchantWebhookReq {
+  uint64 merchant_id = 1;
+  uint64 app_id = 2;
+}
+
+message GetPayoutMerchantWebhookResp {
+  PayoutMerchantWebhookInfo item = 1;
+}
+
+message PayoutFeeRuleInfo {
+  uint64 id = 1;
+  string rule_code = 2;
+  int32 target_type = 3;
+  string target_value = 4;
+  int32 fee_scene = 5;
+  string method_code = 6;
+  string country_code = 7;
+  string currency = 8;
+  string channel_code = 9;
+  int32 tier_type = 10;
+  string tier_min_amount = 11;
+  string tier_max_amount = 12;
+  int32 calc_mode = 13;
+  string rate = 14;
+  string fixed_fee = 15;
+  string min_fee = 16;
+  string max_fee = 17;
+  string fee_currency = 18;
+  int64 priority = 19;
+  uint64 version = 20;
+  int32 status = 21;
+  string remark = 22;
+}
+
+message UpsertPayoutFeeRuleReq {
+  string rule_code = 1;
+  int32 target_type = 2;
+  string target_value = 3;
+  int32 fee_scene = 4;
+  string method_code = 5;
+  string country_code = 6;
+  string currency = 7;
+  string channel_code = 8;
+  int32 tier_type = 9;
+  string tier_min_amount = 10;
+  string tier_max_amount = 11;
+  int32 calc_mode = 12;
+  string rate = 13;
+  string fixed_fee = 14;
+  string min_fee = 15;
+  string max_fee = 16;
+  string fee_currency = 17;
+  int64 priority = 18;
+  int32 status = 19;
+  string remark = 20;
+}
+
+message UpsertPayoutFeeRuleResp {
+  PayoutFeeRuleInfo item = 1;
+}
+
+message ListPayoutFeeRulesReq {
+  int32 fee_scene = 1;
+  int32 target_type = 2;
+  string target_value = 3;
+  int32 status = 4;
+}
+
+message ListPayoutFeeRulesResp {
+  repeated PayoutFeeRuleInfo items = 1;
 }
 
 service Payout {
@@ -104,4 +587,26 @@ service Payout {
   rpc ListPayoutOrders(ListPayoutOrdersReq) returns (ListPayoutOrdersResp);
   rpc ApproveConfirm(ApproveConfirmReq) returns (ApproveConfirmResp);
   rpc HandleChannelCallback(HandleChannelCallbackReq) returns (HandleChannelCallbackResp);
+  rpc SyncPayoutOrder(SyncPayoutOrderReq) returns (SyncPayoutOrderResp);
+  rpc CancelPayoutOrder(CancelPayoutOrderReq) returns (CancelPayoutOrderResp);
+  rpc ProcessPartialRefund(ProcessPartialRefundReq) returns (ProcessPartialRefundResp);
+  rpc ListPayoutOrderLogs(ListPayoutOrderLogsReq) returns (ListPayoutOrderLogsResp);
+  rpc ListPayoutConfirms(ListPayoutConfirmsReq) returns (ListPayoutConfirmsResp);
+  rpc ListPayoutPartialRefunds(ListPayoutPartialRefundsReq) returns (ListPayoutPartialRefundsResp);
+  rpc ListPayoutCreateFails(ListPayoutCreateFailsReq) returns (ListPayoutCreateFailsResp);
+
+  // 代付商户接入安全、业务策略与收费规则（与代收域物理隔离）
+  rpc GetMerchantPayoutAuth(GetMerchantPayoutAuthReq) returns (GetMerchantPayoutAuthResp);
+  rpc UpsertPayoutMerchantKey(UpsertPayoutMerchantKeyReq) returns (UpsertPayoutMerchantKeyResp);
+  rpc ListPayoutMerchantKeys(ListPayoutMerchantKeysReq) returns (ListPayoutMerchantKeysResp);
+  rpc UpsertPayoutMerchantIP(UpsertPayoutMerchantIPReq) returns (UpsertPayoutMerchantIPResp);
+  rpc ListPayoutMerchantIPs(ListPayoutMerchantIPsReq) returns (ListPayoutMerchantIPsResp);
+  rpc UpsertPayoutMerchantProduct(UpsertPayoutMerchantProductReq) returns (UpsertPayoutMerchantProductResp);
+  rpc ListPayoutMerchantProducts(ListPayoutMerchantProductsReq) returns (ListPayoutMerchantProductsResp);
+  rpc UpsertPayoutMerchantPolicy(UpsertPayoutMerchantPolicyReq) returns (UpsertPayoutMerchantPolicyResp);
+  rpc GetPayoutMerchantPolicy(GetPayoutMerchantPolicyReq) returns (GetPayoutMerchantPolicyResp);
+  rpc UpsertPayoutMerchantWebhook(UpsertPayoutMerchantWebhookReq) returns (UpsertPayoutMerchantWebhookResp);
+  rpc GetPayoutMerchantWebhook(GetPayoutMerchantWebhookReq) returns (GetPayoutMerchantWebhookResp);
+  rpc UpsertPayoutFeeRule(UpsertPayoutFeeRuleReq) returns (UpsertPayoutFeeRuleResp);
+  rpc ListPayoutFeeRules(ListPayoutFeeRulesReq) returns (ListPayoutFeeRulesResp);
 }

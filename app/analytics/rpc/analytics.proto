@@ -39,6 +39,11 @@ message DailyProfitItem {
   string channel_rebate = 8;
   string final_profit = 9;
   string final_profit_usd = 10;
+  uint64 merchant_id = 11;
+  string channel_code = 12;
+  string method_code = 13;
+  uint64 total_count = 14;
+  uint64 success_count = 15;
 }
 
 message ListDailyProfitReq {
@@ -68,10 +73,74 @@ message CreateExportTaskReq {
 message CreateExportTaskResp {
   string export_no = 1;
   int32 status = 2;
+  uint64 row_count = 3;
+  string storage_path = 4;
+  string file_sha256 = 5;
+}
+
+message ExportTaskInfo {
+  uint64 id = 1;
+  string export_no = 2;
+  int32 requester_type = 3;
+  uint64 requester_id = 4;
+  uint64 merchant_id = 5;
+  string report_type = 6;
+  string file_format = 7;
+  int32 status = 8;
+  uint64 row_count = 9;
+  uint64 file_size_bytes = 10;
+  string storage_path = 11;
+  string file_sha256 = 12;
+  string error_msg = 13;
+  string created_at = 14;
+}
+
+message ListExportTasksReq {
+  int64 page = 1;
+  int64 page_size = 2;
+  int32 requester_type = 3;
+  uint64 merchant_id = 4;
+  int32 status = 5;
+}
+
+message ListExportTasksResp {
+  int64 total = 1;
+  repeated ExportTaskInfo items = 2;
+}
+
+// 写入或刷新日级多维交易与毛利汇总行（供聚合任务/日切重算调用）。
+message UpsertDailyTradeStatReq {
+  string stat_date = 1; // YYYY-MM-DD (UTC)
+  int32 biz_type = 2;   // 1:代收; 2:代付
+  uint64 merchant_id = 3;
+  uint64 agent_id = 4;
+  string channel_code = 5;
+  uint64 channel_account_id = 6;
+  string method_code = 7;
+  string country_code = 8;
+  string currency = 9;
+  uint64 total_count = 10;
+  uint64 success_count = 11;
+  uint64 fail_count = 12;
+  string total_amount = 13;
+  string success_amount = 14;
+  string refund_amount = 15;
+  string merchant_income = 16;
+  string channel_cost = 17;
+  string agent_comm = 18;
+  string channel_rebate = 19;
+  string usd_fx_rate = 20;
+}
+
+message UpsertDailyTradeStatResp {
+  uint64 id = 1;
+  string final_profit = 2;
 }
 
 service Analytics {
   rpc GetTrendDashboard(GetTrendDashboardReq) returns (GetTrendDashboardResp);
   rpc ListDailyProfit(ListDailyProfitReq) returns (ListDailyProfitResp);
   rpc CreateExportTask(CreateExportTaskReq) returns (CreateExportTaskResp);
+  rpc ListExportTasks(ListExportTasksReq) returns (ListExportTasksResp);
+  rpc UpsertDailyTradeStat(UpsertDailyTradeStatReq) returns (UpsertDailyTradeStatResp);
 }

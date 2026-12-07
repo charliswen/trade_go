@@ -22,17 +22,18 @@ const (
 )
 
 type SendMessageReq struct {
-	state          protoimpl.MessageState `protogen:"open.v1"`
-	TraceId        string                 `protobuf:"bytes,1,opt,name=trace_id,json=traceId,proto3" json:"trace_id,omitempty"`
-	IdempotencyKey string                 `protobuf:"bytes,2,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
-	SceneCode      string                 `protobuf:"bytes,3,opt,name=scene_code,json=sceneCode,proto3" json:"scene_code,omitempty"`
-	Severity       int32                  `protobuf:"varint,4,opt,name=severity,proto3" json:"severity,omitempty"` // 1:INFO; 2:WARN; 3:CRITICAL
-	GroupCode      string                 `protobuf:"bytes,5,opt,name=group_code,json=groupCode,proto3" json:"group_code,omitempty"`
-	BizRefNo       string                 `protobuf:"bytes,6,opt,name=biz_ref_no,json=bizRefNo,proto3" json:"biz_ref_no,omitempty"`
-	Title          string                 `protobuf:"bytes,7,opt,name=title,proto3" json:"title,omitempty"`
-	Content        string                 `protobuf:"bytes,8,opt,name=content,proto3" json:"content,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	TraceId          string                 `protobuf:"bytes,1,opt,name=trace_id,json=traceId,proto3" json:"trace_id,omitempty"`
+	IdempotencyKey   string                 `protobuf:"bytes,2,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
+	SceneCode        string                 `protobuf:"bytes,3,opt,name=scene_code,json=sceneCode,proto3" json:"scene_code,omitempty"`
+	Severity         int32                  `protobuf:"varint,4,opt,name=severity,proto3" json:"severity,omitempty"` // 1:INFO; 2:WARN; 3:CRITICAL
+	GroupCode        string                 `protobuf:"bytes,5,opt,name=group_code,json=groupCode,proto3" json:"group_code,omitempty"`
+	BizRefNo         string                 `protobuf:"bytes,6,opt,name=biz_ref_no,json=bizRefNo,proto3" json:"biz_ref_no,omitempty"`
+	Title            string                 `protobuf:"bytes,7,opt,name=title,proto3" json:"title,omitempty"`
+	Content          string                 `protobuf:"bytes,8,opt,name=content,proto3" json:"content,omitempty"`
+	TemplateVarsJson string                 `protobuf:"bytes,9,opt,name=template_vars_json,json=templateVarsJson,proto3" json:"template_vars_json,omitempty"` // 可选：JSON 键值用于按 scene_code 渲染 t_im_template
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *SendMessageReq) Reset() {
@@ -117,6 +118,13 @@ func (x *SendMessageReq) GetTitle() string {
 func (x *SendMessageReq) GetContent() string {
 	if x != nil {
 		return x.Content
+	}
+	return ""
+}
+
+func (x *SendMessageReq) GetTemplateVarsJson() string {
+	if x != nil {
+		return x.TemplateVarsJson
 	}
 	return ""
 }
@@ -341,24 +349,403 @@ func (x *HandleInboundEventResp) GetReplyText() string {
 	return ""
 }
 
+type IMBotInfo struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            uint64                 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	BotCode       string                 `protobuf:"bytes,2,opt,name=bot_code,json=botCode,proto3" json:"bot_code,omitempty"`
+	BotName       string                 `protobuf:"bytes,3,opt,name=bot_name,json=botName,proto3" json:"bot_name,omitempty"`
+	ImPlatform    int32                  `protobuf:"varint,4,opt,name=im_platform,json=imPlatform,proto3" json:"im_platform,omitempty"`
+	BotUsername   string                 `protobuf:"bytes,5,opt,name=bot_username,json=botUsername,proto3" json:"bot_username,omitempty"`
+	WebhookUrl    string                 `protobuf:"bytes,6,opt,name=webhook_url,json=webhookUrl,proto3" json:"webhook_url,omitempty"`
+	ProxyUrl      string                 `protobuf:"bytes,7,opt,name=proxy_url,json=proxyUrl,proto3" json:"proxy_url,omitempty"`
+	HasSecret     bool                   `protobuf:"varint,8,opt,name=has_secret,json=hasSecret,proto3" json:"has_secret,omitempty"`
+	Status        int32                  `protobuf:"varint,9,opt,name=status,proto3" json:"status,omitempty"`
+	Remark        string                 `protobuf:"bytes,10,opt,name=remark,proto3" json:"remark,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *IMBotInfo) Reset() {
+	*x = IMBotInfo{}
+	mi := &file_app_im_rpc_im_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *IMBotInfo) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*IMBotInfo) ProtoMessage() {}
+
+func (x *IMBotInfo) ProtoReflect() protoreflect.Message {
+	mi := &file_app_im_rpc_im_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use IMBotInfo.ProtoReflect.Descriptor instead.
+func (*IMBotInfo) Descriptor() ([]byte, []int) {
+	return file_app_im_rpc_im_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *IMBotInfo) GetId() uint64 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+func (x *IMBotInfo) GetBotCode() string {
+	if x != nil {
+		return x.BotCode
+	}
+	return ""
+}
+
+func (x *IMBotInfo) GetBotName() string {
+	if x != nil {
+		return x.BotName
+	}
+	return ""
+}
+
+func (x *IMBotInfo) GetImPlatform() int32 {
+	if x != nil {
+		return x.ImPlatform
+	}
+	return 0
+}
+
+func (x *IMBotInfo) GetBotUsername() string {
+	if x != nil {
+		return x.BotUsername
+	}
+	return ""
+}
+
+func (x *IMBotInfo) GetWebhookUrl() string {
+	if x != nil {
+		return x.WebhookUrl
+	}
+	return ""
+}
+
+func (x *IMBotInfo) GetProxyUrl() string {
+	if x != nil {
+		return x.ProxyUrl
+	}
+	return ""
+}
+
+func (x *IMBotInfo) GetHasSecret() bool {
+	if x != nil {
+		return x.HasSecret
+	}
+	return false
+}
+
+func (x *IMBotInfo) GetStatus() int32 {
+	if x != nil {
+		return x.Status
+	}
+	return 0
+}
+
+func (x *IMBotInfo) GetRemark() string {
+	if x != nil {
+		return x.Remark
+	}
+	return ""
+}
+
+type UpsertBotReq struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	BotCode       string                 `protobuf:"bytes,1,opt,name=bot_code,json=botCode,proto3" json:"bot_code,omitempty"`
+	BotName       string                 `protobuf:"bytes,2,opt,name=bot_name,json=botName,proto3" json:"bot_name,omitempty"`
+	ImPlatform    int32                  `protobuf:"varint,3,opt,name=im_platform,json=imPlatform,proto3" json:"im_platform,omitempty"`
+	BotUsername   string                 `protobuf:"bytes,4,opt,name=bot_username,json=botUsername,proto3" json:"bot_username,omitempty"`
+	WebhookUrl    string                 `protobuf:"bytes,5,opt,name=webhook_url,json=webhookUrl,proto3" json:"webhook_url,omitempty"`
+	SecretPlain   string                 `protobuf:"bytes,6,opt,name=secret_plain,json=secretPlain,proto3" json:"secret_plain,omitempty"`
+	ProxyUrl      string                 `protobuf:"bytes,7,opt,name=proxy_url,json=proxyUrl,proto3" json:"proxy_url,omitempty"`
+	Status        int32                  `protobuf:"varint,8,opt,name=status,proto3" json:"status,omitempty"`
+	Remark        string                 `protobuf:"bytes,9,opt,name=remark,proto3" json:"remark,omitempty"`
+	OperatorId    uint64                 `protobuf:"varint,10,opt,name=operator_id,json=operatorId,proto3" json:"operator_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpsertBotReq) Reset() {
+	*x = UpsertBotReq{}
+	mi := &file_app_im_rpc_im_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpsertBotReq) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpsertBotReq) ProtoMessage() {}
+
+func (x *UpsertBotReq) ProtoReflect() protoreflect.Message {
+	mi := &file_app_im_rpc_im_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpsertBotReq.ProtoReflect.Descriptor instead.
+func (*UpsertBotReq) Descriptor() ([]byte, []int) {
+	return file_app_im_rpc_im_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *UpsertBotReq) GetBotCode() string {
+	if x != nil {
+		return x.BotCode
+	}
+	return ""
+}
+
+func (x *UpsertBotReq) GetBotName() string {
+	if x != nil {
+		return x.BotName
+	}
+	return ""
+}
+
+func (x *UpsertBotReq) GetImPlatform() int32 {
+	if x != nil {
+		return x.ImPlatform
+	}
+	return 0
+}
+
+func (x *UpsertBotReq) GetBotUsername() string {
+	if x != nil {
+		return x.BotUsername
+	}
+	return ""
+}
+
+func (x *UpsertBotReq) GetWebhookUrl() string {
+	if x != nil {
+		return x.WebhookUrl
+	}
+	return ""
+}
+
+func (x *UpsertBotReq) GetSecretPlain() string {
+	if x != nil {
+		return x.SecretPlain
+	}
+	return ""
+}
+
+func (x *UpsertBotReq) GetProxyUrl() string {
+	if x != nil {
+		return x.ProxyUrl
+	}
+	return ""
+}
+
+func (x *UpsertBotReq) GetStatus() int32 {
+	if x != nil {
+		return x.Status
+	}
+	return 0
+}
+
+func (x *UpsertBotReq) GetRemark() string {
+	if x != nil {
+		return x.Remark
+	}
+	return ""
+}
+
+func (x *UpsertBotReq) GetOperatorId() uint64 {
+	if x != nil {
+		return x.OperatorId
+	}
+	return 0
+}
+
+type UpsertBotResp struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Bot           *IMBotInfo             `protobuf:"bytes,1,opt,name=bot,proto3" json:"bot,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpsertBotResp) Reset() {
+	*x = UpsertBotResp{}
+	mi := &file_app_im_rpc_im_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpsertBotResp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpsertBotResp) ProtoMessage() {}
+
+func (x *UpsertBotResp) ProtoReflect() protoreflect.Message {
+	mi := &file_app_im_rpc_im_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpsertBotResp.ProtoReflect.Descriptor instead.
+func (*UpsertBotResp) Descriptor() ([]byte, []int) {
+	return file_app_im_rpc_im_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *UpsertBotResp) GetBot() *IMBotInfo {
+	if x != nil {
+		return x.Bot
+	}
+	return nil
+}
+
+type ListBotsReq struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ImPlatform    int32                  `protobuf:"varint,1,opt,name=im_platform,json=imPlatform,proto3" json:"im_platform,omitempty"`
+	Status        int32                  `protobuf:"varint,2,opt,name=status,proto3" json:"status,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListBotsReq) Reset() {
+	*x = ListBotsReq{}
+	mi := &file_app_im_rpc_im_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListBotsReq) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListBotsReq) ProtoMessage() {}
+
+func (x *ListBotsReq) ProtoReflect() protoreflect.Message {
+	mi := &file_app_im_rpc_im_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListBotsReq.ProtoReflect.Descriptor instead.
+func (*ListBotsReq) Descriptor() ([]byte, []int) {
+	return file_app_im_rpc_im_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *ListBotsReq) GetImPlatform() int32 {
+	if x != nil {
+		return x.ImPlatform
+	}
+	return 0
+}
+
+func (x *ListBotsReq) GetStatus() int32 {
+	if x != nil {
+		return x.Status
+	}
+	return 0
+}
+
+type ListBotsResp struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Items         []*IMBotInfo           `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListBotsResp) Reset() {
+	*x = ListBotsResp{}
+	mi := &file_app_im_rpc_im_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListBotsResp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListBotsResp) ProtoMessage() {}
+
+func (x *ListBotsResp) ProtoReflect() protoreflect.Message {
+	mi := &file_app_im_rpc_im_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListBotsResp.ProtoReflect.Descriptor instead.
+func (*ListBotsResp) Descriptor() ([]byte, []int) {
+	return file_app_im_rpc_im_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *ListBotsResp) GetItems() []*IMBotInfo {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
 type IMGroupInfo struct {
-	state          protoimpl.MessageState `protogen:"open.v1"`
-	Id             uint64                 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
-	GroupCode      string                 `protobuf:"bytes,2,opt,name=group_code,json=groupCode,proto3" json:"group_code,omitempty"`
-	GroupName      string                 `protobuf:"bytes,3,opt,name=group_name,json=groupName,proto3" json:"group_name,omitempty"`
-	GroupType      int32                  `protobuf:"varint,4,opt,name=group_type,json=groupType,proto3" json:"group_type,omitempty"` // 1:内部运营告警群; 2:商户专属服务群; 3:通道对接群
-	ImPlatform     int32                  `protobuf:"varint,5,opt,name=im_platform,json=imPlatform,proto3" json:"im_platform,omitempty"`
-	ExternalChatId string                 `protobuf:"bytes,6,opt,name=external_chat_id,json=externalChatId,proto3" json:"external_chat_id,omitempty"`
-	MerchantId     uint64                 `protobuf:"varint,7,opt,name=merchant_id,json=merchantId,proto3" json:"merchant_id,omitempty"`
-	Locale         string                 `protobuf:"bytes,8,opt,name=locale,proto3" json:"locale,omitempty"`
-	Status         int32                  `protobuf:"varint,9,opt,name=status,proto3" json:"status,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	state               protoimpl.MessageState `protogen:"open.v1"`
+	Id                  uint64                 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	GroupCode           string                 `protobuf:"bytes,2,opt,name=group_code,json=groupCode,proto3" json:"group_code,omitempty"`
+	GroupName           string                 `protobuf:"bytes,3,opt,name=group_name,json=groupName,proto3" json:"group_name,omitempty"`
+	GroupType           int32                  `protobuf:"varint,4,opt,name=group_type,json=groupType,proto3" json:"group_type,omitempty"` // 1:内部运营告警群; 2:商户专属服务群; 3:通道对接群
+	ImPlatform          int32                  `protobuf:"varint,5,opt,name=im_platform,json=imPlatform,proto3" json:"im_platform,omitempty"`
+	ExternalChatId      string                 `protobuf:"bytes,6,opt,name=external_chat_id,json=externalChatId,proto3" json:"external_chat_id,omitempty"`
+	MerchantId          uint64                 `protobuf:"varint,7,opt,name=merchant_id,json=merchantId,proto3" json:"merchant_id,omitempty"`
+	Locale              string                 `protobuf:"bytes,8,opt,name=locale,proto3" json:"locale,omitempty"`
+	Status              int32                  `protobuf:"varint,9,opt,name=status,proto3" json:"status,omitempty"`
+	BotId               uint64                 `protobuf:"varint,10,opt,name=bot_id,json=botId,proto3" json:"bot_id,omitempty"`
+	ChannelCode         string                 `protobuf:"bytes,11,opt,name=channel_code,json=channelCode,proto3" json:"channel_code,omitempty"`
+	SubscribedScenes    string                 `protobuf:"bytes,12,opt,name=subscribed_scenes,json=subscribedScenes,proto3" json:"subscribed_scenes,omitempty"`
+	EnableBalanceQuery  bool                   `protobuf:"varint,13,opt,name=enable_balance_query,json=enableBalanceQuery,proto3" json:"enable_balance_query,omitempty"`
+	EnableOrderQuery    bool                   `protobuf:"varint,14,opt,name=enable_order_query,json=enableOrderQuery,proto3" json:"enable_order_query,omitempty"`
+	EnablePayoutConfirm bool                   `protobuf:"varint,15,opt,name=enable_payout_confirm,json=enablePayoutConfirm,proto3" json:"enable_payout_confirm,omitempty"`
+	AuthorizedUsers     string                 `protobuf:"bytes,16,opt,name=authorized_users,json=authorizedUsers,proto3" json:"authorized_users,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *IMGroupInfo) Reset() {
 	*x = IMGroupInfo{}
-	mi := &file_app_im_rpc_im_proto_msgTypes[4]
+	mi := &file_app_im_rpc_im_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -370,7 +757,7 @@ func (x *IMGroupInfo) String() string {
 func (*IMGroupInfo) ProtoMessage() {}
 
 func (x *IMGroupInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_app_im_rpc_im_proto_msgTypes[4]
+	mi := &file_app_im_rpc_im_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -383,7 +770,7 @@ func (x *IMGroupInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IMGroupInfo.ProtoReflect.Descriptor instead.
 func (*IMGroupInfo) Descriptor() ([]byte, []int) {
-	return file_app_im_rpc_im_proto_rawDescGZIP(), []int{4}
+	return file_app_im_rpc_im_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *IMGroupInfo) GetId() uint64 {
@@ -449,6 +836,271 @@ func (x *IMGroupInfo) GetStatus() int32 {
 	return 0
 }
 
+func (x *IMGroupInfo) GetBotId() uint64 {
+	if x != nil {
+		return x.BotId
+	}
+	return 0
+}
+
+func (x *IMGroupInfo) GetChannelCode() string {
+	if x != nil {
+		return x.ChannelCode
+	}
+	return ""
+}
+
+func (x *IMGroupInfo) GetSubscribedScenes() string {
+	if x != nil {
+		return x.SubscribedScenes
+	}
+	return ""
+}
+
+func (x *IMGroupInfo) GetEnableBalanceQuery() bool {
+	if x != nil {
+		return x.EnableBalanceQuery
+	}
+	return false
+}
+
+func (x *IMGroupInfo) GetEnableOrderQuery() bool {
+	if x != nil {
+		return x.EnableOrderQuery
+	}
+	return false
+}
+
+func (x *IMGroupInfo) GetEnablePayoutConfirm() bool {
+	if x != nil {
+		return x.EnablePayoutConfirm
+	}
+	return false
+}
+
+func (x *IMGroupInfo) GetAuthorizedUsers() string {
+	if x != nil {
+		return x.AuthorizedUsers
+	}
+	return ""
+}
+
+type UpsertGroupReq struct {
+	state               protoimpl.MessageState `protogen:"open.v1"`
+	GroupCode           string                 `protobuf:"bytes,1,opt,name=group_code,json=groupCode,proto3" json:"group_code,omitempty"`
+	GroupName           string                 `protobuf:"bytes,2,opt,name=group_name,json=groupName,proto3" json:"group_name,omitempty"`
+	GroupType           int32                  `protobuf:"varint,3,opt,name=group_type,json=groupType,proto3" json:"group_type,omitempty"`
+	ImPlatform          int32                  `protobuf:"varint,4,opt,name=im_platform,json=imPlatform,proto3" json:"im_platform,omitempty"`
+	BotId               uint64                 `protobuf:"varint,5,opt,name=bot_id,json=botId,proto3" json:"bot_id,omitempty"`
+	ExternalChatId      string                 `protobuf:"bytes,6,opt,name=external_chat_id,json=externalChatId,proto3" json:"external_chat_id,omitempty"`
+	MerchantId          uint64                 `protobuf:"varint,7,opt,name=merchant_id,json=merchantId,proto3" json:"merchant_id,omitempty"`
+	ChannelCode         string                 `protobuf:"bytes,8,opt,name=channel_code,json=channelCode,proto3" json:"channel_code,omitempty"`
+	Locale              string                 `protobuf:"bytes,9,opt,name=locale,proto3" json:"locale,omitempty"`
+	SubscribedScenes    string                 `protobuf:"bytes,10,opt,name=subscribed_scenes,json=subscribedScenes,proto3" json:"subscribed_scenes,omitempty"`
+	EnableBalanceQuery  bool                   `protobuf:"varint,11,opt,name=enable_balance_query,json=enableBalanceQuery,proto3" json:"enable_balance_query,omitempty"`
+	EnableOrderQuery    bool                   `protobuf:"varint,12,opt,name=enable_order_query,json=enableOrderQuery,proto3" json:"enable_order_query,omitempty"`
+	EnablePayoutConfirm bool                   `protobuf:"varint,13,opt,name=enable_payout_confirm,json=enablePayoutConfirm,proto3" json:"enable_payout_confirm,omitempty"`
+	AuthorizedUsers     string                 `protobuf:"bytes,14,opt,name=authorized_users,json=authorizedUsers,proto3" json:"authorized_users,omitempty"` // JSON 数组如 ["tg_ops_1","ops_alice"]
+	Status              int32                  `protobuf:"varint,15,opt,name=status,proto3" json:"status,omitempty"`
+	Remark              string                 `protobuf:"bytes,16,opt,name=remark,proto3" json:"remark,omitempty"`
+	OperatorId          uint64                 `protobuf:"varint,17,opt,name=operator_id,json=operatorId,proto3" json:"operator_id,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
+}
+
+func (x *UpsertGroupReq) Reset() {
+	*x = UpsertGroupReq{}
+	mi := &file_app_im_rpc_im_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpsertGroupReq) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpsertGroupReq) ProtoMessage() {}
+
+func (x *UpsertGroupReq) ProtoReflect() protoreflect.Message {
+	mi := &file_app_im_rpc_im_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpsertGroupReq.ProtoReflect.Descriptor instead.
+func (*UpsertGroupReq) Descriptor() ([]byte, []int) {
+	return file_app_im_rpc_im_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *UpsertGroupReq) GetGroupCode() string {
+	if x != nil {
+		return x.GroupCode
+	}
+	return ""
+}
+
+func (x *UpsertGroupReq) GetGroupName() string {
+	if x != nil {
+		return x.GroupName
+	}
+	return ""
+}
+
+func (x *UpsertGroupReq) GetGroupType() int32 {
+	if x != nil {
+		return x.GroupType
+	}
+	return 0
+}
+
+func (x *UpsertGroupReq) GetImPlatform() int32 {
+	if x != nil {
+		return x.ImPlatform
+	}
+	return 0
+}
+
+func (x *UpsertGroupReq) GetBotId() uint64 {
+	if x != nil {
+		return x.BotId
+	}
+	return 0
+}
+
+func (x *UpsertGroupReq) GetExternalChatId() string {
+	if x != nil {
+		return x.ExternalChatId
+	}
+	return ""
+}
+
+func (x *UpsertGroupReq) GetMerchantId() uint64 {
+	if x != nil {
+		return x.MerchantId
+	}
+	return 0
+}
+
+func (x *UpsertGroupReq) GetChannelCode() string {
+	if x != nil {
+		return x.ChannelCode
+	}
+	return ""
+}
+
+func (x *UpsertGroupReq) GetLocale() string {
+	if x != nil {
+		return x.Locale
+	}
+	return ""
+}
+
+func (x *UpsertGroupReq) GetSubscribedScenes() string {
+	if x != nil {
+		return x.SubscribedScenes
+	}
+	return ""
+}
+
+func (x *UpsertGroupReq) GetEnableBalanceQuery() bool {
+	if x != nil {
+		return x.EnableBalanceQuery
+	}
+	return false
+}
+
+func (x *UpsertGroupReq) GetEnableOrderQuery() bool {
+	if x != nil {
+		return x.EnableOrderQuery
+	}
+	return false
+}
+
+func (x *UpsertGroupReq) GetEnablePayoutConfirm() bool {
+	if x != nil {
+		return x.EnablePayoutConfirm
+	}
+	return false
+}
+
+func (x *UpsertGroupReq) GetAuthorizedUsers() string {
+	if x != nil {
+		return x.AuthorizedUsers
+	}
+	return ""
+}
+
+func (x *UpsertGroupReq) GetStatus() int32 {
+	if x != nil {
+		return x.Status
+	}
+	return 0
+}
+
+func (x *UpsertGroupReq) GetRemark() string {
+	if x != nil {
+		return x.Remark
+	}
+	return ""
+}
+
+func (x *UpsertGroupReq) GetOperatorId() uint64 {
+	if x != nil {
+		return x.OperatorId
+	}
+	return 0
+}
+
+type UpsertGroupResp struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Group         *IMGroupInfo           `protobuf:"bytes,1,opt,name=group,proto3" json:"group,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpsertGroupResp) Reset() {
+	*x = UpsertGroupResp{}
+	mi := &file_app_im_rpc_im_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpsertGroupResp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpsertGroupResp) ProtoMessage() {}
+
+func (x *UpsertGroupResp) ProtoReflect() protoreflect.Message {
+	mi := &file_app_im_rpc_im_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpsertGroupResp.ProtoReflect.Descriptor instead.
+func (*UpsertGroupResp) Descriptor() ([]byte, []int) {
+	return file_app_im_rpc_im_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *UpsertGroupResp) GetGroup() *IMGroupInfo {
+	if x != nil {
+		return x.Group
+	}
+	return nil
+}
+
 type ListGroupsReq struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Page          int64                  `protobuf:"varint,1,opt,name=page,proto3" json:"page,omitempty"`
@@ -462,7 +1114,7 @@ type ListGroupsReq struct {
 
 func (x *ListGroupsReq) Reset() {
 	*x = ListGroupsReq{}
-	mi := &file_app_im_rpc_im_proto_msgTypes[5]
+	mi := &file_app_im_rpc_im_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -474,7 +1126,7 @@ func (x *ListGroupsReq) String() string {
 func (*ListGroupsReq) ProtoMessage() {}
 
 func (x *ListGroupsReq) ProtoReflect() protoreflect.Message {
-	mi := &file_app_im_rpc_im_proto_msgTypes[5]
+	mi := &file_app_im_rpc_im_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -487,7 +1139,7 @@ func (x *ListGroupsReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListGroupsReq.ProtoReflect.Descriptor instead.
 func (*ListGroupsReq) Descriptor() ([]byte, []int) {
-	return file_app_im_rpc_im_proto_rawDescGZIP(), []int{5}
+	return file_app_im_rpc_im_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ListGroupsReq) GetPage() int64 {
@@ -535,7 +1187,7 @@ type ListGroupsResp struct {
 
 func (x *ListGroupsResp) Reset() {
 	*x = ListGroupsResp{}
-	mi := &file_app_im_rpc_im_proto_msgTypes[6]
+	mi := &file_app_im_rpc_im_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -547,7 +1199,7 @@ func (x *ListGroupsResp) String() string {
 func (*ListGroupsResp) ProtoMessage() {}
 
 func (x *ListGroupsResp) ProtoReflect() protoreflect.Message {
-	mi := &file_app_im_rpc_im_proto_msgTypes[6]
+	mi := &file_app_im_rpc_im_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -560,7 +1212,7 @@ func (x *ListGroupsResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListGroupsResp.ProtoReflect.Descriptor instead.
 func (*ListGroupsResp) Descriptor() ([]byte, []int) {
-	return file_app_im_rpc_im_proto_rawDescGZIP(), []int{6}
+	return file_app_im_rpc_im_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *ListGroupsResp) GetTotal() int64 {
@@ -577,11 +1229,515 @@ func (x *ListGroupsResp) GetItems() []*IMGroupInfo {
 	return nil
 }
 
+type IMMessageTaskInfo struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            uint64                 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	MsgNo         string                 `protobuf:"bytes,2,opt,name=msg_no,json=msgNo,proto3" json:"msg_no,omitempty"`
+	SceneCode     string                 `protobuf:"bytes,3,opt,name=scene_code,json=sceneCode,proto3" json:"scene_code,omitempty"`
+	Severity      int32                  `protobuf:"varint,4,opt,name=severity,proto3" json:"severity,omitempty"`
+	GroupId       uint64                 `protobuf:"varint,5,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
+	BizRefNo      string                 `protobuf:"bytes,6,opt,name=biz_ref_no,json=bizRefNo,proto3" json:"biz_ref_no,omitempty"`
+	Title         string                 `protobuf:"bytes,7,opt,name=title,proto3" json:"title,omitempty"`
+	Content       string                 `protobuf:"bytes,8,opt,name=content,proto3" json:"content,omitempty"`
+	Status        int32                  `protobuf:"varint,9,opt,name=status,proto3" json:"status,omitempty"`
+	LastError     string                 `protobuf:"bytes,10,opt,name=last_error,json=lastError,proto3" json:"last_error,omitempty"`
+	CreatedAt     string                 `protobuf:"bytes,11,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *IMMessageTaskInfo) Reset() {
+	*x = IMMessageTaskInfo{}
+	mi := &file_app_im_rpc_im_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *IMMessageTaskInfo) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*IMMessageTaskInfo) ProtoMessage() {}
+
+func (x *IMMessageTaskInfo) ProtoReflect() protoreflect.Message {
+	mi := &file_app_im_rpc_im_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use IMMessageTaskInfo.ProtoReflect.Descriptor instead.
+func (*IMMessageTaskInfo) Descriptor() ([]byte, []int) {
+	return file_app_im_rpc_im_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *IMMessageTaskInfo) GetId() uint64 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+func (x *IMMessageTaskInfo) GetMsgNo() string {
+	if x != nil {
+		return x.MsgNo
+	}
+	return ""
+}
+
+func (x *IMMessageTaskInfo) GetSceneCode() string {
+	if x != nil {
+		return x.SceneCode
+	}
+	return ""
+}
+
+func (x *IMMessageTaskInfo) GetSeverity() int32 {
+	if x != nil {
+		return x.Severity
+	}
+	return 0
+}
+
+func (x *IMMessageTaskInfo) GetGroupId() uint64 {
+	if x != nil {
+		return x.GroupId
+	}
+	return 0
+}
+
+func (x *IMMessageTaskInfo) GetBizRefNo() string {
+	if x != nil {
+		return x.BizRefNo
+	}
+	return ""
+}
+
+func (x *IMMessageTaskInfo) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *IMMessageTaskInfo) GetContent() string {
+	if x != nil {
+		return x.Content
+	}
+	return ""
+}
+
+func (x *IMMessageTaskInfo) GetStatus() int32 {
+	if x != nil {
+		return x.Status
+	}
+	return 0
+}
+
+func (x *IMMessageTaskInfo) GetLastError() string {
+	if x != nil {
+		return x.LastError
+	}
+	return ""
+}
+
+func (x *IMMessageTaskInfo) GetCreatedAt() string {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return ""
+}
+
+type ListMessageTasksReq struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Page          int64                  `protobuf:"varint,1,opt,name=page,proto3" json:"page,omitempty"`
+	PageSize      int64                  `protobuf:"varint,2,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	GroupId       uint64                 `protobuf:"varint,3,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
+	BizRefNo      string                 `protobuf:"bytes,4,opt,name=biz_ref_no,json=bizRefNo,proto3" json:"biz_ref_no,omitempty"`
+	Status        int32                  `protobuf:"varint,5,opt,name=status,proto3" json:"status,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListMessageTasksReq) Reset() {
+	*x = ListMessageTasksReq{}
+	mi := &file_app_im_rpc_im_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListMessageTasksReq) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListMessageTasksReq) ProtoMessage() {}
+
+func (x *ListMessageTasksReq) ProtoReflect() protoreflect.Message {
+	mi := &file_app_im_rpc_im_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListMessageTasksReq.ProtoReflect.Descriptor instead.
+func (*ListMessageTasksReq) Descriptor() ([]byte, []int) {
+	return file_app_im_rpc_im_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *ListMessageTasksReq) GetPage() int64 {
+	if x != nil {
+		return x.Page
+	}
+	return 0
+}
+
+func (x *ListMessageTasksReq) GetPageSize() int64 {
+	if x != nil {
+		return x.PageSize
+	}
+	return 0
+}
+
+func (x *ListMessageTasksReq) GetGroupId() uint64 {
+	if x != nil {
+		return x.GroupId
+	}
+	return 0
+}
+
+func (x *ListMessageTasksReq) GetBizRefNo() string {
+	if x != nil {
+		return x.BizRefNo
+	}
+	return ""
+}
+
+func (x *ListMessageTasksReq) GetStatus() int32 {
+	if x != nil {
+		return x.Status
+	}
+	return 0
+}
+
+type ListMessageTasksResp struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Total         int64                  `protobuf:"varint,1,opt,name=total,proto3" json:"total,omitempty"`
+	Items         []*IMMessageTaskInfo   `protobuf:"bytes,2,rep,name=items,proto3" json:"items,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListMessageTasksResp) Reset() {
+	*x = ListMessageTasksResp{}
+	mi := &file_app_im_rpc_im_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListMessageTasksResp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListMessageTasksResp) ProtoMessage() {}
+
+func (x *ListMessageTasksResp) ProtoReflect() protoreflect.Message {
+	mi := &file_app_im_rpc_im_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListMessageTasksResp.ProtoReflect.Descriptor instead.
+func (*ListMessageTasksResp) Descriptor() ([]byte, []int) {
+	return file_app_im_rpc_im_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *ListMessageTasksResp) GetTotal() int64 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
+}
+
+func (x *ListMessageTasksResp) GetItems() []*IMMessageTaskInfo {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+type IMCommandLogInfo struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Id             uint64                 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	CmdNo          string                 `protobuf:"bytes,2,opt,name=cmd_no,json=cmdNo,proto3" json:"cmd_no,omitempty"`
+	ImPlatform     int32                  `protobuf:"varint,3,opt,name=im_platform,json=imPlatform,proto3" json:"im_platform,omitempty"`
+	GroupId        uint64                 `protobuf:"varint,4,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
+	SenderUsername string                 `protobuf:"bytes,5,opt,name=sender_username,json=senderUsername,proto3" json:"sender_username,omitempty"`
+	CommandType    string                 `protobuf:"bytes,6,opt,name=command_type,json=commandType,proto3" json:"command_type,omitempty"`
+	MerchantId     uint64                 `protobuf:"varint,7,opt,name=merchant_id,json=merchantId,proto3" json:"merchant_id,omitempty"`
+	BizRefNo       string                 `protobuf:"bytes,8,opt,name=biz_ref_no,json=bizRefNo,proto3" json:"biz_ref_no,omitempty"`
+	ExecStatus     int32                  `protobuf:"varint,9,opt,name=exec_status,json=execStatus,proto3" json:"exec_status,omitempty"`
+	ReplySummary   string                 `protobuf:"bytes,10,opt,name=reply_summary,json=replySummary,proto3" json:"reply_summary,omitempty"`
+	CreatedAt      string                 `protobuf:"bytes,11,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *IMCommandLogInfo) Reset() {
+	*x = IMCommandLogInfo{}
+	mi := &file_app_im_rpc_im_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *IMCommandLogInfo) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*IMCommandLogInfo) ProtoMessage() {}
+
+func (x *IMCommandLogInfo) ProtoReflect() protoreflect.Message {
+	mi := &file_app_im_rpc_im_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use IMCommandLogInfo.ProtoReflect.Descriptor instead.
+func (*IMCommandLogInfo) Descriptor() ([]byte, []int) {
+	return file_app_im_rpc_im_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *IMCommandLogInfo) GetId() uint64 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+func (x *IMCommandLogInfo) GetCmdNo() string {
+	if x != nil {
+		return x.CmdNo
+	}
+	return ""
+}
+
+func (x *IMCommandLogInfo) GetImPlatform() int32 {
+	if x != nil {
+		return x.ImPlatform
+	}
+	return 0
+}
+
+func (x *IMCommandLogInfo) GetGroupId() uint64 {
+	if x != nil {
+		return x.GroupId
+	}
+	return 0
+}
+
+func (x *IMCommandLogInfo) GetSenderUsername() string {
+	if x != nil {
+		return x.SenderUsername
+	}
+	return ""
+}
+
+func (x *IMCommandLogInfo) GetCommandType() string {
+	if x != nil {
+		return x.CommandType
+	}
+	return ""
+}
+
+func (x *IMCommandLogInfo) GetMerchantId() uint64 {
+	if x != nil {
+		return x.MerchantId
+	}
+	return 0
+}
+
+func (x *IMCommandLogInfo) GetBizRefNo() string {
+	if x != nil {
+		return x.BizRefNo
+	}
+	return ""
+}
+
+func (x *IMCommandLogInfo) GetExecStatus() int32 {
+	if x != nil {
+		return x.ExecStatus
+	}
+	return 0
+}
+
+func (x *IMCommandLogInfo) GetReplySummary() string {
+	if x != nil {
+		return x.ReplySummary
+	}
+	return ""
+}
+
+func (x *IMCommandLogInfo) GetCreatedAt() string {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return ""
+}
+
+type ListCommandLogsReq struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Page          int64                  `protobuf:"varint,1,opt,name=page,proto3" json:"page,omitempty"`
+	PageSize      int64                  `protobuf:"varint,2,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	GroupId       uint64                 `protobuf:"varint,3,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
+	MerchantId    uint64                 `protobuf:"varint,4,opt,name=merchant_id,json=merchantId,proto3" json:"merchant_id,omitempty"`
+	CommandType   string                 `protobuf:"bytes,5,opt,name=command_type,json=commandType,proto3" json:"command_type,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListCommandLogsReq) Reset() {
+	*x = ListCommandLogsReq{}
+	mi := &file_app_im_rpc_im_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListCommandLogsReq) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListCommandLogsReq) ProtoMessage() {}
+
+func (x *ListCommandLogsReq) ProtoReflect() protoreflect.Message {
+	mi := &file_app_im_rpc_im_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListCommandLogsReq.ProtoReflect.Descriptor instead.
+func (*ListCommandLogsReq) Descriptor() ([]byte, []int) {
+	return file_app_im_rpc_im_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *ListCommandLogsReq) GetPage() int64 {
+	if x != nil {
+		return x.Page
+	}
+	return 0
+}
+
+func (x *ListCommandLogsReq) GetPageSize() int64 {
+	if x != nil {
+		return x.PageSize
+	}
+	return 0
+}
+
+func (x *ListCommandLogsReq) GetGroupId() uint64 {
+	if x != nil {
+		return x.GroupId
+	}
+	return 0
+}
+
+func (x *ListCommandLogsReq) GetMerchantId() uint64 {
+	if x != nil {
+		return x.MerchantId
+	}
+	return 0
+}
+
+func (x *ListCommandLogsReq) GetCommandType() string {
+	if x != nil {
+		return x.CommandType
+	}
+	return ""
+}
+
+type ListCommandLogsResp struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Total         int64                  `protobuf:"varint,1,opt,name=total,proto3" json:"total,omitempty"`
+	Items         []*IMCommandLogInfo    `protobuf:"bytes,2,rep,name=items,proto3" json:"items,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListCommandLogsResp) Reset() {
+	*x = ListCommandLogsResp{}
+	mi := &file_app_im_rpc_im_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListCommandLogsResp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListCommandLogsResp) ProtoMessage() {}
+
+func (x *ListCommandLogsResp) ProtoReflect() protoreflect.Message {
+	mi := &file_app_im_rpc_im_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListCommandLogsResp.ProtoReflect.Descriptor instead.
+func (*ListCommandLogsResp) Descriptor() ([]byte, []int) {
+	return file_app_im_rpc_im_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *ListCommandLogsResp) GetTotal() int64 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
+}
+
+func (x *ListCommandLogsResp) GetItems() []*IMCommandLogInfo {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
 var File_app_im_rpc_im_proto protoreflect.FileDescriptor
 
 const file_app_im_rpc_im_proto_rawDesc = "" +
 	"\n" +
-	"\x13app/im/rpc/im.proto\x12\x02im\"\xfc\x01\n" +
+	"\x13app/im/rpc/im.proto\x12\x02im\"\xaa\x02\n" +
 	"\x0eSendMessageReq\x12\x19\n" +
 	"\btrace_id\x18\x01 \x01(\tR\atraceId\x12'\n" +
 	"\x0fidempotency_key\x18\x02 \x01(\tR\x0eidempotencyKey\x12\x1d\n" +
@@ -593,7 +1749,8 @@ const file_app_im_rpc_im_proto_rawDesc = "" +
 	"\n" +
 	"biz_ref_no\x18\x06 \x01(\tR\bbizRefNo\x12\x14\n" +
 	"\x05title\x18\a \x01(\tR\x05title\x12\x18\n" +
-	"\acontent\x18\b \x01(\tR\acontent\"@\n" +
+	"\acontent\x18\b \x01(\tR\acontent\x12,\n" +
+	"\x12template_vars_json\x18\t \x01(\tR\x10templateVarsJson\"@\n" +
 	"\x0fSendMessageResp\x12\x15\n" +
 	"\x06msg_no\x18\x01 \x01(\tR\x05msgNo\x12\x16\n" +
 	"\x06status\x18\x02 \x01(\x05R\x06status\"\xcb\x02\n" +
@@ -614,7 +1771,45 @@ const file_app_im_rpc_im_proto_rawDesc = "" +
 	"\vexec_status\x18\x02 \x01(\x05R\n" +
 	"execStatus\x12\x1d\n" +
 	"\n" +
-	"reply_text\x18\x03 \x01(\tR\treplyText\"\x96\x02\n" +
+	"reply_text\x18\x03 \x01(\tR\treplyText\"\xa2\x02\n" +
+	"\tIMBotInfo\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x19\n" +
+	"\bbot_code\x18\x02 \x01(\tR\abotCode\x12\x19\n" +
+	"\bbot_name\x18\x03 \x01(\tR\abotName\x12\x1f\n" +
+	"\vim_platform\x18\x04 \x01(\x05R\n" +
+	"imPlatform\x12!\n" +
+	"\fbot_username\x18\x05 \x01(\tR\vbotUsername\x12\x1f\n" +
+	"\vwebhook_url\x18\x06 \x01(\tR\n" +
+	"webhookUrl\x12\x1b\n" +
+	"\tproxy_url\x18\a \x01(\tR\bproxyUrl\x12\x1d\n" +
+	"\n" +
+	"has_secret\x18\b \x01(\bR\thasSecret\x12\x16\n" +
+	"\x06status\x18\t \x01(\x05R\x06status\x12\x16\n" +
+	"\x06remark\x18\n" +
+	" \x01(\tR\x06remark\"\xba\x02\n" +
+	"\fUpsertBotReq\x12\x19\n" +
+	"\bbot_code\x18\x01 \x01(\tR\abotCode\x12\x19\n" +
+	"\bbot_name\x18\x02 \x01(\tR\abotName\x12\x1f\n" +
+	"\vim_platform\x18\x03 \x01(\x05R\n" +
+	"imPlatform\x12!\n" +
+	"\fbot_username\x18\x04 \x01(\tR\vbotUsername\x12\x1f\n" +
+	"\vwebhook_url\x18\x05 \x01(\tR\n" +
+	"webhookUrl\x12!\n" +
+	"\fsecret_plain\x18\x06 \x01(\tR\vsecretPlain\x12\x1b\n" +
+	"\tproxy_url\x18\a \x01(\tR\bproxyUrl\x12\x16\n" +
+	"\x06status\x18\b \x01(\x05R\x06status\x12\x16\n" +
+	"\x06remark\x18\t \x01(\tR\x06remark\x12\x1f\n" +
+	"\voperator_id\x18\n" +
+	" \x01(\x04R\n" +
+	"operatorId\"0\n" +
+	"\rUpsertBotResp\x12\x1f\n" +
+	"\x03bot\x18\x01 \x01(\v2\r.im.IMBotInfoR\x03bot\"F\n" +
+	"\vListBotsReq\x12\x1f\n" +
+	"\vim_platform\x18\x01 \x01(\x05R\n" +
+	"imPlatform\x12\x16\n" +
+	"\x06status\x18\x02 \x01(\x05R\x06status\"3\n" +
+	"\fListBotsResp\x12#\n" +
+	"\x05items\x18\x01 \x03(\v2\r.im.IMBotInfoR\x05items\"\xbc\x04\n" +
 	"\vIMGroupInfo\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x1d\n" +
 	"\n" +
@@ -629,7 +1824,42 @@ const file_app_im_rpc_im_proto_rawDesc = "" +
 	"\vmerchant_id\x18\a \x01(\x04R\n" +
 	"merchantId\x12\x16\n" +
 	"\x06locale\x18\b \x01(\tR\x06locale\x12\x16\n" +
-	"\x06status\x18\t \x01(\x05R\x06status\"\x98\x01\n" +
+	"\x06status\x18\t \x01(\x05R\x06status\x12\x15\n" +
+	"\x06bot_id\x18\n" +
+	" \x01(\x04R\x05botId\x12!\n" +
+	"\fchannel_code\x18\v \x01(\tR\vchannelCode\x12+\n" +
+	"\x11subscribed_scenes\x18\f \x01(\tR\x10subscribedScenes\x120\n" +
+	"\x14enable_balance_query\x18\r \x01(\bR\x12enableBalanceQuery\x12,\n" +
+	"\x12enable_order_query\x18\x0e \x01(\bR\x10enableOrderQuery\x122\n" +
+	"\x15enable_payout_confirm\x18\x0f \x01(\bR\x13enablePayoutConfirm\x12)\n" +
+	"\x10authorized_users\x18\x10 \x01(\tR\x0fauthorizedUsers\"\xe8\x04\n" +
+	"\x0eUpsertGroupReq\x12\x1d\n" +
+	"\n" +
+	"group_code\x18\x01 \x01(\tR\tgroupCode\x12\x1d\n" +
+	"\n" +
+	"group_name\x18\x02 \x01(\tR\tgroupName\x12\x1d\n" +
+	"\n" +
+	"group_type\x18\x03 \x01(\x05R\tgroupType\x12\x1f\n" +
+	"\vim_platform\x18\x04 \x01(\x05R\n" +
+	"imPlatform\x12\x15\n" +
+	"\x06bot_id\x18\x05 \x01(\x04R\x05botId\x12(\n" +
+	"\x10external_chat_id\x18\x06 \x01(\tR\x0eexternalChatId\x12\x1f\n" +
+	"\vmerchant_id\x18\a \x01(\x04R\n" +
+	"merchantId\x12!\n" +
+	"\fchannel_code\x18\b \x01(\tR\vchannelCode\x12\x16\n" +
+	"\x06locale\x18\t \x01(\tR\x06locale\x12+\n" +
+	"\x11subscribed_scenes\x18\n" +
+	" \x01(\tR\x10subscribedScenes\x120\n" +
+	"\x14enable_balance_query\x18\v \x01(\bR\x12enableBalanceQuery\x12,\n" +
+	"\x12enable_order_query\x18\f \x01(\bR\x10enableOrderQuery\x122\n" +
+	"\x15enable_payout_confirm\x18\r \x01(\bR\x13enablePayoutConfirm\x12)\n" +
+	"\x10authorized_users\x18\x0e \x01(\tR\x0fauthorizedUsers\x12\x16\n" +
+	"\x06status\x18\x0f \x01(\x05R\x06status\x12\x16\n" +
+	"\x06remark\x18\x10 \x01(\tR\x06remark\x12\x1f\n" +
+	"\voperator_id\x18\x11 \x01(\x04R\n" +
+	"operatorId\"8\n" +
+	"\x0fUpsertGroupResp\x12%\n" +
+	"\x05group\x18\x01 \x01(\v2\x0f.im.IMGroupInfoR\x05group\"\x98\x01\n" +
 	"\rListGroupsReq\x12\x12\n" +
 	"\x04page\x18\x01 \x01(\x03R\x04page\x12\x1b\n" +
 	"\tpage_size\x18\x02 \x01(\x03R\bpageSize\x12\x1d\n" +
@@ -640,12 +1870,72 @@ const file_app_im_rpc_im_proto_rawDesc = "" +
 	"\x06status\x18\x05 \x01(\x05R\x06status\"M\n" +
 	"\x0eListGroupsResp\x12\x14\n" +
 	"\x05total\x18\x01 \x01(\x03R\x05total\x12%\n" +
-	"\x05items\x18\x02 \x03(\v2\x0f.im.IMGroupInfoR\x05items2\xbe\x01\n" +
+	"\x05items\x18\x02 \x03(\v2\x0f.im.IMGroupInfoR\x05items\"\xb4\x02\n" +
+	"\x11IMMessageTaskInfo\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x15\n" +
+	"\x06msg_no\x18\x02 \x01(\tR\x05msgNo\x12\x1d\n" +
+	"\n" +
+	"scene_code\x18\x03 \x01(\tR\tsceneCode\x12\x1a\n" +
+	"\bseverity\x18\x04 \x01(\x05R\bseverity\x12\x19\n" +
+	"\bgroup_id\x18\x05 \x01(\x04R\agroupId\x12\x1c\n" +
+	"\n" +
+	"biz_ref_no\x18\x06 \x01(\tR\bbizRefNo\x12\x14\n" +
+	"\x05title\x18\a \x01(\tR\x05title\x12\x18\n" +
+	"\acontent\x18\b \x01(\tR\acontent\x12\x16\n" +
+	"\x06status\x18\t \x01(\x05R\x06status\x12\x1d\n" +
+	"\n" +
+	"last_error\x18\n" +
+	" \x01(\tR\tlastError\x12\x1d\n" +
+	"\n" +
+	"created_at\x18\v \x01(\tR\tcreatedAt\"\x97\x01\n" +
+	"\x13ListMessageTasksReq\x12\x12\n" +
+	"\x04page\x18\x01 \x01(\x03R\x04page\x12\x1b\n" +
+	"\tpage_size\x18\x02 \x01(\x03R\bpageSize\x12\x19\n" +
+	"\bgroup_id\x18\x03 \x01(\x04R\agroupId\x12\x1c\n" +
+	"\n" +
+	"biz_ref_no\x18\x04 \x01(\tR\bbizRefNo\x12\x16\n" +
+	"\x06status\x18\x05 \x01(\x05R\x06status\"Y\n" +
+	"\x14ListMessageTasksResp\x12\x14\n" +
+	"\x05total\x18\x01 \x01(\x03R\x05total\x12+\n" +
+	"\x05items\x18\x02 \x03(\v2\x15.im.IMMessageTaskInfoR\x05items\"\xe5\x02\n" +
+	"\x10IMCommandLogInfo\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x15\n" +
+	"\x06cmd_no\x18\x02 \x01(\tR\x05cmdNo\x12\x1f\n" +
+	"\vim_platform\x18\x03 \x01(\x05R\n" +
+	"imPlatform\x12\x19\n" +
+	"\bgroup_id\x18\x04 \x01(\x04R\agroupId\x12'\n" +
+	"\x0fsender_username\x18\x05 \x01(\tR\x0esenderUsername\x12!\n" +
+	"\fcommand_type\x18\x06 \x01(\tR\vcommandType\x12\x1f\n" +
+	"\vmerchant_id\x18\a \x01(\x04R\n" +
+	"merchantId\x12\x1c\n" +
+	"\n" +
+	"biz_ref_no\x18\b \x01(\tR\bbizRefNo\x12\x1f\n" +
+	"\vexec_status\x18\t \x01(\x05R\n" +
+	"execStatus\x12#\n" +
+	"\rreply_summary\x18\n" +
+	" \x01(\tR\freplySummary\x12\x1d\n" +
+	"\n" +
+	"created_at\x18\v \x01(\tR\tcreatedAt\"\xa4\x01\n" +
+	"\x12ListCommandLogsReq\x12\x12\n" +
+	"\x04page\x18\x01 \x01(\x03R\x04page\x12\x1b\n" +
+	"\tpage_size\x18\x02 \x01(\x03R\bpageSize\x12\x19\n" +
+	"\bgroup_id\x18\x03 \x01(\x04R\agroupId\x12\x1f\n" +
+	"\vmerchant_id\x18\x04 \x01(\x04R\n" +
+	"merchantId\x12!\n" +
+	"\fcommand_type\x18\x05 \x01(\tR\vcommandType\"W\n" +
+	"\x13ListCommandLogsResp\x12\x14\n" +
+	"\x05total\x18\x01 \x01(\x03R\x05total\x12*\n" +
+	"\x05items\x18\x02 \x03(\v2\x14.im.IMCommandLogInfoR\x05items2\xe2\x03\n" +
 	"\x02Im\x126\n" +
 	"\vSendMessage\x12\x12.im.SendMessageReq\x1a\x13.im.SendMessageResp\x12K\n" +
-	"\x12HandleInboundEvent\x12\x19.im.HandleInboundEventReq\x1a\x1a.im.HandleInboundEventResp\x123\n" +
+	"\x12HandleInboundEvent\x12\x19.im.HandleInboundEventReq\x1a\x1a.im.HandleInboundEventResp\x120\n" +
+	"\tUpsertBot\x12\x10.im.UpsertBotReq\x1a\x11.im.UpsertBotResp\x12-\n" +
+	"\bListBots\x12\x0f.im.ListBotsReq\x1a\x10.im.ListBotsResp\x126\n" +
+	"\vUpsertGroup\x12\x12.im.UpsertGroupReq\x1a\x13.im.UpsertGroupResp\x123\n" +
 	"\n" +
-	"ListGroups\x12\x11.im.ListGroupsReq\x1a\x12.im.ListGroupsRespB\x06Z\x04./pbb\x06proto3"
+	"ListGroups\x12\x11.im.ListGroupsReq\x1a\x12.im.ListGroupsResp\x12E\n" +
+	"\x10ListMessageTasks\x12\x17.im.ListMessageTasksReq\x1a\x18.im.ListMessageTasksResp\x12B\n" +
+	"\x0fListCommandLogs\x12\x16.im.ListCommandLogsReq\x1a\x17.im.ListCommandLogsRespB\x06Z\x04./pbb\x06proto3"
 
 var (
 	file_app_im_rpc_im_proto_rawDescOnce sync.Once
@@ -659,29 +1949,57 @@ func file_app_im_rpc_im_proto_rawDescGZIP() []byte {
 	return file_app_im_rpc_im_proto_rawDescData
 }
 
-var file_app_im_rpc_im_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
+var file_app_im_rpc_im_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
 var file_app_im_rpc_im_proto_goTypes = []any{
 	(*SendMessageReq)(nil),         // 0: im.SendMessageReq
 	(*SendMessageResp)(nil),        // 1: im.SendMessageResp
 	(*HandleInboundEventReq)(nil),  // 2: im.HandleInboundEventReq
 	(*HandleInboundEventResp)(nil), // 3: im.HandleInboundEventResp
-	(*IMGroupInfo)(nil),            // 4: im.IMGroupInfo
-	(*ListGroupsReq)(nil),          // 5: im.ListGroupsReq
-	(*ListGroupsResp)(nil),         // 6: im.ListGroupsResp
+	(*IMBotInfo)(nil),              // 4: im.IMBotInfo
+	(*UpsertBotReq)(nil),           // 5: im.UpsertBotReq
+	(*UpsertBotResp)(nil),          // 6: im.UpsertBotResp
+	(*ListBotsReq)(nil),            // 7: im.ListBotsReq
+	(*ListBotsResp)(nil),           // 8: im.ListBotsResp
+	(*IMGroupInfo)(nil),            // 9: im.IMGroupInfo
+	(*UpsertGroupReq)(nil),         // 10: im.UpsertGroupReq
+	(*UpsertGroupResp)(nil),        // 11: im.UpsertGroupResp
+	(*ListGroupsReq)(nil),          // 12: im.ListGroupsReq
+	(*ListGroupsResp)(nil),         // 13: im.ListGroupsResp
+	(*IMMessageTaskInfo)(nil),      // 14: im.IMMessageTaskInfo
+	(*ListMessageTasksReq)(nil),    // 15: im.ListMessageTasksReq
+	(*ListMessageTasksResp)(nil),   // 16: im.ListMessageTasksResp
+	(*IMCommandLogInfo)(nil),       // 17: im.IMCommandLogInfo
+	(*ListCommandLogsReq)(nil),     // 18: im.ListCommandLogsReq
+	(*ListCommandLogsResp)(nil),    // 19: im.ListCommandLogsResp
 }
 var file_app_im_rpc_im_proto_depIdxs = []int32{
-	4, // 0: im.ListGroupsResp.items:type_name -> im.IMGroupInfo
-	0, // 1: im.Im.SendMessage:input_type -> im.SendMessageReq
-	2, // 2: im.Im.HandleInboundEvent:input_type -> im.HandleInboundEventReq
-	5, // 3: im.Im.ListGroups:input_type -> im.ListGroupsReq
-	1, // 4: im.Im.SendMessage:output_type -> im.SendMessageResp
-	3, // 5: im.Im.HandleInboundEvent:output_type -> im.HandleInboundEventResp
-	6, // 6: im.Im.ListGroups:output_type -> im.ListGroupsResp
-	4, // [4:7] is the sub-list for method output_type
-	1, // [1:4] is the sub-list for method input_type
-	1, // [1:1] is the sub-list for extension type_name
-	1, // [1:1] is the sub-list for extension extendee
-	0, // [0:1] is the sub-list for field type_name
+	4,  // 0: im.UpsertBotResp.bot:type_name -> im.IMBotInfo
+	4,  // 1: im.ListBotsResp.items:type_name -> im.IMBotInfo
+	9,  // 2: im.UpsertGroupResp.group:type_name -> im.IMGroupInfo
+	9,  // 3: im.ListGroupsResp.items:type_name -> im.IMGroupInfo
+	14, // 4: im.ListMessageTasksResp.items:type_name -> im.IMMessageTaskInfo
+	17, // 5: im.ListCommandLogsResp.items:type_name -> im.IMCommandLogInfo
+	0,  // 6: im.Im.SendMessage:input_type -> im.SendMessageReq
+	2,  // 7: im.Im.HandleInboundEvent:input_type -> im.HandleInboundEventReq
+	5,  // 8: im.Im.UpsertBot:input_type -> im.UpsertBotReq
+	7,  // 9: im.Im.ListBots:input_type -> im.ListBotsReq
+	10, // 10: im.Im.UpsertGroup:input_type -> im.UpsertGroupReq
+	12, // 11: im.Im.ListGroups:input_type -> im.ListGroupsReq
+	15, // 12: im.Im.ListMessageTasks:input_type -> im.ListMessageTasksReq
+	18, // 13: im.Im.ListCommandLogs:input_type -> im.ListCommandLogsReq
+	1,  // 14: im.Im.SendMessage:output_type -> im.SendMessageResp
+	3,  // 15: im.Im.HandleInboundEvent:output_type -> im.HandleInboundEventResp
+	6,  // 16: im.Im.UpsertBot:output_type -> im.UpsertBotResp
+	8,  // 17: im.Im.ListBots:output_type -> im.ListBotsResp
+	11, // 18: im.Im.UpsertGroup:output_type -> im.UpsertGroupResp
+	13, // 19: im.Im.ListGroups:output_type -> im.ListGroupsResp
+	16, // 20: im.Im.ListMessageTasks:output_type -> im.ListMessageTasksResp
+	19, // 21: im.Im.ListCommandLogs:output_type -> im.ListCommandLogsResp
+	14, // [14:22] is the sub-list for method output_type
+	6,  // [6:14] is the sub-list for method input_type
+	6,  // [6:6] is the sub-list for extension type_name
+	6,  // [6:6] is the sub-list for extension extendee
+	0,  // [0:6] is the sub-list for field type_name
 }
 
 func init() { file_app_im_rpc_im_proto_init() }
@@ -695,7 +2013,7 @@ func file_app_im_rpc_im_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_app_im_rpc_im_proto_rawDesc), len(file_app_im_rpc_im_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   7,
+			NumMessages:   20,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -13,6 +13,7 @@ message SendMessageReq {
   string biz_ref_no = 6;
   string title = 7;
   string content = 8;
+  string template_vars_json = 9; // 可选：JSON 键值用于按 scene_code 渲染 t_im_template
 }
 
 message SendMessageResp {
@@ -38,6 +39,45 @@ message HandleInboundEventResp {
   string reply_text = 3;
 }
 
+message IMBotInfo {
+  uint64 id = 1;
+  string bot_code = 2;
+  string bot_name = 3;
+  int32 im_platform = 4;
+  string bot_username = 5;
+  string webhook_url = 6;
+  string proxy_url = 7;
+  bool has_secret = 8;
+  int32 status = 9;
+  string remark = 10;
+}
+
+message UpsertBotReq {
+  string bot_code = 1;
+  string bot_name = 2;
+  int32 im_platform = 3;
+  string bot_username = 4;
+  string webhook_url = 5;
+  string secret_plain = 6;
+  string proxy_url = 7;
+  int32 status = 8;
+  string remark = 9;
+  uint64 operator_id = 10;
+}
+
+message UpsertBotResp {
+  IMBotInfo bot = 1;
+}
+
+message ListBotsReq {
+  int32 im_platform = 1;
+  int32 status = 2;
+}
+
+message ListBotsResp {
+  repeated IMBotInfo items = 1;
+}
+
 message IMGroupInfo {
   uint64 id = 1;
   string group_code = 2;
@@ -48,6 +88,37 @@ message IMGroupInfo {
   uint64 merchant_id = 7;
   string locale = 8;
   int32 status = 9;
+  uint64 bot_id = 10;
+  string channel_code = 11;
+  string subscribed_scenes = 12;
+  bool enable_balance_query = 13;
+  bool enable_order_query = 14;
+  bool enable_payout_confirm = 15;
+  string authorized_users = 16;
+}
+
+message UpsertGroupReq {
+  string group_code = 1;
+  string group_name = 2;
+  int32 group_type = 3;
+  int32 im_platform = 4;
+  uint64 bot_id = 5;
+  string external_chat_id = 6;
+  uint64 merchant_id = 7;
+  string channel_code = 8;
+  string locale = 9;
+  string subscribed_scenes = 10;
+  bool enable_balance_query = 11;
+  bool enable_order_query = 12;
+  bool enable_payout_confirm = 13;
+  string authorized_users = 14; // JSON 数组如 ["tg_ops_1","ops_alice"]
+  int32 status = 15;
+  string remark = 16;
+  uint64 operator_id = 17;
+}
+
+message UpsertGroupResp {
+  IMGroupInfo group = 1;
 }
 
 message ListGroupsReq {
@@ -63,8 +134,67 @@ message ListGroupsResp {
   repeated IMGroupInfo items = 2;
 }
 
+message IMMessageTaskInfo {
+  uint64 id = 1;
+  string msg_no = 2;
+  string scene_code = 3;
+  int32 severity = 4;
+  uint64 group_id = 5;
+  string biz_ref_no = 6;
+  string title = 7;
+  string content = 8;
+  int32 status = 9;
+  string last_error = 10;
+  string created_at = 11;
+}
+
+message ListMessageTasksReq {
+  int64 page = 1;
+  int64 page_size = 2;
+  uint64 group_id = 3;
+  string biz_ref_no = 4;
+  int32 status = 5;
+}
+
+message ListMessageTasksResp {
+  int64 total = 1;
+  repeated IMMessageTaskInfo items = 2;
+}
+
+message IMCommandLogInfo {
+  uint64 id = 1;
+  string cmd_no = 2;
+  int32 im_platform = 3;
+  uint64 group_id = 4;
+  string sender_username = 5;
+  string command_type = 6;
+  uint64 merchant_id = 7;
+  string biz_ref_no = 8;
+  int32 exec_status = 9;
+  string reply_summary = 10;
+  string created_at = 11;
+}
+
+message ListCommandLogsReq {
+  int64 page = 1;
+  int64 page_size = 2;
+  uint64 group_id = 3;
+  uint64 merchant_id = 4;
+  string command_type = 5;
+}
+
+message ListCommandLogsResp {
+  int64 total = 1;
+  repeated IMCommandLogInfo items = 2;
+}
+
 service Im {
   rpc SendMessage(SendMessageReq) returns (SendMessageResp);
   rpc HandleInboundEvent(HandleInboundEventReq) returns (HandleInboundEventResp);
+  rpc UpsertBot(UpsertBotReq) returns (UpsertBotResp);
+  rpc ListBots(ListBotsReq) returns (ListBotsResp);
+  rpc UpsertGroup(UpsertGroupReq) returns (UpsertGroupResp);
   rpc ListGroups(ListGroupsReq) returns (ListGroupsResp);
+  rpc ListMessageTasks(ListMessageTasksReq) returns (ListMessageTasksResp);
+  rpc ListCommandLogs(ListCommandLogsReq) returns (ListCommandLogsResp);
 }

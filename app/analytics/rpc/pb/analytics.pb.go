@@ -261,6 +261,11 @@ type DailyProfitItem struct {
 	ChannelRebate  string                 `protobuf:"bytes,8,opt,name=channel_rebate,json=channelRebate,proto3" json:"channel_rebate,omitempty"`
 	FinalProfit    string                 `protobuf:"bytes,9,opt,name=final_profit,json=finalProfit,proto3" json:"final_profit,omitempty"`
 	FinalProfitUsd string                 `protobuf:"bytes,10,opt,name=final_profit_usd,json=finalProfitUsd,proto3" json:"final_profit_usd,omitempty"`
+	MerchantId     uint64                 `protobuf:"varint,11,opt,name=merchant_id,json=merchantId,proto3" json:"merchant_id,omitempty"`
+	ChannelCode    string                 `protobuf:"bytes,12,opt,name=channel_code,json=channelCode,proto3" json:"channel_code,omitempty"`
+	MethodCode     string                 `protobuf:"bytes,13,opt,name=method_code,json=methodCode,proto3" json:"method_code,omitempty"`
+	TotalCount     uint64                 `protobuf:"varint,14,opt,name=total_count,json=totalCount,proto3" json:"total_count,omitempty"`
+	SuccessCount   uint64                 `protobuf:"varint,15,opt,name=success_count,json=successCount,proto3" json:"success_count,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -363,6 +368,41 @@ func (x *DailyProfitItem) GetFinalProfitUsd() string {
 		return x.FinalProfitUsd
 	}
 	return ""
+}
+
+func (x *DailyProfitItem) GetMerchantId() uint64 {
+	if x != nil {
+		return x.MerchantId
+	}
+	return 0
+}
+
+func (x *DailyProfitItem) GetChannelCode() string {
+	if x != nil {
+		return x.ChannelCode
+	}
+	return ""
+}
+
+func (x *DailyProfitItem) GetMethodCode() string {
+	if x != nil {
+		return x.MethodCode
+	}
+	return ""
+}
+
+func (x *DailyProfitItem) GetTotalCount() uint64 {
+	if x != nil {
+		return x.TotalCount
+	}
+	return 0
+}
+
+func (x *DailyProfitItem) GetSuccessCount() uint64 {
+	if x != nil {
+		return x.SuccessCount
+	}
+	return 0
 }
 
 type ListDailyProfitReq struct {
@@ -597,6 +637,9 @@ type CreateExportTaskResp struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	ExportNo      string                 `protobuf:"bytes,1,opt,name=export_no,json=exportNo,proto3" json:"export_no,omitempty"`
 	Status        int32                  `protobuf:"varint,2,opt,name=status,proto3" json:"status,omitempty"`
+	RowCount      uint64                 `protobuf:"varint,3,opt,name=row_count,json=rowCount,proto3" json:"row_count,omitempty"`
+	StoragePath   string                 `protobuf:"bytes,4,opt,name=storage_path,json=storagePath,proto3" json:"storage_path,omitempty"`
+	FileSha256    string                 `protobuf:"bytes,5,opt,name=file_sha256,json=fileSha256,proto3" json:"file_sha256,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -645,6 +688,552 @@ func (x *CreateExportTaskResp) GetStatus() int32 {
 	return 0
 }
 
+func (x *CreateExportTaskResp) GetRowCount() uint64 {
+	if x != nil {
+		return x.RowCount
+	}
+	return 0
+}
+
+func (x *CreateExportTaskResp) GetStoragePath() string {
+	if x != nil {
+		return x.StoragePath
+	}
+	return ""
+}
+
+func (x *CreateExportTaskResp) GetFileSha256() string {
+	if x != nil {
+		return x.FileSha256
+	}
+	return ""
+}
+
+type ExportTaskInfo struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            uint64                 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	ExportNo      string                 `protobuf:"bytes,2,opt,name=export_no,json=exportNo,proto3" json:"export_no,omitempty"`
+	RequesterType int32                  `protobuf:"varint,3,opt,name=requester_type,json=requesterType,proto3" json:"requester_type,omitempty"`
+	RequesterId   uint64                 `protobuf:"varint,4,opt,name=requester_id,json=requesterId,proto3" json:"requester_id,omitempty"`
+	MerchantId    uint64                 `protobuf:"varint,5,opt,name=merchant_id,json=merchantId,proto3" json:"merchant_id,omitempty"`
+	ReportType    string                 `protobuf:"bytes,6,opt,name=report_type,json=reportType,proto3" json:"report_type,omitempty"`
+	FileFormat    string                 `protobuf:"bytes,7,opt,name=file_format,json=fileFormat,proto3" json:"file_format,omitempty"`
+	Status        int32                  `protobuf:"varint,8,opt,name=status,proto3" json:"status,omitempty"`
+	RowCount      uint64                 `protobuf:"varint,9,opt,name=row_count,json=rowCount,proto3" json:"row_count,omitempty"`
+	FileSizeBytes uint64                 `protobuf:"varint,10,opt,name=file_size_bytes,json=fileSizeBytes,proto3" json:"file_size_bytes,omitempty"`
+	StoragePath   string                 `protobuf:"bytes,11,opt,name=storage_path,json=storagePath,proto3" json:"storage_path,omitempty"`
+	FileSha256    string                 `protobuf:"bytes,12,opt,name=file_sha256,json=fileSha256,proto3" json:"file_sha256,omitempty"`
+	ErrorMsg      string                 `protobuf:"bytes,13,opt,name=error_msg,json=errorMsg,proto3" json:"error_msg,omitempty"`
+	CreatedAt     string                 `protobuf:"bytes,14,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ExportTaskInfo) Reset() {
+	*x = ExportTaskInfo{}
+	mi := &file_app_analytics_rpc_analytics_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ExportTaskInfo) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ExportTaskInfo) ProtoMessage() {}
+
+func (x *ExportTaskInfo) ProtoReflect() protoreflect.Message {
+	mi := &file_app_analytics_rpc_analytics_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ExportTaskInfo.ProtoReflect.Descriptor instead.
+func (*ExportTaskInfo) Descriptor() ([]byte, []int) {
+	return file_app_analytics_rpc_analytics_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *ExportTaskInfo) GetId() uint64 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+func (x *ExportTaskInfo) GetExportNo() string {
+	if x != nil {
+		return x.ExportNo
+	}
+	return ""
+}
+
+func (x *ExportTaskInfo) GetRequesterType() int32 {
+	if x != nil {
+		return x.RequesterType
+	}
+	return 0
+}
+
+func (x *ExportTaskInfo) GetRequesterId() uint64 {
+	if x != nil {
+		return x.RequesterId
+	}
+	return 0
+}
+
+func (x *ExportTaskInfo) GetMerchantId() uint64 {
+	if x != nil {
+		return x.MerchantId
+	}
+	return 0
+}
+
+func (x *ExportTaskInfo) GetReportType() string {
+	if x != nil {
+		return x.ReportType
+	}
+	return ""
+}
+
+func (x *ExportTaskInfo) GetFileFormat() string {
+	if x != nil {
+		return x.FileFormat
+	}
+	return ""
+}
+
+func (x *ExportTaskInfo) GetStatus() int32 {
+	if x != nil {
+		return x.Status
+	}
+	return 0
+}
+
+func (x *ExportTaskInfo) GetRowCount() uint64 {
+	if x != nil {
+		return x.RowCount
+	}
+	return 0
+}
+
+func (x *ExportTaskInfo) GetFileSizeBytes() uint64 {
+	if x != nil {
+		return x.FileSizeBytes
+	}
+	return 0
+}
+
+func (x *ExportTaskInfo) GetStoragePath() string {
+	if x != nil {
+		return x.StoragePath
+	}
+	return ""
+}
+
+func (x *ExportTaskInfo) GetFileSha256() string {
+	if x != nil {
+		return x.FileSha256
+	}
+	return ""
+}
+
+func (x *ExportTaskInfo) GetErrorMsg() string {
+	if x != nil {
+		return x.ErrorMsg
+	}
+	return ""
+}
+
+func (x *ExportTaskInfo) GetCreatedAt() string {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return ""
+}
+
+type ListExportTasksReq struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Page          int64                  `protobuf:"varint,1,opt,name=page,proto3" json:"page,omitempty"`
+	PageSize      int64                  `protobuf:"varint,2,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	RequesterType int32                  `protobuf:"varint,3,opt,name=requester_type,json=requesterType,proto3" json:"requester_type,omitempty"`
+	MerchantId    uint64                 `protobuf:"varint,4,opt,name=merchant_id,json=merchantId,proto3" json:"merchant_id,omitempty"`
+	Status        int32                  `protobuf:"varint,5,opt,name=status,proto3" json:"status,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListExportTasksReq) Reset() {
+	*x = ListExportTasksReq{}
+	mi := &file_app_analytics_rpc_analytics_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListExportTasksReq) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListExportTasksReq) ProtoMessage() {}
+
+func (x *ListExportTasksReq) ProtoReflect() protoreflect.Message {
+	mi := &file_app_analytics_rpc_analytics_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListExportTasksReq.ProtoReflect.Descriptor instead.
+func (*ListExportTasksReq) Descriptor() ([]byte, []int) {
+	return file_app_analytics_rpc_analytics_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *ListExportTasksReq) GetPage() int64 {
+	if x != nil {
+		return x.Page
+	}
+	return 0
+}
+
+func (x *ListExportTasksReq) GetPageSize() int64 {
+	if x != nil {
+		return x.PageSize
+	}
+	return 0
+}
+
+func (x *ListExportTasksReq) GetRequesterType() int32 {
+	if x != nil {
+		return x.RequesterType
+	}
+	return 0
+}
+
+func (x *ListExportTasksReq) GetMerchantId() uint64 {
+	if x != nil {
+		return x.MerchantId
+	}
+	return 0
+}
+
+func (x *ListExportTasksReq) GetStatus() int32 {
+	if x != nil {
+		return x.Status
+	}
+	return 0
+}
+
+type ListExportTasksResp struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Total         int64                  `protobuf:"varint,1,opt,name=total,proto3" json:"total,omitempty"`
+	Items         []*ExportTaskInfo      `protobuf:"bytes,2,rep,name=items,proto3" json:"items,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListExportTasksResp) Reset() {
+	*x = ListExportTasksResp{}
+	mi := &file_app_analytics_rpc_analytics_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListExportTasksResp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListExportTasksResp) ProtoMessage() {}
+
+func (x *ListExportTasksResp) ProtoReflect() protoreflect.Message {
+	mi := &file_app_analytics_rpc_analytics_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListExportTasksResp.ProtoReflect.Descriptor instead.
+func (*ListExportTasksResp) Descriptor() ([]byte, []int) {
+	return file_app_analytics_rpc_analytics_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *ListExportTasksResp) GetTotal() int64 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
+}
+
+func (x *ListExportTasksResp) GetItems() []*ExportTaskInfo {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+// 写入或刷新日级多维交易与毛利汇总行（供聚合任务/日切重算调用）。
+type UpsertDailyTradeStatReq struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	StatDate         string                 `protobuf:"bytes,1,opt,name=stat_date,json=statDate,proto3" json:"stat_date,omitempty"` // YYYY-MM-DD (UTC)
+	BizType          int32                  `protobuf:"varint,2,opt,name=biz_type,json=bizType,proto3" json:"biz_type,omitempty"`   // 1:代收; 2:代付
+	MerchantId       uint64                 `protobuf:"varint,3,opt,name=merchant_id,json=merchantId,proto3" json:"merchant_id,omitempty"`
+	AgentId          uint64                 `protobuf:"varint,4,opt,name=agent_id,json=agentId,proto3" json:"agent_id,omitempty"`
+	ChannelCode      string                 `protobuf:"bytes,5,opt,name=channel_code,json=channelCode,proto3" json:"channel_code,omitempty"`
+	ChannelAccountId uint64                 `protobuf:"varint,6,opt,name=channel_account_id,json=channelAccountId,proto3" json:"channel_account_id,omitempty"`
+	MethodCode       string                 `protobuf:"bytes,7,opt,name=method_code,json=methodCode,proto3" json:"method_code,omitempty"`
+	CountryCode      string                 `protobuf:"bytes,8,opt,name=country_code,json=countryCode,proto3" json:"country_code,omitempty"`
+	Currency         string                 `protobuf:"bytes,9,opt,name=currency,proto3" json:"currency,omitempty"`
+	TotalCount       uint64                 `protobuf:"varint,10,opt,name=total_count,json=totalCount,proto3" json:"total_count,omitempty"`
+	SuccessCount     uint64                 `protobuf:"varint,11,opt,name=success_count,json=successCount,proto3" json:"success_count,omitempty"`
+	FailCount        uint64                 `protobuf:"varint,12,opt,name=fail_count,json=failCount,proto3" json:"fail_count,omitempty"`
+	TotalAmount      string                 `protobuf:"bytes,13,opt,name=total_amount,json=totalAmount,proto3" json:"total_amount,omitempty"`
+	SuccessAmount    string                 `protobuf:"bytes,14,opt,name=success_amount,json=successAmount,proto3" json:"success_amount,omitempty"`
+	RefundAmount     string                 `protobuf:"bytes,15,opt,name=refund_amount,json=refundAmount,proto3" json:"refund_amount,omitempty"`
+	MerchantIncome   string                 `protobuf:"bytes,16,opt,name=merchant_income,json=merchantIncome,proto3" json:"merchant_income,omitempty"`
+	ChannelCost      string                 `protobuf:"bytes,17,opt,name=channel_cost,json=channelCost,proto3" json:"channel_cost,omitempty"`
+	AgentComm        string                 `protobuf:"bytes,18,opt,name=agent_comm,json=agentComm,proto3" json:"agent_comm,omitempty"`
+	ChannelRebate    string                 `protobuf:"bytes,19,opt,name=channel_rebate,json=channelRebate,proto3" json:"channel_rebate,omitempty"`
+	UsdFxRate        string                 `protobuf:"bytes,20,opt,name=usd_fx_rate,json=usdFxRate,proto3" json:"usd_fx_rate,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *UpsertDailyTradeStatReq) Reset() {
+	*x = UpsertDailyTradeStatReq{}
+	mi := &file_app_analytics_rpc_analytics_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpsertDailyTradeStatReq) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpsertDailyTradeStatReq) ProtoMessage() {}
+
+func (x *UpsertDailyTradeStatReq) ProtoReflect() protoreflect.Message {
+	mi := &file_app_analytics_rpc_analytics_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpsertDailyTradeStatReq.ProtoReflect.Descriptor instead.
+func (*UpsertDailyTradeStatReq) Descriptor() ([]byte, []int) {
+	return file_app_analytics_rpc_analytics_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *UpsertDailyTradeStatReq) GetStatDate() string {
+	if x != nil {
+		return x.StatDate
+	}
+	return ""
+}
+
+func (x *UpsertDailyTradeStatReq) GetBizType() int32 {
+	if x != nil {
+		return x.BizType
+	}
+	return 0
+}
+
+func (x *UpsertDailyTradeStatReq) GetMerchantId() uint64 {
+	if x != nil {
+		return x.MerchantId
+	}
+	return 0
+}
+
+func (x *UpsertDailyTradeStatReq) GetAgentId() uint64 {
+	if x != nil {
+		return x.AgentId
+	}
+	return 0
+}
+
+func (x *UpsertDailyTradeStatReq) GetChannelCode() string {
+	if x != nil {
+		return x.ChannelCode
+	}
+	return ""
+}
+
+func (x *UpsertDailyTradeStatReq) GetChannelAccountId() uint64 {
+	if x != nil {
+		return x.ChannelAccountId
+	}
+	return 0
+}
+
+func (x *UpsertDailyTradeStatReq) GetMethodCode() string {
+	if x != nil {
+		return x.MethodCode
+	}
+	return ""
+}
+
+func (x *UpsertDailyTradeStatReq) GetCountryCode() string {
+	if x != nil {
+		return x.CountryCode
+	}
+	return ""
+}
+
+func (x *UpsertDailyTradeStatReq) GetCurrency() string {
+	if x != nil {
+		return x.Currency
+	}
+	return ""
+}
+
+func (x *UpsertDailyTradeStatReq) GetTotalCount() uint64 {
+	if x != nil {
+		return x.TotalCount
+	}
+	return 0
+}
+
+func (x *UpsertDailyTradeStatReq) GetSuccessCount() uint64 {
+	if x != nil {
+		return x.SuccessCount
+	}
+	return 0
+}
+
+func (x *UpsertDailyTradeStatReq) GetFailCount() uint64 {
+	if x != nil {
+		return x.FailCount
+	}
+	return 0
+}
+
+func (x *UpsertDailyTradeStatReq) GetTotalAmount() string {
+	if x != nil {
+		return x.TotalAmount
+	}
+	return ""
+}
+
+func (x *UpsertDailyTradeStatReq) GetSuccessAmount() string {
+	if x != nil {
+		return x.SuccessAmount
+	}
+	return ""
+}
+
+func (x *UpsertDailyTradeStatReq) GetRefundAmount() string {
+	if x != nil {
+		return x.RefundAmount
+	}
+	return ""
+}
+
+func (x *UpsertDailyTradeStatReq) GetMerchantIncome() string {
+	if x != nil {
+		return x.MerchantIncome
+	}
+	return ""
+}
+
+func (x *UpsertDailyTradeStatReq) GetChannelCost() string {
+	if x != nil {
+		return x.ChannelCost
+	}
+	return ""
+}
+
+func (x *UpsertDailyTradeStatReq) GetAgentComm() string {
+	if x != nil {
+		return x.AgentComm
+	}
+	return ""
+}
+
+func (x *UpsertDailyTradeStatReq) GetChannelRebate() string {
+	if x != nil {
+		return x.ChannelRebate
+	}
+	return ""
+}
+
+func (x *UpsertDailyTradeStatReq) GetUsdFxRate() string {
+	if x != nil {
+		return x.UsdFxRate
+	}
+	return ""
+}
+
+type UpsertDailyTradeStatResp struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            uint64                 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	FinalProfit   string                 `protobuf:"bytes,2,opt,name=final_profit,json=finalProfit,proto3" json:"final_profit,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpsertDailyTradeStatResp) Reset() {
+	*x = UpsertDailyTradeStatResp{}
+	mi := &file_app_analytics_rpc_analytics_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpsertDailyTradeStatResp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpsertDailyTradeStatResp) ProtoMessage() {}
+
+func (x *UpsertDailyTradeStatResp) ProtoReflect() protoreflect.Message {
+	mi := &file_app_analytics_rpc_analytics_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpsertDailyTradeStatResp.ProtoReflect.Descriptor instead.
+func (*UpsertDailyTradeStatResp) Descriptor() ([]byte, []int) {
+	return file_app_analytics_rpc_analytics_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *UpsertDailyTradeStatResp) GetId() uint64 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+func (x *UpsertDailyTradeStatResp) GetFinalProfit() string {
+	if x != nil {
+		return x.FinalProfit
+	}
+	return ""
+}
+
 var File_app_analytics_rpc_analytics_proto protoreflect.FileDescriptor
 
 const file_app_analytics_rpc_analytics_proto_rawDesc = "" +
@@ -671,7 +1260,7 @@ const file_app_analytics_rpc_analytics_proto_rawDesc = "" +
 	"merchantId\x12!\n" +
 	"\fchannel_code\x18\x06 \x01(\tR\vchannelCode\"F\n" +
 	"\x15GetTrendDashboardResp\x12-\n" +
-	"\x06points\x18\x01 \x03(\v2\x15.analytics.TrendPointR\x06points\"\xeb\x02\n" +
+	"\x06points\x18\x01 \x03(\v2\x15.analytics.TrendPointR\x06points\"\x96\x04\n" +
 	"\x0fDailyProfitItem\x12\x1b\n" +
 	"\tstat_date\x18\x01 \x01(\tR\bstatDate\x12\x19\n" +
 	"\bbiz_type\x18\x02 \x01(\x05R\abizType\x12\x1a\n" +
@@ -684,7 +1273,15 @@ const file_app_analytics_rpc_analytics_proto_rawDesc = "" +
 	"\x0echannel_rebate\x18\b \x01(\tR\rchannelRebate\x12!\n" +
 	"\ffinal_profit\x18\t \x01(\tR\vfinalProfit\x12(\n" +
 	"\x10final_profit_usd\x18\n" +
-	" \x01(\tR\x0efinalProfitUsd\"\xd7\x01\n" +
+	" \x01(\tR\x0efinalProfitUsd\x12\x1f\n" +
+	"\vmerchant_id\x18\v \x01(\x04R\n" +
+	"merchantId\x12!\n" +
+	"\fchannel_code\x18\f \x01(\tR\vchannelCode\x12\x1f\n" +
+	"\vmethod_code\x18\r \x01(\tR\n" +
+	"methodCode\x12\x1f\n" +
+	"\vtotal_count\x18\x0e \x01(\x04R\n" +
+	"totalCount\x12#\n" +
+	"\rsuccess_count\x18\x0f \x01(\x04R\fsuccessCount\"\xd7\x01\n" +
 	"\x12ListDailyProfitReq\x12\x12\n" +
 	"\x04page\x18\x01 \x01(\x03R\x04page\x12\x1b\n" +
 	"\tpage_size\x18\x02 \x01(\x03R\bpageSize\x12\x1d\n" +
@@ -707,14 +1304,81 @@ const file_app_analytics_rpc_analytics_proto_rawDesc = "" +
 	"reportType\x12\x1f\n" +
 	"\vfile_format\x18\x05 \x01(\tR\n" +
 	"fileFormat\x12#\n" +
-	"\rfilter_params\x18\x06 \x01(\tR\ffilterParams\"K\n" +
+	"\rfilter_params\x18\x06 \x01(\tR\ffilterParams\"\xac\x01\n" +
 	"\x14CreateExportTaskResp\x12\x1b\n" +
 	"\texport_no\x18\x01 \x01(\tR\bexportNo\x12\x16\n" +
-	"\x06status\x18\x02 \x01(\x05R\x06status2\x8a\x02\n" +
+	"\x06status\x18\x02 \x01(\x05R\x06status\x12\x1b\n" +
+	"\trow_count\x18\x03 \x01(\x04R\browCount\x12!\n" +
+	"\fstorage_path\x18\x04 \x01(\tR\vstoragePath\x12\x1f\n" +
+	"\vfile_sha256\x18\x05 \x01(\tR\n" +
+	"fileSha256\"\xc7\x03\n" +
+	"\x0eExportTaskInfo\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x1b\n" +
+	"\texport_no\x18\x02 \x01(\tR\bexportNo\x12%\n" +
+	"\x0erequester_type\x18\x03 \x01(\x05R\rrequesterType\x12!\n" +
+	"\frequester_id\x18\x04 \x01(\x04R\vrequesterId\x12\x1f\n" +
+	"\vmerchant_id\x18\x05 \x01(\x04R\n" +
+	"merchantId\x12\x1f\n" +
+	"\vreport_type\x18\x06 \x01(\tR\n" +
+	"reportType\x12\x1f\n" +
+	"\vfile_format\x18\a \x01(\tR\n" +
+	"fileFormat\x12\x16\n" +
+	"\x06status\x18\b \x01(\x05R\x06status\x12\x1b\n" +
+	"\trow_count\x18\t \x01(\x04R\browCount\x12&\n" +
+	"\x0ffile_size_bytes\x18\n" +
+	" \x01(\x04R\rfileSizeBytes\x12!\n" +
+	"\fstorage_path\x18\v \x01(\tR\vstoragePath\x12\x1f\n" +
+	"\vfile_sha256\x18\f \x01(\tR\n" +
+	"fileSha256\x12\x1b\n" +
+	"\terror_msg\x18\r \x01(\tR\berrorMsg\x12\x1d\n" +
+	"\n" +
+	"created_at\x18\x0e \x01(\tR\tcreatedAt\"\xa5\x01\n" +
+	"\x12ListExportTasksReq\x12\x12\n" +
+	"\x04page\x18\x01 \x01(\x03R\x04page\x12\x1b\n" +
+	"\tpage_size\x18\x02 \x01(\x03R\bpageSize\x12%\n" +
+	"\x0erequester_type\x18\x03 \x01(\x05R\rrequesterType\x12\x1f\n" +
+	"\vmerchant_id\x18\x04 \x01(\x04R\n" +
+	"merchantId\x12\x16\n" +
+	"\x06status\x18\x05 \x01(\x05R\x06status\"\\\n" +
+	"\x13ListExportTasksResp\x12\x14\n" +
+	"\x05total\x18\x01 \x01(\x03R\x05total\x12/\n" +
+	"\x05items\x18\x02 \x03(\v2\x19.analytics.ExportTaskInfoR\x05items\"\xc4\x05\n" +
+	"\x17UpsertDailyTradeStatReq\x12\x1b\n" +
+	"\tstat_date\x18\x01 \x01(\tR\bstatDate\x12\x19\n" +
+	"\bbiz_type\x18\x02 \x01(\x05R\abizType\x12\x1f\n" +
+	"\vmerchant_id\x18\x03 \x01(\x04R\n" +
+	"merchantId\x12\x19\n" +
+	"\bagent_id\x18\x04 \x01(\x04R\aagentId\x12!\n" +
+	"\fchannel_code\x18\x05 \x01(\tR\vchannelCode\x12,\n" +
+	"\x12channel_account_id\x18\x06 \x01(\x04R\x10channelAccountId\x12\x1f\n" +
+	"\vmethod_code\x18\a \x01(\tR\n" +
+	"methodCode\x12!\n" +
+	"\fcountry_code\x18\b \x01(\tR\vcountryCode\x12\x1a\n" +
+	"\bcurrency\x18\t \x01(\tR\bcurrency\x12\x1f\n" +
+	"\vtotal_count\x18\n" +
+	" \x01(\x04R\n" +
+	"totalCount\x12#\n" +
+	"\rsuccess_count\x18\v \x01(\x04R\fsuccessCount\x12\x1d\n" +
+	"\n" +
+	"fail_count\x18\f \x01(\x04R\tfailCount\x12!\n" +
+	"\ftotal_amount\x18\r \x01(\tR\vtotalAmount\x12%\n" +
+	"\x0esuccess_amount\x18\x0e \x01(\tR\rsuccessAmount\x12#\n" +
+	"\rrefund_amount\x18\x0f \x01(\tR\frefundAmount\x12'\n" +
+	"\x0fmerchant_income\x18\x10 \x01(\tR\x0emerchantIncome\x12!\n" +
+	"\fchannel_cost\x18\x11 \x01(\tR\vchannelCost\x12\x1d\n" +
+	"\n" +
+	"agent_comm\x18\x12 \x01(\tR\tagentComm\x12%\n" +
+	"\x0echannel_rebate\x18\x13 \x01(\tR\rchannelRebate\x12\x1e\n" +
+	"\vusd_fx_rate\x18\x14 \x01(\tR\tusdFxRate\"M\n" +
+	"\x18UpsertDailyTradeStatResp\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\x04R\x02id\x12!\n" +
+	"\ffinal_profit\x18\x02 \x01(\tR\vfinalProfit2\xbd\x03\n" +
 	"\tAnalytics\x12V\n" +
 	"\x11GetTrendDashboard\x12\x1f.analytics.GetTrendDashboardReq\x1a .analytics.GetTrendDashboardResp\x12P\n" +
 	"\x0fListDailyProfit\x12\x1d.analytics.ListDailyProfitReq\x1a\x1e.analytics.ListDailyProfitResp\x12S\n" +
-	"\x10CreateExportTask\x12\x1e.analytics.CreateExportTaskReq\x1a\x1f.analytics.CreateExportTaskRespB\x06Z\x04./pbb\x06proto3"
+	"\x10CreateExportTask\x12\x1e.analytics.CreateExportTaskReq\x1a\x1f.analytics.CreateExportTaskResp\x12P\n" +
+	"\x0fListExportTasks\x12\x1d.analytics.ListExportTasksReq\x1a\x1e.analytics.ListExportTasksResp\x12_\n" +
+	"\x14UpsertDailyTradeStat\x12\".analytics.UpsertDailyTradeStatReq\x1a#.analytics.UpsertDailyTradeStatRespB\x06Z\x04./pbb\x06proto3"
 
 var (
 	file_app_analytics_rpc_analytics_proto_rawDescOnce sync.Once
@@ -728,31 +1392,41 @@ func file_app_analytics_rpc_analytics_proto_rawDescGZIP() []byte {
 	return file_app_analytics_rpc_analytics_proto_rawDescData
 }
 
-var file_app_analytics_rpc_analytics_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
+var file_app_analytics_rpc_analytics_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
 var file_app_analytics_rpc_analytics_proto_goTypes = []any{
-	(*TrendPoint)(nil),            // 0: analytics.TrendPoint
-	(*GetTrendDashboardReq)(nil),  // 1: analytics.GetTrendDashboardReq
-	(*GetTrendDashboardResp)(nil), // 2: analytics.GetTrendDashboardResp
-	(*DailyProfitItem)(nil),       // 3: analytics.DailyProfitItem
-	(*ListDailyProfitReq)(nil),    // 4: analytics.ListDailyProfitReq
-	(*ListDailyProfitResp)(nil),   // 5: analytics.ListDailyProfitResp
-	(*CreateExportTaskReq)(nil),   // 6: analytics.CreateExportTaskReq
-	(*CreateExportTaskResp)(nil),  // 7: analytics.CreateExportTaskResp
+	(*TrendPoint)(nil),               // 0: analytics.TrendPoint
+	(*GetTrendDashboardReq)(nil),     // 1: analytics.GetTrendDashboardReq
+	(*GetTrendDashboardResp)(nil),    // 2: analytics.GetTrendDashboardResp
+	(*DailyProfitItem)(nil),          // 3: analytics.DailyProfitItem
+	(*ListDailyProfitReq)(nil),       // 4: analytics.ListDailyProfitReq
+	(*ListDailyProfitResp)(nil),      // 5: analytics.ListDailyProfitResp
+	(*CreateExportTaskReq)(nil),      // 6: analytics.CreateExportTaskReq
+	(*CreateExportTaskResp)(nil),     // 7: analytics.CreateExportTaskResp
+	(*ExportTaskInfo)(nil),           // 8: analytics.ExportTaskInfo
+	(*ListExportTasksReq)(nil),       // 9: analytics.ListExportTasksReq
+	(*ListExportTasksResp)(nil),      // 10: analytics.ListExportTasksResp
+	(*UpsertDailyTradeStatReq)(nil),  // 11: analytics.UpsertDailyTradeStatReq
+	(*UpsertDailyTradeStatResp)(nil), // 12: analytics.UpsertDailyTradeStatResp
 }
 var file_app_analytics_rpc_analytics_proto_depIdxs = []int32{
-	0, // 0: analytics.GetTrendDashboardResp.points:type_name -> analytics.TrendPoint
-	3, // 1: analytics.ListDailyProfitResp.items:type_name -> analytics.DailyProfitItem
-	1, // 2: analytics.Analytics.GetTrendDashboard:input_type -> analytics.GetTrendDashboardReq
-	4, // 3: analytics.Analytics.ListDailyProfit:input_type -> analytics.ListDailyProfitReq
-	6, // 4: analytics.Analytics.CreateExportTask:input_type -> analytics.CreateExportTaskReq
-	2, // 5: analytics.Analytics.GetTrendDashboard:output_type -> analytics.GetTrendDashboardResp
-	5, // 6: analytics.Analytics.ListDailyProfit:output_type -> analytics.ListDailyProfitResp
-	7, // 7: analytics.Analytics.CreateExportTask:output_type -> analytics.CreateExportTaskResp
-	5, // [5:8] is the sub-list for method output_type
-	2, // [2:5] is the sub-list for method input_type
-	2, // [2:2] is the sub-list for extension type_name
-	2, // [2:2] is the sub-list for extension extendee
-	0, // [0:2] is the sub-list for field type_name
+	0,  // 0: analytics.GetTrendDashboardResp.points:type_name -> analytics.TrendPoint
+	3,  // 1: analytics.ListDailyProfitResp.items:type_name -> analytics.DailyProfitItem
+	8,  // 2: analytics.ListExportTasksResp.items:type_name -> analytics.ExportTaskInfo
+	1,  // 3: analytics.Analytics.GetTrendDashboard:input_type -> analytics.GetTrendDashboardReq
+	4,  // 4: analytics.Analytics.ListDailyProfit:input_type -> analytics.ListDailyProfitReq
+	6,  // 5: analytics.Analytics.CreateExportTask:input_type -> analytics.CreateExportTaskReq
+	9,  // 6: analytics.Analytics.ListExportTasks:input_type -> analytics.ListExportTasksReq
+	11, // 7: analytics.Analytics.UpsertDailyTradeStat:input_type -> analytics.UpsertDailyTradeStatReq
+	2,  // 8: analytics.Analytics.GetTrendDashboard:output_type -> analytics.GetTrendDashboardResp
+	5,  // 9: analytics.Analytics.ListDailyProfit:output_type -> analytics.ListDailyProfitResp
+	7,  // 10: analytics.Analytics.CreateExportTask:output_type -> analytics.CreateExportTaskResp
+	10, // 11: analytics.Analytics.ListExportTasks:output_type -> analytics.ListExportTasksResp
+	12, // 12: analytics.Analytics.UpsertDailyTradeStat:output_type -> analytics.UpsertDailyTradeStatResp
+	8,  // [8:13] is the sub-list for method output_type
+	3,  // [3:8] is the sub-list for method input_type
+	3,  // [3:3] is the sub-list for extension type_name
+	3,  // [3:3] is the sub-list for extension extendee
+	0,  // [0:3] is the sub-list for field type_name
 }
 
 func init() { file_app_analytics_rpc_analytics_proto_init() }
@@ -766,7 +1440,7 @@ func file_app_analytics_rpc_analytics_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_app_analytics_rpc_analytics_proto_rawDesc), len(file_app_analytics_rpc_analytics_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   8,
+			NumMessages:   13,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -16,16 +16,34 @@ import (
 type (
 	HandleInboundEventReq  = pb.HandleInboundEventReq
 	HandleInboundEventResp = pb.HandleInboundEventResp
+	IMBotInfo              = pb.IMBotInfo
+	IMCommandLogInfo       = pb.IMCommandLogInfo
 	IMGroupInfo            = pb.IMGroupInfo
+	IMMessageTaskInfo      = pb.IMMessageTaskInfo
+	ListBotsReq            = pb.ListBotsReq
+	ListBotsResp           = pb.ListBotsResp
+	ListCommandLogsReq     = pb.ListCommandLogsReq
+	ListCommandLogsResp    = pb.ListCommandLogsResp
 	ListGroupsReq          = pb.ListGroupsReq
 	ListGroupsResp         = pb.ListGroupsResp
+	ListMessageTasksReq    = pb.ListMessageTasksReq
+	ListMessageTasksResp   = pb.ListMessageTasksResp
 	SendMessageReq         = pb.SendMessageReq
 	SendMessageResp        = pb.SendMessageResp
+	UpsertBotReq           = pb.UpsertBotReq
+	UpsertBotResp          = pb.UpsertBotResp
+	UpsertGroupReq         = pb.UpsertGroupReq
+	UpsertGroupResp        = pb.UpsertGroupResp
 
 	Im interface {
 		SendMessage(ctx context.Context, in *SendMessageReq, opts ...grpc.CallOption) (*SendMessageResp, error)
 		HandleInboundEvent(ctx context.Context, in *HandleInboundEventReq, opts ...grpc.CallOption) (*HandleInboundEventResp, error)
+		UpsertBot(ctx context.Context, in *UpsertBotReq, opts ...grpc.CallOption) (*UpsertBotResp, error)
+		ListBots(ctx context.Context, in *ListBotsReq, opts ...grpc.CallOption) (*ListBotsResp, error)
+		UpsertGroup(ctx context.Context, in *UpsertGroupReq, opts ...grpc.CallOption) (*UpsertGroupResp, error)
 		ListGroups(ctx context.Context, in *ListGroupsReq, opts ...grpc.CallOption) (*ListGroupsResp, error)
+		ListMessageTasks(ctx context.Context, in *ListMessageTasksReq, opts ...grpc.CallOption) (*ListMessageTasksResp, error)
+		ListCommandLogs(ctx context.Context, in *ListCommandLogsReq, opts ...grpc.CallOption) (*ListCommandLogsResp, error)
 	}
 
 	defaultIm struct {
@@ -49,7 +67,32 @@ func (m *defaultIm) HandleInboundEvent(ctx context.Context, in *HandleInboundEve
 	return client.HandleInboundEvent(ctx, in, opts...)
 }
 
+func (m *defaultIm) UpsertBot(ctx context.Context, in *UpsertBotReq, opts ...grpc.CallOption) (*UpsertBotResp, error) {
+	client := pb.NewImClient(m.cli.Conn())
+	return client.UpsertBot(ctx, in, opts...)
+}
+
+func (m *defaultIm) ListBots(ctx context.Context, in *ListBotsReq, opts ...grpc.CallOption) (*ListBotsResp, error) {
+	client := pb.NewImClient(m.cli.Conn())
+	return client.ListBots(ctx, in, opts...)
+}
+
+func (m *defaultIm) UpsertGroup(ctx context.Context, in *UpsertGroupReq, opts ...grpc.CallOption) (*UpsertGroupResp, error) {
+	client := pb.NewImClient(m.cli.Conn())
+	return client.UpsertGroup(ctx, in, opts...)
+}
+
 func (m *defaultIm) ListGroups(ctx context.Context, in *ListGroupsReq, opts ...grpc.CallOption) (*ListGroupsResp, error) {
 	client := pb.NewImClient(m.cli.Conn())
 	return client.ListGroups(ctx, in, opts...)
+}
+
+func (m *defaultIm) ListMessageTasks(ctx context.Context, in *ListMessageTasksReq, opts ...grpc.CallOption) (*ListMessageTasksResp, error) {
+	client := pb.NewImClient(m.cli.Conn())
+	return client.ListMessageTasks(ctx, in, opts...)
+}
+
+func (m *defaultIm) ListCommandLogs(ctx context.Context, in *ListCommandLogsReq, opts ...grpc.CallOption) (*ListCommandLogsResp, error) {
+	client := pb.NewImClient(m.cli.Conn())
+	return client.ListCommandLogs(ctx, in, opts...)
 }

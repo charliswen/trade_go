@@ -143,6 +143,54 @@ message ListReferrersResp {
   repeated ReferrerBindingInfo items = 1;
 }
 
+// 商户门户子账号信息（脱敏返回，不含密码哈希与 TOTP 密钥）。
+message MerchantUserInfo {
+  uint64 id = 1;
+  uint64 merchant_id = 2;
+  string merchant_no = 3;
+  string user_name = 4;
+  string email = 5;
+  uint64 role_id = 6;
+  bool is_master = 7;
+  bool ga_enabled = 8;
+  int32 status = 9;
+  string locale = 10;
+  string timezone = 11;
+  string last_login_at = 12;
+}
+
+message UpsertMerchantUserReq {
+  uint64 merchant_id = 1;
+  string user_name = 2;
+  string email = 3;
+  string password_plain = 4; // 明文密码传入后由服务端加盐哈希存储
+  uint64 role_id = 5;
+  bool is_master = 6;
+  int32 status = 7;
+  string locale = 8;
+  string timezone = 9;
+  string client_ip = 10;
+}
+
+message UpsertMerchantUserResp {
+  MerchantUserInfo user = 1;
+}
+
+// 供 portal 商户自助后台校验子账号密码/TOTP、状态与连续失败防爆破。
+message AuthenticateMerchantUserReq {
+  string merchant_no = 1;
+  string user_name = 2;
+  string password_plain = 3;
+  string totp_code = 4;
+  string client_ip = 5;
+}
+
+message AuthenticateMerchantUserResp {
+  bool authenticated = 1;
+  string deny_reason = 2;
+  MerchantUserInfo user = 3;
+}
+
 service Merchant {
   rpc CreateMerchant(CreateMerchantReq) returns (CreateMerchantResp);
   rpc GetMerchant(GetMerchantReq) returns (GetMerchantResp);
@@ -151,4 +199,6 @@ service Merchant {
   rpc BindReferrer(BindReferrerReq) returns (BindReferrerResp);
   rpc VerifyMerchantAccess(VerifyMerchantAccessReq) returns (VerifyMerchantAccessResp);
   rpc ListReferrers(ListReferrersReq) returns (ListReferrersResp);
+  rpc UpsertMerchantUser(UpsertMerchantUserReq) returns (UpsertMerchantUserResp);
+  rpc AuthenticateMerchantUser(AuthenticateMerchantUserReq) returns (AuthenticateMerchantUserResp);
 }

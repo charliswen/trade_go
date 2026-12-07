@@ -14,22 +14,27 @@ import (
 )
 
 type (
-	BindReferrerReq          = pb.BindReferrerReq
-	BindReferrerResp         = pb.BindReferrerResp
-	CreateMerchantReq        = pb.CreateMerchantReq
-	CreateMerchantResp       = pb.CreateMerchantResp
-	GetMerchantReq           = pb.GetMerchantReq
-	GetMerchantResp          = pb.GetMerchantResp
-	ListMerchantsReq         = pb.ListMerchantsReq
-	ListMerchantsResp        = pb.ListMerchantsResp
-	ListReferrersReq         = pb.ListReferrersReq
-	ListReferrersResp        = pb.ListReferrersResp
-	MerchantInfo             = pb.MerchantInfo
-	ReferrerBindingInfo      = pb.ReferrerBindingInfo
-	UpdateMerchantStatusReq  = pb.UpdateMerchantStatusReq
-	UpdateMerchantStatusResp = pb.UpdateMerchantStatusResp
-	VerifyMerchantAccessReq  = pb.VerifyMerchantAccessReq
-	VerifyMerchantAccessResp = pb.VerifyMerchantAccessResp
+	AuthenticateMerchantUserReq  = pb.AuthenticateMerchantUserReq
+	AuthenticateMerchantUserResp = pb.AuthenticateMerchantUserResp
+	BindReferrerReq              = pb.BindReferrerReq
+	BindReferrerResp             = pb.BindReferrerResp
+	CreateMerchantReq            = pb.CreateMerchantReq
+	CreateMerchantResp           = pb.CreateMerchantResp
+	GetMerchantReq               = pb.GetMerchantReq
+	GetMerchantResp              = pb.GetMerchantResp
+	ListMerchantsReq             = pb.ListMerchantsReq
+	ListMerchantsResp            = pb.ListMerchantsResp
+	ListReferrersReq             = pb.ListReferrersReq
+	ListReferrersResp            = pb.ListReferrersResp
+	MerchantInfo                 = pb.MerchantInfo
+	MerchantUserInfo             = pb.MerchantUserInfo
+	ReferrerBindingInfo          = pb.ReferrerBindingInfo
+	UpdateMerchantStatusReq      = pb.UpdateMerchantStatusReq
+	UpdateMerchantStatusResp     = pb.UpdateMerchantStatusResp
+	UpsertMerchantUserReq        = pb.UpsertMerchantUserReq
+	UpsertMerchantUserResp       = pb.UpsertMerchantUserResp
+	VerifyMerchantAccessReq      = pb.VerifyMerchantAccessReq
+	VerifyMerchantAccessResp     = pb.VerifyMerchantAccessResp
 
 	Merchant interface {
 		CreateMerchant(ctx context.Context, in *CreateMerchantReq, opts ...grpc.CallOption) (*CreateMerchantResp, error)
@@ -39,6 +44,8 @@ type (
 		BindReferrer(ctx context.Context, in *BindReferrerReq, opts ...grpc.CallOption) (*BindReferrerResp, error)
 		VerifyMerchantAccess(ctx context.Context, in *VerifyMerchantAccessReq, opts ...grpc.CallOption) (*VerifyMerchantAccessResp, error)
 		ListReferrers(ctx context.Context, in *ListReferrersReq, opts ...grpc.CallOption) (*ListReferrersResp, error)
+		UpsertMerchantUser(ctx context.Context, in *UpsertMerchantUserReq, opts ...grpc.CallOption) (*UpsertMerchantUserResp, error)
+		AuthenticateMerchantUser(ctx context.Context, in *AuthenticateMerchantUserReq, opts ...grpc.CallOption) (*AuthenticateMerchantUserResp, error)
 	}
 
 	defaultMerchant struct {
@@ -85,4 +92,14 @@ func (m *defaultMerchant) VerifyMerchantAccess(ctx context.Context, in *VerifyMe
 func (m *defaultMerchant) ListReferrers(ctx context.Context, in *ListReferrersReq, opts ...grpc.CallOption) (*ListReferrersResp, error) {
 	client := pb.NewMerchantClient(m.cli.Conn())
 	return client.ListReferrers(ctx, in, opts...)
+}
+
+func (m *defaultMerchant) UpsertMerchantUser(ctx context.Context, in *UpsertMerchantUserReq, opts ...grpc.CallOption) (*UpsertMerchantUserResp, error) {
+	client := pb.NewMerchantClient(m.cli.Conn())
+	return client.UpsertMerchantUser(ctx, in, opts...)
+}
+
+func (m *defaultMerchant) AuthenticateMerchantUser(ctx context.Context, in *AuthenticateMerchantUserReq, opts ...grpc.CallOption) (*AuthenticateMerchantUserResp, error) {
+	client := pb.NewMerchantClient(m.cli.Conn())
+	return client.AuthenticateMerchantUser(ctx, in, opts...)
 }

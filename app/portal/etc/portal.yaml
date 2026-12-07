@@ -3,6 +3,10 @@ Host: 0.0.0.0
 Port: 18092
 Timeout: 15000
 
+Auth:
+  JWTSecret: dev-portal-jwt-secret-change-in-production-32b
+  TokenTTLSeconds: 7200
+
 MerchantRpc:
   Endpoints:
     - 127.0.0.1:19001

@@ -19,6 +19,7 @@ func analyticsRoutes(svcCtx *svc.ServiceContext) []RouteSpec {
 		{Method: http.MethodGet, Path: "/v1/dashboard/trends", Auth: AuthPerm, Perms: []string{perm.DashboardView}, Handler: getTrendDashboardHandler(svcCtx)},
 		{Method: http.MethodGet, Path: "/v1/dashboard/daily-profit", Auth: AuthPerm, Perms: []string{perm.DashboardView}, Handler: listDailyProfitHandler(svcCtx)},
 		{Method: http.MethodPost, Path: "/v1/dashboard/exports", Auth: AuthPerm, Perms: []string{perm.DashboardExport}, Handler: createExportTaskHandler(svcCtx)},
+		{Method: http.MethodGet, Path: "/v1/dashboard/exports", Auth: AuthPerm, Perms: []string{perm.DashboardExport}, Handler: listExportTasksHandler(svcCtx)},
 	}
 }
 
@@ -99,5 +100,24 @@ func createExportTaskHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 			return
 		}
 		writeJSON(w, http.StatusCreated, resp)
+	}
+}
+
+// listExportTasksHandler 分页查询报表导出任务列表（GET /v1/dashboard/exports）。
+func listExportTasksHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		resp, err := svcCtx.AnalyticsRpc.ListExportTasks(r.Context(), &anapb.ListExportTasksReq{
+			Page:          parseInt64(q.Get("page"), 1),
+			PageSize:      parseInt64(q.Get("page_size"), 20),
+			RequesterType: int32(parseInt64(q.Get("requester_type"), 0)),
+			MerchantId:    uint64(parseInt64(q.Get("merchant_id"), 0)),
+			Status:        int32(parseInt64(q.Get("status"), 0)),
+		})
+		if err != nil {
+			errx.WriteError(w, r, errx.Internal("failed to list export tasks", err))
+			return
+		}
+		writeJSON(w, http.StatusOK, resp)
 	}
 }

@@ -37,3 +37,13 @@ func (s *AnalyticsServer) CreateExportTask(ctx context.Context, in *pb.CreateExp
 	l := logic.NewCreateExportTaskLogic(ctx, s.svcCtx)
 	return l.CreateExportTask(in)
 }
+
+func (s *AnalyticsServer) ListExportTasks(ctx context.Context, in *pb.ListExportTasksReq) (*pb.ListExportTasksResp, error) {
+	l := logic.NewListExportTasksLogic(ctx, s.svcCtx)
+	return l.ListExportTasks(in)
+}
+
+func (s *AnalyticsServer) UpsertDailyTradeStat(ctx context.Context, in *pb.UpsertDailyTradeStatReq) (*pb.UpsertDailyTradeStatResp, error) {
+	l := logic.NewUpsertDailyTradeStatLogic(ctx, s.svcCtx)
+	return l.UpsertDailyTradeStat(in)
+}

@@ -19,9 +19,11 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	Analytics_GetTrendDashboard_FullMethodName = "/analytics.Analytics/GetTrendDashboard"
-	Analytics_ListDailyProfit_FullMethodName   = "/analytics.Analytics/ListDailyProfit"
-	Analytics_CreateExportTask_FullMethodName  = "/analytics.Analytics/CreateExportTask"
+	Analytics_GetTrendDashboard_FullMethodName    = "/analytics.Analytics/GetTrendDashboard"
+	Analytics_ListDailyProfit_FullMethodName      = "/analytics.Analytics/ListDailyProfit"
+	Analytics_CreateExportTask_FullMethodName     = "/analytics.Analytics/CreateExportTask"
+	Analytics_ListExportTasks_FullMethodName      = "/analytics.Analytics/ListExportTasks"
+	Analytics_UpsertDailyTradeStat_FullMethodName = "/analytics.Analytics/UpsertDailyTradeStat"
 )
 
 // AnalyticsClient is the client API for Analytics service.
@@ -31,6 +33,8 @@ type AnalyticsClient interface {
 	GetTrendDashboard(ctx context.Context, in *GetTrendDashboardReq, opts ...grpc.CallOption) (*GetTrendDashboardResp, error)
 	ListDailyProfit(ctx context.Context, in *ListDailyProfitReq, opts ...grpc.CallOption) (*ListDailyProfitResp, error)
 	CreateExportTask(ctx context.Context, in *CreateExportTaskReq, opts ...grpc.CallOption) (*CreateExportTaskResp, error)
+	ListExportTasks(ctx context.Context, in *ListExportTasksReq, opts ...grpc.CallOption) (*ListExportTasksResp, error)
+	UpsertDailyTradeStat(ctx context.Context, in *UpsertDailyTradeStatReq, opts ...grpc.CallOption) (*UpsertDailyTradeStatResp, error)
 }
 
 type analyticsClient struct {
@@ -71,6 +75,26 @@ func (c *analyticsClient) CreateExportTask(ctx context.Context, in *CreateExport
 	return out, nil
 }
 
+func (c *analyticsClient) ListExportTasks(ctx context.Context, in *ListExportTasksReq, opts ...grpc.CallOption) (*ListExportTasksResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListExportTasksResp)
+	err := c.cc.Invoke(ctx, Analytics_ListExportTasks_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *analyticsClient) UpsertDailyTradeStat(ctx context.Context, in *UpsertDailyTradeStatReq, opts ...grpc.CallOption) (*UpsertDailyTradeStatResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpsertDailyTradeStatResp)
+	err := c.cc.Invoke(ctx, Analytics_UpsertDailyTradeStat_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // AnalyticsServer is the server API for Analytics service.
 // All implementations must embed UnimplementedAnalyticsServer
 // for forward compatibility.
@@ -78,6 +102,8 @@ type AnalyticsServer interface {
 	GetTrendDashboard(context.Context, *GetTrendDashboardReq) (*GetTrendDashboardResp, error)
 	ListDailyProfit(context.Context, *ListDailyProfitReq) (*ListDailyProfitResp, error)
 	CreateExportTask(context.Context, *CreateExportTaskReq) (*CreateExportTaskResp, error)
+	ListExportTasks(context.Context, *ListExportTasksReq) (*ListExportTasksResp, error)
+	UpsertDailyTradeStat(context.Context, *UpsertDailyTradeStatReq) (*UpsertDailyTradeStatResp, error)
 	mustEmbedUnimplementedAnalyticsServer()
 }
 
@@ -96,6 +122,12 @@ func (UnimplementedAnalyticsServer) ListDailyProfit(context.Context, *ListDailyP
 }
 func (UnimplementedAnalyticsServer) CreateExportTask(context.Context, *CreateExportTaskReq) (*CreateExportTaskResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method CreateExportTask not implemented")
+}
+func (UnimplementedAnalyticsServer) ListExportTasks(context.Context, *ListExportTasksReq) (*ListExportTasksResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListExportTasks not implemented")
+}
+func (UnimplementedAnalyticsServer) UpsertDailyTradeStat(context.Context, *UpsertDailyTradeStatReq) (*UpsertDailyTradeStatResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpsertDailyTradeStat not implemented")
 }
 func (UnimplementedAnalyticsServer) mustEmbedUnimplementedAnalyticsServer() {}
 func (UnimplementedAnalyticsServer) testEmbeddedByValue()                   {}
@@ -172,6 +204,42 @@ func _Analytics_CreateExportTask_Handler(srv interface{}, ctx context.Context, d
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Analytics_ListExportTasks_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListExportTasksReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AnalyticsServer).ListExportTasks(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Analytics_ListExportTasks_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AnalyticsServer).ListExportTasks(ctx, req.(*ListExportTasksReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Analytics_UpsertDailyTradeStat_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpsertDailyTradeStatReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AnalyticsServer).UpsertDailyTradeStat(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Analytics_UpsertDailyTradeStat_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AnalyticsServer).UpsertDailyTradeStat(ctx, req.(*UpsertDailyTradeStatReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // Analytics_ServiceDesc is the grpc.ServiceDesc for Analytics service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -190,6 +258,14 @@ var Analytics_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "CreateExportTask",
 			Handler:    _Analytics_CreateExportTask_Handler,
+		},
+		{
+			MethodName: "ListExportTasks",
+			Handler:    _Analytics_ListExportTasks_Handler,
+		},
+		{
+			MethodName: "UpsertDailyTradeStat",
+			Handler:    _Analytics_UpsertDailyTradeStat_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

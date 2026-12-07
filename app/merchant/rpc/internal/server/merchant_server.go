@@ -57,3 +57,13 @@ func (s *MerchantServer) ListReferrers(ctx context.Context, in *pb.ListReferrers
 	l := logic.NewListReferrersLogic(ctx, s.svcCtx)
 	return l.ListReferrers(in)
 }
+
+func (s *MerchantServer) UpsertMerchantUser(ctx context.Context, in *pb.UpsertMerchantUserReq) (*pb.UpsertMerchantUserResp, error) {
+	l := logic.NewUpsertMerchantUserLogic(ctx, s.svcCtx)
+	return l.UpsertMerchantUser(in)
+}
+
+func (s *MerchantServer) AuthenticateMerchantUser(ctx context.Context, in *pb.AuthenticateMerchantUserReq) (*pb.AuthenticateMerchantUserResp, error) {
+	l := logic.NewAuthenticateMerchantUserLogic(ctx, s.svcCtx)
+	return l.AuthenticateMerchantUser(in)
+}

@@ -33,7 +33,32 @@ func (s *ImServer) HandleInboundEvent(ctx context.Context, in *pb.HandleInboundE
 	return l.HandleInboundEvent(in)
 }
 
+func (s *ImServer) UpsertBot(ctx context.Context, in *pb.UpsertBotReq) (*pb.UpsertBotResp, error) {
+	l := logic.NewUpsertBotLogic(ctx, s.svcCtx)
+	return l.UpsertBot(in)
+}
+
+func (s *ImServer) ListBots(ctx context.Context, in *pb.ListBotsReq) (*pb.ListBotsResp, error) {
+	l := logic.NewListBotsLogic(ctx, s.svcCtx)
+	return l.ListBots(in)
+}
+
+func (s *ImServer) UpsertGroup(ctx context.Context, in *pb.UpsertGroupReq) (*pb.UpsertGroupResp, error) {
+	l := logic.NewUpsertGroupLogic(ctx, s.svcCtx)
+	return l.UpsertGroup(in)
+}
+
 func (s *ImServer) ListGroups(ctx context.Context, in *pb.ListGroupsReq) (*pb.ListGroupsResp, error) {
 	l := logic.NewListGroupsLogic(ctx, s.svcCtx)
 	return l.ListGroups(in)
+}
+
+func (s *ImServer) ListMessageTasks(ctx context.Context, in *pb.ListMessageTasksReq) (*pb.ListMessageTasksResp, error) {
+	l := logic.NewListMessageTasksLogic(ctx, s.svcCtx)
+	return l.ListMessageTasks(in)
+}
+
+func (s *ImServer) ListCommandLogs(ctx context.Context, in *pb.ListCommandLogsReq) (*pb.ListCommandLogsResp, error) {
+	l := logic.NewListCommandLogsLogic(ctx, s.svcCtx)
+	return l.ListCommandLogs(in)
 }

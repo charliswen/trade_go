@@ -21,7 +21,12 @@ const _ = grpc.SupportPackageIsVersion9
 const (
 	Im_SendMessage_FullMethodName        = "/im.Im/SendMessage"
 	Im_HandleInboundEvent_FullMethodName = "/im.Im/HandleInboundEvent"
+	Im_UpsertBot_FullMethodName          = "/im.Im/UpsertBot"
+	Im_ListBots_FullMethodName           = "/im.Im/ListBots"
+	Im_UpsertGroup_FullMethodName        = "/im.Im/UpsertGroup"
 	Im_ListGroups_FullMethodName         = "/im.Im/ListGroups"
+	Im_ListMessageTasks_FullMethodName   = "/im.Im/ListMessageTasks"
+	Im_ListCommandLogs_FullMethodName    = "/im.Im/ListCommandLogs"
 )
 
 // ImClient is the client API for Im service.
@@ -30,7 +35,12 @@ const (
 type ImClient interface {
 	SendMessage(ctx context.Context, in *SendMessageReq, opts ...grpc.CallOption) (*SendMessageResp, error)
 	HandleInboundEvent(ctx context.Context, in *HandleInboundEventReq, opts ...grpc.CallOption) (*HandleInboundEventResp, error)
+	UpsertBot(ctx context.Context, in *UpsertBotReq, opts ...grpc.CallOption) (*UpsertBotResp, error)
+	ListBots(ctx context.Context, in *ListBotsReq, opts ...grpc.CallOption) (*ListBotsResp, error)
+	UpsertGroup(ctx context.Context, in *UpsertGroupReq, opts ...grpc.CallOption) (*UpsertGroupResp, error)
 	ListGroups(ctx context.Context, in *ListGroupsReq, opts ...grpc.CallOption) (*ListGroupsResp, error)
+	ListMessageTasks(ctx context.Context, in *ListMessageTasksReq, opts ...grpc.CallOption) (*ListMessageTasksResp, error)
+	ListCommandLogs(ctx context.Context, in *ListCommandLogsReq, opts ...grpc.CallOption) (*ListCommandLogsResp, error)
 }
 
 type imClient struct {
@@ -61,10 +71,60 @@ func (c *imClient) HandleInboundEvent(ctx context.Context, in *HandleInboundEven
 	return out, nil
 }
 
+func (c *imClient) UpsertBot(ctx context.Context, in *UpsertBotReq, opts ...grpc.CallOption) (*UpsertBotResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpsertBotResp)
+	err := c.cc.Invoke(ctx, Im_UpsertBot_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *imClient) ListBots(ctx context.Context, in *ListBotsReq, opts ...grpc.CallOption) (*ListBotsResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListBotsResp)
+	err := c.cc.Invoke(ctx, Im_ListBots_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *imClient) UpsertGroup(ctx context.Context, in *UpsertGroupReq, opts ...grpc.CallOption) (*UpsertGroupResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpsertGroupResp)
+	err := c.cc.Invoke(ctx, Im_UpsertGroup_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *imClient) ListGroups(ctx context.Context, in *ListGroupsReq, opts ...grpc.CallOption) (*ListGroupsResp, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ListGroupsResp)
 	err := c.cc.Invoke(ctx, Im_ListGroups_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *imClient) ListMessageTasks(ctx context.Context, in *ListMessageTasksReq, opts ...grpc.CallOption) (*ListMessageTasksResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListMessageTasksResp)
+	err := c.cc.Invoke(ctx, Im_ListMessageTasks_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *imClient) ListCommandLogs(ctx context.Context, in *ListCommandLogsReq, opts ...grpc.CallOption) (*ListCommandLogsResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListCommandLogsResp)
+	err := c.cc.Invoke(ctx, Im_ListCommandLogs_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -77,7 +137,12 @@ func (c *imClient) ListGroups(ctx context.Context, in *ListGroupsReq, opts ...gr
 type ImServer interface {
 	SendMessage(context.Context, *SendMessageReq) (*SendMessageResp, error)
 	HandleInboundEvent(context.Context, *HandleInboundEventReq) (*HandleInboundEventResp, error)
+	UpsertBot(context.Context, *UpsertBotReq) (*UpsertBotResp, error)
+	ListBots(context.Context, *ListBotsReq) (*ListBotsResp, error)
+	UpsertGroup(context.Context, *UpsertGroupReq) (*UpsertGroupResp, error)
 	ListGroups(context.Context, *ListGroupsReq) (*ListGroupsResp, error)
+	ListMessageTasks(context.Context, *ListMessageTasksReq) (*ListMessageTasksResp, error)
+	ListCommandLogs(context.Context, *ListCommandLogsReq) (*ListCommandLogsResp, error)
 	mustEmbedUnimplementedImServer()
 }
 
@@ -94,8 +159,23 @@ func (UnimplementedImServer) SendMessage(context.Context, *SendMessageReq) (*Sen
 func (UnimplementedImServer) HandleInboundEvent(context.Context, *HandleInboundEventReq) (*HandleInboundEventResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method HandleInboundEvent not implemented")
 }
+func (UnimplementedImServer) UpsertBot(context.Context, *UpsertBotReq) (*UpsertBotResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpsertBot not implemented")
+}
+func (UnimplementedImServer) ListBots(context.Context, *ListBotsReq) (*ListBotsResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListBots not implemented")
+}
+func (UnimplementedImServer) UpsertGroup(context.Context, *UpsertGroupReq) (*UpsertGroupResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpsertGroup not implemented")
+}
 func (UnimplementedImServer) ListGroups(context.Context, *ListGroupsReq) (*ListGroupsResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListGroups not implemented")
+}
+func (UnimplementedImServer) ListMessageTasks(context.Context, *ListMessageTasksReq) (*ListMessageTasksResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListMessageTasks not implemented")
+}
+func (UnimplementedImServer) ListCommandLogs(context.Context, *ListCommandLogsReq) (*ListCommandLogsResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListCommandLogs not implemented")
 }
 func (UnimplementedImServer) mustEmbedUnimplementedImServer() {}
 func (UnimplementedImServer) testEmbeddedByValue()            {}
@@ -154,6 +234,60 @@ func _Im_HandleInboundEvent_Handler(srv interface{}, ctx context.Context, dec fu
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Im_UpsertBot_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpsertBotReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ImServer).UpsertBot(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Im_UpsertBot_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ImServer).UpsertBot(ctx, req.(*UpsertBotReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Im_ListBots_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListBotsReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ImServer).ListBots(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Im_ListBots_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ImServer).ListBots(ctx, req.(*ListBotsReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Im_UpsertGroup_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpsertGroupReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ImServer).UpsertGroup(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Im_UpsertGroup_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ImServer).UpsertGroup(ctx, req.(*UpsertGroupReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _Im_ListGroups_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ListGroupsReq)
 	if err := dec(in); err != nil {
@@ -168,6 +302,42 @@ func _Im_ListGroups_Handler(srv interface{}, ctx context.Context, dec func(inter
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(ImServer).ListGroups(ctx, req.(*ListGroupsReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Im_ListMessageTasks_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListMessageTasksReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ImServer).ListMessageTasks(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Im_ListMessageTasks_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ImServer).ListMessageTasks(ctx, req.(*ListMessageTasksReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Im_ListCommandLogs_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListCommandLogsReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ImServer).ListCommandLogs(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Im_ListCommandLogs_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ImServer).ListCommandLogs(ctx, req.(*ListCommandLogsReq))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -188,8 +358,28 @@ var Im_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _Im_HandleInboundEvent_Handler,
 		},
 		{
+			MethodName: "UpsertBot",
+			Handler:    _Im_UpsertBot_Handler,
+		},
+		{
+			MethodName: "ListBots",
+			Handler:    _Im_ListBots_Handler,
+		},
+		{
+			MethodName: "UpsertGroup",
+			Handler:    _Im_UpsertGroup_Handler,
+		},
+		{
 			MethodName: "ListGroups",
 			Handler:    _Im_ListGroups_Handler,
+		},
+		{
+			MethodName: "ListMessageTasks",
+			Handler:    _Im_ListMessageTasks_Handler,
+		},
+		{
+			MethodName: "ListCommandLogs",
+			Handler:    _Im_ListCommandLogs_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

@@ -14,19 +14,26 @@ import (
 )
 
 type (
-	CreateExportTaskReq   = pb.CreateExportTaskReq
-	CreateExportTaskResp  = pb.CreateExportTaskResp
-	DailyProfitItem       = pb.DailyProfitItem
-	GetTrendDashboardReq  = pb.GetTrendDashboardReq
-	GetTrendDashboardResp = pb.GetTrendDashboardResp
-	ListDailyProfitReq    = pb.ListDailyProfitReq
-	ListDailyProfitResp   = pb.ListDailyProfitResp
-	TrendPoint            = pb.TrendPoint
+	CreateExportTaskReq      = pb.CreateExportTaskReq
+	CreateExportTaskResp     = pb.CreateExportTaskResp
+	DailyProfitItem          = pb.DailyProfitItem
+	ExportTaskInfo           = pb.ExportTaskInfo
+	GetTrendDashboardReq     = pb.GetTrendDashboardReq
+	GetTrendDashboardResp    = pb.GetTrendDashboardResp
+	ListDailyProfitReq       = pb.ListDailyProfitReq
+	ListDailyProfitResp      = pb.ListDailyProfitResp
+	ListExportTasksReq       = pb.ListExportTasksReq
+	ListExportTasksResp      = pb.ListExportTasksResp
+	TrendPoint               = pb.TrendPoint
+	UpsertDailyTradeStatReq  = pb.UpsertDailyTradeStatReq
+	UpsertDailyTradeStatResp = pb.UpsertDailyTradeStatResp
 
 	Analytics interface {
 		GetTrendDashboard(ctx context.Context, in *GetTrendDashboardReq, opts ...grpc.CallOption) (*GetTrendDashboardResp, error)
 		ListDailyProfit(ctx context.Context, in *ListDailyProfitReq, opts ...grpc.CallOption) (*ListDailyProfitResp, error)
 		CreateExportTask(ctx context.Context, in *CreateExportTaskReq, opts ...grpc.CallOption) (*CreateExportTaskResp, error)
+		ListExportTasks(ctx context.Context, in *ListExportTasksReq, opts ...grpc.CallOption) (*ListExportTasksResp, error)
+		UpsertDailyTradeStat(ctx context.Context, in *UpsertDailyTradeStatReq, opts ...grpc.CallOption) (*UpsertDailyTradeStatResp, error)
 	}
 
 	defaultAnalytics struct {
@@ -53,4 +60,14 @@ func (m *defaultAnalytics) ListDailyProfit(ctx context.Context, in *ListDailyPro
 func (m *defaultAnalytics) CreateExportTask(ctx context.Context, in *CreateExportTaskReq, opts ...grpc.CallOption) (*CreateExportTaskResp, error) {
 	client := pb.NewAnalyticsClient(m.cli.Conn())
 	return client.CreateExportTask(ctx, in, opts...)
+}
+
+func (m *defaultAnalytics) ListExportTasks(ctx context.Context, in *ListExportTasksReq, opts ...grpc.CallOption) (*ListExportTasksResp, error) {
+	client := pb.NewAnalyticsClient(m.cli.Conn())
+	return client.ListExportTasks(ctx, in, opts...)
+}
+
+func (m *defaultAnalytics) UpsertDailyTradeStat(ctx context.Context, in *UpsertDailyTradeStatReq, opts ...grpc.CallOption) (*UpsertDailyTradeStatResp, error) {
+	client := pb.NewAnalyticsClient(m.cli.Conn())
+	return client.UpsertDailyTradeStat(ctx, in, opts...)
 }

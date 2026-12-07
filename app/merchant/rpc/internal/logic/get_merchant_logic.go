@@ -10,9 +10,9 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/charliswen/trade_go/app/merchant/model"
-	"github.com/charliswen/trade_go/app/merchant/rpc/internal/svc"
-	"github.com/charliswen/trade_go/app/merchant/rpc/pb"
+	"trade_go/app/merchant/model"
+	"trade_go/app/merchant/rpc/internal/svc"
+	"trade_go/app/merchant/rpc/pb"
 )
 
 // GetMerchantLogic 负责按主键 ID 或商户号查询商户基础档案、已开通币种、分组、介绍人及应用站点详情。

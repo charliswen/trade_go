@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/charliswen/trade_go/pkg/health"
+	"trade_go/pkg/health"
 )
 
 // TestProbeLivezAndReadyz 验证存活探针 /livez 与就绪探针 /readyz 在依赖健康及故障时的状态码切换（200 vs 503）。

@@ -4,15 +4,18 @@ package handler
 import (
 	"encoding/json"
 	"net/http"
+	"time"
 
 	"github.com/zeromicro/go-zero/rest"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
-	"github.com/charliswen/trade_go/app/gateway/auth"
-	"github.com/charliswen/trade_go/app/gateway/internal/svc"
-	payinpb "github.com/charliswen/trade_go/app/payin/rpc/pb"
-	payoutpb "github.com/charliswen/trade_go/app/payout/rpc/pb"
-	"github.com/charliswen/trade_go/pkg/errx"
-	"github.com/charliswen/trade_go/pkg/trace"
+	"trade_go/app/gateway/auth"
+	"trade_go/app/gateway/internal/svc"
+	payinpb "trade_go/app/payin/rpc/pb"
+	payoutpb "trade_go/app/payout/rpc/pb"
+	"trade_go/pkg/errx"
+	"trade_go/pkg/trace"
 )
 
 // RegisterHandlers 注册商户 OpenAPI 路由。
@@ -32,7 +35,7 @@ func RegisterHandlers(server *rest.Server, svcCtx *svc.ServiceContext) {
 	})
 }
 
-// createPayinHandler 接收商户代收下单请求，强制使用鉴权上下文覆盖商户 ID/AppID 防越权并透传 TraceID 至 payin-rpc。
+// createPayinHandler 接收商户代收下单请求，强制使用鉴权上下文覆盖商户 ID/AppID 防越权并透传 TraceID/T1 至 payin-rpc。
 func createPayinHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		var req payinpb.CreatePayinOrderReq
@@ -41,10 +44,17 @@ func createPayinHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 			return
 		}
 		req.TraceId = trace.FromContext(r.Context())
+		req.T1UnixMs = time.Now().UTC().UnixMilli()
+		if req.OrderFrom == 0 {
+			req.OrderFrom = 1 // 1: API 网关
+		}
 		if ac, ok := auth.FromContext(r.Context()); ok {
 			if ac.MerchantID > 0 {
 				req.MerchantId = ac.MerchantID
+				req.MerchantNo = ac.MerchantNo
 				req.AppId = ac.AppID
+				req.GroupIds = ac.GroupIDs
+				req.AgentChain = ac.AgentChain
 			}
 			if req.ClientIp == "" {
 				req.ClientIp = ac.ClientIP
@@ -52,7 +62,7 @@ func createPayinHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 		}
 		resp, err := svcCtx.PayinRpc.CreatePayinOrder(r.Context(), &req)
 		if err != nil {
-			errx.WriteError(w, r, errx.Internal("create payin failed", err))
+			writeGRPCError(w, r, "create payin failed", err)
 			return
 		}
 		writeJSON(w, http.StatusOK, resp)
@@ -71,14 +81,14 @@ func queryPayinHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 		}
 		resp, err := svcCtx.PayinRpc.GetPayinOrder(r.Context(), req)
 		if err != nil {
-			errx.WriteError(w, r, errx.Internal("query payin failed", err))
+			writeGRPCError(w, r, "query payin failed", err)
 			return
 		}
 		writeJSON(w, http.StatusOK, resp)
 	}
 }
 
-// createPayoutHandler 接收商户代付下单请求，强制使用鉴权上下文覆盖商户 ID/AppID 防越权并透传 TraceID 至 payout-rpc。
+// createPayoutHandler 接收商户代付下单请求，强制使用鉴权上下文覆盖商户 ID/AppID 防越权并透传 TraceID/T1 至 payout-rpc。
 func createPayoutHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		var req payoutpb.CreatePayoutOrderReq
@@ -87,13 +97,25 @@ func createPayoutHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 			return
 		}
 		req.TraceId = trace.FromContext(r.Context())
-		if ac, ok := auth.FromContext(r.Context()); ok && ac.MerchantID > 0 {
-			req.MerchantId = ac.MerchantID
-			req.AppId = ac.AppID
+		req.T1UnixMs = time.Now().UTC().UnixMilli()
+		if req.OrderFrom == 0 {
+			req.OrderFrom = 1 // 1: API 网关
+		}
+		if ac, ok := auth.FromContext(r.Context()); ok {
+			if ac.MerchantID > 0 {
+				req.MerchantId = ac.MerchantID
+				req.MerchantNo = ac.MerchantNo
+				req.AppId = ac.AppID
+				req.GroupIds = ac.GroupIDs
+				req.AgentChain = ac.AgentChain
+			}
+			if req.ClientIp == "" {
+				req.ClientIp = ac.ClientIP
+			}
 		}
 		resp, err := svcCtx.PayoutRpc.CreatePayoutOrder(r.Context(), &req)
 		if err != nil {
-			errx.WriteError(w, r, errx.Internal("create payout failed", err))
+			writeGRPCError(w, r, "create payout failed", err)
 			return
 		}
 		writeJSON(w, http.StatusOK, resp)
@@ -112,10 +134,29 @@ func queryPayoutHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 		}
 		resp, err := svcCtx.PayoutRpc.GetPayoutOrder(r.Context(), req)
 		if err != nil {
-			errx.WriteError(w, r, errx.Internal("query payout failed", err))
+			writeGRPCError(w, r, "query payout failed", err)
 			return
 		}
 		writeJSON(w, http.StatusOK, resp)
+	}
+}
+
+// writeGRPCError 将下游领域 RPC 的标准 gRPC 错误码映射为语义准确的商户 OpenAPI HTTP 状态码。
+func writeGRPCError(w http.ResponseWriter, r *http.Request, fallbackMsg string, err error) {
+	st, ok := status.FromError(err)
+	if !ok {
+		errx.WriteError(w, r, errx.Internal(fallbackMsg, err))
+		return
+	}
+	switch st.Code() {
+	case codes.InvalidArgument, codes.FailedPrecondition, codes.AlreadyExists:
+		errx.WriteError(w, r, errx.BadRequest(st.Message()))
+	case codes.PermissionDenied:
+		errx.WriteError(w, r, errx.Forbidden(st.Message()))
+	case codes.NotFound:
+		errx.WriteError(w, r, errx.NotFound(st.Message()))
+	default:
+		errx.WriteError(w, r, errx.Internal(fallbackMsg, err))
 	}
 }
 

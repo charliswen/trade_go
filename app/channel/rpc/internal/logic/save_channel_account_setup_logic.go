@@ -14,16 +14,16 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/charliswen/trade_go/app/channel/adapter"
-	"github.com/charliswen/trade_go/app/channel/governor"
-	"github.com/charliswen/trade_go/app/channel/model"
-	"github.com/charliswen/trade_go/app/channel/router"
-	"github.com/charliswen/trade_go/app/channel/rpc/internal/svc"
-	"github.com/charliswen/trade_go/app/channel/rpc/pb"
-	"github.com/charliswen/trade_go/pkg/conv"
-	"github.com/charliswen/trade_go/pkg/httpx"
-	"github.com/charliswen/trade_go/pkg/money"
-	"github.com/charliswen/trade_go/pkg/payutil"
+	"trade_go/app/channel/adapter"
+	"trade_go/app/channel/governor"
+	"trade_go/app/channel/model"
+	"trade_go/app/channel/router"
+	"trade_go/app/channel/rpc/internal/svc"
+	"trade_go/app/channel/rpc/pb"
+	"trade_go/pkg/conv"
+	"trade_go/pkg/httpx"
+	"trade_go/pkg/money"
+	"trade_go/pkg/payutil"
 )
 
 // SaveChannelAccountSetupLogic 处理管理后台「一页式上游商户配置」保存：
@@ -105,6 +105,31 @@ func (l *SaveChannelAccountSetupLogic) SaveChannelAccountSetup(in *pb.SaveChanne
 	monthlyLimit, err := parseOptionalDecimal(in.MonthlyLimit)
 	if err != nil || monthlyLimit.IsNegative() {
 		return nil, status.Errorf(codes.InvalidArgument, "invalid monthly_limit: %v", err)
+	}
+	pollingMin, err := parseOptionalDecimal(in.PollingMin)
+	if err != nil || pollingMin.IsNegative() {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid polling_min: %v", err)
+	}
+	pollingMax, err := parseOptionalDecimal(in.PollingMax)
+	if err != nil || pollingMax.IsNegative() {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid polling_max: %v", err)
+	}
+	if pollingMax.IsPositive() && pollingMin.GreaterThan(pollingMax) {
+		return nil, status.Error(codes.InvalidArgument, "polling_min cannot exceed polling_max")
+	}
+	pollingRoundLimit, err := parseOptionalDecimal(in.PollingRoundLimit)
+	if err != nil || pollingRoundLimit.IsNegative() {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid polling_round_limit: %v", err)
+	}
+	if in.ProxyPoolId > 0 && l.svcCtx.ProxyPoolModel != nil {
+		if prx, pErr := l.svcCtx.ProxyPoolModel.FindOne(l.ctx, int64(in.ProxyPoolId)); pErr != nil {
+			if errors.Is(pErr, model.ErrNotFound) {
+				return nil, status.Errorf(codes.NotFound, "proxy_pool_id %d not found", in.ProxyPoolId)
+			}
+			return nil, status.Errorf(codes.Internal, "query proxy pool %d failed: %v", in.ProxyPoolId, pErr)
+		} else if prx.Status != 1 {
+			return nil, status.Errorf(codes.InvalidArgument, "proxy_pool_id %d is disabled", in.ProxyPoolId)
+		}
 	}
 
 	wayNames := make(map[string]string, len(meta.TradeWays))
@@ -210,12 +235,18 @@ func (l *SaveChannelAccountSetupLogic) SaveChannelAccountSetup(in *pb.SaveChanne
 		CredentialsCiphertext: nullString(cipherText),
 		ExtraConfig:           nullString(string(extraBytes)),
 		EgressProxy:           strings.TrimSpace(in.EgressProxy),
+		ProxyPoolId:           int64(in.ProxyPoolId),
 		SettlementCurrency:    payutil.NormalizeCurrencyCode(in.SettlementCurrency),
 		DailyLimit:            dailyLimit,
 		MonthlyLimit:          monthlyLimit,
 		LimitCurrency:         limitCurrency,
 		LimitTimezone:         limitTZ,
 		Weight:                weight,
+		PollingMin:            pollingMin,
+		PollingMax:            pollingMax,
+		PollingRoundLimit:     pollingRoundLimit,
+		PollingForceDrain:     boolToInt64(in.PollingForceDrain),
+		LinkedPayoutAccountId: int64(in.LinkedPayoutAccountId),
 		Status:                accStatus,
 		Remark:                strings.TrimSpace(in.Remark),
 	}
@@ -234,12 +265,6 @@ func (l *SaveChannelAccountSetupLogic) SaveChannelAccountSetup(in *pb.SaveChanne
 		accRow.Id = existingAcc.Id
 		accRow.MccWhitelist = existingAcc.MccWhitelist
 		accRow.DomainPoolId = existingAcc.DomainPoolId
-		accRow.ProxyPoolId = existingAcc.ProxyPoolId
-		accRow.PollingMin = existingAcc.PollingMin
-		accRow.PollingMax = existingAcc.PollingMax
-		accRow.PollingRoundLimit = existingAcc.PollingRoundLimit
-		accRow.PollingForceDrain = existingAcc.PollingForceDrain
-		accRow.LinkedPayoutAccountId = existingAcc.LinkedPayoutAccountId
 		if updErr := l.svcCtx.AccountModel.Update(l.ctx, accRow); updErr != nil {
 			return nil, status.Errorf(codes.Internal, "update channel account %q failed: %v", acctCode, updErr)
 		}

@@ -9,10 +9,10 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/charliswen/trade_go/app/channel/governor"
-	"github.com/charliswen/trade_go/app/channel/rpc/internal/svc"
-	"github.com/charliswen/trade_go/app/channel/rpc/pb"
-	"github.com/charliswen/trade_go/pkg/money"
+	"trade_go/app/channel/governor"
+	"trade_go/app/channel/rpc/internal/svc"
+	"trade_go/app/channel/rpc/pb"
+	"trade_go/pkg/money"
 )
 
 // EstimateChannelCostLogic 负责基于热更新二级缓存中的通道成本规则，为交易终态入账或运营试算提供全 decimal 精准计费。

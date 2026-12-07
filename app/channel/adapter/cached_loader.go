@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/charliswen/trade_go/pkg/hotcache"
+	"trade_go/pkg/hotcache"
 )
 
 // 编译期断言：CachedCredentialLoader 同时满足 CredentialLoader 与 hotcache.Invalidatable。

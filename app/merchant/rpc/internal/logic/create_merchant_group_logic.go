@@ -8,10 +8,10 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/charliswen/trade_go/app/merchant/domain"
-	"github.com/charliswen/trade_go/app/merchant/model"
-	"github.com/charliswen/trade_go/app/merchant/rpc/internal/svc"
-	"github.com/charliswen/trade_go/app/merchant/rpc/pb"
+	"trade_go/app/merchant/domain"
+	"trade_go/app/merchant/model"
+	"trade_go/app/merchant/rpc/internal/svc"
+	"trade_go/app/merchant/rpc/pb"
 )
 
 // CreateMerchantGroupLogic 负责新增商户分组定义。

@@ -8,10 +8,10 @@ import (
 
 	"github.com/zeromicro/go-zero/rest/pathvar"
 
-	"github.com/charliswen/trade_go/app/admin_api/svc"
-	chpb "github.com/charliswen/trade_go/app/channel/rpc/pb"
-	"github.com/charliswen/trade_go/pkg/adminauth"
-	"github.com/charliswen/trade_go/pkg/errx"
+	"trade_go/app/admin_api/svc"
+	chpb "trade_go/app/channel/rpc/pb"
+	"trade_go/pkg/adminauth"
+	"trade_go/pkg/errx"
 )
 
 // --- 1. 通道自动熔断规则与人工恢复 ---

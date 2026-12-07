@@ -16,7 +16,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/charliswen/trade_go/pkg/mask"
+	"trade_go/pkg/mask"
 )
 
 const (

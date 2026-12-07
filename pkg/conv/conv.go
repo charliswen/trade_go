@@ -13,7 +13,7 @@ import (
 
 	"github.com/shopspring/decimal"
 
-	"github.com/charliswen/trade_go/pkg/timex"
+	"trade_go/pkg/timex"
 )
 
 // ToString 将任意常见标量值安全转换为去首尾空白的字符串；nil 返回空串。

@@ -10,9 +10,9 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/charliswen/trade_go/app/channel/model"
-	"github.com/charliswen/trade_go/app/channel/rpc/internal/svc"
-	"github.com/charliswen/trade_go/app/channel/rpc/pb"
+	"trade_go/app/channel/model"
+	"trade_go/app/channel/rpc/internal/svc"
+	"trade_go/app/channel/rpc/pb"
 )
 
 // DeleteChannelCostRuleLogic 负责按规则编码删除通道成本规则并广播全集群热更新。

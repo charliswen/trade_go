@@ -9,9 +9,9 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/charliswen/trade_go/app/merchant/model"
-	"github.com/charliswen/trade_go/app/merchant/rpc/internal/svc"
-	"github.com/charliswen/trade_go/app/merchant/rpc/pb"
+	"trade_go/app/merchant/model"
+	"trade_go/app/merchant/rpc/internal/svc"
+	"trade_go/app/merchant/rpc/pb"
 )
 
 // ListReferrersLogic 供 ledger 计佣引擎与运营后台查询商户关联的介绍人绑定列表。

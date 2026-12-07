@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/charliswen/trade_go/app/merchant/domain"
-	"github.com/charliswen/trade_go/pkg/crypto"
+	"trade_go/app/merchant/domain"
+	"trade_go/pkg/crypto"
 )
 
 // TestValidateAndGenerateMerchantNo 验证商户号格式校验边界以及自动生成商户号的合规性与随机性。

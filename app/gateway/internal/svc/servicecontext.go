@@ -9,15 +9,15 @@ import (
 
 	"github.com/zeromicro/go-zero/zrpc"
 
-	"github.com/charliswen/trade_go/app/gateway/auth"
-	"github.com/charliswen/trade_go/app/gateway/internal/config"
-	"github.com/charliswen/trade_go/app/merchant/rpc/merchant"
-	merchantpb "github.com/charliswen/trade_go/app/merchant/rpc/pb"
-	"github.com/charliswen/trade_go/app/payin/rpc/payin"
-	payinpb "github.com/charliswen/trade_go/app/payin/rpc/pb"
-	"github.com/charliswen/trade_go/app/payout/rpc/payout"
-	payoutpb "github.com/charliswen/trade_go/app/payout/rpc/pb"
-	"github.com/charliswen/trade_go/pkg/health"
+	"trade_go/app/gateway/auth"
+	"trade_go/app/gateway/internal/config"
+	"trade_go/app/merchant/rpc/merchant"
+	merchantpb "trade_go/app/merchant/rpc/pb"
+	"trade_go/app/payin/rpc/payin"
+	payinpb "trade_go/app/payin/rpc/pb"
+	"trade_go/app/payout/rpc/payout"
+	payoutpb "trade_go/app/payout/rpc/pb"
+	"trade_go/pkg/health"
 )
 
 // ServiceContext 保存 gateway 共享的健康探针、代收/代付隔离鉴权中间件及 RPC 客户端实例。
@@ -58,9 +58,9 @@ func NewServiceContext(c config.Config) *ServiceContext {
 	}
 }
 
-// rpcCredentialProvider 为 gateway 隔离凭据提供者：
-// 先调用 merchant-rpc.VerifyMerchantAccess 校验商户状态、业务开关与分组/代理链；
-// 再严格按 scope 分别调用 payin-rpc.ResolvePayinAPIAuth 或 payout-rpc.ResolvePayoutAPIAuth 加载隔离的 IP 白名单与密钥集合。
+// rpcCredentialProvider 为 gateway 默认凭据提供者：
+//   - 先调用 merchant-rpc.VerifyMerchantAccess 校验商户状态、业务开关与分组/代理链；
+//   - 再按 BizScope 物理隔离拉取专属密钥与白名单（支持轮换宽限期多把密钥）：代收调 payin-rpc，代付调 payout-rpc，严禁跨业务混用。
 type rpcCredentialProvider struct {
 	merchantRpc merchant.Merchant
 	payinRpc    payin.Payin
@@ -95,46 +95,54 @@ func (p *rpcCredentialProvider) LoadMerchantAPIAuth(ctx context.Context, scope a
 	const productionEnv int32 = 2
 	switch scope {
 	case auth.ScopePayin:
-		authResp, err := p.payinRpc.ResolvePayinAPIAuth(ctx, &payinpb.ResolvePayinAPIAuthReq{
-			MerchantId: out.MerchantID,
-			AppId:      appID,
-			Env:        productionEnv,
-		})
-		if err != nil {
-			return nil, err
-		}
-		out.IPWhitelist = authResp.IpWhitelist
-		for _, k := range authResp.Keys {
-			if k == nil {
-				continue
-			}
-			out.Keys = append(out.Keys, auth.AuthKeyMaterial{
-				KeyNo:        k.KeyNo,
-				SignAlg:      k.SignAlg,
-				PublicKeyPEM: k.PublicKey,
-				HMACSecret:   k.HmacSecret,
+		if p.payinRpc != nil {
+			authResp, err := p.payinRpc.ResolvePayinAPIAuth(ctx, &payinpb.ResolvePayinAPIAuthReq{
+				MerchantId: out.MerchantID,
+				AppId:      appID,
+				Env:        productionEnv,
 			})
+			if err != nil {
+				return nil, err
+			}
+			if authResp != nil {
+				out.IPWhitelist = authResp.IpWhitelist
+				for _, k := range authResp.Keys {
+					if k == nil {
+						continue
+					}
+					out.Keys = append(out.Keys, auth.AuthKeyMaterial{
+						KeyNo:        k.KeyNo,
+						SignAlg:      k.SignAlg,
+						PublicKeyPEM: k.PublicKey,
+						HMACSecret:   k.HmacSecret,
+					})
+				}
+			}
 		}
 	case auth.ScopePayout:
-		authResp, err := p.payoutRpc.ResolvePayoutAPIAuth(ctx, &payoutpb.ResolvePayoutAPIAuthReq{
-			MerchantId: out.MerchantID,
-			AppId:      appID,
-			Env:        productionEnv,
-		})
-		if err != nil {
-			return nil, err
-		}
-		out.IPWhitelist = authResp.IpWhitelist
-		for _, k := range authResp.Keys {
-			if k == nil {
-				continue
-			}
-			out.Keys = append(out.Keys, auth.AuthKeyMaterial{
-				KeyNo:        k.KeyNo,
-				SignAlg:      k.SignAlg,
-				PublicKeyPEM: k.PublicKey,
-				HMACSecret:   k.HmacSecret,
+		if p.payoutRpc != nil {
+			authResp, err := p.payoutRpc.ResolvePayoutAPIAuth(ctx, &payoutpb.ResolvePayoutAPIAuthReq{
+				MerchantId: out.MerchantID,
+				AppId:      appID,
+				Env:        productionEnv,
 			})
+			if err != nil {
+				return nil, err
+			}
+			if authResp != nil {
+				out.IPWhitelist = authResp.IpWhitelist
+				for _, k := range authResp.Keys {
+					if k == nil {
+						continue
+					}
+					out.Keys = append(out.Keys, auth.AuthKeyMaterial{
+						KeyNo:        k.KeyNo,
+						SignAlg:      k.SignAlg,
+						PublicKeyPEM: k.PublicKey,
+						HMACSecret:   k.HmacSecret,
+					})
+				}
+			}
 		}
 	default:
 		return nil, fmt.Errorf("gateway: unsupported auth scope %d", scope)

@@ -10,12 +10,12 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/charliswen/trade_go/app/channel/model"
-	"github.com/charliswen/trade_go/app/channel/rpc/internal/svc"
-	"github.com/charliswen/trade_go/app/channel/rpc/pb"
-	"github.com/charliswen/trade_go/pkg/conv"
-	"github.com/charliswen/trade_go/pkg/dbx"
-	"github.com/charliswen/trade_go/pkg/payutil"
+	"trade_go/app/channel/model"
+	"trade_go/app/channel/rpc/internal/svc"
+	"trade_go/app/channel/rpc/pb"
+	"trade_go/pkg/conv"
+	"trade_go/pkg/dbx"
+	"trade_go/pkg/payutil"
 )
 
 // ListChannelsLogic 处理后台上游通道列表分页查询，支持按状态、国家、币种与关键词多维筛选。

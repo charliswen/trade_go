@@ -11,7 +11,7 @@ import (
 
 	"github.com/shopspring/decimal"
 
-	"github.com/charliswen/trade_go/pkg/crypto"
+	"trade_go/pkg/crypto"
 )
 
 const (

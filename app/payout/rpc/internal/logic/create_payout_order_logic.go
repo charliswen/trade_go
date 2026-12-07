@@ -2,19 +2,39 @@ package logic
 
 import (
 	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
 
-	"github.com/charliswen/trade_go/app/payout/rpc/internal/svc"
-	"github.com/charliswen/trade_go/app/payout/rpc/pb"
-
+	"github.com/shopspring/decimal"
 	"github.com/zeromicro/go-zero/core/logx"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+
+	chpb "trade_go/app/channel/rpc/pb"
+	ledgerpb "trade_go/app/ledger/rpc/pb"
+	merchantpb "trade_go/app/merchant/rpc/pb"
+	"trade_go/app/payout/fee"
+	"trade_go/app/payout/model"
+	"trade_go/app/payout/rpc/internal/svc"
+	"trade_go/app/payout/rpc/pb"
+	"trade_go/app/payout/statemachine"
+	"trade_go/pkg/idgen"
+	"trade_go/pkg/money"
 )
 
+// CreatePayoutOrderLogic 编排完整代付建单与先冻结后出款流程：
+// 参数与幂等校验 -> 商户准入与产品限额校验 -> 业务策略（外扣/内扣/防重/大额二次确认）-> 智能选路 ->
+// 落库单据 -> ledger.FreezeForPayout 强一致预冻结 -> 需二次确认则挂起，否则派发 channel.CreatePayout。
 type CreatePayoutOrderLogic struct {
 	ctx    context.Context
 	svcCtx *svc.ServiceContext
 	logx.Logger
 }
 
+// NewCreatePayoutOrderLogic 创建代付建单处理器。
 func NewCreatePayoutOrderLogic(ctx context.Context, svcCtx *svc.ServiceContext) *CreatePayoutOrderLogic {
 	return &CreatePayoutOrderLogic{
 		ctx:    ctx,
@@ -23,8 +43,513 @@ func NewCreatePayoutOrderLogic(ctx context.Context, svcCtx *svc.ServiceContext) 
 	}
 }
 
+// CreatePayoutOrder 执行代付强幂等建单与先冻结后出款资金安全链路。
 func (l *CreatePayoutOrderLogic) CreatePayoutOrder(in *pb.CreatePayoutOrderReq) (*pb.CreatePayoutOrderResp, error) {
-	// todo: add your logic here and delete this line
+	merchantOrderNo := strings.TrimSpace(in.MerchantOrderNo)
+	methodCode := strings.ToUpper(strings.TrimSpace(in.MethodCode))
+	countryCode := strings.ToUpper(strings.TrimSpace(in.CountryCode))
+	currency := strings.ToUpper(strings.TrimSpace(in.Currency))
+	accountNo := strings.TrimSpace(in.AccountNo)
+	accountName := strings.TrimSpace(in.AccountName)
 
-	return &pb.CreatePayoutOrderResp{}, nil
+	if in.MerchantId == 0 && strings.TrimSpace(in.MerchantNo) == "" {
+		return nil, status.Error(codes.InvalidArgument, "merchant_id or merchant_no is required")
+	}
+	if merchantOrderNo == "" || methodCode == "" || currency == "" || accountNo == "" {
+		return nil, status.Error(codes.InvalidArgument, "merchant_order_no, method_code, currency and account_no are required")
+	}
+	applyAmt, err := money.Parse(in.ApplyAmount)
+	if err != nil || !applyAmt.IsPositive() {
+		recordCreateFail(l.ctx, l.svcCtx, &model.TPayoutCreateFail{
+			MerchantId:      int64(in.MerchantId),
+			MerchantNo:      strings.TrimSpace(in.MerchantNo),
+			MerchantOrderNo: merchantOrderNo,
+			MethodCode:      methodCode,
+			Currency:        currency,
+			Amount:          decimal.Zero,
+			HasValidAmount:  0,
+			FailStage:       int64(statemachine.FailStageParamValidate),
+			StdErrorCode:    "INVALID_AMOUNT",
+			FailReason:      "apply_amount must be a positive decimal",
+		})
+		return nil, status.Error(codes.InvalidArgument, "apply_amount must be a positive decimal")
+	}
+	applyAmt = money.RoundAmount(applyAmt)
+
+	// 1. 商户准入校验（biz_type = 2 代付开关）
+	merchantID := in.MerchantId
+	merchantNo := strings.TrimSpace(in.MerchantNo)
+	businessType := ""
+	groupIDs := in.GroupIds
+	agentChain := in.AgentChain
+	if l.svcCtx.MerchantRpc != nil {
+		access, err := l.svcCtx.MerchantRpc.VerifyMerchantAccess(l.ctx, &merchantpb.VerifyMerchantAccessReq{
+			MerchantId: merchantID,
+			MerchantNo: merchantNo,
+			AppId:      in.AppId,
+			BizType:    2, // 2: 代付
+		})
+		if err != nil {
+			return nil, status.Errorf(codes.Unavailable, "verify merchant payout access failed: %v", err)
+		}
+		if !access.Allowed {
+			recordCreateFail(l.ctx, l.svcCtx, &model.TPayoutCreateFail{
+				MerchantId:      int64(merchantID),
+				MerchantNo:      merchantNo,
+				MerchantOrderNo: merchantOrderNo,
+				MethodCode:      methodCode,
+				Currency:        currency,
+				Amount:          applyAmt,
+				HasValidAmount:  1,
+				FailStage:       int64(statemachine.FailStageMerchantCheck),
+				StdErrorCode:    "MERCHANT_PAYOUT_DENIED",
+				FailReason:      firstNonEmpty(access.DenyReason, "merchant payout access denied"),
+			})
+			return nil, status.Errorf(codes.PermissionDenied, "merchant payout access denied: %s", access.DenyReason)
+		}
+		if access.Merchant != nil {
+			merchantID = access.Merchant.Id
+			merchantNo = access.Merchant.MerchantNo
+			businessType = access.Merchant.BusinessType
+		}
+		if len(access.GroupIds) > 0 {
+			groupIDs = access.GroupIds
+		}
+		if len(access.AgentChain) > 0 {
+			agentChain = access.AgentChain
+		}
+	}
+	if merchantID == 0 {
+		return nil, status.Error(codes.InvalidArgument, "unable to resolve merchant_id")
+	}
+
+	// 2. 商户单号唯一幂等校验
+	existing, err := l.svcCtx.OrderModel.FindOneByMerchantIdMerchantOrderNo(l.ctx, int64(merchantID), merchantOrderNo)
+	if err == nil && existing != nil {
+		if !existing.ApplyAmount.Equal(applyAmt) || !strings.EqualFold(existing.Currency, currency) || !strings.EqualFold(existing.MethodCode, methodCode) {
+			return nil, status.Error(codes.AlreadyExists, "merchant_order_no already exists with different amount/currency/method")
+		}
+		return &pb.CreatePayoutOrderResp{
+			Order:          orderToPB(existing),
+			RequireConfirm: int32(existing.Status) == statemachine.OrderStatusPendingConfirm,
+		}, nil
+	}
+	if err != nil && !errors.Is(err, model.ErrNotFound) {
+		return nil, status.Errorf(codes.Internal, "check existing payout order: %v", err)
+	}
+
+	// 3. 商户代付产品开通与限额校验
+	if err := l.validateMerchantProduct(merchantID, in.AppId, methodCode, countryCode, currency, applyAmt); err != nil {
+		recordCreateFail(l.ctx, l.svcCtx, &model.TPayoutCreateFail{
+			MerchantId:      int64(merchantID),
+			MerchantNo:      merchantNo,
+			MerchantOrderNo: merchantOrderNo,
+			MethodCode:      methodCode,
+			Currency:        currency,
+			Amount:          applyAmt,
+			HasValidAmount:  1,
+			FailStage:       int64(statemachine.FailStageMerchantCheck),
+			StdErrorCode:    "MERCHANT_PRODUCT_DENIED",
+			FailReason:      err.Error(),
+		})
+		return nil, err
+	}
+
+	// 4. 加载商户代付策略（外扣/内扣、防短时同户重复代付、单笔大额二次确认阈值、突发挂起）
+	policy := l.findMerchantPolicy(merchantID, in.AppId, currency)
+	deductMode := statemachine.DeductModeExternal
+	var confirmThreshold decimal.Decimal
+	var confirmApprovers string
+	var confirmTimeoutMin int64 = 30
+	var confirmReason int64
+	requireConfirm := false
+
+	if policy != nil {
+		if policy.DeductMode == int64(statemachine.DeductModeInternal) {
+			deductMode = statemachine.DeductModeInternal
+		}
+		if policy.DupCheckIntervalSec > 0 {
+			if dupErr := l.checkDuplicatePayee(merchantID, accountNo, applyAmt, currency, policy.DupCheckIntervalSec); dupErr != nil {
+				recordCreateFail(l.ctx, l.svcCtx, &model.TPayoutCreateFail{
+					MerchantId:      int64(merchantID),
+					MerchantNo:      merchantNo,
+					MerchantOrderNo: merchantOrderNo,
+					MethodCode:      methodCode,
+					Currency:        currency,
+					Amount:          applyAmt,
+					HasValidAmount:  1,
+					FailStage:       int64(statemachine.FailStageRiskReject),
+					StdErrorCode:    "DUPLICATE_PAYEE_PAYOUT",
+					FailReason:      dupErr.Error(),
+				})
+				return nil, dupErr
+			}
+		}
+		confirmThreshold = policy.ConfirmAmountThreshold
+		confirmApprovers = policy.ConfirmApprovers
+		if policy.ConfirmTimeoutMin > 0 {
+			confirmTimeoutMin = policy.ConfirmTimeoutMin
+		}
+		if confirmThreshold.IsPositive() && applyAmt.GreaterThanOrEqual(confirmThreshold) {
+			requireConfirm = true
+			confirmReason = 1 // 1: 单笔金额超阈值
+		} else if policy.BurstHoldActive == 1 {
+			requireConfirm = true
+			confirmReason = 2 // 2: 短时订单量突发挂起
+		}
+	}
+
+	// 5. 商户回调地址兜底
+	notifyURL := strings.TrimSpace(in.NotifyUrl)
+	if notifyURL == "" {
+		if wh := l.findMerchantWebhook(merchantID, in.AppId); wh != nil && wh.Status == 1 {
+			notifyURL = wh.NotifyUrl
+		}
+	}
+
+	// 6. 智能选路（含代付高水位消水优先）：提前确认有可用代付通道再执行账务冻结
+	routeResp, err := l.svcCtx.ChannelRpc.SelectRoute(l.ctx, &chpb.SelectRouteReq{
+		TraceId:      strings.TrimSpace(in.TraceId),
+		BizType:      2, // 2: 代付
+		MerchantId:   merchantID,
+		BusinessType: businessType,
+		MethodCode:   methodCode,
+		CountryCode:  countryCode,
+		Currency:     currency,
+		Amount:       applyAmt.String(),
+		GroupIds:     groupIDs,
+		AgentChain:   agentChain,
+	})
+	if err != nil || routeResp == nil || len(routeResp.Candidates) == 0 {
+		reason := "no available payout channel candidate"
+		if err != nil {
+			reason = err.Error()
+		}
+		recordCreateFail(l.ctx, l.svcCtx, &model.TPayoutCreateFail{
+			MerchantId:      int64(merchantID),
+			MerchantNo:      merchantNo,
+			MerchantOrderNo: merchantOrderNo,
+			MethodCode:      methodCode,
+			Currency:        currency,
+			Amount:          applyAmt,
+			HasValidAmount:  1,
+			FailStage:       int64(statemachine.FailStageRouteSelect),
+			StdErrorCode:    "NO_AVAILABLE_CHANNEL",
+			FailReason:      reason,
+		})
+		return nil, status.Errorf(codes.FailedPrecondition, "no available payout route: %s", reason)
+	}
+
+	// 7. 核算商户代付手续费、外扣/内扣分拆与通道成本快照
+	primary := routeResp.Candidates[0]
+	feeRules, _ := loadActiveFeeRules(l.ctx, l.svcCtx, fee.ScenePayoutSuccess)
+	feeRes := fee.Calculate(fee.CalcInput{
+		FeeScene:     fee.ScenePayoutSuccess,
+		MerchantID:   merchantID,
+		AppID:        in.AppId,
+		BusinessType: businessType,
+		GroupIDs:     groupIDs,
+		MethodCode:   methodCode,
+		CountryCode:  countryCode,
+		Currency:     currency,
+		ChannelCode:  primary.ChannelCode,
+		Amount:       applyAmt,
+	}, feeRules)
+
+	deductPlan, err := statemachine.ComputeDeductPlan(deductMode, applyAmt, feeRes.FeeAmount)
+	if err != nil {
+		return nil, status.Error(codes.InvalidArgument, err.Error())
+	}
+	channelCostFee := l.estimateChannelCost(primary.ChannelCode, primary.ProductId, currency, deductPlan.PayeeReceiveAmount)
+	platformProfit := money.RoundAmount(feeRes.FeeAmount.Sub(channelCostFee))
+
+	// 8. 资金安全铁律：先在账务域强一致预冻结（available -> frozen），冻结失败绝不派发上游！
+	orderNo := l.svcCtx.IDGen.Next(idgen.PrefixPayout)
+	freezeResp, err := l.svcCtx.LedgerRpc.FreezeForPayout(l.ctx, &ledgerpb.FreezeForPayoutReq{
+		IdempotencyKey: "PAYOUT_FREEZE:" + orderNo,
+		OrderNo:        orderNo,
+		MerchantId:     merchantID,
+		Currency:       currency,
+		FreezeAmount:   deductPlan.ActualDeductAmount.String(),
+		TraceId:        strings.TrimSpace(in.TraceId),
+	})
+	if err != nil {
+		recordCreateFail(l.ctx, l.svcCtx, &model.TPayoutCreateFail{
+			MerchantId:      int64(merchantID),
+			MerchantNo:      merchantNo,
+			MerchantOrderNo: merchantOrderNo,
+			OrderNo:         orderNo,
+			MethodCode:      methodCode,
+			Currency:        currency,
+			Amount:          applyAmt,
+			HasValidAmount:  1,
+			FailStage:       int64(statemachine.FailStageBalanceFreeze),
+			StdErrorCode:    "INSUFFICIENT_BALANCE",
+			FailReason:      err.Error(),
+		})
+		if st, ok := status.FromError(err); ok {
+			return nil, status.Error(st.Code(), st.Message())
+		}
+		return nil, status.Errorf(codes.FailedPrecondition, "freeze balance for payout failed: %v", err)
+	}
+
+	// 9. 落库代付主订单
+	initStatus := statemachine.OrderStatusQueued
+	if requireConfirm {
+		initStatus = statemachine.OrderStatusPendingConfirm
+	}
+	partialMode := statemachine.PartialRefundModeManual
+	if primary.SupportPartialAutoRefund {
+		partialMode = statemachine.PartialRefundModeAuto
+	}
+	orderFrom := int64(in.OrderFrom)
+	if orderFrom <= 0 {
+		orderFrom = 1
+	}
+	payeeType := strings.ToUpper(strings.TrimSpace(in.PayeeType))
+	if payeeType == "" {
+		payeeType = "BANK"
+	}
+
+	order := &model.TPayoutOrder{
+		OrderNo:             orderNo,
+		MerchantId:          int64(merchantID),
+		MerchantNo:          merchantNo,
+		BusinessType:        businessType,
+		AppId:               int64(in.AppId),
+		MerchantOrderNo:     merchantOrderNo,
+		OrderFrom:           orderFrom,
+		MethodCode:          methodCode,
+		CountryCode:         countryCode,
+		Currency:            currency,
+		DeductMode:          int64(deductMode),
+		ApplyAmount:         applyAmt,
+		SuccessAmount:       decimal.Zero,
+		FailedAmount:        decimal.Zero,
+		RefundedAmount:      decimal.Zero,
+		PendingRefundAmount: decimal.Zero,
+		MerchantFee:         feeRes.FeeAmount,
+		FeeRuleSnapshot:     feeRes.RuleSnapshot,
+		ActualDeductAmount:  deductPlan.ActualDeductAmount,
+		PayeeReceiveAmount:  deductPlan.PayeeReceiveAmount,
+		ChannelCostFee:      channelCostFee,
+		AgentCommission:     decimal.Zero,
+		ChannelRebate:       decimal.Zero,
+		PlatformProfit:      platformProfit,
+		PayeeType:           payeeType,
+		BankCode:            strings.TrimSpace(in.BankCode),
+		BankName:            strings.TrimSpace(in.BankName),
+		BankBranch:          strings.TrimSpace(in.BankBranch),
+		SwiftBic:            strings.TrimSpace(in.SwiftBic),
+		RoutingNo:           strings.TrimSpace(in.RoutingNo),
+		PayeeAccount:        accountNo,
+		PayeeName:           accountName,
+		PayeePhone:          strings.TrimSpace(in.PayeePhone),
+		PayeeEmail:          strings.TrimSpace(in.PayeeEmail),
+		ChannelCode:         primary.ChannelCode,
+		AccountCode:         primary.AccountCode,
+		ChannelProductId:    int64(primary.ProductId),
+		FreezeNo:            freezeResp.FreezeNo,
+		NotifyUrl:           notifyURL,
+		ClientIp:            strings.TrimSpace(in.ClientIp),
+		Status:              int64(initStatus),
+		PartialRefundMode:   int64(partialMode),
+		PartialRefundStatus: int64(statemachine.PartialRefundStatusNone),
+		NotifyStatus:        int64(statemachine.NotifyStatusNone),
+		ExtraParam:          truncateStr(strings.TrimSpace(in.ExtraParam), 500),
+		Remark:              truncateStr(strings.TrimSpace(in.Remark), 500),
+	}
+
+	res, err := l.svcCtx.OrderModel.Insert(l.ctx, order)
+	if err != nil {
+		// 极低概率并发写库失败时立即解冻刚冻结的资金，保证资金零挂账
+		_, _ = l.svcCtx.LedgerRpc.SettlePayout(l.ctx, &ledgerpb.SettlePayoutReq{
+			IdempotencyKey: "PAYOUT_ROLLBACK:" + orderNo,
+			OrderNo:        orderNo,
+			MerchantId:     merchantID,
+			Currency:       currency,
+			Outcome:        "FINAL_FAIL",
+			UnfreezeAmount: deductPlan.ActualDeductAmount.String(),
+			SubSeq:         1,
+			TraceId:        strings.TrimSpace(in.TraceId),
+		})
+		if dup, dupErr := l.svcCtx.OrderModel.FindOneByMerchantIdMerchantOrderNo(l.ctx, int64(merchantID), merchantOrderNo); dupErr == nil && dup != nil {
+			return &pb.CreatePayoutOrderResp{Order: orderToPB(dup)}, nil
+		}
+		return nil, status.Errorf(codes.Internal, "insert payout order failed: %v", err)
+	}
+	if id, idErr := res.LastInsertId(); idErr == nil {
+		order.Id = id
+	}
+
+	appendOrderLog(l.ctx, l.svcCtx, &model.TPayoutOrderLog{
+		OrderNo:      order.OrderNo,
+		MerchantId:   order.MerchantId,
+		EventType:    int64(statemachine.EventCreate),
+		FromStatus:   0,
+		ToStatus:     order.Status,
+		ChannelCode:  primary.ChannelCode,
+		OperatorType: 4, // 商户 API
+		TraceId:      strings.TrimSpace(in.TraceId),
+		ResultCode:   statemachine.OrderStatusName(initStatus),
+		Remark:       fmt.Sprintf("frozen %s (freeze_no=%s), primary=%s/%s", deductPlan.ActualDeductAmount.String(), freezeResp.FreezeNo, primary.ChannelCode, primary.AccountCode),
+	})
+
+	// 10. 命中二次确认阈值：落库 t_payout_confirm + 写 Outbox 告警并挂起，暂不派发上游
+	if requireConfirm {
+		confirmNo := l.svcCtx.IDGen.Next("CF")
+		expAt := time.Now().UTC().Add(time.Duration(confirmTimeoutMin) * time.Minute)
+		_, cErr := l.svcCtx.ConfirmModel.Insert(l.ctx, &model.TPayoutConfirm{
+			ConfirmNo:        confirmNo,
+			OrderNo:          order.OrderNo,
+			MerchantId:       order.MerchantId,
+			MerchantNo:       order.MerchantNo,
+			Currency:         order.Currency,
+			Amount:           order.ApplyAmount,
+			ConfirmReason:    confirmReason,
+			AllowedApprovers: confirmApprovers,
+			Status:           int64(statemachine.ConfirmStatusPending),
+			ExpireAt:         sql.NullTime{Time: expAt, Valid: true},
+		})
+		if cErr != nil {
+			return nil, status.Errorf(codes.Internal, "insert payout confirm record: %v", cErr)
+		}
+		writePayoutOutbox(l.ctx, l.svcCtx, "trade.payout.confirm_required", order.OrderNo, map[string]any{
+			"confirm_no":     confirmNo,
+			"order_no":       order.OrderNo,
+			"merchant_id":    order.MerchantId,
+			"currency":       order.Currency,
+			"apply_amount":   order.ApplyAmount.String(),
+			"confirm_reason": confirmReason,
+		})
+		return &pb.CreatePayoutOrderResp{
+			Order:          orderToPB(order),
+			RequireConfirm: true,
+			ConfirmNo:      confirmNo,
+		}, nil
+	}
+
+	// 11. 正常派发上游代付（支持明确终态失败时安全级联切换备通道）
+	if err := dispatchPayoutToChannel(l.ctx, l.svcCtx, order, routeResp.Candidates, strings.TrimSpace(in.TraceId), in.T1UnixMs); err != nil {
+		return nil, err
+	}
+	return &pb.CreatePayoutOrderResp{
+		Order:          orderToPB(order),
+		RequireConfirm: false,
+	}, nil
+}
+
+func (l *CreatePayoutOrderLogic) validateMerchantProduct(merchantID, appID uint64, methodCode, countryCode, currency string, amt decimal.Decimal) error {
+	var rows []model.TPayoutMerchantProduct
+	err := l.svcCtx.DB.QueryRowsCtx(l.ctx, &rows,
+		"SELECT `id`,`merchant_id`,`app_id`,`method_code`,`country_code`,`currency`,`min_amount`,`max_amount`,`daily_limit`,`status`,`remark`,`created_at`,`updated_at` FROM `t_payout_merchant_product` WHERE `merchant_id` = ?",
+		merchantID,
+	)
+	if err != nil || len(rows) == 0 {
+		return nil
+	}
+	var best *model.TPayoutMerchantProduct
+	bestScore := -1
+	for i := range rows {
+		r := &rows[i]
+		if !strings.EqualFold(r.MethodCode, methodCode) || !strings.EqualFold(r.Currency, currency) {
+			continue
+		}
+		if r.AppId != 0 && r.AppId != int64(appID) {
+			continue
+		}
+		if r.CountryCode != "" && !strings.EqualFold(r.CountryCode, countryCode) {
+			continue
+		}
+		score := 0
+		if r.AppId == int64(appID) && appID > 0 {
+			score += 2
+		}
+		if r.CountryCode != "" {
+			score += 1
+		}
+		if score > bestScore {
+			bestScore = score
+			best = r
+		}
+	}
+	if best == nil {
+		return status.Errorf(codes.PermissionDenied, "merchant payout product not enabled for %s/%s/%s", methodCode, countryCode, currency)
+	}
+	if best.Status != 1 {
+		return status.Errorf(codes.PermissionDenied, "merchant payout product disabled for %s/%s", methodCode, currency)
+	}
+	if best.MinAmount.IsPositive() && amt.LessThan(best.MinAmount) {
+		return status.Errorf(codes.InvalidArgument, "apply_amount %s below merchant min_amount %s", amt.String(), best.MinAmount.String())
+	}
+	if best.MaxAmount.IsPositive() && amt.GreaterThan(best.MaxAmount) {
+		return status.Errorf(codes.InvalidArgument, "apply_amount %s exceeds merchant max_amount %s", amt.String(), best.MaxAmount.String())
+	}
+	return nil
+}
+
+func (l *CreatePayoutOrderLogic) findMerchantPolicy(merchantID, appID uint64, currency string) *model.TPayoutMerchantPolicy {
+	// 按精准度降级查找：(app, currency) -> (app, "") -> (0, currency) -> (0, "")
+	lookups := []struct {
+		a int64
+		c string
+	}{
+		{int64(appID), currency},
+		{int64(appID), ""},
+		{0, currency},
+		{0, ""},
+	}
+	for _, lk := range lookups {
+		if lk.a > 0 && appID == 0 {
+			continue
+		}
+		if p, err := l.svcCtx.MerchantPolicyModel.FindOneByMerchantIdAppIdCurrency(l.ctx, int64(merchantID), lk.a, lk.c); err == nil && p != nil {
+			return p
+		}
+	}
+	return nil
+}
+
+func (l *CreatePayoutOrderLogic) checkDuplicatePayee(merchantID uint64, accountNo string, amt decimal.Decimal, currency string, intervalSec int64) error {
+	since := time.Now().UTC().Add(-time.Duration(intervalSec) * time.Second)
+	var cnt int64
+	err := l.svcCtx.DB.QueryRowCtx(l.ctx, &cnt,
+		"SELECT COUNT(1) FROM `t_payout_order` WHERE `merchant_id` = ? AND `payee_account` = ? AND `currency` = ? AND `apply_amount` = ? AND `status` NOT IN (6, 7) AND `created_at` >= ?",
+		merchantID, accountNo, currency, amt, since,
+	)
+	if err == nil && cnt > 0 {
+		return status.Errorf(codes.FailedPrecondition, "duplicate payout to same payee %s within %ds", accountNo, intervalSec)
+	}
+	return nil
+}
+
+func (l *CreatePayoutOrderLogic) findMerchantWebhook(merchantID, appID uint64) *model.TPayoutMerchantWebhook {
+	if appID > 0 {
+		if wh, err := l.svcCtx.MerchantWebhookModel.FindOneByMerchantIdAppId(l.ctx, int64(merchantID), int64(appID)); err == nil && wh != nil {
+			return wh
+		}
+	}
+	if wh, err := l.svcCtx.MerchantWebhookModel.FindOneByMerchantIdAppId(l.ctx, int64(merchantID), 0); err == nil && wh != nil {
+		return wh
+	}
+	return nil
+}
+
+func (l *CreatePayoutOrderLogic) estimateChannelCost(channelCode string, productID uint64, currency string, amt decimal.Decimal) decimal.Decimal {
+	resp, err := l.svcCtx.ChannelRpc.EstimateChannelCost(l.ctx, &chpb.EstimateChannelCostReq{
+		ChannelCode:      channelCode,
+		ChannelProductId: productID,
+		BizType:          2,
+		FeeScene:         1,
+		IsCommercial:     -1,
+		Currency:         currency,
+		Amount:           amt.String(),
+	})
+	if err != nil || resp == nil || !resp.Matched {
+		return decimal.Zero
+	}
+	if parsed, err := money.Parse(resp.FeeAmount); err == nil {
+		return money.RoundAmount(parsed)
+	}
+	return decimal.Zero
 }

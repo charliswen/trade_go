@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/charliswen/trade_go/app/channel/adapter"
+	"trade_go/app/channel/adapter"
 )
 
 // CardValidateRequest 封装 PayPlus 卡有效性预校验接口（POST /rest/v2/cards/validate）请求参数。

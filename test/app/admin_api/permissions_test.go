@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/charliswen/trade_go/app/admin_api/perm"
+	"trade_go/app/admin_api/perm"
 )
 
 // TestCatalogIntegrity 校验收单权限码权威目录（perm.Catalog）的完整性：

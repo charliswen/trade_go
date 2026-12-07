@@ -11,13 +11,13 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/charliswen/trade_go/app/channel/model"
-	"github.com/charliswen/trade_go/app/channel/router"
-	"github.com/charliswen/trade_go/app/channel/rpc/internal/svc"
-	"github.com/charliswen/trade_go/app/channel/rpc/pb"
-	"github.com/charliswen/trade_go/pkg/conv"
-	"github.com/charliswen/trade_go/pkg/money"
-	"github.com/charliswen/trade_go/pkg/payutil"
+	"trade_go/app/channel/model"
+	"trade_go/app/channel/router"
+	"trade_go/app/channel/rpc/internal/svc"
+	"trade_go/app/channel/rpc/pb"
+	"trade_go/pkg/conv"
+	"trade_go/pkg/money"
+	"trade_go/pkg/payutil"
 )
 
 // UpsertChannelProductLogic 处理管理后台新增或更新通道开通产品（t_channel_product）：

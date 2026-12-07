@@ -4,12 +4,12 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"github.com/charliswen/trade_go/app/admin_api/perm"
-	"github.com/charliswen/trade_go/app/admin_api/svc"
-	payinpb "github.com/charliswen/trade_go/app/payin/rpc/pb"
-	payoutpb "github.com/charliswen/trade_go/app/payout/rpc/pb"
-	"github.com/charliswen/trade_go/pkg/adminauth"
-	"github.com/charliswen/trade_go/pkg/errx"
+	"trade_go/app/admin_api/perm"
+	"trade_go/app/admin_api/svc"
+	payinpb "trade_go/app/payin/rpc/pb"
+	payoutpb "trade_go/app/payout/rpc/pb"
+	"trade_go/pkg/adminauth"
+	"trade_go/pkg/errx"
 )
 
 // accessRoutes 声明商户接入安全（密钥 / API IP 白名单 / Webhook）、产品限额、收费规则与代付风控策略后台路由：
@@ -18,34 +18,34 @@ import (
 func accessRoutes(svcCtx *svc.ServiceContext) []RouteSpec {
 	return []RouteSpec{
 		// 代收接入安全与定价（12 条）
-		{Method: http.MethodGet, Path: "/v1/access/payin/keys", Auth: AuthPerm, Perms: []string{perm.AccessView}, Handler: listPayinMerchantKeysHandler(svcCtx)},
-		{Method: http.MethodPost, Path: "/v1/access/payin/keys", Auth: AuthPerm, Perms: []string{perm.AccessPayinManage}, Handler: createPayinMerchantKeyHandler(svcCtx)},
-		{Method: http.MethodPost, Path: "/v1/access/payin/keys/:id/status", Auth: AuthPerm, Perms: []string{perm.AccessPayinManage}, Handler: updatePayinMerchantKeyStatusHandler(svcCtx)},
-		{Method: http.MethodGet, Path: "/v1/access/payin/ips", Auth: AuthPerm, Perms: []string{perm.AccessView}, Handler: listPayinMerchantIPsHandler(svcCtx)},
-		{Method: http.MethodPost, Path: "/v1/access/payin/ips", Auth: AuthPerm, Perms: []string{perm.AccessPayinManage}, Handler: upsertPayinMerchantIPHandler(svcCtx)},
-		{Method: http.MethodDelete, Path: "/v1/access/payin/ips/:id", Auth: AuthPerm, Perms: []string{perm.AccessPayinManage}, Handler: deletePayinMerchantIPHandler(svcCtx)},
-		{Method: http.MethodGet, Path: "/v1/access/payin/webhooks", Auth: AuthPerm, Perms: []string{perm.AccessView}, Handler: listPayinMerchantWebhooksHandler(svcCtx)},
-		{Method: http.MethodPost, Path: "/v1/access/payin/webhooks", Auth: AuthPerm, Perms: []string{perm.AccessPayinManage}, Handler: upsertPayinMerchantWebhookHandler(svcCtx)},
-		{Method: http.MethodGet, Path: "/v1/access/payin/products", Auth: AuthPerm, Perms: []string{perm.AccessView}, Handler: listPayinMerchantProductsHandler(svcCtx)},
-		{Method: http.MethodPost, Path: "/v1/access/payin/products", Auth: AuthPerm, Perms: []string{perm.AccessPayinManage}, Handler: upsertPayinMerchantProductHandler(svcCtx)},
-		{Method: http.MethodGet, Path: "/v1/access/payin/fee-rules", Auth: AuthPerm, Perms: []string{perm.AccessView}, Handler: listPayinFeeRulesHandler(svcCtx)},
-		{Method: http.MethodPost, Path: "/v1/access/payin/fee-rules", Auth: AuthPerm, Perms: []string{perm.AccessPayinManage}, Handler: upsertPayinFeeRuleHandler(svcCtx)},
+		{Method: http.MethodGet, Path: "/v1/access/payin/keys", Auth: AuthPerm, Perms: []string{perm.AccessView}, Handler: accessListPayinMerchantKeysHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/access/payin/keys", Auth: AuthPerm, Perms: []string{perm.AccessPayinManage}, Handler: accessCreatePayinMerchantKeyHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/access/payin/keys/:id/status", Auth: AuthPerm, Perms: []string{perm.AccessPayinManage}, Handler: accessUpdatePayinMerchantKeyStatusHandler(svcCtx)},
+		{Method: http.MethodGet, Path: "/v1/access/payin/ips", Auth: AuthPerm, Perms: []string{perm.AccessView}, Handler: accessListPayinMerchantIPsHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/access/payin/ips", Auth: AuthPerm, Perms: []string{perm.AccessPayinManage}, Handler: accessUpsertPayinMerchantIPHandler(svcCtx)},
+		{Method: http.MethodDelete, Path: "/v1/access/payin/ips/:id", Auth: AuthPerm, Perms: []string{perm.AccessPayinManage}, Handler: accessDeletePayinMerchantIPHandler(svcCtx)},
+		{Method: http.MethodGet, Path: "/v1/access/payin/webhooks", Auth: AuthPerm, Perms: []string{perm.AccessView}, Handler: accessListPayinMerchantWebhooksHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/access/payin/webhooks", Auth: AuthPerm, Perms: []string{perm.AccessPayinManage}, Handler: accessUpsertPayinMerchantWebhookHandler(svcCtx)},
+		{Method: http.MethodGet, Path: "/v1/access/payin/products", Auth: AuthPerm, Perms: []string{perm.AccessView}, Handler: accessListPayinMerchantProductsHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/access/payin/products", Auth: AuthPerm, Perms: []string{perm.AccessPayinManage}, Handler: accessUpsertPayinMerchantProductHandler(svcCtx)},
+		{Method: http.MethodGet, Path: "/v1/access/payin/fee-rules", Auth: AuthPerm, Perms: []string{perm.AccessView}, Handler: accessListPayinFeeRulesHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/access/payin/fee-rules", Auth: AuthPerm, Perms: []string{perm.AccessPayinManage}, Handler: accessUpsertPayinFeeRuleHandler(svcCtx)},
 
 		// 代付接入安全、定价与风控策略（14 条）
-		{Method: http.MethodGet, Path: "/v1/access/payout/keys", Auth: AuthPerm, Perms: []string{perm.AccessView}, Handler: listPayoutMerchantKeysHandler(svcCtx)},
-		{Method: http.MethodPost, Path: "/v1/access/payout/keys", Auth: AuthPerm, Perms: []string{perm.AccessPayoutManage}, Handler: createPayoutMerchantKeyHandler(svcCtx)},
-		{Method: http.MethodPost, Path: "/v1/access/payout/keys/:id/status", Auth: AuthPerm, Perms: []string{perm.AccessPayoutManage}, Handler: updatePayoutMerchantKeyStatusHandler(svcCtx)},
-		{Method: http.MethodGet, Path: "/v1/access/payout/ips", Auth: AuthPerm, Perms: []string{perm.AccessView}, Handler: listPayoutMerchantIPsHandler(svcCtx)},
-		{Method: http.MethodPost, Path: "/v1/access/payout/ips", Auth: AuthPerm, Perms: []string{perm.AccessPayoutManage}, Handler: upsertPayoutMerchantIPHandler(svcCtx)},
-		{Method: http.MethodDelete, Path: "/v1/access/payout/ips/:id", Auth: AuthPerm, Perms: []string{perm.AccessPayoutManage}, Handler: deletePayoutMerchantIPHandler(svcCtx)},
-		{Method: http.MethodGet, Path: "/v1/access/payout/webhooks", Auth: AuthPerm, Perms: []string{perm.AccessView}, Handler: listPayoutMerchantWebhooksHandler(svcCtx)},
-		{Method: http.MethodPost, Path: "/v1/access/payout/webhooks", Auth: AuthPerm, Perms: []string{perm.AccessPayoutManage}, Handler: upsertPayoutMerchantWebhookHandler(svcCtx)},
-		{Method: http.MethodGet, Path: "/v1/access/payout/products", Auth: AuthPerm, Perms: []string{perm.AccessView}, Handler: listPayoutMerchantProductsHandler(svcCtx)},
-		{Method: http.MethodPost, Path: "/v1/access/payout/products", Auth: AuthPerm, Perms: []string{perm.AccessPayoutManage}, Handler: upsertPayoutMerchantProductHandler(svcCtx)},
-		{Method: http.MethodGet, Path: "/v1/access/payout/fee-rules", Auth: AuthPerm, Perms: []string{perm.AccessView}, Handler: listPayoutFeeRulesHandler(svcCtx)},
-		{Method: http.MethodPost, Path: "/v1/access/payout/fee-rules", Auth: AuthPerm, Perms: []string{perm.AccessPayoutManage}, Handler: upsertPayoutFeeRuleHandler(svcCtx)},
-		{Method: http.MethodGet, Path: "/v1/access/payout/policies", Auth: AuthPerm, Perms: []string{perm.AccessView}, Handler: listPayoutMerchantPoliciesHandler(svcCtx)},
-		{Method: http.MethodPost, Path: "/v1/access/payout/policies", Auth: AuthPerm, Perms: []string{perm.AccessPayoutManage}, Handler: upsertPayoutMerchantPolicyHandler(svcCtx)},
+		{Method: http.MethodGet, Path: "/v1/access/payout/keys", Auth: AuthPerm, Perms: []string{perm.AccessView}, Handler: accessListPayoutMerchantKeysHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/access/payout/keys", Auth: AuthPerm, Perms: []string{perm.AccessPayoutManage}, Handler: accessCreatePayoutMerchantKeyHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/access/payout/keys/:id/status", Auth: AuthPerm, Perms: []string{perm.AccessPayoutManage}, Handler: accessUpdatePayoutMerchantKeyStatusHandler(svcCtx)},
+		{Method: http.MethodGet, Path: "/v1/access/payout/ips", Auth: AuthPerm, Perms: []string{perm.AccessView}, Handler: accessListPayoutMerchantIPsHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/access/payout/ips", Auth: AuthPerm, Perms: []string{perm.AccessPayoutManage}, Handler: accessUpsertPayoutMerchantIPHandler(svcCtx)},
+		{Method: http.MethodDelete, Path: "/v1/access/payout/ips/:id", Auth: AuthPerm, Perms: []string{perm.AccessPayoutManage}, Handler: accessDeletePayoutMerchantIPHandler(svcCtx)},
+		{Method: http.MethodGet, Path: "/v1/access/payout/webhooks", Auth: AuthPerm, Perms: []string{perm.AccessView}, Handler: accessListPayoutMerchantWebhooksHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/access/payout/webhooks", Auth: AuthPerm, Perms: []string{perm.AccessPayoutManage}, Handler: accessUpsertPayoutMerchantWebhookHandler(svcCtx)},
+		{Method: http.MethodGet, Path: "/v1/access/payout/products", Auth: AuthPerm, Perms: []string{perm.AccessView}, Handler: accessListPayoutMerchantProductsHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/access/payout/products", Auth: AuthPerm, Perms: []string{perm.AccessPayoutManage}, Handler: accessUpsertPayoutMerchantProductHandler(svcCtx)},
+		{Method: http.MethodGet, Path: "/v1/access/payout/fee-rules", Auth: AuthPerm, Perms: []string{perm.AccessView}, Handler: accessListPayoutFeeRulesHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/access/payout/fee-rules", Auth: AuthPerm, Perms: []string{perm.AccessPayoutManage}, Handler: accessUpsertPayoutFeeRuleHandler(svcCtx)},
+		{Method: http.MethodGet, Path: "/v1/access/payout/policies", Auth: AuthPerm, Perms: []string{perm.AccessView}, Handler: accessListPayoutMerchantPoliciesHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/access/payout/policies", Auth: AuthPerm, Perms: []string{perm.AccessPayoutManage}, Handler: accessUpsertPayoutMerchantPolicyHandler(svcCtx)},
 	}
 }
 
@@ -103,7 +103,7 @@ func handleAccessJSON[ReqBody any, Resp any](invalidMsg, errMsg string, call fun
 
 // ---------- 代收接入安全与定价 Handlers ----------
 
-func listPayinMerchantKeysHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+func accessListPayinMerchantKeysHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	return handleAccessQuery("failed to list payin merchant keys", func(r *http.Request) (*payinpb.ListPayinMerchantKeysResp, error) {
 		q := r.URL.Query()
 		return svcCtx.PayinRpc.ListPayinMerchantKeys(r.Context(), &payinpb.ListPayinMerchantKeysReq{
@@ -115,7 +115,7 @@ func listPayinMerchantKeysHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	})
 }
 
-func createPayinMerchantKeyHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+func accessCreatePayinMerchantKeyHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	return handleAccessJSON("invalid create payin key body", "failed to create payin merchant key", func(r *http.Request, ac *adminauth.AdminContext, body accessKeyCreateBody) (*payinpb.CreatePayinMerchantKeyResp, error) {
 		return svcCtx.PayinRpc.CreatePayinMerchantKey(r.Context(), &payinpb.CreatePayinMerchantKeyReq{
 			MerchantId:     body.MerchantID,
@@ -131,7 +131,7 @@ func createPayinMerchantKeyHandler(svcCtx *svc.ServiceContext) http.HandlerFunc 
 	})
 }
 
-func updatePayinMerchantKeyStatusHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+func accessUpdatePayinMerchantKeyStatusHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		id, ok := parsePathUint64(r, "id")
 		if !ok {
@@ -157,7 +157,7 @@ func updatePayinMerchantKeyStatusHandler(svcCtx *svc.ServiceContext) http.Handle
 	}
 }
 
-func listPayinMerchantIPsHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+func accessListPayinMerchantIPsHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	return handleAccessQuery("failed to list payin merchant ips", func(r *http.Request) (*payinpb.ListPayinMerchantIPsResp, error) {
 		q := r.URL.Query()
 		return svcCtx.PayinRpc.ListPayinMerchantIPs(r.Context(), &payinpb.ListPayinMerchantIPsReq{
@@ -168,7 +168,7 @@ func listPayinMerchantIPsHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	})
 }
 
-func upsertPayinMerchantIPHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+func accessUpsertPayinMerchantIPHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	return handleAccessJSON("invalid upsert payin ip body", "failed to save payin merchant ip", func(r *http.Request, ac *adminauth.AdminContext, body accessIPUpsertBody) (*payinpb.UpsertPayinMerchantIPResp, error) {
 		return svcCtx.PayinRpc.UpsertPayinMerchantIP(r.Context(), &payinpb.UpsertPayinMerchantIPReq{
 			Id:         body.ID,
@@ -182,7 +182,7 @@ func upsertPayinMerchantIPHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	})
 }
 
-func deletePayinMerchantIPHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+func accessDeletePayinMerchantIPHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		id, ok := parsePathUint64(r, "id")
 		if !ok {
@@ -202,7 +202,7 @@ func deletePayinMerchantIPHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	}
 }
 
-func listPayinMerchantWebhooksHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+func accessListPayinMerchantWebhooksHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	return handleAccessQuery("failed to list payin webhooks", func(r *http.Request) (*payinpb.ListPayinMerchantWebhooksResp, error) {
 		q := r.URL.Query()
 		return svcCtx.PayinRpc.ListPayinMerchantWebhooks(r.Context(), &payinpb.ListPayinMerchantWebhooksReq{
@@ -213,7 +213,7 @@ func listPayinMerchantWebhooksHandler(svcCtx *svc.ServiceContext) http.HandlerFu
 	})
 }
 
-func upsertPayinMerchantWebhookHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+func accessUpsertPayinMerchantWebhookHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	type reqBody struct {
 		MerchantID      uint64 `json:"merchant_id"`
 		AppID           uint64 `json:"app_id"`
@@ -235,7 +235,7 @@ func upsertPayinMerchantWebhookHandler(svcCtx *svc.ServiceContext) http.HandlerF
 	})
 }
 
-func listPayinMerchantProductsHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+func accessListPayinMerchantProductsHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	return handleAccessQuery("failed to list payin merchant products", func(r *http.Request) (*payinpb.ListPayinMerchantProductsResp, error) {
 		q := r.URL.Query()
 		return svcCtx.PayinRpc.ListPayinMerchantProducts(r.Context(), &payinpb.ListPayinMerchantProductsReq{
@@ -249,7 +249,7 @@ func listPayinMerchantProductsHandler(svcCtx *svc.ServiceContext) http.HandlerFu
 	})
 }
 
-func upsertPayinMerchantProductHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+func accessUpsertPayinMerchantProductHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	type reqBody struct {
 		ID             uint64 `json:"id"`
 		MerchantID     uint64 `json:"merchant_id"`
@@ -285,7 +285,7 @@ func upsertPayinMerchantProductHandler(svcCtx *svc.ServiceContext) http.HandlerF
 	})
 }
 
-func listPayinFeeRulesHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+func accessListPayinFeeRulesHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	return handleAccessQuery("failed to list payin fee rules", func(r *http.Request) (*payinpb.ListPayinFeeRulesResp, error) {
 		q := r.URL.Query()
 		return svcCtx.PayinRpc.ListPayinFeeRules(r.Context(), &payinpb.ListPayinFeeRulesReq{
@@ -301,7 +301,7 @@ func listPayinFeeRulesHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	})
 }
 
-func upsertPayinFeeRuleHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+func accessUpsertPayinFeeRuleHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	type reqBody struct {
 		ID          uint64 `json:"id"`
 		RuleCode    string `json:"rule_code"`
@@ -318,7 +318,7 @@ func upsertPayinFeeRuleHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 		MinFee      string `json:"min_fee"`
 		MaxFee      string `json:"max_fee"`
 		FeeCurrency string `json:"fee_currency"`
-		Priority    int32  `json:"priority"`
+		Priority    int64  `json:"priority"`
 		EffectiveAt string `json:"effective_at"`
 		ExpiredAt   string `json:"expired_at"`
 		Status      int32  `json:"status"`
@@ -353,7 +353,7 @@ func upsertPayinFeeRuleHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 
 // ---------- 代付接入安全、定价与风控策略 Handlers ----------
 
-func listPayoutMerchantKeysHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+func accessListPayoutMerchantKeysHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	return handleAccessQuery("failed to list payout merchant keys", func(r *http.Request) (*payoutpb.ListPayoutMerchantKeysResp, error) {
 		q := r.URL.Query()
 		return svcCtx.PayoutRpc.ListPayoutMerchantKeys(r.Context(), &payoutpb.ListPayoutMerchantKeysReq{
@@ -365,7 +365,7 @@ func listPayoutMerchantKeysHandler(svcCtx *svc.ServiceContext) http.HandlerFunc 
 	})
 }
 
-func createPayoutMerchantKeyHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+func accessCreatePayoutMerchantKeyHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	return handleAccessJSON("invalid create payout key body", "failed to create payout merchant key", func(r *http.Request, ac *adminauth.AdminContext, body accessKeyCreateBody) (*payoutpb.CreatePayoutMerchantKeyResp, error) {
 		return svcCtx.PayoutRpc.CreatePayoutMerchantKey(r.Context(), &payoutpb.CreatePayoutMerchantKeyReq{
 			MerchantId:     body.MerchantID,
@@ -381,7 +381,7 @@ func createPayoutMerchantKeyHandler(svcCtx *svc.ServiceContext) http.HandlerFunc
 	})
 }
 
-func updatePayoutMerchantKeyStatusHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+func accessUpdatePayoutMerchantKeyStatusHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		id, ok := parsePathUint64(r, "id")
 		if !ok {
@@ -407,7 +407,7 @@ func updatePayoutMerchantKeyStatusHandler(svcCtx *svc.ServiceContext) http.Handl
 	}
 }
 
-func listPayoutMerchantIPsHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+func accessListPayoutMerchantIPsHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	return handleAccessQuery("failed to list payout merchant ips", func(r *http.Request) (*payoutpb.ListPayoutMerchantIPsResp, error) {
 		q := r.URL.Query()
 		return svcCtx.PayoutRpc.ListPayoutMerchantIPs(r.Context(), &payoutpb.ListPayoutMerchantIPsReq{
@@ -418,7 +418,7 @@ func listPayoutMerchantIPsHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	})
 }
 
-func upsertPayoutMerchantIPHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+func accessUpsertPayoutMerchantIPHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	return handleAccessJSON("invalid upsert payout ip body", "failed to save payout merchant ip", func(r *http.Request, ac *adminauth.AdminContext, body accessIPUpsertBody) (*payoutpb.UpsertPayoutMerchantIPResp, error) {
 		return svcCtx.PayoutRpc.UpsertPayoutMerchantIP(r.Context(), &payoutpb.UpsertPayoutMerchantIPReq{
 			Id:         body.ID,
@@ -432,7 +432,7 @@ func upsertPayoutMerchantIPHandler(svcCtx *svc.ServiceContext) http.HandlerFunc 
 	})
 }
 
-func deletePayoutMerchantIPHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+func accessDeletePayoutMerchantIPHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		id, ok := parsePathUint64(r, "id")
 		if !ok {
@@ -452,7 +452,7 @@ func deletePayoutMerchantIPHandler(svcCtx *svc.ServiceContext) http.HandlerFunc 
 	}
 }
 
-func listPayoutMerchantWebhooksHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+func accessListPayoutMerchantWebhooksHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	return handleAccessQuery("failed to list payout webhooks", func(r *http.Request) (*payoutpb.ListPayoutMerchantWebhooksResp, error) {
 		q := r.URL.Query()
 		return svcCtx.PayoutRpc.ListPayoutMerchantWebhooks(r.Context(), &payoutpb.ListPayoutMerchantWebhooksReq{
@@ -463,7 +463,7 @@ func listPayoutMerchantWebhooksHandler(svcCtx *svc.ServiceContext) http.HandlerF
 	})
 }
 
-func upsertPayoutMerchantWebhookHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+func accessUpsertPayoutMerchantWebhookHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	type reqBody struct {
 		MerchantID      uint64 `json:"merchant_id"`
 		AppID           uint64 `json:"app_id"`
@@ -483,7 +483,7 @@ func upsertPayoutMerchantWebhookHandler(svcCtx *svc.ServiceContext) http.Handler
 	})
 }
 
-func listPayoutMerchantProductsHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+func accessListPayoutMerchantProductsHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	return handleAccessQuery("failed to list payout merchant products", func(r *http.Request) (*payoutpb.ListPayoutMerchantProductsResp, error) {
 		q := r.URL.Query()
 		return svcCtx.PayoutRpc.ListPayoutMerchantProducts(r.Context(), &payoutpb.ListPayoutMerchantProductsReq{
@@ -497,7 +497,7 @@ func listPayoutMerchantProductsHandler(svcCtx *svc.ServiceContext) http.HandlerF
 	})
 }
 
-func upsertPayoutMerchantProductHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+func accessUpsertPayoutMerchantProductHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	type reqBody struct {
 		ID          uint64 `json:"id"`
 		MerchantID  uint64 `json:"merchant_id"`
@@ -529,7 +529,7 @@ func upsertPayoutMerchantProductHandler(svcCtx *svc.ServiceContext) http.Handler
 	})
 }
 
-func listPayoutFeeRulesHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+func accessListPayoutFeeRulesHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	return handleAccessQuery("failed to list payout fee rules", func(r *http.Request) (*payoutpb.ListPayoutFeeRulesResp, error) {
 		q := r.URL.Query()
 		return svcCtx.PayoutRpc.ListPayoutFeeRules(r.Context(), &payoutpb.ListPayoutFeeRulesReq{
@@ -545,7 +545,7 @@ func listPayoutFeeRulesHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	})
 }
 
-func upsertPayoutFeeRuleHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+func accessUpsertPayoutFeeRuleHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	type reqBody struct {
 		ID            uint64 `json:"id"`
 		RuleCode      string `json:"rule_code"`
@@ -565,7 +565,7 @@ func upsertPayoutFeeRuleHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 		MinFee        string `json:"min_fee"`
 		MaxFee        string `json:"max_fee"`
 		FeeCurrency   string `json:"fee_currency"`
-		Priority      int32  `json:"priority"`
+		Priority      int64  `json:"priority"`
 		EffectiveAt   string `json:"effective_at"`
 		ExpiredAt     string `json:"expired_at"`
 		Status        int32  `json:"status"`
@@ -601,7 +601,7 @@ func upsertPayoutFeeRuleHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	})
 }
 
-func listPayoutMerchantPoliciesHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+func accessListPayoutMerchantPoliciesHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	return handleAccessQuery("failed to list payout merchant policies", func(r *http.Request) (*payoutpb.ListPayoutMerchantPoliciesResp, error) {
 		q := r.URL.Query()
 		return svcCtx.PayoutRpc.ListPayoutMerchantPolicies(r.Context(), &payoutpb.ListPayoutMerchantPoliciesReq{
@@ -612,7 +612,7 @@ func listPayoutMerchantPoliciesHandler(svcCtx *svc.ServiceContext) http.HandlerF
 	})
 }
 
-func upsertPayoutMerchantPolicyHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+func accessUpsertPayoutMerchantPolicyHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	type reqBody struct {
 		MerchantID             uint64 `json:"merchant_id"`
 		AppID                  uint64 `json:"app_id"`

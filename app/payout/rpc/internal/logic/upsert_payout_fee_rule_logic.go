@@ -10,10 +10,10 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/charliswen/trade_go/app/payout/domain"
-	"github.com/charliswen/trade_go/app/payout/model"
-	"github.com/charliswen/trade_go/app/payout/rpc/internal/svc"
-	"github.com/charliswen/trade_go/app/payout/rpc/pb"
+	"trade_go/app/payout/domain"
+	"trade_go/app/payout/model"
+	"trade_go/app/payout/rpc/internal/svc"
+	"trade_go/app/payout/rpc/pb"
 )
 
 // UpsertPayoutFeeRuleLogic 负责新增或修订代付及部分成功退回阶梯收费规则（修订自动递增版本号）。

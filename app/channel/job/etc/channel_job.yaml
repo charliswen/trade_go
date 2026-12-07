@@ -1,0 +1,23 @@
+Name: channel.job
+DB:
+  DataSource: root:change_me@tcp(127.0.0.1:3306)/trade_channel?charset=utf8mb4&parseTime=true&loc=UTC
+Cache:
+  - Host: 127.0.0.1:6379
+    Type: node
+CredentialCrypto:
+  CurrentVersion: v1
+  Keys:
+    v1: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+OutboxRelay:
+  Enabled: true
+  BatchSize: 100
+  PollIntervalSeconds: 1
+  MaxRetries: 8
+  PublishTimeoutSeconds: 5
+  SinkMode: redis_stream
+  StreamPrefix: "outbox:"
+BalanceSync:
+  Enabled: true
+  IntervalSeconds: 300
+  PerCallTimeoutSec: 15
+  Concurrency: 4

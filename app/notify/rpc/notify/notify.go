@@ -7,7 +7,7 @@ package notify
 import (
 	"context"
 
-	"github.com/charliswen/trade_go/app/notify/rpc/pb"
+	"trade_go/app/notify/rpc/pb"
 
 	"github.com/zeromicro/go-zero/zrpc"
 	"google.golang.org/grpc"

@@ -1,61 +1,131 @@
-// Package svc 组装 payin-rpc 所需的代收订单/日志/退款 Model 以及渠道和风控 RPC 客户端。
+// Package svc 组装 payin-rpc 所需的代收域全量数据库 Model、密钥加解密器以及跨服务 RPC 客户端。
 package svc
 
 import (
+	"encoding/hex"
+	"fmt"
+	"os"
+	"strings"
+
 	"github.com/zeromicro/go-zero/core/stores/sqlx"
 	"github.com/zeromicro/go-zero/zrpc"
 
-	"github.com/charliswen/trade_go/app/channel/rpc/channel"
-	"github.com/charliswen/trade_go/app/payin/model"
-	"github.com/charliswen/trade_go/app/payin/rpc/internal/config"
-	"github.com/charliswen/trade_go/app/risk/rpc/risk"
-	"github.com/charliswen/trade_go/pkg/crypto"
-	"github.com/charliswen/trade_go/pkg/idgen"
+	"trade_go/app/channel/rpc/channel"
+	"trade_go/app/ledger/rpc/ledger"
+	"trade_go/app/merchant/rpc/merchant"
+	"trade_go/app/notify/rpc/notify"
+	"trade_go/app/payin/model"
+	"trade_go/app/payin/rpc/internal/config"
+	"trade_go/app/risk/rpc/risk"
+	"trade_go/pkg/crypto"
+	"trade_go/pkg/idgen"
 )
 
 // ServiceContext 保存 payin-rpc 全局共享依赖。
 type ServiceContext struct {
 	Config               config.Config
 	DB                   sqlx.SqlConn
-	AEAD                 *crypto.VersionedAEAD        // 商户 HMAC 对称密钥版本化 AES-256-GCM 加解密器
-	IDGen                *idgen.Generator             // 代收单号生成器（节点 ID=4）
-	OrderModel           model.TPayinOrderModel       // 代收主订单 Model
-	OrderLogModel        model.TPayinOrderLogModel    // 代收状态机操作流水 Model
-	RefundModel          model.TPayinRefundModel      // 代收退款单 Model
-	MerchantKeyModel     model.TPayinMerchantKeyModel // 代收商户 API 密钥 Model
-	MerchantIPModel      model.TPayinMerchantIpModel  // 代收 API IP 白名单 Model
-	MerchantWebhookModel model.TPayinMerchantWebhookModel
-	MerchantProductModel model.TPayinMerchantProductModel // 代收商户产品限额 Model
-	FeeRuleModel         model.TPayinFeeRuleModel         // 代收与争议收费规则 Model
-	ChannelRpc           channel.Channel                  // 渠道域 RPC 客户端
-	RiskRpc              risk.Risk                        // 风控域 RPC 客户端
+	IDGen                *idgen.Generator                  // 代收单号生成器（节点 ID=4）
+	AEAD                 *crypto.VersionedAEAD             // 商户代收对称密钥 AEAD 加解密器
+	OrderModel           model.TPayinOrderModel            // 代收主订单 Model
+	OrderLogModel        model.TPayinOrderLogModel         // 代收状态机操作流水 Model
+	RefundModel          model.TPayinRefundModel           // 代收退款单 Model
+	CreateFailModel      model.TPayinCreateFailModel       // 代收下单失败排查 Model
+	CaseTimelineModel    model.TPayinCaseTimelineModel     // 退款/拒付时间轴 Model
+	FeeRuleModel         model.TPayinFeeRuleModel          // 商户代收及争议收费规则 Model
+	MerchantKeyModel     model.TPayinMerchantKeyModel      // 代收商户密钥 Model（与代付物理隔离）
+	MerchantIPModel      model.TPayinMerchantIpModel       // 代收商户 IP 白名单 Model（与代付物理隔离）
+	MerchantProductModel model.TPayinMerchantProductModel  // 商户代收产品开通与限额 Model
+	MerchantWebhookModel model.TPayinMerchantWebhookModel  // 商户代收回调配置 Model
+	MerchantRpc          merchant.Merchant                 // 商户域 RPC 客户端（可选）
+	ChannelRpc           channel.Channel                   // 渠道域 RPC 客户端
+	LedgerRpc            ledger.Ledger                     // 账务域 RPC 客户端（可选）
+	NotifyRpc            notify.Notify                     // 商户通知域 RPC 客户端（可选）
+	RiskRpc              risk.Risk                         // 风控域 RPC 客户端（可选）
 }
 
-// NewServiceContext 初始化 trade_payin 数据库连接与代收域依赖。
+// NewServiceContext 初始化 trade_payin 数据库连接、AEAD 密钥环与跨服务 RPC 依赖。
 func NewServiceContext(c config.Config) *ServiceContext {
 	conn := sqlx.NewMysql(c.DB.DataSource)
 	gen, err := idgen.NewGenerator(4)
 	if err != nil {
 		panic(err)
 	}
-	aead, err := crypto.NewVersionedAEADFromMap(c.CredentialCrypto.CurrentVersion, c.CredentialCrypto.Keys, "PAYIN_CRED_KEY_V1")
+	aead, err := buildPayinAEAD(c.CredentialCrypto)
 	if err != nil {
 		panic(err)
 	}
-	return &ServiceContext{
+
+	svcCtx := &ServiceContext{
 		Config:               c,
 		DB:                   conn,
-		AEAD:                 aead,
 		IDGen:                gen,
+		AEAD:                 aead,
 		OrderModel:           model.NewTPayinOrderModel(conn, c.Cache),
 		OrderLogModel:        model.NewTPayinOrderLogModel(conn, c.Cache),
 		RefundModel:          model.NewTPayinRefundModel(conn, c.Cache),
+		CreateFailModel:      model.NewTPayinCreateFailModel(conn, c.Cache),
+		CaseTimelineModel:    model.NewTPayinCaseTimelineModel(conn, c.Cache),
+		FeeRuleModel:         model.NewTPayinFeeRuleModel(conn, c.Cache),
 		MerchantKeyModel:     model.NewTPayinMerchantKeyModel(conn, c.Cache),
 		MerchantIPModel:      model.NewTPayinMerchantIpModel(conn, c.Cache),
-		MerchantWebhookModel: model.NewTPayinMerchantWebhookModel(conn, c.Cache),
 		MerchantProductModel: model.NewTPayinMerchantProductModel(conn, c.Cache),
-		FeeRuleModel:         model.NewTPayinFeeRuleModel(conn, c.Cache),
+		MerchantWebhookModel: model.NewTPayinMerchantWebhookModel(conn, c.Cache),
 		ChannelRpc:           channel.NewChannel(zrpc.MustNewClient(c.ChannelRpc)),
-		RiskRpc:              risk.NewRisk(zrpc.MustNewClient(c.RiskRpc)),
 	}
+	if hasRPCTarget(c.MerchantRpc) {
+		svcCtx.MerchantRpc = merchant.NewMerchant(zrpc.MustNewClient(c.MerchantRpc))
+	}
+	if hasRPCTarget(c.LedgerRpc) {
+		svcCtx.LedgerRpc = ledger.NewLedger(zrpc.MustNewClient(c.LedgerRpc))
+	}
+	if hasRPCTarget(c.NotifyRpc) {
+		svcCtx.NotifyRpc = notify.NewNotify(zrpc.MustNewClient(c.NotifyRpc))
+	}
+	if hasRPCTarget(c.RiskRpc) {
+		svcCtx.RiskRpc = risk.NewRisk(zrpc.MustNewClient(c.RiskRpc))
+	}
+	return svcCtx
+}
+
+func hasRPCTarget(c zrpc.RpcClientConf) bool {
+	return len(c.Endpoints) > 0 || strings.TrimSpace(c.Target) != "" || len(c.Etcd.Hosts) > 0
+}
+
+func buildPayinAEAD(cfg config.CredentialCryptoConf) (*crypto.VersionedAEAD, error) {
+	ver := strings.TrimSpace(cfg.CurrentVersion)
+	if ver == "" {
+		ver = "v1"
+	}
+	keys := make(map[string][]byte)
+	for k, v := range cfg.KeysHex {
+		raw, err := crypto.ParseAES256Key(v)
+		if err != nil {
+			return nil, fmt.Errorf("invalid payin credential key %q: %w", k, err)
+		}
+		keys[k] = raw
+	}
+	for k, v := range cfg.Keys {
+		raw, err := crypto.ParseAES256Key(v)
+		if err != nil {
+			return nil, fmt.Errorf("invalid payin credential key %q: %w", k, err)
+		}
+		keys[k] = raw
+	}
+	if len(keys) == 0 {
+		envHex := strings.TrimSpace(os.Getenv("TRADE_PAYIN_MASTER_KEY_HEX"))
+		if envHex == "" {
+			envHex = strings.TrimSpace(os.Getenv("PAYIN_CRED_KEY_V1"))
+		}
+		if envHex == "" {
+			// 本地开发与单测兜底密钥；生产环境必须通过配置或环境变量注入 32 字节密钥
+			envHex = "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f"
+		}
+		raw, err := hex.DecodeString(envHex)
+		if err != nil {
+			return nil, fmt.Errorf("invalid TRADE_PAYIN_MASTER_KEY_HEX: %w", err)
+		}
+		keys[ver] = raw
+	}
+	return crypto.NewVersionedAEAD(ver, keys)
 }

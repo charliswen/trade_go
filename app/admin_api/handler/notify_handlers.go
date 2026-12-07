@@ -4,12 +4,12 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"github.com/charliswen/trade_go/app/admin_api/perm"
-	"github.com/charliswen/trade_go/app/admin_api/svc"
-	notifypb "github.com/charliswen/trade_go/app/notify/rpc/pb"
-	"github.com/charliswen/trade_go/pkg/adminauth"
-	"github.com/charliswen/trade_go/pkg/errx"
-	"github.com/charliswen/trade_go/pkg/trace"
+	"trade_go/app/admin_api/perm"
+	"trade_go/app/admin_api/svc"
+	notifypb "trade_go/app/notify/rpc/pb"
+	"trade_go/pkg/adminauth"
+	"trade_go/pkg/errx"
+	"trade_go/pkg/trace"
 )
 
 // notifyRoutes 声明商户回调与授权模拟回调域后台路由（转发至 notify-rpc）。

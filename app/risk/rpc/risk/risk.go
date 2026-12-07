@@ -7,7 +7,7 @@ package risk
 import (
 	"context"
 
-	"github.com/charliswen/trade_go/app/risk/rpc/pb"
+	"trade_go/app/risk/rpc/pb"
 
 	"github.com/zeromicro/go-zero/zrpc"
 	"google.golang.org/grpc"

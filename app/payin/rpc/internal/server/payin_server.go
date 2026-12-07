@@ -7,9 +7,9 @@ package server
 import (
 	"context"
 
-	"github.com/charliswen/trade_go/app/payin/rpc/internal/logic"
-	"github.com/charliswen/trade_go/app/payin/rpc/internal/svc"
-	"github.com/charliswen/trade_go/app/payin/rpc/pb"
+	"trade_go/app/payin/rpc/internal/logic"
+	"trade_go/app/payin/rpc/internal/svc"
+	"trade_go/app/payin/rpc/pb"
 )
 
 type PayinServer struct {
@@ -43,12 +43,52 @@ func (s *PayinServer) HandleChannelCallback(ctx context.Context, in *pb.HandleCh
 	return l.HandleChannelCallback(in)
 }
 
+func (s *PayinServer) HandleRefundCallback(ctx context.Context, in *pb.HandleRefundCallbackReq) (*pb.HandleRefundCallbackResp, error) {
+	l := logic.NewHandleRefundCallbackLogic(ctx, s.svcCtx)
+	return l.HandleRefundCallback(in)
+}
+
+func (s *PayinServer) SyncPayinOrder(ctx context.Context, in *pb.SyncPayinOrderReq) (*pb.SyncPayinOrderResp, error) {
+	l := logic.NewSyncPayinOrderLogic(ctx, s.svcCtx)
+	return l.SyncPayinOrder(in)
+}
+
+func (s *PayinServer) ClosePayinOrder(ctx context.Context, in *pb.ClosePayinOrderReq) (*pb.ClosePayinOrderResp, error) {
+	l := logic.NewClosePayinOrderLogic(ctx, s.svcCtx)
+	return l.ClosePayinOrder(in)
+}
+
+func (s *PayinServer) ListPayinOrderLogs(ctx context.Context, in *pb.ListPayinOrderLogsReq) (*pb.ListPayinOrderLogsResp, error) {
+	l := logic.NewListPayinOrderLogsLogic(ctx, s.svcCtx)
+	return l.ListPayinOrderLogs(in)
+}
+
 func (s *PayinServer) CreateRefund(ctx context.Context, in *pb.CreateRefundReq) (*pb.CreateRefundResp, error) {
 	l := logic.NewCreateRefundLogic(ctx, s.svcCtx)
 	return l.CreateRefund(in)
 }
 
+func (s *PayinServer) ListPayinRefunds(ctx context.Context, in *pb.ListPayinRefundsReq) (*pb.ListPayinRefundsResp, error) {
+	l := logic.NewListPayinRefundsLogic(ctx, s.svcCtx)
+	return l.ListPayinRefunds(in)
+}
+
+func (s *PayinServer) ListPayinCreateFails(ctx context.Context, in *pb.ListPayinCreateFailsReq) (*pb.ListPayinCreateFailsResp, error) {
+	l := logic.NewListPayinCreateFailsLogic(ctx, s.svcCtx)
+	return l.ListPayinCreateFails(in)
+}
+
 // 代收接入安全管理
+func (s *PayinServer) GetMerchantPayinAuth(ctx context.Context, in *pb.GetMerchantPayinAuthReq) (*pb.GetMerchantPayinAuthResp, error) {
+	l := logic.NewGetMerchantPayinAuthLogic(ctx, s.svcCtx)
+	return l.GetMerchantPayinAuth(in)
+}
+
+func (s *PayinServer) UpsertPayinMerchantKey(ctx context.Context, in *pb.UpsertPayinMerchantKeyReq) (*pb.UpsertPayinMerchantKeyResp, error) {
+	l := logic.NewUpsertPayinMerchantKeyLogic(ctx, s.svcCtx)
+	return l.UpsertPayinMerchantKey(in)
+}
+
 func (s *PayinServer) ListPayinMerchantKeys(ctx context.Context, in *pb.ListPayinMerchantKeysReq) (*pb.ListPayinMerchantKeysResp, error) {
 	l := logic.NewListPayinMerchantKeysLogic(ctx, s.svcCtx)
 	return l.ListPayinMerchantKeys(in)
@@ -82,6 +122,11 @@ func (s *PayinServer) DeletePayinMerchantIP(ctx context.Context, in *pb.DeletePa
 func (s *PayinServer) ListPayinMerchantWebhooks(ctx context.Context, in *pb.ListPayinMerchantWebhooksReq) (*pb.ListPayinMerchantWebhooksResp, error) {
 	l := logic.NewListPayinMerchantWebhooksLogic(ctx, s.svcCtx)
 	return l.ListPayinMerchantWebhooks(in)
+}
+
+func (s *PayinServer) GetPayinMerchantWebhook(ctx context.Context, in *pb.GetPayinMerchantWebhookReq) (*pb.GetPayinMerchantWebhookResp, error) {
+	l := logic.NewGetPayinMerchantWebhookLogic(ctx, s.svcCtx)
+	return l.GetPayinMerchantWebhook(in)
 }
 
 func (s *PayinServer) UpsertPayinMerchantWebhook(ctx context.Context, in *pb.UpsertPayinMerchantWebhookReq) (*pb.UpsertPayinMerchantWebhookResp, error) {

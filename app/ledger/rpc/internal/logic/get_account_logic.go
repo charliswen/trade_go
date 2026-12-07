@@ -11,9 +11,9 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/charliswen/trade_go/app/ledger/kernel"
-	"github.com/charliswen/trade_go/app/ledger/rpc/internal/svc"
-	"github.com/charliswen/trade_go/app/ledger/rpc/pb"
+	"trade_go/app/ledger/kernel"
+	"trade_go/app/ledger/rpc/internal/svc"
+	"trade_go/app/ledger/rpc/pb"
 )
 
 // GetAccountLogic 负责直连 MySQL 查询指定主体、子账户类型与币种的实时六池余额（绕过行缓存杜绝脏读）。

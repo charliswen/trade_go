@@ -18,8 +18,8 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/charliswen/trade_go/app/ledger/rpc/ledger"
-	"github.com/charliswen/trade_go/app/ledger/rpc/pb"
+	"trade_go/app/ledger/rpc/ledger"
+	"trade_go/app/ledger/rpc/pb"
 )
 
 // TestLedgerRPCEndToEndWithMySQL 启动真实 ledger_rpc 服务连接本地 MySQL trade_ledger 实库，

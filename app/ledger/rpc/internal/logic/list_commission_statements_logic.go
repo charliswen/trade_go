@@ -10,10 +10,10 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/charliswen/trade_go/app/ledger/model"
-	"github.com/charliswen/trade_go/app/ledger/rpc/internal/svc"
-	"github.com/charliswen/trade_go/app/ledger/rpc/pb"
-	"github.com/charliswen/trade_go/pkg/dbx"
+	"trade_go/app/ledger/model"
+	"trade_go/app/ledger/rpc/internal/svc"
+	"trade_go/app/ledger/rpc/pb"
+	"trade_go/pkg/dbx"
 )
 
 // ListCommissionStatementsLogic 处理代理与介绍人周期返佣结算单分页筛选查询。

@@ -4,9 +4,9 @@ package svc
 import (
 	"github.com/zeromicro/go-zero/core/stores/sqlx"
 
-	"github.com/charliswen/trade_go/app/merchant/model"
-	"github.com/charliswen/trade_go/app/merchant/rpc/internal/config"
-	"github.com/charliswen/trade_go/pkg/idgen"
+	"trade_go/app/merchant/model"
+	"trade_go/app/merchant/rpc/internal/config"
+	"trade_go/pkg/idgen"
 )
 
 // ServiceContext 保存 merchant-rpc 全局共享依赖。

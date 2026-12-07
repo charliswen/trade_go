@@ -7,9 +7,9 @@ package server
 import (
 	"context"
 
-	"github.com/charliswen/trade_go/app/notify/rpc/internal/logic"
-	"github.com/charliswen/trade_go/app/notify/rpc/internal/svc"
-	"github.com/charliswen/trade_go/app/notify/rpc/pb"
+	"trade_go/app/notify/rpc/internal/logic"
+	"trade_go/app/notify/rpc/internal/svc"
+	"trade_go/app/notify/rpc/pb"
 )
 
 type NotifyServer struct {

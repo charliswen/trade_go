@@ -3,10 +3,10 @@ package handler
 import (
 	"net/http"
 
-	"github.com/charliswen/trade_go/app/admin_api/perm"
-	"github.com/charliswen/trade_go/app/admin_api/svc"
-	impb "github.com/charliswen/trade_go/app/im/rpc/pb"
-	"github.com/charliswen/trade_go/pkg/errx"
+	"trade_go/app/admin_api/perm"
+	"trade_go/app/admin_api/svc"
+	impb "trade_go/app/im/rpc/pb"
+	"trade_go/pkg/errx"
 )
 
 // imRoutes 声明 IM 群机器人与告警群管理域后台路由（转发至 im-rpc）。

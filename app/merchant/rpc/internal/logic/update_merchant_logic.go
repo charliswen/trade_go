@@ -12,12 +12,12 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/charliswen/trade_go/app/merchant/domain"
-	"github.com/charliswen/trade_go/app/merchant/model"
-	"github.com/charliswen/trade_go/app/merchant/rpc/internal/svc"
-	"github.com/charliswen/trade_go/app/merchant/rpc/pb"
-	"github.com/charliswen/trade_go/pkg/dbx"
-	"github.com/charliswen/trade_go/pkg/outbox"
+	"trade_go/app/merchant/domain"
+	"trade_go/app/merchant/model"
+	"trade_go/app/merchant/rpc/internal/svc"
+	"trade_go/app/merchant/rpc/pb"
+	"trade_go/pkg/dbx"
+	"trade_go/pkg/outbox"
 )
 
 // UpdateMerchantLogic 负责编辑商户基础资料、业务开关、风险等级、开通币种及所属分组。

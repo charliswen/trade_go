@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/charliswen/trade_go/pkg/csvx"
+	"trade_go/pkg/csvx"
 )
 
 // TestCSVExportBOMAndFormulaInjectionDefense 验证财务 CSV 导出正确写入 UTF-8 BOM、

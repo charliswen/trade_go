@@ -17,12 +17,12 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/charliswen/trade_go/app/ledger/kernel"
-	"github.com/charliswen/trade_go/app/ledger/model"
-	"github.com/charliswen/trade_go/app/ledger/rpc/pb"
-	"github.com/charliswen/trade_go/pkg/dbx"
-	"github.com/charliswen/trade_go/pkg/idgen"
-	"github.com/charliswen/trade_go/pkg/outbox"
+	"trade_go/app/ledger/kernel"
+	"trade_go/app/ledger/model"
+	"trade_go/app/ledger/rpc/pb"
+	"trade_go/pkg/dbx"
+	"trade_go/pkg/idgen"
+	"trade_go/pkg/outbox"
 )
 
 // accountKey 唯一标识一个资金账户（与 t_account.uk_owner_sub_currency 对应）。

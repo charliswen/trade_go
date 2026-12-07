@@ -6,7 +6,7 @@ import (
 
 	"github.com/shopspring/decimal"
 
-	"github.com/charliswen/trade_go/app/payout/domain"
+	"trade_go/app/payout/domain"
 )
 
 // TestPayoutPricingAndPolicyDomainValidators 验证代付 2B 收费规则、阶梯区间与代付风控策略校验：

@@ -7,7 +7,7 @@ import (
 
 	"github.com/shopspring/decimal"
 
-	"github.com/charliswen/trade_go/pkg/money"
+	"trade_go/pkg/money"
 )
 
 // 通道成本费用场景常量（与 t_channel_cost_rule.fee_scene 严格对齐）。

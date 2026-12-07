@@ -11,7 +11,7 @@ import (
 	"github.com/zeromicro/go-zero/core/logx"
 	zredis "github.com/zeromicro/go-zero/core/stores/redis"
 
-	"github.com/charliswen/trade_go/pkg/crypto"
+	"trade_go/pkg/crypto"
 )
 
 const (

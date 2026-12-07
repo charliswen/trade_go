@@ -6,12 +6,12 @@ import (
 
 	"github.com/zeromicro/go-zero/zrpc"
 
-	"github.com/charliswen/trade_go/app/channel/rpc/channel"
-	"github.com/charliswen/trade_go/app/im/rpc/im"
-	"github.com/charliswen/trade_go/app/payin/rpc/payin"
-	"github.com/charliswen/trade_go/app/payout/rpc/payout"
-	"github.com/charliswen/trade_go/app/webhook/internal/config"
-	"github.com/charliswen/trade_go/pkg/health"
+	"trade_go/app/channel/rpc/channel"
+	"trade_go/app/im/rpc/im"
+	"trade_go/app/payin/rpc/payin"
+	"trade_go/app/payout/rpc/payout"
+	"trade_go/app/webhook/internal/config"
+	"trade_go/pkg/health"
 )
 
 // ServiceContext 保存 webhook 全局共享依赖。

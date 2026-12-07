@@ -8,9 +8,9 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/charliswen/trade_go/app/payout/model"
-	"github.com/charliswen/trade_go/app/payout/rpc/internal/svc"
-	"github.com/charliswen/trade_go/app/payout/rpc/pb"
+	"trade_go/app/payout/model"
+	"trade_go/app/payout/rpc/internal/svc"
+	"trade_go/app/payout/rpc/pb"
 )
 
 // DeletePayoutMerchantIPLogic 负责删除指定的代付 API 调用 IP 白名单条目。

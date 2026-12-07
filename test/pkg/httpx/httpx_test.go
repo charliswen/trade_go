@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/charliswen/trade_go/pkg/httpx"
+	"trade_go/pkg/httpx"
 )
 
 type rtFunc func(*http.Request) (*http.Response, error)

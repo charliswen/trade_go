@@ -11,14 +11,14 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	chpb "github.com/charliswen/trade_go/app/channel/rpc/pb"
-	impb "github.com/charliswen/trade_go/app/im/rpc/pb"
-	payinpb "github.com/charliswen/trade_go/app/payin/rpc/pb"
-	payoutpb "github.com/charliswen/trade_go/app/payout/rpc/pb"
-	"github.com/charliswen/trade_go/app/webhook/internal/svc"
-	"github.com/charliswen/trade_go/pkg/errx"
-	"github.com/charliswen/trade_go/pkg/payutil"
-	"github.com/charliswen/trade_go/pkg/trace"
+	chpb "trade_go/app/channel/rpc/pb"
+	impb "trade_go/app/im/rpc/pb"
+	payinpb "trade_go/app/payin/rpc/pb"
+	payoutpb "trade_go/app/payout/rpc/pb"
+	"trade_go/app/webhook/internal/svc"
+	"trade_go/pkg/errx"
+	"trade_go/pkg/payutil"
+	"trade_go/pkg/trace"
 )
 
 // RegisterHandlers 注册上游 PSP 异步回调与 Telegram/Lark/Slack 机器人回调路由。
@@ -48,9 +48,12 @@ func channelWebhookHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 			errx.WriteError(w, r, errx.BadRequest("missing channel or callback token"))
 			return
 		}
-		var bizType int32 = 1 // 1: 代收，2: 代付
-		if bizStr == "payout" {
+		var bizType int32 = 1 // 1: 代收，2: 代付，3: 代收退款
+		switch bizStr {
+		case "payout":
 			bizType = 2
+		case "refund":
+			bizType = 3
 		}
 
 		// 限制单次回调请求体最大 2MB，防止恶意大包攻击
@@ -101,6 +104,14 @@ func channelWebhookHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 				StandardStatus: parsed.StandardStatus,
 				SuccessAmount:  parsed.SuccessAmount,
 				ChannelLogId:   parsed.ChannelLogId,
+			})
+		} else if bizType == 3 {
+			_, err = svcCtx.PayinRpc.HandleRefundCallback(r.Context(), &payinpb.HandleRefundCallbackReq{
+				TraceId:         traceID,
+				RefundNo:        parsed.OrderNo,
+				ChannelRefundNo: parsed.ChannelOrderNo,
+				StandardStatus:  parsed.StandardStatus,
+				ChannelLogId:    parsed.ChannelLogId,
 			})
 		} else {
 			_, err = svcCtx.PayinRpc.HandleChannelCallback(r.Context(), &payinpb.HandleChannelCallbackReq{

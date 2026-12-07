@@ -10,8 +10,8 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/charliswen/trade_go/pkg/crypto"
-	"github.com/charliswen/trade_go/pkg/payutil"
+	"trade_go/pkg/crypto"
+	"trade_go/pkg/payutil"
 )
 
 var (

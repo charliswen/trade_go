@@ -4,10 +4,10 @@ import (
 	"flag"
 	"fmt"
 
-	"github.com/charliswen/trade_go/app/merchant/rpc/internal/config"
-	"github.com/charliswen/trade_go/app/merchant/rpc/internal/server"
-	"github.com/charliswen/trade_go/app/merchant/rpc/internal/svc"
-	"github.com/charliswen/trade_go/app/merchant/rpc/pb"
+	"trade_go/app/merchant/rpc/internal/config"
+	"trade_go/app/merchant/rpc/internal/server"
+	"trade_go/app/merchant/rpc/internal/svc"
+	"trade_go/app/merchant/rpc/pb"
 
 	"github.com/zeromicro/go-zero/core/conf"
 	"github.com/zeromicro/go-zero/core/service"

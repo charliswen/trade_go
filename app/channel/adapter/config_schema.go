@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/charliswen/trade_go/pkg/httpx"
+	"trade_go/pkg/httpx"
 )
 
 // MergedConfigs 合并 AccountCredentials 中的非敏感扩展配置（ExtraConfig）与解密后的敏感凭据（ConfigJSON）。

@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/charliswen/trade_go/pkg/crypto"
+	"trade_go/pkg/crypto"
 )
 
 const (

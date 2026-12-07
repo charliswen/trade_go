@@ -14,10 +14,10 @@ import (
 	"github.com/zeromicro/go-zero/core/conf"
 	"github.com/zeromicro/go-zero/rest"
 
-	"github.com/charliswen/trade_go/app/admin_api/config"
-	"github.com/charliswen/trade_go/app/admin_api/handler"
-	"github.com/charliswen/trade_go/app/admin_api/perm"
-	"github.com/charliswen/trade_go/app/admin_api/svc"
+	"trade_go/app/admin_api/config"
+	"trade_go/app/admin_api/handler"
+	"trade_go/app/admin_api/perm"
+	"trade_go/app/admin_api/svc"
 )
 
 var (

@@ -23,7 +23,15 @@ const (
 	Payin_GetPayinOrder_FullMethodName                = "/payin.Payin/GetPayinOrder"
 	Payin_ListPayinOrders_FullMethodName              = "/payin.Payin/ListPayinOrders"
 	Payin_HandleChannelCallback_FullMethodName        = "/payin.Payin/HandleChannelCallback"
+	Payin_HandleRefundCallback_FullMethodName         = "/payin.Payin/HandleRefundCallback"
+	Payin_SyncPayinOrder_FullMethodName               = "/payin.Payin/SyncPayinOrder"
+	Payin_ClosePayinOrder_FullMethodName              = "/payin.Payin/ClosePayinOrder"
+	Payin_ListPayinOrderLogs_FullMethodName           = "/payin.Payin/ListPayinOrderLogs"
 	Payin_CreateRefund_FullMethodName                 = "/payin.Payin/CreateRefund"
+	Payin_ListPayinRefunds_FullMethodName             = "/payin.Payin/ListPayinRefunds"
+	Payin_ListPayinCreateFails_FullMethodName         = "/payin.Payin/ListPayinCreateFails"
+	Payin_GetMerchantPayinAuth_FullMethodName         = "/payin.Payin/GetMerchantPayinAuth"
+	Payin_UpsertPayinMerchantKey_FullMethodName       = "/payin.Payin/UpsertPayinMerchantKey"
 	Payin_ListPayinMerchantKeys_FullMethodName        = "/payin.Payin/ListPayinMerchantKeys"
 	Payin_CreatePayinMerchantKey_FullMethodName       = "/payin.Payin/CreatePayinMerchantKey"
 	Payin_UpdatePayinMerchantKeyStatus_FullMethodName = "/payin.Payin/UpdatePayinMerchantKeyStatus"
@@ -31,6 +39,7 @@ const (
 	Payin_UpsertPayinMerchantIP_FullMethodName        = "/payin.Payin/UpsertPayinMerchantIP"
 	Payin_DeletePayinMerchantIP_FullMethodName        = "/payin.Payin/DeletePayinMerchantIP"
 	Payin_ListPayinMerchantWebhooks_FullMethodName    = "/payin.Payin/ListPayinMerchantWebhooks"
+	Payin_GetPayinMerchantWebhook_FullMethodName      = "/payin.Payin/GetPayinMerchantWebhook"
 	Payin_UpsertPayinMerchantWebhook_FullMethodName   = "/payin.Payin/UpsertPayinMerchantWebhook"
 	Payin_ListPayinMerchantProducts_FullMethodName    = "/payin.Payin/ListPayinMerchantProducts"
 	Payin_UpsertPayinMerchantProduct_FullMethodName   = "/payin.Payin/UpsertPayinMerchantProduct"
@@ -47,8 +56,16 @@ type PayinClient interface {
 	GetPayinOrder(ctx context.Context, in *GetPayinOrderReq, opts ...grpc.CallOption) (*GetPayinOrderResp, error)
 	ListPayinOrders(ctx context.Context, in *ListPayinOrdersReq, opts ...grpc.CallOption) (*ListPayinOrdersResp, error)
 	HandleChannelCallback(ctx context.Context, in *HandleChannelCallbackReq, opts ...grpc.CallOption) (*HandleChannelCallbackResp, error)
+	HandleRefundCallback(ctx context.Context, in *HandleRefundCallbackReq, opts ...grpc.CallOption) (*HandleRefundCallbackResp, error)
+	SyncPayinOrder(ctx context.Context, in *SyncPayinOrderReq, opts ...grpc.CallOption) (*SyncPayinOrderResp, error)
+	ClosePayinOrder(ctx context.Context, in *ClosePayinOrderReq, opts ...grpc.CallOption) (*ClosePayinOrderResp, error)
+	ListPayinOrderLogs(ctx context.Context, in *ListPayinOrderLogsReq, opts ...grpc.CallOption) (*ListPayinOrderLogsResp, error)
 	CreateRefund(ctx context.Context, in *CreateRefundReq, opts ...grpc.CallOption) (*CreateRefundResp, error)
+	ListPayinRefunds(ctx context.Context, in *ListPayinRefundsReq, opts ...grpc.CallOption) (*ListPayinRefundsResp, error)
+	ListPayinCreateFails(ctx context.Context, in *ListPayinCreateFailsReq, opts ...grpc.CallOption) (*ListPayinCreateFailsResp, error)
 	// 代收接入安全管理
+	GetMerchantPayinAuth(ctx context.Context, in *GetMerchantPayinAuthReq, opts ...grpc.CallOption) (*GetMerchantPayinAuthResp, error)
+	UpsertPayinMerchantKey(ctx context.Context, in *UpsertPayinMerchantKeyReq, opts ...grpc.CallOption) (*UpsertPayinMerchantKeyResp, error)
 	ListPayinMerchantKeys(ctx context.Context, in *ListPayinMerchantKeysReq, opts ...grpc.CallOption) (*ListPayinMerchantKeysResp, error)
 	CreatePayinMerchantKey(ctx context.Context, in *CreatePayinMerchantKeyReq, opts ...grpc.CallOption) (*CreatePayinMerchantKeyResp, error)
 	UpdatePayinMerchantKeyStatus(ctx context.Context, in *UpdatePayinMerchantKeyStatusReq, opts ...grpc.CallOption) (*UpdatePayinMerchantKeyStatusResp, error)
@@ -56,6 +73,7 @@ type PayinClient interface {
 	UpsertPayinMerchantIP(ctx context.Context, in *UpsertPayinMerchantIPReq, opts ...grpc.CallOption) (*UpsertPayinMerchantIPResp, error)
 	DeletePayinMerchantIP(ctx context.Context, in *DeletePayinMerchantIPReq, opts ...grpc.CallOption) (*DeletePayinMerchantIPResp, error)
 	ListPayinMerchantWebhooks(ctx context.Context, in *ListPayinMerchantWebhooksReq, opts ...grpc.CallOption) (*ListPayinMerchantWebhooksResp, error)
+	GetPayinMerchantWebhook(ctx context.Context, in *GetPayinMerchantWebhookReq, opts ...grpc.CallOption) (*GetPayinMerchantWebhookResp, error)
 	UpsertPayinMerchantWebhook(ctx context.Context, in *UpsertPayinMerchantWebhookReq, opts ...grpc.CallOption) (*UpsertPayinMerchantWebhookResp, error)
 	// 代收产品限额与收费规则
 	ListPayinMerchantProducts(ctx context.Context, in *ListPayinMerchantProductsReq, opts ...grpc.CallOption) (*ListPayinMerchantProductsResp, error)
@@ -114,10 +132,90 @@ func (c *payinClient) HandleChannelCallback(ctx context.Context, in *HandleChann
 	return out, nil
 }
 
+func (c *payinClient) HandleRefundCallback(ctx context.Context, in *HandleRefundCallbackReq, opts ...grpc.CallOption) (*HandleRefundCallbackResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(HandleRefundCallbackResp)
+	err := c.cc.Invoke(ctx, Payin_HandleRefundCallback_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *payinClient) SyncPayinOrder(ctx context.Context, in *SyncPayinOrderReq, opts ...grpc.CallOption) (*SyncPayinOrderResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SyncPayinOrderResp)
+	err := c.cc.Invoke(ctx, Payin_SyncPayinOrder_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *payinClient) ClosePayinOrder(ctx context.Context, in *ClosePayinOrderReq, opts ...grpc.CallOption) (*ClosePayinOrderResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ClosePayinOrderResp)
+	err := c.cc.Invoke(ctx, Payin_ClosePayinOrder_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *payinClient) ListPayinOrderLogs(ctx context.Context, in *ListPayinOrderLogsReq, opts ...grpc.CallOption) (*ListPayinOrderLogsResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListPayinOrderLogsResp)
+	err := c.cc.Invoke(ctx, Payin_ListPayinOrderLogs_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *payinClient) CreateRefund(ctx context.Context, in *CreateRefundReq, opts ...grpc.CallOption) (*CreateRefundResp, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(CreateRefundResp)
 	err := c.cc.Invoke(ctx, Payin_CreateRefund_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *payinClient) ListPayinRefunds(ctx context.Context, in *ListPayinRefundsReq, opts ...grpc.CallOption) (*ListPayinRefundsResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListPayinRefundsResp)
+	err := c.cc.Invoke(ctx, Payin_ListPayinRefunds_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *payinClient) ListPayinCreateFails(ctx context.Context, in *ListPayinCreateFailsReq, opts ...grpc.CallOption) (*ListPayinCreateFailsResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListPayinCreateFailsResp)
+	err := c.cc.Invoke(ctx, Payin_ListPayinCreateFails_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *payinClient) GetMerchantPayinAuth(ctx context.Context, in *GetMerchantPayinAuthReq, opts ...grpc.CallOption) (*GetMerchantPayinAuthResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetMerchantPayinAuthResp)
+	err := c.cc.Invoke(ctx, Payin_GetMerchantPayinAuth_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *payinClient) UpsertPayinMerchantKey(ctx context.Context, in *UpsertPayinMerchantKeyReq, opts ...grpc.CallOption) (*UpsertPayinMerchantKeyResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpsertPayinMerchantKeyResp)
+	err := c.cc.Invoke(ctx, Payin_UpsertPayinMerchantKey_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -194,6 +292,16 @@ func (c *payinClient) ListPayinMerchantWebhooks(ctx context.Context, in *ListPay
 	return out, nil
 }
 
+func (c *payinClient) GetPayinMerchantWebhook(ctx context.Context, in *GetPayinMerchantWebhookReq, opts ...grpc.CallOption) (*GetPayinMerchantWebhookResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetPayinMerchantWebhookResp)
+	err := c.cc.Invoke(ctx, Payin_GetPayinMerchantWebhook_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *payinClient) UpsertPayinMerchantWebhook(ctx context.Context, in *UpsertPayinMerchantWebhookReq, opts ...grpc.CallOption) (*UpsertPayinMerchantWebhookResp, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(UpsertPayinMerchantWebhookResp)
@@ -262,8 +370,16 @@ type PayinServer interface {
 	GetPayinOrder(context.Context, *GetPayinOrderReq) (*GetPayinOrderResp, error)
 	ListPayinOrders(context.Context, *ListPayinOrdersReq) (*ListPayinOrdersResp, error)
 	HandleChannelCallback(context.Context, *HandleChannelCallbackReq) (*HandleChannelCallbackResp, error)
+	HandleRefundCallback(context.Context, *HandleRefundCallbackReq) (*HandleRefundCallbackResp, error)
+	SyncPayinOrder(context.Context, *SyncPayinOrderReq) (*SyncPayinOrderResp, error)
+	ClosePayinOrder(context.Context, *ClosePayinOrderReq) (*ClosePayinOrderResp, error)
+	ListPayinOrderLogs(context.Context, *ListPayinOrderLogsReq) (*ListPayinOrderLogsResp, error)
 	CreateRefund(context.Context, *CreateRefundReq) (*CreateRefundResp, error)
+	ListPayinRefunds(context.Context, *ListPayinRefundsReq) (*ListPayinRefundsResp, error)
+	ListPayinCreateFails(context.Context, *ListPayinCreateFailsReq) (*ListPayinCreateFailsResp, error)
 	// 代收接入安全管理
+	GetMerchantPayinAuth(context.Context, *GetMerchantPayinAuthReq) (*GetMerchantPayinAuthResp, error)
+	UpsertPayinMerchantKey(context.Context, *UpsertPayinMerchantKeyReq) (*UpsertPayinMerchantKeyResp, error)
 	ListPayinMerchantKeys(context.Context, *ListPayinMerchantKeysReq) (*ListPayinMerchantKeysResp, error)
 	CreatePayinMerchantKey(context.Context, *CreatePayinMerchantKeyReq) (*CreatePayinMerchantKeyResp, error)
 	UpdatePayinMerchantKeyStatus(context.Context, *UpdatePayinMerchantKeyStatusReq) (*UpdatePayinMerchantKeyStatusResp, error)
@@ -271,6 +387,7 @@ type PayinServer interface {
 	UpsertPayinMerchantIP(context.Context, *UpsertPayinMerchantIPReq) (*UpsertPayinMerchantIPResp, error)
 	DeletePayinMerchantIP(context.Context, *DeletePayinMerchantIPReq) (*DeletePayinMerchantIPResp, error)
 	ListPayinMerchantWebhooks(context.Context, *ListPayinMerchantWebhooksReq) (*ListPayinMerchantWebhooksResp, error)
+	GetPayinMerchantWebhook(context.Context, *GetPayinMerchantWebhookReq) (*GetPayinMerchantWebhookResp, error)
 	UpsertPayinMerchantWebhook(context.Context, *UpsertPayinMerchantWebhookReq) (*UpsertPayinMerchantWebhookResp, error)
 	// 代收产品限额与收费规则
 	ListPayinMerchantProducts(context.Context, *ListPayinMerchantProductsReq) (*ListPayinMerchantProductsResp, error)
@@ -301,8 +418,32 @@ func (UnimplementedPayinServer) ListPayinOrders(context.Context, *ListPayinOrder
 func (UnimplementedPayinServer) HandleChannelCallback(context.Context, *HandleChannelCallbackReq) (*HandleChannelCallbackResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method HandleChannelCallback not implemented")
 }
+func (UnimplementedPayinServer) HandleRefundCallback(context.Context, *HandleRefundCallbackReq) (*HandleRefundCallbackResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method HandleRefundCallback not implemented")
+}
+func (UnimplementedPayinServer) SyncPayinOrder(context.Context, *SyncPayinOrderReq) (*SyncPayinOrderResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method SyncPayinOrder not implemented")
+}
+func (UnimplementedPayinServer) ClosePayinOrder(context.Context, *ClosePayinOrderReq) (*ClosePayinOrderResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method ClosePayinOrder not implemented")
+}
+func (UnimplementedPayinServer) ListPayinOrderLogs(context.Context, *ListPayinOrderLogsReq) (*ListPayinOrderLogsResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListPayinOrderLogs not implemented")
+}
 func (UnimplementedPayinServer) CreateRefund(context.Context, *CreateRefundReq) (*CreateRefundResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method CreateRefund not implemented")
+}
+func (UnimplementedPayinServer) ListPayinRefunds(context.Context, *ListPayinRefundsReq) (*ListPayinRefundsResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListPayinRefunds not implemented")
+}
+func (UnimplementedPayinServer) ListPayinCreateFails(context.Context, *ListPayinCreateFailsReq) (*ListPayinCreateFailsResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListPayinCreateFails not implemented")
+}
+func (UnimplementedPayinServer) GetMerchantPayinAuth(context.Context, *GetMerchantPayinAuthReq) (*GetMerchantPayinAuthResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetMerchantPayinAuth not implemented")
+}
+func (UnimplementedPayinServer) UpsertPayinMerchantKey(context.Context, *UpsertPayinMerchantKeyReq) (*UpsertPayinMerchantKeyResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpsertPayinMerchantKey not implemented")
 }
 func (UnimplementedPayinServer) ListPayinMerchantKeys(context.Context, *ListPayinMerchantKeysReq) (*ListPayinMerchantKeysResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListPayinMerchantKeys not implemented")
@@ -324,6 +465,9 @@ func (UnimplementedPayinServer) DeletePayinMerchantIP(context.Context, *DeletePa
 }
 func (UnimplementedPayinServer) ListPayinMerchantWebhooks(context.Context, *ListPayinMerchantWebhooksReq) (*ListPayinMerchantWebhooksResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListPayinMerchantWebhooks not implemented")
+}
+func (UnimplementedPayinServer) GetPayinMerchantWebhook(context.Context, *GetPayinMerchantWebhookReq) (*GetPayinMerchantWebhookResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetPayinMerchantWebhook not implemented")
 }
 func (UnimplementedPayinServer) UpsertPayinMerchantWebhook(context.Context, *UpsertPayinMerchantWebhookReq) (*UpsertPayinMerchantWebhookResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method UpsertPayinMerchantWebhook not implemented")
@@ -436,6 +580,78 @@ func _Payin_HandleChannelCallback_Handler(srv interface{}, ctx context.Context, 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Payin_HandleRefundCallback_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(HandleRefundCallbackReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PayinServer).HandleRefundCallback(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Payin_HandleRefundCallback_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PayinServer).HandleRefundCallback(ctx, req.(*HandleRefundCallbackReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Payin_SyncPayinOrder_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SyncPayinOrderReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PayinServer).SyncPayinOrder(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Payin_SyncPayinOrder_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PayinServer).SyncPayinOrder(ctx, req.(*SyncPayinOrderReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Payin_ClosePayinOrder_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ClosePayinOrderReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PayinServer).ClosePayinOrder(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Payin_ClosePayinOrder_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PayinServer).ClosePayinOrder(ctx, req.(*ClosePayinOrderReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Payin_ListPayinOrderLogs_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListPayinOrderLogsReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PayinServer).ListPayinOrderLogs(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Payin_ListPayinOrderLogs_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PayinServer).ListPayinOrderLogs(ctx, req.(*ListPayinOrderLogsReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _Payin_CreateRefund_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(CreateRefundReq)
 	if err := dec(in); err != nil {
@@ -450,6 +666,78 @@ func _Payin_CreateRefund_Handler(srv interface{}, ctx context.Context, dec func(
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(PayinServer).CreateRefund(ctx, req.(*CreateRefundReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Payin_ListPayinRefunds_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListPayinRefundsReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PayinServer).ListPayinRefunds(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Payin_ListPayinRefunds_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PayinServer).ListPayinRefunds(ctx, req.(*ListPayinRefundsReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Payin_ListPayinCreateFails_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListPayinCreateFailsReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PayinServer).ListPayinCreateFails(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Payin_ListPayinCreateFails_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PayinServer).ListPayinCreateFails(ctx, req.(*ListPayinCreateFailsReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Payin_GetMerchantPayinAuth_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetMerchantPayinAuthReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PayinServer).GetMerchantPayinAuth(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Payin_GetMerchantPayinAuth_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PayinServer).GetMerchantPayinAuth(ctx, req.(*GetMerchantPayinAuthReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Payin_UpsertPayinMerchantKey_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpsertPayinMerchantKeyReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PayinServer).UpsertPayinMerchantKey(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Payin_UpsertPayinMerchantKey_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PayinServer).UpsertPayinMerchantKey(ctx, req.(*UpsertPayinMerchantKeyReq))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -576,6 +864,24 @@ func _Payin_ListPayinMerchantWebhooks_Handler(srv interface{}, ctx context.Conte
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(PayinServer).ListPayinMerchantWebhooks(ctx, req.(*ListPayinMerchantWebhooksReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Payin_GetPayinMerchantWebhook_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetPayinMerchantWebhookReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PayinServer).GetPayinMerchantWebhook(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Payin_GetPayinMerchantWebhook_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PayinServer).GetPayinMerchantWebhook(ctx, req.(*GetPayinMerchantWebhookReq))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -712,8 +1018,40 @@ var Payin_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _Payin_HandleChannelCallback_Handler,
 		},
 		{
+			MethodName: "HandleRefundCallback",
+			Handler:    _Payin_HandleRefundCallback_Handler,
+		},
+		{
+			MethodName: "SyncPayinOrder",
+			Handler:    _Payin_SyncPayinOrder_Handler,
+		},
+		{
+			MethodName: "ClosePayinOrder",
+			Handler:    _Payin_ClosePayinOrder_Handler,
+		},
+		{
+			MethodName: "ListPayinOrderLogs",
+			Handler:    _Payin_ListPayinOrderLogs_Handler,
+		},
+		{
 			MethodName: "CreateRefund",
 			Handler:    _Payin_CreateRefund_Handler,
+		},
+		{
+			MethodName: "ListPayinRefunds",
+			Handler:    _Payin_ListPayinRefunds_Handler,
+		},
+		{
+			MethodName: "ListPayinCreateFails",
+			Handler:    _Payin_ListPayinCreateFails_Handler,
+		},
+		{
+			MethodName: "GetMerchantPayinAuth",
+			Handler:    _Payin_GetMerchantPayinAuth_Handler,
+		},
+		{
+			MethodName: "UpsertPayinMerchantKey",
+			Handler:    _Payin_UpsertPayinMerchantKey_Handler,
 		},
 		{
 			MethodName: "ListPayinMerchantKeys",
@@ -742,6 +1080,10 @@ var Payin_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ListPayinMerchantWebhooks",
 			Handler:    _Payin_ListPayinMerchantWebhooks_Handler,
+		},
+		{
+			MethodName: "GetPayinMerchantWebhook",
+			Handler:    _Payin_GetPayinMerchantWebhook_Handler,
 		},
 		{
 			MethodName: "UpsertPayinMerchantWebhook",

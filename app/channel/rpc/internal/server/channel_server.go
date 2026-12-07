@@ -7,9 +7,9 @@ package server
 import (
 	"context"
 
-	"github.com/charliswen/trade_go/app/channel/rpc/internal/logic"
-	"github.com/charliswen/trade_go/app/channel/rpc/internal/svc"
-	"github.com/charliswen/trade_go/app/channel/rpc/pb"
+	"trade_go/app/channel/rpc/internal/logic"
+	"trade_go/app/channel/rpc/internal/svc"
+	"trade_go/app/channel/rpc/pb"
 )
 
 type ChannelServer struct {

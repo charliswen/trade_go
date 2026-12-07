@@ -11,9 +11,9 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/charliswen/trade_go/app/channel/adapter"
-	"github.com/charliswen/trade_go/app/channel/model"
-	"github.com/charliswen/trade_go/app/channel/rpc/internal/svc"
+	"trade_go/app/channel/adapter"
+	"trade_go/app/channel/model"
+	"trade_go/app/channel/rpc/internal/svc"
 )
 
 // resolveTargetCode 优先使用自定义子商户账号编码（account_code），为空时回退至通道编码（channel_code）。

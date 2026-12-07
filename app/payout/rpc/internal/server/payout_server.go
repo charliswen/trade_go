@@ -7,9 +7,9 @@ package server
 import (
 	"context"
 
-	"github.com/charliswen/trade_go/app/payout/rpc/internal/logic"
-	"github.com/charliswen/trade_go/app/payout/rpc/internal/svc"
-	"github.com/charliswen/trade_go/app/payout/rpc/pb"
+	"trade_go/app/payout/rpc/internal/logic"
+	"trade_go/app/payout/rpc/internal/svc"
+	"trade_go/app/payout/rpc/pb"
 )
 
 type PayoutServer struct {
@@ -48,7 +48,52 @@ func (s *PayoutServer) HandleChannelCallback(ctx context.Context, in *pb.HandleC
 	return l.HandleChannelCallback(in)
 }
 
+func (s *PayoutServer) SyncPayoutOrder(ctx context.Context, in *pb.SyncPayoutOrderReq) (*pb.SyncPayoutOrderResp, error) {
+	l := logic.NewSyncPayoutOrderLogic(ctx, s.svcCtx)
+	return l.SyncPayoutOrder(in)
+}
+
+func (s *PayoutServer) CancelPayoutOrder(ctx context.Context, in *pb.CancelPayoutOrderReq) (*pb.CancelPayoutOrderResp, error) {
+	l := logic.NewCancelPayoutOrderLogic(ctx, s.svcCtx)
+	return l.CancelPayoutOrder(in)
+}
+
+func (s *PayoutServer) ProcessPartialRefund(ctx context.Context, in *pb.ProcessPartialRefundReq) (*pb.ProcessPartialRefundResp, error) {
+	l := logic.NewProcessPartialRefundLogic(ctx, s.svcCtx)
+	return l.ProcessPartialRefund(in)
+}
+
+func (s *PayoutServer) ListPayoutOrderLogs(ctx context.Context, in *pb.ListPayoutOrderLogsReq) (*pb.ListPayoutOrderLogsResp, error) {
+	l := logic.NewListPayoutOrderLogsLogic(ctx, s.svcCtx)
+	return l.ListPayoutOrderLogs(in)
+}
+
+func (s *PayoutServer) ListPayoutConfirms(ctx context.Context, in *pb.ListPayoutConfirmsReq) (*pb.ListPayoutConfirmsResp, error) {
+	l := logic.NewListPayoutConfirmsLogic(ctx, s.svcCtx)
+	return l.ListPayoutConfirms(in)
+}
+
+func (s *PayoutServer) ListPayoutPartialRefunds(ctx context.Context, in *pb.ListPayoutPartialRefundsReq) (*pb.ListPayoutPartialRefundsResp, error) {
+	l := logic.NewListPayoutPartialRefundsLogic(ctx, s.svcCtx)
+	return l.ListPayoutPartialRefunds(in)
+}
+
+func (s *PayoutServer) ListPayoutCreateFails(ctx context.Context, in *pb.ListPayoutCreateFailsReq) (*pb.ListPayoutCreateFailsResp, error) {
+	l := logic.NewListPayoutCreateFailsLogic(ctx, s.svcCtx)
+	return l.ListPayoutCreateFails(in)
+}
+
 // 代付接入安全管理
+func (s *PayoutServer) GetMerchantPayoutAuth(ctx context.Context, in *pb.GetMerchantPayoutAuthReq) (*pb.GetMerchantPayoutAuthResp, error) {
+	l := logic.NewGetMerchantPayoutAuthLogic(ctx, s.svcCtx)
+	return l.GetMerchantPayoutAuth(in)
+}
+
+func (s *PayoutServer) UpsertPayoutMerchantKey(ctx context.Context, in *pb.UpsertPayoutMerchantKeyReq) (*pb.UpsertPayoutMerchantKeyResp, error) {
+	l := logic.NewUpsertPayoutMerchantKeyLogic(ctx, s.svcCtx)
+	return l.UpsertPayoutMerchantKey(in)
+}
+
 func (s *PayoutServer) ListPayoutMerchantKeys(ctx context.Context, in *pb.ListPayoutMerchantKeysReq) (*pb.ListPayoutMerchantKeysResp, error) {
 	l := logic.NewListPayoutMerchantKeysLogic(ctx, s.svcCtx)
 	return l.ListPayoutMerchantKeys(in)
@@ -84,6 +129,11 @@ func (s *PayoutServer) ListPayoutMerchantWebhooks(ctx context.Context, in *pb.Li
 	return l.ListPayoutMerchantWebhooks(in)
 }
 
+func (s *PayoutServer) GetPayoutMerchantWebhook(ctx context.Context, in *pb.GetPayoutMerchantWebhookReq) (*pb.GetPayoutMerchantWebhookResp, error) {
+	l := logic.NewGetPayoutMerchantWebhookLogic(ctx, s.svcCtx)
+	return l.GetPayoutMerchantWebhook(in)
+}
+
 func (s *PayoutServer) UpsertPayoutMerchantWebhook(ctx context.Context, in *pb.UpsertPayoutMerchantWebhookReq) (*pb.UpsertPayoutMerchantWebhookResp, error) {
 	l := logic.NewUpsertPayoutMerchantWebhookLogic(ctx, s.svcCtx)
 	return l.UpsertPayoutMerchantWebhook(in)
@@ -113,6 +163,11 @@ func (s *PayoutServer) UpsertPayoutFeeRule(ctx context.Context, in *pb.UpsertPay
 func (s *PayoutServer) ListPayoutMerchantPolicies(ctx context.Context, in *pb.ListPayoutMerchantPoliciesReq) (*pb.ListPayoutMerchantPoliciesResp, error) {
 	l := logic.NewListPayoutMerchantPoliciesLogic(ctx, s.svcCtx)
 	return l.ListPayoutMerchantPolicies(in)
+}
+
+func (s *PayoutServer) GetPayoutMerchantPolicy(ctx context.Context, in *pb.GetPayoutMerchantPolicyReq) (*pb.GetPayoutMerchantPolicyResp, error) {
+	l := logic.NewGetPayoutMerchantPolicyLogic(ctx, s.svcCtx)
+	return l.GetPayoutMerchantPolicy(in)
 }
 
 func (s *PayoutServer) UpsertPayoutMerchantPolicy(ctx context.Context, in *pb.UpsertPayoutMerchantPolicyReq) (*pb.UpsertPayoutMerchantPolicyResp, error) {

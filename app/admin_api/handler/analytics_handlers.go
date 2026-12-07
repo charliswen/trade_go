@@ -4,12 +4,12 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"github.com/charliswen/trade_go/app/admin_api/perm"
-	"github.com/charliswen/trade_go/app/admin_api/svc"
-	anapb "github.com/charliswen/trade_go/app/analytics/rpc/pb"
-	"github.com/charliswen/trade_go/pkg/adminauth"
-	"github.com/charliswen/trade_go/pkg/errx"
-	"github.com/charliswen/trade_go/pkg/trace"
+	"trade_go/app/admin_api/perm"
+	"trade_go/app/admin_api/svc"
+	anapb "trade_go/app/analytics/rpc/pb"
+	"trade_go/pkg/adminauth"
+	"trade_go/pkg/errx"
+	"trade_go/pkg/trace"
 )
 
 // analyticsRoutes 声明数据看板与统计报表导出域后台路由（转发至 analytics-rpc）。

@@ -24,6 +24,15 @@ const (
 	Payout_ListPayoutOrders_FullMethodName              = "/payout.Payout/ListPayoutOrders"
 	Payout_ApproveConfirm_FullMethodName                = "/payout.Payout/ApproveConfirm"
 	Payout_HandleChannelCallback_FullMethodName         = "/payout.Payout/HandleChannelCallback"
+	Payout_SyncPayoutOrder_FullMethodName               = "/payout.Payout/SyncPayoutOrder"
+	Payout_CancelPayoutOrder_FullMethodName             = "/payout.Payout/CancelPayoutOrder"
+	Payout_ProcessPartialRefund_FullMethodName          = "/payout.Payout/ProcessPartialRefund"
+	Payout_ListPayoutOrderLogs_FullMethodName           = "/payout.Payout/ListPayoutOrderLogs"
+	Payout_ListPayoutConfirms_FullMethodName            = "/payout.Payout/ListPayoutConfirms"
+	Payout_ListPayoutPartialRefunds_FullMethodName      = "/payout.Payout/ListPayoutPartialRefunds"
+	Payout_ListPayoutCreateFails_FullMethodName         = "/payout.Payout/ListPayoutCreateFails"
+	Payout_GetMerchantPayoutAuth_FullMethodName         = "/payout.Payout/GetMerchantPayoutAuth"
+	Payout_UpsertPayoutMerchantKey_FullMethodName       = "/payout.Payout/UpsertPayoutMerchantKey"
 	Payout_ListPayoutMerchantKeys_FullMethodName        = "/payout.Payout/ListPayoutMerchantKeys"
 	Payout_CreatePayoutMerchantKey_FullMethodName       = "/payout.Payout/CreatePayoutMerchantKey"
 	Payout_UpdatePayoutMerchantKeyStatus_FullMethodName = "/payout.Payout/UpdatePayoutMerchantKeyStatus"
@@ -31,12 +40,14 @@ const (
 	Payout_UpsertPayoutMerchantIP_FullMethodName        = "/payout.Payout/UpsertPayoutMerchantIP"
 	Payout_DeletePayoutMerchantIP_FullMethodName        = "/payout.Payout/DeletePayoutMerchantIP"
 	Payout_ListPayoutMerchantWebhooks_FullMethodName    = "/payout.Payout/ListPayoutMerchantWebhooks"
+	Payout_GetPayoutMerchantWebhook_FullMethodName      = "/payout.Payout/GetPayoutMerchantWebhook"
 	Payout_UpsertPayoutMerchantWebhook_FullMethodName   = "/payout.Payout/UpsertPayoutMerchantWebhook"
 	Payout_ListPayoutMerchantProducts_FullMethodName    = "/payout.Payout/ListPayoutMerchantProducts"
 	Payout_UpsertPayoutMerchantProduct_FullMethodName   = "/payout.Payout/UpsertPayoutMerchantProduct"
 	Payout_ListPayoutFeeRules_FullMethodName            = "/payout.Payout/ListPayoutFeeRules"
 	Payout_UpsertPayoutFeeRule_FullMethodName           = "/payout.Payout/UpsertPayoutFeeRule"
 	Payout_ListPayoutMerchantPolicies_FullMethodName    = "/payout.Payout/ListPayoutMerchantPolicies"
+	Payout_GetPayoutMerchantPolicy_FullMethodName       = "/payout.Payout/GetPayoutMerchantPolicy"
 	Payout_UpsertPayoutMerchantPolicy_FullMethodName    = "/payout.Payout/UpsertPayoutMerchantPolicy"
 	Payout_ResolvePayoutAPIAuth_FullMethodName          = "/payout.Payout/ResolvePayoutAPIAuth"
 )
@@ -50,7 +61,16 @@ type PayoutClient interface {
 	ListPayoutOrders(ctx context.Context, in *ListPayoutOrdersReq, opts ...grpc.CallOption) (*ListPayoutOrdersResp, error)
 	ApproveConfirm(ctx context.Context, in *ApproveConfirmReq, opts ...grpc.CallOption) (*ApproveConfirmResp, error)
 	HandleChannelCallback(ctx context.Context, in *HandleChannelCallbackReq, opts ...grpc.CallOption) (*HandleChannelCallbackResp, error)
+	SyncPayoutOrder(ctx context.Context, in *SyncPayoutOrderReq, opts ...grpc.CallOption) (*SyncPayoutOrderResp, error)
+	CancelPayoutOrder(ctx context.Context, in *CancelPayoutOrderReq, opts ...grpc.CallOption) (*CancelPayoutOrderResp, error)
+	ProcessPartialRefund(ctx context.Context, in *ProcessPartialRefundReq, opts ...grpc.CallOption) (*ProcessPartialRefundResp, error)
+	ListPayoutOrderLogs(ctx context.Context, in *ListPayoutOrderLogsReq, opts ...grpc.CallOption) (*ListPayoutOrderLogsResp, error)
+	ListPayoutConfirms(ctx context.Context, in *ListPayoutConfirmsReq, opts ...grpc.CallOption) (*ListPayoutConfirmsResp, error)
+	ListPayoutPartialRefunds(ctx context.Context, in *ListPayoutPartialRefundsReq, opts ...grpc.CallOption) (*ListPayoutPartialRefundsResp, error)
+	ListPayoutCreateFails(ctx context.Context, in *ListPayoutCreateFailsReq, opts ...grpc.CallOption) (*ListPayoutCreateFailsResp, error)
 	// 代付接入安全管理
+	GetMerchantPayoutAuth(ctx context.Context, in *GetMerchantPayoutAuthReq, opts ...grpc.CallOption) (*GetMerchantPayoutAuthResp, error)
+	UpsertPayoutMerchantKey(ctx context.Context, in *UpsertPayoutMerchantKeyReq, opts ...grpc.CallOption) (*UpsertPayoutMerchantKeyResp, error)
 	ListPayoutMerchantKeys(ctx context.Context, in *ListPayoutMerchantKeysReq, opts ...grpc.CallOption) (*ListPayoutMerchantKeysResp, error)
 	CreatePayoutMerchantKey(ctx context.Context, in *CreatePayoutMerchantKeyReq, opts ...grpc.CallOption) (*CreatePayoutMerchantKeyResp, error)
 	UpdatePayoutMerchantKeyStatus(ctx context.Context, in *UpdatePayoutMerchantKeyStatusReq, opts ...grpc.CallOption) (*UpdatePayoutMerchantKeyStatusResp, error)
@@ -58,6 +78,7 @@ type PayoutClient interface {
 	UpsertPayoutMerchantIP(ctx context.Context, in *UpsertPayoutMerchantIPReq, opts ...grpc.CallOption) (*UpsertPayoutMerchantIPResp, error)
 	DeletePayoutMerchantIP(ctx context.Context, in *DeletePayoutMerchantIPReq, opts ...grpc.CallOption) (*DeletePayoutMerchantIPResp, error)
 	ListPayoutMerchantWebhooks(ctx context.Context, in *ListPayoutMerchantWebhooksReq, opts ...grpc.CallOption) (*ListPayoutMerchantWebhooksResp, error)
+	GetPayoutMerchantWebhook(ctx context.Context, in *GetPayoutMerchantWebhookReq, opts ...grpc.CallOption) (*GetPayoutMerchantWebhookResp, error)
 	UpsertPayoutMerchantWebhook(ctx context.Context, in *UpsertPayoutMerchantWebhookReq, opts ...grpc.CallOption) (*UpsertPayoutMerchantWebhookResp, error)
 	// 代付产品限额、收费规则与风控策略
 	ListPayoutMerchantProducts(ctx context.Context, in *ListPayoutMerchantProductsReq, opts ...grpc.CallOption) (*ListPayoutMerchantProductsResp, error)
@@ -65,6 +86,7 @@ type PayoutClient interface {
 	ListPayoutFeeRules(ctx context.Context, in *ListPayoutFeeRulesReq, opts ...grpc.CallOption) (*ListPayoutFeeRulesResp, error)
 	UpsertPayoutFeeRule(ctx context.Context, in *UpsertPayoutFeeRuleReq, opts ...grpc.CallOption) (*UpsertPayoutFeeRuleResp, error)
 	ListPayoutMerchantPolicies(ctx context.Context, in *ListPayoutMerchantPoliciesReq, opts ...grpc.CallOption) (*ListPayoutMerchantPoliciesResp, error)
+	GetPayoutMerchantPolicy(ctx context.Context, in *GetPayoutMerchantPolicyReq, opts ...grpc.CallOption) (*GetPayoutMerchantPolicyResp, error)
 	UpsertPayoutMerchantPolicy(ctx context.Context, in *UpsertPayoutMerchantPolicyReq, opts ...grpc.CallOption) (*UpsertPayoutMerchantPolicyResp, error)
 	// 网关内网鉴权解析
 	ResolvePayoutAPIAuth(ctx context.Context, in *ResolvePayoutAPIAuthReq, opts ...grpc.CallOption) (*ResolvePayoutAPIAuthResp, error)
@@ -122,6 +144,96 @@ func (c *payoutClient) HandleChannelCallback(ctx context.Context, in *HandleChan
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(HandleChannelCallbackResp)
 	err := c.cc.Invoke(ctx, Payout_HandleChannelCallback_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *payoutClient) SyncPayoutOrder(ctx context.Context, in *SyncPayoutOrderReq, opts ...grpc.CallOption) (*SyncPayoutOrderResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SyncPayoutOrderResp)
+	err := c.cc.Invoke(ctx, Payout_SyncPayoutOrder_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *payoutClient) CancelPayoutOrder(ctx context.Context, in *CancelPayoutOrderReq, opts ...grpc.CallOption) (*CancelPayoutOrderResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CancelPayoutOrderResp)
+	err := c.cc.Invoke(ctx, Payout_CancelPayoutOrder_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *payoutClient) ProcessPartialRefund(ctx context.Context, in *ProcessPartialRefundReq, opts ...grpc.CallOption) (*ProcessPartialRefundResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ProcessPartialRefundResp)
+	err := c.cc.Invoke(ctx, Payout_ProcessPartialRefund_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *payoutClient) ListPayoutOrderLogs(ctx context.Context, in *ListPayoutOrderLogsReq, opts ...grpc.CallOption) (*ListPayoutOrderLogsResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListPayoutOrderLogsResp)
+	err := c.cc.Invoke(ctx, Payout_ListPayoutOrderLogs_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *payoutClient) ListPayoutConfirms(ctx context.Context, in *ListPayoutConfirmsReq, opts ...grpc.CallOption) (*ListPayoutConfirmsResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListPayoutConfirmsResp)
+	err := c.cc.Invoke(ctx, Payout_ListPayoutConfirms_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *payoutClient) ListPayoutPartialRefunds(ctx context.Context, in *ListPayoutPartialRefundsReq, opts ...grpc.CallOption) (*ListPayoutPartialRefundsResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListPayoutPartialRefundsResp)
+	err := c.cc.Invoke(ctx, Payout_ListPayoutPartialRefunds_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *payoutClient) ListPayoutCreateFails(ctx context.Context, in *ListPayoutCreateFailsReq, opts ...grpc.CallOption) (*ListPayoutCreateFailsResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListPayoutCreateFailsResp)
+	err := c.cc.Invoke(ctx, Payout_ListPayoutCreateFails_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *payoutClient) GetMerchantPayoutAuth(ctx context.Context, in *GetMerchantPayoutAuthReq, opts ...grpc.CallOption) (*GetMerchantPayoutAuthResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetMerchantPayoutAuthResp)
+	err := c.cc.Invoke(ctx, Payout_GetMerchantPayoutAuth_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *payoutClient) UpsertPayoutMerchantKey(ctx context.Context, in *UpsertPayoutMerchantKeyReq, opts ...grpc.CallOption) (*UpsertPayoutMerchantKeyResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpsertPayoutMerchantKeyResp)
+	err := c.cc.Invoke(ctx, Payout_UpsertPayoutMerchantKey_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -198,6 +310,16 @@ func (c *payoutClient) ListPayoutMerchantWebhooks(ctx context.Context, in *ListP
 	return out, nil
 }
 
+func (c *payoutClient) GetPayoutMerchantWebhook(ctx context.Context, in *GetPayoutMerchantWebhookReq, opts ...grpc.CallOption) (*GetPayoutMerchantWebhookResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetPayoutMerchantWebhookResp)
+	err := c.cc.Invoke(ctx, Payout_GetPayoutMerchantWebhook_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *payoutClient) UpsertPayoutMerchantWebhook(ctx context.Context, in *UpsertPayoutMerchantWebhookReq, opts ...grpc.CallOption) (*UpsertPayoutMerchantWebhookResp, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(UpsertPayoutMerchantWebhookResp)
@@ -258,6 +380,16 @@ func (c *payoutClient) ListPayoutMerchantPolicies(ctx context.Context, in *ListP
 	return out, nil
 }
 
+func (c *payoutClient) GetPayoutMerchantPolicy(ctx context.Context, in *GetPayoutMerchantPolicyReq, opts ...grpc.CallOption) (*GetPayoutMerchantPolicyResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetPayoutMerchantPolicyResp)
+	err := c.cc.Invoke(ctx, Payout_GetPayoutMerchantPolicy_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *payoutClient) UpsertPayoutMerchantPolicy(ctx context.Context, in *UpsertPayoutMerchantPolicyReq, opts ...grpc.CallOption) (*UpsertPayoutMerchantPolicyResp, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(UpsertPayoutMerchantPolicyResp)
@@ -287,7 +419,16 @@ type PayoutServer interface {
 	ListPayoutOrders(context.Context, *ListPayoutOrdersReq) (*ListPayoutOrdersResp, error)
 	ApproveConfirm(context.Context, *ApproveConfirmReq) (*ApproveConfirmResp, error)
 	HandleChannelCallback(context.Context, *HandleChannelCallbackReq) (*HandleChannelCallbackResp, error)
+	SyncPayoutOrder(context.Context, *SyncPayoutOrderReq) (*SyncPayoutOrderResp, error)
+	CancelPayoutOrder(context.Context, *CancelPayoutOrderReq) (*CancelPayoutOrderResp, error)
+	ProcessPartialRefund(context.Context, *ProcessPartialRefundReq) (*ProcessPartialRefundResp, error)
+	ListPayoutOrderLogs(context.Context, *ListPayoutOrderLogsReq) (*ListPayoutOrderLogsResp, error)
+	ListPayoutConfirms(context.Context, *ListPayoutConfirmsReq) (*ListPayoutConfirmsResp, error)
+	ListPayoutPartialRefunds(context.Context, *ListPayoutPartialRefundsReq) (*ListPayoutPartialRefundsResp, error)
+	ListPayoutCreateFails(context.Context, *ListPayoutCreateFailsReq) (*ListPayoutCreateFailsResp, error)
 	// 代付接入安全管理
+	GetMerchantPayoutAuth(context.Context, *GetMerchantPayoutAuthReq) (*GetMerchantPayoutAuthResp, error)
+	UpsertPayoutMerchantKey(context.Context, *UpsertPayoutMerchantKeyReq) (*UpsertPayoutMerchantKeyResp, error)
 	ListPayoutMerchantKeys(context.Context, *ListPayoutMerchantKeysReq) (*ListPayoutMerchantKeysResp, error)
 	CreatePayoutMerchantKey(context.Context, *CreatePayoutMerchantKeyReq) (*CreatePayoutMerchantKeyResp, error)
 	UpdatePayoutMerchantKeyStatus(context.Context, *UpdatePayoutMerchantKeyStatusReq) (*UpdatePayoutMerchantKeyStatusResp, error)
@@ -295,6 +436,7 @@ type PayoutServer interface {
 	UpsertPayoutMerchantIP(context.Context, *UpsertPayoutMerchantIPReq) (*UpsertPayoutMerchantIPResp, error)
 	DeletePayoutMerchantIP(context.Context, *DeletePayoutMerchantIPReq) (*DeletePayoutMerchantIPResp, error)
 	ListPayoutMerchantWebhooks(context.Context, *ListPayoutMerchantWebhooksReq) (*ListPayoutMerchantWebhooksResp, error)
+	GetPayoutMerchantWebhook(context.Context, *GetPayoutMerchantWebhookReq) (*GetPayoutMerchantWebhookResp, error)
 	UpsertPayoutMerchantWebhook(context.Context, *UpsertPayoutMerchantWebhookReq) (*UpsertPayoutMerchantWebhookResp, error)
 	// 代付产品限额、收费规则与风控策略
 	ListPayoutMerchantProducts(context.Context, *ListPayoutMerchantProductsReq) (*ListPayoutMerchantProductsResp, error)
@@ -302,6 +444,7 @@ type PayoutServer interface {
 	ListPayoutFeeRules(context.Context, *ListPayoutFeeRulesReq) (*ListPayoutFeeRulesResp, error)
 	UpsertPayoutFeeRule(context.Context, *UpsertPayoutFeeRuleReq) (*UpsertPayoutFeeRuleResp, error)
 	ListPayoutMerchantPolicies(context.Context, *ListPayoutMerchantPoliciesReq) (*ListPayoutMerchantPoliciesResp, error)
+	GetPayoutMerchantPolicy(context.Context, *GetPayoutMerchantPolicyReq) (*GetPayoutMerchantPolicyResp, error)
 	UpsertPayoutMerchantPolicy(context.Context, *UpsertPayoutMerchantPolicyReq) (*UpsertPayoutMerchantPolicyResp, error)
 	// 网关内网鉴权解析
 	ResolvePayoutAPIAuth(context.Context, *ResolvePayoutAPIAuthReq) (*ResolvePayoutAPIAuthResp, error)
@@ -330,6 +473,33 @@ func (UnimplementedPayoutServer) ApproveConfirm(context.Context, *ApproveConfirm
 func (UnimplementedPayoutServer) HandleChannelCallback(context.Context, *HandleChannelCallbackReq) (*HandleChannelCallbackResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method HandleChannelCallback not implemented")
 }
+func (UnimplementedPayoutServer) SyncPayoutOrder(context.Context, *SyncPayoutOrderReq) (*SyncPayoutOrderResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method SyncPayoutOrder not implemented")
+}
+func (UnimplementedPayoutServer) CancelPayoutOrder(context.Context, *CancelPayoutOrderReq) (*CancelPayoutOrderResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method CancelPayoutOrder not implemented")
+}
+func (UnimplementedPayoutServer) ProcessPartialRefund(context.Context, *ProcessPartialRefundReq) (*ProcessPartialRefundResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method ProcessPartialRefund not implemented")
+}
+func (UnimplementedPayoutServer) ListPayoutOrderLogs(context.Context, *ListPayoutOrderLogsReq) (*ListPayoutOrderLogsResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListPayoutOrderLogs not implemented")
+}
+func (UnimplementedPayoutServer) ListPayoutConfirms(context.Context, *ListPayoutConfirmsReq) (*ListPayoutConfirmsResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListPayoutConfirms not implemented")
+}
+func (UnimplementedPayoutServer) ListPayoutPartialRefunds(context.Context, *ListPayoutPartialRefundsReq) (*ListPayoutPartialRefundsResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListPayoutPartialRefunds not implemented")
+}
+func (UnimplementedPayoutServer) ListPayoutCreateFails(context.Context, *ListPayoutCreateFailsReq) (*ListPayoutCreateFailsResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListPayoutCreateFails not implemented")
+}
+func (UnimplementedPayoutServer) GetMerchantPayoutAuth(context.Context, *GetMerchantPayoutAuthReq) (*GetMerchantPayoutAuthResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetMerchantPayoutAuth not implemented")
+}
+func (UnimplementedPayoutServer) UpsertPayoutMerchantKey(context.Context, *UpsertPayoutMerchantKeyReq) (*UpsertPayoutMerchantKeyResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpsertPayoutMerchantKey not implemented")
+}
 func (UnimplementedPayoutServer) ListPayoutMerchantKeys(context.Context, *ListPayoutMerchantKeysReq) (*ListPayoutMerchantKeysResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListPayoutMerchantKeys not implemented")
 }
@@ -351,6 +521,9 @@ func (UnimplementedPayoutServer) DeletePayoutMerchantIP(context.Context, *Delete
 func (UnimplementedPayoutServer) ListPayoutMerchantWebhooks(context.Context, *ListPayoutMerchantWebhooksReq) (*ListPayoutMerchantWebhooksResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListPayoutMerchantWebhooks not implemented")
 }
+func (UnimplementedPayoutServer) GetPayoutMerchantWebhook(context.Context, *GetPayoutMerchantWebhookReq) (*GetPayoutMerchantWebhookResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetPayoutMerchantWebhook not implemented")
+}
 func (UnimplementedPayoutServer) UpsertPayoutMerchantWebhook(context.Context, *UpsertPayoutMerchantWebhookReq) (*UpsertPayoutMerchantWebhookResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method UpsertPayoutMerchantWebhook not implemented")
 }
@@ -368,6 +541,9 @@ func (UnimplementedPayoutServer) UpsertPayoutFeeRule(context.Context, *UpsertPay
 }
 func (UnimplementedPayoutServer) ListPayoutMerchantPolicies(context.Context, *ListPayoutMerchantPoliciesReq) (*ListPayoutMerchantPoliciesResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListPayoutMerchantPolicies not implemented")
+}
+func (UnimplementedPayoutServer) GetPayoutMerchantPolicy(context.Context, *GetPayoutMerchantPolicyReq) (*GetPayoutMerchantPolicyResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetPayoutMerchantPolicy not implemented")
 }
 func (UnimplementedPayoutServer) UpsertPayoutMerchantPolicy(context.Context, *UpsertPayoutMerchantPolicyReq) (*UpsertPayoutMerchantPolicyResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method UpsertPayoutMerchantPolicy not implemented")
@@ -482,6 +658,168 @@ func _Payout_HandleChannelCallback_Handler(srv interface{}, ctx context.Context,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(PayoutServer).HandleChannelCallback(ctx, req.(*HandleChannelCallbackReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Payout_SyncPayoutOrder_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SyncPayoutOrderReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PayoutServer).SyncPayoutOrder(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Payout_SyncPayoutOrder_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PayoutServer).SyncPayoutOrder(ctx, req.(*SyncPayoutOrderReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Payout_CancelPayoutOrder_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CancelPayoutOrderReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PayoutServer).CancelPayoutOrder(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Payout_CancelPayoutOrder_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PayoutServer).CancelPayoutOrder(ctx, req.(*CancelPayoutOrderReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Payout_ProcessPartialRefund_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ProcessPartialRefundReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PayoutServer).ProcessPartialRefund(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Payout_ProcessPartialRefund_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PayoutServer).ProcessPartialRefund(ctx, req.(*ProcessPartialRefundReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Payout_ListPayoutOrderLogs_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListPayoutOrderLogsReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PayoutServer).ListPayoutOrderLogs(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Payout_ListPayoutOrderLogs_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PayoutServer).ListPayoutOrderLogs(ctx, req.(*ListPayoutOrderLogsReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Payout_ListPayoutConfirms_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListPayoutConfirmsReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PayoutServer).ListPayoutConfirms(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Payout_ListPayoutConfirms_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PayoutServer).ListPayoutConfirms(ctx, req.(*ListPayoutConfirmsReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Payout_ListPayoutPartialRefunds_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListPayoutPartialRefundsReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PayoutServer).ListPayoutPartialRefunds(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Payout_ListPayoutPartialRefunds_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PayoutServer).ListPayoutPartialRefunds(ctx, req.(*ListPayoutPartialRefundsReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Payout_ListPayoutCreateFails_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListPayoutCreateFailsReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PayoutServer).ListPayoutCreateFails(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Payout_ListPayoutCreateFails_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PayoutServer).ListPayoutCreateFails(ctx, req.(*ListPayoutCreateFailsReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Payout_GetMerchantPayoutAuth_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetMerchantPayoutAuthReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PayoutServer).GetMerchantPayoutAuth(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Payout_GetMerchantPayoutAuth_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PayoutServer).GetMerchantPayoutAuth(ctx, req.(*GetMerchantPayoutAuthReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Payout_UpsertPayoutMerchantKey_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpsertPayoutMerchantKeyReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PayoutServer).UpsertPayoutMerchantKey(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Payout_UpsertPayoutMerchantKey_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PayoutServer).UpsertPayoutMerchantKey(ctx, req.(*UpsertPayoutMerchantKeyReq))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -612,6 +950,24 @@ func _Payout_ListPayoutMerchantWebhooks_Handler(srv interface{}, ctx context.Con
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Payout_GetPayoutMerchantWebhook_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetPayoutMerchantWebhookReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PayoutServer).GetPayoutMerchantWebhook(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Payout_GetPayoutMerchantWebhook_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PayoutServer).GetPayoutMerchantWebhook(ctx, req.(*GetPayoutMerchantWebhookReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _Payout_UpsertPayoutMerchantWebhook_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(UpsertPayoutMerchantWebhookReq)
 	if err := dec(in); err != nil {
@@ -720,6 +1076,24 @@ func _Payout_ListPayoutMerchantPolicies_Handler(srv interface{}, ctx context.Con
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Payout_GetPayoutMerchantPolicy_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetPayoutMerchantPolicyReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PayoutServer).GetPayoutMerchantPolicy(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Payout_GetPayoutMerchantPolicy_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PayoutServer).GetPayoutMerchantPolicy(ctx, req.(*GetPayoutMerchantPolicyReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _Payout_UpsertPayoutMerchantPolicy_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(UpsertPayoutMerchantPolicyReq)
 	if err := dec(in); err != nil {
@@ -784,6 +1158,42 @@ var Payout_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _Payout_HandleChannelCallback_Handler,
 		},
 		{
+			MethodName: "SyncPayoutOrder",
+			Handler:    _Payout_SyncPayoutOrder_Handler,
+		},
+		{
+			MethodName: "CancelPayoutOrder",
+			Handler:    _Payout_CancelPayoutOrder_Handler,
+		},
+		{
+			MethodName: "ProcessPartialRefund",
+			Handler:    _Payout_ProcessPartialRefund_Handler,
+		},
+		{
+			MethodName: "ListPayoutOrderLogs",
+			Handler:    _Payout_ListPayoutOrderLogs_Handler,
+		},
+		{
+			MethodName: "ListPayoutConfirms",
+			Handler:    _Payout_ListPayoutConfirms_Handler,
+		},
+		{
+			MethodName: "ListPayoutPartialRefunds",
+			Handler:    _Payout_ListPayoutPartialRefunds_Handler,
+		},
+		{
+			MethodName: "ListPayoutCreateFails",
+			Handler:    _Payout_ListPayoutCreateFails_Handler,
+		},
+		{
+			MethodName: "GetMerchantPayoutAuth",
+			Handler:    _Payout_GetMerchantPayoutAuth_Handler,
+		},
+		{
+			MethodName: "UpsertPayoutMerchantKey",
+			Handler:    _Payout_UpsertPayoutMerchantKey_Handler,
+		},
+		{
 			MethodName: "ListPayoutMerchantKeys",
 			Handler:    _Payout_ListPayoutMerchantKeys_Handler,
 		},
@@ -812,6 +1222,10 @@ var Payout_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _Payout_ListPayoutMerchantWebhooks_Handler,
 		},
 		{
+			MethodName: "GetPayoutMerchantWebhook",
+			Handler:    _Payout_GetPayoutMerchantWebhook_Handler,
+		},
+		{
 			MethodName: "UpsertPayoutMerchantWebhook",
 			Handler:    _Payout_UpsertPayoutMerchantWebhook_Handler,
 		},
@@ -834,6 +1248,10 @@ var Payout_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ListPayoutMerchantPolicies",
 			Handler:    _Payout_ListPayoutMerchantPolicies_Handler,
+		},
+		{
+			MethodName: "GetPayoutMerchantPolicy",
+			Handler:    _Payout_GetPayoutMerchantPolicy_Handler,
 		},
 		{
 			MethodName: "UpsertPayoutMerchantPolicy",

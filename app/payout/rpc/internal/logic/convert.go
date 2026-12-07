@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/charliswen/trade_go/app/payout/model"
-	"github.com/charliswen/trade_go/app/payout/rpc/pb"
+	"trade_go/app/payout/model"
+	"trade_go/app/payout/rpc/pb"
 )
 
 // toPayoutMerchantKeyInfo 将代付密钥实体转换为 gRPC 视图对象；绝不向外返回 secret_ciphertext 或明文 HMAC 密钥。
@@ -121,10 +121,10 @@ func toPayoutFeeRuleInfo(m *model.TPayoutFeeRule) *pb.PayoutFeeRuleInfo {
 		MinFee:        m.MinFee.String(),
 		MaxFee:        m.MaxFee.String(),
 		FeeCurrency:   m.FeeCurrency,
-		Priority:      int32(m.Priority),
+		Priority:      m.Priority,
 		EffectiveAt:   m.EffectiveAt.UTC().Format(time.RFC3339),
 		ExpiredAt:     formatNullTime(m.ExpiredAt),
-		Version:       uint32(m.Version),
+		Version:       uint64(m.Version),
 		Status:        int32(m.Status),
 		Remark:        m.Remark,
 		CreatedAt:     m.CreatedAt.UTC().Format(time.RFC3339),
@@ -185,4 +185,14 @@ func formatNullTime(nt sql.NullTime) string {
 		return nt.Time.UTC().Format(time.RFC3339)
 	}
 	return ""
+}
+
+// webhookToPB 兼容代付回调查询 handler 的命名转换别名。
+func webhookToPB(m *model.TPayoutMerchantWebhook) *pb.PayoutMerchantWebhookInfo {
+	return toPayoutMerchantWebhookInfo(m)
+}
+
+// policyToPB 兼容代付策略查询 handler 的命名转换别名。
+func policyToPB(m *model.TPayoutMerchantPolicy) *pb.PayoutMerchantPolicyInfo {
+	return toPayoutMerchantPolicyInfo(m)
 }

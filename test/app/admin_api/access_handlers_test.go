@@ -14,15 +14,15 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/charliswen/trade_go/app/admin_api/handler"
-	"github.com/charliswen/trade_go/app/admin_api/perm"
-	"github.com/charliswen/trade_go/app/admin_api/svc"
-	"github.com/charliswen/trade_go/app/payin/rpc/payin"
-	payinpb "github.com/charliswen/trade_go/app/payin/rpc/pb"
-	"github.com/charliswen/trade_go/app/payout/rpc/payout"
-	payoutpb "github.com/charliswen/trade_go/app/payout/rpc/pb"
-	"github.com/charliswen/trade_go/pkg/errx"
-	"github.com/charliswen/trade_go/pkg/health"
+	"trade_go/app/admin_api/handler"
+	"trade_go/app/admin_api/perm"
+	"trade_go/app/admin_api/svc"
+	"trade_go/app/payin/rpc/payin"
+	payinpb "trade_go/app/payin/rpc/pb"
+	"trade_go/app/payout/rpc/payout"
+	payoutpb "trade_go/app/payout/rpc/pb"
+	"trade_go/pkg/errx"
+	"trade_go/pkg/health"
 )
 
 // stubPayinRPC 为 admin_api 接入安全与收费单测提供 payin-rpc 内存桩实现。

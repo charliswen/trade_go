@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/charliswen/trade_go/app/payin/domain"
+	"trade_go/app/payin/domain"
 )
 
 // TestPayinAccessDomainValidators 验证代收接入安全的纯领域校验不变量：

@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/charliswen/trade_go/pkg/hotcache"
+	"trade_go/pkg/hotcache"
 )
 
 type fakeL2Store struct {

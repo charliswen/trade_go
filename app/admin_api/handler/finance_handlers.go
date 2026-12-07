@@ -3,10 +3,10 @@ package handler
 import (
 	"net/http"
 
-	"github.com/charliswen/trade_go/app/admin_api/perm"
-	"github.com/charliswen/trade_go/app/admin_api/svc"
-	ledgerpb "github.com/charliswen/trade_go/app/ledger/rpc/pb"
-	"github.com/charliswen/trade_go/pkg/errx"
+	"trade_go/app/admin_api/perm"
+	"trade_go/app/admin_api/svc"
+	ledgerpb "trade_go/app/ledger/rpc/pb"
+	"trade_go/pkg/errx"
 )
 
 // financeRoutes 声明财务与账务清结算域后台路由（转发至 ledger-rpc）。

@@ -5,7 +5,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/charliswen/trade_go/pkg/payutil"
+	"trade_go/pkg/payutil"
 )
 
 // TestCardLuhnSchemeAndBIN 验证银行卡 Luhn 校验、主流国际卡组织识别及 6/8 位 BIN 提取。

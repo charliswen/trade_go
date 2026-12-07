@@ -70,12 +70,12 @@ jobs:
       - name: Go test with race detector
         run: go test -race -count=1 ./test/...
 
-      - name: Build all 13 services
+      - name: Build all services & jobs
         run: |
           mkdir -p bin
           for svc in \
             ./app/admin_api ./app/gateway ./app/portal ./app/webhook \
-            ./app/merchant/rpc ./app/channel/rpc ./app/ledger/rpc \
+            ./app/merchant/rpc ./app/channel/rpc ./app/channel/job ./app/ledger/rpc \
             ./app/payin/rpc ./app/payout/rpc ./app/risk/rpc \
             ./app/notify/rpc ./app/im/rpc ./app/analytics/rpc; do
             echo "Building $svc ..."

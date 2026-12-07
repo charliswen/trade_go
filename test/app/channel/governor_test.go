@@ -7,8 +7,8 @@ import (
 
 	"github.com/shopspring/decimal"
 
-	"github.com/charliswen/trade_go/app/channel/governor"
-	"github.com/charliswen/trade_go/app/channel/router"
+	"trade_go/app/channel/governor"
+	"trade_go/app/channel/router"
 )
 
 // TestScheduleDailyCrossMidnightAndWeekly 验证每日跨午夜维护窗口、每周跨午夜昨日周几回溯、

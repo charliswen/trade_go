@@ -14,7 +14,7 @@ import (
 
 	"github.com/shopspring/decimal"
 
-	pkcrypto "github.com/charliswen/trade_go/pkg/crypto"
+	pkcrypto "trade_go/pkg/crypto"
 )
 
 // PayinEnvelope 定义 PayPlus 代收 API 的混合加密请求外层报文。

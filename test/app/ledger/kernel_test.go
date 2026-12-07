@@ -7,7 +7,7 @@ import (
 
 	"github.com/shopspring/decimal"
 
-	"github.com/charliswen/trade_go/app/ledger/kernel"
+	"trade_go/app/ledger/kernel"
 )
 
 func baseAccounts() (merchant, clearing, fee, advance kernel.AccountState) {

@@ -1012,27 +1012,33 @@ func (x *UpsertChannelResp) GetChannel() *ChannelInfo {
 
 // 通道子商户账号（MID）信息（严禁返回明文密钥）。
 type ChannelAccountInfo struct {
-	state              protoimpl.MessageState `protogen:"open.v1"`
-	Id                 uint64                 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
-	AccountCode        string                 `protobuf:"bytes,2,opt,name=account_code,json=accountCode,proto3" json:"account_code,omitempty"`
-	ChannelId          uint64                 `protobuf:"varint,3,opt,name=channel_id,json=channelId,proto3" json:"channel_id,omitempty"`
-	ChannelCode        string                 `protobuf:"bytes,4,opt,name=channel_code,json=channelCode,proto3" json:"channel_code,omitempty"`
-	AccountName        string                 `protobuf:"bytes,5,opt,name=account_name,json=accountName,proto3" json:"account_name,omitempty"`
-	Mid                string                 `protobuf:"bytes,6,opt,name=mid,proto3" json:"mid,omitempty"`
-	HasCredentials     bool                   `protobuf:"varint,7,opt,name=has_credentials,json=hasCredentials,proto3" json:"has_credentials,omitempty"` // 是否已配置加密凭据
-	ExtraConfigJson    string                 `protobuf:"bytes,8,opt,name=extra_config_json,json=extraConfigJson,proto3" json:"extra_config_json,omitempty"`
-	EgressProxy        string                 `protobuf:"bytes,9,opt,name=egress_proxy,json=egressProxy,proto3" json:"egress_proxy,omitempty"`
-	SettlementCurrency string                 `protobuf:"bytes,10,opt,name=settlement_currency,json=settlementCurrency,proto3" json:"settlement_currency,omitempty"`
-	DailyLimit         string                 `protobuf:"bytes,11,opt,name=daily_limit,json=dailyLimit,proto3" json:"daily_limit,omitempty"`
-	MonthlyLimit       string                 `protobuf:"bytes,12,opt,name=monthly_limit,json=monthlyLimit,proto3" json:"monthly_limit,omitempty"`
-	LimitCurrency      string                 `protobuf:"bytes,13,opt,name=limit_currency,json=limitCurrency,proto3" json:"limit_currency,omitempty"`
-	LimitTimezone      string                 `protobuf:"bytes,14,opt,name=limit_timezone,json=limitTimezone,proto3" json:"limit_timezone,omitempty"`
-	Weight             int64                  `protobuf:"varint,15,opt,name=weight,proto3" json:"weight,omitempty"`
-	Status             int32                  `protobuf:"varint,16,opt,name=status,proto3" json:"status,omitempty"`
-	Remark             string                 `protobuf:"bytes,17,opt,name=remark,proto3" json:"remark,omitempty"`
-	CreatedAt          string                 `protobuf:"bytes,18,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
+	state                 protoimpl.MessageState `protogen:"open.v1"`
+	Id                    uint64                 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	AccountCode           string                 `protobuf:"bytes,2,opt,name=account_code,json=accountCode,proto3" json:"account_code,omitempty"`
+	ChannelId             uint64                 `protobuf:"varint,3,opt,name=channel_id,json=channelId,proto3" json:"channel_id,omitempty"`
+	ChannelCode           string                 `protobuf:"bytes,4,opt,name=channel_code,json=channelCode,proto3" json:"channel_code,omitempty"`
+	AccountName           string                 `protobuf:"bytes,5,opt,name=account_name,json=accountName,proto3" json:"account_name,omitempty"`
+	Mid                   string                 `protobuf:"bytes,6,opt,name=mid,proto3" json:"mid,omitempty"`
+	HasCredentials        bool                   `protobuf:"varint,7,opt,name=has_credentials,json=hasCredentials,proto3" json:"has_credentials,omitempty"` // 是否已配置加密凭据
+	ExtraConfigJson       string                 `protobuf:"bytes,8,opt,name=extra_config_json,json=extraConfigJson,proto3" json:"extra_config_json,omitempty"`
+	EgressProxy           string                 `protobuf:"bytes,9,opt,name=egress_proxy,json=egressProxy,proto3" json:"egress_proxy,omitempty"`
+	SettlementCurrency    string                 `protobuf:"bytes,10,opt,name=settlement_currency,json=settlementCurrency,proto3" json:"settlement_currency,omitempty"`
+	DailyLimit            string                 `protobuf:"bytes,11,opt,name=daily_limit,json=dailyLimit,proto3" json:"daily_limit,omitempty"`
+	MonthlyLimit          string                 `protobuf:"bytes,12,opt,name=monthly_limit,json=monthlyLimit,proto3" json:"monthly_limit,omitempty"`
+	LimitCurrency         string                 `protobuf:"bytes,13,opt,name=limit_currency,json=limitCurrency,proto3" json:"limit_currency,omitempty"`
+	LimitTimezone         string                 `protobuf:"bytes,14,opt,name=limit_timezone,json=limitTimezone,proto3" json:"limit_timezone,omitempty"`
+	Weight                int64                  `protobuf:"varint,15,opt,name=weight,proto3" json:"weight,omitempty"`
+	Status                int32                  `protobuf:"varint,16,opt,name=status,proto3" json:"status,omitempty"`
+	Remark                string                 `protobuf:"bytes,17,opt,name=remark,proto3" json:"remark,omitempty"`
+	CreatedAt             string                 `protobuf:"bytes,18,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	ProxyPoolId           uint64                 `protobuf:"varint,19,opt,name=proxy_pool_id,json=proxyPoolId,proto3" json:"proxy_pool_id,omitempty"`                                 // 关联网络代理池 ID（0 表示直连或使用 egress_proxy）
+	PollingMin            string                 `protobuf:"bytes,20,opt,name=polling_min,json=pollingMin,proto3" json:"polling_min,omitempty"`                                       // 余额水位轮循最低底线（代付保留底线，0 不限）
+	PollingMax            string                 `protobuf:"bytes,21,opt,name=polling_max,json=pollingMax,proto3" json:"polling_max,omitempty"`                                       // 余额水位轮循最高上限（代收达上限暂停分配，0 不限）
+	PollingRoundLimit     string                 `protobuf:"bytes,22,opt,name=polling_round_limit,json=pollingRoundLimit,proto3" json:"polling_round_limit,omitempty"`                // 单轮累计切量金额上限（0 不限）
+	PollingForceDrain     bool                   `protobuf:"varint,23,opt,name=polling_force_drain,json=pollingForceDrain,proto3" json:"polling_force_drain,omitempty"`               // 代付强制优先消水开关
+	LinkedPayoutAccountId uint64                 `protobuf:"varint,24,opt,name=linked_payout_account_id,json=linkedPayoutAccountId,proto3" json:"linked_payout_account_id,omitempty"` // 代收账户关联的同上游代付账户 ID（用于高水位优先代付消水）
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
 }
 
 func (x *ChannelAccountInfo) Reset() {
@@ -1191,6 +1197,48 @@ func (x *ChannelAccountInfo) GetCreatedAt() string {
 	return ""
 }
 
+func (x *ChannelAccountInfo) GetProxyPoolId() uint64 {
+	if x != nil {
+		return x.ProxyPoolId
+	}
+	return 0
+}
+
+func (x *ChannelAccountInfo) GetPollingMin() string {
+	if x != nil {
+		return x.PollingMin
+	}
+	return ""
+}
+
+func (x *ChannelAccountInfo) GetPollingMax() string {
+	if x != nil {
+		return x.PollingMax
+	}
+	return ""
+}
+
+func (x *ChannelAccountInfo) GetPollingRoundLimit() string {
+	if x != nil {
+		return x.PollingRoundLimit
+	}
+	return ""
+}
+
+func (x *ChannelAccountInfo) GetPollingForceDrain() bool {
+	if x != nil {
+		return x.PollingForceDrain
+	}
+	return false
+}
+
+func (x *ChannelAccountInfo) GetLinkedPayoutAccountId() uint64 {
+	if x != nil {
+		return x.LinkedPayoutAccountId
+	}
+	return 0
+}
+
 type ListChannelAccountsReq struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	ChannelCode   string                 `protobuf:"bytes,1,opt,name=channel_code,json=channelCode,proto3" json:"channel_code,omitempty"`
@@ -1291,24 +1339,30 @@ func (x *ListChannelAccountsResp) GetItems() []*ChannelAccountInfo {
 // 后端依据绑定适配器的 ConfigSchema 自动校验必填项，将 Secret 字段经 AES-256-GCM 加密写入 credentials_ciphertext，
 // 非敏感字段写入 extra_config，并广播全集群热更新。
 type UpsertChannelAccountReq struct {
-	state              protoimpl.MessageState `protogen:"open.v1"`
-	AccountCode        string                 `protobuf:"bytes,1,opt,name=account_code,json=accountCode,proto3" json:"account_code,omitempty"`
-	ChannelCode        string                 `protobuf:"bytes,2,opt,name=channel_code,json=channelCode,proto3" json:"channel_code,omitempty"`
-	AccountName        string                 `protobuf:"bytes,3,opt,name=account_name,json=accountName,proto3" json:"account_name,omitempty"`
-	Mid                string                 `protobuf:"bytes,4,opt,name=mid,proto3" json:"mid,omitempty"`
-	ConfigJson         string                 `protobuf:"bytes,5,opt,name=config_json,json=configJson,proto3" json:"config_json,omitempty"` // 前端表单提交的完整配置项 JSON（自动按适配器 ConfigSchema 校验与敏感拆分）
-	EgressProxy        string                 `protobuf:"bytes,6,opt,name=egress_proxy,json=egressProxy,proto3" json:"egress_proxy,omitempty"`
-	SettlementCurrency string                 `protobuf:"bytes,7,opt,name=settlement_currency,json=settlementCurrency,proto3" json:"settlement_currency,omitempty"`
-	DailyLimit         string                 `protobuf:"bytes,8,opt,name=daily_limit,json=dailyLimit,proto3" json:"daily_limit,omitempty"`
-	MonthlyLimit       string                 `protobuf:"bytes,9,opt,name=monthly_limit,json=monthlyLimit,proto3" json:"monthly_limit,omitempty"`
-	LimitCurrency      string                 `protobuf:"bytes,10,opt,name=limit_currency,json=limitCurrency,proto3" json:"limit_currency,omitempty"`
-	LimitTimezone      string                 `protobuf:"bytes,11,opt,name=limit_timezone,json=limitTimezone,proto3" json:"limit_timezone,omitempty"`
-	Weight             int64                  `protobuf:"varint,12,opt,name=weight,proto3" json:"weight,omitempty"`
-	Status             int32                  `protobuf:"varint,13,opt,name=status,proto3" json:"status,omitempty"` // 1:启用; 2:熔断降级; 3:禁用
-	Remark             string                 `protobuf:"bytes,14,opt,name=remark,proto3" json:"remark,omitempty"`
-	OperatorId         uint64                 `protobuf:"varint,15,opt,name=operator_id,json=operatorId,proto3" json:"operator_id,omitempty"`
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
+	state                 protoimpl.MessageState `protogen:"open.v1"`
+	AccountCode           string                 `protobuf:"bytes,1,opt,name=account_code,json=accountCode,proto3" json:"account_code,omitempty"`
+	ChannelCode           string                 `protobuf:"bytes,2,opt,name=channel_code,json=channelCode,proto3" json:"channel_code,omitempty"`
+	AccountName           string                 `protobuf:"bytes,3,opt,name=account_name,json=accountName,proto3" json:"account_name,omitempty"`
+	Mid                   string                 `protobuf:"bytes,4,opt,name=mid,proto3" json:"mid,omitempty"`
+	ConfigJson            string                 `protobuf:"bytes,5,opt,name=config_json,json=configJson,proto3" json:"config_json,omitempty"` // 前端表单提交的完整配置项 JSON（自动按适配器 ConfigSchema 校验与敏感拆分）
+	EgressProxy           string                 `protobuf:"bytes,6,opt,name=egress_proxy,json=egressProxy,proto3" json:"egress_proxy,omitempty"`
+	SettlementCurrency    string                 `protobuf:"bytes,7,opt,name=settlement_currency,json=settlementCurrency,proto3" json:"settlement_currency,omitempty"`
+	DailyLimit            string                 `protobuf:"bytes,8,opt,name=daily_limit,json=dailyLimit,proto3" json:"daily_limit,omitempty"`
+	MonthlyLimit          string                 `protobuf:"bytes,9,opt,name=monthly_limit,json=monthlyLimit,proto3" json:"monthly_limit,omitempty"`
+	LimitCurrency         string                 `protobuf:"bytes,10,opt,name=limit_currency,json=limitCurrency,proto3" json:"limit_currency,omitempty"`
+	LimitTimezone         string                 `protobuf:"bytes,11,opt,name=limit_timezone,json=limitTimezone,proto3" json:"limit_timezone,omitempty"`
+	Weight                int64                  `protobuf:"varint,12,opt,name=weight,proto3" json:"weight,omitempty"`
+	Status                int32                  `protobuf:"varint,13,opt,name=status,proto3" json:"status,omitempty"` // 1:启用; 2:熔断降级; 3:禁用
+	Remark                string                 `protobuf:"bytes,14,opt,name=remark,proto3" json:"remark,omitempty"`
+	OperatorId            uint64                 `protobuf:"varint,15,opt,name=operator_id,json=operatorId,proto3" json:"operator_id,omitempty"`
+	ProxyPoolId           uint64                 `protobuf:"varint,16,opt,name=proxy_pool_id,json=proxyPoolId,proto3" json:"proxy_pool_id,omitempty"`                                 // 可选：关联网络代理池 ID（t_channel_proxy_pool.id，0 不关联）
+	PollingMin            string                 `protobuf:"bytes,17,opt,name=polling_min,json=pollingMin,proto3" json:"polling_min,omitempty"`                                       // 可选：余额水位轮循最低底线（代付保留底线，0 不限）
+	PollingMax            string                 `protobuf:"bytes,18,opt,name=polling_max,json=pollingMax,proto3" json:"polling_max,omitempty"`                                       // 可选：余额水位轮循最高上限（代收达上限自动切走，0 不限）
+	PollingRoundLimit     string                 `protobuf:"bytes,19,opt,name=polling_round_limit,json=pollingRoundLimit,proto3" json:"polling_round_limit,omitempty"`                // 可选：单轮累计切量金额上限（0 不限）
+	PollingForceDrain     bool                   `protobuf:"varint,20,opt,name=polling_force_drain,json=pollingForceDrain,proto3" json:"polling_force_drain,omitempty"`               // 可选：代付是否强制优先消水
+	LinkedPayoutAccountId uint64                 `protobuf:"varint,21,opt,name=linked_payout_account_id,json=linkedPayoutAccountId,proto3" json:"linked_payout_account_id,omitempty"` // 可选：代收账户关联的同上游代付账户 ID
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
 }
 
 func (x *UpsertChannelAccountReq) Reset() {
@@ -1442,6 +1496,48 @@ func (x *UpsertChannelAccountReq) GetRemark() string {
 func (x *UpsertChannelAccountReq) GetOperatorId() uint64 {
 	if x != nil {
 		return x.OperatorId
+	}
+	return 0
+}
+
+func (x *UpsertChannelAccountReq) GetProxyPoolId() uint64 {
+	if x != nil {
+		return x.ProxyPoolId
+	}
+	return 0
+}
+
+func (x *UpsertChannelAccountReq) GetPollingMin() string {
+	if x != nil {
+		return x.PollingMin
+	}
+	return ""
+}
+
+func (x *UpsertChannelAccountReq) GetPollingMax() string {
+	if x != nil {
+		return x.PollingMax
+	}
+	return ""
+}
+
+func (x *UpsertChannelAccountReq) GetPollingRoundLimit() string {
+	if x != nil {
+		return x.PollingRoundLimit
+	}
+	return ""
+}
+
+func (x *UpsertChannelAccountReq) GetPollingForceDrain() bool {
+	if x != nil {
+		return x.PollingForceDrain
+	}
+	return false
+}
+
+func (x *UpsertChannelAccountReq) GetLinkedPayoutAccountId() uint64 {
+	if x != nil {
+		return x.LinkedPayoutAccountId
 	}
 	return 0
 }
@@ -4114,10 +4210,11 @@ type RouteCandidate struct {
 	SupportPartialAutoRefund bool                   `protobuf:"varint,6,opt,name=support_partial_auto_refund,json=supportPartialAutoRefund,proto3" json:"support_partial_auto_refund,omitempty"`
 	AllowFailover            bool                   `protobuf:"varint,7,opt,name=allow_failover,json=allowFailover,proto3" json:"allow_failover,omitempty"`
 	MinorUnit                int32                  `protobuf:"varint,8,opt,name=minor_unit,json=minorUnit,proto3" json:"minor_unit,omitempty"`
-	ProductId                uint64                 `protobuf:"varint,9,opt,name=product_id,json=productId,proto3" json:"product_id,omitempty"`       // 命中的具体通道产品 ID（区分同通道同方式不同限额档位）
-	ProductCode              string                 `protobuf:"bytes,10,opt,name=product_code,json=productCode,proto3" json:"product_code,omitempty"` // 命中的通道产品编码
-	ProductName              string                 `protobuf:"bytes,11,opt,name=product_name,json=productName,proto3" json:"product_name,omitempty"` // 命中的通道产品名称
-	PolicyScope              string                 `protobuf:"bytes,12,opt,name=policy_scope,json=policyScope,proto3" json:"policy_scope,omitempty"` // 命中的策略层级：MERCHANT / GROUP / AGENT / GLOBAL
+	ProductId                uint64                 `protobuf:"varint,9,opt,name=product_id,json=productId,proto3" json:"product_id,omitempty"`              // 命中的具体通道产品 ID（区分同通道同方式不同限额档位）
+	ProductCode              string                 `protobuf:"bytes,10,opt,name=product_code,json=productCode,proto3" json:"product_code,omitempty"`        // 命中的通道产品编码
+	ProductName              string                 `protobuf:"bytes,11,opt,name=product_name,json=productName,proto3" json:"product_name,omitempty"`        // 命中的通道产品名称
+	PolicyScope              string                 `protobuf:"bytes,12,opt,name=policy_scope,json=policyScope,proto3" json:"policy_scope,omitempty"`        // 命中的策略层级：MERCHANT / GROUP / AGENT / GLOBAL
+	DrainPriority            bool                   `protobuf:"varint,13,opt,name=drain_priority,json=drainPriority,proto3" json:"drain_priority,omitempty"` // 代付是否命中高水位优先消水调度
 	unknownFields            protoimpl.UnknownFields
 	sizeCache                protoimpl.SizeCache
 }
@@ -4234,6 +4331,13 @@ func (x *RouteCandidate) GetPolicyScope() string {
 		return x.PolicyScope
 	}
 	return ""
+}
+
+func (x *RouteCandidate) GetDrainPriority() bool {
+	if x != nil {
+		return x.DrainPriority
+	}
+	return false
 }
 
 type SelectRouteResp struct {
@@ -12260,6 +12364,12 @@ type SaveChannelAccountSetupReq struct {
 	Products                []*AccountSetupProductItem `protobuf:"bytes,15,rep,name=products,proto3" json:"products,omitempty"`                                                                 // 本次勾选开放/更新的代收/代付方式列表
 	DisableUnlistedProducts bool                       `protobuf:"varint,16,opt,name=disable_unlisted_products,json=disableUnlistedProducts,proto3" json:"disable_unlisted_products,omitempty"` // true 时自动停用该账号下未在本次列表中的历史产品（软停用不物理删）
 	OperatorId              uint64                     `protobuf:"varint,17,opt,name=operator_id,json=operatorId,proto3" json:"operator_id,omitempty"`
+	ProxyPoolId             uint64                     `protobuf:"varint,18,opt,name=proxy_pool_id,json=proxyPoolId,proto3" json:"proxy_pool_id,omitempty"`                                 // 可选：关联网络代理池 ID（0 不关联）
+	PollingMin              string                     `protobuf:"bytes,19,opt,name=polling_min,json=pollingMin,proto3" json:"polling_min,omitempty"`                                       // 可选：余额水位轮循最低底线
+	PollingMax              string                     `protobuf:"bytes,20,opt,name=polling_max,json=pollingMax,proto3" json:"polling_max,omitempty"`                                       // 可选：余额水位轮循最高上限
+	PollingRoundLimit       string                     `protobuf:"bytes,21,opt,name=polling_round_limit,json=pollingRoundLimit,proto3" json:"polling_round_limit,omitempty"`                // 可选：单轮累计切量金额上限
+	PollingForceDrain       bool                       `protobuf:"varint,22,opt,name=polling_force_drain,json=pollingForceDrain,proto3" json:"polling_force_drain,omitempty"`               // 可选：代付强制优先消水开关
+	LinkedPayoutAccountId   uint64                     `protobuf:"varint,23,opt,name=linked_payout_account_id,json=linkedPayoutAccountId,proto3" json:"linked_payout_account_id,omitempty"` // 可选：代收账户关联的同上游代付账户 ID
 	unknownFields           protoimpl.UnknownFields
 	sizeCache               protoimpl.SizeCache
 }
@@ -12409,6 +12519,48 @@ func (x *SaveChannelAccountSetupReq) GetDisableUnlistedProducts() bool {
 func (x *SaveChannelAccountSetupReq) GetOperatorId() uint64 {
 	if x != nil {
 		return x.OperatorId
+	}
+	return 0
+}
+
+func (x *SaveChannelAccountSetupReq) GetProxyPoolId() uint64 {
+	if x != nil {
+		return x.ProxyPoolId
+	}
+	return 0
+}
+
+func (x *SaveChannelAccountSetupReq) GetPollingMin() string {
+	if x != nil {
+		return x.PollingMin
+	}
+	return ""
+}
+
+func (x *SaveChannelAccountSetupReq) GetPollingMax() string {
+	if x != nil {
+		return x.PollingMax
+	}
+	return ""
+}
+
+func (x *SaveChannelAccountSetupReq) GetPollingRoundLimit() string {
+	if x != nil {
+		return x.PollingRoundLimit
+	}
+	return ""
+}
+
+func (x *SaveChannelAccountSetupReq) GetPollingForceDrain() bool {
+	if x != nil {
+		return x.PollingForceDrain
+	}
+	return false
+}
+
+func (x *SaveChannelAccountSetupReq) GetLinkedPayoutAccountId() uint64 {
+	if x != nil {
+		return x.LinkedPayoutAccountId
 	}
 	return 0
 }
@@ -12585,7 +12737,7 @@ const file_app_channel_rpc_channel_proto_rawDesc = "" +
 	"\voperator_id\x18\x15 \x01(\x04R\n" +
 	"operatorId\"C\n" +
 	"\x11UpsertChannelResp\x12.\n" +
-	"\achannel\x18\x01 \x01(\v2\x14.channel.ChannelInfoR\achannel\"\xe2\x04\n" +
+	"\achannel\x18\x01 \x01(\v2\x14.channel.ChannelInfoR\achannel\"\xe1\x06\n" +
 	"\x12ChannelAccountInfo\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12!\n" +
 	"\faccount_code\x18\x02 \x01(\tR\vaccountCode\x12\x1d\n" +
@@ -12608,12 +12760,20 @@ const file_app_channel_rpc_channel_proto_rawDesc = "" +
 	"\x06status\x18\x10 \x01(\x05R\x06status\x12\x16\n" +
 	"\x06remark\x18\x11 \x01(\tR\x06remark\x12\x1d\n" +
 	"\n" +
-	"created_at\x18\x12 \x01(\tR\tcreatedAt\"S\n" +
+	"created_at\x18\x12 \x01(\tR\tcreatedAt\x12\"\n" +
+	"\rproxy_pool_id\x18\x13 \x01(\x04R\vproxyPoolId\x12\x1f\n" +
+	"\vpolling_min\x18\x14 \x01(\tR\n" +
+	"pollingMin\x12\x1f\n" +
+	"\vpolling_max\x18\x15 \x01(\tR\n" +
+	"pollingMax\x12.\n" +
+	"\x13polling_round_limit\x18\x16 \x01(\tR\x11pollingRoundLimit\x12.\n" +
+	"\x13polling_force_drain\x18\x17 \x01(\bR\x11pollingForceDrain\x127\n" +
+	"\x18linked_payout_account_id\x18\x18 \x01(\x04R\x15linkedPayoutAccountId\"S\n" +
 	"\x16ListChannelAccountsReq\x12!\n" +
 	"\fchannel_code\x18\x01 \x01(\tR\vchannelCode\x12\x16\n" +
 	"\x06status\x18\x02 \x01(\x05R\x06status\"L\n" +
 	"\x17ListChannelAccountsResp\x121\n" +
-	"\x05items\x18\x01 \x03(\v2\x1b.channel.ChannelAccountInfoR\x05items\"\x86\x04\n" +
+	"\x05items\x18\x01 \x03(\v2\x1b.channel.ChannelAccountInfoR\x05items\"\x85\x06\n" +
 	"\x17UpsertChannelAccountReq\x12!\n" +
 	"\faccount_code\x18\x01 \x01(\tR\vaccountCode\x12!\n" +
 	"\fchannel_code\x18\x02 \x01(\tR\vchannelCode\x12!\n" +
@@ -12633,7 +12793,15 @@ const file_app_channel_rpc_channel_proto_rawDesc = "" +
 	"\x06status\x18\r \x01(\x05R\x06status\x12\x16\n" +
 	"\x06remark\x18\x0e \x01(\tR\x06remark\x12\x1f\n" +
 	"\voperator_id\x18\x0f \x01(\x04R\n" +
-	"operatorId\"Q\n" +
+	"operatorId\x12\"\n" +
+	"\rproxy_pool_id\x18\x10 \x01(\x04R\vproxyPoolId\x12\x1f\n" +
+	"\vpolling_min\x18\x11 \x01(\tR\n" +
+	"pollingMin\x12\x1f\n" +
+	"\vpolling_max\x18\x12 \x01(\tR\n" +
+	"pollingMax\x12.\n" +
+	"\x13polling_round_limit\x18\x13 \x01(\tR\x11pollingRoundLimit\x12.\n" +
+	"\x13polling_force_drain\x18\x14 \x01(\bR\x11pollingForceDrain\x127\n" +
+	"\x18linked_payout_account_id\x18\x15 \x01(\x04R\x15linkedPayoutAccountId\"Q\n" +
 	"\x18UpsertChannelAccountResp\x125\n" +
 	"\aaccount\x18\x01 \x01(\v2\x1b.channel.ChannelAccountInfoR\aaccount\"\xb3\x06\n" +
 	"\x12ChannelProductInfo\x12\x0e\n" +
@@ -12954,7 +13122,7 @@ const file_app_channel_rpc_channel_proto_rawDesc = "" +
 	" \x03(\tR\x0fexcludeChannels\x12\x1b\n" +
 	"\tgroup_ids\x18\v \x03(\x04R\bgroupIds\x12\x1f\n" +
 	"\vagent_chain\x18\f \x03(\x04R\n" +
-	"agentChain\"\xd4\x03\n" +
+	"agentChain\"\xfb\x03\n" +
 	"\x0eRouteCandidate\x12!\n" +
 	"\fchannel_code\x18\x01 \x01(\tR\vchannelCode\x12!\n" +
 	"\faccount_code\x18\x02 \x01(\tR\vaccountCode\x12!\n" +
@@ -12970,7 +13138,8 @@ const file_app_channel_rpc_channel_proto_rawDesc = "" +
 	"\fproduct_code\x18\n" +
 	" \x01(\tR\vproductCode\x12!\n" +
 	"\fproduct_name\x18\v \x01(\tR\vproductName\x12!\n" +
-	"\fpolicy_scope\x18\f \x01(\tR\vpolicyScope\"J\n" +
+	"\fpolicy_scope\x18\f \x01(\tR\vpolicyScope\x12%\n" +
+	"\x0edrain_priority\x18\r \x01(\bR\rdrainPriority\"J\n" +
 	"\x0fSelectRouteResp\x127\n" +
 	"\n" +
 	"candidates\x18\x01 \x03(\v2\x17.channel.RouteCandidateR\n" +
@@ -13789,7 +13958,7 @@ const file_app_channel_rpc_channel_proto_rawDesc = "" +
 	"\aadapter\x18\x02 \x01(\v2\x1c.channel.AdapterMetadataInfoR\aadapter\x125\n" +
 	"\aaccount\x18\x03 \x01(\v2\x1b.channel.ChannelAccountInfoR\aaccount\x124\n" +
 	"\x16configured_secret_keys\x18\x04 \x03(\tR\x14configuredSecretKeys\x12<\n" +
-	"\bproducts\x18\x05 \x03(\v2 .channel.AccountSetupProductItemR\bproducts\"\x83\x05\n" +
+	"\bproducts\x18\x05 \x03(\v2 .channel.AccountSetupProductItemR\bproducts\"\x82\a\n" +
 	"\x1aSaveChannelAccountSetupReq\x12!\n" +
 	"\faccount_code\x18\x01 \x01(\tR\vaccountCode\x12!\n" +
 	"\fchannel_code\x18\x02 \x01(\tR\vchannelCode\x12!\n" +
@@ -13811,7 +13980,15 @@ const file_app_channel_rpc_channel_proto_rawDesc = "" +
 	"\bproducts\x18\x0f \x03(\v2 .channel.AccountSetupProductItemR\bproducts\x12:\n" +
 	"\x19disable_unlisted_products\x18\x10 \x01(\bR\x17disableUnlistedProducts\x12\x1f\n" +
 	"\voperator_id\x18\x11 \x01(\x04R\n" +
-	"operatorId\"\xfe\x01\n" +
+	"operatorId\x12\"\n" +
+	"\rproxy_pool_id\x18\x12 \x01(\x04R\vproxyPoolId\x12\x1f\n" +
+	"\vpolling_min\x18\x13 \x01(\tR\n" +
+	"pollingMin\x12\x1f\n" +
+	"\vpolling_max\x18\x14 \x01(\tR\n" +
+	"pollingMax\x12.\n" +
+	"\x13polling_round_limit\x18\x15 \x01(\tR\x11pollingRoundLimit\x12.\n" +
+	"\x13polling_force_drain\x18\x16 \x01(\bR\x11pollingForceDrain\x127\n" +
+	"\x18linked_payout_account_id\x18\x17 \x01(\x04R\x15linkedPayoutAccountId\"\xfe\x01\n" +
 	"\x1bSaveChannelAccountSetupResp\x125\n" +
 	"\aaccount\x18\x01 \x01(\v2\x1b.channel.ChannelAccountInfoR\aaccount\x124\n" +
 	"\x16configured_secret_keys\x18\x02 \x03(\tR\x14configuredSecretKeys\x12<\n" +

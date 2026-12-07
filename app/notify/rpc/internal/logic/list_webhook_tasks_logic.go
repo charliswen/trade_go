@@ -2,19 +2,27 @@ package logic
 
 import (
 	"context"
-
-	"github.com/charliswen/trade_go/app/notify/rpc/internal/svc"
-	"github.com/charliswen/trade_go/app/notify/rpc/pb"
+	"fmt"
+	"strings"
+	"time"
 
 	"github.com/zeromicro/go-zero/core/logx"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+
+	"trade_go/app/notify/model"
+	"trade_go/app/notify/rpc/internal/svc"
+	"trade_go/app/notify/rpc/pb"
 )
 
+// ListWebhookTasksLogic 负责按商户、单号、状态分页检索商户异步 Webhook 通知任务。
 type ListWebhookTasksLogic struct {
 	ctx    context.Context
 	svcCtx *svc.ServiceContext
 	logx.Logger
 }
 
+// NewListWebhookTasksLogic 创建通知任务分页查询处理器。
 func NewListWebhookTasksLogic(ctx context.Context, svcCtx *svc.ServiceContext) *ListWebhookTasksLogic {
 	return &ListWebhookTasksLogic{
 		ctx:    ctx,
@@ -23,8 +31,73 @@ func NewListWebhookTasksLogic(ctx context.Context, svcCtx *svc.ServiceContext) *
 	}
 }
 
+// ListWebhookTasks 分页查询 t_notify_webhook_task。
 func (l *ListWebhookTasksLogic) ListWebhookTasks(in *pb.ListWebhookTasksReq) (*pb.ListWebhookTasksResp, error) {
-	// todo: add your logic here and delete this line
+	page, pageSize := normalizePage(in.Page, in.PageSize)
 
-	return &pb.ListWebhookTasksResp{}, nil
+	var conds []string
+	var args []any
+	if in.MerchantId > 0 {
+		conds = append(conds, "`merchant_id` = ?")
+		args = append(args, in.MerchantId)
+	}
+	if orderNo := strings.TrimSpace(in.OrderNo); orderNo != "" {
+		conds = append(conds, "`order_no` = ?")
+		args = append(args, orderNo)
+	}
+	if in.Status > 0 {
+		conds = append(conds, "`status` = ?")
+		args = append(args, in.Status)
+	}
+	where := ""
+	if len(conds) > 0 {
+		where = "WHERE " + strings.Join(conds, " AND ")
+	}
+
+	var total int64
+	if err := l.svcCtx.DB.QueryRowCtx(l.ctx, &total, "SELECT COUNT(1) FROM `t_notify_webhook_task` "+where, args...); err != nil {
+		return nil, status.Errorf(codes.Internal, "count webhook tasks: %v", err)
+	}
+	if total == 0 {
+		return &pb.ListWebhookTasksResp{Total: 0}, nil
+	}
+
+	query := fmt.Sprintf("SELECT `id`,`notify_no`,`trace_id`,`biz_type`,`event_type`,`order_no`,`merchant_order_no`,`merchant_id`,`app_id`,`notify_url`,`sign_type`,`payload_json`,`status`,`retry_count`,`max_retry_count`,`manual_resend_count`,`next_retry_at`,`last_http_status`,`last_response_body`,`last_error`,`succeeded_at`,`created_at`,`updated_at` FROM `t_notify_webhook_task` %s ORDER BY `id` DESC LIMIT ? OFFSET ?", where)
+	listArgs := append(append([]any{}, args...), pageSize, (page-1)*pageSize)
+	var rows []model.TNotifyWebhookTask
+	if err := l.svcCtx.DB.QueryRowsCtx(l.ctx, &rows, query, listArgs...); err != nil {
+		return nil, status.Errorf(codes.Internal, "list webhook tasks: %v", err)
+	}
+
+	items := make([]*pb.WebhookTaskInfo, 0, len(rows))
+	for _, r := range rows {
+		items = append(items, &pb.WebhookTaskInfo{
+			Id:                uint64(r.Id),
+			NotifyNo:          r.NotifyNo,
+			BizType:           int32(r.BizType),
+			EventType:         r.EventType,
+			OrderNo:           r.OrderNo,
+			MerchantId:        uint64(r.MerchantId),
+			NotifyUrl:         r.NotifyUrl,
+			Status:            int32(r.Status),
+			RetryCount:        uint32(r.RetryCount),
+			ManualResendCount: uint32(r.ManualResendCount),
+			LastHttpStatus:    int32(r.LastHttpStatus),
+			CreatedAt:         r.CreatedAt.UTC().Format(time.RFC3339),
+		})
+	}
+	return &pb.ListWebhookTasksResp{Total: total, Items: items}, nil
+}
+
+func normalizePage(page, pageSize int64) (int64, int64) {
+	if page <= 0 {
+		page = 1
+	}
+	if pageSize <= 0 {
+		pageSize = 20
+	}
+	if pageSize > 200 {
+		pageSize = 200
+	}
+	return page, pageSize
 }

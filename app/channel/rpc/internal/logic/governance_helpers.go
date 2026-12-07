@@ -9,11 +9,11 @@ import (
 	"github.com/shopspring/decimal"
 	"github.com/zeromicro/go-zero/core/logx"
 
-	"github.com/charliswen/trade_go/app/channel/adapter"
-	"github.com/charliswen/trade_go/app/channel/governor"
-	"github.com/charliswen/trade_go/app/channel/model"
-	"github.com/charliswen/trade_go/app/channel/rpc/internal/svc"
-	"github.com/charliswen/trade_go/pkg/outbox"
+	"trade_go/app/channel/adapter"
+	"trade_go/app/channel/governor"
+	"trade_go/app/channel/model"
+	"trade_go/app/channel/rpc/internal/svc"
+	"trade_go/pkg/outbox"
 )
 
 // normalizedUpstreamErr 汇总经 t_channel_error_mapping 归一后的错误码与容灾控制标志。

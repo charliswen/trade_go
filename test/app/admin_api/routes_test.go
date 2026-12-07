@@ -5,9 +5,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/charliswen/trade_go/app/admin_api/handler"
-	"github.com/charliswen/trade_go/app/admin_api/svc"
-	"github.com/charliswen/trade_go/pkg/health"
+	"trade_go/app/admin_api/handler"
+	"trade_go/app/admin_api/svc"
+	"trade_go/pkg/health"
 )
 
 // TestRegisteredRouteSpecsValid 验证 admin_api 正式路由表完全满足启动期安全不变量。

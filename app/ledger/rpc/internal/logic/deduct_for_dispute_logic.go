@@ -10,11 +10,11 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/charliswen/trade_go/app/ledger/kernel"
-	"github.com/charliswen/trade_go/app/ledger/rpc/internal/svc"
-	"github.com/charliswen/trade_go/app/ledger/rpc/pb"
-	"github.com/charliswen/trade_go/pkg/money"
-	"github.com/charliswen/trade_go/pkg/outbox"
+	"trade_go/app/ledger/kernel"
+	"trade_go/app/ledger/rpc/internal/svc"
+	"trade_go/app/ledger/rpc/pb"
+	"trade_go/pkg/money"
+	"trade_go/pkg/outbox"
 )
 
 // DeductForDisputeLogic 负责退款、预拒付、正式拒付及退款转争议的商户扣款，

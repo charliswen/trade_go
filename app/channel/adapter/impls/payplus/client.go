@@ -10,9 +10,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/charliswen/trade_go/app/channel/adapter"
-	"github.com/charliswen/trade_go/pkg/httpx"
-	"github.com/charliswen/trade_go/pkg/mask"
+	"trade_go/app/channel/adapter"
+	"trade_go/pkg/httpx"
+	"trade_go/pkg/mask"
 )
 
 type payinAPIResult struct {

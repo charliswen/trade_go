@@ -22,25 +22,40 @@ const (
 )
 
 type PayinOrderInfo struct {
-	state           protoimpl.MessageState `protogen:"open.v1"`
-	Id              uint64                 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
-	OrderNo         string                 `protobuf:"bytes,2,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"`
-	MerchantOrderNo string                 `protobuf:"bytes,3,opt,name=merchant_order_no,json=merchantOrderNo,proto3" json:"merchant_order_no,omitempty"`
-	MerchantId      uint64                 `protobuf:"varint,4,opt,name=merchant_id,json=merchantId,proto3" json:"merchant_id,omitempty"`
-	AppId           uint64                 `protobuf:"varint,5,opt,name=app_id,json=appId,proto3" json:"app_id,omitempty"`
-	MethodCode      string                 `protobuf:"bytes,6,opt,name=method_code,json=methodCode,proto3" json:"method_code,omitempty"`
-	CountryCode     string                 `protobuf:"bytes,7,opt,name=country_code,json=countryCode,proto3" json:"country_code,omitempty"`
-	Currency        string                 `protobuf:"bytes,8,opt,name=currency,proto3" json:"currency,omitempty"`
-	Amount          string                 `protobuf:"bytes,9,opt,name=amount,proto3" json:"amount,omitempty"`
-	MerchantFee     string                 `protobuf:"bytes,10,opt,name=merchant_fee,json=merchantFee,proto3" json:"merchant_fee,omitempty"`
-	ChannelCode     string                 `protobuf:"bytes,11,opt,name=channel_code,json=channelCode,proto3" json:"channel_code,omitempty"`
-	ChannelOrderNo  string                 `protobuf:"bytes,12,opt,name=channel_order_no,json=channelOrderNo,proto3" json:"channel_order_no,omitempty"`
-	Status          int32                  `protobuf:"varint,13,opt,name=status,proto3" json:"status,omitempty"`
-	NotifyStatus    int32                  `protobuf:"varint,14,opt,name=notify_status,json=notifyStatus,proto3" json:"notify_status,omitempty"`
-	PayUrl          string                 `protobuf:"bytes,15,opt,name=pay_url,json=payUrl,proto3" json:"pay_url,omitempty"`
-	CreatedAt       string                 `protobuf:"bytes,16,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	Id               uint64                 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	OrderNo          string                 `protobuf:"bytes,2,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"`
+	MerchantOrderNo  string                 `protobuf:"bytes,3,opt,name=merchant_order_no,json=merchantOrderNo,proto3" json:"merchant_order_no,omitempty"`
+	MerchantId       uint64                 `protobuf:"varint,4,opt,name=merchant_id,json=merchantId,proto3" json:"merchant_id,omitempty"`
+	AppId            uint64                 `protobuf:"varint,5,opt,name=app_id,json=appId,proto3" json:"app_id,omitempty"`
+	MethodCode       string                 `protobuf:"bytes,6,opt,name=method_code,json=methodCode,proto3" json:"method_code,omitempty"`
+	CountryCode      string                 `protobuf:"bytes,7,opt,name=country_code,json=countryCode,proto3" json:"country_code,omitempty"`
+	Currency         string                 `protobuf:"bytes,8,opt,name=currency,proto3" json:"currency,omitempty"`
+	Amount           string                 `protobuf:"bytes,9,opt,name=amount,proto3" json:"amount,omitempty"`
+	MerchantFee      string                 `protobuf:"bytes,10,opt,name=merchant_fee,json=merchantFee,proto3" json:"merchant_fee,omitempty"`
+	ChannelCode      string                 `protobuf:"bytes,11,opt,name=channel_code,json=channelCode,proto3" json:"channel_code,omitempty"`
+	ChannelOrderNo   string                 `protobuf:"bytes,12,opt,name=channel_order_no,json=channelOrderNo,proto3" json:"channel_order_no,omitempty"`
+	Status           int32                  `protobuf:"varint,13,opt,name=status,proto3" json:"status,omitempty"`
+	NotifyStatus     int32                  `protobuf:"varint,14,opt,name=notify_status,json=notifyStatus,proto3" json:"notify_status,omitempty"`
+	PayUrl           string                 `protobuf:"bytes,15,opt,name=pay_url,json=payUrl,proto3" json:"pay_url,omitempty"`
+	CreatedAt        string                 `protobuf:"bytes,16,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	MerchantNo       string                 `protobuf:"bytes,17,opt,name=merchant_no,json=merchantNo,proto3" json:"merchant_no,omitempty"`
+	ActualPaidAmount string                 `protobuf:"bytes,18,opt,name=actual_paid_amount,json=actualPaidAmount,proto3" json:"actual_paid_amount,omitempty"`
+	ChannelCostFee   string                 `protobuf:"bytes,19,opt,name=channel_cost_fee,json=channelCostFee,proto3" json:"channel_cost_fee,omitempty"`
+	PlatformProfit   string                 `protobuf:"bytes,20,opt,name=platform_profit,json=platformProfit,proto3" json:"platform_profit,omitempty"`
+	SettleAmount     string                 `protobuf:"bytes,21,opt,name=settle_amount,json=settleAmount,proto3" json:"settle_amount,omitempty"`
+	RefundedAmount   string                 `protobuf:"bytes,22,opt,name=refunded_amount,json=refundedAmount,proto3" json:"refunded_amount,omitempty"`
+	AccountCode      string                 `protobuf:"bytes,23,opt,name=account_code,json=accountCode,proto3" json:"account_code,omitempty"`
+	ChannelProductId uint64                 `protobuf:"varint,24,opt,name=channel_product_id,json=channelProductId,proto3" json:"channel_product_id,omitempty"`
+	LedgerStatus     int32                  `protobuf:"varint,25,opt,name=ledger_status,json=ledgerStatus,proto3" json:"ledger_status,omitempty"`
+	StdErrorCode     string                 `protobuf:"bytes,26,opt,name=std_error_code,json=stdErrorCode,proto3" json:"std_error_code,omitempty"`
+	RawErrorCode     string                 `protobuf:"bytes,27,opt,name=raw_error_code,json=rawErrorCode,proto3" json:"raw_error_code,omitempty"`
+	FailReason       string                 `protobuf:"bytes,28,opt,name=fail_reason,json=failReason,proto3" json:"fail_reason,omitempty"`
+	PaidAt           string                 `protobuf:"bytes,29,opt,name=paid_at,json=paidAt,proto3" json:"paid_at,omitempty"`
+	NotifyUrl        string                 `protobuf:"bytes,30,opt,name=notify_url,json=notifyUrl,proto3" json:"notify_url,omitempty"`
+	ReturnUrl        string                 `protobuf:"bytes,31,opt,name=return_url,json=returnUrl,proto3" json:"return_url,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *PayinOrderInfo) Reset() {
@@ -185,6 +200,111 @@ func (x *PayinOrderInfo) GetCreatedAt() string {
 	return ""
 }
 
+func (x *PayinOrderInfo) GetMerchantNo() string {
+	if x != nil {
+		return x.MerchantNo
+	}
+	return ""
+}
+
+func (x *PayinOrderInfo) GetActualPaidAmount() string {
+	if x != nil {
+		return x.ActualPaidAmount
+	}
+	return ""
+}
+
+func (x *PayinOrderInfo) GetChannelCostFee() string {
+	if x != nil {
+		return x.ChannelCostFee
+	}
+	return ""
+}
+
+func (x *PayinOrderInfo) GetPlatformProfit() string {
+	if x != nil {
+		return x.PlatformProfit
+	}
+	return ""
+}
+
+func (x *PayinOrderInfo) GetSettleAmount() string {
+	if x != nil {
+		return x.SettleAmount
+	}
+	return ""
+}
+
+func (x *PayinOrderInfo) GetRefundedAmount() string {
+	if x != nil {
+		return x.RefundedAmount
+	}
+	return ""
+}
+
+func (x *PayinOrderInfo) GetAccountCode() string {
+	if x != nil {
+		return x.AccountCode
+	}
+	return ""
+}
+
+func (x *PayinOrderInfo) GetChannelProductId() uint64 {
+	if x != nil {
+		return x.ChannelProductId
+	}
+	return 0
+}
+
+func (x *PayinOrderInfo) GetLedgerStatus() int32 {
+	if x != nil {
+		return x.LedgerStatus
+	}
+	return 0
+}
+
+func (x *PayinOrderInfo) GetStdErrorCode() string {
+	if x != nil {
+		return x.StdErrorCode
+	}
+	return ""
+}
+
+func (x *PayinOrderInfo) GetRawErrorCode() string {
+	if x != nil {
+		return x.RawErrorCode
+	}
+	return ""
+}
+
+func (x *PayinOrderInfo) GetFailReason() string {
+	if x != nil {
+		return x.FailReason
+	}
+	return ""
+}
+
+func (x *PayinOrderInfo) GetPaidAt() string {
+	if x != nil {
+		return x.PaidAt
+	}
+	return ""
+}
+
+func (x *PayinOrderInfo) GetNotifyUrl() string {
+	if x != nil {
+		return x.NotifyUrl
+	}
+	return ""
+}
+
+func (x *PayinOrderInfo) GetReturnUrl() string {
+	if x != nil {
+		return x.ReturnUrl
+	}
+	return ""
+}
+
 type CreatePayinOrderReq struct {
 	state           protoimpl.MessageState `protogen:"open.v1"`
 	TraceId         string                 `protobuf:"bytes,1,opt,name=trace_id,json=traceId,proto3" json:"trace_id,omitempty"`
@@ -198,6 +318,18 @@ type CreatePayinOrderReq struct {
 	ClientIp        string                 `protobuf:"bytes,9,opt,name=client_ip,json=clientIp,proto3" json:"client_ip,omitempty"`
 	ReturnUrl       string                 `protobuf:"bytes,10,opt,name=return_url,json=returnUrl,proto3" json:"return_url,omitempty"`
 	NotifyUrl       string                 `protobuf:"bytes,11,opt,name=notify_url,json=notifyUrl,proto3" json:"notify_url,omitempty"`
+	MerchantNo      string                 `protobuf:"bytes,12,opt,name=merchant_no,json=merchantNo,proto3" json:"merchant_no,omitempty"`
+	Subject         string                 `protobuf:"bytes,13,opt,name=subject,proto3" json:"subject,omitempty"`
+	MemberId        string                 `protobuf:"bytes,14,opt,name=member_id,json=memberId,proto3" json:"member_id,omitempty"`
+	PayerName       string                 `protobuf:"bytes,15,opt,name=payer_name,json=payerName,proto3" json:"payer_name,omitempty"`
+	PayerEmail      string                 `protobuf:"bytes,16,opt,name=payer_email,json=payerEmail,proto3" json:"payer_email,omitempty"`
+	PayerPhone      string                 `protobuf:"bytes,17,opt,name=payer_phone,json=payerPhone,proto3" json:"payer_phone,omitempty"`
+	DeviceId        string                 `protobuf:"bytes,18,opt,name=device_id,json=deviceId,proto3" json:"device_id,omitempty"`
+	ExtraParam      string                 `protobuf:"bytes,19,opt,name=extra_param,json=extraParam,proto3" json:"extra_param,omitempty"`
+	OrderFrom       int32                  `protobuf:"varint,20,opt,name=order_from,json=orderFrom,proto3" json:"order_from,omitempty"` // 1:API网关; 2:商户后台; 3:运营后台; 4:测试网关
+	T1UnixMs        int64                  `protobuf:"varint,21,opt,name=t1_unix_ms,json=t1UnixMs,proto3" json:"t1_unix_ms,omitempty"`
+	GroupIds        []uint64               `protobuf:"varint,22,rep,packed,name=group_ids,json=groupIds,proto3" json:"group_ids,omitempty"`
+	AgentChain      []uint64               `protobuf:"varint,23,rep,packed,name=agent_chain,json=agentChain,proto3" json:"agent_chain,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
@@ -307,6 +439,90 @@ func (x *CreatePayinOrderReq) GetNotifyUrl() string {
 		return x.NotifyUrl
 	}
 	return ""
+}
+
+func (x *CreatePayinOrderReq) GetMerchantNo() string {
+	if x != nil {
+		return x.MerchantNo
+	}
+	return ""
+}
+
+func (x *CreatePayinOrderReq) GetSubject() string {
+	if x != nil {
+		return x.Subject
+	}
+	return ""
+}
+
+func (x *CreatePayinOrderReq) GetMemberId() string {
+	if x != nil {
+		return x.MemberId
+	}
+	return ""
+}
+
+func (x *CreatePayinOrderReq) GetPayerName() string {
+	if x != nil {
+		return x.PayerName
+	}
+	return ""
+}
+
+func (x *CreatePayinOrderReq) GetPayerEmail() string {
+	if x != nil {
+		return x.PayerEmail
+	}
+	return ""
+}
+
+func (x *CreatePayinOrderReq) GetPayerPhone() string {
+	if x != nil {
+		return x.PayerPhone
+	}
+	return ""
+}
+
+func (x *CreatePayinOrderReq) GetDeviceId() string {
+	if x != nil {
+		return x.DeviceId
+	}
+	return ""
+}
+
+func (x *CreatePayinOrderReq) GetExtraParam() string {
+	if x != nil {
+		return x.ExtraParam
+	}
+	return ""
+}
+
+func (x *CreatePayinOrderReq) GetOrderFrom() int32 {
+	if x != nil {
+		return x.OrderFrom
+	}
+	return 0
+}
+
+func (x *CreatePayinOrderReq) GetT1UnixMs() int64 {
+	if x != nil {
+		return x.T1UnixMs
+	}
+	return 0
+}
+
+func (x *CreatePayinOrderReq) GetGroupIds() []uint64 {
+	if x != nil {
+		return x.GroupIds
+	}
+	return nil
+}
+
+func (x *CreatePayinOrderReq) GetAgentChain() []uint64 {
+	if x != nil {
+		return x.AgentChain
+	}
+	return nil
 }
 
 type CreatePayinOrderResp struct {
@@ -458,16 +674,18 @@ func (x *GetPayinOrderResp) GetOrder() *PayinOrderInfo {
 }
 
 type ListPayinOrdersReq struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Page          int64                  `protobuf:"varint,1,opt,name=page,proto3" json:"page,omitempty"`
-	PageSize      int64                  `protobuf:"varint,2,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
-	MerchantId    uint64                 `protobuf:"varint,3,opt,name=merchant_id,json=merchantId,proto3" json:"merchant_id,omitempty"`
-	ChannelCode   string                 `protobuf:"bytes,4,opt,name=channel_code,json=channelCode,proto3" json:"channel_code,omitempty"`
-	Currency      string                 `protobuf:"bytes,5,opt,name=currency,proto3" json:"currency,omitempty"`
-	Status        int32                  `protobuf:"varint,6,opt,name=status,proto3" json:"status,omitempty"`
-	OrderNo       string                 `protobuf:"bytes,7,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	Page            int64                  `protobuf:"varint,1,opt,name=page,proto3" json:"page,omitempty"`
+	PageSize        int64                  `protobuf:"varint,2,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	MerchantId      uint64                 `protobuf:"varint,3,opt,name=merchant_id,json=merchantId,proto3" json:"merchant_id,omitempty"`
+	ChannelCode     string                 `protobuf:"bytes,4,opt,name=channel_code,json=channelCode,proto3" json:"channel_code,omitempty"`
+	Currency        string                 `protobuf:"bytes,5,opt,name=currency,proto3" json:"currency,omitempty"`
+	Status          int32                  `protobuf:"varint,6,opt,name=status,proto3" json:"status,omitempty"`
+	OrderNo         string                 `protobuf:"bytes,7,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"`
+	MerchantOrderNo string                 `protobuf:"bytes,8,opt,name=merchant_order_no,json=merchantOrderNo,proto3" json:"merchant_order_no,omitempty"`
+	MethodCode      string                 `protobuf:"bytes,9,opt,name=method_code,json=methodCode,proto3" json:"method_code,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *ListPayinOrdersReq) Reset() {
@@ -549,6 +767,20 @@ func (x *ListPayinOrdersReq) GetOrderNo() string {
 	return ""
 }
 
+func (x *ListPayinOrdersReq) GetMerchantOrderNo() string {
+	if x != nil {
+		return x.MerchantOrderNo
+	}
+	return ""
+}
+
+func (x *ListPayinOrdersReq) GetMethodCode() string {
+	if x != nil {
+		return x.MethodCode
+	}
+	return ""
+}
+
 type ListPayinOrdersResp struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Total         int64                  `protobuf:"varint,1,opt,name=total,proto3" json:"total,omitempty"`
@@ -609,6 +841,9 @@ type HandleChannelCallbackReq struct {
 	StandardStatus string                 `protobuf:"bytes,4,opt,name=standard_status,json=standardStatus,proto3" json:"standard_status,omitempty"`
 	PaidAmount     string                 `protobuf:"bytes,5,opt,name=paid_amount,json=paidAmount,proto3" json:"paid_amount,omitempty"`
 	ChannelLogId   uint64                 `protobuf:"varint,6,opt,name=channel_log_id,json=channelLogId,proto3" json:"channel_log_id,omitempty"`
+	StdErrorCode   string                 `protobuf:"bytes,7,opt,name=std_error_code,json=stdErrorCode,proto3" json:"std_error_code,omitempty"`
+	RawErrorCode   string                 `protobuf:"bytes,8,opt,name=raw_error_code,json=rawErrorCode,proto3" json:"raw_error_code,omitempty"`
+	FailReason     string                 `protobuf:"bytes,9,opt,name=fail_reason,json=failReason,proto3" json:"fail_reason,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -685,6 +920,27 @@ func (x *HandleChannelCallbackReq) GetChannelLogId() uint64 {
 	return 0
 }
 
+func (x *HandleChannelCallbackReq) GetStdErrorCode() string {
+	if x != nil {
+		return x.StdErrorCode
+	}
+	return ""
+}
+
+func (x *HandleChannelCallbackReq) GetRawErrorCode() string {
+	if x != nil {
+		return x.RawErrorCode
+	}
+	return ""
+}
+
+func (x *HandleChannelCallbackReq) GetFailReason() string {
+	if x != nil {
+		return x.FailReason
+	}
+	return ""
+}
+
 type HandleChannelCallbackResp struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Transitioned  bool                   `protobuf:"varint,1,opt,name=transitioned,proto3" json:"transitioned,omitempty"`
@@ -737,22 +993,684 @@ func (x *HandleChannelCallbackResp) GetCurrentStatus() int32 {
 	return 0
 }
 
-type CreateRefundReq struct {
+type HandleRefundCallbackReq struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	TraceId         string                 `protobuf:"bytes,1,opt,name=trace_id,json=traceId,proto3" json:"trace_id,omitempty"`
+	RefundNo        string                 `protobuf:"bytes,2,opt,name=refund_no,json=refundNo,proto3" json:"refund_no,omitempty"`
+	ChannelRefundNo string                 `protobuf:"bytes,3,opt,name=channel_refund_no,json=channelRefundNo,proto3" json:"channel_refund_no,omitempty"`
+	StandardStatus  string                 `protobuf:"bytes,4,opt,name=standard_status,json=standardStatus,proto3" json:"standard_status,omitempty"`
+	ChannelLogId    uint64                 `protobuf:"varint,5,opt,name=channel_log_id,json=channelLogId,proto3" json:"channel_log_id,omitempty"`
+	FailReason      string                 `protobuf:"bytes,6,opt,name=fail_reason,json=failReason,proto3" json:"fail_reason,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *HandleRefundCallbackReq) Reset() {
+	*x = HandleRefundCallbackReq{}
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *HandleRefundCallbackReq) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*HandleRefundCallbackReq) ProtoMessage() {}
+
+func (x *HandleRefundCallbackReq) ProtoReflect() protoreflect.Message {
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use HandleRefundCallbackReq.ProtoReflect.Descriptor instead.
+func (*HandleRefundCallbackReq) Descriptor() ([]byte, []int) {
+	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *HandleRefundCallbackReq) GetTraceId() string {
+	if x != nil {
+		return x.TraceId
+	}
+	return ""
+}
+
+func (x *HandleRefundCallbackReq) GetRefundNo() string {
+	if x != nil {
+		return x.RefundNo
+	}
+	return ""
+}
+
+func (x *HandleRefundCallbackReq) GetChannelRefundNo() string {
+	if x != nil {
+		return x.ChannelRefundNo
+	}
+	return ""
+}
+
+func (x *HandleRefundCallbackReq) GetStandardStatus() string {
+	if x != nil {
+		return x.StandardStatus
+	}
+	return ""
+}
+
+func (x *HandleRefundCallbackReq) GetChannelLogId() uint64 {
+	if x != nil {
+		return x.ChannelLogId
+	}
+	return 0
+}
+
+func (x *HandleRefundCallbackReq) GetFailReason() string {
+	if x != nil {
+		return x.FailReason
+	}
+	return ""
+}
+
+type HandleRefundCallbackResp struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	Transitioned    bool                   `protobuf:"varint,1,opt,name=transitioned,proto3" json:"transitioned,omitempty"`
+	CurrentStatus   int32                  `protobuf:"varint,2,opt,name=current_status,json=currentStatus,proto3" json:"current_status,omitempty"`
+	DeductStatus    int32                  `protobuf:"varint,3,opt,name=deduct_status,json=deductStatus,proto3" json:"deduct_status,omitempty"`
+	LedgerJournalNo string                 `protobuf:"bytes,4,opt,name=ledger_journal_no,json=ledgerJournalNo,proto3" json:"ledger_journal_no,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *HandleRefundCallbackResp) Reset() {
+	*x = HandleRefundCallbackResp{}
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *HandleRefundCallbackResp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*HandleRefundCallbackResp) ProtoMessage() {}
+
+func (x *HandleRefundCallbackResp) ProtoReflect() protoreflect.Message {
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use HandleRefundCallbackResp.ProtoReflect.Descriptor instead.
+func (*HandleRefundCallbackResp) Descriptor() ([]byte, []int) {
+	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *HandleRefundCallbackResp) GetTransitioned() bool {
+	if x != nil {
+		return x.Transitioned
+	}
+	return false
+}
+
+func (x *HandleRefundCallbackResp) GetCurrentStatus() int32 {
+	if x != nil {
+		return x.CurrentStatus
+	}
+	return 0
+}
+
+func (x *HandleRefundCallbackResp) GetDeductStatus() int32 {
+	if x != nil {
+		return x.DeductStatus
+	}
+	return 0
+}
+
+func (x *HandleRefundCallbackResp) GetLedgerJournalNo() string {
+	if x != nil {
+		return x.LedgerJournalNo
+	}
+	return ""
+}
+
+type SyncPayinOrderReq struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	TraceId       string                 `protobuf:"bytes,1,opt,name=trace_id,json=traceId,proto3" json:"trace_id,omitempty"`
-	IdempotentKey string                 `protobuf:"bytes,2,opt,name=idempotent_key,json=idempotentKey,proto3" json:"idempotent_key,omitempty"`
-	OrderNo       string                 `protobuf:"bytes,3,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"`
-	RefundAmount  string                 `protobuf:"bytes,4,opt,name=refund_amount,json=refundAmount,proto3" json:"refund_amount,omitempty"`
-	ReasonType    int32                  `protobuf:"varint,5,opt,name=reason_type,json=reasonType,proto3" json:"reason_type,omitempty"`
-	ReasonDetail  string                 `protobuf:"bytes,6,opt,name=reason_detail,json=reasonDetail,proto3" json:"reason_detail,omitempty"`
-	OperatorId    uint64                 `protobuf:"varint,7,opt,name=operator_id,json=operatorId,proto3" json:"operator_id,omitempty"`
+	OrderNo       string                 `protobuf:"bytes,2,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"`
+	TriggerType   int32                  `protobuf:"varint,3,opt,name=trigger_type,json=triggerType,proto3" json:"trigger_type,omitempty"` // 1:定时查单; 3:人工同步
+	OperatorId    uint64                 `protobuf:"varint,4,opt,name=operator_id,json=operatorId,proto3" json:"operator_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
+func (x *SyncPayinOrderReq) Reset() {
+	*x = SyncPayinOrderReq{}
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SyncPayinOrderReq) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SyncPayinOrderReq) ProtoMessage() {}
+
+func (x *SyncPayinOrderReq) ProtoReflect() protoreflect.Message {
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SyncPayinOrderReq.ProtoReflect.Descriptor instead.
+func (*SyncPayinOrderReq) Descriptor() ([]byte, []int) {
+	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *SyncPayinOrderReq) GetTraceId() string {
+	if x != nil {
+		return x.TraceId
+	}
+	return ""
+}
+
+func (x *SyncPayinOrderReq) GetOrderNo() string {
+	if x != nil {
+		return x.OrderNo
+	}
+	return ""
+}
+
+func (x *SyncPayinOrderReq) GetTriggerType() int32 {
+	if x != nil {
+		return x.TriggerType
+	}
+	return 0
+}
+
+func (x *SyncPayinOrderReq) GetOperatorId() uint64 {
+	if x != nil {
+		return x.OperatorId
+	}
+	return 0
+}
+
+type SyncPayinOrderResp struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Transitioned  bool                   `protobuf:"varint,1,opt,name=transitioned,proto3" json:"transitioned,omitempty"`
+	Order         *PayinOrderInfo        `protobuf:"bytes,2,opt,name=order,proto3" json:"order,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SyncPayinOrderResp) Reset() {
+	*x = SyncPayinOrderResp{}
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SyncPayinOrderResp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SyncPayinOrderResp) ProtoMessage() {}
+
+func (x *SyncPayinOrderResp) ProtoReflect() protoreflect.Message {
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SyncPayinOrderResp.ProtoReflect.Descriptor instead.
+func (*SyncPayinOrderResp) Descriptor() ([]byte, []int) {
+	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *SyncPayinOrderResp) GetTransitioned() bool {
+	if x != nil {
+		return x.Transitioned
+	}
+	return false
+}
+
+func (x *SyncPayinOrderResp) GetOrder() *PayinOrderInfo {
+	if x != nil {
+		return x.Order
+	}
+	return nil
+}
+
+type ClosePayinOrderReq struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	TraceId       string                 `protobuf:"bytes,1,opt,name=trace_id,json=traceId,proto3" json:"trace_id,omitempty"`
+	OrderNo       string                 `protobuf:"bytes,2,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"`
+	Reason        string                 `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"`
+	OperatorId    uint64                 `protobuf:"varint,4,opt,name=operator_id,json=operatorId,proto3" json:"operator_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ClosePayinOrderReq) Reset() {
+	*x = ClosePayinOrderReq{}
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ClosePayinOrderReq) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ClosePayinOrderReq) ProtoMessage() {}
+
+func (x *ClosePayinOrderReq) ProtoReflect() protoreflect.Message {
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ClosePayinOrderReq.ProtoReflect.Descriptor instead.
+func (*ClosePayinOrderReq) Descriptor() ([]byte, []int) {
+	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *ClosePayinOrderReq) GetTraceId() string {
+	if x != nil {
+		return x.TraceId
+	}
+	return ""
+}
+
+func (x *ClosePayinOrderReq) GetOrderNo() string {
+	if x != nil {
+		return x.OrderNo
+	}
+	return ""
+}
+
+func (x *ClosePayinOrderReq) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *ClosePayinOrderReq) GetOperatorId() uint64 {
+	if x != nil {
+		return x.OperatorId
+	}
+	return 0
+}
+
+type ClosePayinOrderResp struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Closed        bool                   `protobuf:"varint,1,opt,name=closed,proto3" json:"closed,omitempty"`
+	CurrentStatus int32                  `protobuf:"varint,2,opt,name=current_status,json=currentStatus,proto3" json:"current_status,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ClosePayinOrderResp) Reset() {
+	*x = ClosePayinOrderResp{}
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ClosePayinOrderResp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ClosePayinOrderResp) ProtoMessage() {}
+
+func (x *ClosePayinOrderResp) ProtoReflect() protoreflect.Message {
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ClosePayinOrderResp.ProtoReflect.Descriptor instead.
+func (*ClosePayinOrderResp) Descriptor() ([]byte, []int) {
+	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *ClosePayinOrderResp) GetClosed() bool {
+	if x != nil {
+		return x.Closed
+	}
+	return false
+}
+
+func (x *ClosePayinOrderResp) GetCurrentStatus() int32 {
+	if x != nil {
+		return x.CurrentStatus
+	}
+	return 0
+}
+
+type PayinOrderLogInfo struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            uint64                 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	OrderNo       string                 `protobuf:"bytes,2,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"`
+	MerchantId    uint64                 `protobuf:"varint,3,opt,name=merchant_id,json=merchantId,proto3" json:"merchant_id,omitempty"`
+	EventType     int32                  `protobuf:"varint,4,opt,name=event_type,json=eventType,proto3" json:"event_type,omitempty"`
+	FromStatus    int32                  `protobuf:"varint,5,opt,name=from_status,json=fromStatus,proto3" json:"from_status,omitempty"`
+	ToStatus      int32                  `protobuf:"varint,6,opt,name=to_status,json=toStatus,proto3" json:"to_status,omitempty"`
+	ChannelCode   string                 `protobuf:"bytes,7,opt,name=channel_code,json=channelCode,proto3" json:"channel_code,omitempty"`
+	ChannelLogId  uint64                 `protobuf:"varint,8,opt,name=channel_log_id,json=channelLogId,proto3" json:"channel_log_id,omitempty"`
+	NotifyNo      string                 `protobuf:"bytes,9,opt,name=notify_no,json=notifyNo,proto3" json:"notify_no,omitempty"`
+	OperatorType  int32                  `protobuf:"varint,10,opt,name=operator_type,json=operatorType,proto3" json:"operator_type,omitempty"`
+	OperatorId    uint64                 `protobuf:"varint,11,opt,name=operator_id,json=operatorId,proto3" json:"operator_id,omitempty"`
+	TraceId       string                 `protobuf:"bytes,12,opt,name=trace_id,json=traceId,proto3" json:"trace_id,omitempty"`
+	ResultCode    string                 `protobuf:"bytes,13,opt,name=result_code,json=resultCode,proto3" json:"result_code,omitempty"`
+	Remark        string                 `protobuf:"bytes,14,opt,name=remark,proto3" json:"remark,omitempty"`
+	CreatedAt     string                 `protobuf:"bytes,15,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PayinOrderLogInfo) Reset() {
+	*x = PayinOrderLogInfo{}
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PayinOrderLogInfo) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PayinOrderLogInfo) ProtoMessage() {}
+
+func (x *PayinOrderLogInfo) ProtoReflect() protoreflect.Message {
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PayinOrderLogInfo.ProtoReflect.Descriptor instead.
+func (*PayinOrderLogInfo) Descriptor() ([]byte, []int) {
+	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *PayinOrderLogInfo) GetId() uint64 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+func (x *PayinOrderLogInfo) GetOrderNo() string {
+	if x != nil {
+		return x.OrderNo
+	}
+	return ""
+}
+
+func (x *PayinOrderLogInfo) GetMerchantId() uint64 {
+	if x != nil {
+		return x.MerchantId
+	}
+	return 0
+}
+
+func (x *PayinOrderLogInfo) GetEventType() int32 {
+	if x != nil {
+		return x.EventType
+	}
+	return 0
+}
+
+func (x *PayinOrderLogInfo) GetFromStatus() int32 {
+	if x != nil {
+		return x.FromStatus
+	}
+	return 0
+}
+
+func (x *PayinOrderLogInfo) GetToStatus() int32 {
+	if x != nil {
+		return x.ToStatus
+	}
+	return 0
+}
+
+func (x *PayinOrderLogInfo) GetChannelCode() string {
+	if x != nil {
+		return x.ChannelCode
+	}
+	return ""
+}
+
+func (x *PayinOrderLogInfo) GetChannelLogId() uint64 {
+	if x != nil {
+		return x.ChannelLogId
+	}
+	return 0
+}
+
+func (x *PayinOrderLogInfo) GetNotifyNo() string {
+	if x != nil {
+		return x.NotifyNo
+	}
+	return ""
+}
+
+func (x *PayinOrderLogInfo) GetOperatorType() int32 {
+	if x != nil {
+		return x.OperatorType
+	}
+	return 0
+}
+
+func (x *PayinOrderLogInfo) GetOperatorId() uint64 {
+	if x != nil {
+		return x.OperatorId
+	}
+	return 0
+}
+
+func (x *PayinOrderLogInfo) GetTraceId() string {
+	if x != nil {
+		return x.TraceId
+	}
+	return ""
+}
+
+func (x *PayinOrderLogInfo) GetResultCode() string {
+	if x != nil {
+		return x.ResultCode
+	}
+	return ""
+}
+
+func (x *PayinOrderLogInfo) GetRemark() string {
+	if x != nil {
+		return x.Remark
+	}
+	return ""
+}
+
+func (x *PayinOrderLogInfo) GetCreatedAt() string {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return ""
+}
+
+type ListPayinOrderLogsReq struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	OrderNo       string                 `protobuf:"bytes,1,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"`
+	Page          int64                  `protobuf:"varint,2,opt,name=page,proto3" json:"page,omitempty"`
+	PageSize      int64                  `protobuf:"varint,3,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListPayinOrderLogsReq) Reset() {
+	*x = ListPayinOrderLogsReq{}
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListPayinOrderLogsReq) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListPayinOrderLogsReq) ProtoMessage() {}
+
+func (x *ListPayinOrderLogsReq) ProtoReflect() protoreflect.Message {
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListPayinOrderLogsReq.ProtoReflect.Descriptor instead.
+func (*ListPayinOrderLogsReq) Descriptor() ([]byte, []int) {
+	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *ListPayinOrderLogsReq) GetOrderNo() string {
+	if x != nil {
+		return x.OrderNo
+	}
+	return ""
+}
+
+func (x *ListPayinOrderLogsReq) GetPage() int64 {
+	if x != nil {
+		return x.Page
+	}
+	return 0
+}
+
+func (x *ListPayinOrderLogsReq) GetPageSize() int64 {
+	if x != nil {
+		return x.PageSize
+	}
+	return 0
+}
+
+type ListPayinOrderLogsResp struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Total         int64                  `protobuf:"varint,1,opt,name=total,proto3" json:"total,omitempty"`
+	Items         []*PayinOrderLogInfo   `protobuf:"bytes,2,rep,name=items,proto3" json:"items,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListPayinOrderLogsResp) Reset() {
+	*x = ListPayinOrderLogsResp{}
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListPayinOrderLogsResp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListPayinOrderLogsResp) ProtoMessage() {}
+
+func (x *ListPayinOrderLogsResp) ProtoReflect() protoreflect.Message {
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListPayinOrderLogsResp.ProtoReflect.Descriptor instead.
+func (*ListPayinOrderLogsResp) Descriptor() ([]byte, []int) {
+	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *ListPayinOrderLogsResp) GetTotal() int64 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
+}
+
+func (x *ListPayinOrderLogsResp) GetItems() []*PayinOrderLogInfo {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+type CreateRefundReq struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	TraceId          string                 `protobuf:"bytes,1,opt,name=trace_id,json=traceId,proto3" json:"trace_id,omitempty"`
+	IdempotentKey    string                 `protobuf:"bytes,2,opt,name=idempotent_key,json=idempotentKey,proto3" json:"idempotent_key,omitempty"`
+	OrderNo          string                 `protobuf:"bytes,3,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"`
+	RefundAmount     string                 `protobuf:"bytes,4,opt,name=refund_amount,json=refundAmount,proto3" json:"refund_amount,omitempty"`
+	ReasonType       int32                  `protobuf:"varint,5,opt,name=reason_type,json=reasonType,proto3" json:"reason_type,omitempty"`
+	ReasonDetail     string                 `protobuf:"bytes,6,opt,name=reason_detail,json=reasonDetail,proto3" json:"reason_detail,omitempty"`
+	OperatorId       uint64                 `protobuf:"varint,7,opt,name=operator_id,json=operatorId,proto3" json:"operator_id,omitempty"`
+	OperatorType     int32                  `protobuf:"varint,8,opt,name=operator_type,json=operatorType,proto3" json:"operator_type,omitempty"` // 1:系统自动; 2:运营人工; 3:商户发起
+	MerchantRefundNo string                 `protobuf:"bytes,9,opt,name=merchant_refund_no,json=merchantRefundNo,proto3" json:"merchant_refund_no,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
 func (x *CreateRefundReq) Reset() {
 	*x = CreateRefundReq{}
-	mi := &file_app_payin_rpc_payin_proto_msgTypes[9]
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -764,7 +1682,7 @@ func (x *CreateRefundReq) String() string {
 func (*CreateRefundReq) ProtoMessage() {}
 
 func (x *CreateRefundReq) ProtoReflect() protoreflect.Message {
-	mi := &file_app_payin_rpc_payin_proto_msgTypes[9]
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -777,7 +1695,7 @@ func (x *CreateRefundReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateRefundReq.ProtoReflect.Descriptor instead.
 func (*CreateRefundReq) Descriptor() ([]byte, []int) {
-	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{9}
+	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *CreateRefundReq) GetTraceId() string {
@@ -829,17 +1747,35 @@ func (x *CreateRefundReq) GetOperatorId() uint64 {
 	return 0
 }
 
+func (x *CreateRefundReq) GetOperatorType() int32 {
+	if x != nil {
+		return x.OperatorType
+	}
+	return 0
+}
+
+func (x *CreateRefundReq) GetMerchantRefundNo() string {
+	if x != nil {
+		return x.MerchantRefundNo
+	}
+	return ""
+}
+
 type CreateRefundResp struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	RefundNo      string                 `protobuf:"bytes,1,opt,name=refund_no,json=refundNo,proto3" json:"refund_no,omitempty"`
-	Status        int32                  `protobuf:"varint,2,opt,name=status,proto3" json:"status,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	RefundNo        string                 `protobuf:"bytes,1,opt,name=refund_no,json=refundNo,proto3" json:"refund_no,omitempty"`
+	Status          int32                  `protobuf:"varint,2,opt,name=status,proto3" json:"status,omitempty"`
+	DeductStatus    int32                  `protobuf:"varint,3,opt,name=deduct_status,json=deductStatus,proto3" json:"deduct_status,omitempty"`
+	RefundFee       string                 `protobuf:"bytes,4,opt,name=refund_fee,json=refundFee,proto3" json:"refund_fee,omitempty"`
+	LedgerJournalNo string                 `protobuf:"bytes,5,opt,name=ledger_journal_no,json=ledgerJournalNo,proto3" json:"ledger_journal_no,omitempty"`
+	PendingDeductNo string                 `protobuf:"bytes,6,opt,name=pending_deduct_no,json=pendingDeductNo,proto3" json:"pending_deduct_no,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *CreateRefundResp) Reset() {
 	*x = CreateRefundResp{}
-	mi := &file_app_payin_rpc_payin_proto_msgTypes[10]
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -851,7 +1787,7 @@ func (x *CreateRefundResp) String() string {
 func (*CreateRefundResp) ProtoMessage() {}
 
 func (x *CreateRefundResp) ProtoReflect() protoreflect.Message {
-	mi := &file_app_payin_rpc_payin_proto_msgTypes[10]
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -864,7 +1800,7 @@ func (x *CreateRefundResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateRefundResp.ProtoReflect.Descriptor instead.
 func (*CreateRefundResp) Descriptor() ([]byte, []int) {
-	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{10}
+	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *CreateRefundResp) GetRefundNo() string {
@@ -879,6 +1815,827 @@ func (x *CreateRefundResp) GetStatus() int32 {
 		return x.Status
 	}
 	return 0
+}
+
+func (x *CreateRefundResp) GetDeductStatus() int32 {
+	if x != nil {
+		return x.DeductStatus
+	}
+	return 0
+}
+
+func (x *CreateRefundResp) GetRefundFee() string {
+	if x != nil {
+		return x.RefundFee
+	}
+	return ""
+}
+
+func (x *CreateRefundResp) GetLedgerJournalNo() string {
+	if x != nil {
+		return x.LedgerJournalNo
+	}
+	return ""
+}
+
+func (x *CreateRefundResp) GetPendingDeductNo() string {
+	if x != nil {
+		return x.PendingDeductNo
+	}
+	return ""
+}
+
+type PayinRefundInfo struct {
+	state                protoimpl.MessageState `protogen:"open.v1"`
+	Id                   uint64                 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	RefundNo             string                 `protobuf:"bytes,2,opt,name=refund_no,json=refundNo,proto3" json:"refund_no,omitempty"`
+	IdempotentKey        string                 `protobuf:"bytes,3,opt,name=idempotent_key,json=idempotentKey,proto3" json:"idempotent_key,omitempty"`
+	OrderNo              string                 `protobuf:"bytes,4,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"`
+	MerchantId           uint64                 `protobuf:"varint,5,opt,name=merchant_id,json=merchantId,proto3" json:"merchant_id,omitempty"`
+	MerchantOrderNo      string                 `protobuf:"bytes,6,opt,name=merchant_order_no,json=merchantOrderNo,proto3" json:"merchant_order_no,omitempty"`
+	MerchantRefundNo     string                 `protobuf:"bytes,7,opt,name=merchant_refund_no,json=merchantRefundNo,proto3" json:"merchant_refund_no,omitempty"`
+	ChannelCode          string                 `protobuf:"bytes,8,opt,name=channel_code,json=channelCode,proto3" json:"channel_code,omitempty"`
+	ChannelRefundNo      string                 `protobuf:"bytes,9,opt,name=channel_refund_no,json=channelRefundNo,proto3" json:"channel_refund_no,omitempty"`
+	Currency             string                 `protobuf:"bytes,10,opt,name=currency,proto3" json:"currency,omitempty"`
+	OrderAmount          string                 `protobuf:"bytes,11,opt,name=order_amount,json=orderAmount,proto3" json:"order_amount,omitempty"`
+	RefundAmount         string                 `protobuf:"bytes,12,opt,name=refund_amount,json=refundAmount,proto3" json:"refund_amount,omitempty"`
+	RefundFee            string                 `protobuf:"bytes,13,opt,name=refund_fee,json=refundFee,proto3" json:"refund_fee,omitempty"`
+	MerchantDeductAmount string                 `protobuf:"bytes,14,opt,name=merchant_deduct_amount,json=merchantDeductAmount,proto3" json:"merchant_deduct_amount,omitempty"`
+	ReasonCode           int32                  `protobuf:"varint,15,opt,name=reason_code,json=reasonCode,proto3" json:"reason_code,omitempty"`
+	ReasonDetail         string                 `protobuf:"bytes,16,opt,name=reason_detail,json=reasonDetail,proto3" json:"reason_detail,omitempty"`
+	Status               int32                  `protobuf:"varint,17,opt,name=status,proto3" json:"status,omitempty"`
+	DeductStatus         int32                  `protobuf:"varint,18,opt,name=deduct_status,json=deductStatus,proto3" json:"deduct_status,omitempty"`
+	LedgerJournalNo      string                 `protobuf:"bytes,19,opt,name=ledger_journal_no,json=ledgerJournalNo,proto3" json:"ledger_journal_no,omitempty"`
+	PendingDeductNo      string                 `protobuf:"bytes,20,opt,name=pending_deduct_no,json=pendingDeductNo,proto3" json:"pending_deduct_no,omitempty"`
+	FailReason           string                 `protobuf:"bytes,21,opt,name=fail_reason,json=failReason,proto3" json:"fail_reason,omitempty"`
+	CreatedAt            string                 `protobuf:"bytes,22,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
+}
+
+func (x *PayinRefundInfo) Reset() {
+	*x = PayinRefundInfo{}
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PayinRefundInfo) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PayinRefundInfo) ProtoMessage() {}
+
+func (x *PayinRefundInfo) ProtoReflect() protoreflect.Message {
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PayinRefundInfo.ProtoReflect.Descriptor instead.
+func (*PayinRefundInfo) Descriptor() ([]byte, []int) {
+	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *PayinRefundInfo) GetId() uint64 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+func (x *PayinRefundInfo) GetRefundNo() string {
+	if x != nil {
+		return x.RefundNo
+	}
+	return ""
+}
+
+func (x *PayinRefundInfo) GetIdempotentKey() string {
+	if x != nil {
+		return x.IdempotentKey
+	}
+	return ""
+}
+
+func (x *PayinRefundInfo) GetOrderNo() string {
+	if x != nil {
+		return x.OrderNo
+	}
+	return ""
+}
+
+func (x *PayinRefundInfo) GetMerchantId() uint64 {
+	if x != nil {
+		return x.MerchantId
+	}
+	return 0
+}
+
+func (x *PayinRefundInfo) GetMerchantOrderNo() string {
+	if x != nil {
+		return x.MerchantOrderNo
+	}
+	return ""
+}
+
+func (x *PayinRefundInfo) GetMerchantRefundNo() string {
+	if x != nil {
+		return x.MerchantRefundNo
+	}
+	return ""
+}
+
+func (x *PayinRefundInfo) GetChannelCode() string {
+	if x != nil {
+		return x.ChannelCode
+	}
+	return ""
+}
+
+func (x *PayinRefundInfo) GetChannelRefundNo() string {
+	if x != nil {
+		return x.ChannelRefundNo
+	}
+	return ""
+}
+
+func (x *PayinRefundInfo) GetCurrency() string {
+	if x != nil {
+		return x.Currency
+	}
+	return ""
+}
+
+func (x *PayinRefundInfo) GetOrderAmount() string {
+	if x != nil {
+		return x.OrderAmount
+	}
+	return ""
+}
+
+func (x *PayinRefundInfo) GetRefundAmount() string {
+	if x != nil {
+		return x.RefundAmount
+	}
+	return ""
+}
+
+func (x *PayinRefundInfo) GetRefundFee() string {
+	if x != nil {
+		return x.RefundFee
+	}
+	return ""
+}
+
+func (x *PayinRefundInfo) GetMerchantDeductAmount() string {
+	if x != nil {
+		return x.MerchantDeductAmount
+	}
+	return ""
+}
+
+func (x *PayinRefundInfo) GetReasonCode() int32 {
+	if x != nil {
+		return x.ReasonCode
+	}
+	return 0
+}
+
+func (x *PayinRefundInfo) GetReasonDetail() string {
+	if x != nil {
+		return x.ReasonDetail
+	}
+	return ""
+}
+
+func (x *PayinRefundInfo) GetStatus() int32 {
+	if x != nil {
+		return x.Status
+	}
+	return 0
+}
+
+func (x *PayinRefundInfo) GetDeductStatus() int32 {
+	if x != nil {
+		return x.DeductStatus
+	}
+	return 0
+}
+
+func (x *PayinRefundInfo) GetLedgerJournalNo() string {
+	if x != nil {
+		return x.LedgerJournalNo
+	}
+	return ""
+}
+
+func (x *PayinRefundInfo) GetPendingDeductNo() string {
+	if x != nil {
+		return x.PendingDeductNo
+	}
+	return ""
+}
+
+func (x *PayinRefundInfo) GetFailReason() string {
+	if x != nil {
+		return x.FailReason
+	}
+	return ""
+}
+
+func (x *PayinRefundInfo) GetCreatedAt() string {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return ""
+}
+
+type ListPayinRefundsReq struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Page          int64                  `protobuf:"varint,1,opt,name=page,proto3" json:"page,omitempty"`
+	PageSize      int64                  `protobuf:"varint,2,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	MerchantId    uint64                 `protobuf:"varint,3,opt,name=merchant_id,json=merchantId,proto3" json:"merchant_id,omitempty"`
+	OrderNo       string                 `protobuf:"bytes,4,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"`
+	RefundNo      string                 `protobuf:"bytes,5,opt,name=refund_no,json=refundNo,proto3" json:"refund_no,omitempty"`
+	Status        int32                  `protobuf:"varint,6,opt,name=status,proto3" json:"status,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListPayinRefundsReq) Reset() {
+	*x = ListPayinRefundsReq{}
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListPayinRefundsReq) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListPayinRefundsReq) ProtoMessage() {}
+
+func (x *ListPayinRefundsReq) ProtoReflect() protoreflect.Message {
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListPayinRefundsReq.ProtoReflect.Descriptor instead.
+func (*ListPayinRefundsReq) Descriptor() ([]byte, []int) {
+	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *ListPayinRefundsReq) GetPage() int64 {
+	if x != nil {
+		return x.Page
+	}
+	return 0
+}
+
+func (x *ListPayinRefundsReq) GetPageSize() int64 {
+	if x != nil {
+		return x.PageSize
+	}
+	return 0
+}
+
+func (x *ListPayinRefundsReq) GetMerchantId() uint64 {
+	if x != nil {
+		return x.MerchantId
+	}
+	return 0
+}
+
+func (x *ListPayinRefundsReq) GetOrderNo() string {
+	if x != nil {
+		return x.OrderNo
+	}
+	return ""
+}
+
+func (x *ListPayinRefundsReq) GetRefundNo() string {
+	if x != nil {
+		return x.RefundNo
+	}
+	return ""
+}
+
+func (x *ListPayinRefundsReq) GetStatus() int32 {
+	if x != nil {
+		return x.Status
+	}
+	return 0
+}
+
+type ListPayinRefundsResp struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Total         int64                  `protobuf:"varint,1,opt,name=total,proto3" json:"total,omitempty"`
+	Items         []*PayinRefundInfo     `protobuf:"bytes,2,rep,name=items,proto3" json:"items,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListPayinRefundsResp) Reset() {
+	*x = ListPayinRefundsResp{}
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListPayinRefundsResp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListPayinRefundsResp) ProtoMessage() {}
+
+func (x *ListPayinRefundsResp) ProtoReflect() protoreflect.Message {
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListPayinRefundsResp.ProtoReflect.Descriptor instead.
+func (*ListPayinRefundsResp) Descriptor() ([]byte, []int) {
+	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *ListPayinRefundsResp) GetTotal() int64 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
+}
+
+func (x *ListPayinRefundsResp) GetItems() []*PayinRefundInfo {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+type PayinCreateFailInfo struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	Id              uint64                 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	FailNo          string                 `protobuf:"bytes,2,opt,name=fail_no,json=failNo,proto3" json:"fail_no,omitempty"`
+	MerchantId      uint64                 `protobuf:"varint,3,opt,name=merchant_id,json=merchantId,proto3" json:"merchant_id,omitempty"`
+	MerchantNo      string                 `protobuf:"bytes,4,opt,name=merchant_no,json=merchantNo,proto3" json:"merchant_no,omitempty"`
+	MerchantOrderNo string                 `protobuf:"bytes,5,opt,name=merchant_order_no,json=merchantOrderNo,proto3" json:"merchant_order_no,omitempty"`
+	OrderNo         string                 `protobuf:"bytes,6,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"`
+	MethodCode      string                 `protobuf:"bytes,7,opt,name=method_code,json=methodCode,proto3" json:"method_code,omitempty"`
+	Currency        string                 `protobuf:"bytes,8,opt,name=currency,proto3" json:"currency,omitempty"`
+	Amount          string                 `protobuf:"bytes,9,opt,name=amount,proto3" json:"amount,omitempty"`
+	ChannelCode     string                 `protobuf:"bytes,10,opt,name=channel_code,json=channelCode,proto3" json:"channel_code,omitempty"`
+	FailStage       int32                  `protobuf:"varint,11,opt,name=fail_stage,json=failStage,proto3" json:"fail_stage,omitempty"`
+	StdErrorCode    string                 `protobuf:"bytes,12,opt,name=std_error_code,json=stdErrorCode,proto3" json:"std_error_code,omitempty"`
+	RawErrorCode    string                 `protobuf:"bytes,13,opt,name=raw_error_code,json=rawErrorCode,proto3" json:"raw_error_code,omitempty"`
+	FailReason      string                 `protobuf:"bytes,14,opt,name=fail_reason,json=failReason,proto3" json:"fail_reason,omitempty"`
+	HandleStatus    int32                  `protobuf:"varint,15,opt,name=handle_status,json=handleStatus,proto3" json:"handle_status,omitempty"`
+	CreatedAt       string                 `protobuf:"bytes,16,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *PayinCreateFailInfo) Reset() {
+	*x = PayinCreateFailInfo{}
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PayinCreateFailInfo) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PayinCreateFailInfo) ProtoMessage() {}
+
+func (x *PayinCreateFailInfo) ProtoReflect() protoreflect.Message {
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PayinCreateFailInfo.ProtoReflect.Descriptor instead.
+func (*PayinCreateFailInfo) Descriptor() ([]byte, []int) {
+	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *PayinCreateFailInfo) GetId() uint64 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+func (x *PayinCreateFailInfo) GetFailNo() string {
+	if x != nil {
+		return x.FailNo
+	}
+	return ""
+}
+
+func (x *PayinCreateFailInfo) GetMerchantId() uint64 {
+	if x != nil {
+		return x.MerchantId
+	}
+	return 0
+}
+
+func (x *PayinCreateFailInfo) GetMerchantNo() string {
+	if x != nil {
+		return x.MerchantNo
+	}
+	return ""
+}
+
+func (x *PayinCreateFailInfo) GetMerchantOrderNo() string {
+	if x != nil {
+		return x.MerchantOrderNo
+	}
+	return ""
+}
+
+func (x *PayinCreateFailInfo) GetOrderNo() string {
+	if x != nil {
+		return x.OrderNo
+	}
+	return ""
+}
+
+func (x *PayinCreateFailInfo) GetMethodCode() string {
+	if x != nil {
+		return x.MethodCode
+	}
+	return ""
+}
+
+func (x *PayinCreateFailInfo) GetCurrency() string {
+	if x != nil {
+		return x.Currency
+	}
+	return ""
+}
+
+func (x *PayinCreateFailInfo) GetAmount() string {
+	if x != nil {
+		return x.Amount
+	}
+	return ""
+}
+
+func (x *PayinCreateFailInfo) GetChannelCode() string {
+	if x != nil {
+		return x.ChannelCode
+	}
+	return ""
+}
+
+func (x *PayinCreateFailInfo) GetFailStage() int32 {
+	if x != nil {
+		return x.FailStage
+	}
+	return 0
+}
+
+func (x *PayinCreateFailInfo) GetStdErrorCode() string {
+	if x != nil {
+		return x.StdErrorCode
+	}
+	return ""
+}
+
+func (x *PayinCreateFailInfo) GetRawErrorCode() string {
+	if x != nil {
+		return x.RawErrorCode
+	}
+	return ""
+}
+
+func (x *PayinCreateFailInfo) GetFailReason() string {
+	if x != nil {
+		return x.FailReason
+	}
+	return ""
+}
+
+func (x *PayinCreateFailInfo) GetHandleStatus() int32 {
+	if x != nil {
+		return x.HandleStatus
+	}
+	return 0
+}
+
+func (x *PayinCreateFailInfo) GetCreatedAt() string {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return ""
+}
+
+type ListPayinCreateFailsReq struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	Page            int64                  `protobuf:"varint,1,opt,name=page,proto3" json:"page,omitempty"`
+	PageSize        int64                  `protobuf:"varint,2,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	MerchantId      uint64                 `protobuf:"varint,3,opt,name=merchant_id,json=merchantId,proto3" json:"merchant_id,omitempty"`
+	MerchantOrderNo string                 `protobuf:"bytes,4,opt,name=merchant_order_no,json=merchantOrderNo,proto3" json:"merchant_order_no,omitempty"`
+	ChannelCode     string                 `protobuf:"bytes,5,opt,name=channel_code,json=channelCode,proto3" json:"channel_code,omitempty"`
+	FailStage       int32                  `protobuf:"varint,6,opt,name=fail_stage,json=failStage,proto3" json:"fail_stage,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *ListPayinCreateFailsReq) Reset() {
+	*x = ListPayinCreateFailsReq{}
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListPayinCreateFailsReq) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListPayinCreateFailsReq) ProtoMessage() {}
+
+func (x *ListPayinCreateFailsReq) ProtoReflect() protoreflect.Message {
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListPayinCreateFailsReq.ProtoReflect.Descriptor instead.
+func (*ListPayinCreateFailsReq) Descriptor() ([]byte, []int) {
+	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *ListPayinCreateFailsReq) GetPage() int64 {
+	if x != nil {
+		return x.Page
+	}
+	return 0
+}
+
+func (x *ListPayinCreateFailsReq) GetPageSize() int64 {
+	if x != nil {
+		return x.PageSize
+	}
+	return 0
+}
+
+func (x *ListPayinCreateFailsReq) GetMerchantId() uint64 {
+	if x != nil {
+		return x.MerchantId
+	}
+	return 0
+}
+
+func (x *ListPayinCreateFailsReq) GetMerchantOrderNo() string {
+	if x != nil {
+		return x.MerchantOrderNo
+	}
+	return ""
+}
+
+func (x *ListPayinCreateFailsReq) GetChannelCode() string {
+	if x != nil {
+		return x.ChannelCode
+	}
+	return ""
+}
+
+func (x *ListPayinCreateFailsReq) GetFailStage() int32 {
+	if x != nil {
+		return x.FailStage
+	}
+	return 0
+}
+
+type ListPayinCreateFailsResp struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Total         int64                  `protobuf:"varint,1,opt,name=total,proto3" json:"total,omitempty"`
+	Items         []*PayinCreateFailInfo `protobuf:"bytes,2,rep,name=items,proto3" json:"items,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListPayinCreateFailsResp) Reset() {
+	*x = ListPayinCreateFailsResp{}
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListPayinCreateFailsResp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListPayinCreateFailsResp) ProtoMessage() {}
+
+func (x *ListPayinCreateFailsResp) ProtoReflect() protoreflect.Message {
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListPayinCreateFailsResp.ProtoReflect.Descriptor instead.
+func (*ListPayinCreateFailsResp) Descriptor() ([]byte, []int) {
+	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *ListPayinCreateFailsResp) GetTotal() int64 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
+}
+
+func (x *ListPayinCreateFailsResp) GetItems() []*PayinCreateFailInfo {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+// 供 gateway 独立拉取商户代收验签凭据与代收 IP 白名单（物理隔离于代付域）。
+type GetMerchantPayinAuthReq struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	MerchantId    uint64                 `protobuf:"varint,1,opt,name=merchant_id,json=merchantId,proto3" json:"merchant_id,omitempty"`
+	AppId         uint64                 `protobuf:"varint,2,opt,name=app_id,json=appId,proto3" json:"app_id,omitempty"`
+	Env           int32                  `protobuf:"varint,3,opt,name=env,proto3" json:"env,omitempty"` // 0:不限; 1:Sandbox; 2:Production
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetMerchantPayinAuthReq) Reset() {
+	*x = GetMerchantPayinAuthReq{}
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetMerchantPayinAuthReq) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetMerchantPayinAuthReq) ProtoMessage() {}
+
+func (x *GetMerchantPayinAuthReq) ProtoReflect() protoreflect.Message {
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetMerchantPayinAuthReq.ProtoReflect.Descriptor instead.
+func (*GetMerchantPayinAuthReq) Descriptor() ([]byte, []int) {
+	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *GetMerchantPayinAuthReq) GetMerchantId() uint64 {
+	if x != nil {
+		return x.MerchantId
+	}
+	return 0
+}
+
+func (x *GetMerchantPayinAuthReq) GetAppId() uint64 {
+	if x != nil {
+		return x.AppId
+	}
+	return 0
+}
+
+func (x *GetMerchantPayinAuthReq) GetEnv() int32 {
+	if x != nil {
+		return x.Env
+	}
+	return 0
+}
+
+type GetMerchantPayinAuthResp struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	HasKey        bool                   `protobuf:"varint,1,opt,name=has_key,json=hasKey,proto3" json:"has_key,omitempty"`
+	KeyNo         string                 `protobuf:"bytes,2,opt,name=key_no,json=keyNo,proto3" json:"key_no,omitempty"`
+	SignAlg       string                 `protobuf:"bytes,3,opt,name=sign_alg,json=signAlg,proto3" json:"sign_alg,omitempty"`
+	PublicKeyPem  string                 `protobuf:"bytes,4,opt,name=public_key_pem,json=publicKeyPem,proto3" json:"public_key_pem,omitempty"`
+	HmacSecret    string                 `protobuf:"bytes,5,opt,name=hmac_secret,json=hmacSecret,proto3" json:"hmac_secret,omitempty"`    // 经 AEAD 解密后仅在内网 RPC 透传给 gateway 验签
+	IpWhitelist   string                 `protobuf:"bytes,6,opt,name=ip_whitelist,json=ipWhitelist,proto3" json:"ip_whitelist,omitempty"` // 逗号分隔的启用中代收 IP/CIDR 白名单
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetMerchantPayinAuthResp) Reset() {
+	*x = GetMerchantPayinAuthResp{}
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetMerchantPayinAuthResp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetMerchantPayinAuthResp) ProtoMessage() {}
+
+func (x *GetMerchantPayinAuthResp) ProtoReflect() protoreflect.Message {
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetMerchantPayinAuthResp.ProtoReflect.Descriptor instead.
+func (*GetMerchantPayinAuthResp) Descriptor() ([]byte, []int) {
+	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *GetMerchantPayinAuthResp) GetHasKey() bool {
+	if x != nil {
+		return x.HasKey
+	}
+	return false
+}
+
+func (x *GetMerchantPayinAuthResp) GetKeyNo() string {
+	if x != nil {
+		return x.KeyNo
+	}
+	return ""
+}
+
+func (x *GetMerchantPayinAuthResp) GetSignAlg() string {
+	if x != nil {
+		return x.SignAlg
+	}
+	return ""
+}
+
+func (x *GetMerchantPayinAuthResp) GetPublicKeyPem() string {
+	if x != nil {
+		return x.PublicKeyPem
+	}
+	return ""
+}
+
+func (x *GetMerchantPayinAuthResp) GetHmacSecret() string {
+	if x != nil {
+		return x.HmacSecret
+	}
+	return ""
+}
+
+func (x *GetMerchantPayinAuthResp) GetIpWhitelist() string {
+	if x != nil {
+		return x.IpWhitelist
+	}
+	return ""
 }
 
 // PayinMerchantKeyInfo 为代收商户 API 鉴权凭据视图（绝不返回 secret_ciphertext 或明文密钥）。
@@ -907,7 +2664,7 @@ type PayinMerchantKeyInfo struct {
 
 func (x *PayinMerchantKeyInfo) Reset() {
 	*x = PayinMerchantKeyInfo{}
-	mi := &file_app_payin_rpc_payin_proto_msgTypes[11]
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -919,7 +2676,7 @@ func (x *PayinMerchantKeyInfo) String() string {
 func (*PayinMerchantKeyInfo) ProtoMessage() {}
 
 func (x *PayinMerchantKeyInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_app_payin_rpc_payin_proto_msgTypes[11]
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -932,7 +2689,7 @@ func (x *PayinMerchantKeyInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PayinMerchantKeyInfo.ProtoReflect.Descriptor instead.
 func (*PayinMerchantKeyInfo) Descriptor() ([]byte, []int) {
-	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{11}
+	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *PayinMerchantKeyInfo) GetId() uint64 {
@@ -1054,6 +2811,174 @@ func (x *PayinMerchantKeyInfo) GetUpdatedAt() string {
 	return ""
 }
 
+type UpsertPayinMerchantKeyReq struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	KeyNo           string                 `protobuf:"bytes,1,opt,name=key_no,json=keyNo,proto3" json:"key_no,omitempty"`
+	MerchantId      uint64                 `protobuf:"varint,2,opt,name=merchant_id,json=merchantId,proto3" json:"merchant_id,omitempty"`
+	AppId           uint64                 `protobuf:"varint,3,opt,name=app_id,json=appId,proto3" json:"app_id,omitempty"`
+	Env             int32                  `protobuf:"varint,4,opt,name=env,proto3" json:"env,omitempty"`
+	KeyName         string                 `protobuf:"bytes,5,opt,name=key_name,json=keyName,proto3" json:"key_name,omitempty"`
+	SignAlg         string                 `protobuf:"bytes,6,opt,name=sign_alg,json=signAlg,proto3" json:"sign_alg,omitempty"`
+	KeyBits         uint32                 `protobuf:"varint,7,opt,name=key_bits,json=keyBits,proto3" json:"key_bits,omitempty"`
+	PublicKey       string                 `protobuf:"bytes,8,opt,name=public_key,json=publicKey,proto3" json:"public_key,omitempty"`
+	HmacSecretPlain string                 `protobuf:"bytes,9,opt,name=hmac_secret_plain,json=hmacSecretPlain,proto3" json:"hmac_secret_plain,omitempty"` // 明文传入后由 payin-rpc 用 AEAD 加密落库，不回显
+	Status          int32                  `protobuf:"varint,10,opt,name=status,proto3" json:"status,omitempty"`
+	OperatorId      uint64                 `protobuf:"varint,11,opt,name=operator_id,json=operatorId,proto3" json:"operator_id,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *UpsertPayinMerchantKeyReq) Reset() {
+	*x = UpsertPayinMerchantKeyReq{}
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpsertPayinMerchantKeyReq) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpsertPayinMerchantKeyReq) ProtoMessage() {}
+
+func (x *UpsertPayinMerchantKeyReq) ProtoReflect() protoreflect.Message {
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpsertPayinMerchantKeyReq.ProtoReflect.Descriptor instead.
+func (*UpsertPayinMerchantKeyReq) Descriptor() ([]byte, []int) {
+	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *UpsertPayinMerchantKeyReq) GetKeyNo() string {
+	if x != nil {
+		return x.KeyNo
+	}
+	return ""
+}
+
+func (x *UpsertPayinMerchantKeyReq) GetMerchantId() uint64 {
+	if x != nil {
+		return x.MerchantId
+	}
+	return 0
+}
+
+func (x *UpsertPayinMerchantKeyReq) GetAppId() uint64 {
+	if x != nil {
+		return x.AppId
+	}
+	return 0
+}
+
+func (x *UpsertPayinMerchantKeyReq) GetEnv() int32 {
+	if x != nil {
+		return x.Env
+	}
+	return 0
+}
+
+func (x *UpsertPayinMerchantKeyReq) GetKeyName() string {
+	if x != nil {
+		return x.KeyName
+	}
+	return ""
+}
+
+func (x *UpsertPayinMerchantKeyReq) GetSignAlg() string {
+	if x != nil {
+		return x.SignAlg
+	}
+	return ""
+}
+
+func (x *UpsertPayinMerchantKeyReq) GetKeyBits() uint32 {
+	if x != nil {
+		return x.KeyBits
+	}
+	return 0
+}
+
+func (x *UpsertPayinMerchantKeyReq) GetPublicKey() string {
+	if x != nil {
+		return x.PublicKey
+	}
+	return ""
+}
+
+func (x *UpsertPayinMerchantKeyReq) GetHmacSecretPlain() string {
+	if x != nil {
+		return x.HmacSecretPlain
+	}
+	return ""
+}
+
+func (x *UpsertPayinMerchantKeyReq) GetStatus() int32 {
+	if x != nil {
+		return x.Status
+	}
+	return 0
+}
+
+func (x *UpsertPayinMerchantKeyReq) GetOperatorId() uint64 {
+	if x != nil {
+		return x.OperatorId
+	}
+	return 0
+}
+
+type UpsertPayinMerchantKeyResp struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Key           *PayinMerchantKeyInfo  `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpsertPayinMerchantKeyResp) Reset() {
+	*x = UpsertPayinMerchantKeyResp{}
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpsertPayinMerchantKeyResp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpsertPayinMerchantKeyResp) ProtoMessage() {}
+
+func (x *UpsertPayinMerchantKeyResp) ProtoReflect() protoreflect.Message {
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpsertPayinMerchantKeyResp.ProtoReflect.Descriptor instead.
+func (*UpsertPayinMerchantKeyResp) Descriptor() ([]byte, []int) {
+	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *UpsertPayinMerchantKeyResp) GetKey() *PayinMerchantKeyInfo {
+	if x != nil {
+		return x.Key
+	}
+	return nil
+}
+
 type ListPayinMerchantKeysReq struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	MerchantId    uint64                 `protobuf:"varint,1,opt,name=merchant_id,json=merchantId,proto3" json:"merchant_id,omitempty"`
@@ -1066,7 +2991,7 @@ type ListPayinMerchantKeysReq struct {
 
 func (x *ListPayinMerchantKeysReq) Reset() {
 	*x = ListPayinMerchantKeysReq{}
-	mi := &file_app_payin_rpc_payin_proto_msgTypes[12]
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1078,7 +3003,7 @@ func (x *ListPayinMerchantKeysReq) String() string {
 func (*ListPayinMerchantKeysReq) ProtoMessage() {}
 
 func (x *ListPayinMerchantKeysReq) ProtoReflect() protoreflect.Message {
-	mi := &file_app_payin_rpc_payin_proto_msgTypes[12]
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1091,7 +3016,7 @@ func (x *ListPayinMerchantKeysReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPayinMerchantKeysReq.ProtoReflect.Descriptor instead.
 func (*ListPayinMerchantKeysReq) Descriptor() ([]byte, []int) {
-	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{12}
+	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *ListPayinMerchantKeysReq) GetMerchantId() uint64 {
@@ -1131,7 +3056,7 @@ type ListPayinMerchantKeysResp struct {
 
 func (x *ListPayinMerchantKeysResp) Reset() {
 	*x = ListPayinMerchantKeysResp{}
-	mi := &file_app_payin_rpc_payin_proto_msgTypes[13]
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1143,7 +3068,7 @@ func (x *ListPayinMerchantKeysResp) String() string {
 func (*ListPayinMerchantKeysResp) ProtoMessage() {}
 
 func (x *ListPayinMerchantKeysResp) ProtoReflect() protoreflect.Message {
-	mi := &file_app_payin_rpc_payin_proto_msgTypes[13]
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1156,7 +3081,7 @@ func (x *ListPayinMerchantKeysResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPayinMerchantKeysResp.ProtoReflect.Descriptor instead.
 func (*ListPayinMerchantKeysResp) Descriptor() ([]byte, []int) {
-	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{13}
+	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *ListPayinMerchantKeysResp) GetItems() []*PayinMerchantKeyInfo {
@@ -1183,7 +3108,7 @@ type CreatePayinMerchantKeyReq struct {
 
 func (x *CreatePayinMerchantKeyReq) Reset() {
 	*x = CreatePayinMerchantKeyReq{}
-	mi := &file_app_payin_rpc_payin_proto_msgTypes[14]
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1195,7 +3120,7 @@ func (x *CreatePayinMerchantKeyReq) String() string {
 func (*CreatePayinMerchantKeyReq) ProtoMessage() {}
 
 func (x *CreatePayinMerchantKeyReq) ProtoReflect() protoreflect.Message {
-	mi := &file_app_payin_rpc_payin_proto_msgTypes[14]
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1208,7 +3133,7 @@ func (x *CreatePayinMerchantKeyReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreatePayinMerchantKeyReq.ProtoReflect.Descriptor instead.
 func (*CreatePayinMerchantKeyReq) Descriptor() ([]byte, []int) {
-	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{14}
+	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *CreatePayinMerchantKeyReq) GetMerchantId() uint64 {
@@ -1284,7 +3209,7 @@ type CreatePayinMerchantKeyResp struct {
 
 func (x *CreatePayinMerchantKeyResp) Reset() {
 	*x = CreatePayinMerchantKeyResp{}
-	mi := &file_app_payin_rpc_payin_proto_msgTypes[15]
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1296,7 +3221,7 @@ func (x *CreatePayinMerchantKeyResp) String() string {
 func (*CreatePayinMerchantKeyResp) ProtoMessage() {}
 
 func (x *CreatePayinMerchantKeyResp) ProtoReflect() protoreflect.Message {
-	mi := &file_app_payin_rpc_payin_proto_msgTypes[15]
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1309,7 +3234,7 @@ func (x *CreatePayinMerchantKeyResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreatePayinMerchantKeyResp.ProtoReflect.Descriptor instead.
 func (*CreatePayinMerchantKeyResp) Descriptor() ([]byte, []int) {
-	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{15}
+	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *CreatePayinMerchantKeyResp) GetKey() *PayinMerchantKeyInfo {
@@ -1338,7 +3263,7 @@ type UpdatePayinMerchantKeyStatusReq struct {
 
 func (x *UpdatePayinMerchantKeyStatusReq) Reset() {
 	*x = UpdatePayinMerchantKeyStatusReq{}
-	mi := &file_app_payin_rpc_payin_proto_msgTypes[16]
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1350,7 +3275,7 @@ func (x *UpdatePayinMerchantKeyStatusReq) String() string {
 func (*UpdatePayinMerchantKeyStatusReq) ProtoMessage() {}
 
 func (x *UpdatePayinMerchantKeyStatusReq) ProtoReflect() protoreflect.Message {
-	mi := &file_app_payin_rpc_payin_proto_msgTypes[16]
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1363,7 +3288,7 @@ func (x *UpdatePayinMerchantKeyStatusReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdatePayinMerchantKeyStatusReq.ProtoReflect.Descriptor instead.
 func (*UpdatePayinMerchantKeyStatusReq) Descriptor() ([]byte, []int) {
-	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{16}
+	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *UpdatePayinMerchantKeyStatusReq) GetId() uint64 {
@@ -1403,7 +3328,7 @@ type UpdatePayinMerchantKeyStatusResp struct {
 
 func (x *UpdatePayinMerchantKeyStatusResp) Reset() {
 	*x = UpdatePayinMerchantKeyStatusResp{}
-	mi := &file_app_payin_rpc_payin_proto_msgTypes[17]
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1415,7 +3340,7 @@ func (x *UpdatePayinMerchantKeyStatusResp) String() string {
 func (*UpdatePayinMerchantKeyStatusResp) ProtoMessage() {}
 
 func (x *UpdatePayinMerchantKeyStatusResp) ProtoReflect() protoreflect.Message {
-	mi := &file_app_payin_rpc_payin_proto_msgTypes[17]
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1428,7 +3353,7 @@ func (x *UpdatePayinMerchantKeyStatusResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdatePayinMerchantKeyStatusResp.ProtoReflect.Descriptor instead.
 func (*UpdatePayinMerchantKeyStatusResp) Descriptor() ([]byte, []int) {
-	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{17}
+	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *UpdatePayinMerchantKeyStatusResp) GetKey() *PayinMerchantKeyInfo {
@@ -1457,7 +3382,7 @@ type PayinMerchantIPInfo struct {
 
 func (x *PayinMerchantIPInfo) Reset() {
 	*x = PayinMerchantIPInfo{}
-	mi := &file_app_payin_rpc_payin_proto_msgTypes[18]
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1469,7 +3394,7 @@ func (x *PayinMerchantIPInfo) String() string {
 func (*PayinMerchantIPInfo) ProtoMessage() {}
 
 func (x *PayinMerchantIPInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_app_payin_rpc_payin_proto_msgTypes[18]
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1482,7 +3407,7 @@ func (x *PayinMerchantIPInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PayinMerchantIPInfo.ProtoReflect.Descriptor instead.
 func (*PayinMerchantIPInfo) Descriptor() ([]byte, []int) {
-	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{18}
+	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *PayinMerchantIPInfo) GetId() uint64 {
@@ -1566,7 +3491,7 @@ type ListPayinMerchantIPsReq struct {
 
 func (x *ListPayinMerchantIPsReq) Reset() {
 	*x = ListPayinMerchantIPsReq{}
-	mi := &file_app_payin_rpc_payin_proto_msgTypes[19]
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1578,7 +3503,7 @@ func (x *ListPayinMerchantIPsReq) String() string {
 func (*ListPayinMerchantIPsReq) ProtoMessage() {}
 
 func (x *ListPayinMerchantIPsReq) ProtoReflect() protoreflect.Message {
-	mi := &file_app_payin_rpc_payin_proto_msgTypes[19]
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1591,7 +3516,7 @@ func (x *ListPayinMerchantIPsReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPayinMerchantIPsReq.ProtoReflect.Descriptor instead.
 func (*ListPayinMerchantIPsReq) Descriptor() ([]byte, []int) {
-	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{19}
+	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *ListPayinMerchantIPsReq) GetMerchantId() uint64 {
@@ -1624,7 +3549,7 @@ type ListPayinMerchantIPsResp struct {
 
 func (x *ListPayinMerchantIPsResp) Reset() {
 	*x = ListPayinMerchantIPsResp{}
-	mi := &file_app_payin_rpc_payin_proto_msgTypes[20]
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1636,7 +3561,7 @@ func (x *ListPayinMerchantIPsResp) String() string {
 func (*ListPayinMerchantIPsResp) ProtoMessage() {}
 
 func (x *ListPayinMerchantIPsResp) ProtoReflect() protoreflect.Message {
-	mi := &file_app_payin_rpc_payin_proto_msgTypes[20]
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1649,7 +3574,7 @@ func (x *ListPayinMerchantIPsResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPayinMerchantIPsResp.ProtoReflect.Descriptor instead.
 func (*ListPayinMerchantIPsResp) Descriptor() ([]byte, []int) {
-	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{20}
+	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *ListPayinMerchantIPsResp) GetItems() []*PayinMerchantIPInfo {
@@ -1674,7 +3599,7 @@ type UpsertPayinMerchantIPReq struct {
 
 func (x *UpsertPayinMerchantIPReq) Reset() {
 	*x = UpsertPayinMerchantIPReq{}
-	mi := &file_app_payin_rpc_payin_proto_msgTypes[21]
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1686,7 +3611,7 @@ func (x *UpsertPayinMerchantIPReq) String() string {
 func (*UpsertPayinMerchantIPReq) ProtoMessage() {}
 
 func (x *UpsertPayinMerchantIPReq) ProtoReflect() protoreflect.Message {
-	mi := &file_app_payin_rpc_payin_proto_msgTypes[21]
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1699,7 +3624,7 @@ func (x *UpsertPayinMerchantIPReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpsertPayinMerchantIPReq.ProtoReflect.Descriptor instead.
 func (*UpsertPayinMerchantIPReq) Descriptor() ([]byte, []int) {
-	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{21}
+	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *UpsertPayinMerchantIPReq) GetId() uint64 {
@@ -1760,7 +3685,7 @@ type UpsertPayinMerchantIPResp struct {
 
 func (x *UpsertPayinMerchantIPResp) Reset() {
 	*x = UpsertPayinMerchantIPResp{}
-	mi := &file_app_payin_rpc_payin_proto_msgTypes[22]
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1772,7 +3697,7 @@ func (x *UpsertPayinMerchantIPResp) String() string {
 func (*UpsertPayinMerchantIPResp) ProtoMessage() {}
 
 func (x *UpsertPayinMerchantIPResp) ProtoReflect() protoreflect.Message {
-	mi := &file_app_payin_rpc_payin_proto_msgTypes[22]
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1785,7 +3710,7 @@ func (x *UpsertPayinMerchantIPResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpsertPayinMerchantIPResp.ProtoReflect.Descriptor instead.
 func (*UpsertPayinMerchantIPResp) Descriptor() ([]byte, []int) {
-	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{22}
+	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *UpsertPayinMerchantIPResp) GetItem() *PayinMerchantIPInfo {
@@ -1805,7 +3730,7 @@ type DeletePayinMerchantIPReq struct {
 
 func (x *DeletePayinMerchantIPReq) Reset() {
 	*x = DeletePayinMerchantIPReq{}
-	mi := &file_app_payin_rpc_payin_proto_msgTypes[23]
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1817,7 +3742,7 @@ func (x *DeletePayinMerchantIPReq) String() string {
 func (*DeletePayinMerchantIPReq) ProtoMessage() {}
 
 func (x *DeletePayinMerchantIPReq) ProtoReflect() protoreflect.Message {
-	mi := &file_app_payin_rpc_payin_proto_msgTypes[23]
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1830,7 +3755,7 @@ func (x *DeletePayinMerchantIPReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeletePayinMerchantIPReq.ProtoReflect.Descriptor instead.
 func (*DeletePayinMerchantIPReq) Descriptor() ([]byte, []int) {
-	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{23}
+	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *DeletePayinMerchantIPReq) GetId() uint64 {
@@ -1856,7 +3781,7 @@ type DeletePayinMerchantIPResp struct {
 
 func (x *DeletePayinMerchantIPResp) Reset() {
 	*x = DeletePayinMerchantIPResp{}
-	mi := &file_app_payin_rpc_payin_proto_msgTypes[24]
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1868,7 +3793,7 @@ func (x *DeletePayinMerchantIPResp) String() string {
 func (*DeletePayinMerchantIPResp) ProtoMessage() {}
 
 func (x *DeletePayinMerchantIPResp) ProtoReflect() protoreflect.Message {
-	mi := &file_app_payin_rpc_payin_proto_msgTypes[24]
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1881,7 +3806,7 @@ func (x *DeletePayinMerchantIPResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeletePayinMerchantIPResp.ProtoReflect.Descriptor instead.
 func (*DeletePayinMerchantIPResp) Descriptor() ([]byte, []int) {
-	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{24}
+	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *DeletePayinMerchantIPResp) GetDeleted() bool {
@@ -1912,7 +3837,7 @@ type PayinMerchantWebhookInfo struct {
 
 func (x *PayinMerchantWebhookInfo) Reset() {
 	*x = PayinMerchantWebhookInfo{}
-	mi := &file_app_payin_rpc_payin_proto_msgTypes[25]
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1924,7 +3849,7 @@ func (x *PayinMerchantWebhookInfo) String() string {
 func (*PayinMerchantWebhookInfo) ProtoMessage() {}
 
 func (x *PayinMerchantWebhookInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_app_payin_rpc_payin_proto_msgTypes[25]
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1937,7 +3862,7 @@ func (x *PayinMerchantWebhookInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PayinMerchantWebhookInfo.ProtoReflect.Descriptor instead.
 func (*PayinMerchantWebhookInfo) Descriptor() ([]byte, []int) {
-	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{25}
+	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *PayinMerchantWebhookInfo) GetId() uint64 {
@@ -2035,7 +3960,7 @@ type ListPayinMerchantWebhooksReq struct {
 
 func (x *ListPayinMerchantWebhooksReq) Reset() {
 	*x = ListPayinMerchantWebhooksReq{}
-	mi := &file_app_payin_rpc_payin_proto_msgTypes[26]
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2047,7 +3972,7 @@ func (x *ListPayinMerchantWebhooksReq) String() string {
 func (*ListPayinMerchantWebhooksReq) ProtoMessage() {}
 
 func (x *ListPayinMerchantWebhooksReq) ProtoReflect() protoreflect.Message {
-	mi := &file_app_payin_rpc_payin_proto_msgTypes[26]
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2060,7 +3985,7 @@ func (x *ListPayinMerchantWebhooksReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPayinMerchantWebhooksReq.ProtoReflect.Descriptor instead.
 func (*ListPayinMerchantWebhooksReq) Descriptor() ([]byte, []int) {
-	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{26}
+	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *ListPayinMerchantWebhooksReq) GetMerchantId() uint64 {
@@ -2093,7 +4018,7 @@ type ListPayinMerchantWebhooksResp struct {
 
 func (x *ListPayinMerchantWebhooksResp) Reset() {
 	*x = ListPayinMerchantWebhooksResp{}
-	mi := &file_app_payin_rpc_payin_proto_msgTypes[27]
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2105,7 +4030,7 @@ func (x *ListPayinMerchantWebhooksResp) String() string {
 func (*ListPayinMerchantWebhooksResp) ProtoMessage() {}
 
 func (x *ListPayinMerchantWebhooksResp) ProtoReflect() protoreflect.Message {
-	mi := &file_app_payin_rpc_payin_proto_msgTypes[27]
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2118,12 +4043,108 @@ func (x *ListPayinMerchantWebhooksResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPayinMerchantWebhooksResp.ProtoReflect.Descriptor instead.
 func (*ListPayinMerchantWebhooksResp) Descriptor() ([]byte, []int) {
-	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{27}
+	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *ListPayinMerchantWebhooksResp) GetItems() []*PayinMerchantWebhookInfo {
 	if x != nil {
 		return x.Items
+	}
+	return nil
+}
+
+type GetPayinMerchantWebhookReq struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	MerchantId    uint64                 `protobuf:"varint,1,opt,name=merchant_id,json=merchantId,proto3" json:"merchant_id,omitempty"`
+	AppId         uint64                 `protobuf:"varint,2,opt,name=app_id,json=appId,proto3" json:"app_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetPayinMerchantWebhookReq) Reset() {
+	*x = GetPayinMerchantWebhookReq{}
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[47]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetPayinMerchantWebhookReq) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetPayinMerchantWebhookReq) ProtoMessage() {}
+
+func (x *GetPayinMerchantWebhookReq) ProtoReflect() protoreflect.Message {
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[47]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetPayinMerchantWebhookReq.ProtoReflect.Descriptor instead.
+func (*GetPayinMerchantWebhookReq) Descriptor() ([]byte, []int) {
+	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{47}
+}
+
+func (x *GetPayinMerchantWebhookReq) GetMerchantId() uint64 {
+	if x != nil {
+		return x.MerchantId
+	}
+	return 0
+}
+
+func (x *GetPayinMerchantWebhookReq) GetAppId() uint64 {
+	if x != nil {
+		return x.AppId
+	}
+	return 0
+}
+
+type GetPayinMerchantWebhookResp struct {
+	state         protoimpl.MessageState    `protogen:"open.v1"`
+	Item          *PayinMerchantWebhookInfo `protobuf:"bytes,1,opt,name=item,proto3" json:"item,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetPayinMerchantWebhookResp) Reset() {
+	*x = GetPayinMerchantWebhookResp{}
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[48]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetPayinMerchantWebhookResp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetPayinMerchantWebhookResp) ProtoMessage() {}
+
+func (x *GetPayinMerchantWebhookResp) ProtoReflect() protoreflect.Message {
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[48]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetPayinMerchantWebhookResp.ProtoReflect.Descriptor instead.
+func (*GetPayinMerchantWebhookResp) Descriptor() ([]byte, []int) {
+	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{48}
+}
+
+func (x *GetPayinMerchantWebhookResp) GetItem() *PayinMerchantWebhookInfo {
+	if x != nil {
+		return x.Item
 	}
 	return nil
 }
@@ -2143,7 +4164,7 @@ type UpsertPayinMerchantWebhookReq struct {
 
 func (x *UpsertPayinMerchantWebhookReq) Reset() {
 	*x = UpsertPayinMerchantWebhookReq{}
-	mi := &file_app_payin_rpc_payin_proto_msgTypes[28]
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2155,7 +4176,7 @@ func (x *UpsertPayinMerchantWebhookReq) String() string {
 func (*UpsertPayinMerchantWebhookReq) ProtoMessage() {}
 
 func (x *UpsertPayinMerchantWebhookReq) ProtoReflect() protoreflect.Message {
-	mi := &file_app_payin_rpc_payin_proto_msgTypes[28]
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2168,7 +4189,7 @@ func (x *UpsertPayinMerchantWebhookReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpsertPayinMerchantWebhookReq.ProtoReflect.Descriptor instead.
 func (*UpsertPayinMerchantWebhookReq) Descriptor() ([]byte, []int) {
-	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{28}
+	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *UpsertPayinMerchantWebhookReq) GetMerchantId() uint64 {
@@ -2229,7 +4250,7 @@ type UpsertPayinMerchantWebhookResp struct {
 
 func (x *UpsertPayinMerchantWebhookResp) Reset() {
 	*x = UpsertPayinMerchantWebhookResp{}
-	mi := &file_app_payin_rpc_payin_proto_msgTypes[29]
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2241,7 +4262,7 @@ func (x *UpsertPayinMerchantWebhookResp) String() string {
 func (*UpsertPayinMerchantWebhookResp) ProtoMessage() {}
 
 func (x *UpsertPayinMerchantWebhookResp) ProtoReflect() protoreflect.Message {
-	mi := &file_app_payin_rpc_payin_proto_msgTypes[29]
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2254,7 +4275,7 @@ func (x *UpsertPayinMerchantWebhookResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpsertPayinMerchantWebhookResp.ProtoReflect.Descriptor instead.
 func (*UpsertPayinMerchantWebhookResp) Descriptor() ([]byte, []int) {
-	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{29}
+	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *UpsertPayinMerchantWebhookResp) GetItem() *PayinMerchantWebhookInfo {
@@ -2288,7 +4309,7 @@ type PayinMerchantProductInfo struct {
 
 func (x *PayinMerchantProductInfo) Reset() {
 	*x = PayinMerchantProductInfo{}
-	mi := &file_app_payin_rpc_payin_proto_msgTypes[30]
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2300,7 +4321,7 @@ func (x *PayinMerchantProductInfo) String() string {
 func (*PayinMerchantProductInfo) ProtoMessage() {}
 
 func (x *PayinMerchantProductInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_app_payin_rpc_payin_proto_msgTypes[30]
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2313,7 +4334,7 @@ func (x *PayinMerchantProductInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PayinMerchantProductInfo.ProtoReflect.Descriptor instead.
 func (*PayinMerchantProductInfo) Descriptor() ([]byte, []int) {
-	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{30}
+	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *PayinMerchantProductInfo) GetId() uint64 {
@@ -2435,7 +4456,7 @@ type ListPayinMerchantProductsReq struct {
 
 func (x *ListPayinMerchantProductsReq) Reset() {
 	*x = ListPayinMerchantProductsReq{}
-	mi := &file_app_payin_rpc_payin_proto_msgTypes[31]
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2447,7 +4468,7 @@ func (x *ListPayinMerchantProductsReq) String() string {
 func (*ListPayinMerchantProductsReq) ProtoMessage() {}
 
 func (x *ListPayinMerchantProductsReq) ProtoReflect() protoreflect.Message {
-	mi := &file_app_payin_rpc_payin_proto_msgTypes[31]
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2460,7 +4481,7 @@ func (x *ListPayinMerchantProductsReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPayinMerchantProductsReq.ProtoReflect.Descriptor instead.
 func (*ListPayinMerchantProductsReq) Descriptor() ([]byte, []int) {
-	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{31}
+	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *ListPayinMerchantProductsReq) GetMerchantId() uint64 {
@@ -2514,7 +4535,7 @@ type ListPayinMerchantProductsResp struct {
 
 func (x *ListPayinMerchantProductsResp) Reset() {
 	*x = ListPayinMerchantProductsResp{}
-	mi := &file_app_payin_rpc_payin_proto_msgTypes[32]
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2526,7 +4547,7 @@ func (x *ListPayinMerchantProductsResp) String() string {
 func (*ListPayinMerchantProductsResp) ProtoMessage() {}
 
 func (x *ListPayinMerchantProductsResp) ProtoReflect() protoreflect.Message {
-	mi := &file_app_payin_rpc_payin_proto_msgTypes[32]
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2539,7 +4560,7 @@ func (x *ListPayinMerchantProductsResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPayinMerchantProductsResp.ProtoReflect.Descriptor instead.
 func (*ListPayinMerchantProductsResp) Descriptor() ([]byte, []int) {
-	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{32}
+	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *ListPayinMerchantProductsResp) GetItems() []*PayinMerchantProductInfo {
@@ -2571,7 +4592,7 @@ type UpsertPayinMerchantProductReq struct {
 
 func (x *UpsertPayinMerchantProductReq) Reset() {
 	*x = UpsertPayinMerchantProductReq{}
-	mi := &file_app_payin_rpc_payin_proto_msgTypes[33]
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2583,7 +4604,7 @@ func (x *UpsertPayinMerchantProductReq) String() string {
 func (*UpsertPayinMerchantProductReq) ProtoMessage() {}
 
 func (x *UpsertPayinMerchantProductReq) ProtoReflect() protoreflect.Message {
-	mi := &file_app_payin_rpc_payin_proto_msgTypes[33]
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2596,7 +4617,7 @@ func (x *UpsertPayinMerchantProductReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpsertPayinMerchantProductReq.ProtoReflect.Descriptor instead.
 func (*UpsertPayinMerchantProductReq) Descriptor() ([]byte, []int) {
-	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{33}
+	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *UpsertPayinMerchantProductReq) GetId() uint64 {
@@ -2706,7 +4727,7 @@ type UpsertPayinMerchantProductResp struct {
 
 func (x *UpsertPayinMerchantProductResp) Reset() {
 	*x = UpsertPayinMerchantProductResp{}
-	mi := &file_app_payin_rpc_payin_proto_msgTypes[34]
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2718,7 +4739,7 @@ func (x *UpsertPayinMerchantProductResp) String() string {
 func (*UpsertPayinMerchantProductResp) ProtoMessage() {}
 
 func (x *UpsertPayinMerchantProductResp) ProtoReflect() protoreflect.Message {
-	mi := &file_app_payin_rpc_payin_proto_msgTypes[34]
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2731,7 +4752,7 @@ func (x *UpsertPayinMerchantProductResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpsertPayinMerchantProductResp.ProtoReflect.Descriptor instead.
 func (*UpsertPayinMerchantProductResp) Descriptor() ([]byte, []int) {
-	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{34}
+	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *UpsertPayinMerchantProductResp) GetItem() *PayinMerchantProductInfo {
@@ -2759,10 +4780,10 @@ type PayinFeeRuleInfo struct {
 	MinFee        string                 `protobuf:"bytes,13,opt,name=min_fee,json=minFee,proto3" json:"min_fee,omitempty"`
 	MaxFee        string                 `protobuf:"bytes,14,opt,name=max_fee,json=maxFee,proto3" json:"max_fee,omitempty"`
 	FeeCurrency   string                 `protobuf:"bytes,15,opt,name=fee_currency,json=feeCurrency,proto3" json:"fee_currency,omitempty"`
-	Priority      int32                  `protobuf:"varint,16,opt,name=priority,proto3" json:"priority,omitempty"`
+	Priority      int64                  `protobuf:"varint,16,opt,name=priority,proto3" json:"priority,omitempty"`
 	EffectiveAt   string                 `protobuf:"bytes,17,opt,name=effective_at,json=effectiveAt,proto3" json:"effective_at,omitempty"`
 	ExpiredAt     string                 `protobuf:"bytes,18,opt,name=expired_at,json=expiredAt,proto3" json:"expired_at,omitempty"`
-	Version       uint32                 `protobuf:"varint,19,opt,name=version,proto3" json:"version,omitempty"`
+	Version       uint64                 `protobuf:"varint,19,opt,name=version,proto3" json:"version,omitempty"`
 	Status        int32                  `protobuf:"varint,20,opt,name=status,proto3" json:"status,omitempty"` // 1:启用; 2:禁用
 	Remark        string                 `protobuf:"bytes,21,opt,name=remark,proto3" json:"remark,omitempty"`
 	CreatedAt     string                 `protobuf:"bytes,22,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
@@ -2773,7 +4794,7 @@ type PayinFeeRuleInfo struct {
 
 func (x *PayinFeeRuleInfo) Reset() {
 	*x = PayinFeeRuleInfo{}
-	mi := &file_app_payin_rpc_payin_proto_msgTypes[35]
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2785,7 +4806,7 @@ func (x *PayinFeeRuleInfo) String() string {
 func (*PayinFeeRuleInfo) ProtoMessage() {}
 
 func (x *PayinFeeRuleInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_app_payin_rpc_payin_proto_msgTypes[35]
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2798,7 +4819,7 @@ func (x *PayinFeeRuleInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PayinFeeRuleInfo.ProtoReflect.Descriptor instead.
 func (*PayinFeeRuleInfo) Descriptor() ([]byte, []int) {
-	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{35}
+	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *PayinFeeRuleInfo) GetId() uint64 {
@@ -2906,7 +4927,7 @@ func (x *PayinFeeRuleInfo) GetFeeCurrency() string {
 	return ""
 }
 
-func (x *PayinFeeRuleInfo) GetPriority() int32 {
+func (x *PayinFeeRuleInfo) GetPriority() int64 {
 	if x != nil {
 		return x.Priority
 	}
@@ -2927,7 +4948,7 @@ func (x *PayinFeeRuleInfo) GetExpiredAt() string {
 	return ""
 }
 
-func (x *PayinFeeRuleInfo) GetVersion() uint32 {
+func (x *PayinFeeRuleInfo) GetVersion() uint64 {
 	if x != nil {
 		return x.Version
 	}
@@ -2978,7 +4999,7 @@ type ListPayinFeeRulesReq struct {
 
 func (x *ListPayinFeeRulesReq) Reset() {
 	*x = ListPayinFeeRulesReq{}
-	mi := &file_app_payin_rpc_payin_proto_msgTypes[36]
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2990,7 +5011,7 @@ func (x *ListPayinFeeRulesReq) String() string {
 func (*ListPayinFeeRulesReq) ProtoMessage() {}
 
 func (x *ListPayinFeeRulesReq) ProtoReflect() protoreflect.Message {
-	mi := &file_app_payin_rpc_payin_proto_msgTypes[36]
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3003,7 +5024,7 @@ func (x *ListPayinFeeRulesReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPayinFeeRulesReq.ProtoReflect.Descriptor instead.
 func (*ListPayinFeeRulesReq) Descriptor() ([]byte, []int) {
-	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{36}
+	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *ListPayinFeeRulesReq) GetTargetType() int32 {
@@ -3071,7 +5092,7 @@ type ListPayinFeeRulesResp struct {
 
 func (x *ListPayinFeeRulesResp) Reset() {
 	*x = ListPayinFeeRulesResp{}
-	mi := &file_app_payin_rpc_payin_proto_msgTypes[37]
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3083,7 +5104,7 @@ func (x *ListPayinFeeRulesResp) String() string {
 func (*ListPayinFeeRulesResp) ProtoMessage() {}
 
 func (x *ListPayinFeeRulesResp) ProtoReflect() protoreflect.Message {
-	mi := &file_app_payin_rpc_payin_proto_msgTypes[37]
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3096,7 +5117,7 @@ func (x *ListPayinFeeRulesResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPayinFeeRulesResp.ProtoReflect.Descriptor instead.
 func (*ListPayinFeeRulesResp) Descriptor() ([]byte, []int) {
-	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{37}
+	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *ListPayinFeeRulesResp) GetItems() []*PayinFeeRuleInfo {
@@ -3123,7 +5144,7 @@ type UpsertPayinFeeRuleReq struct {
 	MinFee        string                 `protobuf:"bytes,13,opt,name=min_fee,json=minFee,proto3" json:"min_fee,omitempty"`
 	MaxFee        string                 `protobuf:"bytes,14,opt,name=max_fee,json=maxFee,proto3" json:"max_fee,omitempty"`
 	FeeCurrency   string                 `protobuf:"bytes,15,opt,name=fee_currency,json=feeCurrency,proto3" json:"fee_currency,omitempty"`
-	Priority      int32                  `protobuf:"varint,16,opt,name=priority,proto3" json:"priority,omitempty"`
+	Priority      int64                  `protobuf:"varint,16,opt,name=priority,proto3" json:"priority,omitempty"`
 	EffectiveAt   string                 `protobuf:"bytes,17,opt,name=effective_at,json=effectiveAt,proto3" json:"effective_at,omitempty"`
 	ExpiredAt     string                 `protobuf:"bytes,18,opt,name=expired_at,json=expiredAt,proto3" json:"expired_at,omitempty"`
 	Status        int32                  `protobuf:"varint,19,opt,name=status,proto3" json:"status,omitempty"`
@@ -3135,7 +5156,7 @@ type UpsertPayinFeeRuleReq struct {
 
 func (x *UpsertPayinFeeRuleReq) Reset() {
 	*x = UpsertPayinFeeRuleReq{}
-	mi := &file_app_payin_rpc_payin_proto_msgTypes[38]
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3147,7 +5168,7 @@ func (x *UpsertPayinFeeRuleReq) String() string {
 func (*UpsertPayinFeeRuleReq) ProtoMessage() {}
 
 func (x *UpsertPayinFeeRuleReq) ProtoReflect() protoreflect.Message {
-	mi := &file_app_payin_rpc_payin_proto_msgTypes[38]
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3160,7 +5181,7 @@ func (x *UpsertPayinFeeRuleReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpsertPayinFeeRuleReq.ProtoReflect.Descriptor instead.
 func (*UpsertPayinFeeRuleReq) Descriptor() ([]byte, []int) {
-	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{38}
+	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *UpsertPayinFeeRuleReq) GetId() uint64 {
@@ -3268,7 +5289,7 @@ func (x *UpsertPayinFeeRuleReq) GetFeeCurrency() string {
 	return ""
 }
 
-func (x *UpsertPayinFeeRuleReq) GetPriority() int32 {
+func (x *UpsertPayinFeeRuleReq) GetPriority() int64 {
 	if x != nil {
 		return x.Priority
 	}
@@ -3319,7 +5340,7 @@ type UpsertPayinFeeRuleResp struct {
 
 func (x *UpsertPayinFeeRuleResp) Reset() {
 	*x = UpsertPayinFeeRuleResp{}
-	mi := &file_app_payin_rpc_payin_proto_msgTypes[39]
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3331,7 +5352,7 @@ func (x *UpsertPayinFeeRuleResp) String() string {
 func (*UpsertPayinFeeRuleResp) ProtoMessage() {}
 
 func (x *UpsertPayinFeeRuleResp) ProtoReflect() protoreflect.Message {
-	mi := &file_app_payin_rpc_payin_proto_msgTypes[39]
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3344,7 +5365,7 @@ func (x *UpsertPayinFeeRuleResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpsertPayinFeeRuleResp.ProtoReflect.Descriptor instead.
 func (*UpsertPayinFeeRuleResp) Descriptor() ([]byte, []int) {
-	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{39}
+	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *UpsertPayinFeeRuleResp) GetItem() *PayinFeeRuleInfo {
@@ -3368,7 +5389,7 @@ type PayinAuthKeyMaterial struct {
 
 func (x *PayinAuthKeyMaterial) Reset() {
 	*x = PayinAuthKeyMaterial{}
-	mi := &file_app_payin_rpc_payin_proto_msgTypes[40]
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3380,7 +5401,7 @@ func (x *PayinAuthKeyMaterial) String() string {
 func (*PayinAuthKeyMaterial) ProtoMessage() {}
 
 func (x *PayinAuthKeyMaterial) ProtoReflect() protoreflect.Message {
-	mi := &file_app_payin_rpc_payin_proto_msgTypes[40]
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3393,7 +5414,7 @@ func (x *PayinAuthKeyMaterial) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PayinAuthKeyMaterial.ProtoReflect.Descriptor instead.
 func (*PayinAuthKeyMaterial) Descriptor() ([]byte, []int) {
-	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{40}
+	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *PayinAuthKeyMaterial) GetKeyNo() string {
@@ -3442,7 +5463,7 @@ type ResolvePayinAPIAuthReq struct {
 
 func (x *ResolvePayinAPIAuthReq) Reset() {
 	*x = ResolvePayinAPIAuthReq{}
-	mi := &file_app_payin_rpc_payin_proto_msgTypes[41]
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3454,7 +5475,7 @@ func (x *ResolvePayinAPIAuthReq) String() string {
 func (*ResolvePayinAPIAuthReq) ProtoMessage() {}
 
 func (x *ResolvePayinAPIAuthReq) ProtoReflect() protoreflect.Message {
-	mi := &file_app_payin_rpc_payin_proto_msgTypes[41]
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3467,7 +5488,7 @@ func (x *ResolvePayinAPIAuthReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolvePayinAPIAuthReq.ProtoReflect.Descriptor instead.
 func (*ResolvePayinAPIAuthReq) Descriptor() ([]byte, []int) {
-	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{41}
+	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *ResolvePayinAPIAuthReq) GetMerchantId() uint64 {
@@ -3501,7 +5522,7 @@ type ResolvePayinAPIAuthResp struct {
 
 func (x *ResolvePayinAPIAuthResp) Reset() {
 	*x = ResolvePayinAPIAuthResp{}
-	mi := &file_app_payin_rpc_payin_proto_msgTypes[42]
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3513,7 +5534,7 @@ func (x *ResolvePayinAPIAuthResp) String() string {
 func (*ResolvePayinAPIAuthResp) ProtoMessage() {}
 
 func (x *ResolvePayinAPIAuthResp) ProtoReflect() protoreflect.Message {
-	mi := &file_app_payin_rpc_payin_proto_msgTypes[42]
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3526,7 +5547,7 @@ func (x *ResolvePayinAPIAuthResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolvePayinAPIAuthResp.ProtoReflect.Descriptor instead.
 func (*ResolvePayinAPIAuthResp) Descriptor() ([]byte, []int) {
-	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{42}
+	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *ResolvePayinAPIAuthResp) GetIpWhitelist() string {
@@ -3547,7 +5568,7 @@ var File_app_payin_rpc_payin_proto protoreflect.FileDescriptor
 
 const file_app_payin_rpc_payin_proto_rawDesc = "" +
 	"\n" +
-	"\x19app/payin/rpc/payin.proto\x12\x05payin\"\xfc\x03\n" +
+	"\x19app/payin/rpc/payin.proto\x12\x05payin\"\xa6\b\n" +
 	"\x0ePayinOrderInfo\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x19\n" +
 	"\border_no\x18\x02 \x01(\tR\aorderNo\x12*\n" +
@@ -3568,7 +5589,26 @@ const file_app_payin_rpc_payin_proto_rawDesc = "" +
 	"\rnotify_status\x18\x0e \x01(\x05R\fnotifyStatus\x12\x17\n" +
 	"\apay_url\x18\x0f \x01(\tR\x06payUrl\x12\x1d\n" +
 	"\n" +
-	"created_at\x18\x10 \x01(\tR\tcreatedAt\"\xe7\x02\n" +
+	"created_at\x18\x10 \x01(\tR\tcreatedAt\x12\x1f\n" +
+	"\vmerchant_no\x18\x11 \x01(\tR\n" +
+	"merchantNo\x12,\n" +
+	"\x12actual_paid_amount\x18\x12 \x01(\tR\x10actualPaidAmount\x12(\n" +
+	"\x10channel_cost_fee\x18\x13 \x01(\tR\x0echannelCostFee\x12'\n" +
+	"\x0fplatform_profit\x18\x14 \x01(\tR\x0eplatformProfit\x12#\n" +
+	"\rsettle_amount\x18\x15 \x01(\tR\fsettleAmount\x12'\n" +
+	"\x0frefunded_amount\x18\x16 \x01(\tR\x0erefundedAmount\x12!\n" +
+	"\faccount_code\x18\x17 \x01(\tR\vaccountCode\x12,\n" +
+	"\x12channel_product_id\x18\x18 \x01(\x04R\x10channelProductId\x12#\n" +
+	"\rledger_status\x18\x19 \x01(\x05R\fledgerStatus\x12$\n" +
+	"\x0estd_error_code\x18\x1a \x01(\tR\fstdErrorCode\x12$\n" +
+	"\x0eraw_error_code\x18\x1b \x01(\tR\frawErrorCode\x12\x1f\n" +
+	"\vfail_reason\x18\x1c \x01(\tR\n" +
+	"failReason\x12\x17\n" +
+	"\apaid_at\x18\x1d \x01(\tR\x06paidAt\x12\x1d\n" +
+	"\n" +
+	"notify_url\x18\x1e \x01(\tR\tnotifyUrl\x12\x1d\n" +
+	"\n" +
+	"return_url\x18\x1f \x01(\tR\treturnUrl\"\xd9\x05\n" +
 	"\x13CreatePayinOrderReq\x12\x19\n" +
 	"\btrace_id\x18\x01 \x01(\tR\atraceId\x12\x1f\n" +
 	"\vmerchant_id\x18\x02 \x01(\x04R\n" +
@@ -3585,7 +5625,27 @@ const file_app_payin_rpc_payin_proto_rawDesc = "" +
 	"return_url\x18\n" +
 	" \x01(\tR\treturnUrl\x12\x1d\n" +
 	"\n" +
-	"notify_url\x18\v \x01(\tR\tnotifyUrl\"C\n" +
+	"notify_url\x18\v \x01(\tR\tnotifyUrl\x12\x1f\n" +
+	"\vmerchant_no\x18\f \x01(\tR\n" +
+	"merchantNo\x12\x18\n" +
+	"\asubject\x18\r \x01(\tR\asubject\x12\x1b\n" +
+	"\tmember_id\x18\x0e \x01(\tR\bmemberId\x12\x1d\n" +
+	"\n" +
+	"payer_name\x18\x0f \x01(\tR\tpayerName\x12\x1f\n" +
+	"\vpayer_email\x18\x10 \x01(\tR\n" +
+	"payerEmail\x12\x1f\n" +
+	"\vpayer_phone\x18\x11 \x01(\tR\n" +
+	"payerPhone\x12\x1b\n" +
+	"\tdevice_id\x18\x12 \x01(\tR\bdeviceId\x12\x1f\n" +
+	"\vextra_param\x18\x13 \x01(\tR\n" +
+	"extraParam\x12\x1d\n" +
+	"\n" +
+	"order_from\x18\x14 \x01(\x05R\torderFrom\x12\x1c\n" +
+	"\n" +
+	"t1_unix_ms\x18\x15 \x01(\x03R\bt1UnixMs\x12\x1b\n" +
+	"\tgroup_ids\x18\x16 \x03(\x04R\bgroupIds\x12\x1f\n" +
+	"\vagent_chain\x18\x17 \x03(\x04R\n" +
+	"agentChain\"C\n" +
 	"\x14CreatePayinOrderResp\x12+\n" +
 	"\x05order\x18\x01 \x01(\v2\x15.payin.PayinOrderInfoR\x05order\"z\n" +
 	"\x10GetPayinOrderReq\x12\x19\n" +
@@ -3594,7 +5654,7 @@ const file_app_payin_rpc_payin_proto_rawDesc = "" +
 	"merchantId\x12*\n" +
 	"\x11merchant_order_no\x18\x03 \x01(\tR\x0fmerchantOrderNo\"@\n" +
 	"\x11GetPayinOrderResp\x12+\n" +
-	"\x05order\x18\x01 \x01(\v2\x15.payin.PayinOrderInfoR\x05order\"\xd8\x01\n" +
+	"\x05order\x18\x01 \x01(\v2\x15.payin.PayinOrderInfoR\x05order\"\xa5\x02\n" +
 	"\x12ListPayinOrdersReq\x12\x12\n" +
 	"\x04page\x18\x01 \x01(\x03R\x04page\x12\x1b\n" +
 	"\tpage_size\x18\x02 \x01(\x03R\bpageSize\x12\x1f\n" +
@@ -3603,10 +5663,13 @@ const file_app_payin_rpc_payin_proto_rawDesc = "" +
 	"\fchannel_code\x18\x04 \x01(\tR\vchannelCode\x12\x1a\n" +
 	"\bcurrency\x18\x05 \x01(\tR\bcurrency\x12\x16\n" +
 	"\x06status\x18\x06 \x01(\x05R\x06status\x12\x19\n" +
-	"\border_no\x18\a \x01(\tR\aorderNo\"X\n" +
+	"\border_no\x18\a \x01(\tR\aorderNo\x12*\n" +
+	"\x11merchant_order_no\x18\b \x01(\tR\x0fmerchantOrderNo\x12\x1f\n" +
+	"\vmethod_code\x18\t \x01(\tR\n" +
+	"methodCode\"X\n" +
 	"\x13ListPayinOrdersResp\x12\x14\n" +
 	"\x05total\x18\x01 \x01(\x03R\x05total\x12+\n" +
-	"\x05items\x18\x02 \x03(\v2\x15.payin.PayinOrderInfoR\x05items\"\xea\x01\n" +
+	"\x05items\x18\x02 \x03(\v2\x15.payin.PayinOrderInfoR\x05items\"\xd7\x02\n" +
 	"\x18HandleChannelCallbackReq\x12\x19\n" +
 	"\btrace_id\x18\x01 \x01(\tR\atraceId\x12\x19\n" +
 	"\border_no\x18\x02 \x01(\tR\aorderNo\x12(\n" +
@@ -3614,10 +5677,75 @@ const file_app_payin_rpc_payin_proto_rawDesc = "" +
 	"\x0fstandard_status\x18\x04 \x01(\tR\x0estandardStatus\x12\x1f\n" +
 	"\vpaid_amount\x18\x05 \x01(\tR\n" +
 	"paidAmount\x12$\n" +
-	"\x0echannel_log_id\x18\x06 \x01(\x04R\fchannelLogId\"f\n" +
+	"\x0echannel_log_id\x18\x06 \x01(\x04R\fchannelLogId\x12$\n" +
+	"\x0estd_error_code\x18\a \x01(\tR\fstdErrorCode\x12$\n" +
+	"\x0eraw_error_code\x18\b \x01(\tR\frawErrorCode\x12\x1f\n" +
+	"\vfail_reason\x18\t \x01(\tR\n" +
+	"failReason\"f\n" +
 	"\x19HandleChannelCallbackResp\x12\"\n" +
 	"\ftransitioned\x18\x01 \x01(\bR\ftransitioned\x12%\n" +
-	"\x0ecurrent_status\x18\x02 \x01(\x05R\rcurrentStatus\"\xfa\x01\n" +
+	"\x0ecurrent_status\x18\x02 \x01(\x05R\rcurrentStatus\"\xed\x01\n" +
+	"\x17HandleRefundCallbackReq\x12\x19\n" +
+	"\btrace_id\x18\x01 \x01(\tR\atraceId\x12\x1b\n" +
+	"\trefund_no\x18\x02 \x01(\tR\brefundNo\x12*\n" +
+	"\x11channel_refund_no\x18\x03 \x01(\tR\x0fchannelRefundNo\x12'\n" +
+	"\x0fstandard_status\x18\x04 \x01(\tR\x0estandardStatus\x12$\n" +
+	"\x0echannel_log_id\x18\x05 \x01(\x04R\fchannelLogId\x12\x1f\n" +
+	"\vfail_reason\x18\x06 \x01(\tR\n" +
+	"failReason\"\xb6\x01\n" +
+	"\x18HandleRefundCallbackResp\x12\"\n" +
+	"\ftransitioned\x18\x01 \x01(\bR\ftransitioned\x12%\n" +
+	"\x0ecurrent_status\x18\x02 \x01(\x05R\rcurrentStatus\x12#\n" +
+	"\rdeduct_status\x18\x03 \x01(\x05R\fdeductStatus\x12*\n" +
+	"\x11ledger_journal_no\x18\x04 \x01(\tR\x0fledgerJournalNo\"\x8d\x01\n" +
+	"\x11SyncPayinOrderReq\x12\x19\n" +
+	"\btrace_id\x18\x01 \x01(\tR\atraceId\x12\x19\n" +
+	"\border_no\x18\x02 \x01(\tR\aorderNo\x12!\n" +
+	"\ftrigger_type\x18\x03 \x01(\x05R\vtriggerType\x12\x1f\n" +
+	"\voperator_id\x18\x04 \x01(\x04R\n" +
+	"operatorId\"e\n" +
+	"\x12SyncPayinOrderResp\x12\"\n" +
+	"\ftransitioned\x18\x01 \x01(\bR\ftransitioned\x12+\n" +
+	"\x05order\x18\x02 \x01(\v2\x15.payin.PayinOrderInfoR\x05order\"\x83\x01\n" +
+	"\x12ClosePayinOrderReq\x12\x19\n" +
+	"\btrace_id\x18\x01 \x01(\tR\atraceId\x12\x19\n" +
+	"\border_no\x18\x02 \x01(\tR\aorderNo\x12\x16\n" +
+	"\x06reason\x18\x03 \x01(\tR\x06reason\x12\x1f\n" +
+	"\voperator_id\x18\x04 \x01(\x04R\n" +
+	"operatorId\"T\n" +
+	"\x13ClosePayinOrderResp\x12\x16\n" +
+	"\x06closed\x18\x01 \x01(\bR\x06closed\x12%\n" +
+	"\x0ecurrent_status\x18\x02 \x01(\x05R\rcurrentStatus\"\xdb\x03\n" +
+	"\x11PayinOrderLogInfo\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x19\n" +
+	"\border_no\x18\x02 \x01(\tR\aorderNo\x12\x1f\n" +
+	"\vmerchant_id\x18\x03 \x01(\x04R\n" +
+	"merchantId\x12\x1d\n" +
+	"\n" +
+	"event_type\x18\x04 \x01(\x05R\teventType\x12\x1f\n" +
+	"\vfrom_status\x18\x05 \x01(\x05R\n" +
+	"fromStatus\x12\x1b\n" +
+	"\tto_status\x18\x06 \x01(\x05R\btoStatus\x12!\n" +
+	"\fchannel_code\x18\a \x01(\tR\vchannelCode\x12$\n" +
+	"\x0echannel_log_id\x18\b \x01(\x04R\fchannelLogId\x12\x1b\n" +
+	"\tnotify_no\x18\t \x01(\tR\bnotifyNo\x12#\n" +
+	"\roperator_type\x18\n" +
+	" \x01(\x05R\foperatorType\x12\x1f\n" +
+	"\voperator_id\x18\v \x01(\x04R\n" +
+	"operatorId\x12\x19\n" +
+	"\btrace_id\x18\f \x01(\tR\atraceId\x12\x1f\n" +
+	"\vresult_code\x18\r \x01(\tR\n" +
+	"resultCode\x12\x16\n" +
+	"\x06remark\x18\x0e \x01(\tR\x06remark\x12\x1d\n" +
+	"\n" +
+	"created_at\x18\x0f \x01(\tR\tcreatedAt\"c\n" +
+	"\x15ListPayinOrderLogsReq\x12\x19\n" +
+	"\border_no\x18\x01 \x01(\tR\aorderNo\x12\x12\n" +
+	"\x04page\x18\x02 \x01(\x03R\x04page\x12\x1b\n" +
+	"\tpage_size\x18\x03 \x01(\x03R\bpageSize\"^\n" +
+	"\x16ListPayinOrderLogsResp\x12\x14\n" +
+	"\x05total\x18\x01 \x01(\x03R\x05total\x12.\n" +
+	"\x05items\x18\x02 \x03(\v2\x18.payin.PayinOrderLogInfoR\x05items\"\xcd\x02\n" +
 	"\x0fCreateRefundReq\x12\x19\n" +
 	"\btrace_id\x18\x01 \x01(\tR\atraceId\x12%\n" +
 	"\x0eidempotent_key\x18\x02 \x01(\tR\ridempotentKey\x12\x19\n" +
@@ -3627,10 +5755,106 @@ const file_app_payin_rpc_payin_proto_rawDesc = "" +
 	"reasonType\x12#\n" +
 	"\rreason_detail\x18\x06 \x01(\tR\freasonDetail\x12\x1f\n" +
 	"\voperator_id\x18\a \x01(\x04R\n" +
-	"operatorId\"G\n" +
+	"operatorId\x12#\n" +
+	"\roperator_type\x18\b \x01(\x05R\foperatorType\x12,\n" +
+	"\x12merchant_refund_no\x18\t \x01(\tR\x10merchantRefundNo\"\xe3\x01\n" +
 	"\x10CreateRefundResp\x12\x1b\n" +
 	"\trefund_no\x18\x01 \x01(\tR\brefundNo\x12\x16\n" +
-	"\x06status\x18\x02 \x01(\x05R\x06status\"\xf3\x03\n" +
+	"\x06status\x18\x02 \x01(\x05R\x06status\x12#\n" +
+	"\rdeduct_status\x18\x03 \x01(\x05R\fdeductStatus\x12\x1d\n" +
+	"\n" +
+	"refund_fee\x18\x04 \x01(\tR\trefundFee\x12*\n" +
+	"\x11ledger_journal_no\x18\x05 \x01(\tR\x0fledgerJournalNo\x12*\n" +
+	"\x11pending_deduct_no\x18\x06 \x01(\tR\x0fpendingDeductNo\"\x9e\x06\n" +
+	"\x0fPayinRefundInfo\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x1b\n" +
+	"\trefund_no\x18\x02 \x01(\tR\brefundNo\x12%\n" +
+	"\x0eidempotent_key\x18\x03 \x01(\tR\ridempotentKey\x12\x19\n" +
+	"\border_no\x18\x04 \x01(\tR\aorderNo\x12\x1f\n" +
+	"\vmerchant_id\x18\x05 \x01(\x04R\n" +
+	"merchantId\x12*\n" +
+	"\x11merchant_order_no\x18\x06 \x01(\tR\x0fmerchantOrderNo\x12,\n" +
+	"\x12merchant_refund_no\x18\a \x01(\tR\x10merchantRefundNo\x12!\n" +
+	"\fchannel_code\x18\b \x01(\tR\vchannelCode\x12*\n" +
+	"\x11channel_refund_no\x18\t \x01(\tR\x0fchannelRefundNo\x12\x1a\n" +
+	"\bcurrency\x18\n" +
+	" \x01(\tR\bcurrency\x12!\n" +
+	"\forder_amount\x18\v \x01(\tR\vorderAmount\x12#\n" +
+	"\rrefund_amount\x18\f \x01(\tR\frefundAmount\x12\x1d\n" +
+	"\n" +
+	"refund_fee\x18\r \x01(\tR\trefundFee\x124\n" +
+	"\x16merchant_deduct_amount\x18\x0e \x01(\tR\x14merchantDeductAmount\x12\x1f\n" +
+	"\vreason_code\x18\x0f \x01(\x05R\n" +
+	"reasonCode\x12#\n" +
+	"\rreason_detail\x18\x10 \x01(\tR\freasonDetail\x12\x16\n" +
+	"\x06status\x18\x11 \x01(\x05R\x06status\x12#\n" +
+	"\rdeduct_status\x18\x12 \x01(\x05R\fdeductStatus\x12*\n" +
+	"\x11ledger_journal_no\x18\x13 \x01(\tR\x0fledgerJournalNo\x12*\n" +
+	"\x11pending_deduct_no\x18\x14 \x01(\tR\x0fpendingDeductNo\x12\x1f\n" +
+	"\vfail_reason\x18\x15 \x01(\tR\n" +
+	"failReason\x12\x1d\n" +
+	"\n" +
+	"created_at\x18\x16 \x01(\tR\tcreatedAt\"\xb7\x01\n" +
+	"\x13ListPayinRefundsReq\x12\x12\n" +
+	"\x04page\x18\x01 \x01(\x03R\x04page\x12\x1b\n" +
+	"\tpage_size\x18\x02 \x01(\x03R\bpageSize\x12\x1f\n" +
+	"\vmerchant_id\x18\x03 \x01(\x04R\n" +
+	"merchantId\x12\x19\n" +
+	"\border_no\x18\x04 \x01(\tR\aorderNo\x12\x1b\n" +
+	"\trefund_no\x18\x05 \x01(\tR\brefundNo\x12\x16\n" +
+	"\x06status\x18\x06 \x01(\x05R\x06status\"Z\n" +
+	"\x14ListPayinRefundsResp\x12\x14\n" +
+	"\x05total\x18\x01 \x01(\x03R\x05total\x12,\n" +
+	"\x05items\x18\x02 \x03(\v2\x16.payin.PayinRefundInfoR\x05items\"\x8f\x04\n" +
+	"\x13PayinCreateFailInfo\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x17\n" +
+	"\afail_no\x18\x02 \x01(\tR\x06failNo\x12\x1f\n" +
+	"\vmerchant_id\x18\x03 \x01(\x04R\n" +
+	"merchantId\x12\x1f\n" +
+	"\vmerchant_no\x18\x04 \x01(\tR\n" +
+	"merchantNo\x12*\n" +
+	"\x11merchant_order_no\x18\x05 \x01(\tR\x0fmerchantOrderNo\x12\x19\n" +
+	"\border_no\x18\x06 \x01(\tR\aorderNo\x12\x1f\n" +
+	"\vmethod_code\x18\a \x01(\tR\n" +
+	"methodCode\x12\x1a\n" +
+	"\bcurrency\x18\b \x01(\tR\bcurrency\x12\x16\n" +
+	"\x06amount\x18\t \x01(\tR\x06amount\x12!\n" +
+	"\fchannel_code\x18\n" +
+	" \x01(\tR\vchannelCode\x12\x1d\n" +
+	"\n" +
+	"fail_stage\x18\v \x01(\x05R\tfailStage\x12$\n" +
+	"\x0estd_error_code\x18\f \x01(\tR\fstdErrorCode\x12$\n" +
+	"\x0eraw_error_code\x18\r \x01(\tR\frawErrorCode\x12\x1f\n" +
+	"\vfail_reason\x18\x0e \x01(\tR\n" +
+	"failReason\x12#\n" +
+	"\rhandle_status\x18\x0f \x01(\x05R\fhandleStatus\x12\x1d\n" +
+	"\n" +
+	"created_at\x18\x10 \x01(\tR\tcreatedAt\"\xd9\x01\n" +
+	"\x17ListPayinCreateFailsReq\x12\x12\n" +
+	"\x04page\x18\x01 \x01(\x03R\x04page\x12\x1b\n" +
+	"\tpage_size\x18\x02 \x01(\x03R\bpageSize\x12\x1f\n" +
+	"\vmerchant_id\x18\x03 \x01(\x04R\n" +
+	"merchantId\x12*\n" +
+	"\x11merchant_order_no\x18\x04 \x01(\tR\x0fmerchantOrderNo\x12!\n" +
+	"\fchannel_code\x18\x05 \x01(\tR\vchannelCode\x12\x1d\n" +
+	"\n" +
+	"fail_stage\x18\x06 \x01(\x05R\tfailStage\"b\n" +
+	"\x18ListPayinCreateFailsResp\x12\x14\n" +
+	"\x05total\x18\x01 \x01(\x03R\x05total\x120\n" +
+	"\x05items\x18\x02 \x03(\v2\x1a.payin.PayinCreateFailInfoR\x05items\"c\n" +
+	"\x17GetMerchantPayinAuthReq\x12\x1f\n" +
+	"\vmerchant_id\x18\x01 \x01(\x04R\n" +
+	"merchantId\x12\x15\n" +
+	"\x06app_id\x18\x02 \x01(\x04R\x05appId\x12\x10\n" +
+	"\x03env\x18\x03 \x01(\x05R\x03env\"\xcf\x01\n" +
+	"\x18GetMerchantPayinAuthResp\x12\x17\n" +
+	"\ahas_key\x18\x01 \x01(\bR\x06hasKey\x12\x15\n" +
+	"\x06key_no\x18\x02 \x01(\tR\x05keyNo\x12\x19\n" +
+	"\bsign_alg\x18\x03 \x01(\tR\asignAlg\x12$\n" +
+	"\x0epublic_key_pem\x18\x04 \x01(\tR\fpublicKeyPem\x12\x1f\n" +
+	"\vhmac_secret\x18\x05 \x01(\tR\n" +
+	"hmacSecret\x12!\n" +
+	"\fip_whitelist\x18\x06 \x01(\tR\vipWhitelist\"\xf3\x03\n" +
 	"\x14PayinMerchantKeyInfo\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x15\n" +
 	"\x06key_no\x18\x02 \x01(\tR\x05keyNo\x12\x1f\n" +
@@ -3657,7 +5881,25 @@ const file_app_payin_rpc_payin_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\x10 \x01(\tR\tcreatedAt\x12\x1d\n" +
 	"\n" +
-	"updated_at\x18\x11 \x01(\tR\tupdatedAt\"|\n" +
+	"updated_at\x18\x11 \x01(\tR\tupdatedAt\"\xd1\x02\n" +
+	"\x19UpsertPayinMerchantKeyReq\x12\x15\n" +
+	"\x06key_no\x18\x01 \x01(\tR\x05keyNo\x12\x1f\n" +
+	"\vmerchant_id\x18\x02 \x01(\x04R\n" +
+	"merchantId\x12\x15\n" +
+	"\x06app_id\x18\x03 \x01(\x04R\x05appId\x12\x10\n" +
+	"\x03env\x18\x04 \x01(\x05R\x03env\x12\x19\n" +
+	"\bkey_name\x18\x05 \x01(\tR\akeyName\x12\x19\n" +
+	"\bsign_alg\x18\x06 \x01(\tR\asignAlg\x12\x19\n" +
+	"\bkey_bits\x18\a \x01(\rR\akeyBits\x12\x1d\n" +
+	"\n" +
+	"public_key\x18\b \x01(\tR\tpublicKey\x12*\n" +
+	"\x11hmac_secret_plain\x18\t \x01(\tR\x0fhmacSecretPlain\x12\x16\n" +
+	"\x06status\x18\n" +
+	" \x01(\x05R\x06status\x12\x1f\n" +
+	"\voperator_id\x18\v \x01(\x04R\n" +
+	"operatorId\"K\n" +
+	"\x1aUpsertPayinMerchantKeyResp\x12-\n" +
+	"\x03key\x18\x01 \x01(\v2\x1b.payin.PayinMerchantKeyInfoR\x03key\"|\n" +
 	"\x18ListPayinMerchantKeysReq\x12\x1f\n" +
 	"\vmerchant_id\x18\x01 \x01(\x04R\n" +
 	"merchantId\x12\x15\n" +
@@ -3760,7 +6002,13 @@ const file_app_payin_rpc_payin_proto_rawDesc = "" +
 	"\x06app_id\x18\x02 \x01(\x04R\x05appId\x12\x16\n" +
 	"\x06status\x18\x03 \x01(\x05R\x06status\"V\n" +
 	"\x1dListPayinMerchantWebhooksResp\x125\n" +
-	"\x05items\x18\x01 \x03(\v2\x1f.payin.PayinMerchantWebhookInfoR\x05items\"\xf9\x01\n" +
+	"\x05items\x18\x01 \x03(\v2\x1f.payin.PayinMerchantWebhookInfoR\x05items\"T\n" +
+	"\x1aGetPayinMerchantWebhookReq\x12\x1f\n" +
+	"\vmerchant_id\x18\x01 \x01(\x04R\n" +
+	"merchantId\x12\x15\n" +
+	"\x06app_id\x18\x02 \x01(\x04R\x05appId\"R\n" +
+	"\x1bGetPayinMerchantWebhookResp\x123\n" +
+	"\x04item\x18\x01 \x01(\v2\x1f.payin.PayinMerchantWebhookInfoR\x04item\"\xf9\x01\n" +
 	"\x1dUpsertPayinMerchantWebhookReq\x12\x1f\n" +
 	"\vmerchant_id\x18\x01 \x01(\x04R\n" +
 	"merchantId\x12\x15\n" +
@@ -3855,11 +6103,11 @@ const file_app_payin_rpc_payin_proto_rawDesc = "" +
 	"\amin_fee\x18\r \x01(\tR\x06minFee\x12\x17\n" +
 	"\amax_fee\x18\x0e \x01(\tR\x06maxFee\x12!\n" +
 	"\ffee_currency\x18\x0f \x01(\tR\vfeeCurrency\x12\x1a\n" +
-	"\bpriority\x18\x10 \x01(\x05R\bpriority\x12!\n" +
+	"\bpriority\x18\x10 \x01(\x03R\bpriority\x12!\n" +
 	"\feffective_at\x18\x11 \x01(\tR\veffectiveAt\x12\x1d\n" +
 	"\n" +
 	"expired_at\x18\x12 \x01(\tR\texpiredAt\x12\x18\n" +
-	"\aversion\x18\x13 \x01(\rR\aversion\x12\x16\n" +
+	"\aversion\x18\x13 \x01(\x04R\aversion\x12\x16\n" +
 	"\x06status\x18\x14 \x01(\x05R\x06status\x12\x16\n" +
 	"\x06remark\x18\x15 \x01(\tR\x06remark\x12\x1d\n" +
 	"\n" +
@@ -3898,7 +6146,7 @@ const file_app_payin_rpc_payin_proto_rawDesc = "" +
 	"\amin_fee\x18\r \x01(\tR\x06minFee\x12\x17\n" +
 	"\amax_fee\x18\x0e \x01(\tR\x06maxFee\x12!\n" +
 	"\ffee_currency\x18\x0f \x01(\tR\vfeeCurrency\x12\x1a\n" +
-	"\bpriority\x18\x10 \x01(\x05R\bpriority\x12!\n" +
+	"\bpriority\x18\x10 \x01(\x03R\bpriority\x12!\n" +
 	"\feffective_at\x18\x11 \x01(\tR\veffectiveAt\x12\x1d\n" +
 	"\n" +
 	"expired_at\x18\x12 \x01(\tR\texpiredAt\x12\x16\n" +
@@ -3923,20 +6171,29 @@ const file_app_payin_rpc_payin_proto_rawDesc = "" +
 	"\x03env\x18\x03 \x01(\x05R\x03env\"m\n" +
 	"\x17ResolvePayinAPIAuthResp\x12!\n" +
 	"\fip_whitelist\x18\x01 \x01(\tR\vipWhitelist\x12/\n" +
-	"\x04keys\x18\x02 \x03(\v2\x1b.payin.PayinAuthKeyMaterialR\x04keys2\xdb\f\n" +
+	"\x04keys\x18\x02 \x03(\v2\x1b.payin.PayinAuthKeyMaterialR\x04keys2\xd8\x12\n" +
 	"\x05Payin\x12K\n" +
 	"\x10CreatePayinOrder\x12\x1a.payin.CreatePayinOrderReq\x1a\x1b.payin.CreatePayinOrderResp\x12B\n" +
 	"\rGetPayinOrder\x12\x17.payin.GetPayinOrderReq\x1a\x18.payin.GetPayinOrderResp\x12H\n" +
 	"\x0fListPayinOrders\x12\x19.payin.ListPayinOrdersReq\x1a\x1a.payin.ListPayinOrdersResp\x12Z\n" +
-	"\x15HandleChannelCallback\x12\x1f.payin.HandleChannelCallbackReq\x1a .payin.HandleChannelCallbackResp\x12?\n" +
-	"\fCreateRefund\x12\x16.payin.CreateRefundReq\x1a\x17.payin.CreateRefundResp\x12Z\n" +
+	"\x15HandleChannelCallback\x12\x1f.payin.HandleChannelCallbackReq\x1a .payin.HandleChannelCallbackResp\x12W\n" +
+	"\x14HandleRefundCallback\x12\x1e.payin.HandleRefundCallbackReq\x1a\x1f.payin.HandleRefundCallbackResp\x12E\n" +
+	"\x0eSyncPayinOrder\x12\x18.payin.SyncPayinOrderReq\x1a\x19.payin.SyncPayinOrderResp\x12H\n" +
+	"\x0fClosePayinOrder\x12\x19.payin.ClosePayinOrderReq\x1a\x1a.payin.ClosePayinOrderResp\x12Q\n" +
+	"\x12ListPayinOrderLogs\x12\x1c.payin.ListPayinOrderLogsReq\x1a\x1d.payin.ListPayinOrderLogsResp\x12?\n" +
+	"\fCreateRefund\x12\x16.payin.CreateRefundReq\x1a\x17.payin.CreateRefundResp\x12K\n" +
+	"\x10ListPayinRefunds\x12\x1a.payin.ListPayinRefundsReq\x1a\x1b.payin.ListPayinRefundsResp\x12W\n" +
+	"\x14ListPayinCreateFails\x12\x1e.payin.ListPayinCreateFailsReq\x1a\x1f.payin.ListPayinCreateFailsResp\x12W\n" +
+	"\x14GetMerchantPayinAuth\x12\x1e.payin.GetMerchantPayinAuthReq\x1a\x1f.payin.GetMerchantPayinAuthResp\x12]\n" +
+	"\x16UpsertPayinMerchantKey\x12 .payin.UpsertPayinMerchantKeyReq\x1a!.payin.UpsertPayinMerchantKeyResp\x12Z\n" +
 	"\x15ListPayinMerchantKeys\x12\x1f.payin.ListPayinMerchantKeysReq\x1a .payin.ListPayinMerchantKeysResp\x12]\n" +
 	"\x16CreatePayinMerchantKey\x12 .payin.CreatePayinMerchantKeyReq\x1a!.payin.CreatePayinMerchantKeyResp\x12o\n" +
 	"\x1cUpdatePayinMerchantKeyStatus\x12&.payin.UpdatePayinMerchantKeyStatusReq\x1a'.payin.UpdatePayinMerchantKeyStatusResp\x12W\n" +
 	"\x14ListPayinMerchantIPs\x12\x1e.payin.ListPayinMerchantIPsReq\x1a\x1f.payin.ListPayinMerchantIPsResp\x12Z\n" +
 	"\x15UpsertPayinMerchantIP\x12\x1f.payin.UpsertPayinMerchantIPReq\x1a .payin.UpsertPayinMerchantIPResp\x12Z\n" +
 	"\x15DeletePayinMerchantIP\x12\x1f.payin.DeletePayinMerchantIPReq\x1a .payin.DeletePayinMerchantIPResp\x12f\n" +
-	"\x19ListPayinMerchantWebhooks\x12#.payin.ListPayinMerchantWebhooksReq\x1a$.payin.ListPayinMerchantWebhooksResp\x12i\n" +
+	"\x19ListPayinMerchantWebhooks\x12#.payin.ListPayinMerchantWebhooksReq\x1a$.payin.ListPayinMerchantWebhooksResp\x12`\n" +
+	"\x17GetPayinMerchantWebhook\x12!.payin.GetPayinMerchantWebhookReq\x1a\".payin.GetPayinMerchantWebhookResp\x12i\n" +
 	"\x1aUpsertPayinMerchantWebhook\x12$.payin.UpsertPayinMerchantWebhookReq\x1a%.payin.UpsertPayinMerchantWebhookResp\x12f\n" +
 	"\x19ListPayinMerchantProducts\x12#.payin.ListPayinMerchantProductsReq\x1a$.payin.ListPayinMerchantProductsResp\x12i\n" +
 	"\x1aUpsertPayinMerchantProduct\x12$.payin.UpsertPayinMerchantProductReq\x1a%.payin.UpsertPayinMerchantProductResp\x12N\n" +
@@ -3956,7 +6213,7 @@ func file_app_payin_rpc_payin_proto_rawDescGZIP() []byte {
 	return file_app_payin_rpc_payin_proto_rawDescData
 }
 
-var file_app_payin_rpc_payin_proto_msgTypes = make([]protoimpl.MessageInfo, 43)
+var file_app_payin_rpc_payin_proto_msgTypes = make([]protoimpl.MessageInfo, 64)
 var file_app_payin_rpc_payin_proto_goTypes = []any{
 	(*PayinOrderInfo)(nil),                   // 0: payin.PayinOrderInfo
 	(*CreatePayinOrderReq)(nil),              // 1: payin.CreatePayinOrderReq
@@ -3967,98 +6224,143 @@ var file_app_payin_rpc_payin_proto_goTypes = []any{
 	(*ListPayinOrdersResp)(nil),              // 6: payin.ListPayinOrdersResp
 	(*HandleChannelCallbackReq)(nil),         // 7: payin.HandleChannelCallbackReq
 	(*HandleChannelCallbackResp)(nil),        // 8: payin.HandleChannelCallbackResp
-	(*CreateRefundReq)(nil),                  // 9: payin.CreateRefundReq
-	(*CreateRefundResp)(nil),                 // 10: payin.CreateRefundResp
-	(*PayinMerchantKeyInfo)(nil),             // 11: payin.PayinMerchantKeyInfo
-	(*ListPayinMerchantKeysReq)(nil),         // 12: payin.ListPayinMerchantKeysReq
-	(*ListPayinMerchantKeysResp)(nil),        // 13: payin.ListPayinMerchantKeysResp
-	(*CreatePayinMerchantKeyReq)(nil),        // 14: payin.CreatePayinMerchantKeyReq
-	(*CreatePayinMerchantKeyResp)(nil),       // 15: payin.CreatePayinMerchantKeyResp
-	(*UpdatePayinMerchantKeyStatusReq)(nil),  // 16: payin.UpdatePayinMerchantKeyStatusReq
-	(*UpdatePayinMerchantKeyStatusResp)(nil), // 17: payin.UpdatePayinMerchantKeyStatusResp
-	(*PayinMerchantIPInfo)(nil),              // 18: payin.PayinMerchantIPInfo
-	(*ListPayinMerchantIPsReq)(nil),          // 19: payin.ListPayinMerchantIPsReq
-	(*ListPayinMerchantIPsResp)(nil),         // 20: payin.ListPayinMerchantIPsResp
-	(*UpsertPayinMerchantIPReq)(nil),         // 21: payin.UpsertPayinMerchantIPReq
-	(*UpsertPayinMerchantIPResp)(nil),        // 22: payin.UpsertPayinMerchantIPResp
-	(*DeletePayinMerchantIPReq)(nil),         // 23: payin.DeletePayinMerchantIPReq
-	(*DeletePayinMerchantIPResp)(nil),        // 24: payin.DeletePayinMerchantIPResp
-	(*PayinMerchantWebhookInfo)(nil),         // 25: payin.PayinMerchantWebhookInfo
-	(*ListPayinMerchantWebhooksReq)(nil),     // 26: payin.ListPayinMerchantWebhooksReq
-	(*ListPayinMerchantWebhooksResp)(nil),    // 27: payin.ListPayinMerchantWebhooksResp
-	(*UpsertPayinMerchantWebhookReq)(nil),    // 28: payin.UpsertPayinMerchantWebhookReq
-	(*UpsertPayinMerchantWebhookResp)(nil),   // 29: payin.UpsertPayinMerchantWebhookResp
-	(*PayinMerchantProductInfo)(nil),         // 30: payin.PayinMerchantProductInfo
-	(*ListPayinMerchantProductsReq)(nil),     // 31: payin.ListPayinMerchantProductsReq
-	(*ListPayinMerchantProductsResp)(nil),    // 32: payin.ListPayinMerchantProductsResp
-	(*UpsertPayinMerchantProductReq)(nil),    // 33: payin.UpsertPayinMerchantProductReq
-	(*UpsertPayinMerchantProductResp)(nil),   // 34: payin.UpsertPayinMerchantProductResp
-	(*PayinFeeRuleInfo)(nil),                 // 35: payin.PayinFeeRuleInfo
-	(*ListPayinFeeRulesReq)(nil),             // 36: payin.ListPayinFeeRulesReq
-	(*ListPayinFeeRulesResp)(nil),            // 37: payin.ListPayinFeeRulesResp
-	(*UpsertPayinFeeRuleReq)(nil),            // 38: payin.UpsertPayinFeeRuleReq
-	(*UpsertPayinFeeRuleResp)(nil),           // 39: payin.UpsertPayinFeeRuleResp
-	(*PayinAuthKeyMaterial)(nil),             // 40: payin.PayinAuthKeyMaterial
-	(*ResolvePayinAPIAuthReq)(nil),           // 41: payin.ResolvePayinAPIAuthReq
-	(*ResolvePayinAPIAuthResp)(nil),          // 42: payin.ResolvePayinAPIAuthResp
+	(*HandleRefundCallbackReq)(nil),          // 9: payin.HandleRefundCallbackReq
+	(*HandleRefundCallbackResp)(nil),         // 10: payin.HandleRefundCallbackResp
+	(*SyncPayinOrderReq)(nil),                // 11: payin.SyncPayinOrderReq
+	(*SyncPayinOrderResp)(nil),               // 12: payin.SyncPayinOrderResp
+	(*ClosePayinOrderReq)(nil),               // 13: payin.ClosePayinOrderReq
+	(*ClosePayinOrderResp)(nil),              // 14: payin.ClosePayinOrderResp
+	(*PayinOrderLogInfo)(nil),                // 15: payin.PayinOrderLogInfo
+	(*ListPayinOrderLogsReq)(nil),            // 16: payin.ListPayinOrderLogsReq
+	(*ListPayinOrderLogsResp)(nil),           // 17: payin.ListPayinOrderLogsResp
+	(*CreateRefundReq)(nil),                  // 18: payin.CreateRefundReq
+	(*CreateRefundResp)(nil),                 // 19: payin.CreateRefundResp
+	(*PayinRefundInfo)(nil),                  // 20: payin.PayinRefundInfo
+	(*ListPayinRefundsReq)(nil),              // 21: payin.ListPayinRefundsReq
+	(*ListPayinRefundsResp)(nil),             // 22: payin.ListPayinRefundsResp
+	(*PayinCreateFailInfo)(nil),              // 23: payin.PayinCreateFailInfo
+	(*ListPayinCreateFailsReq)(nil),          // 24: payin.ListPayinCreateFailsReq
+	(*ListPayinCreateFailsResp)(nil),         // 25: payin.ListPayinCreateFailsResp
+	(*GetMerchantPayinAuthReq)(nil),          // 26: payin.GetMerchantPayinAuthReq
+	(*GetMerchantPayinAuthResp)(nil),         // 27: payin.GetMerchantPayinAuthResp
+	(*PayinMerchantKeyInfo)(nil),             // 28: payin.PayinMerchantKeyInfo
+	(*UpsertPayinMerchantKeyReq)(nil),        // 29: payin.UpsertPayinMerchantKeyReq
+	(*UpsertPayinMerchantKeyResp)(nil),       // 30: payin.UpsertPayinMerchantKeyResp
+	(*ListPayinMerchantKeysReq)(nil),         // 31: payin.ListPayinMerchantKeysReq
+	(*ListPayinMerchantKeysResp)(nil),        // 32: payin.ListPayinMerchantKeysResp
+	(*CreatePayinMerchantKeyReq)(nil),        // 33: payin.CreatePayinMerchantKeyReq
+	(*CreatePayinMerchantKeyResp)(nil),       // 34: payin.CreatePayinMerchantKeyResp
+	(*UpdatePayinMerchantKeyStatusReq)(nil),  // 35: payin.UpdatePayinMerchantKeyStatusReq
+	(*UpdatePayinMerchantKeyStatusResp)(nil), // 36: payin.UpdatePayinMerchantKeyStatusResp
+	(*PayinMerchantIPInfo)(nil),              // 37: payin.PayinMerchantIPInfo
+	(*ListPayinMerchantIPsReq)(nil),          // 38: payin.ListPayinMerchantIPsReq
+	(*ListPayinMerchantIPsResp)(nil),         // 39: payin.ListPayinMerchantIPsResp
+	(*UpsertPayinMerchantIPReq)(nil),         // 40: payin.UpsertPayinMerchantIPReq
+	(*UpsertPayinMerchantIPResp)(nil),        // 41: payin.UpsertPayinMerchantIPResp
+	(*DeletePayinMerchantIPReq)(nil),         // 42: payin.DeletePayinMerchantIPReq
+	(*DeletePayinMerchantIPResp)(nil),        // 43: payin.DeletePayinMerchantIPResp
+	(*PayinMerchantWebhookInfo)(nil),         // 44: payin.PayinMerchantWebhookInfo
+	(*ListPayinMerchantWebhooksReq)(nil),     // 45: payin.ListPayinMerchantWebhooksReq
+	(*ListPayinMerchantWebhooksResp)(nil),    // 46: payin.ListPayinMerchantWebhooksResp
+	(*GetPayinMerchantWebhookReq)(nil),       // 47: payin.GetPayinMerchantWebhookReq
+	(*GetPayinMerchantWebhookResp)(nil),      // 48: payin.GetPayinMerchantWebhookResp
+	(*UpsertPayinMerchantWebhookReq)(nil),    // 49: payin.UpsertPayinMerchantWebhookReq
+	(*UpsertPayinMerchantWebhookResp)(nil),   // 50: payin.UpsertPayinMerchantWebhookResp
+	(*PayinMerchantProductInfo)(nil),         // 51: payin.PayinMerchantProductInfo
+	(*ListPayinMerchantProductsReq)(nil),     // 52: payin.ListPayinMerchantProductsReq
+	(*ListPayinMerchantProductsResp)(nil),    // 53: payin.ListPayinMerchantProductsResp
+	(*UpsertPayinMerchantProductReq)(nil),    // 54: payin.UpsertPayinMerchantProductReq
+	(*UpsertPayinMerchantProductResp)(nil),   // 55: payin.UpsertPayinMerchantProductResp
+	(*PayinFeeRuleInfo)(nil),                 // 56: payin.PayinFeeRuleInfo
+	(*ListPayinFeeRulesReq)(nil),             // 57: payin.ListPayinFeeRulesReq
+	(*ListPayinFeeRulesResp)(nil),            // 58: payin.ListPayinFeeRulesResp
+	(*UpsertPayinFeeRuleReq)(nil),            // 59: payin.UpsertPayinFeeRuleReq
+	(*UpsertPayinFeeRuleResp)(nil),           // 60: payin.UpsertPayinFeeRuleResp
+	(*PayinAuthKeyMaterial)(nil),             // 61: payin.PayinAuthKeyMaterial
+	(*ResolvePayinAPIAuthReq)(nil),           // 62: payin.ResolvePayinAPIAuthReq
+	(*ResolvePayinAPIAuthResp)(nil),          // 63: payin.ResolvePayinAPIAuthResp
 }
 var file_app_payin_rpc_payin_proto_depIdxs = []int32{
 	0,  // 0: payin.CreatePayinOrderResp.order:type_name -> payin.PayinOrderInfo
 	0,  // 1: payin.GetPayinOrderResp.order:type_name -> payin.PayinOrderInfo
 	0,  // 2: payin.ListPayinOrdersResp.items:type_name -> payin.PayinOrderInfo
-	11, // 3: payin.ListPayinMerchantKeysResp.items:type_name -> payin.PayinMerchantKeyInfo
-	11, // 4: payin.CreatePayinMerchantKeyResp.key:type_name -> payin.PayinMerchantKeyInfo
-	11, // 5: payin.UpdatePayinMerchantKeyStatusResp.key:type_name -> payin.PayinMerchantKeyInfo
-	18, // 6: payin.ListPayinMerchantIPsResp.items:type_name -> payin.PayinMerchantIPInfo
-	18, // 7: payin.UpsertPayinMerchantIPResp.item:type_name -> payin.PayinMerchantIPInfo
-	25, // 8: payin.ListPayinMerchantWebhooksResp.items:type_name -> payin.PayinMerchantWebhookInfo
-	25, // 9: payin.UpsertPayinMerchantWebhookResp.item:type_name -> payin.PayinMerchantWebhookInfo
-	30, // 10: payin.ListPayinMerchantProductsResp.items:type_name -> payin.PayinMerchantProductInfo
-	30, // 11: payin.UpsertPayinMerchantProductResp.item:type_name -> payin.PayinMerchantProductInfo
-	35, // 12: payin.ListPayinFeeRulesResp.items:type_name -> payin.PayinFeeRuleInfo
-	35, // 13: payin.UpsertPayinFeeRuleResp.item:type_name -> payin.PayinFeeRuleInfo
-	40, // 14: payin.ResolvePayinAPIAuthResp.keys:type_name -> payin.PayinAuthKeyMaterial
-	1,  // 15: payin.Payin.CreatePayinOrder:input_type -> payin.CreatePayinOrderReq
-	3,  // 16: payin.Payin.GetPayinOrder:input_type -> payin.GetPayinOrderReq
-	5,  // 17: payin.Payin.ListPayinOrders:input_type -> payin.ListPayinOrdersReq
-	7,  // 18: payin.Payin.HandleChannelCallback:input_type -> payin.HandleChannelCallbackReq
-	9,  // 19: payin.Payin.CreateRefund:input_type -> payin.CreateRefundReq
-	12, // 20: payin.Payin.ListPayinMerchantKeys:input_type -> payin.ListPayinMerchantKeysReq
-	14, // 21: payin.Payin.CreatePayinMerchantKey:input_type -> payin.CreatePayinMerchantKeyReq
-	16, // 22: payin.Payin.UpdatePayinMerchantKeyStatus:input_type -> payin.UpdatePayinMerchantKeyStatusReq
-	19, // 23: payin.Payin.ListPayinMerchantIPs:input_type -> payin.ListPayinMerchantIPsReq
-	21, // 24: payin.Payin.UpsertPayinMerchantIP:input_type -> payin.UpsertPayinMerchantIPReq
-	23, // 25: payin.Payin.DeletePayinMerchantIP:input_type -> payin.DeletePayinMerchantIPReq
-	26, // 26: payin.Payin.ListPayinMerchantWebhooks:input_type -> payin.ListPayinMerchantWebhooksReq
-	28, // 27: payin.Payin.UpsertPayinMerchantWebhook:input_type -> payin.UpsertPayinMerchantWebhookReq
-	31, // 28: payin.Payin.ListPayinMerchantProducts:input_type -> payin.ListPayinMerchantProductsReq
-	33, // 29: payin.Payin.UpsertPayinMerchantProduct:input_type -> payin.UpsertPayinMerchantProductReq
-	36, // 30: payin.Payin.ListPayinFeeRules:input_type -> payin.ListPayinFeeRulesReq
-	38, // 31: payin.Payin.UpsertPayinFeeRule:input_type -> payin.UpsertPayinFeeRuleReq
-	41, // 32: payin.Payin.ResolvePayinAPIAuth:input_type -> payin.ResolvePayinAPIAuthReq
-	2,  // 33: payin.Payin.CreatePayinOrder:output_type -> payin.CreatePayinOrderResp
-	4,  // 34: payin.Payin.GetPayinOrder:output_type -> payin.GetPayinOrderResp
-	6,  // 35: payin.Payin.ListPayinOrders:output_type -> payin.ListPayinOrdersResp
-	8,  // 36: payin.Payin.HandleChannelCallback:output_type -> payin.HandleChannelCallbackResp
-	10, // 37: payin.Payin.CreateRefund:output_type -> payin.CreateRefundResp
-	13, // 38: payin.Payin.ListPayinMerchantKeys:output_type -> payin.ListPayinMerchantKeysResp
-	15, // 39: payin.Payin.CreatePayinMerchantKey:output_type -> payin.CreatePayinMerchantKeyResp
-	17, // 40: payin.Payin.UpdatePayinMerchantKeyStatus:output_type -> payin.UpdatePayinMerchantKeyStatusResp
-	20, // 41: payin.Payin.ListPayinMerchantIPs:output_type -> payin.ListPayinMerchantIPsResp
-	22, // 42: payin.Payin.UpsertPayinMerchantIP:output_type -> payin.UpsertPayinMerchantIPResp
-	24, // 43: payin.Payin.DeletePayinMerchantIP:output_type -> payin.DeletePayinMerchantIPResp
-	27, // 44: payin.Payin.ListPayinMerchantWebhooks:output_type -> payin.ListPayinMerchantWebhooksResp
-	29, // 45: payin.Payin.UpsertPayinMerchantWebhook:output_type -> payin.UpsertPayinMerchantWebhookResp
-	32, // 46: payin.Payin.ListPayinMerchantProducts:output_type -> payin.ListPayinMerchantProductsResp
-	34, // 47: payin.Payin.UpsertPayinMerchantProduct:output_type -> payin.UpsertPayinMerchantProductResp
-	37, // 48: payin.Payin.ListPayinFeeRules:output_type -> payin.ListPayinFeeRulesResp
-	39, // 49: payin.Payin.UpsertPayinFeeRule:output_type -> payin.UpsertPayinFeeRuleResp
-	42, // 50: payin.Payin.ResolvePayinAPIAuth:output_type -> payin.ResolvePayinAPIAuthResp
-	33, // [33:51] is the sub-list for method output_type
-	15, // [15:33] is the sub-list for method input_type
-	15, // [15:15] is the sub-list for extension type_name
-	15, // [15:15] is the sub-list for extension extendee
-	0,  // [0:15] is the sub-list for field type_name
+	0,  // 3: payin.SyncPayinOrderResp.order:type_name -> payin.PayinOrderInfo
+	15, // 4: payin.ListPayinOrderLogsResp.items:type_name -> payin.PayinOrderLogInfo
+	20, // 5: payin.ListPayinRefundsResp.items:type_name -> payin.PayinRefundInfo
+	23, // 6: payin.ListPayinCreateFailsResp.items:type_name -> payin.PayinCreateFailInfo
+	28, // 7: payin.UpsertPayinMerchantKeyResp.key:type_name -> payin.PayinMerchantKeyInfo
+	28, // 8: payin.ListPayinMerchantKeysResp.items:type_name -> payin.PayinMerchantKeyInfo
+	28, // 9: payin.CreatePayinMerchantKeyResp.key:type_name -> payin.PayinMerchantKeyInfo
+	28, // 10: payin.UpdatePayinMerchantKeyStatusResp.key:type_name -> payin.PayinMerchantKeyInfo
+	37, // 11: payin.ListPayinMerchantIPsResp.items:type_name -> payin.PayinMerchantIPInfo
+	37, // 12: payin.UpsertPayinMerchantIPResp.item:type_name -> payin.PayinMerchantIPInfo
+	44, // 13: payin.ListPayinMerchantWebhooksResp.items:type_name -> payin.PayinMerchantWebhookInfo
+	44, // 14: payin.GetPayinMerchantWebhookResp.item:type_name -> payin.PayinMerchantWebhookInfo
+	44, // 15: payin.UpsertPayinMerchantWebhookResp.item:type_name -> payin.PayinMerchantWebhookInfo
+	51, // 16: payin.ListPayinMerchantProductsResp.items:type_name -> payin.PayinMerchantProductInfo
+	51, // 17: payin.UpsertPayinMerchantProductResp.item:type_name -> payin.PayinMerchantProductInfo
+	56, // 18: payin.ListPayinFeeRulesResp.items:type_name -> payin.PayinFeeRuleInfo
+	56, // 19: payin.UpsertPayinFeeRuleResp.item:type_name -> payin.PayinFeeRuleInfo
+	61, // 20: payin.ResolvePayinAPIAuthResp.keys:type_name -> payin.PayinAuthKeyMaterial
+	1,  // 21: payin.Payin.CreatePayinOrder:input_type -> payin.CreatePayinOrderReq
+	3,  // 22: payin.Payin.GetPayinOrder:input_type -> payin.GetPayinOrderReq
+	5,  // 23: payin.Payin.ListPayinOrders:input_type -> payin.ListPayinOrdersReq
+	7,  // 24: payin.Payin.HandleChannelCallback:input_type -> payin.HandleChannelCallbackReq
+	9,  // 25: payin.Payin.HandleRefundCallback:input_type -> payin.HandleRefundCallbackReq
+	11, // 26: payin.Payin.SyncPayinOrder:input_type -> payin.SyncPayinOrderReq
+	13, // 27: payin.Payin.ClosePayinOrder:input_type -> payin.ClosePayinOrderReq
+	16, // 28: payin.Payin.ListPayinOrderLogs:input_type -> payin.ListPayinOrderLogsReq
+	18, // 29: payin.Payin.CreateRefund:input_type -> payin.CreateRefundReq
+	21, // 30: payin.Payin.ListPayinRefunds:input_type -> payin.ListPayinRefundsReq
+	24, // 31: payin.Payin.ListPayinCreateFails:input_type -> payin.ListPayinCreateFailsReq
+	26, // 32: payin.Payin.GetMerchantPayinAuth:input_type -> payin.GetMerchantPayinAuthReq
+	29, // 33: payin.Payin.UpsertPayinMerchantKey:input_type -> payin.UpsertPayinMerchantKeyReq
+	31, // 34: payin.Payin.ListPayinMerchantKeys:input_type -> payin.ListPayinMerchantKeysReq
+	33, // 35: payin.Payin.CreatePayinMerchantKey:input_type -> payin.CreatePayinMerchantKeyReq
+	35, // 36: payin.Payin.UpdatePayinMerchantKeyStatus:input_type -> payin.UpdatePayinMerchantKeyStatusReq
+	38, // 37: payin.Payin.ListPayinMerchantIPs:input_type -> payin.ListPayinMerchantIPsReq
+	40, // 38: payin.Payin.UpsertPayinMerchantIP:input_type -> payin.UpsertPayinMerchantIPReq
+	42, // 39: payin.Payin.DeletePayinMerchantIP:input_type -> payin.DeletePayinMerchantIPReq
+	45, // 40: payin.Payin.ListPayinMerchantWebhooks:input_type -> payin.ListPayinMerchantWebhooksReq
+	47, // 41: payin.Payin.GetPayinMerchantWebhook:input_type -> payin.GetPayinMerchantWebhookReq
+	49, // 42: payin.Payin.UpsertPayinMerchantWebhook:input_type -> payin.UpsertPayinMerchantWebhookReq
+	52, // 43: payin.Payin.ListPayinMerchantProducts:input_type -> payin.ListPayinMerchantProductsReq
+	54, // 44: payin.Payin.UpsertPayinMerchantProduct:input_type -> payin.UpsertPayinMerchantProductReq
+	57, // 45: payin.Payin.ListPayinFeeRules:input_type -> payin.ListPayinFeeRulesReq
+	59, // 46: payin.Payin.UpsertPayinFeeRule:input_type -> payin.UpsertPayinFeeRuleReq
+	62, // 47: payin.Payin.ResolvePayinAPIAuth:input_type -> payin.ResolvePayinAPIAuthReq
+	2,  // 48: payin.Payin.CreatePayinOrder:output_type -> payin.CreatePayinOrderResp
+	4,  // 49: payin.Payin.GetPayinOrder:output_type -> payin.GetPayinOrderResp
+	6,  // 50: payin.Payin.ListPayinOrders:output_type -> payin.ListPayinOrdersResp
+	8,  // 51: payin.Payin.HandleChannelCallback:output_type -> payin.HandleChannelCallbackResp
+	10, // 52: payin.Payin.HandleRefundCallback:output_type -> payin.HandleRefundCallbackResp
+	12, // 53: payin.Payin.SyncPayinOrder:output_type -> payin.SyncPayinOrderResp
+	14, // 54: payin.Payin.ClosePayinOrder:output_type -> payin.ClosePayinOrderResp
+	17, // 55: payin.Payin.ListPayinOrderLogs:output_type -> payin.ListPayinOrderLogsResp
+	19, // 56: payin.Payin.CreateRefund:output_type -> payin.CreateRefundResp
+	22, // 57: payin.Payin.ListPayinRefunds:output_type -> payin.ListPayinRefundsResp
+	25, // 58: payin.Payin.ListPayinCreateFails:output_type -> payin.ListPayinCreateFailsResp
+	27, // 59: payin.Payin.GetMerchantPayinAuth:output_type -> payin.GetMerchantPayinAuthResp
+	30, // 60: payin.Payin.UpsertPayinMerchantKey:output_type -> payin.UpsertPayinMerchantKeyResp
+	32, // 61: payin.Payin.ListPayinMerchantKeys:output_type -> payin.ListPayinMerchantKeysResp
+	34, // 62: payin.Payin.CreatePayinMerchantKey:output_type -> payin.CreatePayinMerchantKeyResp
+	36, // 63: payin.Payin.UpdatePayinMerchantKeyStatus:output_type -> payin.UpdatePayinMerchantKeyStatusResp
+	39, // 64: payin.Payin.ListPayinMerchantIPs:output_type -> payin.ListPayinMerchantIPsResp
+	41, // 65: payin.Payin.UpsertPayinMerchantIP:output_type -> payin.UpsertPayinMerchantIPResp
+	43, // 66: payin.Payin.DeletePayinMerchantIP:output_type -> payin.DeletePayinMerchantIPResp
+	46, // 67: payin.Payin.ListPayinMerchantWebhooks:output_type -> payin.ListPayinMerchantWebhooksResp
+	48, // 68: payin.Payin.GetPayinMerchantWebhook:output_type -> payin.GetPayinMerchantWebhookResp
+	50, // 69: payin.Payin.UpsertPayinMerchantWebhook:output_type -> payin.UpsertPayinMerchantWebhookResp
+	53, // 70: payin.Payin.ListPayinMerchantProducts:output_type -> payin.ListPayinMerchantProductsResp
+	55, // 71: payin.Payin.UpsertPayinMerchantProduct:output_type -> payin.UpsertPayinMerchantProductResp
+	58, // 72: payin.Payin.ListPayinFeeRules:output_type -> payin.ListPayinFeeRulesResp
+	60, // 73: payin.Payin.UpsertPayinFeeRule:output_type -> payin.UpsertPayinFeeRuleResp
+	63, // 74: payin.Payin.ResolvePayinAPIAuth:output_type -> payin.ResolvePayinAPIAuthResp
+	48, // [48:75] is the sub-list for method output_type
+	21, // [21:48] is the sub-list for method input_type
+	21, // [21:21] is the sub-list for extension type_name
+	21, // [21:21] is the sub-list for extension extendee
+	0,  // [0:21] is the sub-list for field type_name
 }
 
 func init() { file_app_payin_rpc_payin_proto_init() }
@@ -4072,7 +6374,7 @@ func file_app_payin_rpc_payin_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_app_payin_rpc_payin_proto_rawDesc), len(file_app_payin_rpc_payin_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   43,
+			NumMessages:   64,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

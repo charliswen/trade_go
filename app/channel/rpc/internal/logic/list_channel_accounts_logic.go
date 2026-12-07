@@ -10,10 +10,10 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/charliswen/trade_go/app/channel/model"
-	"github.com/charliswen/trade_go/app/channel/rpc/internal/svc"
-	"github.com/charliswen/trade_go/app/channel/rpc/pb"
-	"github.com/charliswen/trade_go/pkg/dbx"
+	"trade_go/app/channel/model"
+	"trade_go/app/channel/rpc/internal/svc"
+	"trade_go/app/channel/rpc/pb"
+	"trade_go/pkg/dbx"
 )
 
 // ListChannelAccountsLogic 处理后台通道子商户（MID）账号列表查询，严禁返回任何明文密钥。
@@ -86,9 +86,15 @@ func buildChannelAccountInfo(r *model.TChannelAccount) *pb.ChannelAccountInfo {
 		MonthlyLimit:       r.MonthlyLimit.String(),
 		LimitCurrency:      r.LimitCurrency,
 		LimitTimezone:      r.LimitTimezone,
-		Weight:             r.Weight,
-		Status:             int32(r.Status),
-		Remark:             r.Remark,
-		CreatedAt:          r.CreatedAt.UTC().Format(time.RFC3339),
+		Weight:                r.Weight,
+		Status:                int32(r.Status),
+		Remark:                r.Remark,
+		CreatedAt:             r.CreatedAt.UTC().Format(time.RFC3339),
+		ProxyPoolId:           uint64(r.ProxyPoolId),
+		PollingMin:            r.PollingMin.String(),
+		PollingMax:            r.PollingMax.String(),
+		PollingRoundLimit:     r.PollingRoundLimit.String(),
+		PollingForceDrain:     r.PollingForceDrain == 1,
+		LinkedPayoutAccountId: uint64(r.LinkedPayoutAccountId),
 	}
 }

@@ -9,10 +9,10 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/charliswen/trade_go/app/payout/domain"
-	"github.com/charliswen/trade_go/app/payout/model"
-	"github.com/charliswen/trade_go/app/payout/rpc/internal/svc"
-	"github.com/charliswen/trade_go/app/payout/rpc/pb"
+	"trade_go/app/payout/domain"
+	"trade_go/app/payout/model"
+	"trade_go/app/payout/rpc/internal/svc"
+	"trade_go/app/payout/rpc/pb"
 )
 
 // UpsertPayoutMerchantProductLogic 负责开通或修改代付商户产品与交易限额。

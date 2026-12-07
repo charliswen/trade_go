@@ -8,11 +8,11 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/charliswen/trade_go/app/admin_api/perm"
-	"github.com/charliswen/trade_go/app/admin_api/svc"
-	chpb "github.com/charliswen/trade_go/app/channel/rpc/pb"
-	"github.com/charliswen/trade_go/pkg/adminauth"
-	"github.com/charliswen/trade_go/pkg/errx"
+	"trade_go/app/admin_api/perm"
+	"trade_go/app/admin_api/svc"
+	chpb "trade_go/app/channel/rpc/pb"
+	"trade_go/pkg/adminauth"
+	"trade_go/pkg/errx"
 )
 
 // channelRoutes 声明渠道与路由域全部后台路由（转发至 channel-rpc）。
@@ -190,9 +190,15 @@ func upsertChannelAccountHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 			MonthlyLimit       string          `json:"monthly_limit"`
 			LimitCurrency      string          `json:"limit_currency"`
 			LimitTimezone      string          `json:"limit_timezone"`
-			Weight             int64           `json:"weight"`
-			Status             int32           `json:"status"`
-			Remark             string          `json:"remark"`
+			Weight                int64           `json:"weight"`
+			Status                int32           `json:"status"`
+			Remark                string          `json:"remark"`
+			ProxyPoolId           uint64          `json:"proxy_pool_id"`
+			PollingMin            string          `json:"polling_min"`
+			PollingMax            string          `json:"polling_max"`
+			PollingRoundLimit     string          `json:"polling_round_limit"`
+			PollingForceDrain     bool            `json:"polling_force_drain"`
+			LinkedPayoutAccountId uint64          `json:"linked_payout_account_id"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 			errx.WriteError(w, r, errx.BadRequest("invalid upsert channel account body"))
@@ -203,21 +209,27 @@ func upsertChannelAccountHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 			cfgJSON = string(body.Config)
 		}
 		resp, err := svcCtx.ChannelRpc.UpsertChannelAccount(r.Context(), &chpb.UpsertChannelAccountReq{
-			AccountCode:        body.AccountCode,
-			ChannelCode:        body.ChannelCode,
-			AccountName:        body.AccountName,
-			Mid:                body.Mid,
-			ConfigJson:         cfgJSON,
-			EgressProxy:        body.EgressProxy,
-			SettlementCurrency: body.SettlementCurrency,
-			DailyLimit:         body.DailyLimit,
-			MonthlyLimit:       body.MonthlyLimit,
-			LimitCurrency:      body.LimitCurrency,
-			LimitTimezone:      body.LimitTimezone,
-			Weight:             body.Weight,
-			Status:             body.Status,
-			Remark:             body.Remark,
-			OperatorId:         operatorAccountID(ac),
+			AccountCode:           body.AccountCode,
+			ChannelCode:           body.ChannelCode,
+			AccountName:           body.AccountName,
+			Mid:                   body.Mid,
+			ConfigJson:            cfgJSON,
+			EgressProxy:           body.EgressProxy,
+			SettlementCurrency:    body.SettlementCurrency,
+			DailyLimit:            body.DailyLimit,
+			MonthlyLimit:          body.MonthlyLimit,
+			LimitCurrency:         body.LimitCurrency,
+			LimitTimezone:         body.LimitTimezone,
+			Weight:                body.Weight,
+			Status:                body.Status,
+			Remark:                body.Remark,
+			OperatorId:            operatorAccountID(ac),
+			ProxyPoolId:           body.ProxyPoolId,
+			PollingMin:            body.PollingMin,
+			PollingMax:            body.PollingMax,
+			PollingRoundLimit:     body.PollingRoundLimit,
+			PollingForceDrain:     body.PollingForceDrain,
+			LinkedPayoutAccountId: body.LinkedPayoutAccountId,
 		})
 		if err != nil {
 			writeChannelRPCError(w, r, "failed to upsert channel account", err)
@@ -265,6 +277,12 @@ func saveChannelAccountSetupHandler(svcCtx *svc.ServiceContext) http.HandlerFunc
 			Weight                  int64           `json:"weight"`
 			Status                  int32           `json:"status"`
 			Remark                  string          `json:"remark"`
+			ProxyPoolId             uint64          `json:"proxy_pool_id"`
+			PollingMin              string          `json:"polling_min"`
+			PollingMax              string          `json:"polling_max"`
+			PollingRoundLimit       string          `json:"polling_round_limit"`
+			PollingForceDrain       bool            `json:"polling_force_drain"`
+			LinkedPayoutAccountId   uint64          `json:"linked_payout_account_id"`
 			DisableUnlistedProducts bool            `json:"disable_unlisted_products"`
 			Products                []struct {
 				ProductCode       string `json:"product_code"`
@@ -348,6 +366,12 @@ func saveChannelAccountSetupHandler(svcCtx *svc.ServiceContext) http.HandlerFunc
 			Products:                prods,
 			DisableUnlistedProducts: body.DisableUnlistedProducts,
 			OperatorId:              operatorAccountID(ac),
+			ProxyPoolId:             body.ProxyPoolId,
+			PollingMin:              body.PollingMin,
+			PollingMax:              body.PollingMax,
+			PollingRoundLimit:       body.PollingRoundLimit,
+			PollingForceDrain:       body.PollingForceDrain,
+			LinkedPayoutAccountId:   body.LinkedPayoutAccountId,
 		})
 		if err != nil {
 			writeChannelRPCError(w, r, "failed to save channel account setup", err)

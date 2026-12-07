@@ -17,9 +17,9 @@ import (
 
 	"github.com/shopspring/decimal"
 
-	"github.com/charliswen/trade_go/app/channel/adapter"
-	"github.com/charliswen/trade_go/app/channel/adapter/payplus"
-	pkcrypto "github.com/charliswen/trade_go/pkg/crypto"
+	"trade_go/app/channel/adapter"
+	"trade_go/app/channel/adapter/impls/payplus"
+	pkcrypto "trade_go/pkg/crypto"
 )
 
 func generateTestRSA2048(t *testing.T) (privB64, pubB64 string) {

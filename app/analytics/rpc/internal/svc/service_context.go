@@ -4,9 +4,9 @@ package svc
 import (
 	"github.com/zeromicro/go-zero/core/stores/sqlx"
 
-	"github.com/charliswen/trade_go/app/analytics/model"
-	"github.com/charliswen/trade_go/app/analytics/rpc/internal/config"
-	"github.com/charliswen/trade_go/pkg/idgen"
+	"trade_go/app/analytics/model"
+	"trade_go/app/analytics/rpc/internal/config"
+	"trade_go/pkg/idgen"
 )
 
 // ServiceContext 保存 analytics-rpc 全局共享依赖。

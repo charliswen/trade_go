@@ -4,10 +4,10 @@ import (
 	"flag"
 	"fmt"
 
-	"github.com/charliswen/trade_go/app/analytics/rpc/internal/config"
-	"github.com/charliswen/trade_go/app/analytics/rpc/internal/server"
-	"github.com/charliswen/trade_go/app/analytics/rpc/internal/svc"
-	"github.com/charliswen/trade_go/app/analytics/rpc/pb"
+	"trade_go/app/analytics/rpc/internal/config"
+	"trade_go/app/analytics/rpc/internal/server"
+	"trade_go/app/analytics/rpc/internal/svc"
+	"trade_go/app/analytics/rpc/pb"
 
 	"github.com/zeromicro/go-zero/core/conf"
 	"github.com/zeromicro/go-zero/core/service"

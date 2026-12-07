@@ -8,9 +8,9 @@ import (
 
 	"github.com/zeromicro/go-zero/core/stores/sqlx"
 
-	"github.com/charliswen/trade_go/app/channel/adapter"
-	"github.com/charliswen/trade_go/app/channel/model"
-	"github.com/charliswen/trade_go/pkg/hotcache"
+	"trade_go/app/channel/adapter"
+	"trade_go/app/channel/model"
+	"trade_go/pkg/hotcache"
 )
 
 // 渠道域热更新缓存域（Scope）常量，写库后按精确域广播淘汰，避免无关缓存抖动。

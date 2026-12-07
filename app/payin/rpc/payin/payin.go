@@ -7,13 +7,15 @@ package payin
 import (
 	"context"
 
-	"github.com/charliswen/trade_go/app/payin/rpc/pb"
+	"trade_go/app/payin/rpc/pb"
 
 	"github.com/zeromicro/go-zero/zrpc"
 	"google.golang.org/grpc"
 )
 
 type (
+	ClosePayinOrderReq               = pb.ClosePayinOrderReq
+	ClosePayinOrderResp              = pb.ClosePayinOrderResp
 	CreatePayinMerchantKeyReq        = pb.CreatePayinMerchantKeyReq
 	CreatePayinMerchantKeyResp       = pb.CreatePayinMerchantKeyResp
 	CreatePayinOrderReq              = pb.CreatePayinOrderReq
@@ -22,10 +24,18 @@ type (
 	CreateRefundResp                 = pb.CreateRefundResp
 	DeletePayinMerchantIPReq         = pb.DeletePayinMerchantIPReq
 	DeletePayinMerchantIPResp        = pb.DeletePayinMerchantIPResp
+	GetMerchantPayinAuthReq          = pb.GetMerchantPayinAuthReq
+	GetMerchantPayinAuthResp         = pb.GetMerchantPayinAuthResp
+	GetPayinMerchantWebhookReq       = pb.GetPayinMerchantWebhookReq
+	GetPayinMerchantWebhookResp      = pb.GetPayinMerchantWebhookResp
 	GetPayinOrderReq                 = pb.GetPayinOrderReq
 	GetPayinOrderResp                = pb.GetPayinOrderResp
 	HandleChannelCallbackReq         = pb.HandleChannelCallbackReq
 	HandleChannelCallbackResp        = pb.HandleChannelCallbackResp
+	HandleRefundCallbackReq          = pb.HandleRefundCallbackReq
+	HandleRefundCallbackResp         = pb.HandleRefundCallbackResp
+	ListPayinCreateFailsReq          = pb.ListPayinCreateFailsReq
+	ListPayinCreateFailsResp         = pb.ListPayinCreateFailsResp
 	ListPayinFeeRulesReq             = pb.ListPayinFeeRulesReq
 	ListPayinFeeRulesResp            = pb.ListPayinFeeRulesResp
 	ListPayinMerchantIPsReq          = pb.ListPayinMerchantIPsReq
@@ -36,23 +46,34 @@ type (
 	ListPayinMerchantProductsResp    = pb.ListPayinMerchantProductsResp
 	ListPayinMerchantWebhooksReq     = pb.ListPayinMerchantWebhooksReq
 	ListPayinMerchantWebhooksResp    = pb.ListPayinMerchantWebhooksResp
+	ListPayinOrderLogsReq            = pb.ListPayinOrderLogsReq
+	ListPayinOrderLogsResp           = pb.ListPayinOrderLogsResp
 	ListPayinOrdersReq               = pb.ListPayinOrdersReq
 	ListPayinOrdersResp              = pb.ListPayinOrdersResp
+	ListPayinRefundsReq              = pb.ListPayinRefundsReq
+	ListPayinRefundsResp             = pb.ListPayinRefundsResp
 	PayinAuthKeyMaterial             = pb.PayinAuthKeyMaterial
+	PayinCreateFailInfo              = pb.PayinCreateFailInfo
 	PayinFeeRuleInfo                 = pb.PayinFeeRuleInfo
 	PayinMerchantIPInfo              = pb.PayinMerchantIPInfo
 	PayinMerchantKeyInfo             = pb.PayinMerchantKeyInfo
 	PayinMerchantProductInfo         = pb.PayinMerchantProductInfo
 	PayinMerchantWebhookInfo         = pb.PayinMerchantWebhookInfo
 	PayinOrderInfo                   = pb.PayinOrderInfo
+	PayinOrderLogInfo                = pb.PayinOrderLogInfo
+	PayinRefundInfo                  = pb.PayinRefundInfo
 	ResolvePayinAPIAuthReq           = pb.ResolvePayinAPIAuthReq
 	ResolvePayinAPIAuthResp          = pb.ResolvePayinAPIAuthResp
+	SyncPayinOrderReq                = pb.SyncPayinOrderReq
+	SyncPayinOrderResp               = pb.SyncPayinOrderResp
 	UpdatePayinMerchantKeyStatusReq  = pb.UpdatePayinMerchantKeyStatusReq
 	UpdatePayinMerchantKeyStatusResp = pb.UpdatePayinMerchantKeyStatusResp
 	UpsertPayinFeeRuleReq            = pb.UpsertPayinFeeRuleReq
 	UpsertPayinFeeRuleResp           = pb.UpsertPayinFeeRuleResp
 	UpsertPayinMerchantIPReq         = pb.UpsertPayinMerchantIPReq
 	UpsertPayinMerchantIPResp        = pb.UpsertPayinMerchantIPResp
+	UpsertPayinMerchantKeyReq        = pb.UpsertPayinMerchantKeyReq
+	UpsertPayinMerchantKeyResp       = pb.UpsertPayinMerchantKeyResp
 	UpsertPayinMerchantProductReq    = pb.UpsertPayinMerchantProductReq
 	UpsertPayinMerchantProductResp   = pb.UpsertPayinMerchantProductResp
 	UpsertPayinMerchantWebhookReq    = pb.UpsertPayinMerchantWebhookReq
@@ -63,8 +84,16 @@ type (
 		GetPayinOrder(ctx context.Context, in *GetPayinOrderReq, opts ...grpc.CallOption) (*GetPayinOrderResp, error)
 		ListPayinOrders(ctx context.Context, in *ListPayinOrdersReq, opts ...grpc.CallOption) (*ListPayinOrdersResp, error)
 		HandleChannelCallback(ctx context.Context, in *HandleChannelCallbackReq, opts ...grpc.CallOption) (*HandleChannelCallbackResp, error)
+		HandleRefundCallback(ctx context.Context, in *HandleRefundCallbackReq, opts ...grpc.CallOption) (*HandleRefundCallbackResp, error)
+		SyncPayinOrder(ctx context.Context, in *SyncPayinOrderReq, opts ...grpc.CallOption) (*SyncPayinOrderResp, error)
+		ClosePayinOrder(ctx context.Context, in *ClosePayinOrderReq, opts ...grpc.CallOption) (*ClosePayinOrderResp, error)
+		ListPayinOrderLogs(ctx context.Context, in *ListPayinOrderLogsReq, opts ...grpc.CallOption) (*ListPayinOrderLogsResp, error)
 		CreateRefund(ctx context.Context, in *CreateRefundReq, opts ...grpc.CallOption) (*CreateRefundResp, error)
+		ListPayinRefunds(ctx context.Context, in *ListPayinRefundsReq, opts ...grpc.CallOption) (*ListPayinRefundsResp, error)
+		ListPayinCreateFails(ctx context.Context, in *ListPayinCreateFailsReq, opts ...grpc.CallOption) (*ListPayinCreateFailsResp, error)
 		// 代收接入安全管理
+		GetMerchantPayinAuth(ctx context.Context, in *GetMerchantPayinAuthReq, opts ...grpc.CallOption) (*GetMerchantPayinAuthResp, error)
+		UpsertPayinMerchantKey(ctx context.Context, in *UpsertPayinMerchantKeyReq, opts ...grpc.CallOption) (*UpsertPayinMerchantKeyResp, error)
 		ListPayinMerchantKeys(ctx context.Context, in *ListPayinMerchantKeysReq, opts ...grpc.CallOption) (*ListPayinMerchantKeysResp, error)
 		CreatePayinMerchantKey(ctx context.Context, in *CreatePayinMerchantKeyReq, opts ...grpc.CallOption) (*CreatePayinMerchantKeyResp, error)
 		UpdatePayinMerchantKeyStatus(ctx context.Context, in *UpdatePayinMerchantKeyStatusReq, opts ...grpc.CallOption) (*UpdatePayinMerchantKeyStatusResp, error)
@@ -72,6 +101,7 @@ type (
 		UpsertPayinMerchantIP(ctx context.Context, in *UpsertPayinMerchantIPReq, opts ...grpc.CallOption) (*UpsertPayinMerchantIPResp, error)
 		DeletePayinMerchantIP(ctx context.Context, in *DeletePayinMerchantIPReq, opts ...grpc.CallOption) (*DeletePayinMerchantIPResp, error)
 		ListPayinMerchantWebhooks(ctx context.Context, in *ListPayinMerchantWebhooksReq, opts ...grpc.CallOption) (*ListPayinMerchantWebhooksResp, error)
+		GetPayinMerchantWebhook(ctx context.Context, in *GetPayinMerchantWebhookReq, opts ...grpc.CallOption) (*GetPayinMerchantWebhookResp, error)
 		UpsertPayinMerchantWebhook(ctx context.Context, in *UpsertPayinMerchantWebhookReq, opts ...grpc.CallOption) (*UpsertPayinMerchantWebhookResp, error)
 		// 代收产品限额与收费规则
 		ListPayinMerchantProducts(ctx context.Context, in *ListPayinMerchantProductsReq, opts ...grpc.CallOption) (*ListPayinMerchantProductsResp, error)
@@ -113,12 +143,52 @@ func (m *defaultPayin) HandleChannelCallback(ctx context.Context, in *HandleChan
 	return client.HandleChannelCallback(ctx, in, opts...)
 }
 
+func (m *defaultPayin) HandleRefundCallback(ctx context.Context, in *HandleRefundCallbackReq, opts ...grpc.CallOption) (*HandleRefundCallbackResp, error) {
+	client := pb.NewPayinClient(m.cli.Conn())
+	return client.HandleRefundCallback(ctx, in, opts...)
+}
+
+func (m *defaultPayin) SyncPayinOrder(ctx context.Context, in *SyncPayinOrderReq, opts ...grpc.CallOption) (*SyncPayinOrderResp, error) {
+	client := pb.NewPayinClient(m.cli.Conn())
+	return client.SyncPayinOrder(ctx, in, opts...)
+}
+
+func (m *defaultPayin) ClosePayinOrder(ctx context.Context, in *ClosePayinOrderReq, opts ...grpc.CallOption) (*ClosePayinOrderResp, error) {
+	client := pb.NewPayinClient(m.cli.Conn())
+	return client.ClosePayinOrder(ctx, in, opts...)
+}
+
+func (m *defaultPayin) ListPayinOrderLogs(ctx context.Context, in *ListPayinOrderLogsReq, opts ...grpc.CallOption) (*ListPayinOrderLogsResp, error) {
+	client := pb.NewPayinClient(m.cli.Conn())
+	return client.ListPayinOrderLogs(ctx, in, opts...)
+}
+
 func (m *defaultPayin) CreateRefund(ctx context.Context, in *CreateRefundReq, opts ...grpc.CallOption) (*CreateRefundResp, error) {
 	client := pb.NewPayinClient(m.cli.Conn())
 	return client.CreateRefund(ctx, in, opts...)
 }
 
+func (m *defaultPayin) ListPayinRefunds(ctx context.Context, in *ListPayinRefundsReq, opts ...grpc.CallOption) (*ListPayinRefundsResp, error) {
+	client := pb.NewPayinClient(m.cli.Conn())
+	return client.ListPayinRefunds(ctx, in, opts...)
+}
+
+func (m *defaultPayin) ListPayinCreateFails(ctx context.Context, in *ListPayinCreateFailsReq, opts ...grpc.CallOption) (*ListPayinCreateFailsResp, error) {
+	client := pb.NewPayinClient(m.cli.Conn())
+	return client.ListPayinCreateFails(ctx, in, opts...)
+}
+
 // 代收接入安全管理
+func (m *defaultPayin) GetMerchantPayinAuth(ctx context.Context, in *GetMerchantPayinAuthReq, opts ...grpc.CallOption) (*GetMerchantPayinAuthResp, error) {
+	client := pb.NewPayinClient(m.cli.Conn())
+	return client.GetMerchantPayinAuth(ctx, in, opts...)
+}
+
+func (m *defaultPayin) UpsertPayinMerchantKey(ctx context.Context, in *UpsertPayinMerchantKeyReq, opts ...grpc.CallOption) (*UpsertPayinMerchantKeyResp, error) {
+	client := pb.NewPayinClient(m.cli.Conn())
+	return client.UpsertPayinMerchantKey(ctx, in, opts...)
+}
+
 func (m *defaultPayin) ListPayinMerchantKeys(ctx context.Context, in *ListPayinMerchantKeysReq, opts ...grpc.CallOption) (*ListPayinMerchantKeysResp, error) {
 	client := pb.NewPayinClient(m.cli.Conn())
 	return client.ListPayinMerchantKeys(ctx, in, opts...)
@@ -152,6 +222,11 @@ func (m *defaultPayin) DeletePayinMerchantIP(ctx context.Context, in *DeletePayi
 func (m *defaultPayin) ListPayinMerchantWebhooks(ctx context.Context, in *ListPayinMerchantWebhooksReq, opts ...grpc.CallOption) (*ListPayinMerchantWebhooksResp, error) {
 	client := pb.NewPayinClient(m.cli.Conn())
 	return client.ListPayinMerchantWebhooks(ctx, in, opts...)
+}
+
+func (m *defaultPayin) GetPayinMerchantWebhook(ctx context.Context, in *GetPayinMerchantWebhookReq, opts ...grpc.CallOption) (*GetPayinMerchantWebhookResp, error) {
+	client := pb.NewPayinClient(m.cli.Conn())
+	return client.GetPayinMerchantWebhook(ctx, in, opts...)
 }
 
 func (m *defaultPayin) UpsertPayinMerchantWebhook(ctx context.Context, in *UpsertPayinMerchantWebhookReq, opts ...grpc.CallOption) (*UpsertPayinMerchantWebhookResp, error) {

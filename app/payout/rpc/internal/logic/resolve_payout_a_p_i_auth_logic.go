@@ -9,11 +9,11 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/charliswen/trade_go/app/payout/domain"
-	"github.com/charliswen/trade_go/app/payout/model"
-	"github.com/charliswen/trade_go/app/payout/rpc/internal/svc"
-	"github.com/charliswen/trade_go/app/payout/rpc/pb"
-	"github.com/charliswen/trade_go/pkg/dbx"
+	"trade_go/app/payout/domain"
+	"trade_go/app/payout/model"
+	"trade_go/app/payout/rpc/internal/svc"
+	"trade_go/app/payout/rpc/pb"
+	"trade_go/pkg/dbx"
 )
 
 // ResolvePayoutAPIAuthLogic 为内网 OpenAPI 网关提供代付域独立 IP 白名单与生效/宽限期密钥解析。

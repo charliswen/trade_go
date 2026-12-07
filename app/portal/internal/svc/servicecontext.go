@@ -6,14 +6,14 @@ import (
 
 	"github.com/zeromicro/go-zero/zrpc"
 
-	"github.com/charliswen/trade_go/app/channel/rpc/channel"
-	"github.com/charliswen/trade_go/app/ledger/rpc/ledger"
-	"github.com/charliswen/trade_go/app/merchant/rpc/merchant"
-	"github.com/charliswen/trade_go/app/notify/rpc/notify"
-	"github.com/charliswen/trade_go/app/payin/rpc/payin"
-	"github.com/charliswen/trade_go/app/payout/rpc/payout"
-	"github.com/charliswen/trade_go/app/portal/internal/config"
-	"github.com/charliswen/trade_go/pkg/health"
+	"trade_go/app/channel/rpc/channel"
+	"trade_go/app/ledger/rpc/ledger"
+	"trade_go/app/merchant/rpc/merchant"
+	"trade_go/app/notify/rpc/notify"
+	"trade_go/app/payin/rpc/payin"
+	"trade_go/app/payout/rpc/payout"
+	"trade_go/app/portal/internal/config"
+	"trade_go/pkg/health"
 )
 
 // ServiceContext 保存 portal 全局共享依赖。

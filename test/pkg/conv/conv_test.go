@@ -6,7 +6,7 @@ import (
 
 	"github.com/shopspring/decimal"
 
-	"github.com/charliswen/trade_go/pkg/conv"
+	"trade_go/pkg/conv"
 )
 
 // TestBasicConversionsAndMapHelpers 验证标量安全转换、无损 decimal 转换、动态 JSON Map 取值及 CSV 切片工具。

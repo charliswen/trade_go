@@ -8,7 +8,7 @@ import (
 
 	"github.com/shopspring/decimal"
 
-	"github.com/charliswen/trade_go/app/payin/domain"
+	"trade_go/app/payin/domain"
 )
 
 // TestPayinPricingDomainValidators 验证代收 2B 定价与限额领域的纯十进制校验规则：

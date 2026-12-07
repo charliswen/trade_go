@@ -10,7 +10,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/charliswen/trade_go/app/channel/adapter"
+	"trade_go/app/channel/adapter"
 )
 
 // AdapterCode 为 PayPlus 适配器在注册表与 t_channel.adapter_code 中的固定标识。

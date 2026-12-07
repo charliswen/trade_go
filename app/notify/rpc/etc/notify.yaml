@@ -7,3 +7,9 @@ DB:
 Cache:
   - Host: 127.0.0.1:16379
     Type: node
+
+Webhook:
+  HTTPTimeoutMs: 8000
+  MaxRetryCount: 8
+  RetryIntervalSeconds: 10
+  RetryBatchSize: 50

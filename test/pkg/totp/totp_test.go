@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/charliswen/trade_go/pkg/totp"
+	"trade_go/pkg/totp"
 )
 
 // TestTOTPGenerateVerifyAndSkewWindow 验证随机密钥生成、6 位验证码计算、±30 秒时钟偏移容错、

@@ -18,8 +18,8 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/charliswen/trade_go/app/channel/rpc/channel"
-	"github.com/charliswen/trade_go/app/channel/rpc/pb"
+	"trade_go/app/channel/rpc/channel"
+	"trade_go/app/channel/rpc/pb"
 )
 
 // TestChannelRPCEndToEndWithMySQL 启动真实 channel_rpc 服务连接本地 MySQL trade_channel 实库与 Redis，
@@ -890,5 +890,117 @@ HotCache:
 	})
 	if err != nil || saveUncheck.DisabledProductCount != 1 {
 		t.Fatalf("expected 1 unlisted payout product soft-disabled, got resp=%+v err=%v", saveUncheck, err)
+	}
+
+	// (f) 代理池 ID 关联绑定 + 余额水位轮循自动切量 + channel_job -once 定时余额巡检与 Outbox Relay 验证
+	prxBindName := "IT_PROXY_BIND_" + runTag
+	prxBindResp, err := cli.UpsertChannelProxy(ctx, &pb.UpsertChannelProxyReq{
+		ProxyName: prxBindName, ProxyType: "http", Endpoint: "127.0.0.1:8888",
+		AuthPlain: "u1:p1", EgressIp: "203.0.113.88", Status: 1, OperatorId: 1001,
+	})
+	if err != nil || prxBindResp.Proxy == nil || prxBindResp.Proxy.Id == 0 {
+		t.Fatalf("UpsertChannelProxy for bind failed: resp=%+v err=%v", prxBindResp, err)
+	}
+	defer func() {
+		_, _ = cli.DeleteChannelProxy(ctx, &pb.DeleteChannelProxyReq{ProxyName: prxBindName, OperatorId: 1001})
+	}()
+
+	// 给 acctGlobal 配置一个 BRL 代付产品，并让高水位 acctLatam（沙盒可用余额 1,000,000）通过 linked_payout_account_id 关联到 acctGlobal
+	prodPayoutGlobal := "IT_PROD_PO_GLB_" + runTag
+	if _, err := cli.UpsertChannelProduct(ctx, &pb.UpsertChannelProductReq{
+		ProductCode: prodPayoutGlobal, ProductName: "Global PIX 代付", AccountCode: acctGlobal,
+		BizType: 2, MethodCode: "PIX", CountryCode: "BR", Currency: "BRL",
+		MinAmount: "10.00", MaxAmount: "5000.00", Priority: 200, Status: 1, OperatorId: 1001,
+	}); err != nil {
+		t.Fatalf("UpsertChannelProduct global payout failed: %v", err)
+	}
+	accsResp, err := cli.ListChannelAccounts(ctx, &pb.ListChannelAccountsReq{ChannelCode: chGlobal})
+	if err != nil || len(accsResp.Items) == 0 {
+		t.Fatalf("ListChannelAccounts global failed: resp=%+v err=%v", accsResp, err)
+	}
+	globalAccID := accsResp.Items[0].Id
+
+	// 为 acctLatam 绑定 proxy_pool_id、polling_max=500000（沙盒余额 1,000,000 >= 500,000 触发高水位暂停代收）及 linked_payout_account_id=globalAccID
+	updAccResp, err := cli.UpsertChannelAccount(ctx, &pb.UpsertChannelAccountReq{
+		AccountCode: acctLatam, ChannelCode: chLatam, AccountName: "IT LATAM MID", Mid: "MID_LATAM",
+		Weight: 100, Status: 1, OperatorId: 1001,
+		ProxyPoolId: prxBindResp.Proxy.Id, PollingMax: "500000.00", LinkedPayoutAccountId: globalAccID,
+	})
+	if err != nil || updAccResp.Account == nil || updAccResp.Account.ProxyPoolId != prxBindResp.Proxy.Id || updAccResp.Account.LinkedPayoutAccountId != globalAccID {
+		t.Fatalf("UpsertChannelAccount polling+proxy_pool_id failed: resp=%+v err=%v", updAccResp, err)
+	}
+
+	// f1. 代收路由应因 acctLatam 余额 >= polling_max 自动跳过 acctLatam，切至 acctGlobal
+	rPollPayin, err := cli.SelectRoute(ctx, &pb.SelectRouteReq{
+		TraceId: "tr-poll-pi", BizType: 1, MerchantId: 990001,
+		MethodCode: "PIX", CountryCode: "BR", Currency: "BRL", Amount: "100.00",
+	})
+	if err != nil || len(rPollPayin.Candidates) == 0 {
+		t.Fatalf("SelectRoute polling payin failed: resp=%+v err=%v", rPollPayin, err)
+	}
+	for _, c := range rPollPayin.Candidates {
+		if c.AccountCode == acctLatam {
+			t.Fatalf("expected high-water-level %s to be skipped for payin, got %+v", acctLatam, rPollPayin.Candidates)
+		}
+	}
+
+	// f2. 代付路由中，被高水位 acctLatam 关联消水的 acctGlobal（虽优先级较低）应标记 DrainPriority=true
+	rPollPayout, err := cli.SelectRoute(ctx, &pb.SelectRouteReq{
+		TraceId: "tr-poll-po", BizType: 2, MerchantId: 990001,
+		MethodCode: "PIX", CountryCode: "BR", Currency: "BRL", Amount: "100.00",
+	})
+	if err != nil || len(rPollPayout.Candidates) == 0 {
+		t.Fatalf("SelectRoute polling payout failed: resp=%+v err=%v", rPollPayout, err)
+	}
+	foundGlobalDrain := false
+	for _, c := range rPollPayout.Candidates {
+		if c.AccountCode == acctGlobal && c.DrainPriority {
+			foundGlobalDrain = true
+		}
+	}
+	if !foundGlobalDrain {
+		t.Fatalf("expected linked payout account %s to have DrainPriority=true, got %+v", acctGlobal, rPollPayout.Candidates)
+	}
+
+	// f3. 执行真实 bin/channel_job -once：刷新全部启用账号余额快照并把 t_outbox_event 投递至 Redis Stream（status 1 -> 2）
+	jobBin := filepath.Join(repoRoot, "bin", "channel_job")
+	if _, statErr := os.Stat(jobBin); statErr == nil {
+		jobCfgFile := filepath.Join(t.TempDir(), "channel_job_test.yaml")
+		jobYAML := fmt.Sprintf(`Name: channel.job.test
+DB:
+  DataSource: %q
+Cache:
+  - Host: %s
+    Type: node
+CredentialCrypto:
+  CurrentVersion: v1
+  Keys:
+    v1: %s
+OutboxRelay:
+  Enabled: true
+  BatchSize: 50
+  PollIntervalSeconds: 1
+  MaxRetries: 3
+  PublishTimeoutSeconds: 5
+  SinkMode: redis_stream
+  StreamPrefix: "it_outbox:"
+BalanceSync:
+  Enabled: true
+  IntervalSeconds: 60
+  PerCallTimeoutSec: 5
+  Concurrency: 2
+`, dsn, redisHost, testKeyHex)
+		if wErr := os.WriteFile(jobCfgFile, []byte(jobYAML), 0o600); wErr != nil {
+			t.Fatalf("write job test config: %v", wErr)
+		}
+		jobCmd := exec.CommandContext(ctx, jobBin, "-f", jobCfgFile, "-once")
+		jobCmd.Dir = repoRoot
+		if out, runErr := jobCmd.CombinedOutput(); runErr != nil {
+			t.Fatalf("channel_job -once failed: %v\noutput:\n%s", runErr, string(out))
+		}
+		var sentCnt int
+		if err := db.QueryRow("SELECT COUNT(1) FROM t_outbox_event WHERE topic = 'trade.channel.balance_low' AND event_key = ? AND status = 2", acctLatam).Scan(&sentCnt); err != nil || sentCnt == 0 {
+			t.Fatalf("expected channel_job outbox relay to mark trade.channel.balance_low as SENT (status=2) for %s, count=%d err=%v", acctLatam, sentCnt, err)
+		}
 	}
 }

@@ -9,10 +9,10 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/charliswen/trade_go/app/payin/model"
-	"github.com/charliswen/trade_go/app/payin/rpc/internal/svc"
-	"github.com/charliswen/trade_go/app/payin/rpc/pb"
-	"github.com/charliswen/trade_go/pkg/dbx"
+	"trade_go/app/payin/model"
+	"trade_go/app/payin/rpc/internal/svc"
+	"trade_go/app/payin/rpc/pb"
+	"trade_go/pkg/dbx"
 )
 
 // ListPayinFeeRulesLogic 负责查询代收、退款、预拒付、正式拒付及 3DS 多场景收费规则。

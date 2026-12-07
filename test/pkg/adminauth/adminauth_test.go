@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/charliswen/trade_go/pkg/adminauth"
+	"trade_go/pkg/adminauth"
 )
 
 // TestVerifierSuccessAndPermissionCheck 验证 platform_admin 网关签名加签/验签闭环，

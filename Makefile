@@ -38,6 +38,7 @@ build-all: build-admin-api
 	$(GO) build -o bin/webhook ./app/webhook
 	$(GO) build -o bin/merchant_rpc ./app/merchant/rpc
 	$(GO) build -o bin/channel_rpc ./app/channel/rpc
+	$(GO) build -o bin/channel_job ./app/channel/job
 	$(GO) build -o bin/ledger_rpc ./app/ledger/rpc
 	$(GO) build -o bin/payin_rpc ./app/payin/rpc
 	$(GO) build -o bin/payout_rpc ./app/payout/rpc

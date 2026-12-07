@@ -1,4 +1,4 @@
-module github.com/charliswen/trade_go
+module trade_go
 
 go 1.25.8
 

@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"net/http"
 
-	"github.com/charliswen/trade_go/pkg/trace"
+	"trade_go/pkg/trace"
 )
 
 // 与 platform_admin 统一入口网关及商户 OpenAPI 对齐的标准错误码。

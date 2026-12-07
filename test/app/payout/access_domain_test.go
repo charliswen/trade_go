@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/charliswen/trade_go/app/payout/domain"
+	"trade_go/app/payout/domain"
 )
 
 // TestPayoutAccessDomainIsolation 验证代付接入安全领域校验的物理隔离属性：

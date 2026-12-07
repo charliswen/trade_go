@@ -9,10 +9,10 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/charliswen/trade_go/app/payin/domain"
-	"github.com/charliswen/trade_go/app/payin/model"
-	"github.com/charliswen/trade_go/app/payin/rpc/internal/svc"
-	"github.com/charliswen/trade_go/app/payin/rpc/pb"
+	"trade_go/app/payin/domain"
+	"trade_go/app/payin/model"
+	"trade_go/app/payin/rpc/internal/svc"
+	"trade_go/app/payin/rpc/pb"
 )
 
 // UpsertPayinMerchantIPLogic 负责新增或编辑代收 API 调用 IP/CIDR 白名单条目。

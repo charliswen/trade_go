@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/charliswen/trade_go/app/payin/model"
-	"github.com/charliswen/trade_go/app/payin/rpc/pb"
+	"trade_go/app/payin/model"
+	"trade_go/app/payin/rpc/pb"
 )
 
 // toPayinMerchantKeyInfo 将代收密钥实体转换为 gRPC 视图对象；绝不向外返回 secret_ciphertext 或明文 HMAC 密钥。
@@ -121,10 +121,10 @@ func toPayinFeeRuleInfo(m *model.TPayinFeeRule) *pb.PayinFeeRuleInfo {
 		MinFee:      m.MinFee.String(),
 		MaxFee:      m.MaxFee.String(),
 		FeeCurrency: m.FeeCurrency,
-		Priority:    int32(m.Priority),
+		Priority:    m.Priority,
 		EffectiveAt: m.EffectiveAt.UTC().Format(time.RFC3339),
 		ExpiredAt:   formatNullTime(m.ExpiredAt),
-		Version:     uint32(m.Version),
+		Version:     uint64(m.Version),
 		Status:      int32(m.Status),
 		Remark:      m.Remark,
 		CreatedAt:   m.CreatedAt.UTC().Format(time.RFC3339),
@@ -149,10 +149,7 @@ func nullableString(ns sql.NullString) string {
 	return ""
 }
 
-// formatNullTime 将可空 UTC 时间格式化为 RFC3339 字符串，未设置时返回空串。
-func formatNullTime(nt sql.NullTime) string {
-	if nt.Valid && !nt.Time.IsZero() {
-		return nt.Time.UTC().Format(time.RFC3339)
-	}
-	return ""
+// webhookToPB 兼容代收回调查询 handler 的命名转换别名。
+func webhookToPB(m *model.TPayinMerchantWebhook) *pb.PayinMerchantWebhookInfo {
+	return toPayinMerchantWebhookInfo(m)
 }

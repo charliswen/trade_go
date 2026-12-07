@@ -15,12 +15,12 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/charliswen/trade_go/app/admin_api/handler"
-	"github.com/charliswen/trade_go/app/admin_api/svc"
-	"github.com/charliswen/trade_go/app/merchant/rpc/pb"
-	"github.com/charliswen/trade_go/pkg/adminauth"
-	"github.com/charliswen/trade_go/pkg/errx"
-	"github.com/charliswen/trade_go/pkg/health"
+	"trade_go/app/admin_api/handler"
+	"trade_go/app/admin_api/svc"
+	"trade_go/app/merchant/rpc/pb"
+	"trade_go/pkg/adminauth"
+	"trade_go/pkg/errx"
+	"trade_go/pkg/health"
 )
 
 // stubMerchantRPC 为 admin_api 商户域单测提供内存桩实现，用于校验请求透传与错误码映射。

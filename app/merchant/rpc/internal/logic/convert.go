@@ -5,8 +5,8 @@ import (
 	"database/sql"
 	"time"
 
-	"github.com/charliswen/trade_go/app/merchant/model"
-	"github.com/charliswen/trade_go/app/merchant/rpc/pb"
+	"trade_go/app/merchant/model"
+	"trade_go/app/merchant/rpc/pb"
 )
 
 // toMerchantInfo 将数据库实体 TMerchant 转换为 gRPC 响应对象 pb.MerchantInfo（时间统一格式化为 UTC RFC3339）。

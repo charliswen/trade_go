@@ -12,11 +12,11 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/charliswen/trade_go/app/ledger/kernel"
-	"github.com/charliswen/trade_go/app/ledger/rpc/internal/svc"
-	"github.com/charliswen/trade_go/app/ledger/rpc/pb"
-	"github.com/charliswen/trade_go/pkg/money"
-	"github.com/charliswen/trade_go/pkg/outbox"
+	"trade_go/app/ledger/kernel"
+	"trade_go/app/ledger/rpc/internal/svc"
+	"trade_go/app/ledger/rpc/pb"
+	"trade_go/pkg/money"
+	"trade_go/pkg/outbox"
 )
 
 // CreditPayinLogic 负责代收成功入账的强一致复式记账（支持 T+N 待结算、T+0 三级瀑布抵扣、滚保封顶与全局幂等）。

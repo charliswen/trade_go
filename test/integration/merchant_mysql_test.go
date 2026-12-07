@@ -15,8 +15,8 @@ import (
 	_ "github.com/go-sql-driver/mysql"
 	"github.com/zeromicro/go-zero/zrpc"
 
-	"github.com/charliswen/trade_go/app/merchant/rpc/merchant"
-	"github.com/charliswen/trade_go/app/merchant/rpc/pb"
+	"trade_go/app/merchant/rpc/merchant"
+	"trade_go/app/merchant/rpc/pb"
 )
 
 // TestMerchantRPCEndToEndWithMySQL 启动真实 merchant_rpc 连接本地 trade_merchant 实库与 Redis，

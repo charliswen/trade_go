@@ -7,7 +7,7 @@ import (
 
 	sq "github.com/Masterminds/squirrel"
 
-	"github.com/charliswen/trade_go/pkg/dbx"
+	"trade_go/pkg/dbx"
 )
 
 type fakeResult struct{ rows int64 }

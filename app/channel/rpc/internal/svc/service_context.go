@@ -9,15 +9,14 @@ import (
 	zredis "github.com/zeromicro/go-zero/core/stores/redis"
 	"github.com/zeromicro/go-zero/core/stores/sqlx"
 
-	"github.com/charliswen/trade_go/app/channel/adapter"
-	"github.com/charliswen/trade_go/app/channel/adapter/payplus"
-	"github.com/charliswen/trade_go/app/channel/adapter/sandbox"
-	"github.com/charliswen/trade_go/app/channel/governor"
-	"github.com/charliswen/trade_go/app/channel/model"
-	"github.com/charliswen/trade_go/app/channel/rpc/internal/config"
-	"github.com/charliswen/trade_go/pkg/crypto"
-	"github.com/charliswen/trade_go/pkg/hotcache"
-	"github.com/charliswen/trade_go/pkg/idgen"
+	"trade_go/app/channel/adapter"
+	"trade_go/app/channel/adapter/impls"
+	"trade_go/app/channel/governor"
+	"trade_go/app/channel/model"
+	"trade_go/app/channel/rpc/internal/config"
+	"trade_go/pkg/crypto"
+	"trade_go/pkg/hotcache"
+	"trade_go/pkg/idgen"
 )
 
 // ServiceContext 保存 channel-rpc 全局共享依赖。
@@ -56,14 +55,7 @@ type ServiceContext struct {
 // NewServiceContext 初始化 trade_channel 数据库连接、凭据密钥环、适配器注册表、二级缓存热更新与调度门面。
 func NewServiceContext(c config.Config) *ServiceContext {
 	conn := sqlx.NewMysql(c.DB.DataSource)
-	reg := adapter.NewRegistry()
-	// 注册内置沙盒测试通道（sandbox）与真实上游跨境通道适配器（payplus 等）
-	if err := reg.Register(sandbox.New()); err != nil {
-		panic(err)
-	}
-	if err := reg.Register(payplus.New()); err != nil {
-		panic(err)
-	}
+	reg := impls.MustNewRegistry()
 
 	aead, err := buildVersionedAEAD(c.CredentialCrypto)
 	if err != nil {

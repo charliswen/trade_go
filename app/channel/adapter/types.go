@@ -7,7 +7,7 @@ import (
 
 	"github.com/shopspring/decimal"
 
-	"github.com/charliswen/trade_go/pkg/httpx"
+	"trade_go/pkg/httpx"
 )
 
 // 通道抽象层统一哨兵错误，便于 channel-rpc 将适配器错误稳定映射为标准业务码。

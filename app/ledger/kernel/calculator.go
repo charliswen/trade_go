@@ -7,7 +7,7 @@ import (
 
 	"github.com/shopspring/decimal"
 
-	"github.com/charliswen/trade_go/pkg/money"
+	"trade_go/pkg/money"
 )
 
 // ledgerBook 内部记账推演器：维护事务内各账户即时余额快照，确保每一条分录的

@@ -95,10 +95,325 @@ message CreateRefundResp {
   int32 status = 2;
 }
 
+// ---------- 代收接入安全（密钥 / API IP 白名单 / Webhook） ----------
+
+// PayinMerchantKeyInfo 为代收商户 API 鉴权凭据视图（绝不返回 secret_ciphertext 或明文密钥）。
+message PayinMerchantKeyInfo {
+  uint64 id = 1;
+  string key_no = 2;
+  uint64 merchant_id = 3;
+  uint64 app_id = 4;            // 应用/站点ID（0表示商户全局级）
+  int32 env = 5;                // 环境（1:Sandbox; 2:Production）
+  string key_name = 6;
+  string sign_alg = 7;          // 签名算法（RSA2 / HMAC-SHA256）
+  uint32 key_bits = 8;          // 密钥位数（RSA2 不少于 2048，HMAC 为 256）
+  string public_key = 9;        // 商户 RSA 公钥 PEM
+  bool has_secret = 10;         // 是否已托管 HMAC 对称密钥密文
+  string platform_key_ver = 11; // 平台回签密钥版本号
+  int32 status = 12;            // 状态（1:生效; 2:替换宽限期; 3:已停用）
+  string expired_at = 13;       // 过期时间（UTC RFC3339，空表示长期有效）
+  uint64 created_by = 14;
+  uint64 updated_by = 15;
+  string created_at = 16;
+  string updated_at = 17;
+}
+
+message ListPayinMerchantKeysReq {
+  uint64 merchant_id = 1;
+  uint64 app_id = 2; // 0表示不限应用（全部）
+  int32 env = 3;     // 0:全部; 1:Sandbox; 2:Production
+  int32 status = 4;  // 0:全部; 1:生效; 2:宽限期; 3:停用
+}
+
+message ListPayinMerchantKeysResp {
+  repeated PayinMerchantKeyInfo items = 1;
+}
+
+message CreatePayinMerchantKeyReq {
+  uint64 merchant_id = 1;
+  uint64 app_id = 2;
+  int32 env = 3;                // 1:Sandbox; 2:Production（默认2）
+  string key_name = 4;
+  string sign_alg = 5;          // RSA2 或 HMAC-SHA256
+  string public_key = 6;        // RSA2 时必填
+  string platform_key_ver = 7;
+  string expired_at = 8;        // 可选过期时间（UTC RFC3339）
+  uint64 operator_id = 9;
+}
+
+message CreatePayinMerchantKeyResp {
+  PayinMerchantKeyInfo key = 1;
+  string hmac_secret = 2; // 仅 HMAC-SHA256 创建时一次性返回明文，后续查询不再返回
+}
+
+message UpdatePayinMerchantKeyStatusReq {
+  uint64 id = 1;
+  string key_no = 2;
+  int32 target_status = 3; // 1:生效; 2:宽限期; 3:已停用
+  uint64 operator_id = 4;
+}
+
+message UpdatePayinMerchantKeyStatusResp {
+  PayinMerchantKeyInfo key = 1;
+}
+
+// PayinMerchantIPInfo 为代收 API 调用 IP/CIDR 白名单条目。
+message PayinMerchantIPInfo {
+  uint64 id = 1;
+  uint64 merchant_id = 2;
+  uint64 app_id = 3;
+  string ip_addr = 4;
+  int32 status = 5; // 1:启用; 2:停用
+  string remark = 6;
+  uint64 created_by = 7;
+  uint64 updated_by = 8;
+  string created_at = 9;
+  string updated_at = 10;
+}
+
+message ListPayinMerchantIPsReq {
+  uint64 merchant_id = 1;
+  uint64 app_id = 2;
+  int32 status = 3;
+}
+
+message ListPayinMerchantIPsResp {
+  repeated PayinMerchantIPInfo items = 1;
+}
+
+message UpsertPayinMerchantIPReq {
+  uint64 id = 1; // >0 为更新，0 为新增
+  uint64 merchant_id = 2;
+  uint64 app_id = 3;
+  string ip_addr = 4;
+  int32 status = 5;
+  string remark = 6;
+  uint64 operator_id = 7;
+}
+
+message UpsertPayinMerchantIPResp {
+  PayinMerchantIPInfo item = 1;
+}
+
+message DeletePayinMerchantIPReq {
+  uint64 id = 1;
+  uint64 operator_id = 2;
+}
+
+message DeletePayinMerchantIPResp {
+  bool deleted = 1;
+}
+
+// PayinMerchantWebhookInfo 为代收异步回调与同步跳转地址配置。
+message PayinMerchantWebhookInfo {
+  uint64 id = 1;
+  uint64 merchant_id = 2;
+  uint64 app_id = 3;
+  string notify_url = 4;
+  string return_url = 5;
+  string subscribe_events = 6;
+  int32 status = 7;        // 1:启用; 2:停用
+  int32 verify_status = 8; // 0:未测试; 1:通过; 2:失败
+  string last_verified_at = 9;
+  uint64 updated_by = 10;
+  string created_at = 11;
+  string updated_at = 12;
+}
+
+message ListPayinMerchantWebhooksReq {
+  uint64 merchant_id = 1;
+  uint64 app_id = 2;
+  int32 status = 3;
+}
+
+message ListPayinMerchantWebhooksResp {
+  repeated PayinMerchantWebhookInfo items = 1;
+}
+
+message UpsertPayinMerchantWebhookReq {
+  uint64 merchant_id = 1;
+  uint64 app_id = 2;
+  string notify_url = 3;
+  string return_url = 4;
+  string subscribe_events = 5;
+  int32 status = 6;
+  uint64 operator_id = 7;
+}
+
+message UpsertPayinMerchantWebhookResp {
+  PayinMerchantWebhookInfo item = 1;
+}
+
+// ---------- 代收商户产品限额与多场景收费规则 ----------
+
+// PayinMerchantProductInfo 为商户开通的代收支付方式及交易限额配置。
+message PayinMerchantProductInfo {
+  uint64 id = 1;
+  uint64 merchant_id = 2;
+  uint64 app_id = 3;
+  string method_code = 4;
+  string country_code = 5;
+  string currency = 6;
+  string min_amount = 7;
+  string max_amount = 8;
+  string daily_limit = 9;
+  bool pay_info_enabled = 10;
+  string api_version = 11;
+  int32 status = 12; // 1:启用; 2:禁用
+  string remark = 13;
+  string created_at = 14;
+  string updated_at = 15;
+}
+
+message ListPayinMerchantProductsReq {
+  uint64 merchant_id = 1;
+  uint64 app_id = 2;
+  string method_code = 3;
+  string country_code = 4;
+  string currency = 5;
+  int32 status = 6;
+}
+
+message ListPayinMerchantProductsResp {
+  repeated PayinMerchantProductInfo items = 1;
+}
+
+message UpsertPayinMerchantProductReq {
+  uint64 id = 1;
+  uint64 merchant_id = 2;
+  uint64 app_id = 3;
+  string method_code = 4;
+  string country_code = 5;
+  string currency = 6;
+  string min_amount = 7;
+  string max_amount = 8;
+  string daily_limit = 9;
+  bool pay_info_enabled = 10;
+  string api_version = 11;
+  int32 status = 12;
+  string remark = 13;
+  uint64 operator_id = 14;
+}
+
+message UpsertPayinMerchantProductResp {
+  PayinMerchantProductInfo item = 1;
+}
+
+// PayinFeeRuleInfo 为代收、退款与拒付处理费规则（全量十进制字符串表示）。
+message PayinFeeRuleInfo {
+  uint64 id = 1;
+  string rule_code = 2;
+  int32 target_type = 3;    // 1:全局默认; 2:行业类型; 3:商户分组; 4:指定商户; 5:指定应用
+  string target_value = 4;
+  int32 fee_scene = 5;      // 1:代收成功; 2:代收失败; 3:退款处理费; 4:预拒付处理费; 5:正式拒付处理费; 6:3DS验证费
+  string method_code = 6;
+  string country_code = 7;
+  string currency = 8;
+  string channel_code = 9;
+  int32 calc_mode = 10;     // 1:纯比例; 2:单笔固定; 3:比例+固定; 4:按上游透传
+  string rate = 11;
+  string fixed_fee = 12;
+  string min_fee = 13;
+  string max_fee = 14;
+  string fee_currency = 15;
+  int32 priority = 16;
+  string effective_at = 17;
+  string expired_at = 18;
+  uint32 version = 19;
+  int32 status = 20;        // 1:启用; 2:禁用
+  string remark = 21;
+  string created_at = 22;
+  string updated_at = 23;
+}
+
+message ListPayinFeeRulesReq {
+  int32 target_type = 1;
+  string target_value = 2;
+  int32 fee_scene = 3;
+  string method_code = 4;
+  string country_code = 5;
+  string currency = 6;
+  string channel_code = 7;
+  int32 status = 8;
+}
+
+message ListPayinFeeRulesResp {
+  repeated PayinFeeRuleInfo items = 1;
+}
+
+message UpsertPayinFeeRuleReq {
+  uint64 id = 1;
+  string rule_code = 2;
+  int32 target_type = 3;
+  string target_value = 4;
+  int32 fee_scene = 5;
+  string method_code = 6;
+  string country_code = 7;
+  string currency = 8;
+  string channel_code = 9;
+  int32 calc_mode = 10;
+  string rate = 11;
+  string fixed_fee = 12;
+  string min_fee = 13;
+  string max_fee = 14;
+  string fee_currency = 15;
+  int32 priority = 16;
+  string effective_at = 17;
+  string expired_at = 18;
+  int32 status = 19;
+  string remark = 20;
+  uint64 operator_id = 21;
+}
+
+message UpsertPayinFeeRuleResp {
+  PayinFeeRuleInfo item = 1;
+}
+
+// ---------- 网关内网鉴权解析 ----------
+
+// PayinAuthKeyMaterial 仅限内网 gateway 服务拉取用于实时验签（禁止暴露给前端）。
+message PayinAuthKeyMaterial {
+  string key_no = 1;
+  string sign_alg = 2;
+  string public_key = 3;
+  string hmac_secret = 4;
+  int32 status = 5;
+}
+
+message ResolvePayinAPIAuthReq {
+  uint64 merchant_id = 1;
+  uint64 app_id = 2;
+  int32 env = 3; // 1:Sandbox; 2:Production（默认2）
+}
+
+message ResolvePayinAPIAuthResp {
+  string ip_whitelist = 1;
+  repeated PayinAuthKeyMaterial keys = 2;
+}
+
 service Payin {
   rpc CreatePayinOrder(CreatePayinOrderReq) returns (CreatePayinOrderResp);
   rpc GetPayinOrder(GetPayinOrderReq) returns (GetPayinOrderResp);
   rpc ListPayinOrders(ListPayinOrdersReq) returns (ListPayinOrdersResp);
   rpc HandleChannelCallback(HandleChannelCallbackReq) returns (HandleChannelCallbackResp);
   rpc CreateRefund(CreateRefundReq) returns (CreateRefundResp);
+
+  // 代收接入安全管理
+  rpc ListPayinMerchantKeys(ListPayinMerchantKeysReq) returns (ListPayinMerchantKeysResp);
+  rpc CreatePayinMerchantKey(CreatePayinMerchantKeyReq) returns (CreatePayinMerchantKeyResp);
+  rpc UpdatePayinMerchantKeyStatus(UpdatePayinMerchantKeyStatusReq) returns (UpdatePayinMerchantKeyStatusResp);
+  rpc ListPayinMerchantIPs(ListPayinMerchantIPsReq) returns (ListPayinMerchantIPsResp);
+  rpc UpsertPayinMerchantIP(UpsertPayinMerchantIPReq) returns (UpsertPayinMerchantIPResp);
+  rpc DeletePayinMerchantIP(DeletePayinMerchantIPReq) returns (DeletePayinMerchantIPResp);
+  rpc ListPayinMerchantWebhooks(ListPayinMerchantWebhooksReq) returns (ListPayinMerchantWebhooksResp);
+  rpc UpsertPayinMerchantWebhook(UpsertPayinMerchantWebhookReq) returns (UpsertPayinMerchantWebhookResp);
+
+  // 代收产品限额与收费规则
+  rpc ListPayinMerchantProducts(ListPayinMerchantProductsReq) returns (ListPayinMerchantProductsResp);
+  rpc UpsertPayinMerchantProduct(UpsertPayinMerchantProductReq) returns (UpsertPayinMerchantProductResp);
+  rpc ListPayinFeeRules(ListPayinFeeRulesReq) returns (ListPayinFeeRulesResp);
+  rpc UpsertPayinFeeRule(UpsertPayinFeeRuleReq) returns (UpsertPayinFeeRuleResp);
+
+  // 网关内网鉴权解析
+  rpc ResolvePayinAPIAuth(ResolvePayinAPIAuthReq) returns (ResolvePayinAPIAuthResp);
 }

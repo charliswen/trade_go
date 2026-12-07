@@ -52,9 +52,9 @@ type ScheduleSpec struct {
 
 // ScheduleDecision 表示针对指定候选通道/账号/产品评估所有计划窗口后的最终裁决。
 type ScheduleDecision struct {
-	Blocked        bool     // true 表示当前时刻处于维护停用窗口或不在限定营业窗口内
-	DegradeWeight  *int64   // 非 nil 时表示当前处于降权窗口，需将候选权重覆写为此值
-	MatchedCodes   []string // 命中的计划编码（便于日志与排错）
+	Blocked       bool     // true 表示当前时刻处于维护停用窗口或不在限定营业窗口内
+	DegradeWeight *int64   // 非 nil 时表示当前处于降权窗口，需将候选权重覆写为此值
+	MatchedCodes  []string // 命中的计划编码（便于日志与排错）
 }
 
 // ValidateScheduleSpec 校验计划窗口配置的合法性，防止非法时区或时间格式写入数据库。

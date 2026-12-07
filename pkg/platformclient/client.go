@@ -26,9 +26,9 @@ const (
 	HeaderIdempotencyKey = "X-Idempotency-Key"      // 幂等键（用于审计上报与权限同步防重）
 	HeaderSignature      = "X-Internal-Signature"   // HMAC-SHA256 十六进制签名
 
-	PathOperationAudits = "/internal/v1/operation-audits"      // 上报后台写操作审计日志
-	PathBatchAccount    = "/internal/v1/accounts/batch-brief"  // 批量查询管理员显示名
-	PathPermissionsSync = "/internal/v1/permissions/sync"      // 幂等同步业务域权限码目录
+	PathOperationAudits = "/internal/v1/operation-audits"     // 上报后台写操作审计日志
+	PathBatchAccount    = "/internal/v1/accounts/batch-brief" // 批量查询管理员显示名
+	PathPermissionsSync = "/internal/v1/permissions/sync"     // 幂等同步业务域权限码目录
 )
 
 // Config 定义 platform_admin 内部客户端配置。
@@ -94,6 +94,21 @@ type Client struct {
 	cache   map[uint64]cachedBrief
 }
 
+type operationAuditWire struct {
+	BizDomain       string `json:"biz_domain"`
+	AccountID       string `json:"account_id"`
+	ActionCode      string `json:"action_code"`
+	TargetType      string `json:"target_type,omitempty"`
+	TargetDisplayID string `json:"target_display_id,omitempty"`
+	ObjectID        string `json:"object_id,omitempty"`
+	Result          uint8  `json:"result"`
+	Reason          string `json:"reason,omitempty"`
+	ErrorCode       string `json:"error_code,omitempty"`
+	BeforeJSON      string `json:"before_json,omitempty"`
+	AfterJSON       string `json:"after_json,omitempty"`
+	IP              string `json:"ip,omitempty"`
+}
+
 // NewClient 创建 platform_admin 内部接口客户端实例。
 func NewClient(cfg Config) *Client {
 	timeout := cfg.Timeout
@@ -135,12 +150,53 @@ func SignInternalPayload(key []byte, ts, caller, method, path string, body []byt
 	return crypto.SignHMACSHA256(key, canonical)
 }
 
+func marshalOptionalJSONString(v any) (string, error) {
+	if v == nil {
+		return "", nil
+	}
+	if s, ok := v.(string); ok {
+		return s, nil
+	}
+	b, err := json.Marshal(v)
+	if err != nil {
+		return "", err
+	}
+	return string(b), nil
+}
+
 // ReportOperationAudit 向 platform_admin 幂等上报一条后台写操作审计日志。
 func (c *Client) ReportOperationAudit(ctx context.Context, idempotencyKey string, req OperationAuditRequest) error {
-	if req.BizDomain == "" {
-		req.BizDomain = c.caller
+	bizDomain := req.BizDomain
+	if bizDomain == "" {
+		bizDomain = c.caller
 	}
-	return c.postJSON(ctx, PathOperationAudits, idempotencyKey, req, nil)
+	var objectID string
+	if req.ObjectID > 0 {
+		objectID = strconv.FormatUint(req.ObjectID, 10)
+	}
+	beforeJSON, err := marshalOptionalJSONString(req.BeforeJSON)
+	if err != nil {
+		return fmt.Errorf("platformclient: marshal before_json: %w", err)
+	}
+	afterJSON, err := marshalOptionalJSONString(req.AfterJSON)
+	if err != nil {
+		return fmt.Errorf("platformclient: marshal after_json: %w", err)
+	}
+	payload := operationAuditWire{
+		BizDomain:       bizDomain,
+		AccountID:       strconv.FormatUint(req.AccountID, 10),
+		ActionCode:      req.ActionCode,
+		TargetType:      req.TargetType,
+		TargetDisplayID: req.TargetDisplayID,
+		ObjectID:        objectID,
+		Result:          req.Result,
+		Reason:          req.Reason,
+		ErrorCode:       req.ErrorCode,
+		BeforeJSON:      beforeJSON,
+		AfterJSON:       afterJSON,
+		IP:              req.IP,
+	}
+	return c.postJSON(ctx, PathOperationAudits, idempotencyKey, payload, nil)
 }
 
 // BatchGetAccountBriefs 批量将管理员 ID 转换为显示名信息；
@@ -186,7 +242,11 @@ func (c *Client) BatchGetAccountBriefs(ctx context.Context, ids []uint64) (map[u
 		var resp struct {
 			Items []AccountBrief `json:"items"`
 		}
-		if err := c.postJSON(ctx, PathBatchAccount, "", map[string]any{"ids": missing[start:end]}, &resp); err != nil {
+		idStrings := make([]string, 0, end-start)
+		for _, id := range missing[start:end] {
+			idStrings = append(idStrings, strconv.FormatUint(id, 10))
+		}
+		if err := c.postJSON(ctx, PathBatchAccount, "", map[string]any{"ids": idStrings}, &resp); err != nil {
 			return result, err
 		}
 		expiresAt := c.nowFunc().Add(c.cacheTTL)
@@ -208,8 +268,7 @@ func (c *Client) BatchGetAccountBriefs(ctx context.Context, ids []uint64) (map[u
 // SyncPermissions 将当前业务域的完整权限码清单幂等同步至 platform_admin。
 func (c *Client) SyncPermissions(ctx context.Context, idempotencyKey string, items []PermissionItem) error {
 	return c.postJSON(ctx, PathPermissionsSync, idempotencyKey, map[string]any{
-		"biz_domain": c.caller,
-		"items":      items,
+		"items": items,
 	}, nil)
 }
 

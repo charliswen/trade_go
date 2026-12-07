@@ -98,10 +98,387 @@ message HandleChannelCallbackResp {
   int32 current_status = 2;
 }
 
+// ---------- 代付接入安全（密钥 / API IP 白名单 / Webhook） ----------
+
+// PayoutMerchantKeyInfo 为代付商户 API 鉴权凭据视图（绝不返回 secret_ciphertext 或明文密钥）。
+message PayoutMerchantKeyInfo {
+  uint64 id = 1;
+  string key_no = 2;
+  uint64 merchant_id = 3;
+  uint64 app_id = 4;            // 应用/站点ID（0表示商户全局级）
+  int32 env = 5;                // 环境（1:Sandbox; 2:Production）
+  string key_name = 6;
+  string sign_alg = 7;          // 签名算法（RSA2 / HMAC-SHA256）
+  uint32 key_bits = 8;          // 密钥位数（RSA2 不少于 2048，HMAC 为 256）
+  string public_key = 9;        // 商户 RSA 公钥 PEM
+  bool has_secret = 10;         // 是否已托管 HMAC 对称密钥密文
+  string platform_key_ver = 11; // 平台回签密钥版本号
+  int32 status = 12;            // 状态（1:生效; 2:替换宽限期; 3:已停用）
+  string expired_at = 13;       // 过期时间（UTC RFC3339，空表示长期有效）
+  uint64 created_by = 14;
+  uint64 updated_by = 15;
+  string created_at = 16;
+  string updated_at = 17;
+}
+
+message ListPayoutMerchantKeysReq {
+  uint64 merchant_id = 1;
+  uint64 app_id = 2;
+  int32 env = 3;
+  int32 status = 4;
+}
+
+message ListPayoutMerchantKeysResp {
+  repeated PayoutMerchantKeyInfo items = 1;
+}
+
+message CreatePayoutMerchantKeyReq {
+  uint64 merchant_id = 1;
+  uint64 app_id = 2;
+  int32 env = 3;
+  string key_name = 4;
+  string sign_alg = 5;
+  string public_key = 6;
+  string platform_key_ver = 7;
+  string expired_at = 8;
+  uint64 operator_id = 9;
+}
+
+message CreatePayoutMerchantKeyResp {
+  PayoutMerchantKeyInfo key = 1;
+  string hmac_secret = 2; // 仅 HMAC-SHA256 创建时一次性返回明文，后续查询不再返回
+}
+
+message UpdatePayoutMerchantKeyStatusReq {
+  uint64 id = 1;
+  string key_no = 2;
+  int32 target_status = 3;
+  uint64 operator_id = 4;
+}
+
+message UpdatePayoutMerchantKeyStatusResp {
+  PayoutMerchantKeyInfo key = 1;
+}
+
+// PayoutMerchantIPInfo 为代付 API 调用 IP/CIDR 白名单条目。
+message PayoutMerchantIPInfo {
+  uint64 id = 1;
+  uint64 merchant_id = 2;
+  uint64 app_id = 3;
+  string ip_addr = 4;
+  int32 status = 5;
+  string remark = 6;
+  uint64 created_by = 7;
+  uint64 updated_by = 8;
+  string created_at = 9;
+  string updated_at = 10;
+}
+
+message ListPayoutMerchantIPsReq {
+  uint64 merchant_id = 1;
+  uint64 app_id = 2;
+  int32 status = 3;
+}
+
+message ListPayoutMerchantIPsResp {
+  repeated PayoutMerchantIPInfo items = 1;
+}
+
+message UpsertPayoutMerchantIPReq {
+  uint64 id = 1;
+  uint64 merchant_id = 2;
+  uint64 app_id = 3;
+  string ip_addr = 4;
+  int32 status = 5;
+  string remark = 6;
+  uint64 operator_id = 7;
+}
+
+message UpsertPayoutMerchantIPResp {
+  PayoutMerchantIPInfo item = 1;
+}
+
+message DeletePayoutMerchantIPReq {
+  uint64 id = 1;
+  uint64 operator_id = 2;
+}
+
+message DeletePayoutMerchantIPResp {
+  bool deleted = 1;
+}
+
+// PayoutMerchantWebhookInfo 为代付异步回调地址配置（无同步 return_url）。
+message PayoutMerchantWebhookInfo {
+  uint64 id = 1;
+  uint64 merchant_id = 2;
+  uint64 app_id = 3;
+  string notify_url = 4;
+  string subscribe_events = 5;
+  int32 status = 6;
+  int32 verify_status = 7;
+  string last_verified_at = 8;
+  uint64 updated_by = 9;
+  string created_at = 10;
+  string updated_at = 11;
+}
+
+message ListPayoutMerchantWebhooksReq {
+  uint64 merchant_id = 1;
+  uint64 app_id = 2;
+  int32 status = 3;
+}
+
+message ListPayoutMerchantWebhooksResp {
+  repeated PayoutMerchantWebhookInfo items = 1;
+}
+
+message UpsertPayoutMerchantWebhookReq {
+  uint64 merchant_id = 1;
+  uint64 app_id = 2;
+  string notify_url = 3;
+  string subscribe_events = 4;
+  int32 status = 5;
+  uint64 operator_id = 6;
+}
+
+message UpsertPayoutMerchantWebhookResp {
+  PayoutMerchantWebhookInfo item = 1;
+}
+
+// ---------- 代付产品限额、收费规则与风控二次确认策略 ----------
+
+// PayoutMerchantProductInfo 为商户开通的代付方式及限额配置。
+message PayoutMerchantProductInfo {
+  uint64 id = 1;
+  uint64 merchant_id = 2;
+  uint64 app_id = 3;
+  string method_code = 4;
+  string country_code = 5;
+  string currency = 6;
+  string min_amount = 7;
+  string max_amount = 8;
+  string daily_limit = 9;
+  int32 status = 10;
+  string remark = 11;
+  string created_at = 12;
+  string updated_at = 13;
+}
+
+message ListPayoutMerchantProductsReq {
+  uint64 merchant_id = 1;
+  uint64 app_id = 2;
+  string method_code = 3;
+  string country_code = 4;
+  string currency = 5;
+  int32 status = 6;
+}
+
+message ListPayoutMerchantProductsResp {
+  repeated PayoutMerchantProductInfo items = 1;
+}
+
+message UpsertPayoutMerchantProductReq {
+  uint64 id = 1;
+  uint64 merchant_id = 2;
+  uint64 app_id = 3;
+  string method_code = 4;
+  string country_code = 5;
+  string currency = 6;
+  string min_amount = 7;
+  string max_amount = 8;
+  string daily_limit = 9;
+  int32 status = 10;
+  string remark = 11;
+  uint64 operator_id = 12;
+}
+
+message UpsertPayoutMerchantProductResp {
+  PayoutMerchantProductInfo item = 1;
+}
+
+// PayoutFeeRuleInfo 为代付收费与部分成功退回处理费规则（支持阶梯维度）。
+message PayoutFeeRuleInfo {
+  uint64 id = 1;
+  string rule_code = 2;
+  int32 target_type = 3;       // 1:全局默认; 2:行业类型; 3:商户分组; 4:指定商户; 5:指定应用
+  string target_value = 4;
+  int32 fee_scene = 5;         // 1:代付成功手续费; 2:代付失败手续费; 3:部分成功退回处理费
+  string method_code = 6;
+  string country_code = 7;
+  string currency = 8;
+  string channel_code = 9;
+  int32 tier_type = 10;        // 阶梯维度（0:不限; 1:单笔金额; 2:日累计量; 3:月累计量）
+  string tier_min_amount = 11;
+  string tier_max_amount = 12;
+  int32 calc_mode = 13;        // 1:纯比例; 2:单笔固定; 3:比例+固定
+  string rate = 14;
+  string fixed_fee = 15;
+  string min_fee = 16;
+  string max_fee = 17;
+  string fee_currency = 18;
+  int32 priority = 19;
+  string effective_at = 20;
+  string expired_at = 21;
+  uint32 version = 22;
+  int32 status = 23;
+  string remark = 24;
+  string created_at = 25;
+  string updated_at = 26;
+}
+
+message ListPayoutFeeRulesReq {
+  int32 target_type = 1;
+  string target_value = 2;
+  int32 fee_scene = 3;
+  string method_code = 4;
+  string country_code = 5;
+  string currency = 6;
+  string channel_code = 7;
+  int32 status = 8;
+}
+
+message ListPayoutFeeRulesResp {
+  repeated PayoutFeeRuleInfo items = 1;
+}
+
+message UpsertPayoutFeeRuleReq {
+  uint64 id = 1;
+  string rule_code = 2;
+  int32 target_type = 3;
+  string target_value = 4;
+  int32 fee_scene = 5;
+  string method_code = 6;
+  string country_code = 7;
+  string currency = 8;
+  string channel_code = 9;
+  int32 tier_type = 10;
+  string tier_min_amount = 11;
+  string tier_max_amount = 12;
+  int32 calc_mode = 13;
+  string rate = 14;
+  string fixed_fee = 15;
+  string min_fee = 16;
+  string max_fee = 17;
+  string fee_currency = 18;
+  int32 priority = 19;
+  string effective_at = 20;
+  string expired_at = 21;
+  int32 status = 22;
+  string remark = 23;
+  uint64 operator_id = 24;
+}
+
+message UpsertPayoutFeeRuleResp {
+  PayoutFeeRuleInfo item = 1;
+}
+
+// PayoutMerchantPolicyInfo 为商户代付风控、扣款方式与大额/突发二次确认策略。
+message PayoutMerchantPolicyInfo {
+  uint64 id = 1;
+  uint64 merchant_id = 2;
+  uint64 app_id = 3;
+  string currency = 4;                 // 空串表示商户全局默认
+  int32 deduct_mode = 5;               // 1:外扣; 2:内扣
+  string balance_ratio_limit = 6;      // 0~1，例如 1.0000
+  uint32 dup_check_interval_sec = 7;   // 同收款账户防重间隔（秒）
+  string confirm_amount_threshold = 8; // 单笔超额二次确认阈值（0关闭）
+  uint32 burst_window_sec = 9;         // 短时突发监控窗口（秒）
+  uint32 burst_count_threshold = 10;   // 窗口内笔数阈值（0关闭）
+  bool burst_hold_active = 11;         // 是否处于突发挂起待确认状态
+  string burst_released_at = 12;       // 突发限制解除时间
+  string confirm_approvers = 13;       // 允许二次确认的审批人列表
+  uint32 confirm_remind_1_min = 14;
+  uint32 confirm_remind_2_min = 15;
+  uint32 confirm_timeout_min = 16;
+  bool unclaimed_enabled = 17;
+  string api_version = 18;
+  string remark = 19;
+  string created_at = 20;
+  string updated_at = 21;
+}
+
+message ListPayoutMerchantPoliciesReq {
+  uint64 merchant_id = 1;
+  uint64 app_id = 2;
+  string currency = 3;
+}
+
+message ListPayoutMerchantPoliciesResp {
+  repeated PayoutMerchantPolicyInfo items = 1;
+}
+
+message UpsertPayoutMerchantPolicyReq {
+  uint64 merchant_id = 1;
+  uint64 app_id = 2;
+  string currency = 3;
+  int32 deduct_mode = 4;
+  string balance_ratio_limit = 5;
+  uint32 dup_check_interval_sec = 6;
+  string confirm_amount_threshold = 7;
+  uint32 burst_window_sec = 8;
+  uint32 burst_count_threshold = 9;
+  bool release_burst_hold = 10; // 为 true 时人工解除 burst_hold_active 并记录 burst_released_at
+  string confirm_approvers = 11;
+  uint32 confirm_remind_1_min = 12;
+  uint32 confirm_remind_2_min = 13;
+  uint32 confirm_timeout_min = 14;
+  bool unclaimed_enabled = 15;
+  string api_version = 16;
+  string remark = 17;
+  uint64 operator_id = 18;
+}
+
+message UpsertPayoutMerchantPolicyResp {
+  PayoutMerchantPolicyInfo item = 1;
+}
+
+// ---------- 网关内网鉴权解析 ----------
+
+// PayoutAuthKeyMaterial 仅限内网 gateway 服务拉取用于实时验签（禁止暴露给前端）。
+message PayoutAuthKeyMaterial {
+  string key_no = 1;
+  string sign_alg = 2;
+  string public_key = 3;
+  string hmac_secret = 4;
+  int32 status = 5;
+}
+
+message ResolvePayoutAPIAuthReq {
+  uint64 merchant_id = 1;
+  uint64 app_id = 2;
+  int32 env = 3;
+}
+
+message ResolvePayoutAPIAuthResp {
+  string ip_whitelist = 1;
+  repeated PayoutAuthKeyMaterial keys = 2;
+}
+
 service Payout {
   rpc CreatePayoutOrder(CreatePayoutOrderReq) returns (CreatePayoutOrderResp);
   rpc GetPayoutOrder(GetPayoutOrderReq) returns (GetPayoutOrderResp);
   rpc ListPayoutOrders(ListPayoutOrdersReq) returns (ListPayoutOrdersResp);
   rpc ApproveConfirm(ApproveConfirmReq) returns (ApproveConfirmResp);
   rpc HandleChannelCallback(HandleChannelCallbackReq) returns (HandleChannelCallbackResp);
+
+  // 代付接入安全管理
+  rpc ListPayoutMerchantKeys(ListPayoutMerchantKeysReq) returns (ListPayoutMerchantKeysResp);
+  rpc CreatePayoutMerchantKey(CreatePayoutMerchantKeyReq) returns (CreatePayoutMerchantKeyResp);
+  rpc UpdatePayoutMerchantKeyStatus(UpdatePayoutMerchantKeyStatusReq) returns (UpdatePayoutMerchantKeyStatusResp);
+  rpc ListPayoutMerchantIPs(ListPayoutMerchantIPsReq) returns (ListPayoutMerchantIPsResp);
+  rpc UpsertPayoutMerchantIP(UpsertPayoutMerchantIPReq) returns (UpsertPayoutMerchantIPResp);
+  rpc DeletePayoutMerchantIP(DeletePayoutMerchantIPReq) returns (DeletePayoutMerchantIPResp);
+  rpc ListPayoutMerchantWebhooks(ListPayoutMerchantWebhooksReq) returns (ListPayoutMerchantWebhooksResp);
+  rpc UpsertPayoutMerchantWebhook(UpsertPayoutMerchantWebhookReq) returns (UpsertPayoutMerchantWebhookResp);
+
+  // 代付产品限额、收费规则与风控策略
+  rpc ListPayoutMerchantProducts(ListPayoutMerchantProductsReq) returns (ListPayoutMerchantProductsResp);
+  rpc UpsertPayoutMerchantProduct(UpsertPayoutMerchantProductReq) returns (UpsertPayoutMerchantProductResp);
+  rpc ListPayoutFeeRules(ListPayoutFeeRulesReq) returns (ListPayoutFeeRulesResp);
+  rpc UpsertPayoutFeeRule(UpsertPayoutFeeRuleReq) returns (UpsertPayoutFeeRuleResp);
+  rpc ListPayoutMerchantPolicies(ListPayoutMerchantPoliciesReq) returns (ListPayoutMerchantPoliciesResp);
+  rpc UpsertPayoutMerchantPolicy(UpsertPayoutMerchantPolicyReq) returns (UpsertPayoutMerchantPolicyResp);
+
+  // 网关内网鉴权解析
+  rpc ResolvePayoutAPIAuth(ResolvePayoutAPIAuthReq) returns (ResolvePayoutAPIAuthResp);
 }

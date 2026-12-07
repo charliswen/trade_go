@@ -31,8 +31,8 @@ const (
 
 // RouteRuleWithTargets 聚合单条启用中的路由规则及其按顺序排列的候选通道目标，便于路由引擎直接缓存与评分。
 type RouteRuleWithTargets struct {
-	Rule    model.TRouteRule          `json:"rule"`
-	Targets []model.TRouteRuleTarget  `json:"targets"`
+	Rule    model.TRouteRule         `json:"rule"`
+	Targets []model.TRouteRuleTarget `json:"targets"`
 }
 
 // ChannelConfigCache 统一托管通道域全部高频多行配置（成本、产品、路由、错误码映射、银行映射、域名池、策略、熔断规则、维护窗口、出口代理池）的
@@ -170,7 +170,7 @@ func (c *ChannelConfigCache) GetCostRules(ctx context.Context, channelCode strin
 	})
 }
 
-// GetChannelProducts 获取指定业务类型、国家码与币种下所有启用中的通道产品列表（兼容 country_code='' 的全球产品）。
+// GetChannelProducts 获取指定业务类型、国家码与币种下所有启用中的通道产品列表（兼容 country_code=” 的全球产品）。
 func (c *ChannelConfigCache) GetChannelProducts(ctx context.Context, bizType int64, countryCode, currency string) ([]model.TChannelProduct, error) {
 	country := strings.ToUpper(strings.TrimSpace(countryCode))
 	ccy := strings.ToUpper(strings.TrimSpace(currency))

@@ -53,12 +53,16 @@ func Wrap(httpStatus int, code, message string, cause error) *Error {
 	return &Error{HTTPStatus: httpStatus, Code: code, Message: message, Cause: cause}
 }
 
-func BadRequest(msg string) *Error          { return New(http.StatusBadRequest, CodeBadRequest, msg) }
-func Unauthenticated(msg string) *Error     { return New(http.StatusUnauthorized, CodeUnauthenticated, msg) }
-func Forbidden(msg string) *Error           { return New(http.StatusForbidden, CodeForbidden, msg) }
-func NotFound(msg string) *Error            { return New(http.StatusNotFound, CodeNotFound, msg) }
-func Conflict(msg string) *Error            { return New(http.StatusConflict, CodeConflict, msg) }
-func Internal(msg string, err error) *Error { return Wrap(http.StatusInternalServerError, CodeInternalError, msg, err) }
+func BadRequest(msg string) *Error { return New(http.StatusBadRequest, CodeBadRequest, msg) }
+func Unauthenticated(msg string) *Error {
+	return New(http.StatusUnauthorized, CodeUnauthenticated, msg)
+}
+func Forbidden(msg string) *Error { return New(http.StatusForbidden, CodeForbidden, msg) }
+func NotFound(msg string) *Error  { return New(http.StatusNotFound, CodeNotFound, msg) }
+func Conflict(msg string) *Error  { return New(http.StatusConflict, CodeConflict, msg) }
+func Internal(msg string, err error) *Error {
+	return Wrap(http.StatusInternalServerError, CodeInternalError, msg, err)
+}
 
 // ResponseBody 与 platform_admin 前端全局拦截器对齐的标准错误响应体。
 type ResponseBody struct {

@@ -13,7 +13,7 @@ import (
 type ServiceContext struct {
 	Config           config.Config
 	DB               sqlx.SqlConn
-	IDGen            *idgen.Generator             // 通知任务与模拟回调单号生成器（节点 ID=7）
+	IDGen            *idgen.Generator              // 通知任务与模拟回调单号生成器（节点 ID=7）
 	WebhookTaskModel model.TNotifyWebhookTaskModel // 商户 Webhook 异步重试任务 Model
 	WebhookLogModel  model.TNotifyWebhookLogModel  // 每次投递的 HTTP 响应流水 Model
 	MockLogModel     model.TNotifyMockLogModel     // 授权测试模拟回调审计日志 Model

@@ -25,6 +25,7 @@ func TestPlatformClientSignedCallsAndCache(t *testing.T) {
 	secret := []byte("fedcba9876543210fedcba9876543210")
 	var batchCalls atomic.Int32
 	var auditCalls atomic.Int32
+	var syncCalls atomic.Int32
 
 	httpClient := &http.Client{
 		Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
@@ -50,6 +51,29 @@ func TestPlatformClientSignedCallsAndCache(t *testing.T) {
 						Header:     make(http.Header),
 					}, nil
 				}
+				var auditWire struct {
+					BizDomain       string `json:"biz_domain"`
+					AccountID       string `json:"account_id"`
+					ActionCode      string `json:"action_code"`
+					TargetType      string `json:"target_type"`
+					TargetDisplayID string `json:"target_display_id"`
+					ObjectID        string `json:"object_id"`
+					Result          uint8  `json:"result"`
+					Reason          string `json:"reason"`
+					ErrorCode       string `json:"error_code"`
+					BeforeJSON      string `json:"before_json"`
+					AfterJSON       string `json:"after_json"`
+					IP              string `json:"ip"`
+				}
+				dec := json.NewDecoder(bytes.NewReader(body))
+				dec.DisallowUnknownFields()
+				if err := dec.Decode(&auditWire); err != nil || auditWire.AccountID != "10001" {
+					return &http.Response{
+						StatusCode: http.StatusBadRequest,
+						Body:       io.NopCloser(bytes.NewBufferString(`{"code":"INVALID_INPUT"}`)),
+						Header:     make(http.Header),
+					}, nil
+				}
 				auditCalls.Add(1)
 				return &http.Response{
 					StatusCode: http.StatusOK,
@@ -57,6 +81,18 @@ func TestPlatformClientSignedCallsAndCache(t *testing.T) {
 					Header:     make(http.Header),
 				}, nil
 			case platformclient.PathBatchAccount:
+				var batchWire struct {
+					IDs []string `json:"ids"`
+				}
+				dec := json.NewDecoder(bytes.NewReader(body))
+				dec.DisallowUnknownFields()
+				if err := dec.Decode(&batchWire); err != nil || len(batchWire.IDs) != 1 || batchWire.IDs[0] != "10001" {
+					return &http.Response{
+						StatusCode: http.StatusBadRequest,
+						Body:       io.NopCloser(bytes.NewBufferString(`{"code":"INVALID_INPUT"}`)),
+						Header:     make(http.Header),
+					}, nil
+				}
 				batchCalls.Add(1)
 				buf, _ := json.Marshal(map[string]any{
 					"items": []platformclient.AccountBrief{
@@ -67,6 +103,25 @@ func TestPlatformClientSignedCallsAndCache(t *testing.T) {
 					StatusCode: http.StatusOK,
 					Body:       io.NopCloser(bytes.NewReader(buf)),
 					Header:     http.Header{"Content-Type": []string{"application/json"}},
+				}, nil
+			case platformclient.PathPermissionsSync:
+				var syncWire struct {
+					Items []platformclient.PermissionItem `json:"items"`
+				}
+				dec := json.NewDecoder(bytes.NewReader(body))
+				dec.DisallowUnknownFields()
+				if err := dec.Decode(&syncWire); err != nil || len(syncWire.Items) != 1 || syncWire.Items[0].Code != "acquiring.merchant.view" {
+					return &http.Response{
+						StatusCode: http.StatusBadRequest,
+						Body:       io.NopCloser(bytes.NewBufferString(`{"code":"INVALID_INPUT"}`)),
+						Header:     make(http.Header),
+					}, nil
+				}
+				syncCalls.Add(1)
+				return &http.Response{
+					StatusCode: http.StatusOK,
+					Body:       io.NopCloser(bytes.NewBufferString(`{"synced":1}`)),
+					Header:     make(http.Header),
 				}, nil
 			default:
 				return &http.Response{
@@ -89,15 +144,26 @@ func TestPlatformClientSignedCallsAndCache(t *testing.T) {
 
 	if err := client.ReportOperationAudit(context.Background(), "idem-001", platformclient.OperationAuditRequest{
 		AccountID:       10001,
+		CustomerID:      88,
 		ActionCode:      "acquiring.finance.withdraw_approve",
 		Result:          1,
 		TargetType:      "withdraw_order",
 		TargetDisplayID: "WD2612010001",
+		BeforeJSON:      map[string]any{"status": 1},
 	}); err != nil {
 		t.Fatalf("ReportOperationAudit failed: %v", err)
 	}
 	if auditCalls.Load() != 1 {
 		t.Fatalf("expected 1 audit call, got %d", auditCalls.Load())
+	}
+
+	if err := client.SyncPermissions(context.Background(), "perm-001", []platformclient.PermissionItem{
+		{Code: "acquiring.merchant.view", Name: "查看商户", Module: "商户管理"},
+	}); err != nil {
+		t.Fatalf("SyncPermissions failed: %v", err)
+	}
+	if syncCalls.Load() != 1 {
+		t.Fatalf("expected 1 sync call, got %d", syncCalls.Load())
 	}
 
 	got1, err := client.BatchGetAccountBriefs(context.Background(), []uint64{10001})

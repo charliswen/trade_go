@@ -214,7 +214,7 @@ func TestPlanPayoutFreezeAndSettleLifecycle(t *testing.T) {
 	fzRec.Status = part1.NewFreezeStatus
 	part2, err := kernel.PlanPayoutSettle(kernel.PayoutSettleInput{
 		OrderNo: "PO001", Currency: "USD", Outcome: "PARTIAL_SUCCESS",
-		UnfreezeAmount: decimal.NewFromInt(40),
+		UnfreezeAmount:  decimal.NewFromInt(40),
 		MerchantAccount: part1.AfterMerchant, ClearingAccount: clearing, FeeAccount: fee, Freeze: fzRec,
 	})
 	if err != nil {

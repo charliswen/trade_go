@@ -396,7 +396,7 @@ func TestPayPlusPayoutLifecycleH5AndConfirmCallback(t *testing.T) {
 					"data": map[string]any{
 						"transaction_id": "T_PP_OUT_1", "reference_id": "PO_PP_01",
 						"amount": "50.00", "currency": "USD", "fee": "1.00",
-						"payer_reference": "XTG PAYMENTS PTE. LTD.",
+						"payer_reference":    "XTG PAYMENTS PTE. LTD.",
 						"transaction_status": "PROCESSING",
 					},
 				}), nil

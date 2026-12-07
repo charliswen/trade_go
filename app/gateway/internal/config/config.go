@@ -16,7 +16,7 @@ type AuthConf struct {
 type Config struct {
 	rest.RestConf
 	Auth        AuthConf           `json:",optional"` // OpenAPI 鉴权与防重放配置
-	MerchantRpc zrpc.RpcClientConf                    // 商户配置与准入校验 RPC
-	PayinRpc    zrpc.RpcClientConf                    // 代收交易核心 RPC
-	PayoutRpc   zrpc.RpcClientConf                    // 代付交易核心 RPC
+	MerchantRpc zrpc.RpcClientConf // 商户配置与准入校验 RPC
+	PayinRpc    zrpc.RpcClientConf // 代收交易核心 RPC
+	PayoutRpc   zrpc.RpcClientConf // 代付交易核心 RPC
 }

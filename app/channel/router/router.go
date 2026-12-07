@@ -250,10 +250,10 @@ type SelectedCandidate struct {
 }
 
 // EvaluateRoute 执行确定性纯内存智能路由筛选与排序：
-// 1. 过滤停用通道/账号/产品、国家与币种范围、支付方式、单笔限额、固定面额及排除通道/产品；
-// 2. 按「商户 > 商户组 > 直属代理 > 上级代理链 > 全局默认」在当前 (业务类型+支付方式+币种) 维度做分级继承与覆盖；
-//    黑名单(2)沿整条作用域链叠加生效；首个命中指定池(1)/锁定(4)的层级即成为唯一允许通道池，不再回落低优先级；
-// 3. 匹配最高优先级路由规则并按（命中规则 > 规则排序 ASC > 产品优先级 ASC > 权重 DESC > 产品编码 ASC）输出候选列表。
+//  1. 过滤停用通道/账号/产品、国家与币种范围、支付方式、单笔限额、固定面额及排除通道/产品；
+//  2. 按「商户 > 商户组 > 直属代理 > 上级代理链 > 全局默认」在当前 (业务类型+支付方式+币种) 维度做分级继承与覆盖；
+//     黑名单(2)沿整条作用域链叠加生效；首个命中指定池(1)/锁定(4)的层级即成为唯一允许通道池，不再回落低优先级；
+//  3. 匹配最高优先级路由规则并按（命中规则 > 规则排序 ASC > 产品优先级 ASC > 权重 DESC > 产品编码 ASC）输出候选列表。
 func EvaluateRoute(
 	in RouteInput,
 	pool []ProductCandidate,
@@ -333,12 +333,12 @@ func EvaluateRoute(
 
 	// 黑名单沿全部作用域链叠加生效；指定白名单(1)/锁定(4)取首个命中的最高优先级层级
 	var (
-		blacklists     []MerchantPolicy
-		winningScope   = PolicyScopeGlobal
+		blacklists      []MerchantPolicy
+		winningScope    = PolicyScopeGlobal
 		winningPolicies []MerchantPolicy
-		hasLocked      bool
-		hasWhitelist   bool
-		weightPolicies []MerchantPolicy
+		hasLocked       bool
+		hasWhitelist    bool
+		weightPolicies  []MerchantPolicy
 	)
 	for _, tier := range tiers {
 		for _, p := range tier.policies {

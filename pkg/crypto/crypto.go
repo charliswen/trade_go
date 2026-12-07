@@ -12,6 +12,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
+	"sort"
 	"strings"
 )
 
@@ -124,4 +126,66 @@ func (v *VersionedAEAD) Decrypt(encoded string) ([]byte, error) {
 		return nil, err
 	}
 	return plaintext, nil
+}
+
+// ParseAES256Key 解析 32 字节原始密钥或 64 位十六进制编码密钥为 32 字节 AES-256 密钥切片。
+func ParseAES256Key(raw string) ([]byte, error) {
+	s := strings.TrimSpace(raw)
+	if len(s) == 64 {
+		if decoded, err := hex.DecodeString(s); err == nil && len(decoded) == 32 {
+			return decoded, nil
+		}
+	}
+	if len(s) == 32 {
+		return []byte(s), nil
+	}
+	return nil, ErrInvalidKey
+}
+
+// NewVersionedAEADFromMap 从版本化字符串密钥表构造 VersionedAEAD；当 rawKeys 为空且指定 fallbackEnvVar 时，
+// 回退读取环境变量作为 "v1" 密钥。若最终无任何可用密钥，返回 (nil, nil) 允许服务在无密钥环时正常启动。
+func NewVersionedAEADFromMap(currentVersion string, rawKeys map[string]string, fallbackEnvVar string) (*VersionedAEAD, error) {
+	keys := make(map[string][]byte, len(rawKeys)+1)
+	for ver, raw := range rawKeys {
+		trimmedVer := strings.TrimSpace(ver)
+		if trimmedVer == "" {
+			return nil, fmt.Errorf("%w: empty version", ErrKeyVersionUnknown)
+		}
+		k, err := ParseAES256Key(raw)
+		if err != nil {
+			return nil, fmt.Errorf("crypto: invalid key for version %q: %w", trimmedVer, err)
+		}
+		keys[trimmedVer] = k
+	}
+
+	currentVer := strings.TrimSpace(currentVersion)
+	if len(keys) == 0 && strings.TrimSpace(fallbackEnvVar) != "" {
+		if envKey := strings.TrimSpace(os.Getenv(fallbackEnvVar)); envKey != "" {
+			k, err := ParseAES256Key(envKey)
+			if err != nil {
+				return nil, fmt.Errorf("crypto: invalid %s: %w", fallbackEnvVar, err)
+			}
+			keys["v1"] = k
+			if currentVer == "" {
+				currentVer = "v1"
+			}
+		}
+	}
+	if len(keys) == 0 {
+		return nil, nil
+	}
+
+	if currentVer == "" {
+		if _, ok := keys["v1"]; ok {
+			currentVer = "v1"
+		} else {
+			versions := make([]string, 0, len(keys))
+			for ver := range keys {
+				versions = append(versions, ver)
+			}
+			sort.Strings(versions)
+			currentVer = versions[0]
+		}
+	}
+	return NewVersionedAEAD(currentVer, keys)
 }

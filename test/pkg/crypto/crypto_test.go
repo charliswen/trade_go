@@ -174,3 +174,62 @@ func TestPasswordHashAndVerify(t *testing.T) {
 		t.Fatalf("expected ErrInvalidPasswordHash, got %v", err)
 	}
 }
+
+// TestNewVersionedAEADFromMap 验证从配置 Map 与环境变量回退构造 VersionedAEAD 的规则：
+// 支持 64 位 Hex 与 32 字节原始密钥、空配置返回 nil、未指定 currentVersion 时确定性选取版本及非法长度报错。
+func TestNewVersionedAEADFromMap(t *testing.T) {
+	// 1. 空配置且环境变量为空时返回 (nil, nil)
+	t.Setenv("TEST_PAYIN_CRED_KEY_EMPTY", "")
+	aead, err := crypto.NewVersionedAEADFromMap("", nil, "TEST_PAYIN_CRED_KEY_EMPTY")
+	if err != nil || aead != nil {
+		t.Fatalf("expected (nil, nil), got aead=%v err=%v", aead, err)
+	}
+
+	// 2. 64 位 Hex + 32 字节混合配置，未指定 currentVersion 时优先选 v1
+	hexKey := strings.Repeat("ab", 32)
+	rawKey := strings.Repeat("Z", 32)
+	aead, err = crypto.NewVersionedAEADFromMap("", map[string]string{
+		"v2": rawKey,
+		"v1": hexKey,
+	}, "")
+	if err != nil || aead == nil {
+		t.Fatalf("NewVersionedAEADFromMap failed: aead=%v err=%v", aead, err)
+	}
+	ct, err := aead.Encrypt([]byte("hmac-secret-1"))
+	if err != nil || !strings.HasPrefix(ct, "v1:") {
+		t.Fatalf("expected v1 prefix ciphertext, got ct=%q err=%v", ct, err)
+	}
+	pt, err := aead.Decrypt(ct)
+	if err != nil || string(pt) != "hmac-secret-1" {
+		t.Fatalf("Decrypt failed: pt=%q err=%v", pt, err)
+	}
+
+	// 3. 非 v1 多版本且未指定 currentVersion 时按字典序确定性选取最小版本
+	aeadSorted, err := crypto.NewVersionedAEADFromMap("", map[string]string{
+		"k2": rawKey,
+		"k1": hexKey,
+	}, "")
+	if err != nil || aeadSorted == nil {
+		t.Fatalf("NewVersionedAEADFromMap sorted failed: %v", err)
+	}
+	ctSorted, err := aeadSorted.Encrypt([]byte("hello"))
+	if err != nil || !strings.HasPrefix(ctSorted, "k1:") {
+		t.Fatalf("expected k1 prefix ciphertext, got ct=%q err=%v", ctSorted, err)
+	}
+
+	// 4. rawKeys 为空时回退环境变量
+	t.Setenv("TEST_PAYIN_CRED_KEY_V1", hexKey)
+	aeadEnv, err := crypto.NewVersionedAEADFromMap("", nil, "TEST_PAYIN_CRED_KEY_V1")
+	if err != nil || aeadEnv == nil {
+		t.Fatalf("NewVersionedAEADFromMap env fallback failed: aead=%v err=%v", aeadEnv, err)
+	}
+	ctEnv, err := aeadEnv.Encrypt([]byte("env-secret"))
+	if err != nil || !strings.HasPrefix(ctEnv, "v1:") {
+		t.Fatalf("expected v1 prefix from env, got ct=%q err=%v", ctEnv, err)
+	}
+
+	// 5. 非法长度密钥返回 ErrInvalidKey
+	if _, err := crypto.NewVersionedAEADFromMap("v1", map[string]string{"v1": "too-short"}, ""); !errors.Is(err, crypto.ErrInvalidKey) {
+		t.Fatalf("expected ErrInvalidKey, got %v", err)
+	}
+}

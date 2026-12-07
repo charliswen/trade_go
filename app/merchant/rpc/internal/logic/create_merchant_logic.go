@@ -2,6 +2,7 @@ package logic
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -10,13 +11,22 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	"github.com/charliswen/trade_go/app/merchant/domain"
 	"github.com/charliswen/trade_go/app/merchant/model"
 	"github.com/charliswen/trade_go/app/merchant/rpc/internal/svc"
 	"github.com/charliswen/trade_go/app/merchant/rpc/pb"
+	"github.com/charliswen/trade_go/pkg/crypto"
 	"github.com/charliswen/trade_go/pkg/outbox"
 )
 
-// CreateMerchantLogic 负责新建商户/代理/介绍人档案，并在同一本地事务内写入 Outbox 建户事件。
+const (
+	// systemRootRoleID 为 trade_merchant 种子数据内置最高权限角色 ID。
+	systemRootRoleID int64 = 1000
+	// defaultMasterPasswordLen 为新开户默认主账号生成的一次性随机密码长度。
+	defaultMasterPasswordLen = 12
+)
+
+// CreateMerchantLogic 负责新建商户/代理/介绍人档案，并在同一本地事务内写入开通币种、分组、初始主账号与 Outbox 建户事件。
 type CreateMerchantLogic struct {
 	ctx    context.Context
 	svcCtx *svc.ServiceContext
@@ -32,12 +42,17 @@ func NewCreateMerchantLogic(ctx context.Context, svcCtx *svc.ServiceContext) *Cr
 	}
 }
 
-// CreateMerchant 校验基础资料、自动拼接多级代理路径 agent_ids，并在事务内落库商户记录与 trade.merchant.created 事件。
+// CreateMerchant 校验基础资料、自动生成或查重商户号、拼接多级代理路径 agent_ids，
+// 并在单事务内原子落库商户记录、开通币种、分组关联、默认主账号及 trade.merchant.created 事件。
 func (l *CreateMerchantLogic) CreateMerchant(in *pb.CreateMerchantReq) (*pb.CreateMerchantResp, error) {
-	merchantNo := strings.TrimSpace(in.MerchantNo)
 	merchantName := strings.TrimSpace(in.MerchantName)
-	if merchantNo == "" || merchantName == "" {
-		return nil, status.Error(codes.InvalidArgument, "merchant_no and merchant_name are required")
+	if merchantName == "" {
+		return nil, status.Error(codes.InvalidArgument, "merchant_name is required")
+	}
+
+	merchantNo, err := l.resolveMerchantNo(in.MerchantNo)
+	if err != nil {
+		return nil, err
 	}
 
 	mType := in.MerchantType
@@ -53,12 +68,39 @@ func (l *CreateMerchantLogic) CreateMerchant(in *pb.CreateMerchantReq) (*pb.Crea
 		locale = "en-US"
 	}
 
-	// 若指定了上级代理，则拼接完整的多级代理物化路径（如 ",1,5,"），便于后续按级分润与下级查询
+	currencies, err := domain.NormalizeCurrencies(in.Currencies)
+	if err != nil {
+		return nil, status.Error(codes.InvalidArgument, err.Error())
+	}
+
+	groupIDs := domain.NormalizeUniqueIDs(in.GroupIds)
+	if err := validateActiveGroups(l.ctx, l.svcCtx.DB, groupIDs); err != nil {
+		return nil, err
+	}
+
+	ipWhitelist, err := domain.NormalizeAndValidateIPWhitelist(in.IpWhitelist)
+	if err != nil {
+		return nil, status.Error(codes.InvalidArgument, err.Error())
+	}
+	if in.EnableIpWhitelist && ipWhitelist == "" {
+		return nil, status.Error(codes.InvalidArgument, "ip_whitelist is required when enable_ip_whitelist is true")
+	}
+
+	// 若指定了上级代理，校验其存在、类型为主体代理且处于正常状态，并拼接完整物化路径。
 	agentIds := ""
 	if in.AgentId > 0 {
-		parent, err := l.svcCtx.MerchantModel.FindOne(l.ctx, int64(in.AgentId))
-		if err != nil {
-			return nil, status.Errorf(codes.NotFound, "parent agent %d not found", in.AgentId)
+		parent, pErr := l.svcCtx.MerchantModel.FindOne(l.ctx, int64(in.AgentId))
+		if pErr != nil {
+			if errors.Is(pErr, model.ErrNotFound) {
+				return nil, status.Errorf(codes.NotFound, "parent agent %d not found", in.AgentId)
+			}
+			return nil, status.Errorf(codes.Internal, "query parent agent failed: %v", pErr)
+		}
+		if parent.MerchantType != 1 {
+			return nil, status.Error(codes.InvalidArgument, "agent_id must refer to an agent merchant")
+		}
+		if parent.Status != 1 {
+			return nil, status.Error(codes.FailedPrecondition, "parent agent is not active")
 		}
 		if parent.AgentIds != "" {
 			agentIds = fmt.Sprintf("%s%d,", parent.AgentIds, parent.Id)
@@ -67,23 +109,59 @@ func (l *CreateMerchantLogic) CreateMerchant(in *pb.CreateMerchantReq) (*pb.Crea
 		}
 	}
 
-	var insertedID int64
-	err := l.svcCtx.DB.TransactCtx(l.ctx, func(ctx context.Context, session sqlx.Session) error {
+	// 耗时的 PBKDF2 密码哈希在事务外预先计算，避免拉长数据库事务锁持有时间。
+	var (
+		loginPwdPlain string
+		fundsPwdPlain string
+		loginPwdHash  string
+		fundsPwdHash  string
+	)
+	if in.CreateMasterUser {
+		loginPwdPlain, err = domain.GenerateRandomPassword(defaultMasterPasswordLen)
+		if err != nil {
+			return nil, status.Errorf(codes.Internal, "generate initial login password failed: %v", err)
+		}
+		fundsPwdPlain, err = domain.GenerateRandomPassword(defaultMasterPasswordLen)
+		if err != nil {
+			return nil, status.Errorf(codes.Internal, "generate initial funds password failed: %v", err)
+		}
+		loginPwdHash, err = crypto.HashPassword(loginPwdPlain)
+		if err != nil {
+			return nil, status.Errorf(codes.Internal, "hash initial login password failed: %v", err)
+		}
+		fundsPwdHash, err = crypto.HashPassword(fundsPwdPlain)
+		if err != nil {
+			return nil, status.Errorf(codes.Internal, "hash initial funds password failed: %v", err)
+		}
+	}
+
+	email := strings.TrimSpace(in.Email)
+	createIP := strings.TrimSpace(in.CreateIp)
+
+	var (
+		insertedID   int64
+		masterUserID int64
+	)
+	err = l.svcCtx.DB.TransactCtx(l.ctx, func(ctx context.Context, session sqlx.Session) error {
 		const insertMerchantSQL = `INSERT INTO t_merchant
 			(merchant_no, merchant_name, merchant_type, business_type, country_code, timezone, locale,
 			 email, phone_code, phone, agent_id, agent_ids, status, payin_enabled, payout_enabled, withdraw,
-			 remark, create_ip)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?)`
+			 enable_ip_whitelist, ip_whitelist, remark, create_ip)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?)`
 
 		res, err := session.ExecCtx(ctx, insertMerchantSQL,
 			merchantNo, merchantName, mType, strings.TrimSpace(in.BusinessType),
 			strings.ToUpper(strings.TrimSpace(in.CountryCode)), tz, locale,
-			strings.TrimSpace(in.Email), strings.TrimSpace(in.PhoneCode), strings.TrimSpace(in.Phone),
+			email, strings.TrimSpace(in.PhoneCode), strings.TrimSpace(in.Phone),
 			in.AgentId, agentIds,
 			boolToInt64(in.PayinEnabled), boolToInt64(in.PayoutEnabled), boolToInt64(in.WithdrawEnabled),
-			strings.TrimSpace(in.Remark), strings.TrimSpace(in.CreateIp),
+			boolToInt64(in.EnableIpWhitelist), ipWhitelist,
+			strings.TrimSpace(in.Remark), createIP,
 		)
 		if err != nil {
+			if isDuplicateEntryErr(err) {
+				return status.Error(codes.AlreadyExists, "merchant_no already exists")
+			}
 			return err
 		}
 		id, err := res.LastInsertId()
@@ -92,16 +170,50 @@ func (l *CreateMerchantLogic) CreateMerchant(in *pb.CreateMerchantReq) (*pb.Crea
 		}
 		insertedID = id
 
-		// 在同一事务内写入 Outbox 事件，供账务/风控/报表等下游服务异步初始化商户数据
+		for _, ccy := range currencies {
+			if _, err := session.ExecCtx(ctx,
+				"INSERT INTO t_merchant_currency (merchant_id, currency, status) VALUES (?, ?, 1)",
+				insertedID, ccy); err != nil {
+				return err
+			}
+		}
+
+		for _, gid := range groupIDs {
+			if _, err := session.ExecCtx(ctx,
+				"INSERT INTO t_merchant_group_rel (merchant_id, group_id) VALUES (?, ?)",
+				insertedID, gid); err != nil {
+				return err
+			}
+		}
+
+		if in.CreateMasterUser {
+			const insertUserSQL = `INSERT INTO t_merchant_user
+				(merchant_id, user_name, email, role_id, is_master, password, funds_password, must_change_pwd, status, create_ip)
+				VALUES (?, ?, ?, ?, 1, ?, ?, 1, 1, ?)`
+			uRes, err := session.ExecCtx(ctx, insertUserSQL,
+				insertedID, merchantNo, email, systemRootRoleID, loginPwdHash, fundsPwdHash, createIP,
+			)
+			if err != nil {
+				return err
+			}
+			masterUserID, _ = uRes.LastInsertId()
+		}
+
+		// 在同一事务内写入 Outbox 事件，严禁包含任何明文或哈希密码。
 		eventID := l.svcCtx.IDGen.Next("EV")
 		return outbox.InsertSessionTx(ctx, session, eventID, "trade.merchant.created", merchantNo, map[string]any{
 			"merchant_id":   insertedID,
 			"merchant_no":   merchantNo,
 			"merchant_type": mType,
+			"currencies":    currencies,
+			"group_ids":     groupIDs,
 			"operator_id":   in.OperatorId,
 		})
 	})
 	if err != nil {
+		if _, ok := status.FromError(err); ok {
+			return nil, err
+		}
 		return nil, status.Errorf(codes.Internal, "create merchant failed: %v", err)
 	}
 
@@ -109,7 +221,52 @@ func (l *CreateMerchantLogic) CreateMerchant(in *pb.CreateMerchantReq) (*pb.Crea
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "load created merchant failed: %v", err)
 	}
-	return &pb.CreateMerchantResp{Merchant: toMerchantInfo(created)}, nil
+	info := toMerchantInfo(created)
+	if err := enrichMerchantInfos(l.ctx, l.svcCtx.DB, []*pb.MerchantInfo{info}); err != nil {
+		return nil, err
+	}
+
+	resp := &pb.CreateMerchantResp{Merchant: info}
+	if in.CreateMasterUser {
+		resp.InitialUser = &pb.InitialUserCredential{
+			UserId:        uint64(masterUserID),
+			UserName:      merchantNo,
+			LoginPassword: loginPwdPlain,
+			FundsPassword: fundsPwdPlain,
+		}
+	}
+	return resp, nil
 }
 
-var _ *model.TMerchant
+// resolveMerchantNo 校验手工指定的商户号，或在留空时自动生成不重复的 9 位商户号。
+func (l *CreateMerchantLogic) resolveMerchantNo(raw string) (string, error) {
+	no := strings.TrimSpace(raw)
+	if no != "" {
+		if err := domain.ValidateMerchantNo(no); err != nil {
+			return "", status.Error(codes.InvalidArgument, err.Error())
+		}
+		_, err := l.svcCtx.MerchantModel.FindOneByMerchantNo(l.ctx, no)
+		if err == nil {
+			return "", status.Error(codes.AlreadyExists, "merchant_no already exists")
+		}
+		if !errors.Is(err, model.ErrNotFound) {
+			return "", status.Errorf(codes.Internal, "check merchant_no failed: %v", err)
+		}
+		return no, nil
+	}
+
+	for i := 0; i < 5; i++ {
+		candidate, err := domain.GenerateMerchantNo()
+		if err != nil {
+			return "", status.Errorf(codes.Internal, "generate merchant_no failed: %v", err)
+		}
+		_, findErr := l.svcCtx.MerchantModel.FindOneByMerchantNo(l.ctx, candidate)
+		if errors.Is(findErr, model.ErrNotFound) {
+			return candidate, nil
+		}
+		if findErr != nil {
+			return "", status.Errorf(codes.Internal, "check generated merchant_no failed: %v", findErr)
+		}
+	}
+	return "", status.Error(codes.Aborted, "failed to allocate unique merchant_no after retries")
+}

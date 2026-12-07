@@ -10,12 +10,13 @@ import (
 	"github.com/charliswen/trade_go/pkg/errx"
 )
 
-// tradeRoutes 声明代收、代付与售后交易域后台路由（分别转发至 payin-rpc / payout-rpc）。
+// tradeRoutes 声明代收、代付与售后交易域后台路由（含由 trade 域下发的接入安全与收费配置路由）。
 func tradeRoutes(svcCtx *svc.ServiceContext) []RouteSpec {
-	return []RouteSpec{
+	specs := []RouteSpec{
 		{Method: http.MethodGet, Path: "/v1/payin/orders", Auth: AuthPerm, Perms: []string{perm.TradePayinView}, Handler: listPayinOrdersHandler(svcCtx)},
 		{Method: http.MethodGet, Path: "/v1/payout/orders", Auth: AuthPerm, Perms: []string{perm.TradePayoutView}, Handler: listPayoutOrdersHandler(svcCtx)},
 	}
+	return append(specs, accessRoutes(svcCtx)...)
 }
 
 // listPayinOrdersHandler 分页查询代收订单列表（GET /v1/payin/orders）。

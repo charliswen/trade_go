@@ -5,11 +5,22 @@ import {
   adminApi,
   type AccessMerchantProductInfo,
   type AccessScope,
+  type AdapterMetadata,
+  type ChannelInfo,
+  type ChannelPolicyInfo,
   type MerchantAppInfo,
   type PaymentMethodInfo,
 } from '@/lib/api';
-import { Alert, Badge, Button, Card, Input, Label, Modal, PaginationBar, Select, useClientPagination } from '@/components/ui';
+import { Alert, Badge, Button, Card, CountrySelect, Input, Label, Modal, PaginationBar, Select, useClientPagination } from '@/components/ui';
 import { formatAppScopeLabel, RULE_STATUS_META } from './constants';
+
+interface BoundMethodEntry {
+  code: string;
+  name: string;
+  channels: string[];
+  currencies: string[];
+  appIds: number[];
+}
 
 export function AccessProductsPanel({
   scope,
@@ -18,6 +29,9 @@ export function AccessProductsPanel({
   apps,
   currencies,
   paymentMethods,
+  merchantGroupIds = [],
+  onGoToChannels,
+  onRefreshMerchant,
 }: {
   scope: AccessScope;
   merchantId: number;
@@ -25,11 +39,22 @@ export function AccessProductsPanel({
   apps: MerchantAppInfo[];
   currencies: string[];
   paymentMethods: PaymentMethodInfo[];
+  merchantGroupIds?: number[];
+  onGoToChannels?: () => void;
+  onRefreshMerchant?: () => void | Promise<void>;
 }) {
+  const bizType = scope === 'payin' ? 1 : 2;
+  const groupIdsKey = merchantGroupIds.join(',');
+
   const [items, setItems] = useState<AccessMerchantProductInfo[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [statusFilter, setStatusFilter] = useState<number>(0);
+
+  const [boundPolicies, setBoundPolicies] = useState<ChannelPolicyInfo[]>([]);
+  const [channels, setChannels] = useState<ChannelInfo[]>([]);
+  const [adapters, setAdapters] = useState<AdapterMetadata[]>([]);
+  const [loadingPolicies, setLoadingPolicies] = useState(false);
 
   const {
     page,
@@ -46,9 +71,8 @@ export function AccessProductsPanel({
   const [editingId, setEditingId] = useState<number | undefined>(undefined);
   const [appId, setAppId] = useState<number>(0);
   const [methodCode, setMethodCode] = useState('');
-  const [customMethodMode, setCustomMethodMode] = useState(false);
   const [countryCode, setCountryCode] = useState('');
-  const [currency, setCurrency] = useState('USD');
+  const [currency, setCurrency] = useState('');
   const [minAmount, setMinAmount] = useState('0');
   const [maxAmount, setMaxAmount] = useState('0');
   const [dailyLimit, setDailyLimit] = useState('0');
@@ -60,13 +84,261 @@ export function AccessProductsPanel({
   const [formError, setFormError] = useState('');
   const [togglingId, setTogglingId] = useState<number | null>(null);
 
-  const scopedMethods = useMemo(
-    () =>
-      paymentMethods.filter((m) =>
-        scope === 'payin' ? Boolean(m.support_payin ?? true) : Boolean(m.support_payout ?? true),
-      ),
-    [paymentMethods, scope],
+  const loadBoundChannelData = useCallback(async () => {
+    if (!merchantId) {
+      setBoundPolicies([]);
+      return;
+    }
+    setLoadingPolicies(true);
+    try {
+      const groupIds = groupIdsKey
+        ? groupIdsKey
+            .split(',')
+            .map((v) => Number(v))
+            .filter((id) => Number.isFinite(id) && id > 0)
+        : [];
+      const [merchantPolicyRes, channelsRes, adaptersRes, ...groupPolicyResults] =
+        await Promise.allSettled([
+          adminApi.listChannelPolicies({ target_type: 1, target_id: merchantId, biz_type: bizType }),
+          adminApi.listChannels({ page: 1, page_size: 100 }),
+          adminApi.listAdapters(),
+          ...groupIds.map((gid) =>
+            adminApi.listChannelPolicies({ target_type: 2, target_id: gid, biz_type: bizType }),
+          ),
+        ]);
+
+      const mergedPolicies: ChannelPolicyInfo[] = [];
+      if (merchantPolicyRes.status === 'fulfilled') {
+        mergedPolicies.push(...(merchantPolicyRes.value.items ?? []));
+      }
+      for (const gRes of groupPolicyResults) {
+        if (gRes.status === 'fulfilled') {
+          mergedPolicies.push(...(gRes.value.items ?? []));
+        }
+      }
+      setBoundPolicies(
+        mergedPolicies.filter((p) => (p.status ?? 1) === 1 && p.policy_type !== 2),
+      );
+      if (channelsRes.status === 'fulfilled') {
+        setChannels(channelsRes.value.items ?? []);
+      }
+      if (adaptersRes.status === 'fulfilled') {
+        setAdapters(adaptersRes.value.items ?? []);
+      }
+    } finally {
+      setLoadingPolicies(false);
+    }
+  }, [merchantId, bizType, groupIdsKey]);
+
+  useEffect(() => {
+    void loadBoundChannelData();
+  }, [loadBoundChannelData]);
+
+  const boundMethodEntries = useMemo<BoundMethodEntry[]>(() => {
+    const channelMap = new Map<string, ChannelInfo>();
+    for (const ch of channels) {
+      if (ch.channel_code) {
+        channelMap.set(ch.channel_code.trim().toUpperCase(), ch);
+      }
+    }
+    const adapterMap = new Map<string, AdapterMetadata>();
+    for (const adp of adapters) {
+      if (adp.code) {
+        adapterMap.set(adp.code.trim().toUpperCase(), adp);
+      }
+    }
+    const dictNameMap = new Map<string, string>();
+    for (const m of paymentMethods) {
+      if (m.method_code) {
+        dictNameMap.set(m.method_code.trim().toUpperCase(), m.name || '');
+      }
+    }
+
+    const resolveMethodName = (code: string) => {
+      for (const adp of adapters) {
+        const hit = (adp.trade_ways ?? []).find(
+          (w) =>
+            w.biz_type === bizType &&
+            w.method_code.trim().toUpperCase() === code &&
+            Boolean(w.name),
+        );
+        if (hit?.name) return hit.name;
+      }
+      return dictNameMap.get(code) ?? '';
+    };
+
+    const entryMap = new Map<
+      string,
+      {
+        code: string;
+        name: string;
+        channels: Set<string>;
+        currencies: Set<string>;
+        appIds: Set<number>;
+      }
+    >();
+
+    const addEntry = (
+      rawCode: string,
+      rawChannel: string | undefined,
+      rawCurrencies: string[],
+      appScope: number,
+    ) => {
+      const code = rawCode.trim().toUpperCase();
+      if (!code) return;
+      let rec = entryMap.get(code);
+      if (!rec) {
+        rec = {
+          code,
+          name: resolveMethodName(code),
+          channels: new Set<string>(),
+          currencies: new Set<string>(),
+          appIds: new Set<number>(),
+        };
+        entryMap.set(code, rec);
+      }
+      const chCode = rawChannel?.trim().toUpperCase();
+      if (chCode) rec.channels.add(chCode);
+      rec.appIds.add(appScope);
+      if (rawCurrencies.length === 0) {
+        rec.currencies.add('*');
+      } else {
+        for (const c of rawCurrencies) {
+          const norm = c.trim().toUpperCase();
+          if (norm) rec.currencies.add(norm);
+        }
+      }
+    };
+
+    for (const p of boundPolicies) {
+      const appScope = p.app_id ?? 0;
+      const directMethod = p.method_code?.trim();
+      if (directMethod) {
+        const pCcy = p.currency?.trim().toUpperCase();
+        addEntry(directMethod, p.channel_code, [pCcy || '*'], appScope);
+        continue;
+      }
+      const chCode = p.channel_code?.trim().toUpperCase();
+      if (!chCode) continue;
+      const ch = channelMap.get(chCode);
+      const adp = ch?.adapter_code ? adapterMap.get(ch.adapter_code.trim().toUpperCase()) : undefined;
+      for (const way of adp?.trade_ways ?? []) {
+        if (way.biz_type !== bizType) continue;
+        const wayCurrencies = (way.supported_currencies ?? [])
+          .map((c) => c.trim().toUpperCase())
+          .filter(Boolean);
+        addEntry(way.method_code, chCode, wayCurrencies.length > 0 ? wayCurrencies : ['*'], appScope);
+      }
+    }
+
+    return Array.from(entryMap.values()).map((rec) => ({
+      code: rec.code,
+      name: rec.name,
+      channels: Array.from(rec.channels),
+      currencies: Array.from(rec.currencies),
+      appIds: Array.from(rec.appIds),
+    }));
+  }, [boundPolicies, channels, adapters, paymentMethods, bizType]);
+
+  const enabledCurrencies = useMemo(
+    () => Array.from(new Set(currencies.map((c) => c.trim().toUpperCase()).filter(Boolean))),
+    [currencies],
   );
+
+  const getMethodsForContext = useCallback(
+    (targetAppId: number) => {
+      return boundMethodEntries
+        .filter((entry) => {
+          const appOk =
+            targetAppId === 0 || entry.appIds.includes(0) || entry.appIds.includes(targetAppId);
+          const ccyOk =
+            enabledCurrencies.length === 0 ||
+            entry.currencies.includes('*') ||
+            entry.currencies.some((c) => enabledCurrencies.includes(c));
+          return appOk && ccyOk;
+        })
+        .map((entry) => {
+          const matchedCcys = entry.currencies.includes('*')
+            ? enabledCurrencies
+            : enabledCurrencies.length > 0
+              ? enabledCurrencies.filter((c) => entry.currencies.includes(c))
+              : entry.currencies;
+          const metaParts = [matchedCcys.join('/'), entry.channels.join(', ')].filter(Boolean);
+          return {
+            code: entry.code,
+            label: `${entry.code}${entry.name ? ` · ${entry.name}` : ''}${
+              metaParts.length ? `（${metaParts.join(' · ')}）` : ''
+            }`,
+          };
+        });
+    },
+    [boundMethodEntries, enabledCurrencies],
+  );
+
+  const availableMethods = useMemo(
+    () => getMethodsForContext(appId),
+    [getMethodsForContext, appId],
+  );
+
+  const methodSelectOptions = useMemo(() => {
+    const list = [...availableMethods];
+    const normalized = methodCode.trim().toUpperCase();
+    if (editingId && normalized && !list.some((m) => m.code === normalized)) {
+      list.push({ code: normalized, label: `${normalized}（当前未接入通道）` });
+    }
+    return list;
+  }, [availableMethods, editingId, methodCode]);
+
+  const computeAvailableCurrencies = useCallback(
+    (targetMethodCode: string, targetAppId: number) => {
+      const targetMethod = targetMethodCode.trim().toUpperCase();
+      const scopedEntries = boundMethodEntries.filter((entry) => {
+        const appOk =
+          targetAppId === 0 || entry.appIds.includes(0) || entry.appIds.includes(targetAppId);
+        const methodOk = !targetMethod || entry.code === targetMethod;
+        return appOk && methodOk;
+      });
+      if (scopedEntries.length === 0) return [];
+      if (scopedEntries.some((entry) => entry.currencies.includes('*'))) {
+        return enabledCurrencies;
+      }
+      const boundSet = new Set<string>();
+      for (const entry of scopedEntries) {
+        for (const c of entry.currencies) {
+          boundSet.add(c);
+        }
+      }
+      return enabledCurrencies.filter((c) => boundSet.has(c));
+    },
+    [boundMethodEntries, enabledCurrencies],
+  );
+
+  const availableCurrencies = useMemo(
+    () => computeAvailableCurrencies(methodCode, appId),
+    [computeAvailableCurrencies, methodCode, appId],
+  );
+
+  const handleMethodChange = (nextMethod: string) => {
+    setMethodCode(nextMethod);
+    if (!nextMethod.trim()) return;
+    const allowedForNext = computeAvailableCurrencies(nextMethod, appId);
+    const currentCcy = currency.trim().toUpperCase();
+    if (currentCcy && !allowedForNext.includes(currentCcy)) {
+      setCurrency('');
+    }
+  };
+
+  const currencyOptions = useMemo(() => {
+    const list = availableCurrencies.map((code) => ({ code, label: code }));
+    const normalized = currency.trim().toUpperCase();
+    if (editingId && normalized && !availableCurrencies.includes(normalized)) {
+      const suffix = !enabledCurrencies.includes(normalized)
+        ? '（商户未开通）'
+        : '（当前未接入通道）';
+      list.push({ code: normalized, label: `${normalized}${suffix}` });
+    }
+    return list;
+  }, [availableCurrencies, enabledCurrencies, editingId, currency]);
 
   const loadProducts = useCallback(async () => {
     if (!merchantId) return;
@@ -93,15 +365,33 @@ export function AccessProductsPanel({
     void loadProducts();
   }, [loadProducts]);
 
+  useEffect(() => {
+    if (!editOpen || editingId || loadingPolicies) return;
+    const normalized = currency.trim().toUpperCase();
+    if (normalized && !availableCurrencies.includes(normalized)) {
+      setCurrency('');
+    }
+  }, [editOpen, editingId, loadingPolicies, currency, availableCurrencies]);
+
+  useEffect(() => {
+    if (!editOpen || editingId || loadingPolicies) return;
+    const normalized = methodCode.trim().toUpperCase();
+    if (normalized && !availableMethods.some((m) => m.code === normalized)) {
+      setMethodCode('');
+    }
+  }, [editOpen, editingId, loadingPolicies, methodCode, availableMethods]);
+
   const openModal = (item?: AccessMerchantProductInfo) => {
-    const initialMethod = item?.method_code ?? scopedMethods[0]?.method_code ?? '';
-    const inDict = scopedMethods.some((m) => m.method_code === initialMethod);
+    void loadBoundChannelData();
+    void onRefreshMerchant?.();
+    const initialCurrency = item?.currency ? item.currency.trim().toUpperCase() : '';
+    const initialAppId = item?.app_id ?? 0;
+    const initialMethod = item?.method_code ? item.method_code.trim().toUpperCase() : '';
     setEditingId(item?.id);
-    setAppId(item?.app_id ?? 0);
+    setAppId(initialAppId);
     setMethodCode(initialMethod);
-    setCustomMethodMode(Boolean(initialMethod && !inDict) || scopedMethods.length === 0);
     setCountryCode(item?.country_code ?? '');
-    setCurrency(item?.currency || currencies[0] || 'USD');
+    setCurrency(initialCurrency);
     setMinAmount(item?.min_amount ?? '0');
     setMaxAmount(item?.max_amount ?? '0');
     setDailyLimit(item?.daily_limit ?? '0');
@@ -115,8 +405,24 @@ export function AccessProductsPanel({
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!methodCode.trim() || !currency.trim()) {
-      setFormError('支付方式编码与交易币种不能为空');
+    if (!methodCode.trim()) {
+      setFormError(
+        boundMethodEntries.length === 0
+          ? '请先在「通道策略」为当前商户接入上游通道后再配置产品'
+          : availableMethods.length === 0
+            ? '当前条件下暂无可用支付方式，请调整币种或在「通道策略」补充接入'
+            : '请选择支付方式码',
+      );
+      return;
+    }
+    if (!currency.trim()) {
+      setFormError(
+        enabledCurrencies.length === 0
+          ? '当前商户暂未开通交易币种，请先前往商户档案开通后再配置产品'
+          : availableCurrencies.length === 0
+            ? '请先在「通道策略」接入支持当前商户开通币种的上游通道后再配置产品'
+            : '请选择交易币种',
+      );
       return;
     }
     setSaving(true);
@@ -187,8 +493,18 @@ export function AccessProductsPanel({
             <option value={1}>启用</option>
             <option value={2}>禁用</option>
           </Select>
-          <Button type="button" variant="secondary" size="sm" onClick={() => void loadProducts()} disabled={loading}>
-            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              void loadProducts();
+              void loadBoundChannelData();
+              void onRefreshMerchant?.();
+            }}
+            disabled={loading || loadingPolicies}
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${loading || loadingPolicies ? 'animate-spin' : ''}`} />
             刷新
           </Button>
           <span className="text-xs text-slate-500">
@@ -341,55 +657,135 @@ export function AccessProductsPanel({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
-              <div className="flex items-center justify-between">
-                <Label required>支付方式码</Label>
-                {scopedMethods.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setCustomMethodMode((v) => !v)}
-                    className="text-[11px] text-sky-700 hover:underline mb-1 cursor-pointer"
-                  >
-                    {customMethodMode ? '从字典选择' : '手动输入编码'}
-                  </button>
+              <Label required>支付方式码</Label>
+              <Select
+                value={methodCode}
+                onChange={(e) => handleMethodChange(e.target.value)}
+                disabled={loadingPolicies || methodSelectOptions.length === 0}
+              >
+                {loadingPolicies ? (
+                  <option value="">正在加载已接入通道的支付方式...</option>
+                ) : boundMethodEntries.length === 0 ? (
+                  <option value="">请先在「通道策略」接入上游通道</option>
+                ) : methodSelectOptions.length === 0 ? (
+                  <option value="">已接入通道未覆盖当前商户开通币种</option>
+                ) : (
+                  <>
+                    {(!editingId || !methodCode) && <option value="">请选择支付方式...</option>}
+                    {methodSelectOptions.map((opt) => (
+                      <option key={opt.code} value={opt.code}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </>
                 )}
-              </div>
-              {customMethodMode ? (
-                <Input
-                  value={methodCode}
-                  onChange={(e) => setMethodCode(e.target.value.toUpperCase())}
-                  placeholder="例如：PIX / GCASH / CARD / BANK_TRANSFER"
-                  className="font-mono uppercase"
-                />
-              ) : (
-                <Select value={methodCode} onChange={(e) => setMethodCode(e.target.value)}>
-                  {scopedMethods.map((m) => (
-                    <option key={m.method_code} value={m.method_code}>
-                      {m.method_code} · {m.name || m.category || ''}
-                    </option>
-                  ))}
-                </Select>
-              )}
+              </Select>
+              {!loadingPolicies && boundMethodEntries.length === 0 ? (
+                <p className="mt-1 text-[11px] text-amber-600">
+                  当前商户尚未在「通道策略」接入任何{scope === 'payin' ? '代收' : '代付'}上游通道，
+                  {onGoToChannels ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditOpen(false);
+                        onGoToChannels();
+                      }}
+                      className="text-sky-700 font-medium hover:underline cursor-pointer"
+                    >
+                      前往「通道策略」接入 →
+                    </button>
+                  ) : (
+                    '请先在「通道策略」绑定后再配置产品。'
+                  )}
+                </p>
+              ) : !loadingPolicies && availableMethods.length === 0 ? (
+                <p className="mt-1 text-[11px] text-amber-600">
+                  已接入通道的支付方式暂未覆盖当前商户开通币种，可在商户档案开通对应币种或
+                  {onGoToChannels ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditOpen(false);
+                        onGoToChannels();
+                      }}
+                      className="text-sky-700 font-medium hover:underline cursor-pointer"
+                    >
+                      前往「通道策略」补充接入 →
+                    </button>
+                  ) : (
+                    '在「通道策略」补充对应通道。'
+                  )}
+                </p>
+              ) : !loadingPolicies ? (
+                <p className="mt-1 text-[11px] text-slate-500">
+                  已根据当前商户「通道策略」接入的通道动态过滤（共 {availableMethods.length} 种可用方式）
+                </p>
+              ) : null}
             </div>
 
             <div>
               <Label required>交易币种</Label>
-              <Select value={currency} onChange={(e) => setCurrency(e.target.value)}>
-                {currencies.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
+              <Select
+                value={currency}
+                onChange={(e) => setCurrency(e.target.value)}
+                disabled={loadingPolicies || currencyOptions.length === 0}
+              >
+                {loadingPolicies ? (
+                  <option value="">正在加载可用币种...</option>
+                ) : enabledCurrencies.length === 0 ? (
+                  <option value="">当前商户暂未开通币种</option>
+                ) : boundMethodEntries.length === 0 ? (
+                  <option value="">请先在「通道策略」接入上游通道</option>
+                ) : currencyOptions.length === 0 ? (
+                  <option value="">已接入通道未覆盖商户开通币种</option>
+                ) : (
+                  <>
+                    {(!editingId || !currency) && <option value="">请选择交易币种...</option>}
+                    {currencyOptions.map((opt) => (
+                      <option key={opt.code} value={opt.code}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </>
+                )}
               </Select>
+              {!loadingPolicies && enabledCurrencies.length === 0 ? (
+                <p className="mt-1 text-[11px] text-amber-600">
+                  该商户暂未开通交易币种，请先在「商户管理 → 档案与分组」中开通。
+                </p>
+              ) : !loadingPolicies && availableCurrencies.length === 0 ? (
+                <p className="mt-1 text-[11px] text-amber-600">
+                  {boundMethodEntries.length === 0
+                    ? '尚未在「通道策略」接入上游通道，'
+                    : `已接入通道暂不支持商户开通币种（${enabledCurrencies.join(' / ')}），`}
+                  {onGoToChannels ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditOpen(false);
+                        onGoToChannels();
+                      }}
+                      className="text-sky-700 font-medium hover:underline cursor-pointer"
+                    >
+                      前往「通道策略」接入 →
+                    </button>
+                  ) : (
+                    '请先在「通道策略」接入对应币种通道。'
+                  )}
+                </p>
+              ) : !loadingPolicies ? (
+                <p className="mt-1 text-[11px] text-slate-500">
+                  已按「商户开通币种 ∩ 已接入通道」动态过滤（{availableCurrencies.join(' / ')}）
+                </p>
+              ) : null}
             </div>
 
             <div>
               <Label>适用国家码（留空表示全球不限）</Label>
-              <Input
+              <CountrySelect
                 value={countryCode}
-                onChange={(e) => setCountryCode(e.target.value.toUpperCase())}
-                placeholder="例如：BR / PH / US"
-                maxLength={2}
-                className="font-mono uppercase"
+                emptyLabel="全球不限"
+                onChange={setCountryCode}
               />
             </div>
 

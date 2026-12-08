@@ -1,17 +1,16 @@
 import { useEffect, useState } from 'react';
-import { formatDateTime } from '@trade/shared';
-import { Link2, Plus, Save, UserCheck } from 'lucide-react';
+import { Plus, Save } from 'lucide-react';
 import {
   adminApi,
   type GetMerchantResp,
   type MerchantGroupInfo,
-  type MerchantInfo,
 } from '@/lib/api';
 import {
   Alert,
   Badge,
   Button,
   Card,
+  CountrySelect,
   Input,
   Label,
   Select,
@@ -20,7 +19,6 @@ import {
 import { cn } from '@/lib/cn';
 import {
   BUSINESS_TYPE_PRESETS,
-  COOP_MODE_META,
   COUNTRY_PRESETS,
 } from './constants';
 
@@ -28,13 +26,11 @@ export function MerchantProfileTab({
   detail,
   groups,
   currencies,
-  referrers,
   onSaved,
 }: {
   detail: GetMerchantResp;
   groups: MerchantGroupInfo[];
   currencies: string[];
-  referrers: MerchantInfo[];
   onSaved: () => Promise<void> | void;
 }) {
   const merchant = detail.merchant;
@@ -60,15 +56,6 @@ export function MerchantProfileTab({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-
-  // 介绍人绑定状态
-  const [referrerId, setReferrerId] = useState('');
-  const [manualReferrerId, setManualReferrerId] = useState('');
-  const [coopMode, setCoopMode] = useState<number>(1);
-  const [refRemark, setRefRemark] = useState('');
-  const [bindingRef, setBindingRef] = useState(false);
-  const [refError, setRefError] = useState('');
-  const [refNotice, setRefNotice] = useState('');
 
   useEffect(() => {
     if (!merchant) return;
@@ -190,39 +177,6 @@ export function MerchantProfileTab({
     }
   };
 
-  const availableReferrers = referrers.filter((r) => r.id !== merchant.id);
-  const referrerLookup = new Map(referrers.map((r) => [r.id, r]));
-  const boundReferrers = detail.referrers ?? [];
-
-  const handleBindReferrer = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setRefError('');
-    setRefNotice('');
-    const targetId = Number(referrerId || manualReferrerId);
-    if (!targetId || targetId <= 0 || targetId === merchant.id) {
-      setRefError('请选择有效的介绍人主体（不可绑定自己）');
-      return;
-    }
-
-    setBindingRef(true);
-    try {
-      await adminApi.bindReferrer(merchant.id, {
-        referrer_id: targetId,
-        coop_mode: coopMode,
-        remark: refRemark.trim(),
-      });
-      setReferrerId('');
-      setManualReferrerId('');
-      setRefRemark('');
-      setRefNotice('介绍人绑定成功');
-      await onSaved();
-    } catch (err) {
-      setRefError(err instanceof Error ? err.message : '绑定介绍人失败');
-    } finally {
-      setBindingRef(false);
-    }
-  };
-
   return (
     <div className="space-y-6">
       <form onSubmit={handleSaveProfile} className="space-y-5">
@@ -289,26 +243,11 @@ export function MerchantProfileTab({
             </div>
 
             <div>
-              <Label>国家快捷模板</Label>
-              <Select
-                value={COUNTRY_PRESETS.some((p) => p.code === countryCode) ? countryCode : ''}
-                onChange={(e) => handleSelectCountryPreset(e.target.value)}
-              >
-                <option value="">自定义</option>
-                {COUNTRY_PRESETS.map((p) => (
-                  <option key={p.code} value={p.code}>
-                    {p.name}
-                  </option>
-                ))}
-              </Select>
-            </div>
-
-            <div>
-              <Label>国家代码 (ISO-2)</Label>
-              <Input
+              <Label>国家 / 地区 (ISO-2)</Label>
+              <CountrySelect
                 value={countryCode}
-                onChange={(e) => setCountryCode(e.target.value.toUpperCase())}
-                className="font-mono uppercase"
+                emptyLabel="请选择国家 / 地区"
+                onChange={handleSelectCountryPreset}
               />
             </div>
 
@@ -501,104 +440,6 @@ export function MerchantProfileTab({
           </div>
         </Card>
       </form>
-
-      {/* 介绍人绑定关系 */}
-      <Card className="p-4 space-y-4">
-        <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
-          <div className="flex items-center gap-2">
-            <UserCheck className="h-4 w-4 text-amber-600" />
-            <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-              介绍人返佣绑定 ({boundReferrers.length})
-            </h4>
-          </div>
-        </div>
-
-        {refError && <Alert tone="red">{refError}</Alert>}
-        {refNotice && <Alert tone="green">{refNotice}</Alert>}
-
-        {boundReferrers.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-slate-200 px-3 py-3 text-xs text-slate-400">
-            暂未绑定生效中的介绍人
-          </div>
-        ) : (
-          <div className="space-y-2">
-            {boundReferrers.map((rb) => {
-              const info = referrerLookup.get(rb.referrer_id);
-              const modeLabel = COOP_MODE_META[rb.coop_mode ?? 2] ?? `模式 ${rb.coop_mode ?? 2}`;
-              return (
-                <div
-                  key={rb.id}
-                  className="rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs"
-                >
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Badge tone="amber">#{rb.referrer_id}</Badge>
-                    <span className="font-medium text-slate-900">
-                      {info ? `${info.merchant_no} · ${info.merchant_name}` : `介绍人 ID #${rb.referrer_id}`}
-                    </span>
-                    <Badge tone="indigo">{modeLabel}</Badge>
-                  </div>
-                  <div className="flex items-center gap-2 text-[11px] font-mono text-slate-500">
-                    {rb.effective_at && <span>生效：{formatDateTime(rb.effective_at)}</span>}
-                    <Badge tone={(rb.status ?? 1) === 1 ? 'green' : 'slate'} dot>
-                      {(rb.status ?? 1) === 1 ? '生效中' : `状态 ${rb.status}`}
-                    </Badge>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-
-        <form onSubmit={handleBindReferrer} className="grid grid-cols-1 sm:grid-cols-4 gap-2.5 pt-1 items-end">
-          <div className="sm:col-span-2">
-            <Label>新增绑定介绍人</Label>
-            {availableReferrers.length > 0 ? (
-              <Select value={referrerId} onChange={(e) => setReferrerId(e.target.value)} className="h-8 text-xs">
-                <option value="">选择介绍人主体...</option>
-                {availableReferrers.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.merchant_no} · {r.merchant_name}
-                  </option>
-                ))}
-              </Select>
-            ) : (
-              <Input
-                type="number"
-                min={1}
-                placeholder="输入介绍人商户 ID"
-                value={manualReferrerId}
-                onChange={(e) => setManualReferrerId(e.target.value)}
-                className="h-8 text-xs font-mono"
-              />
-            )}
-          </div>
-          <div>
-            <Label>返佣合作模式</Label>
-            <Select
-              value={coopMode}
-              onChange={(e) => setCoopMode(Number(e.target.value))}
-              className="h-8 text-xs"
-            >
-              <option value={1}>底价差价</option>
-              <option value={2}>交易额抽佣</option>
-            </Select>
-          </div>
-          <div>
-            <Button type="submit" variant="secondary" size="sm" disabled={bindingRef} className="w-full">
-              <Link2 className="h-3.5 w-3.5" />
-              {bindingRef ? '绑定中...' : '绑定介绍人'}
-            </Button>
-          </div>
-          <div className="sm:col-span-4">
-            <Input
-              placeholder="绑定备注（可选）"
-              value={refRemark}
-              onChange={(e) => setRefRemark(e.target.value)}
-              className="h-8 text-xs"
-            />
-          </div>
-        </form>
-      </Card>
     </div>
   );
 }

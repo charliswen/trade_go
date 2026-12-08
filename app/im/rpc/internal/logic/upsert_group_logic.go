@@ -78,7 +78,10 @@ func (l *UpsertGroupLogic) UpsertGroup(in *pb.UpsertGroupReq) (*pb.UpsertGroupRe
 		existing.SubscribedScenes = strings.TrimSpace(in.SubscribedScenes)
 		existing.EnableBalanceQuery = boolToInt(in.EnableBalanceQuery)
 		existing.EnableOrderQuery = boolToInt(in.EnableOrderQuery)
+		existing.EnableSuccessRate = boolToInt(in.EnableSuccessRate)
+		existing.EnableFailReason = boolToInt(in.EnableFailReason)
 		existing.EnablePayoutConfirm = boolToInt(in.EnablePayoutConfirm)
+		existing.EnableDepositCmd = boolToInt(in.EnableDepositCmd)
 		existing.AuthorizedUsers = sql.NullString{String: strings.TrimSpace(in.AuthorizedUsers), Valid: strings.TrimSpace(in.AuthorizedUsers) != ""}
 		existing.Status = st
 		existing.Remark = truncateStr(strings.TrimSpace(in.Remark), 250)
@@ -102,7 +105,10 @@ func (l *UpsertGroupLogic) UpsertGroup(in *pb.UpsertGroupReq) (*pb.UpsertGroupRe
 		SubscribedScenes:    strings.TrimSpace(in.SubscribedScenes),
 		EnableBalanceQuery:  boolToInt(in.EnableBalanceQuery),
 		EnableOrderQuery:    boolToInt(in.EnableOrderQuery),
+		EnableSuccessRate:   boolToInt(in.EnableSuccessRate),
+		EnableFailReason:    boolToInt(in.EnableFailReason),
 		EnablePayoutConfirm: boolToInt(in.EnablePayoutConfirm),
+		EnableDepositCmd:    boolToInt(in.EnableDepositCmd),
 		AuthorizedUsers:     sql.NullString{String: strings.TrimSpace(in.AuthorizedUsers), Valid: strings.TrimSpace(in.AuthorizedUsers) != ""},
 		Status:              st,
 		Remark:              truncateStr(strings.TrimSpace(in.Remark), 250),
@@ -134,7 +140,11 @@ func groupToPB(r *model.TImGroup) *pb.IMGroupInfo {
 		SubscribedScenes:    r.SubscribedScenes,
 		EnableBalanceQuery:  r.EnableBalanceQuery == 1,
 		EnableOrderQuery:    r.EnableOrderQuery == 1,
+		EnableSuccessRate:   r.EnableSuccessRate == 1,
+		EnableFailReason:    r.EnableFailReason == 1,
 		EnablePayoutConfirm: r.EnablePayoutConfirm == 1,
+		EnableDepositCmd:    r.EnableDepositCmd == 1,
 		AuthorizedUsers:     r.AuthorizedUsers.String,
+		Remark:              r.Remark,
 	}
 }

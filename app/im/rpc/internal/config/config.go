@@ -14,6 +14,7 @@ type Config struct {
 	}
 	Cache               cache.CacheConf    // Redis 行缓存配置
 	AllowPrivateNetwork bool               `json:",optional"` // 是否允许向内网/回环地址推送 IM Webhook（仅非 pro 本地联调显式开启）
+	TelegramAPIBaseURL  string             `json:",optional"` // Telegram Bot API 根地址（默认 https://api.telegram.org，单测/内网代理可覆盖）
 	LedgerRpc           zrpc.RpcClientConf // 群指令查余额/审批调用账务 RPC
 	PayinRpc            zrpc.RpcClientConf // 群指令查代收单调用代收 RPC
 	PayoutRpc           zrpc.RpcClientConf // 群指令查代付单/二次确认调用代付 RPC

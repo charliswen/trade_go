@@ -161,7 +161,7 @@ export function OverviewPage() {
           />
 
           <StatCard
-            label="一页式配置工作台"
+            label="上游商户配置"
             value="3 步闭环"
             icon={<SlidersHorizontal className="h-4 w-4" />}
             footer={

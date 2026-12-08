@@ -4,6 +4,23 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>TradeGo Admin — 跨境收单运营控制台</title>
+    <script>
+      (function () {
+        var scale = 85;
+        try {
+          var raw = localStorage.getItem('pa.fontScale');
+          if (raw !== null && raw.trim() !== '') {
+            var parsed = Number(raw);
+            if (Number.isFinite(parsed)) {
+              scale = Math.min(130, Math.max(50, Math.round(parsed)));
+            }
+          }
+        } catch (e) {}
+        var root = document.documentElement;
+        root.dataset.fontScale = String(scale);
+        root.style.fontSize = scale === 100 ? '' : scale + '%';
+      })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link

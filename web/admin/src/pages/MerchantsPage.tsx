@@ -41,11 +41,13 @@ import {
   type CredentialDisplayItem,
 } from '@/components/merchants/CredentialModal';
 import { CreateMerchantDrawer } from '@/components/merchants/CreateMerchantDrawer';
+import { MerchantAuditLogsPanel } from '@/components/merchants/MerchantAuditLogsPanel';
 import { MerchantDetailDrawer } from '@/components/merchants/MerchantDetailDrawer';
 import { MerchantGroupsDrawer } from '@/components/merchants/MerchantGroupsDrawer';
 
 export function MerchantsPage() {
   const navigate = useNavigate();
+  const [viewMode, setViewMode] = useState<'list' | 'logs'>('list');
   // 筛选与分页条件
   const [keywordInput, setKeywordInput] = useState('');
   const [debouncedKeyword, setDebouncedKeyword] = useState('');
@@ -64,10 +66,9 @@ export function MerchantsPage() {
   const [error, setError] = useState<string>('');
   const [copiedNo, setCopiedNo] = useState<string>('');
 
-  // 引用字典数据（分组、代理线、介绍人、币种）
+  // 引用字典数据（分组、代理线、币种）
   const [groups, setGroups] = useState<MerchantGroupInfo[]>([]);
   const [agents, setAgents] = useState<MerchantInfo[]>([]);
-  const [referrers, setReferrers] = useState<MerchantInfo[]>([]);
   const [currencyOptions, setCurrencyOptions] = useState<string[]>(FALLBACK_CURRENCIES);
 
   // 弹窗与抽屉状态
@@ -91,10 +92,9 @@ export function MerchantsPage() {
   }, [keywordInput]);
 
   const loadReferenceData = useCallback(async () => {
-    const [groupRes, agentRes, refRes, curRes] = await Promise.allSettled([
+    const [groupRes, agentRes, curRes] = await Promise.allSettled([
       adminApi.listMerchantGroups({ page: 1, page_size: 100 }),
       adminApi.listMerchants({ merchant_type: 1, page: 1, page_size: 100 }),
-      adminApi.listMerchants({ merchant_type: 3, page: 1, page_size: 100 }),
       adminApi.listCurrencies({ status: 1 }),
     ]);
 
@@ -103,9 +103,6 @@ export function MerchantsPage() {
     }
     if (agentRes.status === 'fulfilled') {
       setAgents(agentRes.value.items ?? []);
-    }
-    if (refRes.status === 'fulfilled') {
-      setReferrers(refRes.value.items ?? []);
     }
     if (curRes.status === 'fulfilled') {
       const apiCodes = (curRes.value.items ?? []).map((c) => c.code).filter(Boolean);
@@ -194,15 +191,19 @@ export function MerchantsPage() {
     }
   };
 
+  const visibleItems = items.filter((m) => m.merchant_type !== 3);
+  const displayTotal =
+    merchantType === 0 ? Math.max(0, total - (items.length - visibleItems.length)) : total;
+
   return (
     <div className="space-y-5 py-6">
       <PageHeader
         eyebrow={
           <Badge tone="cyan" dot>
-            Downstream Merchants · {total}
+            Downstream Merchants · {displayTotal}
           </Badge>
         }
-        title="下游商户 / 代理 / 介绍人"
+        title="下游商户 / 代理"
         subtitle="管理商户主体入驻、代理层级、开通币种、商户分组及门户安全策略"
         actions={
           <>
@@ -239,7 +240,41 @@ export function MerchantsPage() {
 
       {error && <Alert tone="red">{error}</Alert>}
 
-      {/* 组合筛选栏 */}
+      {/* 页面视图切换：商户档案列表 / 全局审计日志 */}
+      <div className="flex gap-1.5 rounded-xl border border-slate-200 bg-white p-1.5 shadow-2xs w-fit">
+        <button
+          type="button"
+          onClick={() => setViewMode('list')}
+          className={cn(
+            'inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-medium transition-all cursor-pointer',
+            viewMode === 'list'
+              ? 'bg-slate-900 text-white shadow-xs'
+              : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
+          )}
+        >
+          <Building2 className="h-3.5 w-3.5" />
+          <span>商户档案列表</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setViewMode('logs')}
+          className={cn(
+            'inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-medium transition-all cursor-pointer',
+            viewMode === 'logs'
+              ? 'bg-slate-900 text-white shadow-xs'
+              : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
+          )}
+        >
+          <ShieldCheck className="h-3.5 w-3.5" />
+          <span>全局审计日志</span>
+        </button>
+      </div>
+
+      {viewMode === 'logs' ? (
+        <MerchantAuditLogsPanel merchants={items} />
+      ) : (
+        <>
+          {/* 组合筛选栏 */}
       <Card className="p-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
           <div className="relative lg:col-span-2">
@@ -262,7 +297,6 @@ export function MerchantsPage() {
             <option value={0}>主体类型：全部</option>
             <option value={2}>商户</option>
             <option value={1}>代理</option>
-            <option value={3}>介绍人</option>
           </Select>
 
           <Select
@@ -370,7 +404,7 @@ export function MerchantsPage() {
                     加载商户数据中...
                   </td>
                 </tr>
-              ) : items.length === 0 ? (
+              ) : visibleItems.length === 0 ? (
                 <tr>
                   <td colSpan={9} className="px-4 py-12 text-center text-slate-500">
                     <div className="flex flex-col items-center gap-2">
@@ -385,7 +419,7 @@ export function MerchantsPage() {
                   </td>
                 </tr>
               ) : (
-                items.map((m) => {
+                visibleItems.map((m) => {
                   const mType = m.merchant_type ?? 2;
                   const typeMeta = MERCHANT_TYPE_META[mType] ?? {
                     label: `类型 ${mType}`,
@@ -595,7 +629,7 @@ export function MerchantsPage() {
 
         {/* 底部分页栏 */}
         <PaginationBar
-          total={total}
+          total={displayTotal}
           page={page}
           pageSize={pageSize}
           loading={loading}
@@ -607,6 +641,8 @@ export function MerchantsPage() {
           }}
         />
       </Card>
+        </>
+      )}
 
       {/* 商户详情多标签运维工作台 */}
       <MerchantDetailDrawer
@@ -614,7 +650,6 @@ export function MerchantsPage() {
         onClose={() => setSelectedMerchantId(null)}
         groups={groups}
         currencies={currencyOptions}
-        referrers={referrers}
         onUpdated={() => {
           void loadMerchants();
           void loadReferenceData();

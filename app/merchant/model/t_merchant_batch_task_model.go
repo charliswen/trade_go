@@ -1,6 +1,9 @@
 package model
 
 import (
+	"context"
+	"fmt"
+
 	"github.com/zeromicro/go-zero/core/stores/cache"
 	"github.com/zeromicro/go-zero/core/stores/sqlx"
 )
@@ -12,6 +15,7 @@ type (
 	// and implement the added methods in customTMerchantBatchTaskModel.
 	TMerchantBatchTaskModel interface {
 		tMerchantBatchTaskModel
+		EvictCache(ctx context.Context, id int64, batchNo string) error
 	}
 
 	customTMerchantBatchTaskModel struct {
@@ -24,4 +28,18 @@ func NewTMerchantBatchTaskModel(conn sqlx.SqlConn, c cache.CacheConf, opts ...ca
 	return &customTMerchantBatchTaskModel{
 		defaultTMerchantBatchTaskModel: newTMerchantBatchTaskModel(conn, c, opts...),
 	}
+}
+
+func (m *customTMerchantBatchTaskModel) EvictCache(ctx context.Context, id int64, batchNo string) error {
+	var keys []string
+	if id > 0 {
+		keys = append(keys, fmt.Sprintf("%s%v", cacheTMerchantBatchTaskIdPrefix, id))
+	}
+	if batchNo != "" {
+		keys = append(keys, fmt.Sprintf("%s%v", cacheTMerchantBatchTaskBatchNoPrefix, batchNo))
+	}
+	if len(keys) == 0 {
+		return nil
+	}
+	return m.DelCacheCtx(ctx, keys...)
 }

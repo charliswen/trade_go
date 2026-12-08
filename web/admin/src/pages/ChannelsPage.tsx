@@ -1,19 +1,38 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { formatAmount, formatDateTime } from '@trade/shared';
-import { Eye, Plus, RefreshCw, Search, Settings2, ShieldCheck } from 'lucide-react';
-import { adminApi, type AdapterMetadata, type ChannelAccountInfo, type ChannelInfo } from '@/lib/api';
-import { Alert, Badge, Button, Card, Drawer, Input, Label, PageHeader, PaginationBar, Select, useClientPagination } from '@/components/ui';
+import { Eye, FlaskConical, Pencil, Plus, RefreshCw, Search, Settings2, ShieldCheck } from 'lucide-react';
+import { adminApi, type AdapterMetadata, type ChannelAccountInfo, type ChannelInfo, type CurrencyInfo } from '@/lib/api';
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  CurrencyMultiSelect,
+  type CurrencyOption,
+  Drawer,
+  Input,
+  Label,
+  Modal,
+  PageHeader,
+  PaginationBar,
+  Select,
+  useClientPagination,
+} from '@/components/ui';
+import { FALLBACK_CURRENCIES } from '@/components/merchants/constants';
 import { cn } from '@/lib/cn';
 
 export function ChannelsPage() {
   const [channels, setChannels] = useState<ChannelInfo[]>([]);
   const [accounts, setAccounts] = useState<ChannelAccountInfo[]>([]);
   const [adapters, setAdapters] = useState<AdapterMetadata[]>([]);
+  const [currencies, setCurrencies] = useState<CurrencyInfo[]>([]);
   const [selectedChannel, setSelectedChannel] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [drawerAccount, setDrawerAccount] = useState<ChannelAccountInfo | null>(null);
-  const [showCreate, setShowCreate] = useState(false);
+  const [channelModalOpen, setChannelModalOpen] = useState(false);
+  const [editingChannel, setEditingChannel] = useState<ChannelInfo | null>(null);
+  const [channelModalError, setChannelModalError] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
@@ -24,8 +43,24 @@ export function ChannelsPage() {
     env: 1,
     api_base_url: 'https://pay-sandbox.payplus.net',
     supported_countries: 'US,GB,DE,FR,CA,IT,AU',
-    supported_currencies: 'USD,GBP,EUR,CAD,AUD',
+    supported_currencies: [] as string[],
   });
+
+  useEffect(() => {
+    adminApi
+      .listCurrencies({ status: 1 })
+      .then((res) => setCurrencies(res.items ?? []))
+      .catch(() => setCurrencies([]));
+  }, []);
+
+  const currencyOptions = useMemo<CurrencyOption[]>(() => {
+    if (currencies.length > 0) {
+      return currencies
+        .filter((c) => Boolean(c.code))
+        .map((c) => ({ code: c.code, name: c.name, symbol: c.symbol }));
+    }
+    return FALLBACK_CURRENCIES.map((code) => ({ code }));
+  }, [currencies]);
 
   const load = () => {
     setError('');
@@ -72,27 +107,57 @@ export function ChannelsPage() {
     resetPage();
   }, [selectedChannel, searchQuery, resetPage]);
 
-  const handleCreateChannel = async (e: React.FormEvent) => {
+  const openCreateChannel = () => {
+    setEditingChannel(null);
+    setChannelModalError('');
+    setForm({
+      channel_code: '',
+      channel_name: '',
+      adapter_code: adapters[0]?.code || 'payplus',
+      env: 1,
+      api_base_url: 'https://pay-sandbox.payplus.net',
+      supported_countries: 'US,GB,DE,FR,CA,IT,AU',
+      supported_currencies: [],
+    });
+    setChannelModalOpen(true);
+  };
+
+  const openEditChannel = (ch: ChannelInfo) => {
+    setEditingChannel(ch);
+    setChannelModalError('');
+    setForm({
+      channel_code: ch.channel_code,
+      channel_name: ch.channel_name,
+      adapter_code: ch.adapter_code || adapters[0]?.code || 'payplus',
+      env: ch.env || 1,
+      api_base_url: ch.api_base_url || '',
+      supported_countries: (ch.supported_countries ?? []).join(','),
+      supported_currencies: [...(ch.supported_currencies ?? [])],
+    });
+    setChannelModalOpen(true);
+  };
+
+  const handleSaveChannel = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
-    setError('');
+    setChannelModalError('');
     try {
       await adminApi.upsertChannel({
         channel_code: form.channel_code.trim(),
         channel_name: form.channel_name.trim(),
-        channel_type: 4,
+        channel_type: editingChannel?.channel_type || 4,
         adapter_code: form.adapter_code,
         env: Number(form.env),
         api_base_url: form.api_base_url.trim(),
         supported_countries: form.supported_countries.split(',').map((s) => s.trim()).filter(Boolean),
-        supported_currencies: form.supported_currencies.split(',').map((s) => s.trim()).filter(Boolean),
-        status: 1,
+        supported_currencies: form.supported_currencies,
+        status: editingChannel?.status || 1,
       });
-      setShowCreate(false);
-      setForm((prev) => ({ ...prev, channel_code: '', channel_name: '' }));
+      setChannelModalOpen(false);
+      setEditingChannel(null);
       load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : '保存通道失败');
+      setChannelModalError(err instanceof Error ? err.message : '保存通道失败');
     } finally {
       setSaving(false);
     }
@@ -103,14 +168,14 @@ export function ChannelsPage() {
       <PageHeader
         eyebrow={<Badge tone="cyan" dot>PSP Channels &amp; MIDs</Badge>}
         title="上游通道与商户（MID）"
-        subtitle="管理上游通道主配置及其名下商户账号；点击任意行可打开详情抽屉，或进入「一页配置」一次完成凭据与费率设置"
+        subtitle="管理上游通道主配置及其名下商户账号；点击任意行可打开详情抽屉，或进入「上游商户配置」一次完成凭据与费率设置"
         actions={
           <>
             <Button variant="secondary" size="sm" onClick={load}>
               <RefreshCw className="h-3.5 w-3.5" />
               刷新
             </Button>
-            <Button variant="secondary" size="sm" onClick={() => setShowCreate((v) => !v)}>
+            <Button variant="secondary" size="sm" onClick={openCreateChannel}>
               <Plus className="h-3.5 w-3.5" />
               新建上游通道
             </Button>
@@ -125,81 +190,6 @@ export function ChannelsPage() {
       />
 
       {error && <Alert tone="red">{error}</Alert>}
-
-      {showCreate && (
-        <Card className="p-5 sm:p-6 border-slate-300">
-          <div className="flex items-center justify-between border-b border-slate-200 pb-3 mb-4">
-            <div>
-              <h2 className="text-sm font-semibold text-slate-900">新建上游通道（全平台只需建一次）</h2>
-              <p className="text-xs text-slate-500 mt-0.5">绑定适配器、环境及网关基础地址后，即可在其下配置多个商户 MID</p>
-            </div>
-            <Badge tone="indigo">Channel Registry</Badge>
-          </div>
-          <form onSubmit={handleCreateChannel} className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div>
-              <Label required>通道编码</Label>
-              <Input
-                required
-                placeholder="如 PAYPLUS_SANDBOX"
-                value={form.channel_code}
-                onChange={(e) => setForm({ ...form, channel_code: e.target.value })}
-              />
-            </div>
-            <div>
-              <Label required>通道名称</Label>
-              <Input
-                required
-                placeholder="如 PayPlus 沙盒环境"
-                value={form.channel_name}
-                onChange={(e) => setForm({ ...form, channel_name: e.target.value })}
-              />
-            </div>
-            <div>
-              <Label required>绑定适配器</Label>
-              <Select
-                value={form.adapter_code}
-                onChange={(e) => setForm({ ...form, adapter_code: e.target.value })}
-              >
-                {adapters.map((a) => (
-                  <option key={a.code} value={a.code}>
-                    {a.name} ({a.code})
-                  </option>
-                ))}
-                {adapters.length === 0 && <option value="payplus">payplus</option>}
-              </Select>
-            </div>
-            <div>
-              <Label>环境</Label>
-              <Select value={form.env} onChange={(e) => setForm({ ...form, env: Number(e.target.value) })}>
-                <option value={1}>Sandbox（沙盒）</option>
-                <option value={2}>Production（生产）</option>
-              </Select>
-            </div>
-            <div>
-              <Label>默认 API 网关地址</Label>
-              <Input
-                value={form.api_base_url}
-                onChange={(e) => setForm({ ...form, api_base_url: e.target.value })}
-              />
-            </div>
-            <div>
-              <Label>支持币种（逗号分隔）</Label>
-              <Input
-                value={form.supported_currencies}
-                onChange={(e) => setForm({ ...form, supported_currencies: e.target.value })}
-              />
-            </div>
-            <div className="md:col-span-3 flex justify-end gap-2 pt-2">
-              <Button type="button" variant="secondary" size="sm" onClick={() => setShowCreate(false)}>
-                取消
-              </Button>
-              <Button type="submit" size="sm" disabled={saving}>
-                {saving ? '保存中...' : '保存通道'}
-              </Button>
-            </div>
-          </form>
-        </Card>
-      )}
 
       {/* 通道筛选条 + 搜索框 */}
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -217,32 +207,50 @@ export function ChannelsPage() {
             全部通道 ({channels.length})
           </button>
           {channels.map((ch) => (
-            <button
-              type="button"
+            <div
               key={ch.channel_code}
-              onClick={() => setSelectedChannel(ch.channel_code)}
               className={cn(
-                'px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer flex items-center gap-2',
+                'inline-flex items-center rounded-lg text-xs font-medium border transition-colors',
                 selectedChannel === ch.channel_code
                   ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
                   : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:text-slate-900',
               )}
             >
-              <span>{ch.channel_name}</span>
-              <span className="opacity-75 font-mono">{ch.adapter_code}</span>
-              <span
+              <button
+                type="button"
+                onClick={() => setSelectedChannel(ch.channel_code)}
+                className="px-3 py-1.5 flex items-center gap-2 cursor-pointer"
+              >
+                <span>{ch.channel_name}</span>
+                <span className="opacity-75 font-mono">{ch.adapter_code}</span>
+                <span
+                  className={cn(
+                    'rounded px-1.5 py-0.5 text-[10px] font-mono',
+                    selectedChannel === ch.channel_code
+                      ? 'bg-white/15 text-white'
+                      : ch.env === 2
+                        ? 'bg-emerald-50 text-emerald-700'
+                        : 'bg-indigo-50 text-indigo-700',
+                  )}
+                >
+                  {ch.env === 2 ? 'PROD' : 'SBX'}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => openEditChannel(ch)}
+                title="编辑通道（支持币种等）"
+                aria-label={`编辑通道 ${ch.channel_name}`}
                 className={cn(
-                  'rounded px-1.5 py-0.5 text-[10px] font-mono',
+                  'pr-2.5 pl-1.5 py-1.5 border-l cursor-pointer transition-colors',
                   selectedChannel === ch.channel_code
-                    ? 'bg-white/15 text-white'
-                    : ch.env === 2
-                      ? 'bg-emerald-50 text-emerald-700'
-                      : 'bg-indigo-50 text-indigo-700',
+                    ? 'border-white/20 text-white/80 hover:text-white'
+                    : 'border-slate-200 text-slate-400 hover:text-slate-700',
                 )}
               >
-                {ch.env === 2 ? 'PROD' : 'SBX'}
-              </span>
-            </button>
+                <Pencil className="h-3 w-3" />
+              </button>
+            </div>
           ))}
         </div>
 
@@ -316,10 +324,18 @@ export function ChannelsPage() {
                           <Eye className="h-3.5 w-3.5" />
                           详情
                         </Button>
+                        <Link
+                          to={`/channels/test?channel_code=${encodeURIComponent(acc.channel_code)}&account_code=${encodeURIComponent(acc.account_code)}`}
+                        >
+                          <Button variant="secondary" size="sm">
+                            <FlaskConical className="h-3.5 w-3.5" />
+                            测试
+                          </Button>
+                        </Link>
                         <Link to={`/channels/setup?account_code=${encodeURIComponent(acc.account_code)}`}>
                           <Button variant="secondary" size="sm">
                             <Settings2 className="h-3.5 w-3.5" />
-                            一页配置
+                            上游商户配置
                           </Button>
                         </Link>
                       </div>
@@ -359,10 +375,18 @@ export function ChannelsPage() {
               <Button variant="secondary" size="sm" onClick={() => setDrawerAccount(null)}>
                 关闭
               </Button>
+              <Link
+                to={`/channels/test?channel_code=${encodeURIComponent(drawerAccount.channel_code)}&account_code=${encodeURIComponent(drawerAccount.account_code)}`}
+              >
+                <Button variant="secondary" size="sm">
+                  <FlaskConical className="h-3.5 w-3.5" />
+                  通道测试
+                </Button>
+              </Link>
               <Link to={`/channels/setup?account_code=${encodeURIComponent(drawerAccount.account_code)}`}>
                 <Button size="sm">
                   <Settings2 className="h-3.5 w-3.5" />
-                  进入一页式配置
+                  进入上游商户配置
                 </Button>
               </Link>
             </>
@@ -408,6 +432,106 @@ export function ChannelsPage() {
           </div>
         )}
       </Drawer>
+      {/* 新建 / 编辑上游通道弹窗 */}
+      <Modal
+        open={channelModalOpen}
+        onClose={() => !saving && setChannelModalOpen(false)}
+        size="lg"
+        title={editingChannel ? `编辑上游通道：${editingChannel.channel_code}` : '新建上游通道'}
+        subtitle={
+          editingChannel
+            ? '修改通道名称、网关地址或支持币种，保存后立即生效'
+            : '全平台只需建一次；绑定适配器、环境及支持币种后即可配置商户 MID'
+        }
+        footer={
+          <>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => setChannelModalOpen(false)}
+              disabled={saving}
+            >
+              取消
+            </Button>
+            <Button type="submit" form="channel-upsert-form" size="sm" disabled={saving}>
+              {saving ? '保存中...' : editingChannel ? '保存修改' : '保存通道'}
+            </Button>
+          </>
+        }
+      >
+        <form id="channel-upsert-form" onSubmit={handleSaveChannel} className="space-y-4">
+          {channelModalError && <Alert tone="red">{channelModalError}</Alert>}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <Label required>通道编码</Label>
+              <Input
+                required
+                disabled={!!editingChannel}
+                placeholder="如 PAYPLUS_SANDBOX"
+                value={form.channel_code}
+                onChange={(e) => setForm({ ...form, channel_code: e.target.value })}
+                className="font-mono"
+              />
+            </div>
+            <div>
+              <Label required>通道名称</Label>
+              <Input
+                required
+                placeholder="如 PayPlus 沙盒环境"
+                value={form.channel_name}
+                onChange={(e) => setForm({ ...form, channel_name: e.target.value })}
+              />
+            </div>
+            <div>
+              <Label required>绑定适配器</Label>
+              <Select
+                value={form.adapter_code}
+                onChange={(e) => setForm({ ...form, adapter_code: e.target.value })}
+              >
+                {adapters.map((a) => (
+                  <option key={a.code} value={a.code}>
+                    {a.name} ({a.code})
+                  </option>
+                ))}
+                {adapters.length === 0 && <option value="payplus">payplus</option>}
+              </Select>
+            </div>
+            <div>
+              <Label>环境</Label>
+              <Select value={form.env} onChange={(e) => setForm({ ...form, env: Number(e.target.value) })}>
+                <option value={1}>Sandbox（沙盒）</option>
+                <option value={2}>Production（生产）</option>
+              </Select>
+            </div>
+            <div>
+              <Label>默认 API 网关地址</Label>
+              <Input
+                value={form.api_base_url}
+                onChange={(e) => setForm({ ...form, api_base_url: e.target.value })}
+              />
+            </div>
+            <div>
+              <Label>支持国家（逗号分隔）</Label>
+              <Input
+                placeholder="US,GB,DE..."
+                value={form.supported_countries}
+                onChange={(e) => setForm({ ...form, supported_countries: e.target.value })}
+                className="font-mono"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <Label>支持币种</Label>
+              <CurrencyMultiSelect
+                value={form.supported_currencies}
+                options={currencyOptions}
+                onChange={(next) => setForm((prev) => ({ ...prev, supported_currencies: next }))}
+                placeholder="请选择支持币种"
+              />
+            </div>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

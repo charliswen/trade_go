@@ -21,6 +21,7 @@ import {
   type GetMerchantResp,
   type MerchantGroupInfo,
   type MerchantInfo,
+  type MerchantKYBInfo,
 } from '@/lib/api';
 import { formatMoneyCell, ACCOUNT_STATUS_META } from '@/components/finance/constants';
 import {
@@ -36,6 +37,7 @@ import {
 import { cn } from '@/lib/cn';
 import {
   copyToClipboard,
+  KYB_STATUS_META,
   MERCHANT_STATUS_META,
   MERCHANT_TYPE_META,
 } from './constants';
@@ -44,15 +46,15 @@ import { MerchantAppsTab } from './MerchantAppsTab';
 import { MerchantPortalIPTab } from './MerchantPortalIPTab';
 import { MerchantProfileTab } from './MerchantProfileTab';
 import { MerchantUsersTab } from './MerchantUsersTab';
+import { MerchantAuditLogsPanel } from './MerchantAuditLogsPanel';
 
-type WorkbenchTab = 'profile' | 'security' | 'users' | 'apps';
+type WorkbenchTab = 'profile' | 'security' | 'users' | 'apps' | 'logs';
 
 export function MerchantDetailDrawer({
   merchantId,
   onClose,
   groups,
   currencies,
-  referrers,
   onUpdated,
   onShowCredential,
 }: {
@@ -60,7 +62,6 @@ export function MerchantDetailDrawer({
   onClose: () => void;
   groups: MerchantGroupInfo[];
   currencies: string[];
-  referrers: MerchantInfo[];
   onUpdated: () => void;
   onShowCredential: (payload: {
     title: string;
@@ -77,6 +78,7 @@ export function MerchantDetailDrawer({
   const [financeAccounts, setFinanceAccounts] = useState<FinanceAccountInfo[]>([]);
   const [financeLoading, setFinanceLoading] = useState(false);
   const [financeNotice, setFinanceNotice] = useState('');
+  const [kybInfo, setKybInfo] = useState<MerchantKYBInfo | null>(null);
 
   // 状态变更弹窗
   const [statusModalOpen, setStatusModalOpen] = useState(false);
@@ -92,7 +94,7 @@ export function MerchantDetailDrawer({
     setFinanceLoading(true);
     setFinanceNotice('');
     try {
-      const [res, finRes] = await Promise.all([
+      const [res, finRes, kybRes] = await Promise.all([
         adminApi.getMerchant(merchantId),
         adminApi
           .listFinanceAccounts({
@@ -102,8 +104,10 @@ export function MerchantDetailDrawer({
             owner_id: merchantId,
           })
           .catch(() => null),
+        adminApi.getMerchantKYB(merchantId).catch(() => null),
       ]);
       setDetail(res);
+      setKybInfo(kybRes?.exists && kybRes.kyb ? kybRes.kyb : null);
       if (finRes) {
         setFinanceAccounts(finRes.items ?? []);
       } else {
@@ -124,6 +128,7 @@ export function MerchantDetailDrawer({
       setError('');
       setFinanceAccounts([]);
       setFinanceNotice('');
+      setKybInfo(null);
       setStatusModalOpen(false);
       return;
     }
@@ -137,6 +142,9 @@ export function MerchantDetailDrawer({
     label: `状态 ${currentStatus}`,
     tone: 'slate' as const,
   };
+  const kybStatusMeta = kybInfo
+    ? (KYB_STATUS_META[kybInfo.kyb_status ?? 0] ?? { label: 'KYB 未知', tone: 'slate' as const })
+    : { label: 'KYB 未提交', tone: 'slate' as const };
   const typeMeta = MERCHANT_TYPE_META[merchant?.merchant_type ?? 2] ?? {
     label: '主体',
     tone: 'slate' as const,
@@ -211,6 +219,11 @@ export function MerchantDetailDrawer({
       badge: String((detail?.apps ?? []).length),
       badgeTone: 'slate',
     },
+    {
+      id: 'logs',
+      label: '审计日志',
+      icon: Activity,
+    },
   ];
 
   return (
@@ -232,6 +245,7 @@ export function MerchantDetailDrawer({
               <Badge tone={currentStatusMeta.tone} dot>
                 {currentStatusMeta.label}
               </Badge>
+              <Badge tone={kybStatusMeta.tone}>KYB: {kybStatusMeta.label}</Badge>
             </div>
           )
         }
@@ -303,6 +317,18 @@ export function MerchantDetailDrawer({
                 </div>
 
                 <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      onClose();
+                      navigate(`/merchants/templates?tab=kyb&merchant_id=${merchant.id}`);
+                    }}
+                  >
+                    <ShieldCheck className="h-3.5 w-3.5" />
+                    KYB 资质审核
+                  </Button>
                   <Button
                     type="button"
                     variant="secondary"
@@ -471,7 +497,6 @@ export function MerchantDetailDrawer({
                   detail={detail}
                   groups={groups}
                   currencies={currencies}
-                  referrers={referrers}
                   onSaved={handleChildMutated}
                 />
               )}
@@ -497,6 +522,8 @@ export function MerchantDetailDrawer({
                   onChanged={handleChildMutated}
                 />
               )}
+
+              {activeTab === 'logs' && <MerchantAuditLogsPanel merchantId={merchant.id} />}
             </div>
           )
         )}

@@ -18,6 +18,7 @@ import {
   Badge,
   Button,
   Card,
+  CountrySelect,
   Input,
   Label,
   Modal,
@@ -895,10 +896,10 @@ export function CommissionRulesPlansPanel({
             </div>
             <div>
               <Label>国家码 ISO2 (空=全国家)</Label>
-              <Input
+              <CountrySelect
                 value={ruleForm.country_code}
-                onChange={(e) => setRuleForm((p) => ({ ...p, country_code: e.target.value }))}
-                placeholder="BR / US"
+                emptyLabel="全国家（不限）"
+                onChange={(v) => setRuleForm((p) => ({ ...p, country_code: v }))}
               />
             </div>
             <div>

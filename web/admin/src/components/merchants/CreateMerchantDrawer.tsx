@@ -11,6 +11,7 @@ import {
 import {
   adminApi,
   type CreateMerchantResp,
+  type MerchantConfigTemplateInfo,
   type MerchantGroupInfo,
   type MerchantInfo,
 } from '@/lib/api';
@@ -18,6 +19,7 @@ import {
   Alert,
   Badge,
   Button,
+  CountrySelect,
   Drawer,
   Input,
   Label,
@@ -76,6 +78,8 @@ export function CreateMerchantDrawer({
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [templates, setTemplates] = useState<MerchantConfigTemplateInfo[]>([]);
+  const [selectedTemplateId, setSelectedTemplateId] = useState<string>('');
 
   useEffect(() => {
     if (!open) return;
@@ -102,7 +106,53 @@ export function CreateMerchantDrawer({
     setIpWhitelist('');
     setRemark('');
     setError('');
+    setSelectedTemplateId('');
+    void adminApi
+      .listMerchantTemplates({ page: 1, page_size: 100, status: 1 })
+      .then((res) => setTemplates(res.items ?? []))
+      .catch(() => setTemplates([]));
   }, [open]);
+
+  const handleApplyTemplate = (rawId: string) => {
+    setSelectedTemplateId(rawId);
+    const tpl = templates.find((t) => String(t.id) === rawId);
+    if (!tpl?.config_payload) return;
+    try {
+      const cfg = JSON.parse(tpl.config_payload) as Record<string, unknown>;
+      if (typeof cfg.merchant_type === 'number' && [1, 2].includes(cfg.merchant_type)) {
+        setMerchantType(cfg.merchant_type);
+      }
+      if (typeof cfg.business_type === 'string' && cfg.business_type.trim()) {
+        setBusinessType(cfg.business_type.trim().toUpperCase());
+      }
+      if (typeof cfg.country_code === 'string' && cfg.country_code.trim()) {
+        const cc = cfg.country_code.trim().toUpperCase();
+        setCountryCode(cc);
+        const preset = COUNTRY_PRESETS.find((p) => p.code === cc);
+        if (preset) {
+          setPhoneCode(preset.phoneCode);
+        }
+      }
+      if (typeof cfg.timezone === 'string' && cfg.timezone.trim()) {
+        setTimezone(cfg.timezone.trim());
+      }
+      if (typeof cfg.locale === 'string' && cfg.locale.trim()) {
+        setLocale(cfg.locale.trim());
+      }
+      if (Array.isArray(cfg.currencies)) {
+        const list = cfg.currencies
+          .map((c) => String(c).trim().toUpperCase())
+          .filter((c) => /^[A-Z0-9]{2,8}$/.test(c));
+        if (list.length > 0) setSelectedCurrencies(Array.from(new Set(list)));
+      }
+      if (typeof cfg.payin_enabled === 'boolean') setPayinEnabled(cfg.payin_enabled);
+      if (typeof cfg.payout_enabled === 'boolean') setPayoutEnabled(cfg.payout_enabled);
+      if (typeof cfg.withdraw_enabled === 'boolean') setWithdrawEnabled(cfg.withdraw_enabled);
+      if (typeof cfg.remark === 'string' && cfg.remark.trim()) setRemark(cfg.remark.trim());
+    } catch {
+      // 忽略异常模板体，保留当前手填参数
+    }
+  };
 
   const activeGroups = groups.filter((g) => (g.status ?? 1) === 1);
   const allCurrencyChoices = Array.from(new Set([...currencies, ...selectedCurrencies]));
@@ -193,7 +243,7 @@ export function CreateMerchantDrawer({
         email: email.trim() || undefined,
         phone_code: phoneCode.trim() || undefined,
         phone: phone.trim() || undefined,
-        agent_id: merchantType !== 3 && agentId ? Number(agentId) : 0,
+        agent_id: agentId ? Number(agentId) : 0,
         payin_enabled: payinEnabled,
         payout_enabled: payoutEnabled,
         withdraw_enabled: withdrawEnabled,
@@ -204,6 +254,9 @@ export function CreateMerchantDrawer({
         ip_whitelist: enableIpWhitelist ? ipWhitelist.trim() : '',
         create_master_user: createMasterUser,
       });
+      if (selectedTemplateId) {
+        void adminApi.useMerchantTemplate(Number(selectedTemplateId)).catch(() => undefined);
+      }
       onCreated(resp);
     } catch (err) {
       setError(err instanceof Error ? err.message : '创建商户失败');
@@ -217,7 +270,7 @@ export function CreateMerchantDrawer({
       open={open}
       onClose={onClose}
       size="lg"
-      title="新增商户 / 代理 / 介绍人"
+      title="新增商户 / 代理"
       subtitle="配置主体档案、开通币种、所属分组及初始商户门户主账号"
       badge={<Badge tone="cyan">Phase 1 · Onboarding</Badge>}
       footer={
@@ -234,6 +287,29 @@ export function CreateMerchantDrawer({
       <form id="create-merchant-form" onSubmit={handleSubmit} className="space-y-6">
         {error && <Alert tone="red">{error}</Alert>}
 
+        {templates.length > 0 && (
+          <div className="rounded-xl border border-sky-200 bg-sky-50/70 p-3 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className="text-xs font-semibold text-sky-900">从商户配置模板快速导入</div>
+              <div className="text-[11px] text-sky-700">
+                一键预填国家、币种、行业、时区及默认业务开关，创建成功后自动累计模板引用次数
+              </div>
+            </div>
+            <Select
+              value={selectedTemplateId}
+              onChange={(e) => handleApplyTemplate(e.target.value)}
+              className="w-64 h-8 text-xs bg-white"
+            >
+              <option value="">-- 不使用模板（手动填写）--</option>
+              {templates.map((tpl) => (
+                <option key={tpl.id} value={tpl.id}>
+                  {tpl.template_name} (v{tpl.version ?? 1})
+                </option>
+              ))}
+            </Select>
+          </div>
+        )}
+
         {/* 1. 主体类型与唯一标识 */}
         <section className="space-y-3">
           <div className="flex items-center justify-between">
@@ -243,8 +319,8 @@ export function CreateMerchantDrawer({
             <span className="text-[11px] text-slate-400">商户号留空将由系统自动分配</span>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-            {([2, 1, 3] as const).map((t) => {
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            {([2, 1] as const).map((t) => {
               const meta = MERCHANT_TYPE_META[t];
               const active = merchantType === t;
               return (
@@ -357,19 +433,17 @@ export function CreateMerchantDrawer({
               </div>
             </div>
 
-            {merchantType !== 3 && (
-              <div>
-                <Label>上级代理（可选，支持代理树继承）</Label>
-                <Select value={agentId} onChange={(e) => setAgentId(e.target.value)}>
-                  <option value="">直属平台（无上级代理）</option>
-                  {agents.map((ag) => (
-                    <option key={ag.id} value={ag.id}>
-                      {ag.merchant_no} · {ag.merchant_name}
-                    </option>
-                  ))}
-                </Select>
-              </div>
-            )}
+            <div>
+              <Label>上级代理（可选，支持代理树继承）</Label>
+              <Select value={agentId} onChange={(e) => setAgentId(e.target.value)}>
+                <option value="">直属平台（无上级代理）</option>
+                {agents.map((ag) => (
+                  <option key={ag.id} value={ag.id}>
+                    {ag.merchant_no} · {ag.merchant_name}
+                  </option>
+                ))}
+              </Select>
+            </div>
           </div>
         </section>
 
@@ -380,26 +454,11 @@ export function CreateMerchantDrawer({
           </h4>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
-              <Label>国家快捷模板</Label>
-              <Select
-                value={COUNTRY_PRESETS.some((p) => p.code === countryCode) ? countryCode : ''}
-                onChange={(e) => handleSelectCountryPreset(e.target.value)}
-              >
-                <option value="">自定义地区参数</option>
-                {COUNTRY_PRESETS.map((p) => (
-                  <option key={p.code} value={p.code}>
-                    {p.name}
-                  </option>
-                ))}
-              </Select>
-            </div>
-            <div>
-              <Label>国家代码 (ISO-2)</Label>
-              <Input
-                placeholder="如 BR / US / SG"
+              <Label>国家 / 地区 (ISO-2)</Label>
+              <CountrySelect
                 value={countryCode}
-                onChange={(e) => setCountryCode(e.target.value.toUpperCase())}
-                className="font-mono uppercase"
+                emptyLabel="请选择国家 / 地区"
+                onChange={handleSelectCountryPreset}
               />
             </div>
             <div>

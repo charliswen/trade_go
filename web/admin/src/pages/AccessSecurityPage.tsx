@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ArrowDownLeft,
@@ -81,6 +81,9 @@ export function AccessSecurityPage() {
     return Number.isFinite(raw) && raw > 0 ? raw : 0;
   });
   const [apps, setApps] = useState<MerchantAppInfo[]>([]);
+  const [merchantCurrencies, setMerchantCurrencies] = useState<string[] | null>(null);
+  const [merchantGroupIds, setMerchantGroupIds] = useState<number[] | null>(null);
+  const detailReqSeqRef = useRef(0);
 
   const [credModal, setCredModal] = useState<{
     open: boolean;
@@ -137,24 +140,66 @@ export function AccessSecurityPage() {
     }
   }, [searchParams, selectedMerchantId, scope]);
 
+  const refreshMerchantDetail = useCallback(async () => {
+    const mid = selectedMerchantId;
+    if (!mid) {
+      setApps([]);
+      setMerchantCurrencies(null);
+      setMerchantGroupIds(null);
+      return;
+    }
+    const seq = ++detailReqSeqRef.current;
+    const [appsRes, detailRes] = await Promise.allSettled([
+      adminApi.listMerchantApps(mid),
+      adminApi.getMerchant(mid),
+    ]);
+    if (seq !== detailReqSeqRef.current) return;
+    if (appsRes.status === 'fulfilled') {
+      setApps(appsRes.value.items ?? []);
+    }
+    if (detailRes.status === 'fulfilled') {
+      const raw = detailRes.value.currencies?.length
+        ? detailRes.value.currencies
+        : (detailRes.value.merchant?.currencies ?? []);
+      const normalized = Array.from(
+        new Set(raw.map((c) => c.trim().toUpperCase()).filter(Boolean)),
+      );
+      setMerchantCurrencies(normalized);
+
+      const rawGroupIds = detailRes.value.group_ids?.length
+        ? detailRes.value.group_ids
+        : (detailRes.value.groups ?? detailRes.value.merchant?.groups ?? []).map((g) => g.id);
+      setMerchantGroupIds(
+        Array.from(new Set(rawGroupIds.filter((id) => Number.isFinite(id) && id > 0))),
+      );
+    }
+  }, [selectedMerchantId]);
+
   useEffect(() => {
     if (!selectedMerchantId) {
       setApps([]);
+      setMerchantCurrencies(null);
+      setMerchantGroupIds(null);
       return;
     }
-    let cancelled = false;
-    void adminApi
-      .listMerchantApps(selectedMerchantId)
-      .then((res) => {
-        if (!cancelled) setApps(res.items ?? []);
-      })
-      .catch(() => {
-        if (!cancelled) setApps([]);
-      });
-    return () => {
-      cancelled = true;
+    setMerchantCurrencies(null);
+    setMerchantGroupIds(null);
+    void refreshMerchantDetail();
+  }, [selectedMerchantId, refreshMerchantDetail]);
+
+  useEffect(() => {
+    if (!selectedMerchantId) return;
+    const handleFocusOrVisible = () => {
+      if (document.visibilityState === 'hidden') return;
+      void refreshMerchantDetail();
     };
-  }, [selectedMerchantId]);
+    window.addEventListener('focus', handleFocusOrVisible);
+    document.addEventListener('visibilitychange', handleFocusOrVisible);
+    return () => {
+      window.removeEventListener('focus', handleFocusOrVisible);
+      document.removeEventListener('visibilitychange', handleFocusOrVisible);
+    };
+  }, [selectedMerchantId, refreshMerchantDetail]);
 
   const handleSelectMerchant = (mid: number) => {
     setSelectedMerchantId(mid);
@@ -188,6 +233,17 @@ export function AccessSecurityPage() {
     () => merchants.find((m) => m.id === selectedMerchantId) ?? null,
     [merchants, selectedMerchantId],
   );
+  const effectiveMerchantCurrencies = useMemo(() => {
+    const source = merchantCurrencies !== null ? merchantCurrencies : (currentMerchant?.currencies ?? []);
+    return Array.from(new Set(source.map((c) => c.trim().toUpperCase()).filter(Boolean)));
+  }, [merchantCurrencies, currentMerchant]);
+  const effectiveMerchantGroupIds = useMemo(() => {
+    const source =
+      merchantGroupIds !== null
+        ? merchantGroupIds
+        : (currentMerchant?.groups ?? []).map((g) => g.id);
+    return Array.from(new Set(source.filter((id) => Number.isFinite(id) && id > 0)));
+  }, [merchantGroupIds, currentMerchant]);
   const merchantLabel = currentMerchant
     ? `${currentMerchant.merchant_no} · ${currentMerchant.merchant_name}`
     : '全局配置模式';
@@ -211,8 +267,8 @@ export function AccessSecurityPage() {
     { id: 'keys', label: 'API 密钥（RSA2 / HMAC）', icon: KeyRound },
     { id: 'ips', label: 'API IP 白名单', icon: Network },
     { id: 'webhooks', label: 'Webhook 回调', icon: Webhook },
-    { id: 'products', label: '产品与限额', icon: Layers },
     { id: 'channels', label: '通道策略', icon: GitBranch },
+    { id: 'products', label: '产品与限额', icon: Layers },
     { id: 'fees', label: '收费与处理费', icon: Percent },
     ...(isPayin ? [] : [{ id: 'policy' as const, label: '代付风控策略', icon: ShieldAlert }]),
   ];
@@ -388,8 +444,11 @@ export function AccessSecurityPage() {
               merchantId={selectedMerchantId}
               merchantLabel={merchantLabel}
               apps={apps}
-              currencies={currencies}
+              currencies={effectiveMerchantCurrencies}
               paymentMethods={paymentMethods}
+              merchantGroupIds={effectiveMerchantGroupIds}
+              onGoToChannels={() => handleSelectTab('channels')}
+              onRefreshMerchant={refreshMerchantDetail}
             />
           )}
           {subTab === 'channels' && (

@@ -1,16 +1,32 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, CheckCircle2, Eye, EyeOff, KeyRound, Plus, Save, ShieldCheck, Trash2 } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Eye, EyeOff, KeyRound, Pencil, Plus, Save, ShieldCheck, Trash2 } from 'lucide-react';
 import { trimDecimal } from '@trade/shared';
 import {
   adminApi,
   type AccountSetupProductItem,
+  type AdapterMetadata,
   type ChannelAccountSetupResp,
   type ChannelInfo,
   type ConfigFieldSpec,
+  type CurrencyInfo,
   type TradeWaySpec,
 } from '@/lib/api';
-import { Alert, Badge, Button, Card, Input, Label, Select, Textarea } from '@/components/ui';
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  CountrySelect,
+  CurrencyMultiSelect,
+  type CurrencyOption,
+  Input,
+  Label,
+  Modal,
+  Select,
+  Textarea,
+} from '@/components/ui';
+import { FALLBACK_CURRENCIES } from '@/components/merchants/constants';
 import { cn } from '@/lib/cn';
 
 interface EditableProductRow extends AccountSetupProductItem {
@@ -35,11 +51,30 @@ export function ChannelAccountSetupPage() {
   const paramChannelCode = searchParams.get('channel_code') || '';
 
   const [channels, setChannels] = useState<ChannelInfo[]>([]);
+  const [adapters, setAdapters] = useState<AdapterMetadata[]>([]);
+  const [currencies, setCurrencies] = useState<CurrencyInfo[]>([]);
   const [setup, setSetup] = useState<ChannelAccountSetupResp | null>(null);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+
+  // 快速新建 / 编辑上游通道弹窗
+  const [quickChannelOpen, setQuickChannelOpen] = useState(false);
+  const [quickMode, setQuickMode] = useState<'create' | 'edit'>('create');
+  const [quickSaving, setQuickSaving] = useState(false);
+  const [quickError, setQuickError] = useState('');
+  const [quickForm, setQuickForm] = useState({
+    channel_code: '',
+    channel_name: '',
+    channel_type: 4,
+    adapter_code: 'payplus',
+    env: 1,
+    api_base_url: 'https://pay-sandbox.payplus.net',
+    supported_countries: [] as string[],
+    supported_currencies: [] as string[],
+    status: 1,
+  });
 
   // 商户账户基础表单
   const [accountCode, setAccountCode] = useState('');
@@ -63,17 +98,77 @@ export function ChannelAccountSetupPage() {
   const [rows, setRows] = useState<EditableProductRow[]>([]);
 
   useEffect(() => {
-    adminApi
-      .listChannels({ page: 1, page_size: 100 })
-      .then((res) => {
-        const list = res.items ?? [];
+    void Promise.allSettled([
+      adminApi.listChannels({ page: 1, page_size: 100 }),
+      adminApi.listAdapters(),
+      adminApi.listCurrencies({ status: 1 }),
+    ]).then(([channelsRes, adaptersRes, currenciesRes]) => {
+      if (channelsRes.status === 'fulfilled') {
+        const list = channelsRes.value.items ?? [];
         setChannels(list);
         if (!paramAccountCode && !paramChannelCode && list.length > 0) {
           setChannelCode(list[0].channel_code);
         }
-      })
-      .catch((err) => setError(err instanceof Error ? err.message : '加载通道列表失败'));
+      } else {
+        setError(channelsRes.reason instanceof Error ? channelsRes.reason.message : '加载通道列表失败');
+      }
+      if (adaptersRes.status === 'fulfilled') {
+        setAdapters(adaptersRes.value.items ?? []);
+      }
+      if (currenciesRes.status === 'fulfilled') {
+        setCurrencies(currenciesRes.value.items ?? []);
+      }
+    });
   }, []);
+
+  const currencyOptions = useMemo<CurrencyOption[]>(() => {
+    if (currencies.length > 0) {
+      return currencies
+        .filter((c) => Boolean(c.code))
+        .map((c) => ({ code: c.code, name: c.name, symbol: c.symbol }));
+    }
+    return FALLBACK_CURRENCIES.map((code) => ({ code }));
+  }, [currencies]);
+
+  const currencyNameByCode = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const c of currencyOptions) {
+      if (c.name) map.set(c.code, c.name);
+    }
+    return map;
+  }, [currencyOptions]);
+
+  const currentChannel = useMemo<ChannelInfo | null>(() => {
+    const matched = channels.find((c) => c.channel_code === channelCode);
+    if (matched) return matched;
+    if (setup?.channel && setup.channel.channel_code === channelCode) {
+      return setup.channel;
+    }
+    return null;
+  }, [channels, setup?.channel, channelCode]);
+
+  const channelSupportedCurrencies = useMemo<string[]>(() => {
+    const setupCcys =
+      setup?.channel?.channel_code === channelCode ? setup.channel.supported_currencies : undefined;
+    const listCcys = channels.find((c) => c.channel_code === channelCode)?.supported_currencies;
+    const raw = (setupCcys && setupCcys.length > 0 ? setupCcys : listCcys) ?? [];
+    const seen = new Set<string>();
+    for (const item of raw) {
+      const code = item.trim().toUpperCase();
+      if (code && code !== '*') seen.add(code);
+    }
+    return Array.from(seen);
+  }, [setup?.channel, channels, channelCode]);
+
+  const channelCurrencyOptions = useMemo<CurrencyOption[]>(() => {
+    if (channelSupportedCurrencies.length > 0) {
+      return channelSupportedCurrencies.map((code) => ({
+        code,
+        name: currencyNameByCode.get(code),
+      }));
+    }
+    return currencyOptions;
+  }, [channelSupportedCurrencies, currencyNameByCode, currencyOptions]);
 
   useEffect(() => {
     if (!paramAccountCode && !channelCode) return;
@@ -137,7 +232,7 @@ export function ChannelAccountSetupPage() {
           })),
         );
       })
-      .catch((err) => setError(err instanceof Error ? err.message : '加载一页配置失败'))
+      .catch((err) => setError(err instanceof Error ? err.message : '加载上游商户配置失败'))
       .finally(() => setLoading(false));
   }, [paramAccountCode, channelCode]);
 
@@ -165,8 +260,15 @@ export function ChannelAccountSetupPage() {
   const tradeWays = setup?.adapter?.trade_ways ?? [];
 
   const addTradeWayRow = (way: TradeWaySpec) => {
-    const defaultCcy = (way.supported_currencies ?? []).find((c) => c !== '*') || 'USD';
-    const defaultCountry = (way.supported_countries ?? []).find((c) => c !== '*') || '';
+    const wayCcys = (way.supported_currencies ?? [])
+      .map((c) => c.trim().toUpperCase())
+      .filter((c) => Boolean(c) && c !== '*');
+    const defaultCcy =
+      (channelSupportedCurrencies.length > 0
+        ? (wayCcys.length > 0
+            ? channelSupportedCurrencies.find((c) => wayCcys.includes(c))
+            : undefined) ?? channelSupportedCurrencies[0]
+        : wayCcys[0]) || 'USD';
     setRows((prev) => [
       ...prev,
       {
@@ -174,7 +276,7 @@ export function ChannelAccountSetupPage() {
         biz_type: way.biz_type,
         method_code: way.method_code,
         product_name: way.display_name || way.name,
-        country_code: defaultCountry,
+        country_code: '',
         currency: defaultCcy,
         min_amount: '1',
         max_amount: '5000',
@@ -248,8 +350,120 @@ export function ChannelAccountSetupPage() {
     }
   };
 
+  const openQuickChannelModal = () => {
+    setQuickMode('create');
+    setQuickForm({
+      channel_code: '',
+      channel_name: '',
+      channel_type: 4,
+      adapter_code: adapters[0]?.code || 'payplus',
+      env: 1,
+      api_base_url: 'https://pay-sandbox.payplus.net',
+      supported_countries: [],
+      supported_currencies: [],
+      status: 1,
+    });
+    setQuickError('');
+    setQuickChannelOpen(true);
+  };
+
+  const openEditCurrentChannel = () => {
+    if (!currentChannel) return;
+    setQuickMode('edit');
+    setQuickForm({
+      channel_code: currentChannel.channel_code,
+      channel_name: currentChannel.channel_name,
+      channel_type: currentChannel.channel_type || 4,
+      adapter_code: currentChannel.adapter_code || adapters[0]?.code || 'payplus',
+      env: currentChannel.env || 1,
+      api_base_url: currentChannel.api_base_url || '',
+      supported_countries: [...(currentChannel.supported_countries ?? [])],
+      supported_currencies: [...(currentChannel.supported_currencies ?? [])],
+      status: currentChannel.status || 1,
+    });
+    setQuickError('');
+    setQuickChannelOpen(true);
+  };
+
+  const handleQuickSaveChannel = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const code = quickForm.channel_code.trim();
+    const name = quickForm.channel_name.trim();
+    if (!code || !name) {
+      setQuickError('请填写通道编码与通道名称');
+      return;
+    }
+    setQuickSaving(true);
+    setQuickError('');
+    try {
+      await adminApi.upsertChannel({
+        channel_code: code,
+        channel_name: name,
+        channel_type: quickForm.channel_type || 4,
+        adapter_code: quickForm.adapter_code,
+        env: Number(quickForm.env),
+        api_base_url: quickForm.api_base_url.trim(),
+        supported_countries: quickForm.supported_countries,
+        supported_currencies: quickForm.supported_currencies,
+        status: quickForm.status || 1,
+      });
+      const listRes = await adminApi.listChannels({ page: 1, page_size: 100 }).catch(() => null);
+      if (listRes?.items) {
+        setChannels(listRes.items);
+      } else {
+        const patched: ChannelInfo = {
+          id: currentChannel?.id ?? 0,
+          channel_code: code,
+          channel_name: name,
+          channel_type: quickForm.channel_type || 4,
+          adapter_code: quickForm.adapter_code,
+          env: Number(quickForm.env),
+          api_base_url: quickForm.api_base_url.trim(),
+          supported_countries: quickForm.supported_countries,
+          supported_currencies: quickForm.supported_currencies,
+          status: quickForm.status || 1,
+        };
+        setChannels((prev) =>
+          prev.some((c) => c.channel_code === code)
+            ? prev.map((c) => (c.channel_code === code ? { ...c, ...patched } : c))
+            : [patched, ...prev],
+        );
+      }
+
+      if (quickMode === 'edit') {
+        setSetup((prev) =>
+          prev?.channel && prev.channel.channel_code === code
+            ? {
+                ...prev,
+                channel: {
+                  ...prev.channel,
+                  channel_name: name,
+                  adapter_code: quickForm.adapter_code,
+                  env: Number(quickForm.env),
+                  api_base_url: quickForm.api_base_url.trim(),
+                  supported_countries: quickForm.supported_countries,
+                  supported_currencies: quickForm.supported_currencies,
+                },
+              }
+            : prev,
+        );
+        setQuickChannelOpen(false);
+        setNotice(`已更新上游通道「${name} (${code})」，下方通道产品币种下拉已同步。`);
+      } else {
+        setChannelCode(code);
+        setQuickChannelOpen(false);
+        setNotice(`已新建并选中上游通道「${name} (${code})」，可继续填写下方商户与开放方式。`);
+      }
+    } catch (err) {
+      setQuickError(err instanceof Error ? err.message : '保存通道失败');
+    } finally {
+      setQuickSaving(false);
+    }
+  };
+
   return (
-    <form onSubmit={handleSave} className="space-y-6 pt-2 pb-12">
+    <>
+      <form onSubmit={handleSave} className="space-y-6 pt-2 pb-12">
       {/* 吸顶浅色顶栏 */}
       <div className="sticky top-14 z-10 -mx-5 sm:-mx-8 lg:-mx-10 px-5 sm:px-8 lg:px-10 py-3.5 border-b border-slate-200 bg-[#F7F9FC]/95 backdrop-blur-md flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3 min-w-0">
@@ -259,10 +473,10 @@ export function ChannelAccountSetupPage() {
           </Button>
           <div className="min-w-0">
             <h1 className="text-base sm:text-lg font-semibold text-slate-900 truncate">
-              {paramAccountCode ? `编辑上游商户：${paramAccountCode}` : '一页式新建上游商户'}
+              {paramAccountCode ? `编辑上游商户：${paramAccountCode}` : '新建上游商户'}
             </h1>
             <p className="text-xs text-slate-500 truncate mt-0.5">
-              填一次商户 API 凭据 → 勾选开放的代收/代付方式 → 内联配置限额与默认成本，一键原子保存
+              填写上游商户信息 → 添加通道产品（限额与成本） → 配置 API 凭据，一键保存
             </p>
           </div>
         </div>
@@ -271,7 +485,7 @@ export function ChannelAccountSetupPage() {
           <div className="hidden xl:flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs text-slate-500">
             <a href="#setup-step-1" className="hover:text-slate-900 transition-colors">1. 基础信息</a>
             <span>·</span>
-            <a href="#setup-step-2" className="hover:text-slate-900 transition-colors">2. 开放方式 ({rows.length})</a>
+            <a href="#setup-step-2" className="hover:text-slate-900 transition-colors">2. 通道产品 ({rows.length})</a>
             <span>·</span>
             <a href="#setup-step-3" className="hover:text-slate-900 transition-colors">3. 加密密钥舱</a>
           </div>
@@ -308,12 +522,37 @@ export function ChannelAccountSetupPage() {
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div>
-            <Label required>所属上游通道</Label>
+            <div className="flex items-center justify-between gap-2">
+              <Label required>所属上游通道</Label>
+              <div className="flex items-center gap-2.5 mb-1">
+                {currentChannel && (
+                  <button
+                    type="button"
+                    onClick={openEditCurrentChannel}
+                    className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-600 hover:text-slate-900 hover:underline cursor-pointer"
+                  >
+                    <Pencil className="h-3 w-3" />
+                    编辑通道
+                  </button>
+                )}
+                {!paramAccountCode && (
+                  <button
+                    type="button"
+                    onClick={openQuickChannelModal}
+                    className="inline-flex items-center gap-1 text-[11px] font-medium text-sky-700 hover:text-sky-800 hover:underline cursor-pointer"
+                  >
+                    <Plus className="h-3 w-3" />
+                    快速新建通道
+                  </button>
+                )}
+              </div>
+            </div>
             <Select
               value={channelCode}
               disabled={!!paramAccountCode}
               onChange={(e) => setChannelCode(e.target.value)}
             >
+              {channels.length === 0 && <option value="">暂无通道，请点击右上角快速新建</option>}
               {channels.map((c) => (
                 <option key={c.channel_code} value={c.channel_code}>
                   {c.channel_name} ({c.channel_code})
@@ -355,11 +594,16 @@ export function ChannelAccountSetupPage() {
           </div>
           <div>
             <Label>限额统计币种</Label>
-            <Input
-              value={limitCurrency}
-              onChange={(e) => setLimitCurrency(e.target.value.toUpperCase())}
-              className="font-mono"
-            />
+            <Select value={limitCurrency} onChange={(e) => setLimitCurrency(e.target.value)}>
+              {limitCurrency && !currencyOptions.some((c) => c.code === limitCurrency) && (
+                <option value={limitCurrency}>{limitCurrency}</option>
+              )}
+              {currencyOptions.map((c) => (
+                <option key={c.code} value={c.code}>
+                  {c.name ? `${c.code} - ${c.name}` : c.code}
+                </option>
+              ))}
+            </Select>
           </div>
           <div>
             <Label>默认路由权重</Label>
@@ -385,9 +629,9 @@ export function ChannelAccountSetupPage() {
       <Card id="setup-step-2" className="p-5 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3.5">
           <div>
-            <h2 className="text-sm font-semibold text-slate-900">2. 选择开放的代收 / 代付方式（限额 &amp; 成本）</h2>
+            <h2 className="text-sm font-semibold text-slate-900">2. 通道产品配置（代收 / 代付限额与成本）</h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              点击下方芯片即可添加开放方式，可为同一方式按不同币种/限额档位添加多行
+              点击下方按钮添加通道产品，同一支付方式可按不同国家、币种或限额档位添加多条
             </p>
           </div>
           <label className="inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
@@ -397,7 +641,7 @@ export function ChannelAccountSetupPage() {
               onChange={(e) => setDisableUnlisted(e.target.checked)}
               className="rounded border-slate-300 bg-white accent-slate-900"
             />
-            保存时自动停用未列出的历史方式
+            保存时自动停用未列出的历史通道产品
           </label>
         </div>
 
@@ -409,7 +653,7 @@ export function ChannelAccountSetupPage() {
             return (
               <div key={biz} className="flex flex-wrap items-center gap-2">
                 <span className="text-xs font-medium text-slate-500 w-16 shrink-0">
-                  {biz === 1 ? '代收方式' : '代付方式'}
+                  {biz === 1 ? '代收产品' : '代付产品'}
                 </span>
                 {list.map((w) => (
                   <button
@@ -438,7 +682,7 @@ export function ChannelAccountSetupPage() {
         {/* 已添加方式明细表 */}
         {rows.length === 0 ? (
           <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 py-8 text-center text-xs text-slate-500">
-            尚未选择开放任何代收/代付方式，请点击上方芯片添加
+            尚未添加通道产品，请点击上方代收 / 代付按钮添加
           </div>
         ) : (
           <div className="space-y-3">
@@ -446,8 +690,24 @@ export function ChannelAccountSetupPage() {
               const wayMeta = tradeWays.find(
                 (w) => w.biz_type === row.biz_type && w.method_code === row.method_code,
               );
-              const ccyOpts = wayMeta?.supported_currencies?.filter((c) => c !== '*') ?? [];
-              const countryOpts = wayMeta?.supported_countries?.filter((c) => c !== '*') ?? [];
+              const ccyOpts = (wayMeta?.supported_currencies ?? [])
+                .map((c) => c.trim().toUpperCase())
+                .filter((c) => Boolean(c) && c !== '*');
+              const rowCurrencyOptions: CurrencyOption[] = (() => {
+                if (channelSupportedCurrencies.length > 0) {
+                  if (ccyOpts.length > 0) {
+                    const intersected = channelSupportedCurrencies.filter((c) => ccyOpts.includes(c));
+                    if (intersected.length > 0) {
+                      return intersected.map((code) => ({ code, name: currencyNameByCode.get(code) }));
+                    }
+                  }
+                  return channelCurrencyOptions;
+                }
+                if (ccyOpts.length > 0) {
+                  return ccyOpts.map((code) => ({ code, name: currencyNameByCode.get(code) }));
+                }
+                return currencyOptions;
+              })();
 
               return (
                 <div
@@ -472,47 +732,27 @@ export function ChannelAccountSetupPage() {
                   <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
                     <div>
                       <Label required>币种</Label>
-                      {ccyOpts.length > 0 ? (
-                        <Select
-                          value={row.currency}
-                          onChange={(e) => updateRow(row._uid, { currency: e.target.value })}
-                        >
-                          {ccyOpts.map((c) => (
-                            <option key={c} value={c}>
-                              {c}
-                            </option>
-                          ))}
-                        </Select>
-                      ) : (
-                        <Input
-                          value={row.currency}
-                          onChange={(e) => updateRow(row._uid, { currency: e.target.value.toUpperCase() })}
-                          className="font-mono"
-                        />
-                      )}
+                      <Select
+                        value={row.currency}
+                        onChange={(e) => updateRow(row._uid, { currency: e.target.value })}
+                      >
+                        {row.currency && !rowCurrencyOptions.some((c) => c.code === row.currency) && (
+                          <option value={row.currency}>{row.currency}</option>
+                        )}
+                        {rowCurrencyOptions.map((c) => (
+                          <option key={c.code} value={c.code}>
+                            {c.name ? `${c.code} - ${c.name}` : c.code}
+                          </option>
+                        ))}
+                      </Select>
                     </div>
                     <div>
                       <Label>国家（空=不限）</Label>
-                      {countryOpts.length > 0 ? (
-                        <Select
-                          value={row.country_code || ''}
-                          onChange={(e) => updateRow(row._uid, { country_code: e.target.value })}
-                        >
-                          <option value="">不限</option>
-                          {countryOpts.map((c) => (
-                            <option key={c} value={c}>
-                              {c}
-                            </option>
-                          ))}
-                        </Select>
-                      ) : (
-                        <Input
-                          placeholder="如 US"
-                          value={row.country_code || ''}
-                          onChange={(e) => updateRow(row._uid, { country_code: e.target.value.toUpperCase() })}
-                          className="font-mono"
-                        />
-                      )}
+                      <CountrySelect
+                        value={row.country_code || ''}
+                        emptyLabel="不限"
+                        onChange={(v) => updateRow(row._uid, { country_code: v })}
+                      />
                     </div>
                     <div>
                       <Label>单笔最小金额</Label>
@@ -668,5 +908,106 @@ export function ChannelAccountSetupPage() {
         )}
       </Card>
     </form>
+
+    <Modal
+      open={quickChannelOpen}
+      onClose={() => !quickSaving && setQuickChannelOpen(false)}
+      size="lg"
+      title={quickMode === 'edit' ? `编辑上游通道：${quickForm.channel_code}` : '快速新建上游通道'}
+      subtitle={
+        quickMode === 'edit'
+          ? '修改通道支持币种等配置后立即生效，不会清空当前正在填写的商户与产品'
+          : '创建后将自动选中该通道并加载其适配器与可开放方式'
+      }
+      footer={
+        <>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={() => setQuickChannelOpen(false)}
+            disabled={quickSaving}
+          >
+            取消
+          </Button>
+          <Button
+            type="submit"
+            form="quick-create-channel-form"
+            size="sm"
+            disabled={quickSaving}
+          >
+            {quickSaving ? '保存中...' : quickMode === 'edit' ? '保存修改' : '保存并选中'}
+          </Button>
+        </>
+      }
+    >
+      <form id="quick-create-channel-form" onSubmit={handleQuickSaveChannel} className="space-y-4">
+        {quickError && <Alert tone="red">{quickError}</Alert>}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <Label required>通道编码</Label>
+            <Input
+              required
+              disabled={quickMode === 'edit'}
+              placeholder="如 PAYPLUS_SANDBOX"
+              value={quickForm.channel_code}
+              onChange={(e) => setQuickForm({ ...quickForm, channel_code: e.target.value })}
+              className="font-mono"
+            />
+          </div>
+          <div>
+            <Label required>通道名称</Label>
+            <Input
+              required
+              placeholder="如 PayPlus 沙盒环境"
+              value={quickForm.channel_name}
+              onChange={(e) => setQuickForm({ ...quickForm, channel_name: e.target.value })}
+            />
+          </div>
+          <div>
+            <Label required>绑定适配器</Label>
+            <Select
+              value={quickForm.adapter_code}
+              onChange={(e) => setQuickForm({ ...quickForm, adapter_code: e.target.value })}
+            >
+              {adapters.map((a) => (
+                <option key={a.code} value={a.code}>
+                  {a.name} ({a.code})
+                </option>
+              ))}
+              {adapters.length === 0 && <option value="payplus">payplus</option>}
+            </Select>
+          </div>
+          <div>
+            <Label>环境</Label>
+            <Select
+              value={quickForm.env}
+              onChange={(e) => setQuickForm({ ...quickForm, env: Number(e.target.value) })}
+            >
+              <option value={1}>Sandbox（沙盒）</option>
+              <option value={2}>Production（生产）</option>
+            </Select>
+          </div>
+          <div className="sm:col-span-2">
+            <Label>默认 API 网关地址</Label>
+            <Input
+              value={quickForm.api_base_url}
+              onChange={(e) => setQuickForm({ ...quickForm, api_base_url: e.target.value })}
+              placeholder="https://..."
+            />
+          </div>
+          <div className="sm:col-span-2">
+            <Label>支持币种</Label>
+            <CurrencyMultiSelect
+              value={quickForm.supported_currencies}
+              options={currencyOptions}
+              onChange={(next) => setQuickForm((prev) => ({ ...prev, supported_currencies: next }))}
+              placeholder="请选择支持币种"
+            />
+          </div>
+        </div>
+      </form>
+    </Modal>
+  </>
   );
 }

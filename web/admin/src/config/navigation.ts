@@ -6,6 +6,7 @@ import {
   Bot,
   Building2,
   FileSpreadsheet,
+  FlaskConical,
   GitBranch,
   KeyRound,
   Landmark,
@@ -15,7 +16,7 @@ import {
   Scale,
   ServerCog,
   ShieldAlert,
-  SlidersHorizontal,
+  UserCheck,
   Wallet,
   Webhook,
 } from 'lucide-react';
@@ -104,20 +105,29 @@ export const NAV_GROUPS: NavGroupConfig[] = [
     items: [
       {
         to: '/merchants',
-        label: '商户 / 代理 / 介绍人',
+        label: '商户 / 代理',
         permissions: ['acquiring.merchant.view', 'acquiring.finance.view'],
         icon: Building2,
+        implemented: true,
+      },
+      {
+        to: '/merchants/referrers',
+        label: '介绍人管理',
+        permissions: ['acquiring.merchant.view', 'acquiring.finance.commission_manage'],
+        icon: UserCheck,
         implemented: true,
       },
       {
         to: '/merchants/templates',
         label: '模板与批量修改',
         permissions: [
+          'acquiring.merchant.kyb_review',
           'acquiring.merchant.template_manage',
           'acquiring.merchant.batch_edit',
           'acquiring.merchant.view',
         ],
         icon: FileSpreadsheet,
+        implemented: true,
         moduleMeta: {
           domainCode: 'trade_merchant',
           subtitle: 'KYB 企业资质审核、商户参数模板库、代收与代付分离的批量变更任务',
@@ -382,10 +392,10 @@ export const NAV_GROUPS: NavGroupConfig[] = [
         implemented: true,
       },
       {
-        to: '/channels/setup',
-        label: '一页式账户配置',
-        permissions: ['acquiring.channel.view'],
-        icon: SlidersHorizontal,
+        to: '/channels/test',
+        label: '通道测试',
+        permissions: ['acquiring.channel.view', 'acquiring.channel.manage'],
+        icon: FlaskConical,
         implemented: true,
       },
       {
@@ -472,7 +482,7 @@ export const NAV_GROUPS: NavGroupConfig[] = [
               permCode: 'acquiring.channel.pool_manage',
             },
           ],
-          quickLinks: [{ label: '一页式配置 MID 与费率', to: '/channels/setup' }],
+          quickLinks: [{ label: '上游商户配置（MID 与费率）', to: '/channels/setup' }],
         },
       },
     ],
@@ -545,6 +555,7 @@ export const NAV_GROUPS: NavGroupConfig[] = [
         label: 'IM 机器人与告警群',
         permissions: ['acquiring.im.view'],
         icon: Bot,
+        implemented: true,
         moduleMeta: {
           domainCode: 'trade_im',
           subtitle: 'Telegram / 飞书 / Slack 多平台机器人隔离、群治理权限、交互卡片模板与指令日志',

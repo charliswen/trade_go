@@ -84,7 +84,7 @@ func TestPayinEndToEndFullChainWithMySQL(t *testing.T) {
 	dbNotify := openDB("trade_notify")
 	defer dbNotify.Close()
 
-	runTag := fmt.Sprintf("%d", time.Now().UnixNano()%1000000)
+	runTag := fmt.Sprintf("%d", (time.Now().UnixNano()/1000)%100000000)
 	merchantNo := "M_E2E_" + runTag
 	chCode := "E2E_SBX_CH_" + runTag
 	acctCode := "E2E_SBX_ACC_" + runTag
@@ -113,10 +113,7 @@ func TestPayinEndToEndFullChainWithMySQL(t *testing.T) {
 			_, _ = dbPayin.Exec("DELETE FROM t_payin_merchant_ip WHERE merchant_id = ?", createdMerchantID)
 			_, _ = dbPayin.Exec("DELETE FROM t_payin_merchant_product WHERE merchant_id = ?", createdMerchantID)
 			_, _ = dbPayin.Exec("DELETE FROM t_payin_merchant_webhook WHERE merchant_id = ?", createdMerchantID)
-			_, _ = dbLedger.Exec("DELETE FROM t_ledger_entry WHERE owner_id = ? AND owner_type = 1", createdMerchantID)
-			_, _ = dbLedger.Exec("DELETE FROM t_ledger_journal WHERE merchant_id = ?", createdMerchantID)
-			_, _ = dbLedger.Exec("DELETE FROM t_ledger_account WHERE owner_id = ? AND owner_type = 1", createdMerchantID)
-			_, _ = dbLedger.Exec("DELETE FROM t_ledger_pending_deduct WHERE merchant_id = ?", createdMerchantID)
+			cleanMerchantLedgerRows(dbLedger, createdMerchantID)
 			_, _ = dbLedger.Exec("DELETE FROM t_outbox_event WHERE event_key LIKE 'LD%' OR event_key LIKE 'PI%'")
 		}
 		_, _ = dbPayin.Exec("DELETE FROM t_payin_fee_rule WHERE rule_code IN (?, ?)", feeRulePayin, feeRuleRefund)
@@ -130,7 +127,11 @@ func TestPayinEndToEndFullChainWithMySQL(t *testing.T) {
 		_, _ = dbMerchant.Exec("DELETE FROM t_merchant_audit_log WHERE merchant_id = ?", createdMerchantID)
 		_, _ = dbMerchant.Exec("DELETE FROM t_merchant WHERE merchant_no = ?", merchantNo)
 	}
-	defer cleanup()
+	evictGoZeroTestCaches(t, redisAddr)
+	defer func() {
+		cleanup()
+		evictGoZeroTestCaches(t, redisAddr)
+	}()
 
 	// 1. 启动本地商户回调接收服务器，校验签名与收到的事件
 	type receivedHook struct {
@@ -370,6 +371,8 @@ ImRpc:
 		t.Fatalf("CreateMerchant failed: resp=%+v err=%v", mResp, err)
 	}
 	createdMerchantID = mResp.Merchant.Id
+	cleanMerchantLedgerRows(dbLedger, createdMerchantID)
+	evictGoZeroTestCaches(t, redisAddr)
 
 	keyResp, err := payinCli.CreatePayinMerchantKey(ctx, &payinpb.CreatePayinMerchantKeyReq{
 		MerchantId: createdMerchantID,
@@ -568,20 +571,51 @@ ImRpc:
 		t.Fatalf("expected merchant available_balance=96.00 after payin, got %s", availAfterPayin.String())
 	}
 
-	// 4c. 核对商户 HTTP Server 已收到平台签名的 PAYIN_SUCCESS 回调
-	hookMu.Lock()
-	hookCount := len(receivedHooks)
-	var firstHook receivedHook
-	if hookCount > 0 {
-		firstHook = receivedHooks[0]
+	// 4c. 核对商户 HTTP Server 异步收到平台签名的 PAYIN_SUCCESS 回调（EnqueueWebhook 已解耦异步首推）
+	var (
+		hookCount int
+		firstHook receivedHook
+	)
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		hookMu.Lock()
+		hookCount = len(receivedHooks)
+		if hookCount > 0 {
+			firstHook = receivedHooks[0]
+		}
+		hookMu.Unlock()
+		if hookCount > 0 {
+			break
+		}
+		time.Sleep(15 * time.Millisecond)
 	}
-	hookMu.Unlock()
 	if hookCount == 0 || firstHook.EventType != "PAYIN_SUCCESS" {
 		t.Fatalf("expected merchant webhook PAYIN_SUCCESS, got count=%d hook=%+v", hookCount, firstHook)
 	}
 	expectedHookSig := dispatcher.SignPayload(notifySignSecret, firstHook.Timestamp, firstHook.NotifyNo, firstHook.Body)
 	if firstHook.Signature != expectedHookSig {
 		t.Fatalf("merchant webhook signature mismatch: got=%s expected=%s", firstHook.Signature, expectedHookSig)
+	}
+
+	// 4d. 验证 gateway /readyz 真实依赖探针：已启动的 redis/merchant_rpc/payin_rpc 为 ok，未启动的占位 payout_rpc 被精准识别为 TRANSIENT_FAILURE（503）
+	rResp, rErr := http.Get(fmt.Sprintf("http://127.0.0.1:%d/readyz", gatewayPort))
+	if rErr != nil {
+		t.Fatalf("GET gateway /readyz failed: %v", rErr)
+	}
+	rBody, _ := io.ReadAll(rResp.Body)
+	_ = rResp.Body.Close()
+	var readyPayload struct {
+		Status string            `json:"status"`
+		Checks map[string]string `json:"checks"`
+	}
+	if err := json.Unmarshal(rBody, &readyPayload); err != nil {
+		t.Fatalf("decode gateway /readyz failed: %v body=%s", err, string(rBody))
+	}
+	if readyPayload.Checks["redis"] != "ok" || readyPayload.Checks["merchant_rpc"] != "ok" || readyPayload.Checks["payin_rpc"] != "ok" {
+		t.Fatalf("expected redis/merchant_rpc/payin_rpc ok in gateway /readyz, got %+v", readyPayload)
+	}
+	if rResp.StatusCode != http.StatusServiceUnavailable || !strings.Contains(readyPayload.Checks["payout_rpc"], "TRANSIENT_FAILURE") {
+		t.Fatalf("expected unstarted payout_rpc detected as TRANSIENT_FAILURE (503), got status=%d payload=%+v", rResp.StatusCode, readyPayload)
 	}
 
 	// Step 5: 发起部分退款 30.00 BRL（沙盒先返回 PENDING），再通过公网 webhook 推送上游退款成功回调 -> 扣减商户 30.50（余额变为 65.50）并校验超退拦截

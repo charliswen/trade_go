@@ -142,11 +142,14 @@ func NewClient(cfg Config) *Client {
 	}
 }
 
-// SignInternalPayload 按契约计算内网请求签名：
-// HEX(HMAC-SHA256(key, ts + "\n" + caller + "\n" + method + "\n" + path + "\n" + sha256(body)))。
-func SignInternalPayload(key []byte, ts, caller, method, path string, body []byte) string {
+// SignInternalPayload 按平台内网接口契约计算签名，最后一行为 X-Idempotency-Key（无值时为空行）。
+func SignInternalPayload(key []byte, ts, caller, method, path string, body []byte, idempotencyKey ...string) string {
+	idem := ""
+	if len(idempotencyKey) > 0 {
+		idem = strings.TrimSpace(idempotencyKey[0])
+	}
 	bodyHash := crypto.SHA256Hex(body)
-	canonical := strings.Join([]string{ts, caller, method, path, bodyHash}, "\n")
+	canonical := strings.Join([]string{ts, caller, method, path, bodyHash, idem}, "\n")
 	return crypto.SignHMACSHA256(key, canonical)
 }
 
@@ -284,7 +287,7 @@ func (c *Client) postJSON(ctx context.Context, path, idempotencyKey string, reqB
 	}
 
 	ts := strconv.FormatInt(c.nowFunc().UTC().Unix(), 10)
-	sig := SignInternalPayload(c.signingKey, ts, c.caller, http.MethodPost, path, raw)
+	sig := SignInternalPayload(c.signingKey, ts, c.caller, http.MethodPost, path, raw, idempotencyKey)
 
 	req.Header.Set("Content-Type", "application/json; charset=utf-8")
 	req.Header.Set(HeaderCaller, c.caller)

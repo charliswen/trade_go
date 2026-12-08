@@ -99,7 +99,7 @@ func (l *EnqueueWebhookLogic) EnqueueWebhook(in *pb.EnqueueWebhookReq) (*pb.Enqu
 		task.Id = id
 	}
 
-	// 立即执行首次自动投递（trigger_type=1），让商户在毫秒级收到终态通知
-	DeliverWebhookTask(l.ctx, l.svcCtx, task, 1, 0, task.TraceId)
+	// 异步触发首次投递（trigger_type=1）：立即返回避免慢商户 HTTP 超时反向拖垮 payin/payout/webhook 主链路
+	DispatchWebhookAsync(l.svcCtx, task, 1, 0, task.TraceId)
 	return &pb.EnqueueWebhookResp{NotifyNo: notifyNo}, nil
 }

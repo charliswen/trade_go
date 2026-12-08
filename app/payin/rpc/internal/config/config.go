@@ -27,4 +27,14 @@ type Config struct {
 	NotifyRpc        zrpc.RpcClientConf   `json:",optional"`   // 商户通知域 RPC（异步回调投递）
 	RiskRpc          zrpc.RpcClientConf   `json:",optional"`   // 事前风控评估 RPC
 	OrderExpireMins  int                  `json:",default=30"` // 默认代收订单过期分钟数
+	Maintenance      struct {
+		IntervalSeconds int `json:",default=15"` // 后台自愈巡检周期（秒；<=0 禁用）
+		BatchSize       int `json:",default=50"` // 单轮最大补偿订单数
+	}
+	OutboxRelay struct {
+		Enabled             bool   `json:",default=true"` // 是否启用 trade_payin.t_outbox_event 后台中继
+		PollIntervalSeconds int    `json:",default=5"`    // 轮询周期（秒）
+		BatchSize           int    `json:",default=100"`  // 单批捞取事件数
+		StreamPrefix        string `json:",default=trade:outbox:"`
+	}
 }

@@ -368,8 +368,8 @@ func (l *CreatePayoutOrderLogic) CreatePayoutOrder(in *pb.CreatePayoutOrderReq) 
 
 	res, err := l.svcCtx.OrderModel.Insert(l.ctx, order)
 	if err != nil {
-		// 极低概率并发写库失败时立即解冻刚冻结的资金，保证资金零挂账
-		_, _ = l.svcCtx.LedgerRpc.SettlePayout(l.ctx, &ledgerpb.SettlePayoutReq{
+		// 极低概率并发写库失败时立即解冻刚冻结的资金；若解冻 RPC 恰好抖动失败，落本地 Outbox 补偿事件由后台自愈重试，杜绝资金挂账
+		if _, rbErr := l.svcCtx.LedgerRpc.SettlePayout(l.ctx, &ledgerpb.SettlePayoutReq{
 			IdempotencyKey: "PAYOUT_ROLLBACK:" + orderNo,
 			OrderNo:        orderNo,
 			MerchantId:     merchantID,
@@ -378,7 +378,17 @@ func (l *CreatePayoutOrderLogic) CreatePayoutOrder(in *pb.CreatePayoutOrderReq) 
 			UnfreezeAmount: deductPlan.ActualDeductAmount.String(),
 			SubSeq:         1,
 			TraceId:        strings.TrimSpace(in.TraceId),
-		})
+		}); rbErr != nil {
+			l.Errorf("payout insert rollback SettlePayout failed order_no=%s freeze_no=%s (enqueuing outbox compensation): %v", orderNo, freezeResp.FreezeNo, rbErr)
+			writePayoutOutbox(l.ctx, l.svcCtx, TopicPayoutFreezeRollback, orderNo, map[string]any{
+				"order_no":        orderNo,
+				"freeze_no":       freezeResp.FreezeNo,
+				"merchant_id":     merchantID,
+				"currency":        currency,
+				"unfreeze_amount": deductPlan.ActualDeductAmount.String(),
+				"trace_id":        strings.TrimSpace(in.TraceId),
+			})
+		}
 		if dup, dupErr := l.svcCtx.OrderModel.FindOneByMerchantIdMerchantOrderNo(l.ctx, int64(merchantID), merchantOrderNo); dupErr == nil && dup != nil {
 			return &pb.CreatePayoutOrderResp{Order: orderToPB(dup)}, nil
 		}

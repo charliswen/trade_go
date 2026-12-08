@@ -103,21 +103,40 @@ func NewServiceContext(c config.Config) *ServiceContext {
 		})
 	}
 
+	merchantZRPC := zrpc.MustNewClient(c.MerchantRpc)
+	channelZRPC := zrpc.MustNewClient(c.ChannelRpc)
+	ledgerZRPC := zrpc.MustNewClient(c.LedgerRpc)
+	payinZRPC := zrpc.MustNewClient(c.PayinRpc)
+	payoutZRPC := zrpc.MustNewClient(c.PayoutRpc)
+	riskZRPC := zrpc.MustNewClient(c.RiskRpc)
+	notifyZRPC := zrpc.MustNewClient(c.NotifyRpc)
+	imZRPC := zrpc.MustNewClient(c.ImRpc)
+	analyticsZRPC := zrpc.MustNewClient(c.AnalyticsRpc)
+
 	probe := health.NewProbe(c.Name, 2*time.Second)
+	probe.Register("merchant_rpc", health.ZRPCClientChecker("merchant_rpc", merchantZRPC))
+	probe.Register("channel_rpc", health.ZRPCClientChecker("channel_rpc", channelZRPC))
+	probe.Register("ledger_rpc", health.ZRPCClientChecker("ledger_rpc", ledgerZRPC))
+	probe.Register("payin_rpc", health.ZRPCClientChecker("payin_rpc", payinZRPC))
+	probe.Register("payout_rpc", health.ZRPCClientChecker("payout_rpc", payoutZRPC))
+	probe.Register("risk_rpc", health.ZRPCClientChecker("risk_rpc", riskZRPC))
+	probe.Register("notify_rpc", health.ZRPCClientChecker("notify_rpc", notifyZRPC))
+	probe.Register("im_rpc", health.ZRPCClientChecker("im_rpc", imZRPC))
+	probe.Register("analytics_rpc", health.ZRPCClientChecker("analytics_rpc", analyticsZRPC))
 
 	return &ServiceContext{
 		Config:         c,
 		GatewayAuth:    verifier,
 		PlatformClient: pClient,
 		HealthProbe:    probe,
-		MerchantRpc:    merchant.NewMerchant(zrpc.MustNewClient(c.MerchantRpc)),
-		ChannelRpc:     channel.NewChannel(zrpc.MustNewClient(c.ChannelRpc)),
-		LedgerRpc:      ledger.NewLedger(zrpc.MustNewClient(c.LedgerRpc)),
-		PayinRpc:       payin.NewPayin(zrpc.MustNewClient(c.PayinRpc)),
-		PayoutRpc:      payout.NewPayout(zrpc.MustNewClient(c.PayoutRpc)),
-		RiskRpc:        risk.NewRisk(zrpc.MustNewClient(c.RiskRpc)),
-		NotifyRpc:      notify.NewNotify(zrpc.MustNewClient(c.NotifyRpc)),
-		ImRpc:          im.NewIm(zrpc.MustNewClient(c.ImRpc)),
-		AnalyticsRpc:   analytics.NewAnalytics(zrpc.MustNewClient(c.AnalyticsRpc)),
+		MerchantRpc:    merchant.NewMerchant(merchantZRPC),
+		ChannelRpc:     channel.NewChannel(channelZRPC),
+		LedgerRpc:      ledger.NewLedger(ledgerZRPC),
+		PayinRpc:       payin.NewPayin(payinZRPC),
+		PayoutRpc:      payout.NewPayout(payoutZRPC),
+		RiskRpc:        risk.NewRisk(riskZRPC),
+		NotifyRpc:      notify.NewNotify(notifyZRPC),
+		ImRpc:          im.NewIm(imZRPC),
+		AnalyticsRpc:   analytics.NewAnalytics(analyticsZRPC),
 	}
 }

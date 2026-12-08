@@ -17,4 +17,15 @@ type Config struct {
 	LedgerRpc           zrpc.RpcClientConf // 群指令查余额/审批调用账务 RPC
 	PayinRpc            zrpc.RpcClientConf // 群指令查代收单调用代收 RPC
 	PayoutRpc           zrpc.RpcClientConf // 群指令查代付单/二次确认调用代付 RPC
+	RetryWorker         struct {
+		IntervalSeconds int `json:",default=15"` // 失败告警消息退避重试扫描周期（秒；<=0 禁用）
+		BatchSize       int `json:",default=50"` // 单轮最多重试条数
+		MaxRetryCount   int `json:",default=5"`  // 最大重试次数（超出转入 status=4 发送失败）
+	}
+	OutboxRelay struct {
+		Enabled             bool   `json:",default=true"` // 是否启用 trade_im.t_outbox_event 后台中继
+		PollIntervalSeconds int    `json:",default=5"`    // 轮询周期（秒）
+		BatchSize           int    `json:",default=100"`  // 单批捞取事件数
+		StreamPrefix        string `json:",default=trade:outbox:"`
+	}
 }

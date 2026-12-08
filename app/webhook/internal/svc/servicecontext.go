@@ -24,14 +24,25 @@ type ServiceContext struct {
 	ImRpc       im.Im
 }
 
-// NewServiceContext 初始化 webhook 服务上下文。
+// NewServiceContext 初始化 webhook 服务上下文并注册下游 RPC 连接就绪探针。
 func NewServiceContext(c config.Config) *ServiceContext {
+	channelZRPC := zrpc.MustNewClient(c.ChannelRpc)
+	payinZRPC := zrpc.MustNewClient(c.PayinRpc)
+	payoutZRPC := zrpc.MustNewClient(c.PayoutRpc)
+	imZRPC := zrpc.MustNewClient(c.ImRpc)
+
+	probe := health.NewProbe(c.Name, 2*time.Second)
+	probe.Register("channel_rpc", health.ZRPCClientChecker("channel_rpc", channelZRPC))
+	probe.Register("payin_rpc", health.ZRPCClientChecker("payin_rpc", payinZRPC))
+	probe.Register("payout_rpc", health.ZRPCClientChecker("payout_rpc", payoutZRPC))
+	probe.Register("im_rpc", health.ZRPCClientChecker("im_rpc", imZRPC))
+
 	return &ServiceContext{
 		Config:      c,
-		HealthProbe: health.NewProbe(c.Name, 2*time.Second),
-		ChannelRpc:  channel.NewChannel(zrpc.MustNewClient(c.ChannelRpc)),
-		PayinRpc:    payin.NewPayin(zrpc.MustNewClient(c.PayinRpc)),
-		PayoutRpc:   payout.NewPayout(zrpc.MustNewClient(c.PayoutRpc)),
-		ImRpc:       im.NewIm(zrpc.MustNewClient(c.ImRpc)),
+		HealthProbe: probe,
+		ChannelRpc:  channel.NewChannel(channelZRPC),
+		PayinRpc:    payin.NewPayin(payinZRPC),
+		PayoutRpc:   payout.NewPayout(payoutZRPC),
+		ImRpc:       im.NewIm(imZRPC),
 	}
 }

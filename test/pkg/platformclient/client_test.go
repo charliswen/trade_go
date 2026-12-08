@@ -33,8 +33,9 @@ func TestPlatformClientSignedCallsAndCache(t *testing.T) {
 			ts := r.Header.Get(platformclient.HeaderTimestamp)
 			caller := r.Header.Get(platformclient.HeaderCaller)
 			sig := r.Header.Get(platformclient.HeaderSignature)
-			expected := platformclient.SignInternalPayload(secret, ts, caller, r.Method, r.URL.Path, body)
-			if !crypto.VerifyHMACSHA256(secret, ts+"\n"+caller+"\n"+r.Method+"\n"+r.URL.Path+"\n"+crypto.SHA256Hex(body), sig) || sig != expected {
+			idem := r.Header.Get(platformclient.HeaderIdempotencyKey)
+			expected := platformclient.SignInternalPayload(secret, ts, caller, r.Method, r.URL.Path, body, idem)
+			if !crypto.VerifyHMACSHA256(secret, ts+"\n"+caller+"\n"+r.Method+"\n"+r.URL.Path+"\n"+crypto.SHA256Hex(body)+"\n"+idem, sig) || sig != expected {
 				return &http.Response{
 					StatusCode: http.StatusUnauthorized,
 					Body:       io.NopCloser(bytes.NewBufferString(`{"code":"UNAUTHENTICATED"}`)),

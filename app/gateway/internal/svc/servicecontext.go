@@ -34,11 +34,15 @@ type ServiceContext struct {
 	PayoutAuth  func(http.HandlerFunc) http.HandlerFunc // 代付专属鉴权中间件（绝不与代收共用密钥/白名单）
 }
 
-// NewServiceContext 初始化 gateway 服务上下文并装配代收/代付两套独立 OpenAPI 鉴权中间件。
+// NewServiceContext 初始化 gateway 服务上下文并装配代收/代付两套独立 OpenAPI 鉴权中间件、短 TTL 容灾凭据缓存、限流器与依赖就绪探针。
 func NewServiceContext(c config.Config) *ServiceContext {
-	merchantCli := merchant.NewMerchant(zrpc.MustNewClient(c.MerchantRpc))
-	payinCli := payin.NewPayin(zrpc.MustNewClient(c.PayinRpc))
-	payoutCli := payout.NewPayout(zrpc.MustNewClient(c.PayoutRpc))
+	merchantZRPC := zrpc.MustNewClient(c.MerchantRpc)
+	payinZRPC := zrpc.MustNewClient(c.PayinRpc)
+	payoutZRPC := zrpc.MustNewClient(c.PayoutRpc)
+
+	merchantCli := merchant.NewMerchant(merchantZRPC)
+	payinCli := payin.NewPayin(payinZRPC)
+	payoutCli := payout.NewPayout(payoutZRPC)
 
 	var redisCli *redisx.Client
 	var nonceStore auth.NonceStore
@@ -59,21 +63,42 @@ func NewServiceContext(c config.Config) *ServiceContext {
 	if env != 1 && env != 2 {
 		env = 2 // 默认生产环境（2: Production）
 	}
+	var rateLimiter auth.RateLimiter
+	if c.Auth.RateLimitRPS > 0 {
+		rateLimiter = auth.NewMerchantRateLimiter(c.Auth.RateLimitRPS, c.Auth.RateLimitBurst, nil)
+	}
 	authOpts := auth.Options{
 		Enabled:      c.Auth.Enabled,
 		MaxClockSkew: time.Duration(c.Auth.MaxSkewSeconds) * time.Second,
 		NonceStore:   nonceStore,
+		RateLimiter:  rateLimiter,
 	}
-	provider := &rpcCredentialProvider{
+	var provider auth.CredentialProvider = &rpcCredentialProvider{
 		env:         env,
 		merchantRpc: merchantCli,
 		payinRpc:    payinCli,
 		payoutRpc:   payoutCli,
 	}
+	if c.Auth.CredCacheTTLSeconds > 0 {
+		provider = auth.NewCachedCredentialProvider(
+			provider,
+			time.Duration(c.Auth.CredCacheTTLSeconds)*time.Second,
+			time.Duration(c.Auth.CredStaleGraceSeconds)*time.Second,
+			nil,
+		)
+	}
+
+	probe := health.NewProbe(c.Name, 2*time.Second)
+	if redisCli != nil {
+		probe.Register("redis", redisCli.Ping)
+	}
+	probe.Register("merchant_rpc", health.ZRPCClientChecker("merchant_rpc", merchantZRPC))
+	probe.Register("payin_rpc", health.ZRPCClientChecker("payin_rpc", payinZRPC))
+	probe.Register("payout_rpc", health.ZRPCClientChecker("payout_rpc", payoutZRPC))
 
 	return &ServiceContext{
 		Config:      c,
-		HealthProbe: health.NewProbe(c.Name, 2*time.Second),
+		HealthProbe: probe,
 		RedisClient: redisCli,
 		MerchantRpc: merchantCli,
 		PayinRpc:    payinCli,

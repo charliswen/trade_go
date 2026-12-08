@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/zeromicro/go-zero/core/stores/sqlx"
@@ -27,6 +28,8 @@ type ServiceContext struct {
 	PlatformKeyVersion string                        // 平台 RSA2 密钥版本号（写入 X-Key-Version）
 	OutboundURLOpts    httpx.OutboundURLOptions      // 出站回调 URL SSRF 与 HTTPS 校验策略
 	Dispatcher         *dispatcher.HTTPDispatcher    // 商户异步回调 HTTP 签名投递器
+	AsyncSem           chan struct{}                 // 异步首次投递并发信号量（防止慢商户耗尽协程）
+	AsyncWG            sync.WaitGroup                // 优雅停机等待在途异步投递完成
 	WebhookTaskModel   model.TNotifyWebhookTaskModel // 商户 Webhook 异步重试任务 Model
 	WebhookLogModel    model.TNotifyWebhookLogModel  // 每次投递的 HTTP 响应流水 Model
 	MockLogModel       model.TNotifyMockLogModel     // 授权测试模拟回调审计日志 Model
@@ -77,6 +80,10 @@ func NewServiceContext(c config.Config) *ServiceContext {
 	if keyVer == "" {
 		keyVer = "v1"
 	}
+	asyncConc := c.Webhook.AsyncConcurrency
+	if asyncConc <= 0 {
+		asyncConc = 32
+	}
 	return &ServiceContext{
 		Config:             c,
 		DB:                 conn,
@@ -85,6 +92,7 @@ func NewServiceContext(c config.Config) *ServiceContext {
 		PlatformKeyVersion: keyVer,
 		OutboundURLOpts:    urlOpts,
 		Dispatcher:         dispatcher.NewHTTPDispatcherWithOptions(timeout, urlOpts),
+		AsyncSem:           make(chan struct{}, asyncConc),
 		WebhookTaskModel:   model.NewTNotifyWebhookTaskModel(conn, c.Cache),
 		WebhookLogModel:    model.NewTNotifyWebhookLogModel(conn, c.Cache),
 		MockLogModel:       model.NewTNotifyMockLogModel(conn, c.Cache),

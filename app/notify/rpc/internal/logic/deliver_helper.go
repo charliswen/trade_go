@@ -16,7 +16,21 @@ import (
 // 并按结果推进 t_notify_webhook_task 状态（成功 / 阶梯退避等待重试 / 死信）。
 // triggerType: 1=首次自动; 2=阶梯重试; 3=运营人工补发; 4=商户后台自助补发。
 func DeliverWebhookTask(ctx context.Context, svcCtx *svc.ServiceContext, task *model.TNotifyWebhookTask, triggerType int32, operatorID uint64, traceID string) dispatcher.DeliverResult {
-	now := time.Now().UTC()
+	isManual := triggerType == 3 || triggerType == 4
+	// 自动首推与阶梯重试必须先经数据库 CAS 原子抢占 SENDING(2)，防止多副本并发重推同一笔商户回调
+	if !isManual {
+		won, claimErr := svcCtx.WebhookTaskModel.ClaimForSendingCAS(ctx, task)
+		if claimErr != nil {
+			logx.WithContext(ctx).Errorf("claim webhook task for sending failed notify_no=%s: %v", task.NotifyNo, claimErr)
+			return dispatcher.DeliverResult{ErrorMsg: claimErr.Error()}
+		}
+		if !won {
+			return dispatcher.DeliverResult{}
+		}
+		task.Status = int64(dispatcher.TaskStatusSending)
+	}
+
+	now := time.Now().UTC().Truncate(time.Second)
 	if traceID == "" {
 		traceID = task.TraceId
 	}
@@ -38,7 +52,6 @@ func DeliverWebhookTask(ctx context.Context, svcCtx *svc.ServiceContext, task *m
 		IsMock:        false,
 	})
 
-	isManual := triggerType == 3 || triggerType == 4
 	if isManual {
 		task.ManualResendCount++
 	} else {
@@ -97,27 +110,52 @@ func DeliverWebhookTask(ctx context.Context, svcCtx *svc.ServiceContext, task *m
 	return res
 }
 
-// RunRetryBatch 扫描到期未完成的商户 Webhook 任务（status IN (1,4) AND next_retry_at <= UTC_TIMESTAMP()），
-// 执行阶梯重试并刷新任务状态。
+// DispatchWebhookAsync 将首次商户回调投递交由受控并发池异步执行，彻底解耦上游交易主链路与慢商户 HTTP 耗时。
+// 若并发信号量已打满，直接返回由后台 RunRetryBatch 接管平滑退避重试，防止协程泄漏。
+func DispatchWebhookAsync(svcCtx *svc.ServiceContext, task *model.TNotifyWebhookTask, triggerType int32, operatorID uint64, traceID string) {
+	if svcCtx == nil || task == nil {
+		return
+	}
+	taskCopy := *task
+	select {
+	case svcCtx.AsyncSem <- struct{}{}:
+		svcCtx.AsyncWG.Add(1)
+		go func() {
+			defer func() {
+				<-svcCtx.AsyncSem
+				svcCtx.AsyncWG.Done()
+			}()
+			timeout := time.Duration(svcCtx.Config.Webhook.HTTPTimeoutMs)*time.Millisecond + 3*time.Second
+			if timeout < 5*time.Second {
+				timeout = 11 * time.Second
+			}
+			bgCtx, cancel := context.WithTimeout(context.Background(), timeout)
+			defer cancel()
+			DeliverWebhookTask(bgCtx, svcCtx, &taskCopy, triggerType, operatorID, traceID)
+		}()
+	default:
+		// 并发池背压：任务已落库为 PENDING 且 next_retry_at=now，由 RunRetryBatch 自动接管重试
+		logx.Infof("notify async dispatch pool saturated, deferring notify_no=%s to retry worker", task.NotifyNo)
+	}
+}
+
+// RunRetryBatch 扫描到期未完成（或旧实例宕机卡死超过 60s 的 SENDING）商户 Webhook 任务，
+// 通过数据库 CAS 抢占执行阶梯重试并刷新任务状态。
 func RunRetryBatch(ctx context.Context, svcCtx *svc.ServiceContext, batchSize int) int {
 	if batchSize <= 0 {
 		batchSize = 50
 	}
-	var ids []int64
-	err := svcCtx.DB.QueryRowsCtx(ctx, &ids,
-		"SELECT `id` FROM `t_notify_webhook_task` WHERE `status` IN (1, 4) AND `next_retry_at` <= UTC_TIMESTAMP() ORDER BY `next_retry_at` ASC LIMIT ?",
-		batchSize,
-	)
+	ids, err := svcCtx.WebhookTaskModel.FindDueTaskIDs(ctx, batchSize)
 	if err != nil || len(ids) == 0 {
 		return 0
 	}
 	processed := 0
 	for _, id := range ids {
+		if ctx.Err() != nil {
+			break
+		}
 		task, err := svcCtx.WebhookTaskModel.FindOne(ctx, id)
 		if err != nil || task == nil {
-			continue
-		}
-		if task.Status != int64(dispatcher.TaskStatusPending) && task.Status != int64(dispatcher.TaskStatusWaitingRetry) {
 			continue
 		}
 		DeliverWebhookTask(ctx, svcCtx, task, 2, 0, task.TraceId)

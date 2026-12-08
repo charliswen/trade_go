@@ -19,8 +19,15 @@ type Config struct {
 		PlatformKeyVersion   string `json:",default=v1"`   // 平台 RSA2 密钥版本号（写入 X-Key-Version，与商户接入配置 platform_key_ver 对齐）
 		SignSecret           string `json:",optional"`     // 非 pro 兼容模式对称 HMAC-SHA256 回调密钥（pro 模式禁用共享对称密钥）
 		AllowPrivateNetwork  bool   `json:",optional"`     // 是否允许向内网/回环地址推送回调（仅非 pro 本地联调显式开启，pro 模式启动即阻断）
+		AsyncConcurrency     int    `json:",default=32"`   // 首次异步投递最大并发协程数（超出时背压由后台阶梯重试平滑兜底）
 		MaxRetryCount        int    `json:",default=8"`    // 最大自动重试次数
 		RetryIntervalSeconds int    `json:",default=10"`   // 后台重试扫描周期（秒；<=0 禁用后台循环）
 		RetryBatchSize       int    `json:",default=50"`   // 单轮最多拉取重试任务数
+	}
+	OutboxRelay struct {
+		Enabled             bool   `json:",default=true"` // 是否启用 trade_notify.t_outbox_event 后台中继
+		PollIntervalSeconds int    `json:",default=5"`    // 轮询周期（秒）
+		BatchSize           int    `json:",default=100"`  // 单批捞取事件数
+		StreamPrefix        string `json:",default=trade:outbox:"`
 	}
 }

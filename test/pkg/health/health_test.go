@@ -34,4 +34,12 @@ func TestProbeLivezAndReadyz(t *testing.T) {
 	if rec.Code != http.StatusServiceUnavailable {
 		t.Fatalf("expected /readyz 503 when dep fails, got %d", rec.Code)
 	}
+
+	// 验证 nil gRPC / zrpc 连接检查器必须返回错误防止假就绪
+	if err := health.GRPCConnChecker("payin_rpc", nil)(context.Background()); err == nil {
+		t.Fatal("expected nil grpc conn checker to return error")
+	}
+	if err := health.ZRPCClientChecker("payout_rpc", nil)(context.Background()); err == nil {
+		t.Fatal("expected nil zrpc client checker to return error")
+	}
 }

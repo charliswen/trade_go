@@ -48,15 +48,30 @@ func NewServiceContext(c config.Config) *ServiceContext {
 	if err != nil {
 		panic(err)
 	}
+	merchantZRPC := zrpc.MustNewClient(c.MerchantRpc)
+	channelZRPC := zrpc.MustNewClient(c.ChannelRpc)
+	ledgerZRPC := zrpc.MustNewClient(c.LedgerRpc)
+	payinZRPC := zrpc.MustNewClient(c.PayinRpc)
+	payoutZRPC := zrpc.MustNewClient(c.PayoutRpc)
+	notifyZRPC := zrpc.MustNewClient(c.NotifyRpc)
+
+	probe := health.NewProbe(c.Name, 2*time.Second)
+	probe.Register("merchant_rpc", health.ZRPCClientChecker("merchant_rpc", merchantZRPC))
+	probe.Register("channel_rpc", health.ZRPCClientChecker("channel_rpc", channelZRPC))
+	probe.Register("ledger_rpc", health.ZRPCClientChecker("ledger_rpc", ledgerZRPC))
+	probe.Register("payin_rpc", health.ZRPCClientChecker("payin_rpc", payinZRPC))
+	probe.Register("payout_rpc", health.ZRPCClientChecker("payout_rpc", payoutZRPC))
+	probe.Register("notify_rpc", health.ZRPCClientChecker("notify_rpc", notifyZRPC))
+
 	return &ServiceContext{
 		Config:      c,
-		HealthProbe: health.NewProbe(c.Name, 2*time.Second),
+		HealthProbe: probe,
 		JWT:         jwtMgr,
-		MerchantRpc: merchant.NewMerchant(zrpc.MustNewClient(c.MerchantRpc)),
-		ChannelRpc:  channel.NewChannel(zrpc.MustNewClient(c.ChannelRpc)),
-		LedgerRpc:   ledger.NewLedger(zrpc.MustNewClient(c.LedgerRpc)),
-		PayinRpc:    payin.NewPayin(zrpc.MustNewClient(c.PayinRpc)),
-		PayoutRpc:   payout.NewPayout(zrpc.MustNewClient(c.PayoutRpc)),
-		NotifyRpc:   notify.NewNotify(zrpc.MustNewClient(c.NotifyRpc)),
+		MerchantRpc: merchant.NewMerchant(merchantZRPC),
+		ChannelRpc:  channel.NewChannel(channelZRPC),
+		LedgerRpc:   ledger.NewLedger(ledgerZRPC),
+		PayinRpc:    payin.NewPayin(payinZRPC),
+		PayoutRpc:   payout.NewPayout(payoutZRPC),
+		NotifyRpc:   notify.NewNotify(notifyZRPC),
 	}
 }

@@ -78,7 +78,7 @@ func TestFoundationServicesE2EWithMySQL(t *testing.T) {
 	dbIM := openDB("trade_im")
 	defer dbIM.Close()
 
-	runTag := fmt.Sprintf("%d", time.Now().UnixNano()%1000000)
+	runTag := fmt.Sprintf("%d", (time.Now().UnixNano()/1000)%100000000)
 	merchantNo := "M_FNDE2E_" + runTag
 	statDate := time.Now().UTC().Format("2006-01-02")
 	statChA := "FND_CH_A_" + runTag
@@ -96,9 +96,7 @@ func TestFoundationServicesE2EWithMySQL(t *testing.T) {
 			_, _ = dbNotify.Exec("DELETE FROM t_notify_mock_log WHERE merchant_id = ?", createdMerchantID)
 			_, _ = dbNotify.Exec("DELETE FROM t_notify_webhook_log WHERE merchant_id = ?", createdMerchantID)
 			_, _ = dbNotify.Exec("DELETE FROM t_notify_webhook_task WHERE merchant_id = ?", createdMerchantID)
-			_, _ = dbLedger.Exec("DELETE FROM t_ledger_entry WHERE owner_id = ? AND owner_type = 1", createdMerchantID)
-			_, _ = dbLedger.Exec("DELETE FROM t_ledger_journal WHERE merchant_id = ?", createdMerchantID)
-			_, _ = dbLedger.Exec("DELETE FROM t_ledger_account WHERE owner_id = ? AND owner_type = 1", createdMerchantID)
+			cleanMerchantLedgerRows(dbLedger, createdMerchantID)
 			_, _ = dbLedger.Exec("DELETE FROM t_outbox_event WHERE event_key LIKE ?", "FND_FUND_"+runTag+"%")
 			_, _ = dbMerchant.Exec("DELETE FROM t_log_merchant_login WHERE merchant_id = ?", createdMerchantID)
 			_, _ = dbMerchant.Exec("DELETE FROM t_merchant_user WHERE merchant_id = ?", createdMerchantID)
@@ -117,7 +115,11 @@ func TestFoundationServicesE2EWithMySQL(t *testing.T) {
 		_, _ = dbIM.Exec("DELETE FROM t_im_group WHERE group_code = ?", groupCode)
 		_, _ = dbIM.Exec("DELETE FROM t_im_bot WHERE bot_code = ?", botCode)
 	}
-	defer cleanup()
+	evictGoZeroTestCaches(t, redisAddr)
+	defer func() {
+		cleanup()
+		evictGoZeroTestCaches(t, redisAddr)
+	}()
 
 	// 本地 IM Webhook 接收桩与商户模拟回调接收桩
 	var imMu sync.Mutex
@@ -409,6 +411,8 @@ NotifyRpc:
 		t.Fatalf("CreateMerchant: %v", err)
 	}
 	createdMerchantID = mResp.Merchant.Id
+	cleanMerchantLedgerRows(dbLedger, createdMerchantID)
+	evictGoZeroTestCaches(t, redisAddr)
 
 	_, err = ledgerCli.CreditPayin(ctx, &ledgerpb.CreditPayinReq{
 		IdempotencyKey: "FND_FUND_" + runTag,
@@ -656,6 +660,17 @@ NotifyRpc:
 
 	portalBase := fmt.Sprintf("http://127.0.0.1:%d", portalPort)
 	httpCli := &http.Client{Timeout: 5 * time.Second}
+
+	// 验证全部 6 个下游 RPC 启动后，portal /readyz 返回 200 ready 且所有依赖检查均为 ok
+	readyResp, err := httpCli.Get(portalBase + "/readyz")
+	if err != nil {
+		t.Fatalf("GET portal /readyz failed: %v", err)
+	}
+	readyRaw, _ := io.ReadAll(readyResp.Body)
+	_ = readyResp.Body.Close()
+	if readyResp.StatusCode != http.StatusOK || !strings.Contains(string(readyRaw), `"ready"`) {
+		t.Fatalf("expected portal /readyz 200 ready, got status=%d body=%s", readyResp.StatusCode, string(readyRaw))
+	}
 
 	doPortal := func(method, path, token string, body any) (int, []byte) {
 		var rdr io.Reader

@@ -12,5 +12,11 @@ type Config struct {
 	DB struct {
 		DataSource string // trade_merchant MySQL DSN
 	}
-	Cache cache.CacheConf // Redis 行缓存配置
+	Cache       cache.CacheConf // Redis 行缓存配置
+	OutboxRelay struct {
+		Enabled             bool   `json:",default=true"` // 是否启用 trade_merchant.t_outbox_event 后台中继
+		PollIntervalSeconds int    `json:",default=5"`    // 轮询周期（秒）
+		BatchSize           int    `json:",default=100"`  // 单批捞取事件数
+		StreamPrefix        string `json:",default=trade:outbox:"`
+	}
 }

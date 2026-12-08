@@ -85,7 +85,7 @@ func TestPayoutEndToEndFullChainWithMySQL(t *testing.T) {
 	dbNotify := openDB("trade_notify")
 	defer dbNotify.Close()
 
-	runTag := fmt.Sprintf("%d", time.Now().UnixNano()%1000000)
+	runTag := fmt.Sprintf("%d", (time.Now().UnixNano()/1000)%100000000)
 	merchantNo := "M_POE2E_" + runTag
 	chCode := "POE2E_SBX_CH_" + runTag
 	acctCode := "POE2E_SBX_ACC_" + runTag
@@ -109,10 +109,7 @@ func TestPayoutEndToEndFullChainWithMySQL(t *testing.T) {
 			_, _ = dbPayout.Exec("DELETE FROM t_payout_merchant_product WHERE merchant_id = ?", createdMerchantID)
 			_, _ = dbPayout.Exec("DELETE FROM t_payout_merchant_policy WHERE merchant_id = ?", createdMerchantID)
 			_, _ = dbPayout.Exec("DELETE FROM t_payout_merchant_webhook WHERE merchant_id = ?", createdMerchantID)
-			_, _ = dbLedger.Exec("DELETE FROM t_ledger_freeze_record WHERE owner_id = ? AND owner_type = 1", createdMerchantID)
-			_, _ = dbLedger.Exec("DELETE FROM t_ledger_entry WHERE owner_id = ? AND owner_type = 1", createdMerchantID)
-			_, _ = dbLedger.Exec("DELETE FROM t_ledger_journal WHERE merchant_id = ?", createdMerchantID)
-			_, _ = dbLedger.Exec("DELETE FROM t_ledger_account WHERE owner_id = ? AND owner_type = 1", createdMerchantID)
+			cleanMerchantLedgerRows(dbLedger, createdMerchantID)
 			_, _ = dbLedger.Exec("DELETE FROM t_outbox_event WHERE event_key LIKE 'LD%' OR event_key LIKE 'PO%' OR event_key LIKE 'FUND_E2E_%'")
 			_, _ = dbMerchant.Exec("DELETE FROM t_merchant_audit_log WHERE merchant_id = ?", createdMerchantID)
 		}
@@ -125,7 +122,11 @@ func TestPayoutEndToEndFullChainWithMySQL(t *testing.T) {
 		_, _ = dbChannel.Exec("DELETE FROM t_channel WHERE channel_code = ?", chCode)
 		_, _ = dbMerchant.Exec("DELETE FROM t_merchant WHERE merchant_no = ?", merchantNo)
 	}
-	defer cleanup()
+	evictGoZeroTestCaches(t, redisAddr)
+	defer func() {
+		cleanup()
+		evictGoZeroTestCaches(t, redisAddr)
+	}()
 
 	// 本地商户回调接收器
 	var hookMu sync.Mutex
@@ -303,6 +304,8 @@ ImRpc:
 		t.Fatalf("CreateMerchant failed: %v", err)
 	}
 	createdMerchantID = mResp.Merchant.Id
+	cleanMerchantLedgerRows(dbLedger, createdMerchantID)
+	evictGoZeroTestCaches(t, redisAddr)
 
 	keyResp, err := payoutCli.CreatePayoutMerchantKey(ctx, &payoutpb.CreatePayoutMerchantKeyReq{
 		MerchantId: createdMerchantID, Env: 2, KeyName: "E2E Payout HMAC",
@@ -543,10 +546,18 @@ ImRpc:
 	}
 	assertBalance("335.00", "0")
 
-	// 校验商户签名回调至少收到 PAYOUT_SUCCESS 与 PAYOUT_PARTIAL
-	hookMu.Lock()
-	gotEvents := append([]string(nil), events...)
-	hookMu.Unlock()
+	// 校验商户签名回调异步至少收到 PAYOUT_SUCCESS 与 PAYOUT_PARTIAL
+	var gotEvents []string
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		hookMu.Lock()
+		gotEvents = append([]string(nil), events...)
+		hookMu.Unlock()
+		if len(gotEvents) >= 2 {
+			break
+		}
+		time.Sleep(15 * time.Millisecond)
+	}
 	if len(gotEvents) < 2 {
 		t.Fatalf("expected merchant payout webhooks (>=2), got %v", gotEvents)
 	}

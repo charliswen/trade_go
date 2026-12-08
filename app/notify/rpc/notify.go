@@ -18,6 +18,7 @@ import (
 	"trade_go/app/notify/rpc/internal/server"
 	"trade_go/app/notify/rpc/internal/svc"
 	"trade_go/app/notify/rpc/pb"
+	"trade_go/pkg/outbox"
 )
 
 var configFile = flag.String("f", "etc/notify.yaml", "the config file")
@@ -47,6 +48,16 @@ func main() {
 			}
 		}()
 	}
+
+	stopOutbox := outbox.StartServiceRelay(retryCtx, "notify_rpc", svcCtx.DB, c.Cache, outbox.ServiceRelayOptions{
+		Enabled:      c.OutboxRelay.Enabled,
+		PollInterval: time.Duration(c.OutboxRelay.PollIntervalSeconds) * time.Second,
+		BatchSize:    c.OutboxRelay.BatchSize,
+		StreamPrefix: c.OutboxRelay.StreamPrefix,
+	})
+	defer stopOutbox()
+	// 停机前等待在途异步首推协程优雅完成
+	defer svcCtx.AsyncWG.Wait()
 
 	s := zrpc.MustNewServer(c.RpcServerConf, func(grpcServer *grpc.Server) {
 		pb.RegisterNotifyServer(grpcServer, server.NewNotifyServer(svcCtx))

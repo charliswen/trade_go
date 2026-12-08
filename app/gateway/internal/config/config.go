@@ -6,11 +6,15 @@ import (
 	"github.com/zeromicro/go-zero/zrpc"
 )
 
-// AuthConf 定义 OpenAPI 网关鉴权开关、接入环境与防重放时间窗参数。
+// AuthConf 定义 OpenAPI 网关鉴权开关、接入环境、防重放时间窗、凭据短缓存与商户限流参数。
 type AuthConf struct {
-	Enabled        bool  `json:",default=false"` // 生产环境务必设为 true，开启代收/代付独立验签与 IP 白名单拦截
-	Env            int32 `json:",default=2"`     // 接入环境标识（1:Sandbox; 2:Production）
-	MaxSkewSeconds int64 `json:",default=300"`   // 允许客户端时间戳最大偏差（秒，默认 5 分钟）
+	Enabled               bool  `json:",default=false"` // 生产环境务必设为 true，开启代收/代付独立验签与 IP 白名单拦截
+	Env                   int32 `json:",default=2"`     // 接入环境标识（1:Sandbox; 2:Production）
+	MaxSkewSeconds        int64 `json:",default=300"`   // 允许客户端时间戳最大偏差（秒，默认 5 分钟）
+	CredCacheTTLSeconds   int64 `json:",default=15"`    // 商户鉴权凭据本地短缓存 TTL（秒；<=0 禁用缓存）
+	CredStaleGraceSeconds int64 `json:",default=60"`    // 下游 RPC 瞬断时陈旧凭据容灾宽限期（秒）
+	RateLimitRPS          int64 `json:",default=200"`   // 单商户单业务域每秒放行速率（<=0 禁用限流）
+	RateLimitBurst        int64 `json:",default=400"`   // 单商户单业务域令牌桶突发上限
 }
 
 // RedisConf 定义网关多实例共享的分布式防重放 Nonce Redis 连接配置。

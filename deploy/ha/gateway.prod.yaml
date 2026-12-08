@@ -1,0 +1,51 @@
+Name: trade-gateway
+Host: 0.0.0.0
+Port: 18091
+Mode: pro
+Timeout: 20000
+
+Auth:
+  Enabled: true
+  Env: 2
+  MaxSkewSeconds: 300
+  CredCacheTTLSeconds: 15
+  CredStaleGraceSeconds: 60
+  RateLimitRPS: 200
+  RateLimitBurst: 400
+
+Redis:
+  Addrs:
+    - redis-0.trade.svc.cluster.local:6379
+    - redis-1.trade.svc.cluster.local:6379
+    - redis-2.trade.svc.cluster.local:6379
+  Password: "${TRADE_REDIS_PASSWORD}"
+
+MerchantRpc:
+  Etcd:
+    Hosts:
+      - etcd-0.trade.svc.cluster.local:2379
+      - etcd-1.trade.svc.cluster.local:2379
+      - etcd-2.trade.svc.cluster.local:2379
+    Key: merchant.rpc
+  NonBlock: true
+  Timeout: 2500
+
+PayinRpc:
+  Etcd:
+    Hosts:
+      - etcd-0.trade.svc.cluster.local:2379
+      - etcd-1.trade.svc.cluster.local:2379
+      - etcd-2.trade.svc.cluster.local:2379
+    Key: payin.rpc
+  NonBlock: true
+  Timeout: 15000
+
+PayoutRpc:
+  Etcd:
+    Hosts:
+      - etcd-0.trade.svc.cluster.local:2379
+      - etcd-1.trade.svc.cluster.local:2379
+      - etcd-2.trade.svc.cluster.local:2379
+    Key: payout.rpc
+  NonBlock: true
+  Timeout: 15000

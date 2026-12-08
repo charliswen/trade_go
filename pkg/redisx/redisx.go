@@ -67,6 +67,7 @@ type Backend interface {
 	UnlockIfMatch(ctx context.Context, key, token string) (bool, error)
 	RenewIfMatch(ctx context.Context, key, token string, ttl time.Duration) (bool, error)
 	AllowSlidingWindow(ctx context.Context, key string, limit int64, window time.Duration, now time.Time, member string) (bool, int64, error)
+	Ping(ctx context.Context) error
 	Close() error
 }
 
@@ -102,6 +103,14 @@ func NewWithBackend(backend Backend, nowFunc func() time.Time) *Client {
 		backend: backend,
 		nowFunc: nowFunc,
 	}
+}
+
+// Ping 探测底层 Redis 连接存活状态（用于 /readyz 健康探针检查）。
+func (c *Client) Ping(ctx context.Context) error {
+	if c == nil || c.backend == nil {
+		return errors.New("redisx: nil client")
+	}
+	return c.backend.Ping(ctx)
 }
 
 // Close 释放底层 Redis 连接资源。
@@ -296,6 +305,10 @@ func (b *universalBackend) AllowSlidingWindow(ctx context.Context, key string, l
 	return res[0] == 1, res[1], nil
 }
 
+func (b *universalBackend) Ping(ctx context.Context) error {
+	return b.client.Ping(ctx).Err()
+}
+
 func (b *universalBackend) Close() error {
 	return b.client.Close()
 }
@@ -432,5 +445,7 @@ func (m *MemoryBackend) AllowSlidingWindow(_ context.Context, key string, limit 
 	m.zsets[key] = kept
 	return true, int64(len(kept)), nil
 }
+
+func (m *MemoryBackend) Ping(_ context.Context) error { return nil }
 
 func (m *MemoryBackend) Close() error { return nil }

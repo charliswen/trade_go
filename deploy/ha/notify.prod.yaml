@@ -1,0 +1,34 @@
+Name: notify.rpc
+ListenOn: 0.0.0.0:19007
+Mode: pro
+
+Etcd:
+  Hosts:
+    - etcd-0.trade.svc.cluster.local:2379
+    - etcd-1.trade.svc.cluster.local:2379
+    - etcd-2.trade.svc.cluster.local:2379
+  Key: notify.rpc
+
+DB:
+  DataSource: "${TRADE_NOTIFY_MYSQL_DSN}"
+
+Cache:
+  - Host: redis-0.trade.svc.cluster.local:6379
+    Type: node
+    Pass: "${TRADE_REDIS_PASSWORD}"
+
+Webhook:
+  HTTPTimeoutMs: 8000
+  # 生产环境通过环境变量 TRADE_NOTIFY_RSA_PRIVATE_KEY_PEM 注入平台 RSA2 私钥
+  PlatformKeyVersion: v1
+  AllowPrivateNetwork: false
+  AsyncConcurrency: 64
+  MaxRetryCount: 8
+  RetryIntervalSeconds: 10
+  RetryBatchSize: 100
+
+OutboxRelay:
+  Enabled: true
+  PollIntervalSeconds: 5
+  BatchSize: 100
+  StreamPrefix: "trade:outbox:"

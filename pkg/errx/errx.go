@@ -59,7 +59,8 @@ func Unauthenticated(msg string) *Error {
 }
 func Forbidden(msg string) *Error { return New(http.StatusForbidden, CodeForbidden, msg) }
 func NotFound(msg string) *Error  { return New(http.StatusNotFound, CodeNotFound, msg) }
-func Conflict(msg string) *Error  { return New(http.StatusConflict, CodeConflict, msg) }
+func Conflict(msg string) *Error    { return New(http.StatusConflict, CodeConflict, msg) }
+func RateLimited(msg string) *Error { return New(http.StatusTooManyRequests, CodeRateLimited, msg) }
 func Internal(msg string, err error) *Error {
 	return Wrap(http.StatusInternalServerError, CodeInternalError, msg, err)
 }

@@ -104,12 +104,13 @@ func WithContext(ctx context.Context, ac *AuthContext) context.Context {
 	return context.WithValue(ctx, ctxKey{}, ac)
 }
 
-// Options 配置 OpenAPI 鉴权中间件的防重放时间窗、请求体上限与 Nonce 存储。
+// Options 配置 OpenAPI 鉴权中间件的防重放时间窗、请求体上限、限流器与 Nonce 存储。
 type Options struct {
 	Enabled      bool          // false 时退化为仅提取可信 ClientIP 的透传模式（仅限本地无密钥联调）
 	MaxClockSkew time.Duration // 允许客户端与服务端最大时钟偏差（默认 5 分钟）
 	MaxBodyBytes int64         // 单次请求体最大读取字节数（默认 1MB）
 	NonceStore   NonceStore    // 可选防重放 Nonce 存储（为 nil 时自动使用进程内 MemoryNonceStore）
+	RateLimiter  RateLimiter   // 可选按商户隔离的入口令牌桶限流器（防单商户突发打垮下游 RPC）
 	NowFunc      func() time.Time
 }
 
@@ -177,6 +178,11 @@ func NewMiddleware(scope BizScope, provider CredentialProvider, opts Options) fu
 			sig := strings.TrimSpace(r.Header.Get(HeaderSignature))
 			if merchantNo == "" || tsStr == "" || nonce == "" || sig == "" {
 				errx.WriteError(w, r, errx.Unauthenticated("missing required OpenAPI auth headers"))
+				return
+			}
+			// 0. 按商户隔离的边缘限流保护（早于下游 RPC 调用，防止单商户突发放大下游压力）
+			if opts.RateLimiter != nil && !opts.RateLimiter.Allow(scope, merchantNo) {
+				errx.WriteError(w, r, errx.RateLimited("merchant request rate limit exceeded"))
 				return
 			}
 

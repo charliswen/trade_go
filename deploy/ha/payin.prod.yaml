@@ -1,0 +1,84 @@
+Name: payin.rpc
+ListenOn: 0.0.0.0:19004
+Mode: pro
+
+Etcd:
+  Hosts:
+    - etcd-0.trade.svc.cluster.local:2379
+    - etcd-1.trade.svc.cluster.local:2379
+    - etcd-2.trade.svc.cluster.local:2379
+  Key: payin.rpc
+
+DB:
+  DataSource: "${TRADE_PAYIN_MYSQL_DSN}"
+
+Cache:
+  - Host: redis-0.trade.svc.cluster.local:6379
+    Type: node
+    Pass: "${TRADE_REDIS_PASSWORD}"
+
+# 生产密钥须通过环境变量 TRADE_PAYIN_CRED_KEY_V1 或 KMS 注入
+CredentialCrypto:
+  CurrentVersion: v1
+
+MerchantRpc:
+  Etcd:
+    Hosts:
+      - etcd-0.trade.svc.cluster.local:2379
+      - etcd-1.trade.svc.cluster.local:2379
+      - etcd-2.trade.svc.cluster.local:2379
+    Key: merchant.rpc
+  NonBlock: true
+  Timeout: 2500
+
+ChannelRpc:
+  Etcd:
+    Hosts:
+      - etcd-0.trade.svc.cluster.local:2379
+      - etcd-1.trade.svc.cluster.local:2379
+      - etcd-2.trade.svc.cluster.local:2379
+    Key: channel.rpc
+  NonBlock: true
+  Timeout: 8000
+
+LedgerRpc:
+  Etcd:
+    Hosts:
+      - etcd-0.trade.svc.cluster.local:2379
+      - etcd-1.trade.svc.cluster.local:2379
+      - etcd-2.trade.svc.cluster.local:2379
+    Key: ledger.rpc
+  NonBlock: true
+  Timeout: 4000
+
+NotifyRpc:
+  Etcd:
+    Hosts:
+      - etcd-0.trade.svc.cluster.local:2379
+      - etcd-1.trade.svc.cluster.local:2379
+      - etcd-2.trade.svc.cluster.local:2379
+    Key: notify.rpc
+  NonBlock: true
+  Timeout: 2000
+
+RiskRpc:
+  Etcd:
+    Hosts:
+      - etcd-0.trade.svc.cluster.local:2379
+      - etcd-1.trade.svc.cluster.local:2379
+      - etcd-2.trade.svc.cluster.local:2379
+    Key: risk.rpc
+  NonBlock: true
+  Timeout: 1500
+
+OrderExpireMins: 30
+
+Maintenance:
+  IntervalSeconds: 15
+  BatchSize: 50
+
+OutboxRelay:
+  Enabled: true
+  PollIntervalSeconds: 5
+  BatchSize: 100
+  StreamPrefix: "trade:outbox:"

@@ -142,6 +142,17 @@ message BindReferrerResp {
   uint64 binding_id = 1;
 }
 
+message UnbindReferrerReq {
+  uint64 merchant_id = 1;
+  uint64 binding_id = 2;
+  uint64 operator_id = 3;
+  string reason = 4;
+}
+
+message UnbindReferrerResp {
+  bool ok = 1;
+}
+
 // 供 gateway / payin / payout 校验商户基础状态、业务开关与应用归属。
 message VerifyMerchantAccessReq {
   uint64 merchant_id = 1;
@@ -166,12 +177,15 @@ message ReferrerBindingInfo {
   int32 status = 5;
   string effective_at = 6;
   string expire_at = 7;
+  string remark = 8;
+  string created_at = 9;
 }
 
 // 供 ledger 计佣引擎与运营后台查询商户生效中的介绍人绑定列表。
 message ListReferrersReq {
   uint64 merchant_id = 1;
   bool only_active = 2;
+  uint64 referrer_id = 3;
 }
 
 message ListReferrersResp {
@@ -439,12 +453,363 @@ message UpsertMerchantAppResp {
   MerchantAppInfo app = 1;
 }
 
+// 商户门户登录审计日志条目。
+message MerchantLoginLogInfo {
+  uint64 id = 1;
+  uint64 merchant_id = 2;
+  string merchant_no = 3;
+  string merchant_name = 4;
+  uint64 merchant_user_id = 5;
+  string user_name = 6;
+  string auth_type = 7;
+  string domain = 8;
+  string ip = 9;
+  string location = 10;
+  string headers = 11;
+  string code = 12;
+  string response = 13;
+  string created_at = 14;
+}
+
+// 查询商户登录日志请求。
+message ListMerchantLoginLogsReq {
+  int64 page = 1;
+  int64 page_size = 2;
+  uint64 merchant_id = 3;
+  string user_name = 4;
+  string ip = 5;
+  string code = 6;
+  string start_time = 7;
+  string end_time = 8;
+}
+
+// 查询商户登录日志响应。
+message ListMerchantLoginLogsResp {
+  int64 total = 1;
+  repeated MerchantLoginLogInfo items = 2;
+}
+
+// 商户门户操作审计日志条目。
+message MerchantOperateLogInfo {
+  uint64 id = 1;
+  string permission_code = 2;
+  uint64 merchant_id = 3;
+  string merchant_no = 4;
+  string merchant_name = 5;
+  uint64 operator = 6;
+  string operator_name = 7;
+  string method = 8;
+  string route = 9;
+  uint64 consume = 10;
+  string code = 11;
+  string message = 12;
+  string ip = 13;
+  string headers = 14;
+  string arguments = 15;
+  string response = 16;
+  string created_at = 17;
+}
+
+// 查询商户操作日志请求。
+message ListMerchantOperateLogsReq {
+  int64 page = 1;
+  int64 page_size = 2;
+  uint64 merchant_id = 3;
+  uint64 operator = 4;
+  string permission_code = 5;
+  string ip = 6;
+  string code = 7;
+  string start_time = 8;
+  string end_time = 9;
+}
+
+// 查询商户操作日志响应。
+message ListMerchantOperateLogsResp {
+  int64 total = 1;
+  repeated MerchantOperateLogInfo items = 2;
+}
+
+// 商户及账号状态变更审计条目。
+message MerchantStatusLogInfo {
+  uint64 id = 1;
+  int32 target_type = 2; // 1:商户; 2:商户子账号
+  uint64 target_id = 3;
+  uint64 merchant_id = 4;
+  string merchant_no = 5;
+  string merchant_name = 6;
+  string field_name = 7;
+  string before_value = 8;
+  string after_value = 9;
+  int32 trigger_type = 10; // 1:系统自动; 2:运营后台; 3:商户后台
+  uint64 operator_id = 11;
+  string reason = 12;
+  string created_at = 13;
+}
+
+// 查询商户状态变更日志请求。
+message ListMerchantStatusLogsReq {
+  int64 page = 1;
+  int64 page_size = 2;
+  uint64 merchant_id = 3;
+  int32 target_type = 4;
+  string field_name = 5;
+  string start_time = 6;
+  string end_time = 7;
+}
+
+// 查询商户状态变更日志响应。
+message ListMerchantStatusLogsResp {
+  int64 total = 1;
+  repeated MerchantStatusLogInfo items = 2;
+}
+
+// 商户 KYB 合规资质信息。
+message MerchantKYBInfo {
+  uint64 id = 1;
+  uint64 merchant_id = 2;
+  string merchant_no = 3;
+  string merchant_name = 4;
+  string legal_name = 5;
+  string dba_name = 6;
+  int32 entity_type = 7; // 1:公司; 2:个体/独资; 3:合伙
+  string reg_country = 8;
+  string reg_no = 9;
+  string tax_id = 10;
+  string mcc = 11;
+  string website_url = 12;
+  string reg_address = 13;
+  string contact_name = 14;
+  string contact_email = 15;
+  string ubo_info = 16;
+  string documents = 17;
+  int32 kyb_status = 18; // 0:未提交; 1:审核中; 2:已通过; 3:已驳回; 4:待复审
+  string reject_reason = 19;
+  uint64 reviewed_by = 20;
+  string reviewed_at = 21;
+  string created_at = 22;
+  string updated_at = 23;
+}
+
+message ListMerchantKYBsReq {
+  int64 page = 1;
+  int64 page_size = 2;
+  uint64 merchant_id = 3;
+  int32 kyb_status = 4; // -1 或 filter_status=false 表示全部
+  bool filter_status = 5;
+  string reg_country = 6;
+  string keyword = 7;
+}
+
+message ListMerchantKYBsResp {
+  int64 total = 1;
+  repeated MerchantKYBInfo items = 2;
+}
+
+message GetMerchantKYBReq {
+  uint64 merchant_id = 1;
+}
+
+message GetMerchantKYBResp {
+  bool exists = 1;
+  MerchantKYBInfo kyb = 2;
+}
+
+message UpsertMerchantKYBReq {
+  uint64 merchant_id = 1;
+  string legal_name = 2;
+  string dba_name = 3;
+  int32 entity_type = 4;
+  string reg_country = 5;
+  string reg_no = 6;
+  string tax_id = 7;
+  string mcc = 8;
+  string website_url = 9;
+  string reg_address = 10;
+  string contact_name = 11;
+  string contact_email = 12;
+  string ubo_info = 13;
+  string documents = 14;
+  bool submit_for_review = 15;
+  uint64 operator_id = 16;
+}
+
+message UpsertMerchantKYBResp {
+  MerchantKYBInfo kyb = 1;
+}
+
+message ReviewMerchantKYBReq {
+  uint64 merchant_id = 1;
+  int32 target_status = 2; // 2:已通过; 3:已驳回; 4:待复审
+  string reject_reason = 3;
+  uint64 operator_id = 4;
+}
+
+message ReviewMerchantKYBResp {
+  MerchantKYBInfo kyb = 1;
+}
+
+// 商户配置模板信息。
+message MerchantConfigTemplateInfo {
+  uint64 id = 1;
+  string template_no = 2;
+  string template_name = 3;
+  string description = 4;
+  uint32 version = 5;
+  string config_payload = 6;
+  uint32 used_count = 7;
+  int32 status = 8; // 1:启用; 2:停用
+  uint64 created_by = 9;
+  uint64 updated_by = 10;
+  string created_at = 11;
+  string updated_at = 12;
+}
+
+message ListMerchantTemplatesReq {
+  int64 page = 1;
+  int64 page_size = 2;
+  int32 status = 3;
+  string keyword = 4;
+}
+
+message ListMerchantTemplatesResp {
+  int64 total = 1;
+  repeated MerchantConfigTemplateInfo items = 2;
+}
+
+message UpsertMerchantTemplateReq {
+  uint64 id = 1;
+  string template_no = 2;
+  string template_name = 3;
+  string description = 4;
+  string config_payload = 5;
+  int32 status = 6;
+  uint64 operator_id = 7;
+}
+
+message UpsertMerchantTemplateResp {
+  MerchantConfigTemplateInfo template = 1;
+}
+
+message DeleteMerchantTemplateReq {
+  uint64 id = 1;
+  uint64 operator_id = 2;
+}
+
+message DeleteMerchantTemplateResp {
+  bool deleted = 1;
+}
+
+message IncrementTemplateUsageReq {
+  uint64 id = 1;
+}
+
+message IncrementTemplateUsageResp {
+  uint32 used_count = 1;
+}
+
+// 商户批量修改任务主信息（代收/代付严格隔离）。
+message MerchantBatchTaskInfo {
+  uint64 id = 1;
+  string batch_no = 2;
+  int32 biz_type = 3; // 1:代收; 2:代付
+  string change_fields = 4;
+  int32 method_op_type = 5; // 0:不改; 1:增加; 2:移除; 3:替换
+  string new_config_payload = 6;
+  uint32 total_count = 7;
+  uint32 success_count = 8;
+  uint32 failed_count = 9;
+  uint32 skipped_count = 10;
+  int32 status = 11; // 1:待审批; 2:执行中; 3:全部成功; 4:部分成功; 5:全部失败; 6:已驳回
+  string reason = 12;
+  uint64 operator_id = 13;
+  uint64 reviewer_id = 14;
+  string reviewed_at = 15;
+  string finished_at = 16;
+  string created_at = 17;
+  string updated_at = 18;
+}
+
+// 商户批量修改任务单户明细。
+message MerchantBatchTaskItemInfo {
+  uint64 id = 1;
+  string batch_no = 2;
+  uint64 merchant_id = 3;
+  string merchant_no = 4;
+  string merchant_name = 5;
+  string before_config = 6;
+  string after_config = 7;
+  int32 status = 8; // 1:待执行; 2:成功; 3:失败; 4:跳过
+  string fail_reason = 9;
+  string executed_at = 10;
+  string created_at = 11;
+}
+
+message CreateMerchantBatchTaskReq {
+  string batch_no = 1;
+  int32 biz_type = 2; // 1:代收; 2:代付
+  string change_fields = 3;
+  int32 method_op_type = 4;
+  string new_config_payload = 5;
+  repeated uint64 merchant_ids = 6;
+  string reason = 7;
+  uint64 operator_id = 8;
+}
+
+message CreateMerchantBatchTaskResp {
+  MerchantBatchTaskInfo task = 1;
+  repeated MerchantBatchTaskItemInfo items = 2;
+}
+
+message ListMerchantBatchTasksReq {
+  int64 page = 1;
+  int64 page_size = 2;
+  int32 biz_type = 3;
+  int32 status = 4;
+  string batch_no = 5;
+}
+
+message ListMerchantBatchTasksResp {
+  int64 total = 1;
+  repeated MerchantBatchTaskInfo items = 2;
+}
+
+message GetMerchantBatchTaskReq {
+  string batch_no = 1;
+}
+
+message GetMerchantBatchTaskResp {
+  MerchantBatchTaskInfo task = 1;
+  repeated MerchantBatchTaskItemInfo items = 2;
+}
+
+message BatchTaskItemResult {
+  uint64 merchant_id = 1;
+  int32 status = 2; // 2:成功; 3:失败; 4:跳过
+  string before_config = 3;
+  string after_config = 4;
+  string fail_reason = 5;
+}
+
+message FinalizeMerchantBatchTaskReq {
+  string batch_no = 1;
+  int32 action = 2; // 1:审批通过并提交执行结果; 2:驳回
+  uint64 reviewer_id = 3;
+  string reject_reason = 4;
+  repeated BatchTaskItemResult item_results = 5;
+}
+
+message FinalizeMerchantBatchTaskResp {
+  MerchantBatchTaskInfo task = 1;
+  repeated MerchantBatchTaskItemInfo items = 2;
+}
+
 service Merchant {
   rpc CreateMerchant(CreateMerchantReq) returns (CreateMerchantResp);
   rpc GetMerchant(GetMerchantReq) returns (GetMerchantResp);
   rpc ListMerchants(ListMerchantsReq) returns (ListMerchantsResp);
   rpc UpdateMerchantStatus(UpdateMerchantStatusReq) returns (UpdateMerchantStatusResp);
   rpc BindReferrer(BindReferrerReq) returns (BindReferrerResp);
+  rpc UnbindReferrer(UnbindReferrerReq) returns (UnbindReferrerResp);
   rpc VerifyMerchantAccess(VerifyMerchantAccessReq) returns (VerifyMerchantAccessResp);
   rpc ListReferrers(ListReferrersReq) returns (ListReferrersResp);
   rpc CheckMerchantNo(CheckMerchantNoReq) returns (CheckMerchantNoResp);
@@ -460,4 +825,19 @@ service Merchant {
   rpc ResetMerchantUserCredential(ResetMerchantUserCredentialReq) returns (ResetMerchantUserCredentialResp);
   rpc ListMerchantApps(ListMerchantAppsReq) returns (ListMerchantAppsResp);
   rpc UpsertMerchantApp(UpsertMerchantAppReq) returns (UpsertMerchantAppResp);
+  rpc ListMerchantLoginLogs(ListMerchantLoginLogsReq) returns (ListMerchantLoginLogsResp);
+  rpc ListMerchantOperateLogs(ListMerchantOperateLogsReq) returns (ListMerchantOperateLogsResp);
+  rpc ListMerchantStatusLogs(ListMerchantStatusLogsReq) returns (ListMerchantStatusLogsResp);
+  rpc ListMerchantKYBs(ListMerchantKYBsReq) returns (ListMerchantKYBsResp);
+  rpc GetMerchantKYB(GetMerchantKYBReq) returns (GetMerchantKYBResp);
+  rpc UpsertMerchantKYB(UpsertMerchantKYBReq) returns (UpsertMerchantKYBResp);
+  rpc ReviewMerchantKYB(ReviewMerchantKYBReq) returns (ReviewMerchantKYBResp);
+  rpc ListMerchantTemplates(ListMerchantTemplatesReq) returns (ListMerchantTemplatesResp);
+  rpc UpsertMerchantTemplate(UpsertMerchantTemplateReq) returns (UpsertMerchantTemplateResp);
+  rpc DeleteMerchantTemplate(DeleteMerchantTemplateReq) returns (DeleteMerchantTemplateResp);
+  rpc IncrementTemplateUsage(IncrementTemplateUsageReq) returns (IncrementTemplateUsageResp);
+  rpc CreateMerchantBatchTask(CreateMerchantBatchTaskReq) returns (CreateMerchantBatchTaskResp);
+  rpc ListMerchantBatchTasks(ListMerchantBatchTasksReq) returns (ListMerchantBatchTasksResp);
+  rpc GetMerchantBatchTask(GetMerchantBatchTaskReq) returns (GetMerchantBatchTaskResp);
+  rpc FinalizeMerchantBatchTask(FinalizeMerchantBatchTaskReq) returns (FinalizeMerchantBatchTaskResp);
 }

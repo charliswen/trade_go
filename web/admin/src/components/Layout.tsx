@@ -1,8 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Outlet, useLocation } from 'react-router-dom';
+import { Outlet, useBlocker, useLocation } from 'react-router-dom';
 import { ApiError } from '@trade/shared';
 import { ArrowRight, Lock, RefreshCw } from 'lucide-react';
+import { UnsavedConfirmDialog } from '@/components/ui';
 import { adminApi } from '@/lib/api';
+import {
+  clearAllUnsavedChanges,
+  hasUnsavedChanges,
+  installGlobalUnsavedGuard,
+} from '@/lib/unsavedGuard';
 
 type AuthState = 'checking' | 'authenticated' | 'unauthenticated' | 'error';
 
@@ -10,6 +16,17 @@ export function Layout() {
   const location = useLocation();
   const [authState, setAuthState] = useState<AuthState>('checking');
   const [errorMessage, setErrorMessage] = useState('');
+
+  useEffect(() => installGlobalUnsavedGuard(), []);
+
+  useEffect(() => {
+    clearAllUnsavedChanges();
+  }, [location.pathname]);
+
+  const blocker = useBlocker(
+    ({ currentLocation, nextLocation }) =>
+      currentLocation.pathname !== nextLocation.pathname && hasUnsavedChanges(),
+  );
 
   // 当嵌入在 platform_admin 同源 iframe 中时，实时向宿主上报内部路由变更以同步菜单高亮、标题与 URL。
   useEffect(() => {
@@ -103,6 +120,19 @@ export function Layout() {
           <Outlet />
         </main>
       )}
+
+      <UnsavedConfirmDialog
+        open={blocker.state === 'blocked'}
+        title="当前页面有未保存内容"
+        description="您填写的内容尚未保存，切换页面将导致已填内容丢失。确定要离开吗？"
+        confirmLabel="放弃并离开"
+        cancelLabel="留在当前页"
+        onCancel={() => blocker.reset?.()}
+        onConfirm={() => {
+          clearAllUnsavedChanges();
+          blocker.proceed?.();
+        }}
+      />
     </div>
   );
 }

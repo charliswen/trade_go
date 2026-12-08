@@ -16,8 +16,11 @@ import (
 	"google.golang.org/grpc/status"
 
 	"trade_go/app/admin_api/handler"
+	"trade_go/app/admin_api/perm"
 	"trade_go/app/admin_api/svc"
 	"trade_go/app/merchant/rpc/pb"
+	payinpb "trade_go/app/payin/rpc/pb"
+	payoutpb "trade_go/app/payout/rpc/pb"
 	"trade_go/pkg/adminauth"
 	"trade_go/pkg/errx"
 	"trade_go/pkg/health"
@@ -27,22 +30,40 @@ import (
 type stubMerchantRPC struct {
 	err error
 
-	lastListReq         *pb.ListMerchantsReq
-	lastCheckNoReq      *pb.CheckMerchantNoReq
-	lastCreateReq       *pb.CreateMerchantReq
-	lastGetReq          *pb.GetMerchantReq
-	lastUpdateReq       *pb.UpdateMerchantReq
-	lastStatusReq       *pb.UpdateMerchantStatusReq
-	lastPortalIPReq     *pb.UpdateMerchantPortalIPReq
-	lastBindReferrerReq *pb.BindReferrerReq
-	lastListUsersReq    *pb.ListMerchantUsersReq
-	lastUserStatusReq   *pb.UpdateMerchantUserStatusReq
-	lastResetCredReq    *pb.ResetMerchantUserCredentialReq
-	lastListAppsReq     *pb.ListMerchantAppsReq
-	lastUpsertAppReq    *pb.UpsertMerchantAppReq
-	lastListGroupsReq   *pb.ListMerchantGroupsReq
-	lastCreateGroupReq  *pb.CreateMerchantGroupReq
-	lastUpdateGroupReq  *pb.UpdateMerchantGroupReq
+	lastListReq              *pb.ListMerchantsReq
+	lastCheckNoReq           *pb.CheckMerchantNoReq
+	lastCreateReq            *pb.CreateMerchantReq
+	lastGetReq               *pb.GetMerchantReq
+	lastUpdateReq            *pb.UpdateMerchantReq
+	lastStatusReq            *pb.UpdateMerchantStatusReq
+	lastPortalIPReq          *pb.UpdateMerchantPortalIPReq
+	lastBindReferrerReq      *pb.BindReferrerReq
+	lastUnbindReferrerReq    *pb.UnbindReferrerReq
+	lastListReferrersReq     *pb.ListReferrersReq
+	lastListUsersReq         *pb.ListMerchantUsersReq
+	lastUserStatusReq        *pb.UpdateMerchantUserStatusReq
+	lastResetCredReq         *pb.ResetMerchantUserCredentialReq
+	lastListAppsReq          *pb.ListMerchantAppsReq
+	lastUpsertAppReq         *pb.UpsertMerchantAppReq
+	lastListGroupsReq        *pb.ListMerchantGroupsReq
+	lastCreateGroupReq       *pb.CreateMerchantGroupReq
+	lastUpdateGroupReq       *pb.UpdateMerchantGroupReq
+	lastListLoginLogsReq     *pb.ListMerchantLoginLogsReq
+	lastListOperLogsReq      *pb.ListMerchantOperateLogsReq
+	lastListStatusLogsReq    *pb.ListMerchantStatusLogsReq
+	lastListKYBsReq          *pb.ListMerchantKYBsReq
+	lastGetKYBReq            *pb.GetMerchantKYBReq
+	lastUpsertKYBReq         *pb.UpsertMerchantKYBReq
+	lastReviewKYBReq         *pb.ReviewMerchantKYBReq
+	lastListTemplatesReq     *pb.ListMerchantTemplatesReq
+	lastUpsertTemplateReq    *pb.UpsertMerchantTemplateReq
+	lastDeleteTemplateReq    *pb.DeleteMerchantTemplateReq
+	lastUseTemplateReq       *pb.IncrementTemplateUsageReq
+	lastCreateBatchTaskReq   *pb.CreateMerchantBatchTaskReq
+	lastListBatchTasksReq    *pb.ListMerchantBatchTasksReq
+	lastGetBatchTaskReq      *pb.GetMerchantBatchTaskReq
+	lastFinalizeBatchTaskReq *pb.FinalizeMerchantBatchTaskReq
+	getBatchTaskResp         *pb.GetMerchantBatchTaskResp
 }
 
 func (s *stubMerchantRPC) CreateMerchant(_ context.Context, in *pb.CreateMerchantReq, _ ...grpc.CallOption) (*pb.CreateMerchantResp, error) {
@@ -93,11 +114,23 @@ func (s *stubMerchantRPC) BindReferrer(_ context.Context, in *pb.BindReferrerReq
 	return &pb.BindReferrerResp{BindingId: 9}, nil
 }
 
+func (s *stubMerchantRPC) UnbindReferrer(_ context.Context, in *pb.UnbindReferrerReq, _ ...grpc.CallOption) (*pb.UnbindReferrerResp, error) {
+	s.lastUnbindReferrerReq = in
+	if s.err != nil {
+		return nil, s.err
+	}
+	return &pb.UnbindReferrerResp{Ok: true}, nil
+}
+
 func (s *stubMerchantRPC) VerifyMerchantAccess(_ context.Context, _ *pb.VerifyMerchantAccessReq, _ ...grpc.CallOption) (*pb.VerifyMerchantAccessResp, error) {
 	return &pb.VerifyMerchantAccessResp{Allowed: true}, nil
 }
 
-func (s *stubMerchantRPC) ListReferrers(_ context.Context, _ *pb.ListReferrersReq, _ ...grpc.CallOption) (*pb.ListReferrersResp, error) {
+func (s *stubMerchantRPC) ListReferrers(_ context.Context, in *pb.ListReferrersReq, _ ...grpc.CallOption) (*pb.ListReferrersResp, error) {
+	s.lastListReferrersReq = in
+	if s.err != nil {
+		return nil, s.err
+	}
 	return &pb.ListReferrersResp{}, nil
 }
 
@@ -218,6 +251,133 @@ func (s *stubMerchantRPC) AuthenticateMerchantUser(_ context.Context, _ *pb.Auth
 		return nil, s.err
 	}
 	return &pb.AuthenticateMerchantUserResp{Authenticated: true}, nil
+}
+
+func (s *stubMerchantRPC) ListMerchantLoginLogs(_ context.Context, in *pb.ListMerchantLoginLogsReq, _ ...grpc.CallOption) (*pb.ListMerchantLoginLogsResp, error) {
+	s.lastListLoginLogsReq = in
+	if s.err != nil {
+		return nil, s.err
+	}
+	return &pb.ListMerchantLoginLogsResp{Total: 1, Items: []*pb.MerchantLoginLogInfo{{Id: 1, MerchantId: in.MerchantId, UserName: "alice"}}}, nil
+}
+
+func (s *stubMerchantRPC) ListMerchantOperateLogs(_ context.Context, in *pb.ListMerchantOperateLogsReq, _ ...grpc.CallOption) (*pb.ListMerchantOperateLogsResp, error) {
+	s.lastListOperLogsReq = in
+	if s.err != nil {
+		return nil, s.err
+	}
+	return &pb.ListMerchantOperateLogsResp{Total: 1, Items: []*pb.MerchantOperateLogInfo{{Id: 2, MerchantId: in.MerchantId, PermissionCode: "payin:order:list"}}}, nil
+}
+
+func (s *stubMerchantRPC) ListMerchantStatusLogs(_ context.Context, in *pb.ListMerchantStatusLogsReq, _ ...grpc.CallOption) (*pb.ListMerchantStatusLogsResp, error) {
+	s.lastListStatusLogsReq = in
+	if s.err != nil {
+		return nil, s.err
+	}
+	return &pb.ListMerchantStatusLogsResp{Total: 1, Items: []*pb.MerchantStatusLogInfo{{Id: 3, MerchantId: in.MerchantId, FieldName: "status"}}}, nil
+}
+
+func (s *stubMerchantRPC) ListMerchantKYBs(_ context.Context, in *pb.ListMerchantKYBsReq, _ ...grpc.CallOption) (*pb.ListMerchantKYBsResp, error) {
+	s.lastListKYBsReq = in
+	if s.err != nil {
+		return nil, s.err
+	}
+	return &pb.ListMerchantKYBsResp{Total: 1, Items: []*pb.MerchantKYBInfo{{Id: 1, MerchantId: in.MerchantId, LegalName: "Acme Ltd", KybStatus: 1}}}, nil
+}
+
+func (s *stubMerchantRPC) GetMerchantKYB(_ context.Context, in *pb.GetMerchantKYBReq, _ ...grpc.CallOption) (*pb.GetMerchantKYBResp, error) {
+	s.lastGetKYBReq = in
+	if s.err != nil {
+		return nil, s.err
+	}
+	return &pb.GetMerchantKYBResp{Exists: true, Kyb: &pb.MerchantKYBInfo{Id: 1, MerchantId: in.MerchantId, LegalName: "Acme Ltd", KybStatus: 1}}, nil
+}
+
+func (s *stubMerchantRPC) UpsertMerchantKYB(_ context.Context, in *pb.UpsertMerchantKYBReq, _ ...grpc.CallOption) (*pb.UpsertMerchantKYBResp, error) {
+	s.lastUpsertKYBReq = in
+	if s.err != nil {
+		return nil, s.err
+	}
+	return &pb.UpsertMerchantKYBResp{Kyb: &pb.MerchantKYBInfo{Id: 1, MerchantId: in.MerchantId, LegalName: in.LegalName, KybStatus: 1}}, nil
+}
+
+func (s *stubMerchantRPC) ReviewMerchantKYB(_ context.Context, in *pb.ReviewMerchantKYBReq, _ ...grpc.CallOption) (*pb.ReviewMerchantKYBResp, error) {
+	s.lastReviewKYBReq = in
+	if s.err != nil {
+		return nil, s.err
+	}
+	return &pb.ReviewMerchantKYBResp{Kyb: &pb.MerchantKYBInfo{Id: 1, MerchantId: in.MerchantId, KybStatus: in.TargetStatus, RejectReason: in.RejectReason}}, nil
+}
+
+func (s *stubMerchantRPC) ListMerchantTemplates(_ context.Context, in *pb.ListMerchantTemplatesReq, _ ...grpc.CallOption) (*pb.ListMerchantTemplatesResp, error) {
+	s.lastListTemplatesReq = in
+	if s.err != nil {
+		return nil, s.err
+	}
+	return &pb.ListMerchantTemplatesResp{Total: 1, Items: []*pb.MerchantConfigTemplateInfo{{Id: 2, TemplateNo: "TM1", TemplateName: "BR Default", Version: 1, Status: 1}}}, nil
+}
+
+func (s *stubMerchantRPC) UpsertMerchantTemplate(_ context.Context, in *pb.UpsertMerchantTemplateReq, _ ...grpc.CallOption) (*pb.UpsertMerchantTemplateResp, error) {
+	s.lastUpsertTemplateReq = in
+	if s.err != nil {
+		return nil, s.err
+	}
+	return &pb.UpsertMerchantTemplateResp{Template: &pb.MerchantConfigTemplateInfo{Id: 2, TemplateNo: "TM1", TemplateName: in.TemplateName, Version: 2, Status: in.Status}}, nil
+}
+
+func (s *stubMerchantRPC) DeleteMerchantTemplate(_ context.Context, in *pb.DeleteMerchantTemplateReq, _ ...grpc.CallOption) (*pb.DeleteMerchantTemplateResp, error) {
+	s.lastDeleteTemplateReq = in
+	if s.err != nil {
+		return nil, s.err
+	}
+	return &pb.DeleteMerchantTemplateResp{Deleted: true}, nil
+}
+
+func (s *stubMerchantRPC) IncrementTemplateUsage(_ context.Context, in *pb.IncrementTemplateUsageReq, _ ...grpc.CallOption) (*pb.IncrementTemplateUsageResp, error) {
+	s.lastUseTemplateReq = in
+	if s.err != nil {
+		return nil, s.err
+	}
+	return &pb.IncrementTemplateUsageResp{UsedCount: 3}, nil
+}
+
+func (s *stubMerchantRPC) CreateMerchantBatchTask(_ context.Context, in *pb.CreateMerchantBatchTaskReq, _ ...grpc.CallOption) (*pb.CreateMerchantBatchTaskResp, error) {
+	s.lastCreateBatchTaskReq = in
+	if s.err != nil {
+		return nil, s.err
+	}
+	return &pb.CreateMerchantBatchTaskResp{
+		Task: &pb.MerchantBatchTaskInfo{Id: 1, BatchNo: in.BatchNo, BizType: in.BizType, Status: 1, OperatorId: in.OperatorId},
+	}, nil
+}
+
+func (s *stubMerchantRPC) ListMerchantBatchTasks(_ context.Context, in *pb.ListMerchantBatchTasksReq, _ ...grpc.CallOption) (*pb.ListMerchantBatchTasksResp, error) {
+	s.lastListBatchTasksReq = in
+	if s.err != nil {
+		return nil, s.err
+	}
+	return &pb.ListMerchantBatchTasksResp{Total: 1, Items: []*pb.MerchantBatchTaskInfo{{Id: 1, BatchNo: "BT1", BizType: 1, Status: 1}}}, nil
+}
+
+func (s *stubMerchantRPC) GetMerchantBatchTask(_ context.Context, in *pb.GetMerchantBatchTaskReq, _ ...grpc.CallOption) (*pb.GetMerchantBatchTaskResp, error) {
+	s.lastGetBatchTaskReq = in
+	if s.err != nil {
+		return nil, s.err
+	}
+	if s.getBatchTaskResp != nil {
+		return s.getBatchTaskResp, nil
+	}
+	return &pb.GetMerchantBatchTaskResp{Task: &pb.MerchantBatchTaskInfo{Id: 1, BatchNo: in.BatchNo, BizType: 1, Status: 1, OperatorId: 701}}, nil
+}
+
+func (s *stubMerchantRPC) FinalizeMerchantBatchTask(_ context.Context, in *pb.FinalizeMerchantBatchTaskReq, _ ...grpc.CallOption) (*pb.FinalizeMerchantBatchTaskResp, error) {
+	s.lastFinalizeBatchTaskReq = in
+	if s.err != nil {
+		return nil, s.err
+	}
+	return &pb.FinalizeMerchantBatchTaskResp{
+		Task: &pb.MerchantBatchTaskInfo{Id: 1, BatchNo: in.BatchNo, Status: 3, ReviewerId: in.ReviewerId},
+	}, nil
 }
 
 // buildMerchantTestRouter 将全部 admin_api 路由挂入真实 go-zero 路由器，验证路径匹配与 pathvar 参数提取。
@@ -525,5 +685,311 @@ func TestMerchantHandlersValidationAndErrorMapping(t *testing.T) {
 		if errBody.Code != tc.wantCode {
 			t.Fatalf("grpc %v -> errCode %q, want %q", tc.grpcCode, errBody.Code, tc.wantCode)
 		}
+	}
+}
+
+// TestMerchantAuditLogsParamsAndPermissions 验证 3 条审计日志路由与 :id 共存、参数透传及 403 权限拦截。
+func TestMerchantAuditLogsParamsAndPermissions(t *testing.T) {
+	stub := &stubMerchantRPC{}
+	svcCtx := &svc.ServiceContext{
+		HealthProbe: health.NewProbe("trade-admin-api-test", time.Second),
+		MerchantRpc: stub,
+	}
+	r := router.NewRouter()
+	for _, sp := range handler.BuildRouteSpecs(svcCtx) {
+		h := sp.Handler
+		if sp.Auth == handler.AuthPerm {
+			h = adminauth.RequireAnyPermission(sp.Perms...)(h)
+		}
+		if err := r.Handle(sp.Method, sp.Path, h); err != nil {
+			t.Fatalf("register route %s %s failed: %v", sp.Method, sp.Path, err)
+		}
+	}
+
+	viewAdmin := permFinanceAdmin(701, perm.MerchantView)
+	noPermAdmin := permFinanceAdmin(702, perm.FinanceView)
+
+	if rec := performIMReq(r, viewAdmin, http.MethodGet, "/v1/merchants/logs/login?page=2&page_size=15&merchant_id=9&user_name=alice&ip=1.2.3.4&code=200&start_time=2026-12-01&end_time=2026-12-08", ""); rec.Code != http.StatusOK {
+		t.Fatalf("GET /v1/merchants/logs/login status = %d, body=%s", rec.Code, rec.Body.String())
+	}
+	if stub.lastListLoginLogsReq == nil || stub.lastListLoginLogsReq.Page != 2 || stub.lastListLoginLogsReq.PageSize != 15 ||
+		stub.lastListLoginLogsReq.MerchantId != 9 || stub.lastListLoginLogsReq.UserName != "alice" ||
+		stub.lastListLoginLogsReq.Ip != "1.2.3.4" || stub.lastListLoginLogsReq.Code != "200" ||
+		stub.lastListLoginLogsReq.StartTime != "2026-12-01" || stub.lastListLoginLogsReq.EndTime != "2026-12-08" {
+		t.Fatalf("unexpected ListMerchantLoginLogsReq: %+v", stub.lastListLoginLogsReq)
+	}
+
+	if rec := performIMReq(r, viewAdmin, http.MethodGet, "/v1/merchants/logs/operate?page=1&page_size=25&merchant_id=9&operator=88&permission_code=payin:order:list&ip=5.6.7.8&code=200", ""); rec.Code != http.StatusOK {
+		t.Fatalf("GET /v1/merchants/logs/operate status = %d", rec.Code)
+	}
+	if stub.lastListOperLogsReq == nil || stub.lastListOperLogsReq.Operator != 88 ||
+		stub.lastListOperLogsReq.PermissionCode != "payin:order:list" || stub.lastListOperLogsReq.Ip != "5.6.7.8" {
+		t.Fatalf("unexpected ListMerchantOperateLogsReq: %+v", stub.lastListOperLogsReq)
+	}
+
+	if rec := performIMReq(r, viewAdmin, http.MethodGet, "/v1/merchants/logs/status?page=1&page_size=30&merchant_id=9&target_type=2&field_name=status", ""); rec.Code != http.StatusOK {
+		t.Fatalf("GET /v1/merchants/logs/status status = %d", rec.Code)
+	}
+	if stub.lastListStatusLogsReq == nil || stub.lastListStatusLogsReq.TargetType != 2 || stub.lastListStatusLogsReq.FieldName != "status" {
+		t.Fatalf("unexpected ListMerchantStatusLogsReq: %+v", stub.lastListStatusLogsReq)
+	}
+
+	for _, path := range []string{"/v1/merchants/logs/login", "/v1/merchants/logs/operate", "/v1/merchants/logs/status"} {
+		if rec := performIMReq(r, noPermAdmin, http.MethodGet, path, ""); rec.Code != http.StatusForbidden {
+			t.Fatalf("noPerm GET %s code = %d, want 403", path, rec.Code)
+		}
+	}
+}
+
+type govPayinRPC struct {
+	stubPayinRPC
+	listProdCalls   int
+	upsertProdCalls int
+	listFeeCalls    int
+	upsertFeeCalls  int
+	failFeeTarget   string
+}
+
+func (g *govPayinRPC) ListPayinMerchantProducts(ctx context.Context, in *payinpb.ListPayinMerchantProductsReq, opts ...grpc.CallOption) (*payinpb.ListPayinMerchantProductsResp, error) {
+	g.listProdCalls++
+	return g.stubPayinRPC.ListPayinMerchantProducts(ctx, in, opts...)
+}
+
+func (g *govPayinRPC) UpsertPayinMerchantProduct(ctx context.Context, in *payinpb.UpsertPayinMerchantProductReq, opts ...grpc.CallOption) (*payinpb.UpsertPayinMerchantProductResp, error) {
+	g.upsertProdCalls++
+	return g.stubPayinRPC.UpsertPayinMerchantProduct(ctx, in, opts...)
+}
+
+func (g *govPayinRPC) ListPayinFeeRules(ctx context.Context, in *payinpb.ListPayinFeeRulesReq, opts ...grpc.CallOption) (*payinpb.ListPayinFeeRulesResp, error) {
+	g.listFeeCalls++
+	return g.stubPayinRPC.ListPayinFeeRules(ctx, in, opts...)
+}
+
+func (g *govPayinRPC) UpsertPayinFeeRule(ctx context.Context, in *payinpb.UpsertPayinFeeRuleReq, opts ...grpc.CallOption) (*payinpb.UpsertPayinFeeRuleResp, error) {
+	g.upsertFeeCalls++
+	if g.failFeeTarget != "" && in.TargetValue == g.failFeeTarget {
+		return nil, status.Error(codes.InvalidArgument, "invalid payin fee rate for merchant")
+	}
+	return g.stubPayinRPC.UpsertPayinFeeRule(ctx, in, opts...)
+}
+
+type govPayoutRPC struct {
+	stubPayoutRPC
+	listProdCalls     int
+	upsertProdCalls   int
+	listFeeCalls      int
+	upsertFeeCalls    int
+	listPolicyCalls   int
+	upsertPolicyCalls int
+}
+
+func (g *govPayoutRPC) ListPayoutMerchantProducts(ctx context.Context, in *payoutpb.ListPayoutMerchantProductsReq, opts ...grpc.CallOption) (*payoutpb.ListPayoutMerchantProductsResp, error) {
+	g.listProdCalls++
+	return g.stubPayoutRPC.ListPayoutMerchantProducts(ctx, in, opts...)
+}
+
+func (g *govPayoutRPC) UpsertPayoutMerchantProduct(ctx context.Context, in *payoutpb.UpsertPayoutMerchantProductReq, opts ...grpc.CallOption) (*payoutpb.UpsertPayoutMerchantProductResp, error) {
+	g.upsertProdCalls++
+	return g.stubPayoutRPC.UpsertPayoutMerchantProduct(ctx, in, opts...)
+}
+
+func (g *govPayoutRPC) ListPayoutFeeRules(ctx context.Context, in *payoutpb.ListPayoutFeeRulesReq, opts ...grpc.CallOption) (*payoutpb.ListPayoutFeeRulesResp, error) {
+	g.listFeeCalls++
+	return g.stubPayoutRPC.ListPayoutFeeRules(ctx, in, opts...)
+}
+
+func (g *govPayoutRPC) UpsertPayoutFeeRule(ctx context.Context, in *payoutpb.UpsertPayoutFeeRuleReq, opts ...grpc.CallOption) (*payoutpb.UpsertPayoutFeeRuleResp, error) {
+	g.upsertFeeCalls++
+	return g.stubPayoutRPC.UpsertPayoutFeeRule(ctx, in, opts...)
+}
+
+func (g *govPayoutRPC) ListPayoutMerchantPolicies(ctx context.Context, in *payoutpb.ListPayoutMerchantPoliciesReq, opts ...grpc.CallOption) (*payoutpb.ListPayoutMerchantPoliciesResp, error) {
+	g.listPolicyCalls++
+	return g.stubPayoutRPC.ListPayoutMerchantPolicies(ctx, in, opts...)
+}
+
+func (g *govPayoutRPC) UpsertPayoutMerchantPolicy(ctx context.Context, in *payoutpb.UpsertPayoutMerchantPolicyReq, opts ...grpc.CallOption) (*payoutpb.UpsertPayoutMerchantPolicyResp, error) {
+	g.upsertPolicyCalls++
+	return g.stubPayoutRPC.UpsertPayoutMerchantPolicy(ctx, in, opts...)
+}
+
+// TestMerchantGovernanceRoutesAndBatchOrchestration 验证 4C 治理路由权限、模板引用保护、Maker-Checker 复核、代收/代付严格隔离及单户失败隔离。
+func TestMerchantGovernanceRoutesAndBatchOrchestration(t *testing.T) {
+	merchantStub := &stubMerchantRPC{}
+	payinStub := &govPayinRPC{}
+	payoutStub := &govPayoutRPC{}
+	ledgerStub := &stubLedgerRPC{}
+
+	svcCtx := &svc.ServiceContext{
+		HealthProbe: health.NewProbe("trade-admin-api-test", time.Second),
+		MerchantRpc: merchantStub,
+		PayinRpc:    payinStub,
+		PayoutRpc:   payoutStub,
+		LedgerRpc:   ledgerStub,
+	}
+	r := router.NewRouter()
+	for _, sp := range handler.BuildRouteSpecs(svcCtx) {
+		h := sp.Handler
+		if sp.Auth == handler.AuthPerm {
+			h = adminauth.RequireAnyPermission(sp.Perms...)(h)
+		}
+		if err := r.Handle(sp.Method, sp.Path, h); err != nil {
+			t.Fatalf("register route %s %s failed: %v", sp.Method, sp.Path, err)
+		}
+	}
+
+	kybAdmin := permFinanceAdmin(701, perm.MerchantView, perm.MerchantKYBReview, perm.MerchantEdit, perm.MerchantTemplateManage, perm.MerchantBatchEdit)
+	reviewerAdmin := permFinanceAdmin(702, perm.MerchantBatchEdit)
+	noPermAdmin := permFinanceAdmin(703, perm.FinanceView)
+
+	// 1. KYB 路由透传与权限校验
+	if rec := performIMReq(r, kybAdmin, http.MethodGet, "/v1/merchant-kybs?page=1&page_size=20&kyb_status=0&reg_country=BR&keyword=acme", ""); rec.Code != http.StatusOK {
+		t.Fatalf("GET /v1/merchant-kybs status = %d, body=%s", rec.Code, rec.Body.String())
+	}
+	if merchantStub.lastListKYBsReq == nil || !merchantStub.lastListKYBsReq.FilterStatus || merchantStub.lastListKYBsReq.KybStatus != 0 || merchantStub.lastListKYBsReq.RegCountry != "BR" {
+		t.Fatalf("unexpected ListMerchantKYBsReq: %+v", merchantStub.lastListKYBsReq)
+	}
+	if rec := performIMReq(r, kybAdmin, http.MethodPut, "/v1/merchants/12/kyb", `{"legal_name":"Acme Corp","reg_country":"BR","mcc":"5999","submit_for_review":true}`); rec.Code != http.StatusOK {
+		t.Fatalf("PUT /v1/merchants/12/kyb status = %d, body=%s", rec.Code, rec.Body.String())
+	}
+	if merchantStub.lastUpsertKYBReq == nil || !merchantStub.lastUpsertKYBReq.SubmitForReview || merchantStub.lastUpsertKYBReq.Mcc != "5999" {
+		t.Fatalf("unexpected UpsertMerchantKYBReq: %+v", merchantStub.lastUpsertKYBReq)
+	}
+	if rec := performIMReq(r, kybAdmin, http.MethodPost, "/v1/merchants/12/kyb/review", `{"target_status":2}`); rec.Code != http.StatusOK {
+		t.Fatalf("POST /v1/merchants/12/kyb/review status = %d, body=%s", rec.Code, rec.Body.String())
+	}
+	if rec := performIMReq(r, noPermAdmin, http.MethodPost, "/v1/merchants/12/kyb/review", `{"target_status":2}`); rec.Code != http.StatusForbidden {
+		t.Fatalf("noPerm POST kyb review status = %d, want 403", rec.Code)
+	}
+
+	// 2. 模板管理与引用保护错误映射
+	if rec := performIMReq(r, kybAdmin, http.MethodPost, "/v1/merchant-templates", `{"template_name":"ID ECOM","config_payload":"{\"country_code\":\"ID\"}","status":1}`); rec.Code != http.StatusOK {
+		t.Fatalf("POST /v1/merchant-templates status = %d, body=%s", rec.Code, rec.Body.String())
+	}
+	if rec := performIMReq(r, kybAdmin, http.MethodPost, "/v1/merchant-templates/2/use", ""); rec.Code != http.StatusOK {
+		t.Fatalf("POST /v1/merchant-templates/2/use status = %d", rec.Code)
+	}
+	merchantStub.err = status.Error(codes.FailedPrecondition, "template is in use")
+	if rec := performIMReq(r, kybAdmin, http.MethodDelete, "/v1/merchant-templates/2", ""); rec.Code != http.StatusBadRequest {
+		t.Fatalf("DELETE referenced template status = %d, want 400", rec.Code)
+	}
+	merchantStub.err = nil
+
+	// 3. 批量任务 Maker-Checker 拦截（自己批自己 -> 403，且零下游调用）
+	merchantStub.getBatchTaskResp = &pb.GetMerchantBatchTaskResp{
+		Task: &pb.MerchantBatchTaskInfo{
+			Id:               1,
+			BatchNo:          "BT-PAYIN-1",
+			BizType:          1,
+			ChangeFields:     "payment_method,fee_rule,settle_policy",
+			MethodOpType:     1,
+			Status:           1,
+			OperatorId:       701,
+			NewConfigPayload: `{"payment_method":{"method_code":"PIX","country_code":"BR","currency":"BRL"},"fee_rule":{"fee_scene":1,"method_code":"PIX","country_code":"BR","currency":"BRL","calc_mode":1,"rate":"0.025"},"settle_policy":{"currency":"BRL","settle_cycle_type":2,"settle_days":1}}`,
+		},
+		Items: []*pb.MerchantBatchTaskItemInfo{
+			{MerchantId: 101, MerchantNo: "M101", Status: 1},
+			{MerchantId: 102, MerchantNo: "M102", Status: 1},
+		},
+	}
+	if rec := performIMReq(r, kybAdmin, http.MethodPost, "/v1/merchant-batch-tasks/BT-PAYIN-1/review", `{"action":1}`); rec.Code != http.StatusForbidden {
+		t.Fatalf("self review status = %d, want 403", rec.Code)
+	}
+	if payinStub.upsertProdCalls != 0 || payoutStub.upsertProdCalls != 0 || ledgerStub.lastUpsertPolicyReq != nil {
+		t.Fatalf("maker-checker violation should trigger 0 downstream RPCs")
+	}
+
+	// 4. 代收批次执行：M101 全成功，M102 费率报错单户失败隔离，PayoutRpc 0 调用
+	payinStub.failFeeTarget = "102"
+	if rec := performIMReq(r, reviewerAdmin, http.MethodPost, "/v1/merchant-batch-tasks/BT-PAYIN-1/review", `{"action":1}`); rec.Code != http.StatusOK {
+		t.Fatalf("payin review approve status = %d, body=%s", rec.Code, rec.Body.String())
+	}
+	if payoutStub.listProdCalls != 0 || payoutStub.upsertProdCalls != 0 || payoutStub.upsertFeeCalls != 0 || payoutStub.upsertPolicyCalls != 0 {
+		t.Fatalf("payin batch must never touch PayoutRpc")
+	}
+	if payinStub.upsertProdCalls != 2 || payinStub.upsertFeeCalls != 2 || ledgerStub.lastUpsertPolicyReq == nil {
+		t.Fatalf("expected PayinRpc + LedgerRpc calls, got prod=%d fee=%d policy=%v", payinStub.upsertProdCalls, payinStub.upsertFeeCalls, ledgerStub.lastUpsertPolicyReq)
+	}
+	if merchantStub.lastFinalizeBatchTaskReq == nil || len(merchantStub.lastFinalizeBatchTaskReq.ItemResults) != 2 {
+		t.Fatalf("unexpected FinalizeMerchantBatchTaskReq: %+v", merchantStub.lastFinalizeBatchTaskReq)
+	}
+	r0 := merchantStub.lastFinalizeBatchTaskReq.ItemResults[0]
+	r1 := merchantStub.lastFinalizeBatchTaskReq.ItemResults[1]
+	if r0.Status != 2 || r0.BeforeConfig == "" || r0.AfterConfig == "" {
+		t.Fatalf("expected merchant 101 success with snapshots, got %+v", r0)
+	}
+	if r1.Status != 3 || r1.FailReason == "" {
+		t.Fatalf("expected merchant 102 isolated failure, got %+v", r1)
+	}
+
+	// 5. 代付批次隔离执行：PayinRpc & LedgerRpc 零增量调用
+	prevPayinProd := payinStub.upsertProdCalls
+	prevPayinFee := payinStub.upsertFeeCalls
+	ledgerStub.lastUpsertPolicyReq = nil
+	merchantStub.getBatchTaskResp = &pb.GetMerchantBatchTaskResp{
+		Task: &pb.MerchantBatchTaskInfo{
+			Id:               2,
+			BatchNo:          "BT-PAYOUT-1",
+			BizType:          2,
+			ChangeFields:     "payment_method,fee_rule,payout_policy",
+			MethodOpType:     1,
+			Status:           1,
+			OperatorId:       701,
+			NewConfigPayload: `{"payment_method":{"method_code":"PIX_OUT","country_code":"BR","currency":"BRL"},"fee_rule":{"fee_scene":1,"method_code":"PIX_OUT","country_code":"BR","currency":"BRL","calc_mode":2,"fixed_fee":"2.00"},"payout_policy":{"currency":"BRL","deduct_mode":1,"balance_ratio_limit":"0.8"}}`,
+		},
+		Items: []*pb.MerchantBatchTaskItemInfo{
+			{MerchantId: 201, MerchantNo: "M201", Status: 1},
+		},
+	}
+	if rec := performIMReq(r, reviewerAdmin, http.MethodPost, "/v1/merchant-batch-tasks/BT-PAYOUT-1/review", `{"action":1}`); rec.Code != http.StatusOK {
+		t.Fatalf("payout review approve status = %d, body=%s", rec.Code, rec.Body.String())
+	}
+	if payinStub.upsertProdCalls != prevPayinProd || payinStub.upsertFeeCalls != prevPayinFee || ledgerStub.lastUpsertPolicyReq != nil {
+		t.Fatalf("payout batch must never touch PayinRpc or LedgerRpc")
+	}
+	if payoutStub.upsertProdCalls != 1 || payoutStub.upsertFeeCalls != 1 || payoutStub.upsertPolicyCalls != 1 {
+		t.Fatalf("expected PayoutRpc prod/fee/policy calls, got %d/%d/%d", payoutStub.upsertProdCalls, payoutStub.upsertFeeCalls, payoutStub.upsertPolicyCalls)
+	}
+
+	// 6. 驳回批次：直接结单，不调用下游
+	merchantStub.getBatchTaskResp.Task.BatchNo = "BT-REJECT-1"
+	if rec := performIMReq(r, reviewerAdmin, http.MethodPost, "/v1/merchant-batch-tasks/BT-REJECT-1/review", `{"action":2,"reject_reason":"费率配置有误"}`); rec.Code != http.StatusOK {
+		t.Fatalf("batch reject status = %d, body=%s", rec.Code, rec.Body.String())
+	}
+	if merchantStub.lastFinalizeBatchTaskReq.Action != 2 || payoutStub.upsertProdCalls != 1 {
+		t.Fatalf("reject should finalize directly without calling downstream RPCs")
+	}
+}
+
+func TestMerchantReferrerHandlers(t *testing.T) {
+	stub := &stubMerchantRPC{}
+	svcCtx := &svc.ServiceContext{
+		HealthProbe: health.NewProbe("trade-admin-api-test", time.Second),
+		MerchantRpc: stub,
+	}
+	r := router.NewRouter()
+	for _, sp := range handler.BuildRouteSpecs(svcCtx) {
+		h := sp.Handler
+		if sp.Auth == handler.AuthPerm {
+			h = adminauth.RequireAnyPermission(sp.Perms...)(h)
+		}
+		if err := r.Handle(sp.Method, sp.Path, h); err != nil {
+			t.Fatalf("register route %s %s failed: %v", sp.Method, sp.Path, err)
+		}
+	}
+	ac := permFinanceAdmin(88, perm.MerchantView, perm.MerchantEdit, perm.FinanceCommissionManage)
+
+	if rec := performIMReq(r, ac, http.MethodGet, "/v1/merchants/referrers?merchant_id=12&referrer_id=34&only_active=true", ""); rec.Code != http.StatusOK {
+		t.Fatalf("list referrers status = %d, body=%s", rec.Code, rec.Body.String())
+	}
+	if stub.lastListReferrersReq == nil || stub.lastListReferrersReq.MerchantId != 12 || stub.lastListReferrersReq.ReferrerId != 34 || !stub.lastListReferrersReq.OnlyActive {
+		t.Fatalf("unexpected ListReferrersReq: %+v", stub.lastListReferrersReq)
+	}
+
+	if rec := performIMReq(r, ac, http.MethodDelete, "/v1/merchants/12/referrers/56?reason=expired", ""); rec.Code != http.StatusOK {
+		t.Fatalf("unbind referrer status = %d, body=%s", rec.Code, rec.Body.String())
+	}
+	if stub.lastUnbindReferrerReq == nil || stub.lastUnbindReferrerReq.MerchantId != 12 || stub.lastUnbindReferrerReq.BindingId != 56 || stub.lastUnbindReferrerReq.OperatorId != 88 || stub.lastUnbindReferrerReq.Reason != "expired" {
+		t.Fatalf("unexpected UnbindReferrerReq: %+v", stub.lastUnbindReferrerReq)
 	}
 }

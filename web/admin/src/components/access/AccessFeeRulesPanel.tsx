@@ -8,7 +8,7 @@ import {
   type MerchantGroupInfo,
   type PaymentMethodInfo,
 } from '@/lib/api';
-import { Alert, Badge, Button, Card, Input, Label, Modal, PaginationBar, Select, useClientPagination } from '@/components/ui';
+import { Alert, Badge, Button, Card, CountrySelect, Input, Label, Modal, PaginationBar, Select, useClientPagination } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import {
   FEE_CALC_MODE_LABELS,
@@ -511,12 +511,10 @@ export function AccessFeeRulesPanel({
 
             <div>
               <Label>国家码（空不限）</Label>
-              <Input
+              <CountrySelect
                 value={countryCode}
-                onChange={(e) => setCountryCode(e.target.value.toUpperCase())}
-                maxLength={2}
-                placeholder="空不限 / BR"
-                className="font-mono uppercase"
+                emptyLabel="不限国家"
+                onChange={setCountryCode}
               />
             </div>
 

@@ -1,14 +1,11 @@
 package logic
 
 import (
-	"bytes"
 	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
-	"net/http"
 	"strings"
 	"time"
 
@@ -20,11 +17,10 @@ import (
 	"trade_go/app/im/model"
 	"trade_go/app/im/rpc/internal/svc"
 	"trade_go/app/im/rpc/pb"
-	"trade_go/pkg/httpx"
 	"trade_go/pkg/idgen"
 )
 
-// SendMessageLogic 负责按群分组编码幂等推送 IM 告警/通知消息，支持模板渲染与 Webhook 实时投递。
+// SendMessageLogic 负责按群分组编码幂等推送 IM 告警/通知消息，支持模板渲染与 Webhook/Telegram 实时投递。
 type SendMessageLogic struct {
 	ctx    context.Context
 	svcCtx *svc.ServiceContext
@@ -40,7 +36,7 @@ func NewSendMessageLogic(ctx context.Context, svcCtx *svc.ServiceContext) *SendM
 	}
 }
 
-// SendMessage 按 idempotency_key 防刷屏，渲染模板并向绑定机器人 Webhook 投递，结果落库 t_im_message_task。
+// SendMessage 按 idempotency_key 防刷屏，渲染模板并向绑定机器人实时投递，结果落库 t_im_message_task。
 func (l *SendMessageLogic) SendMessage(in *pb.SendMessageReq) (*pb.SendMessageResp, error) {
 	groupCode := strings.TrimSpace(in.GroupCode)
 	sceneCode := strings.TrimSpace(in.SceneCode)
@@ -115,50 +111,7 @@ func (l *SendMessageLogic) SendMessage(in *pb.SendMessageReq) (*pb.SendMessageRe
 		task.Id = id
 	}
 
-	// 若绑定机器人配置了 webhook_url，先通过 SSRF 安全校验后再立即投递
-	if bot, bErr := l.svcCtx.BotModel.FindOne(l.ctx, grp.BotId); bErr == nil && bot != nil && bot.Status == 1 && strings.TrimSpace(bot.WebhookUrl) != "" {
-		if urlErr := httpx.ValidateOutboundURL(bot.WebhookUrl, l.svcCtx.OutboundURLOpts); urlErr != nil {
-			task.Status = 3 // 3: 等待重试（阻断非法内网/非 HTTPS Webhook）
-			task.RetryCount = 1
-			task.LastError = truncateStr(urlErr.Error(), 500)
-			task.NextRetryAt = now.Add(30 * time.Second)
-			_ = l.svcCtx.MessageTaskModel.Update(l.ctx, task)
-			return &pb.SendMessageResp{MsgNo: msgNo, Status: int32(task.Status)}, nil
-		}
-		payload, _ := json.Marshal(map[string]any{
-			"msg_no":     msgNo,
-			"scene_code": sceneCode,
-			"severity":   sev,
-			"chat_id":    grp.ExternalChatId,
-			"biz_ref_no": task.BizRefNo,
-			"title":      title,
-			"content":    content,
-		})
-		req, reqErr := http.NewRequestWithContext(l.ctx, http.MethodPost, bot.WebhookUrl, bytes.NewReader(payload))
-		if reqErr == nil {
-			req.Header.Set("Content-Type", "application/json; charset=utf-8")
-			resp, doErr := l.svcCtx.HTTPClient.Do(req)
-			if doErr != nil {
-				task.Status = 3 // 3: 等待重试
-				task.RetryCount = 1
-				task.LastError = truncateStr(doErr.Error(), 500)
-				task.NextRetryAt = now.Add(30 * time.Second)
-			} else {
-				body, _ := io.ReadAll(io.LimitReader(resp.Body, 1024))
-				_ = resp.Body.Close()
-				if resp.StatusCode >= 200 && resp.StatusCode < 300 {
-					task.Status = 2 // 2: 已发送
-					task.SentAt = sql.NullTime{Time: time.Now().UTC(), Valid: true}
-				} else {
-					task.Status = 3
-					task.RetryCount = 1
-					task.LastError = truncateStr(fmt.Sprintf("http %d: %s", resp.StatusCode, string(body)), 500)
-					task.NextRetryAt = now.Add(30 * time.Second)
-				}
-			}
-			_ = l.svcCtx.MessageTaskModel.Update(l.ctx, task)
-		}
-	}
+	deliverTaskMessage(l.ctx, l.svcCtx, grp, task, now)
 
 	return &pb.SendMessageResp{MsgNo: msgNo, Status: int32(task.Status)}, nil
 }

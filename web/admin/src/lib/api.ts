@@ -232,6 +232,8 @@ export interface ReferrerBindingInfo {
   status?: number;
   effective_at?: string;
   expire_at?: string;
+  remark?: string;
+  created_at?: string;
 }
 
 export interface MerchantUserInfo {
@@ -1453,8 +1455,15 @@ export const adminApi = {
       `/v1/merchants/${id}/portal-ip-whitelist`,
       { method: 'PUT', body },
     ),
+  listReferrerBindings: (params?: { merchant_id?: number; referrer_id?: number; only_active?: boolean }) =>
+    http<{ items?: ReferrerBindingInfo[] }>('/v1/merchants/referrers', { query: params }),
   bindReferrer: (id: number, body: BindReferrerReq) =>
     http<{ binding_id?: number }>(`/v1/merchants/${id}/referrers`, { method: 'POST', body }),
+  unbindMerchantReferrer: (merchantId: number, bindingId: number, reason?: string) =>
+    http<{ ok?: boolean }>(`/v1/merchants/${merchantId}/referrers/${bindingId}`, {
+      method: 'DELETE',
+      query: reason ? { reason } : undefined,
+    }),
   listMerchantUsers: (id: number, params?: { status?: number }) =>
     http<{ items?: MerchantUserInfo[] }>(`/v1/merchants/${id}/users`, { query: params }),
   updateMerchantUserStatus: (
@@ -1861,4 +1870,784 @@ export const adminApi = {
       `/v1/finance/reconcile/diffs/${encodeURIComponent(diffNo)}/handle`,
       { method: 'POST', body },
     ),
+
+  // ── 商户审计日志 ────────────────────────────────────────────────────────
+  listMerchantLoginLogs: (params?: {
+    page?: number;
+    page_size?: number;
+    merchant_id?: number;
+    user_name?: string;
+    ip?: string;
+    code?: string;
+    start_time?: string;
+    end_time?: string;
+  }) => http<{ total?: number; items?: MerchantLoginLogInfo[] }>('/v1/merchants/logs/login', { query: params }),
+
+  listMerchantOperateLogs: (params?: {
+    page?: number;
+    page_size?: number;
+    merchant_id?: number;
+    operator?: number;
+    permission_code?: string;
+    ip?: string;
+    code?: string;
+    start_time?: string;
+    end_time?: string;
+  }) => http<{ total?: number; items?: MerchantOperateLogInfo[] }>('/v1/merchants/logs/operate', { query: params }),
+
+  listMerchantStatusLogs: (params?: {
+    page?: number;
+    page_size?: number;
+    merchant_id?: number;
+    target_type?: number;
+    field_name?: string;
+    start_time?: string;
+    end_time?: string;
+  }) => http<{ total?: number; items?: MerchantStatusLogInfo[] }>('/v1/merchants/logs/status', { query: params }),
+
+  // ── IM 机器人、群管理、商户群发与模板 ─────────────────────────────────────
+  listIMBots: (params?: { im_platform?: number; status?: number }) =>
+    http<{ items?: IMBotInfo[] }>('/v1/im/bots', { query: params }),
+  upsertIMBot: (body: UpsertIMBotReq) =>
+    http<{ bot?: IMBotInfo }>('/v1/im/bots', { method: 'POST', body }),
+
+  listIMGroups: (params?: {
+    page?: number;
+    page_size?: number;
+    group_type?: number;
+    merchant_id?: number;
+    status?: number;
+  }) => http<{ total?: number; items?: IMGroupInfo[] }>('/v1/im/groups', { query: params }),
+  upsertIMGroup: (body: UpsertIMGroupReq) =>
+    http<{ group?: IMGroupInfo }>('/v1/im/groups', { method: 'POST', body }),
+
+  sendIMMessage: (body: SendIMMessageReq) =>
+    http<{ msg_no?: string; status?: number }>('/v1/im/messages/send', { method: 'POST', body }),
+  broadcastIMMessage: (body: BroadcastIMMessageReq) =>
+    http<BroadcastIMMessageResp>('/v1/im/messages/broadcast', { method: 'POST', body }),
+
+  listIMMessageTasks: (params?: {
+    page?: number;
+    page_size?: number;
+    group_id?: number;
+    biz_ref_no?: string;
+    status?: number;
+    scene_code?: string;
+  }) => http<{ total?: number; items?: IMMessageTaskInfo[] }>('/v1/im/messages', { query: params }),
+
+  listIMCommandLogs: (params?: {
+    page?: number;
+    page_size?: number;
+    group_id?: number;
+    merchant_id?: number;
+    command_type?: string;
+  }) => http<{ total?: number; items?: IMCommandLogInfo[] }>('/v1/im/commands', { query: params }),
+
+  listIMTemplates: (params?: {
+    scene_code?: string;
+    im_platform?: number;
+    locale?: string;
+    status?: number;
+  }) => http<{ items?: IMTemplateInfo[] }>('/v1/im/templates', { query: params }),
+  upsertIMTemplate: (body: UpsertIMTemplateReq) =>
+    http<{ template?: IMTemplateInfo }>('/v1/im/templates', { method: 'POST', body }),
+
+  // ── 商户治理（4C：KYB 合规审核 / 配置模板库 / 代收代付分离批量修改） ──────
+  listMerchantKYBs: (params?: {
+    page?: number;
+    page_size?: number;
+    merchant_id?: number;
+    kyb_status?: number;
+    reg_country?: string;
+    keyword?: string;
+  }) => http<{ total?: number; items?: MerchantKYBInfo[] }>('/v1/merchant-kybs', { query: params }),
+  getMerchantKYB: (merchantId: number) =>
+    http<{ exists?: boolean; kyb?: MerchantKYBInfo }>(`/v1/merchants/${merchantId}/kyb`),
+  upsertMerchantKYB: (merchantId: number, body: UpsertMerchantKYBReq) =>
+    http<{ kyb?: MerchantKYBInfo }>(`/v1/merchants/${merchantId}/kyb`, { method: 'PUT', body }),
+  reviewMerchantKYB: (merchantId: number, body: ReviewMerchantKYBReq) =>
+    http<{ kyb?: MerchantKYBInfo }>(`/v1/merchants/${merchantId}/kyb/review`, { method: 'POST', body }),
+
+  listMerchantTemplates: (params?: {
+    page?: number;
+    page_size?: number;
+    status?: number;
+    keyword?: string;
+  }) =>
+    http<{ total?: number; items?: MerchantConfigTemplateInfo[] }>('/v1/merchant-templates', {
+      query: params,
+    }),
+  upsertMerchantTemplate: (body: UpsertMerchantTemplateReq) =>
+    http<{ template?: MerchantConfigTemplateInfo }>('/v1/merchant-templates', {
+      method: 'POST',
+      body,
+    }),
+  deleteMerchantTemplate: (id: number) =>
+    http<{ deleted?: boolean }>(`/v1/merchant-templates/${id}`, { method: 'DELETE' }),
+  useMerchantTemplate: (id: number) =>
+    http<{ used_count?: number }>(`/v1/merchant-templates/${id}/use`, { method: 'POST' }),
+
+  listMerchantBatchTasks: (params?: {
+    page?: number;
+    page_size?: number;
+    biz_type?: number;
+    status?: number;
+    batch_no?: string;
+  }) =>
+    http<{ total?: number; items?: MerchantBatchTaskInfo[] }>('/v1/merchant-batch-tasks', {
+      query: params,
+    }),
+  getMerchantBatchTask: (batchNo: string) =>
+    http<{ task?: MerchantBatchTaskInfo; items?: MerchantBatchTaskItemInfo[] }>(
+      `/v1/merchant-batch-tasks/${encodeURIComponent(batchNo)}`,
+    ),
+  createMerchantBatchTask: (body: CreateMerchantBatchTaskReq) =>
+    http<{ task?: MerchantBatchTaskInfo; items?: MerchantBatchTaskItemInfo[] }>(
+      '/v1/merchant-batch-tasks',
+      { method: 'POST', body },
+    ),
+  reviewMerchantBatchTask: (batchNo: string, body: ReviewMerchantBatchTaskReq) =>
+    http<{ task?: MerchantBatchTaskInfo; items?: MerchantBatchTaskItemInfo[] }>(
+      `/v1/merchant-batch-tasks/${encodeURIComponent(batchNo)}/review`,
+      { method: 'POST', body },
+    ),
+
+  // ── 通道测试（直连拨测 + 商户全链路测试 + 沙盒模拟回调） ───────────────
+  refreshChannelBalance: (body: { channel_code?: string; account_code: string; currency?: string }) =>
+    http<ChannelBalanceRefreshResp>('/v1/channels/balances/refresh', { method: 'POST', body }),
+  testChannelPayin: (body: {
+    channel_code?: string;
+    account_code?: string;
+    method_code: string;
+    country_code?: string;
+    currency: string;
+    amount: string;
+    order_no?: string;
+    return_url?: string;
+    notify_url?: string;
+  }) => http<ChannelTestPayinResp>('/v1/channels/test/payin', { method: 'POST', body }),
+  testChannelPayout: (body: {
+    channel_code?: string;
+    account_code?: string;
+    method_code: string;
+    country_code?: string;
+    currency: string;
+    amount: string;
+    order_no?: string;
+    bank_code?: string;
+    account_no?: string;
+    account_name?: string;
+    notify_url?: string;
+  }) => http<ChannelTestPayoutResp>('/v1/channels/test/payout', { method: 'POST', body }),
+  testChannelQuery: (body: {
+    biz_type: 1 | 2;
+    channel_code?: string;
+    account_code?: string;
+    order_no?: string;
+    channel_order_no?: string;
+    currency?: string;
+  }) => http<ChannelTestQueryResp>('/v1/channels/test/query', { method: 'POST', body }),
+  testMerchantPayin: (body: {
+    merchant_id: number;
+    app_id?: number;
+    method_code: string;
+    country_code?: string;
+    currency: string;
+    amount: string;
+    merchant_order_no?: string;
+    subject?: string;
+    payer_name?: string;
+    payer_email?: string;
+    payer_phone?: string;
+    return_url?: string;
+    notify_url?: string;
+  }) => http<MerchantTestPayinResp>('/v1/channels/test/merchant-payin', { method: 'POST', body }),
+  testMerchantPayout: (body: {
+    merchant_id: number;
+    app_id?: number;
+    method_code: string;
+    country_code?: string;
+    currency: string;
+    amount: string;
+    merchant_order_no?: string;
+    bank_code?: string;
+    bank_name?: string;
+    bank_branch?: string;
+    account_no: string;
+    account_name?: string;
+    payee_type?: string;
+    payee_email?: string;
+    payee_phone?: string;
+    swift_bic?: string;
+    routing_no?: string;
+    notify_url?: string;
+    remark?: string;
+  }) => http<MerchantTestPayoutResp>('/v1/channels/test/merchant-payout', { method: 'POST', body }),
+  simulateSandboxCallback: (body: {
+    biz_type: 1 | 2;
+    order_no: string;
+    standard_status: 'SUCCESS' | 'PARTIAL_SUCCESS' | 'FINAL_FAIL';
+    success_amount?: string;
+    fail_reason?: string;
+  }) => http<SandboxCallbackResp>('/v1/channels/test/sandbox-callback', { method: 'POST', body }),
+  syncPayinOrder: (orderNo: string) =>
+    http<{ transitioned?: boolean; order?: PayinOrderInfo }>(
+      `/v1/payin/orders/${encodeURIComponent(orderNo)}/sync`,
+      { method: 'POST', body: {} },
+    ),
+  syncPayoutOrder: (orderNo: string) =>
+    http<{ transitioned?: boolean; order?: PayoutOrderInfo }>(
+      `/v1/payout/orders/${encodeURIComponent(orderNo)}/sync`,
+      { method: 'POST', body: {} },
+    ),
 };
+
+export interface MerchantLoginLogInfo {
+  id: number;
+  merchant_id: number;
+  merchant_no: string;
+  merchant_name: string;
+  merchant_user_id: number;
+  user_name: string;
+  auth_type: string;
+  domain: string;
+  ip: string;
+  location: string;
+  headers: string;
+  code: string;
+  response: string;
+  created_at: string;
+}
+
+export interface MerchantOperateLogInfo {
+  id: number;
+  permission_code: string;
+  merchant_id: number;
+  merchant_no: string;
+  merchant_name: string;
+  operator: number;
+  operator_name: string;
+  method: string;
+  route: string;
+  consume: number;
+  code: string;
+  message: string;
+  ip: string;
+  headers: string;
+  arguments: string;
+  response: string;
+  created_at: string;
+}
+
+export interface MerchantStatusLogInfo {
+  id: number;
+  target_type: number;
+  target_id: number;
+  merchant_id: number;
+  merchant_no: string;
+  merchant_name: string;
+  field_name: string;
+  before_value: string;
+  after_value: string;
+  trigger_type: number;
+  operator_id: number;
+  reason: string;
+  created_at: string;
+}
+
+export interface IMBotInfo {
+  id: number;
+  bot_code: string;
+  bot_name: string;
+  im_platform: number;
+  bot_username: string;
+  webhook_url: string;
+  proxy_url: string;
+  has_secret: boolean;
+  status: number;
+  remark: string;
+}
+
+export interface UpsertIMBotReq {
+  bot_code: string;
+  bot_name: string;
+  im_platform: number;
+  bot_username?: string;
+  webhook_url?: string;
+  secret_plain?: string;
+  proxy_url?: string;
+  status: number;
+  remark?: string;
+}
+
+export interface IMGroupInfo {
+  id: number;
+  group_code: string;
+  group_name: string;
+  group_type: number;
+  im_platform: number;
+  external_chat_id: string;
+  merchant_id: number;
+  locale: string;
+  status: number;
+  bot_id: number;
+  channel_code: string;
+  subscribed_scenes: string;
+  enable_balance_query: boolean;
+  enable_order_query: boolean;
+  enable_payout_confirm: boolean;
+  authorized_users: string;
+  enable_success_rate: boolean;
+  enable_fail_reason: boolean;
+  enable_deposit_cmd: boolean;
+  remark: string;
+}
+
+export interface UpsertIMGroupReq {
+  group_code: string;
+  group_name: string;
+  group_type: number;
+  im_platform: number;
+  bot_id: number;
+  external_chat_id: string;
+  merchant_id?: number;
+  channel_code?: string;
+  locale?: string;
+  subscribed_scenes?: string;
+  enable_balance_query?: boolean;
+  enable_order_query?: boolean;
+  enable_payout_confirm?: boolean;
+  enable_success_rate?: boolean;
+  enable_fail_reason?: boolean;
+  enable_deposit_cmd?: boolean;
+  authorized_users?: string;
+  status: number;
+  remark?: string;
+}
+
+export interface SendIMMessageReq {
+  idempotency_key?: string;
+  scene_code?: string;
+  severity?: number;
+  group_code: string;
+  biz_ref_no?: string;
+  title?: string;
+  content?: string;
+  template_vars_json?: string;
+}
+
+export interface BroadcastIMMessageReq {
+  merchant_ids?: number[];
+  group_ids?: number[];
+  title?: string;
+  content: string;
+  remark?: string;
+  severity?: number;
+}
+
+export interface BroadcastTargetResult {
+  group_id: number;
+  group_code: string;
+  group_name: string;
+  merchant_id: number;
+  external_chat_id: string;
+  msg_no: string;
+  status: number;
+  deduplicated: boolean;
+  error: string;
+}
+
+export interface BroadcastIMMessageResp {
+  target_groups: number;
+  sent_count: number;
+  failed_count: number;
+  deduplicated_count: number;
+  results: BroadcastTargetResult[];
+}
+
+export interface IMMessageTaskInfo {
+  id: number;
+  msg_no: string;
+  scene_code: string;
+  severity: number;
+  group_id: number;
+  biz_ref_no: string;
+  title: string;
+  content: string;
+  status: number;
+  last_error: string;
+  created_at: string;
+  im_platform: number;
+  external_chat_id: string;
+  retry_count: number;
+  sent_at: string;
+}
+
+export interface IMCommandLogInfo {
+  id: number;
+  cmd_no: string;
+  im_platform: number;
+  group_id: number;
+  sender_username: string;
+  command_type: string;
+  merchant_id: number;
+  biz_ref_no: string;
+  exec_status: number;
+  reply_summary: string;
+  created_at: string;
+}
+
+export interface IMTemplateInfo {
+  id: number;
+  scene_code: string;
+  im_platform: number;
+  locale: string;
+  title_tpl: string;
+  body_tpl: string;
+  version: number;
+  status: number;
+  updated_by: number;
+  updated_at: string;
+}
+
+export interface UpsertIMTemplateReq {
+  scene_code: string;
+  im_platform: number;
+  locale: string;
+  title_tpl: string;
+  body_tpl: string;
+  status: number;
+}
+
+export interface MerchantKYBInfo {
+  id: number;
+  merchant_id: number;
+  merchant_no?: string;
+  merchant_name?: string;
+  legal_name: string;
+  dba_name?: string;
+  entity_type?: number;
+  reg_country?: string;
+  reg_no?: string;
+  tax_id?: string;
+  mcc?: string;
+  website_url?: string;
+  reg_address?: string;
+  contact_name?: string;
+  contact_email?: string;
+  ubo_info?: string;
+  documents?: string;
+  kyb_status?: number;
+  reject_reason?: string;
+  reviewed_by?: number;
+  reviewed_at?: string;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface UpsertMerchantKYBReq {
+  legal_name: string;
+  dba_name?: string;
+  entity_type?: number;
+  reg_country?: string;
+  reg_no?: string;
+  tax_id?: string;
+  mcc?: string;
+  website_url?: string;
+  reg_address?: string;
+  contact_name?: string;
+  contact_email?: string;
+  ubo_info?: string;
+  documents?: string;
+  submit_for_review?: boolean;
+}
+
+export interface ReviewMerchantKYBReq {
+  target_status: number; // 2:通过; 3:驳回; 4:待复审
+  reject_reason?: string;
+}
+
+export interface MerchantConfigTemplateInfo {
+  id: number;
+  template_no: string;
+  template_name: string;
+  description?: string;
+  version?: number;
+  config_payload?: string;
+  used_count?: number;
+  status?: number;
+  created_by?: number;
+  updated_by?: number;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface UpsertMerchantTemplateReq {
+  id?: number;
+  template_no?: string;
+  template_name: string;
+  description?: string;
+  config_payload: string;
+  status?: number;
+}
+
+export interface MerchantBatchTaskInfo {
+  id: number;
+  batch_no: string;
+  biz_type: number; // 1:代收; 2:代付
+  change_fields: string;
+  method_op_type?: number; // 0:不改; 1:增加; 2:移除; 3:替换
+  new_config_payload?: string;
+  total_count?: number;
+  success_count?: number;
+  failed_count?: number;
+  skipped_count?: number;
+  status: number; // 1:待审批; 2:执行中; 3:全部成功; 4:部分成功; 5:全部失败; 6:已驳回
+  reason: string;
+  operator_id?: number;
+  reviewer_id?: number;
+  reviewed_at?: string;
+  finished_at?: string;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface MerchantBatchTaskItemInfo {
+  id: number;
+  batch_no: string;
+  merchant_id: number;
+  merchant_no: string;
+  merchant_name: string;
+  before_config?: string;
+  after_config?: string;
+  status: number; // 1:待执行; 2:成功; 3:失败; 4:跳过
+  fail_reason?: string;
+  executed_at?: string;
+  created_at?: string;
+}
+
+export interface CreateMerchantBatchTaskReq {
+  batch_no?: string;
+  biz_type: 1 | 2;
+  change_fields: string;
+  method_op_type?: number;
+  new_config_payload: string;
+  merchant_ids: number[];
+  reason: string;
+}
+
+export interface ReviewMerchantBatchTaskReq {
+  action: 1 | 2; // 1:审批通过并执行; 2:驳回
+  reject_reason?: string;
+}
+
+export interface ChannelTradeLogInfo {
+  id?: number;
+  biz_type?: number;
+  trace_id?: string;
+  order_no?: string;
+  merchant_id?: number;
+  channel_order_no?: string;
+  channel_code?: string;
+  account_code?: string;
+  method_code?: string;
+  currency?: string;
+  action?: string;
+  trigger_type?: number;
+  source_ip?: string;
+  verify_status?: number;
+  http_status?: number;
+  pre_ms?: number;
+  upstream_ms?: number;
+  post_ms?: number;
+  total_ms?: number;
+  is_timeout?: boolean;
+  req_headers?: string;
+  req_payload?: string;
+  resp_payload?: string;
+  raw_code?: string;
+  std_code?: string;
+  error_msg?: string;
+  created_at?: string;
+}
+
+export interface ChannelBalanceRefreshResp {
+  currency?: string;
+  available?: string;
+  frozen?: string;
+  pending?: string;
+  refreshed_at?: string;
+  total?: string;
+  alert_threshold?: string;
+  low_balance_alert?: boolean;
+}
+
+export interface ChannelTestPayinResult {
+  channel_log_id?: number;
+  channel_order_no?: string;
+  standard_status?: string;
+  pay_url?: string;
+  raw_code?: string;
+  raw_message?: string;
+  upstream_ms?: number;
+  std_code?: string;
+  error_category?: number;
+  is_final_fail?: boolean;
+  allow_failover?: boolean;
+  i18n_key?: string;
+}
+
+export interface ChannelTestPayoutResult {
+  channel_log_id?: number;
+  channel_order_no?: string;
+  standard_status?: string;
+  raw_code?: string;
+  raw_message?: string;
+  upstream_ms?: number;
+  bank_reference_no?: string;
+  claim_url?: string;
+  claim_token?: string;
+  unclaimed?: boolean;
+  cancelable?: boolean;
+  std_code?: string;
+  error_category?: number;
+  is_final_fail?: boolean;
+  allow_failover?: boolean;
+  i18n_key?: string;
+  mapped_bank_code?: string;
+}
+
+export interface ChannelTestQueryResult {
+  channel_log_id?: number;
+  channel_order_no?: string;
+  standard_status?: string;
+  success_amount?: string;
+  failed_amount?: string;
+  raw_code?: string;
+  raw_message?: string;
+  bank_reference_no?: string;
+  claim_url?: string;
+  claim_token?: string;
+  unclaimed?: boolean;
+  cancelable?: boolean;
+  std_code?: string;
+  error_category?: number;
+  is_final_fail?: boolean;
+  allow_failover?: boolean;
+  i18n_key?: string;
+}
+
+export interface ChannelTestPayinResp {
+  order_no: string;
+  result?: ChannelTestPayinResult;
+  trade_log?: ChannelTradeLogInfo;
+}
+
+export interface ChannelTestPayoutResp {
+  order_no: string;
+  result?: ChannelTestPayoutResult;
+  trade_log?: ChannelTradeLogInfo;
+}
+
+export interface ChannelTestQueryResp {
+  biz_type: 1 | 2;
+  result?: ChannelTestQueryResult;
+  trade_log?: ChannelTradeLogInfo;
+}
+
+export interface PayinOrderInfo {
+  id?: number;
+  order_no?: string;
+  merchant_order_no?: string;
+  merchant_id?: number;
+  app_id?: number;
+  method_code?: string;
+  country_code?: string;
+  currency?: string;
+  amount?: string;
+  merchant_fee?: string;
+  channel_code?: string;
+  channel_order_no?: string;
+  status?: number;
+  notify_status?: number;
+  pay_url?: string;
+  created_at?: string;
+  merchant_no?: string;
+  actual_paid_amount?: string;
+  channel_cost_fee?: string;
+  platform_profit?: string;
+  settle_amount?: string;
+  refunded_amount?: string;
+  account_code?: string;
+  channel_product_id?: number;
+  ledger_status?: number;
+  std_error_code?: string;
+  raw_error_code?: string;
+  fail_reason?: string;
+  paid_at?: string;
+  notify_url?: string;
+  return_url?: string;
+}
+
+export interface PayoutOrderInfo {
+  id?: number;
+  order_no?: string;
+  merchant_order_no?: string;
+  merchant_id?: number;
+  app_id?: number;
+  method_code?: string;
+  country_code?: string;
+  currency?: string;
+  apply_amount?: string;
+  success_amount?: string;
+  failed_amount?: string;
+  merchant_fee?: string;
+  channel_code?: string;
+  channel_order_no?: string;
+  status?: number;
+  notify_status?: number;
+  created_at?: string;
+  merchant_no?: string;
+  deduct_mode?: number;
+  actual_deduct_amount?: string;
+  payee_receive_amount?: string;
+  refunded_amount?: string;
+  pending_refund_amount?: string;
+  channel_cost_fee?: string;
+  platform_profit?: string;
+  account_code?: string;
+  channel_product_id?: number;
+  freeze_no?: string;
+  ledger_journal_no?: string;
+  partial_refund_mode?: number;
+  partial_refund_status?: number;
+  bank_code?: string;
+  payee_account?: string;
+  payee_name?: string;
+  draw_url?: string;
+  std_error_code?: string;
+  raw_error_code?: string;
+  fail_reason?: string;
+  notify_url?: string;
+  completed_at?: string;
+}
+
+export interface MerchantTestPayinResp {
+  order?: PayinOrderInfo;
+  adapter_code?: string;
+  trade_log?: ChannelTradeLogInfo;
+}
+
+export interface MerchantTestPayoutResp {
+  order?: PayoutOrderInfo;
+  require_confirm?: boolean;
+  confirm_no?: string;
+  adapter_code?: string;
+  trade_log?: ChannelTradeLogInfo;
+}
+
+export interface SandboxCallbackResp {
+  transitioned?: boolean;
+  current_status?: number;
+  order?: PayinOrderInfo | PayoutOrderInfo;
+}

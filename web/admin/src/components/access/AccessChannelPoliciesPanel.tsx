@@ -479,7 +479,7 @@ export function AccessChannelPoliciesPanel({
               </div>
             </div>
 
-            <div className="max-h-56 overflow-y-auto rounded-xl border border-slate-200 divide-y divide-slate-100">
+            <div className="max-h-[42vh] min-h-[240px] overflow-y-auto rounded-xl border border-slate-200 divide-y divide-slate-100">
               {loadingProducts ? (
                 <div className="p-6 text-center text-xs text-slate-500">正在加载启用通道产品...</div>
               ) : filteredChannelProducts.length === 0 ? (

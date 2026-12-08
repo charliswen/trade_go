@@ -96,6 +96,10 @@ message IMGroupInfo {
   bool enable_order_query = 14;
   bool enable_payout_confirm = 15;
   string authorized_users = 16;
+  bool enable_success_rate = 17;
+  bool enable_fail_reason = 18;
+  bool enable_deposit_cmd = 19;
+  string remark = 20;
 }
 
 message UpsertGroupReq {
@@ -116,6 +120,9 @@ message UpsertGroupReq {
   int32 status = 15;
   string remark = 16;
   uint64 operator_id = 17;
+  bool enable_success_rate = 18;
+  bool enable_fail_reason = 19;
+  bool enable_deposit_cmd = 20;
 }
 
 message UpsertGroupResp {
@@ -147,6 +154,10 @@ message IMMessageTaskInfo {
   int32 status = 9;
   string last_error = 10;
   string created_at = 11;
+  int32 im_platform = 12;
+  string external_chat_id = 13;
+  uint32 retry_count = 14;
+  string sent_at = 15;
 }
 
 message ListMessageTasksReq {
@@ -155,6 +166,7 @@ message ListMessageTasksReq {
   uint64 group_id = 3;
   string biz_ref_no = 4;
   int32 status = 5;
+  string scene_code = 6;
 }
 
 message ListMessageTasksResp {
@@ -189,6 +201,76 @@ message ListCommandLogsResp {
   repeated IMCommandLogInfo items = 2;
 }
 
+message BroadcastMerchantMessageReq {
+  string trace_id = 1;
+  repeated uint64 merchant_ids = 2;
+  repeated uint64 group_ids = 3;
+  string title = 4;
+  string content = 5;
+  string remark = 6;
+  uint64 operator_id = 7;
+  int32 severity = 8; // 1:INFO; 2:WARN; 3:CRITICAL
+}
+
+message BroadcastTargetResult {
+  uint64 group_id = 1;
+  string group_code = 2;
+  string group_name = 3;
+  uint64 merchant_id = 4;
+  string external_chat_id = 5;
+  string msg_no = 6;
+  int32 status = 7;
+  bool deduplicated = 8;
+  string error = 9;
+}
+
+message BroadcastMerchantMessageResp {
+  int64 target_groups = 1;
+  int64 sent_count = 2;
+  int64 failed_count = 3;
+  int64 deduplicated_count = 4;
+  repeated BroadcastTargetResult results = 5;
+}
+
+message IMTemplateInfo {
+  uint64 id = 1;
+  string scene_code = 2;
+  int32 im_platform = 3;
+  string locale = 4;
+  string title_tpl = 5;
+  string body_tpl = 6;
+  uint32 version = 7;
+  int32 status = 8;
+  uint64 updated_by = 9;
+  string updated_at = 10;
+}
+
+message ListTemplatesReq {
+  string scene_code = 1;
+  int32 im_platform = 2; // <0 表示全部平台；>=0 且 filter_platform=true 或 im_platform>0 时按平台过滤
+  string locale = 3;
+  int32 status = 4;
+  bool filter_platform = 5;
+}
+
+message ListTemplatesResp {
+  repeated IMTemplateInfo items = 1;
+}
+
+message UpsertTemplateReq {
+  string scene_code = 1;
+  int32 im_platform = 2;
+  string locale = 3;
+  string title_tpl = 4;
+  string body_tpl = 5;
+  int32 status = 6;
+  uint64 operator_id = 7;
+}
+
+message UpsertTemplateResp {
+  IMTemplateInfo template = 1;
+}
+
 service Im {
   rpc SendMessage(SendMessageReq) returns (SendMessageResp);
   rpc HandleInboundEvent(HandleInboundEventReq) returns (HandleInboundEventResp);
@@ -198,4 +280,7 @@ service Im {
   rpc ListGroups(ListGroupsReq) returns (ListGroupsResp);
   rpc ListMessageTasks(ListMessageTasksReq) returns (ListMessageTasksResp);
   rpc ListCommandLogs(ListCommandLogsReq) returns (ListCommandLogsResp);
+  rpc BroadcastMerchantMessage(BroadcastMerchantMessageReq) returns (BroadcastMerchantMessageResp);
+  rpc ListTemplates(ListTemplatesReq) returns (ListTemplatesResp);
+  rpc UpsertTemplate(UpsertTemplateReq) returns (UpsertTemplateResp);
 }

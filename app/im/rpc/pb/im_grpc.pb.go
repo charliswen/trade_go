@@ -19,14 +19,17 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	Im_SendMessage_FullMethodName        = "/im.Im/SendMessage"
-	Im_HandleInboundEvent_FullMethodName = "/im.Im/HandleInboundEvent"
-	Im_UpsertBot_FullMethodName          = "/im.Im/UpsertBot"
-	Im_ListBots_FullMethodName           = "/im.Im/ListBots"
-	Im_UpsertGroup_FullMethodName        = "/im.Im/UpsertGroup"
-	Im_ListGroups_FullMethodName         = "/im.Im/ListGroups"
-	Im_ListMessageTasks_FullMethodName   = "/im.Im/ListMessageTasks"
-	Im_ListCommandLogs_FullMethodName    = "/im.Im/ListCommandLogs"
+	Im_SendMessage_FullMethodName              = "/im.Im/SendMessage"
+	Im_HandleInboundEvent_FullMethodName       = "/im.Im/HandleInboundEvent"
+	Im_UpsertBot_FullMethodName                = "/im.Im/UpsertBot"
+	Im_ListBots_FullMethodName                 = "/im.Im/ListBots"
+	Im_UpsertGroup_FullMethodName              = "/im.Im/UpsertGroup"
+	Im_ListGroups_FullMethodName               = "/im.Im/ListGroups"
+	Im_ListMessageTasks_FullMethodName         = "/im.Im/ListMessageTasks"
+	Im_ListCommandLogs_FullMethodName          = "/im.Im/ListCommandLogs"
+	Im_BroadcastMerchantMessage_FullMethodName = "/im.Im/BroadcastMerchantMessage"
+	Im_ListTemplates_FullMethodName            = "/im.Im/ListTemplates"
+	Im_UpsertTemplate_FullMethodName           = "/im.Im/UpsertTemplate"
 )
 
 // ImClient is the client API for Im service.
@@ -41,6 +44,9 @@ type ImClient interface {
 	ListGroups(ctx context.Context, in *ListGroupsReq, opts ...grpc.CallOption) (*ListGroupsResp, error)
 	ListMessageTasks(ctx context.Context, in *ListMessageTasksReq, opts ...grpc.CallOption) (*ListMessageTasksResp, error)
 	ListCommandLogs(ctx context.Context, in *ListCommandLogsReq, opts ...grpc.CallOption) (*ListCommandLogsResp, error)
+	BroadcastMerchantMessage(ctx context.Context, in *BroadcastMerchantMessageReq, opts ...grpc.CallOption) (*BroadcastMerchantMessageResp, error)
+	ListTemplates(ctx context.Context, in *ListTemplatesReq, opts ...grpc.CallOption) (*ListTemplatesResp, error)
+	UpsertTemplate(ctx context.Context, in *UpsertTemplateReq, opts ...grpc.CallOption) (*UpsertTemplateResp, error)
 }
 
 type imClient struct {
@@ -131,6 +137,36 @@ func (c *imClient) ListCommandLogs(ctx context.Context, in *ListCommandLogsReq, 
 	return out, nil
 }
 
+func (c *imClient) BroadcastMerchantMessage(ctx context.Context, in *BroadcastMerchantMessageReq, opts ...grpc.CallOption) (*BroadcastMerchantMessageResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(BroadcastMerchantMessageResp)
+	err := c.cc.Invoke(ctx, Im_BroadcastMerchantMessage_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *imClient) ListTemplates(ctx context.Context, in *ListTemplatesReq, opts ...grpc.CallOption) (*ListTemplatesResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListTemplatesResp)
+	err := c.cc.Invoke(ctx, Im_ListTemplates_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *imClient) UpsertTemplate(ctx context.Context, in *UpsertTemplateReq, opts ...grpc.CallOption) (*UpsertTemplateResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpsertTemplateResp)
+	err := c.cc.Invoke(ctx, Im_UpsertTemplate_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // ImServer is the server API for Im service.
 // All implementations must embed UnimplementedImServer
 // for forward compatibility.
@@ -143,6 +179,9 @@ type ImServer interface {
 	ListGroups(context.Context, *ListGroupsReq) (*ListGroupsResp, error)
 	ListMessageTasks(context.Context, *ListMessageTasksReq) (*ListMessageTasksResp, error)
 	ListCommandLogs(context.Context, *ListCommandLogsReq) (*ListCommandLogsResp, error)
+	BroadcastMerchantMessage(context.Context, *BroadcastMerchantMessageReq) (*BroadcastMerchantMessageResp, error)
+	ListTemplates(context.Context, *ListTemplatesReq) (*ListTemplatesResp, error)
+	UpsertTemplate(context.Context, *UpsertTemplateReq) (*UpsertTemplateResp, error)
 	mustEmbedUnimplementedImServer()
 }
 
@@ -176,6 +215,15 @@ func (UnimplementedImServer) ListMessageTasks(context.Context, *ListMessageTasks
 }
 func (UnimplementedImServer) ListCommandLogs(context.Context, *ListCommandLogsReq) (*ListCommandLogsResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListCommandLogs not implemented")
+}
+func (UnimplementedImServer) BroadcastMerchantMessage(context.Context, *BroadcastMerchantMessageReq) (*BroadcastMerchantMessageResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method BroadcastMerchantMessage not implemented")
+}
+func (UnimplementedImServer) ListTemplates(context.Context, *ListTemplatesReq) (*ListTemplatesResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListTemplates not implemented")
+}
+func (UnimplementedImServer) UpsertTemplate(context.Context, *UpsertTemplateReq) (*UpsertTemplateResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpsertTemplate not implemented")
 }
 func (UnimplementedImServer) mustEmbedUnimplementedImServer() {}
 func (UnimplementedImServer) testEmbeddedByValue()            {}
@@ -342,6 +390,60 @@ func _Im_ListCommandLogs_Handler(srv interface{}, ctx context.Context, dec func(
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Im_BroadcastMerchantMessage_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(BroadcastMerchantMessageReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ImServer).BroadcastMerchantMessage(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Im_BroadcastMerchantMessage_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ImServer).BroadcastMerchantMessage(ctx, req.(*BroadcastMerchantMessageReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Im_ListTemplates_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListTemplatesReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ImServer).ListTemplates(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Im_ListTemplates_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ImServer).ListTemplates(ctx, req.(*ListTemplatesReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Im_UpsertTemplate_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpsertTemplateReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ImServer).UpsertTemplate(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Im_UpsertTemplate_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ImServer).UpsertTemplate(ctx, req.(*UpsertTemplateReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // Im_ServiceDesc is the grpc.ServiceDesc for Im service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -380,6 +482,18 @@ var Im_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ListCommandLogs",
 			Handler:    _Im_ListCommandLogs_Handler,
+		},
+		{
+			MethodName: "BroadcastMerchantMessage",
+			Handler:    _Im_BroadcastMerchantMessage_Handler,
+		},
+		{
+			MethodName: "ListTemplates",
+			Handler:    _Im_ListTemplates_Handler,
+		},
+		{
+			MethodName: "UpsertTemplate",
+			Handler:    _Im_UpsertTemplate_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

@@ -59,6 +59,14 @@ func channelRoutes(svcCtx *svc.ServiceContext) []RouteSpec {
 		{Method: http.MethodGet, Path: "/v1/channels/proxies", Auth: AuthPerm, Perms: []string{perm.ChannelView}, Handler: listChannelProxiesHandler(svcCtx)},
 		{Method: http.MethodPost, Path: "/v1/channels/proxies", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: upsertChannelProxyHandler(svcCtx)},
 		{Method: http.MethodDelete, Path: "/v1/channels/proxies/:name", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: deleteChannelProxyHandler(svcCtx)},
+
+		// 通道直连拨测与商户全链路测试
+		{Method: http.MethodPost, Path: "/v1/channels/test/payin", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: testChannelPayinHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/channels/test/payout", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: testChannelPayoutHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/channels/test/query", Auth: AuthPerm, Perms: []string{perm.ChannelView}, Handler: testChannelQueryHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/channels/test/merchant-payin", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: testMerchantPayinHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/channels/test/merchant-payout", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: testMerchantPayoutHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/channels/test/sandbox-callback", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: sandboxCallbackTestHandler(svcCtx)},
 	}
 }
 

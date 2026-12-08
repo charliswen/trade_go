@@ -21,15 +21,20 @@ import (
 
 // merchantRoutes 声明商户管理域全部后台路由（转发至 merchant-rpc）。
 func merchantRoutes(svcCtx *svc.ServiceContext) []RouteSpec {
-	return []RouteSpec{
+	routes := []RouteSpec{
 		{Method: http.MethodGet, Path: "/v1/merchants", Auth: AuthPerm, Perms: []string{perm.MerchantView, perm.FinanceView}, Handler: listMerchantsHandler(svcCtx)},
 		{Method: http.MethodGet, Path: "/v1/merchants/check-no", Auth: AuthPerm, Perms: []string{perm.MerchantView, perm.MerchantCreate}, Handler: checkMerchantNoHandler(svcCtx)},
+		{Method: http.MethodGet, Path: "/v1/merchants/referrers", Auth: AuthPerm, Perms: []string{perm.MerchantView, perm.FinanceCommissionManage, perm.FinanceView}, Handler: listReferrerBindingsHandler(svcCtx)},
+		{Method: http.MethodGet, Path: "/v1/merchants/logs/login", Auth: AuthPerm, Perms: []string{perm.MerchantView}, Handler: listMerchantLoginLogsHandler(svcCtx)},
+		{Method: http.MethodGet, Path: "/v1/merchants/logs/operate", Auth: AuthPerm, Perms: []string{perm.MerchantView}, Handler: listMerchantOperateLogsHandler(svcCtx)},
+		{Method: http.MethodGet, Path: "/v1/merchants/logs/status", Auth: AuthPerm, Perms: []string{perm.MerchantView}, Handler: listMerchantStatusLogsHandler(svcCtx)},
 		{Method: http.MethodPost, Path: "/v1/merchants", Auth: AuthPerm, Perms: []string{perm.MerchantCreate}, Handler: createMerchantHandler(svcCtx)},
 		{Method: http.MethodGet, Path: "/v1/merchants/:id", Auth: AuthPerm, Perms: []string{perm.MerchantView, perm.FinanceView}, Handler: getMerchantHandler(svcCtx)},
 		{Method: http.MethodPut, Path: "/v1/merchants/:id", Auth: AuthPerm, Perms: []string{perm.MerchantEdit}, Handler: updateMerchantHandler(svcCtx)},
 		{Method: http.MethodPost, Path: "/v1/merchants/:id/status", Auth: AuthPerm, Perms: []string{perm.MerchantStatus}, Handler: updateMerchantStatusHandler(svcCtx)},
 		{Method: http.MethodPut, Path: "/v1/merchants/:id/portal-ip-whitelist", Auth: AuthPerm, Perms: []string{perm.AccessPortalIPManage}, Handler: updateMerchantPortalIPHandler(svcCtx)},
 		{Method: http.MethodPost, Path: "/v1/merchants/:id/referrers", Auth: AuthPerm, Perms: []string{perm.MerchantEdit, perm.FinanceCommissionManage}, Handler: bindReferrerHandler(svcCtx)},
+		{Method: http.MethodDelete, Path: "/v1/merchants/:id/referrers/:bindingId", Auth: AuthPerm, Perms: []string{perm.MerchantEdit, perm.FinanceCommissionManage}, Handler: unbindReferrerHandler(svcCtx)},
 		{Method: http.MethodGet, Path: "/v1/merchants/:id/users", Auth: AuthPerm, Perms: []string{perm.MerchantView}, Handler: listMerchantUsersHandler(svcCtx)},
 		{Method: http.MethodPost, Path: "/v1/merchants/:id/users", Auth: AuthPerm, Perms: []string{perm.MerchantEdit}, Handler: upsertMerchantUserHandler(svcCtx)},
 		{Method: http.MethodPost, Path: "/v1/merchants/:id/users/:userId/status", Auth: AuthPerm, Perms: []string{perm.MerchantStatus}, Handler: updateMerchantUserStatusHandler(svcCtx)},
@@ -42,6 +47,7 @@ func merchantRoutes(svcCtx *svc.ServiceContext) []RouteSpec {
 		{Method: http.MethodPost, Path: "/v1/merchant-groups", Auth: AuthPerm, Perms: []string{perm.MerchantEdit}, Handler: createMerchantGroupHandler(svcCtx)},
 		{Method: http.MethodPut, Path: "/v1/merchant-groups/:id", Auth: AuthPerm, Perms: []string{perm.MerchantEdit}, Handler: updateMerchantGroupHandler(svcCtx)},
 	}
+	return append(routes, merchantGovernanceRoutes(svcCtx)...)
 }
 
 // listMerchantsHandler 处理商户分页筛选列表查询（GET /v1/merchants），透传至 merchant-rpc。
@@ -326,6 +332,52 @@ func bindReferrerHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 			return
 		}
 		writeJSON(w, http.StatusCreated, resp)
+	}
+}
+
+// listReferrerBindingsHandler 查询介绍人返佣绑定关系列表（GET /v1/merchants/referrers）。
+func listReferrerBindingsHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		onlyActive := strings.EqualFold(strings.TrimSpace(q.Get("only_active")), "true") || strings.TrimSpace(q.Get("only_active")) == "1"
+		resp, err := svcCtx.MerchantRpc.ListReferrers(r.Context(), &pb.ListReferrersReq{
+			MerchantId: parseUint64(q.Get("merchant_id")),
+			ReferrerId: parseUint64(q.Get("referrer_id")),
+			OnlyActive: onlyActive,
+		})
+		if err != nil {
+			writeMerchantRPCError(w, r, "failed to list referrer bindings", err)
+			return
+		}
+		writeJSON(w, http.StatusOK, resp)
+	}
+}
+
+// unbindReferrerHandler 软解绑商户与介绍人的返佣关联关系（DELETE /v1/merchants/:id/referrers/:bindingId）。
+func unbindReferrerHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		ac, _ := adminauth.FromContext(r.Context())
+		merchantID, ok := parsePathUint64(r, "id")
+		if !ok {
+			errx.WriteError(w, r, errx.BadRequest("invalid merchant id"))
+			return
+		}
+		bindingID, ok := parsePathUint64(r, "bindingId")
+		if !ok {
+			errx.WriteError(w, r, errx.BadRequest("invalid binding id"))
+			return
+		}
+		resp, err := svcCtx.MerchantRpc.UnbindReferrer(r.Context(), &pb.UnbindReferrerReq{
+			MerchantId: merchantID,
+			BindingId:  bindingID,
+			OperatorId: operatorAccountID(ac),
+			Reason:     strings.TrimSpace(r.URL.Query().Get("reason")),
+		})
+		if err != nil {
+			writeMerchantRPCError(w, r, "failed to unbind referrer", err)
+			return
+		}
+		writeJSON(w, http.StatusOK, resp)
 	}
 }
 
@@ -616,6 +668,72 @@ func updateMerchantGroupHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	}
 }
 
+// listMerchantLoginLogsHandler 分页查询商户门户登录审计日志（GET /v1/merchants/logs/login）。
+func listMerchantLoginLogsHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		resp, err := svcCtx.MerchantRpc.ListMerchantLoginLogs(r.Context(), &pb.ListMerchantLoginLogsReq{
+			Page:       parseInt64(q.Get("page"), 1),
+			PageSize:   parseInt64(q.Get("page_size"), 20),
+			MerchantId: parseUint64(q.Get("merchant_id")),
+			UserName:   q.Get("user_name"),
+			Ip:         q.Get("ip"),
+			Code:       q.Get("code"),
+			StartTime:  q.Get("start_time"),
+			EndTime:    q.Get("end_time"),
+		})
+		if err != nil {
+			writeMerchantRPCError(w, r, "failed to list merchant login logs", err)
+			return
+		}
+		writeJSON(w, http.StatusOK, resp)
+	}
+}
+
+// listMerchantOperateLogsHandler 分页查询商户门户操作审计日志（GET /v1/merchants/logs/operate）。
+func listMerchantOperateLogsHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		resp, err := svcCtx.MerchantRpc.ListMerchantOperateLogs(r.Context(), &pb.ListMerchantOperateLogsReq{
+			Page:           parseInt64(q.Get("page"), 1),
+			PageSize:       parseInt64(q.Get("page_size"), 20),
+			MerchantId:     parseUint64(q.Get("merchant_id")),
+			Operator:       parseUint64(q.Get("operator")),
+			PermissionCode: q.Get("permission_code"),
+			Ip:             q.Get("ip"),
+			Code:           q.Get("code"),
+			StartTime:      q.Get("start_time"),
+			EndTime:        q.Get("end_time"),
+		})
+		if err != nil {
+			writeMerchantRPCError(w, r, "failed to list merchant operate logs", err)
+			return
+		}
+		writeJSON(w, http.StatusOK, resp)
+	}
+}
+
+// listMerchantStatusLogsHandler 分页查询商户与子账号状态变更审计日志（GET /v1/merchants/logs/status）。
+func listMerchantStatusLogsHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		resp, err := svcCtx.MerchantRpc.ListMerchantStatusLogs(r.Context(), &pb.ListMerchantStatusLogsReq{
+			Page:       parseInt64(q.Get("page"), 1),
+			PageSize:   parseInt64(q.Get("page_size"), 20),
+			MerchantId: parseUint64(q.Get("merchant_id")),
+			TargetType: int32(parseInt64(q.Get("target_type"), 0)),
+			FieldName:  q.Get("field_name"),
+			StartTime:  q.Get("start_time"),
+			EndTime:    q.Get("end_time"),
+		})
+		if err != nil {
+			writeMerchantRPCError(w, r, "failed to list merchant status logs", err)
+			return
+		}
+		writeJSON(w, http.StatusOK, resp)
+	}
+}
+
 // parseUint64 将无符号整型查询参数安全解析为 uint64，非法或负数均返回 0。
 func parseUint64(s string) uint64 {
 	s = strings.TrimSpace(s)
@@ -646,13 +764,16 @@ func operatorClientIP(ac *adminauth.AdminContext) string {
 	return ac.ClientIP
 }
 
-// writeMerchantRPCError 将 merchant-rpc 返回的 gRPC 错误码映射为后台 REST 语义状态码（400/404/409/500）。
+// writeMerchantRPCError 将 merchant-rpc 返回的 gRPC 错误码映射为后台 REST 语义状态码（400/403/404/409/500）。
 func writeMerchantRPCError(w http.ResponseWriter, r *http.Request, fallbackMsg string, err error) {
 	st, ok := status.FromError(err)
 	if ok {
 		switch st.Code() {
 		case codes.InvalidArgument, codes.FailedPrecondition:
 			errx.WriteError(w, r, errx.BadRequest(st.Message()))
+			return
+		case codes.PermissionDenied:
+			errx.WriteError(w, r, errx.Forbidden(st.Message()))
 			return
 		case codes.NotFound:
 			errx.WriteError(w, r, errx.NotFound(st.Message()))

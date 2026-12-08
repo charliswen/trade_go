@@ -39,6 +39,20 @@ export const APP_STATUS_META: Record<number, { label: string; tone: BadgeTone }>
   3: { label: '审核中', tone: 'amber' },
 };
 
+export const KYB_STATUS_META: Record<number, { label: string; tone: BadgeTone }> = {
+  0: { label: '待提交', tone: 'slate' },
+  1: { label: '审核中', tone: 'amber' },
+  2: { label: '已通过', tone: 'green' },
+  3: { label: '已驳回', tone: 'red' },
+  4: { label: '待复审', tone: 'indigo' },
+};
+
+export const ENTITY_TYPE_META: Record<number, string> = {
+  1: '有限责任公司 (LLC / Ltd)',
+  2: '股份有限公司 (Corp)',
+  3: '个体 / 独资企业',
+};
+
 export const COOP_MODE_META: Record<number, string> = {
   1: '底价差价',
   2: '交易额抽佣',

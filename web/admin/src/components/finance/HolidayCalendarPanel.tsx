@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { formatDateTime } from '@trade/shared';
 import {
   Calendar,
@@ -15,6 +15,7 @@ import {
   Badge,
   Button,
   Card,
+  CountrySelect,
   Input,
   Label,
   Modal,
@@ -27,34 +28,6 @@ import {
   HOLIDAY_DAY_TYPE_META,
   hasAdminPermission,
 } from './constants';
-
-const POPULAR_COUNTRIES: { code: string; label: string }[] = [
-  { code: 'BR', label: 'BR - 巴西' },
-  { code: 'US', label: 'US - 美国' },
-  { code: 'MX', label: 'MX - 墨西哥' },
-  { code: 'SG', label: 'SG - 新加坡' },
-  { code: 'PH', label: 'PH - 菲律宾' },
-  { code: 'GB', label: 'GB - 英国' },
-  { code: 'CN', label: 'CN - 中国' },
-  { code: 'HK', label: 'HK - 中国香港' },
-  { code: 'ID', label: 'ID - 印度尼西亚' },
-  { code: 'CO', label: 'CO - 哥伦比亚' },
-  { code: 'CL', label: 'CL - 智利' },
-  { code: 'PE', label: 'PE - 秘鲁' },
-  { code: 'MY', label: 'MY - 马来西亚' },
-  { code: 'TH', label: 'TH - 泰国' },
-  { code: 'VN', label: 'VN - 越南' },
-  { code: 'IN', label: 'IN - 印度' },
-  { code: 'JP', label: 'JP - 日本' },
-  { code: 'KR', label: 'KR - 韩国' },
-  { code: 'DE', label: 'DE - 德国' },
-  { code: 'FR', label: 'FR - 法国' },
-  { code: 'CA', label: 'CA - 加拿大' },
-  { code: 'AU', label: 'AU - 澳大利亚' },
-  { code: 'NG', label: 'NG - 尼日利亚' },
-  { code: 'ZA', label: 'ZA - 南非' },
-  { code: 'AE', label: 'AE - 阿联酋' },
-];
 
 export function HolidayCalendarPanel({ profile }: { profile: AdminProfile | null }) {
   const canEdit = hasAdminPermission(profile, FINANCE_PERMS.POLICY_EDIT);
@@ -218,42 +191,19 @@ export function HolidayCalendarPanel({ profile }: { profile: AdminProfile | null
     }
   };
 
-  const filterCountryOptions = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const c of POPULAR_COUNTRIES) {
-      map.set(c.code, c.label);
-    }
-    for (const row of items) {
-      const cc = row.country_code?.trim().toUpperCase();
-      if (cc && !map.has(cc)) {
-        map.set(cc, cc);
-      }
-    }
-    const cur = countryCode.trim().toUpperCase();
-    if (cur && !map.has(cur)) {
-      map.set(cur, cur);
-    }
-    return Array.from(map.entries()).map(([code, label]) => ({ code, label }));
-  }, [items, countryCode]);
-
   return (
     <div className="space-y-4">
       <Card className="p-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
-          <Select
-            value={countryCode.trim().toUpperCase()}
-            onChange={(e) => {
-              setCountryCode(e.target.value);
+          <CountrySelect
+            value={countryCode}
+            emptyLabel="全部国家 / 地区"
+            extraCodes={items.map((r) => r.country_code)}
+            onChange={(v) => {
+              setCountryCode(v);
               setPage(1);
             }}
-          >
-            <option value="">全部国家 / 地区</option>
-            {filterCountryOptions.map((c) => (
-              <option key={c.code} value={c.code}>
-                {c.label}
-              </option>
-            ))}
-          </Select>
+          />
           <Input
             type="date"
             value={startDate}
@@ -444,12 +394,11 @@ export function HolidayCalendarPanel({ profile }: { profile: AdminProfile | null
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <Label>国家 / 地区码（留空=通用国际）</Label>
-              <Input
+              <CountrySelect
                 value={fCountry}
                 disabled={editingRow !== null}
-                onChange={(e) => setFCountry(e.target.value)}
-                placeholder="BR / US / SG / CN"
-                maxLength={2}
+                emptyLabel="通用国际日历"
+                onChange={setFCountry}
               />
             </div>
             <div>
@@ -504,30 +453,12 @@ export function HolidayCalendarPanel({ profile }: { profile: AdminProfile | null
         <form id="holiday-sync-form" onSubmit={(e) => void handleSync(e)} className="space-y-4">
           {syncErr && <Alert tone="red">{syncErr}</Alert>}
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <Label>常用国家/地区快捷选</Label>
-              <Select
-                value={POPULAR_COUNTRIES.some((c) => c.code === syncCountry.trim().toUpperCase()) ? syncCountry.trim().toUpperCase() : ''}
-                onChange={(e) => {
-                  if (e.target.value) setSyncCountry(e.target.value);
-                }}
-              >
-                <option value="">-- 快捷选择 --</option>
-                {POPULAR_COUNTRIES.map((c) => (
-                  <option key={c.code} value={c.code}>
-                    {c.label}
-                  </option>
-                ))}
-              </Select>
-            </div>
-            <div>
-              <Label required>国家/地区码 (ISO2)</Label>
-              <Input
+              <Label required>国家 / 地区 (ISO2)</Label>
+              <CountrySelect
                 value={syncCountry}
-                maxLength={2}
-                onChange={(e) => setSyncCountry(e.target.value.toUpperCase())}
-                placeholder="如 BR / US / SG"
+                onChange={setSyncCountry}
               />
             </div>
             <div>

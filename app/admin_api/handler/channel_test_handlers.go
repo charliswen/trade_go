@@ -21,8 +21,8 @@ import (
 	"trade_go/pkg/trace"
 )
 
-// genTestOrderNo 生成带固定测试前缀的唯一测试单号。
-func genTestOrderNo(prefix string) string {
+// GenTestOrderNo 生成带固定测试前缀的唯一测试单号。
+func GenTestOrderNo(prefix string) string {
 	n, err := rand.Int(rand.Reader, big.NewInt(10000))
 	seq := int64(0)
 	if err == nil {
@@ -130,7 +130,7 @@ func testChannelPayinHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 		}
 		orderNo := strings.TrimSpace(body.OrderNo)
 		if orderNo == "" {
-			orderNo = genTestOrderNo("TEST_PI")
+			orderNo = GenTestOrderNo("TEST_PI")
 		}
 		resp, err := svcCtx.ChannelRpc.CreatePayin(r.Context(), &chpb.CreatePayinReq{
 			TraceId:     trace.FromContext(r.Context()),
@@ -192,7 +192,7 @@ func testChannelPayoutHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 		}
 		orderNo := strings.TrimSpace(body.OrderNo)
 		if orderNo == "" {
-			orderNo = genTestOrderNo("TEST_PO")
+			orderNo = GenTestOrderNo("TEST_PO")
 		}
 		resp, err := svcCtx.ChannelRpc.CreatePayout(r.Context(), &chpb.CreatePayoutReq{
 			TraceId:     trace.FromContext(r.Context()),
@@ -334,7 +334,7 @@ func testMerchantPayinHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 		}
 		merchantOrderNo := strings.TrimSpace(body.MerchantOrderNo)
 		if merchantOrderNo == "" {
-			merchantOrderNo = genTestOrderNo("TEST_MCH_PI")
+			merchantOrderNo = GenTestOrderNo("TEST_MCH_PI")
 		}
 		resp, err := svcCtx.PayinRpc.CreatePayinOrder(r.Context(), &payinpb.CreatePayinOrderReq{
 			TraceId:         trace.FromContext(r.Context()),
@@ -415,7 +415,7 @@ func testMerchantPayoutHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 		}
 		merchantOrderNo := strings.TrimSpace(body.MerchantOrderNo)
 		if merchantOrderNo == "" {
-			merchantOrderNo = genTestOrderNo("TEST_MCH_PO")
+			merchantOrderNo = GenTestOrderNo("TEST_MCH_PO")
 		}
 		resp, err := svcCtx.PayoutRpc.CreatePayoutOrder(r.Context(), &payoutpb.CreatePayoutOrderReq{
 			TraceId:         trace.FromContext(r.Context()),

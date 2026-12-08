@@ -1,15 +1,16 @@
-package handler
+package adminapi_test
 
 import (
 	"strings"
 	"testing"
 
+	"trade_go/app/admin_api/handler"
 	"trade_go/app/admin_api/svc"
 )
 
 func TestValidateRouteSpecsIncludesChannelTestRoutes(t *testing.T) {
-	specs := BuildRouteSpecs(&svc.ServiceContext{})
-	if err := ValidateRouteSpecs(specs); err != nil {
+	specs := handler.BuildRouteSpecs(&svc.ServiceContext{})
+	if err := handler.ValidateRouteSpecs(specs); err != nil {
 		t.Fatalf("ValidateRouteSpecs failed: %v", err)
 	}
 
@@ -35,8 +36,8 @@ func TestValidateRouteSpecsIncludesChannelTestRoutes(t *testing.T) {
 }
 
 func TestGenTestOrderNo(t *testing.T) {
-	a := genTestOrderNo("TEST_PI")
-	b := genTestOrderNo("TEST_PI")
+	a := handler.GenTestOrderNo("TEST_PI")
+	b := handler.GenTestOrderNo("TEST_PI")
 	if !strings.HasPrefix(a, "TEST_PI_") {
 		t.Fatalf("expected TEST_PI_ prefix, got %q", a)
 	}

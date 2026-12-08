@@ -4,8 +4,6 @@ import { formatDateTime } from '@trade/shared';
 import {
   Building2,
   Check,
-  ChevronLeft,
-  ChevronRight,
   Copy,
   FolderKanban,
   Plus,
@@ -28,6 +26,7 @@ import {
   Card,
   Input,
   PageHeader,
+  PaginationBar,
   Select,
 } from '@/components/ui';
 import { cn } from '@/lib/cn';
@@ -194,8 +193,6 @@ export function MerchantsPage() {
       setSelectedMerchantId(m.id);
     }
   };
-
-  const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
   return (
     <div className="space-y-5 py-6">
@@ -597,53 +594,18 @@ export function MerchantsPage() {
         </div>
 
         {/* 底部分页栏 */}
-        <div className="px-4 py-3 border-t border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600">
-          <div className="flex items-center gap-2">
-            <span>
-              共 <strong className="font-mono text-slate-900">{total}</strong> 条记录
-            </span>
-            <span className="text-slate-300">|</span>
-            <span>每页</span>
-            <Select
-              value={pageSize}
-              onChange={(e) => {
-                setPageSize(Number(e.target.value));
-                setPage(1);
-              }}
-              className="h-7 w-20 text-xs"
-            >
-              <option value={20}>20</option>
-              <option value={50}>50</option>
-              <option value={100}>100</option>
-            </Select>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              disabled={page <= 1 || loading}
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-            >
-              <ChevronLeft className="h-3.5 w-3.5" />
-              上一页
-            </Button>
-            <span className="font-mono px-2">
-              {page} / {totalPages}
-            </span>
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              disabled={page >= totalPages || loading}
-              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-            >
-              下一页
-              <ChevronRight className="h-3.5 w-3.5" />
-            </Button>
-          </div>
-        </div>
+        <PaginationBar
+          total={total}
+          page={page}
+          pageSize={pageSize}
+          loading={loading}
+          unit="条记录"
+          onPageChange={setPage}
+          onPageSizeChange={(nextSize) => {
+            setPageSize(nextSize);
+            setPage(1);
+          }}
+        />
       </Card>
 
       {/* 商户详情多标签运维工作台 */}

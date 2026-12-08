@@ -1,6 +1,9 @@
 package model
 
 import (
+	"context"
+	"fmt"
+
 	"github.com/zeromicro/go-zero/core/stores/cache"
 	"github.com/zeromicro/go-zero/core/stores/sqlx"
 )
@@ -12,6 +15,7 @@ type (
 	// and implement the added methods in customTLedgerAdjustOrderModel.
 	TLedgerAdjustOrderModel interface {
 		tLedgerAdjustOrderModel
+		EvictCache(ctx context.Context, data *TLedgerAdjustOrder) error
 	}
 
 	customTLedgerAdjustOrderModel struct {
@@ -24,4 +28,15 @@ func NewTLedgerAdjustOrderModel(conn sqlx.SqlConn, c cache.CacheConf, opts ...ca
 	return &customTLedgerAdjustOrderModel{
 		defaultTLedgerAdjustOrderModel: newTLedgerAdjustOrderModel(conn, c, opts...),
 	}
+}
+
+// EvictCache 清理人工调账单主键及 adjust_no 唯一索引缓存。
+func (m *customTLedgerAdjustOrderModel) EvictCache(ctx context.Context, data *TLedgerAdjustOrder) error {
+	if data == nil {
+		return nil
+	}
+	return m.DelCacheCtx(ctx,
+		fmt.Sprintf("%s%v", cacheTLedgerAdjustOrderIdPrefix, data.Id),
+		fmt.Sprintf("%s%v", cacheTLedgerAdjustOrderAdjustNoPrefix, data.AdjustNo),
+	)
 }

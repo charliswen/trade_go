@@ -18,7 +18,9 @@ import {
   Card,
   Label,
   Modal,
+  PaginationBar,
   Textarea,
+  useClientPagination,
 } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { USER_STATUS_META } from './constants';
@@ -56,6 +58,15 @@ export function MerchantUsersTab({
 }) {
   const [users, setUsers] = useState<MerchantUserInfo[]>([]);
   const [statusFilter, setStatusFilter] = useState<number>(0);
+  const {
+    page,
+    pageSize,
+    total,
+    pageItems: pagedUsers,
+    setPage,
+    setPageSize,
+    resetPage,
+  } = useClientPagination(users, 10);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -79,6 +90,10 @@ export function MerchantUsersTab({
       setLoading(false);
     }
   }, [merchant.id, statusFilter]);
+
+  useEffect(() => {
+    resetPage();
+  }, [merchant.id, statusFilter, resetPage]);
 
   useEffect(() => {
     void loadUsers();
@@ -189,7 +204,7 @@ export function MerchantUsersTab({
         </Card>
       ) : (
         <div className="space-y-3">
-          {users.map((u) => {
+          {pagedUsers.map((u) => {
             const st = u.status ?? 1;
             const stMeta = USER_STATUS_META[st] ?? { label: `状态 ${st}`, tone: 'slate' as const };
             const pwdFail = u.pwd_failed ?? 0;
@@ -417,6 +432,16 @@ export function MerchantUsersTab({
               </Card>
             );
           })}
+          <PaginationBar
+            total={total}
+            page={page}
+            pageSize={pageSize}
+            loading={loading}
+            unit="个账号"
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
+            className="rounded-xl border border-slate-200"
+          />
         </div>
       )}
 

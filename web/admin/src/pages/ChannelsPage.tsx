@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { formatAmount, formatDateTime } from '@trade/shared';
 import { Eye, Plus, RefreshCw, Search, Settings2, ShieldCheck } from 'lucide-react';
 import { adminApi, type AdapterMetadata, type ChannelAccountInfo, type ChannelInfo } from '@/lib/api';
-import { Alert, Badge, Button, Card, Drawer, Input, Label, PageHeader, Select } from '@/components/ui';
+import { Alert, Badge, Button, Card, Drawer, Input, Label, PageHeader, PaginationBar, Select, useClientPagination } from '@/components/ui';
 import { cn } from '@/lib/cn';
 
 export function ChannelsPage() {
@@ -57,6 +57,20 @@ export function ChannelsPage() {
         a.channel_code.toLowerCase().includes(q),
     );
   }, [accounts, searchQuery]);
+
+  const {
+    page,
+    pageSize,
+    total: accountTotal,
+    pageItems: pagedAccounts,
+    setPage,
+    setPageSize,
+    resetPage,
+  } = useClientPagination(filteredAccounts, 20);
+
+  useEffect(() => {
+    resetPage();
+  }, [selectedChannel, searchQuery, resetPage]);
 
   const handleCreateChannel = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -268,7 +282,7 @@ export function ChannelsPage() {
                   </td>
                 </tr>
               ) : (
-                filteredAccounts.map((acc) => (
+                pagedAccounts.map((acc) => (
                   <tr
                     key={acc.account_code}
                     onClick={() => setDrawerAccount(acc)}
@@ -316,6 +330,14 @@ export function ChannelsPage() {
             </tbody>
           </table>
         </div>
+        <PaginationBar
+          total={accountTotal}
+          page={page}
+          pageSize={pageSize}
+          unit="个上游商户"
+          onPageChange={setPage}
+          onPageSizeChange={setPageSize}
+        />
       </Card>
 
       {/* 右侧 MID 详情抽屉 */}

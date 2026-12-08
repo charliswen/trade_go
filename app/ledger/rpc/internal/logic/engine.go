@@ -90,7 +90,7 @@ func toAccountInfoFromModel(a *model.TAccount) *pb.AccountInfo {
 	if a == nil {
 		return nil
 	}
-	return &pb.AccountInfo{
+	accInfo := &pb.AccountInfo{
 		Id:                    uint64(a.Id),
 		AccountNo:             a.AccountNo,
 		OwnerType:             int32(a.OwnerType),
@@ -105,6 +105,13 @@ func toAccountInfoFromModel(a *model.TAccount) *pb.AccountInfo {
 		AdvanceBalance:        a.AdvanceBalance.StringFixed(6),
 		Status:                int32(a.Status),
 	}
+	if !a.CreatedAt.IsZero() {
+		accInfo.CreatedAt = a.CreatedAt.UTC().Format(time.RFC3339)
+	}
+	if !a.UpdatedAt.IsZero() {
+		accInfo.UpdatedAt = a.UpdatedAt.UTC().Format(time.RFC3339)
+	}
+	return accInfo
 }
 
 // ensureAndLockAccountsTx 在同一事务内幂等确保所有目标账户存在，并强制按 id ASC 升序执行 SELECT ... FOR UPDATE，
@@ -188,13 +195,20 @@ func loadPolicyTx(ctx context.Context, session sqlx.Session, accountID int64) (k
 		RollingReserveCap     decimal.Decimal `db:"rolling_reserve_cap"`
 		FixedReserveTarget    decimal.Decimal `db:"fixed_reserve_target"`
 		FixedReserveAutoFill  int64           `db:"fixed_reserve_auto_fill"`
+		AdvanceEnabled        int64           `db:"advance_enabled"`
+		AdvanceLimit          decimal.Decimal `db:"advance_limit"`
 		AdvanceAutoRepay      int64           `db:"advance_auto_repay"`
 		WarnBalance           decimal.Decimal `db:"warn_balance"`
+		WithdrawFeeType       int64           `db:"withdraw_fee_type"`
+		WithdrawFeeRate       decimal.Decimal `db:"withdraw_fee_rate"`
+		WithdrawFeeFixed      decimal.Decimal `db:"withdraw_fee_fixed"`
+		WithdrawFxMarkup      decimal.Decimal `db:"withdraw_fx_markup"`
 	}
 	err := session.QueryRowCtx(ctx, &row,
 		`SELECT settle_cycle_type, settle_days, rolling_reserve_enabled, rolling_reserve_rate,
 		        rolling_reserve_days, rolling_reserve_cap, fixed_reserve_target,
-		        fixed_reserve_auto_fill, advance_auto_repay, warn_balance
+		        fixed_reserve_auto_fill, advance_enabled, advance_limit, advance_auto_repay, warn_balance,
+		        withdraw_fee_type, withdraw_fee_rate, withdraw_fee_fixed, withdraw_fx_markup
 		   FROM t_account_policy
 		  WHERE account_id = ?`, accountID)
 	if err != nil {
@@ -212,8 +226,14 @@ func loadPolicyTx(ctx context.Context, session sqlx.Session, accountID int64) (k
 		RollingReserveCap:     row.RollingReserveCap,
 		FixedReserveTarget:    row.FixedReserveTarget,
 		FixedReserveAutoFill:  row.FixedReserveAutoFill == 1,
+		AdvanceEnabled:        row.AdvanceEnabled == 1,
+		AdvanceLimit:          row.AdvanceLimit,
 		AdvanceAutoRepay:      row.AdvanceAutoRepay == 1,
 		WarnBalance:           row.WarnBalance,
+		WithdrawFeeType:       row.WithdrawFeeType,
+		WithdrawFeeRate:       row.WithdrawFeeRate,
+		WithdrawFeeFixed:      row.WithdrawFeeFixed,
+		WithdrawFxMarkup:      row.WithdrawFxMarkup,
 	}, nil
 }
 
@@ -376,19 +396,32 @@ func isMySQLDuplicateErr(err error) bool {
 	return errors.As(err, &me) && me.Number == 1062
 }
 
-// mapKernelErr 将账务内核领域错误映射为语义准确的 gRPC Status 错误码。
+// mapKernelErr 将账务内核领域错误映射为语义准确的 gRPC Status 错误码（若已是 gRPC Status 则原样保留）。
 func mapKernelErr(err error) error {
 	if err == nil {
 		return nil
 	}
+	if _, ok := status.FromError(err); ok {
+		return err
+	}
 	switch {
 	case errors.Is(err, kernel.ErrInvalidAmount),
 		errors.Is(err, kernel.ErrInvalidOutcome),
-		errors.Is(err, kernel.ErrUnknownOutcomeDeny):
+		errors.Is(err, kernel.ErrUnknownOutcomeDeny),
+		errors.Is(err, kernel.ErrInvalidPoolType),
+		errors.Is(err, kernel.ErrInvalidDirection),
+		errors.Is(err, kernel.ErrSameAccountTransfer),
+		errors.Is(err, kernel.ErrCurrencyMismatch),
+		errors.Is(err, kernel.ErrInvalidHoliday),
+		errors.Is(err, kernel.ErrInvalidCommissionRule),
+		errors.Is(err, kernel.ErrInvalidCommissionPlan):
 		return status.Error(codes.InvalidArgument, err.Error())
 	case errors.Is(err, kernel.ErrInsufficientBalance),
 		errors.Is(err, kernel.ErrInsufficientFrozen),
-		errors.Is(err, kernel.ErrAccountRestricted):
+		errors.Is(err, kernel.ErrAccountRestricted),
+		errors.Is(err, kernel.ErrSelfApprovalDeny),
+		errors.Is(err, kernel.ErrAdvanceDisabled),
+		errors.Is(err, kernel.ErrAdvanceLimitExceed):
 		return status.Error(codes.FailedPrecondition, err.Error())
 	default:
 		return status.Errorf(codes.Internal, "ledger error: %v", err)

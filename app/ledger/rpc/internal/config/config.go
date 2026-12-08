@@ -13,6 +13,10 @@ type Config struct {
 		DataSource string // trade_ledger MySQL DSN
 	}
 	Cache       cache.CacheConf // Redis 行缓存配置
+	HolidaySync struct {
+		BaseURL   string `json:",default=https://date.nager.at"` // Nager.Date 节假日源根地址（支持内网 Docker 私有化部署）
+		TimeoutMs int    `json:",default=10000"`                 // 上游拉取 HTTP 超时时间（毫秒）
+	} `json:",optional"`
 	OutboxRelay struct {
 		Enabled             bool   `json:",default=true"` // 是否启用 trade_ledger.t_outbox_event 后台中继
 		PollIntervalSeconds int    `json:",default=5"`    // 轮询周期（秒）

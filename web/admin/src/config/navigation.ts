@@ -276,6 +276,7 @@ export const NAV_GROUPS: NavGroupConfig[] = [
         label: '托管账户与流水',
         permissions: ['acquiring.finance.view'],
         icon: Wallet,
+        implemented: true,
         moduleMeta: {
           domainCode: 'trade_ledger',
           subtitle: '商户 6 大资金池隔离余额、复式记账分录明细与余额不足待补扣队列',
@@ -309,6 +310,7 @@ export const NAV_GROUPS: NavGroupConfig[] = [
           'acquiring.finance.adjust_create',
         ],
         icon: Landmark,
+        implemented: true,
         moduleMeta: {
           domainCode: 'trade_ledger_ops',
           subtitle: '商户提现审批打款、内充双凭证核验、保证金划转预支与 Maker-Checker 调账',
@@ -341,6 +343,7 @@ export const NAV_GROUPS: NavGroupConfig[] = [
           'acquiring.finance.reconcile_handle',
         ],
         icon: Scale,
+        implemented: true,
         moduleMeta: {
           domainCode: 'trade_settlement',
           subtitle: 'T+N/D+N 结算与节假日日历、代理/介绍人双模式定时返佣、日终三方对账差错',

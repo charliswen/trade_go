@@ -7,7 +7,7 @@ import {
   type AccessScope,
   type MerchantAppInfo,
 } from '@/lib/api';
-import { Alert, Badge, Button, Card, Input, Label, Modal, Select, Textarea } from '@/components/ui';
+import { Alert, Badge, Button, Card, Input, Label, Modal, PaginationBar, Select, Textarea, useClientPagination } from '@/components/ui';
 import { copyToClipboard } from '@/components/merchants/constants';
 import type { CredentialDisplayItem } from '@/components/merchants/CredentialModal';
 import { formatAppScopeLabel, KEY_ENV_META, KEY_STATUS_META } from './constants';
@@ -35,6 +35,16 @@ export function AccessKeysPanel({
   const [envFilter, setEnvFilter] = useState<number>(0);
   const [statusFilter, setStatusFilter] = useState<number>(0);
   const [copiedKeyNo, setCopiedKeyNo] = useState('');
+
+  const {
+    page,
+    pageSize,
+    total,
+    pageItems: pagedItems,
+    setPage,
+    setPageSize,
+    resetPage,
+  } = useClientPagination(items, 20);
 
   // 新建密钥弹窗
   const [createOpen, setCreateOpen] = useState(false);
@@ -70,6 +80,10 @@ export function AccessKeysPanel({
       setLoading(false);
     }
   }, [scope, merchantId, envFilter, statusFilter]);
+
+  useEffect(() => {
+    resetPage();
+  }, [scope, merchantId, envFilter, statusFilter, resetPage]);
 
   useEffect(() => {
     void loadKeys();
@@ -218,7 +232,7 @@ export function AccessKeysPanel({
                   </td>
                 </tr>
               ) : (
-                items.map((k) => {
+                pagedItems.map((k) => {
                   const st = k.status ?? 1;
                   const stMeta = KEY_STATUS_META[st] ?? { label: `状态 ${st}`, tone: 'slate' as const };
                   const envMeta = KEY_ENV_META[k.env ?? 2] ?? { label: 'Production', tone: 'indigo' as const };
@@ -332,6 +346,15 @@ export function AccessKeysPanel({
             </tbody>
           </table>
         </div>
+        <PaginationBar
+          total={total}
+          page={page}
+          pageSize={pageSize}
+          loading={loading}
+          unit="把密钥"
+          onPageChange={setPage}
+          onPageSizeChange={setPageSize}
+        />
       </Card>
 
       {/* 签发/登记密钥弹窗 */}

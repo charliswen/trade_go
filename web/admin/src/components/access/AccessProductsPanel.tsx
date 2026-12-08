@@ -8,7 +8,7 @@ import {
   type MerchantAppInfo,
   type PaymentMethodInfo,
 } from '@/lib/api';
-import { Alert, Badge, Button, Card, Input, Label, Modal, Select } from '@/components/ui';
+import { Alert, Badge, Button, Card, Input, Label, Modal, PaginationBar, Select, useClientPagination } from '@/components/ui';
 import { formatAppScopeLabel, RULE_STATUS_META } from './constants';
 
 export function AccessProductsPanel({
@@ -30,6 +30,16 @@ export function AccessProductsPanel({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [statusFilter, setStatusFilter] = useState<number>(0);
+
+  const {
+    page,
+    pageSize,
+    total,
+    pageItems: pagedItems,
+    setPage,
+    setPageSize,
+    resetPage,
+  } = useClientPagination(items, 20);
 
   // 新增 / 编辑弹窗
   const [editOpen, setEditOpen] = useState(false);
@@ -74,6 +84,10 @@ export function AccessProductsPanel({
       setLoading(false);
     }
   }, [scope, merchantId, statusFilter]);
+
+  useEffect(() => {
+    resetPage();
+  }, [scope, merchantId, statusFilter, resetPage]);
 
   useEffect(() => {
     void loadProducts();
@@ -222,7 +236,7 @@ export function AccessProductsPanel({
                   </td>
                 </tr>
               ) : (
-                items.map((item) => {
+                pagedItems.map((item) => {
                   const st = item.status ?? 1;
                   const meta = RULE_STATUS_META[st] ?? { label: `状态 ${st}`, tone: 'slate' as const };
                   const maxStr = Number(item.max_amount || 0) > 0 ? item.max_amount : '不限';
@@ -294,6 +308,15 @@ export function AccessProductsPanel({
             </tbody>
           </table>
         </div>
+        <PaginationBar
+          total={total}
+          page={page}
+          pageSize={pageSize}
+          loading={loading}
+          unit="项产品配置"
+          onPageChange={setPage}
+          onPageSizeChange={setPageSize}
+        />
       </Card>
 
       <Modal

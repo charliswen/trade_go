@@ -8,7 +8,7 @@ import {
   type MerchantGroupInfo,
   type PaymentMethodInfo,
 } from '@/lib/api';
-import { Alert, Badge, Button, Card, Input, Label, Modal, Select } from '@/components/ui';
+import { Alert, Badge, Button, Card, Input, Label, Modal, PaginationBar, Select, useClientPagination } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import {
   FEE_CALC_MODE_LABELS,
@@ -49,6 +49,16 @@ export function AccessFeeRulesPanel({
   const [items, setItems] = useState<AccessFeeRuleInfo[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+
+  const {
+    page,
+    pageSize,
+    total,
+    pageItems: pagedItems,
+    setPage,
+    setPageSize,
+    resetPage,
+  } = useClientPagination(items, 20);
 
   // 弹窗表单
   const [editOpen, setEditOpen] = useState(false);
@@ -116,6 +126,10 @@ export function AccessFeeRulesPanel({
       setLoading(false);
     }
   }, [scope, dimensionTab, merchantId, sceneFilter, statusFilter]);
+
+  useEffect(() => {
+    resetPage();
+  }, [scope, dimensionTab, merchantId, sceneFilter, statusFilter, resetPage]);
 
   useEffect(() => {
     void loadRules();
@@ -332,7 +346,7 @@ export function AccessFeeRulesPanel({
                   </td>
                 </tr>
               ) : (
-                items.map((r) => {
+                pagedItems.map((r) => {
                   const stMeta = RULE_STATUS_META[r.status ?? 1] ?? {
                     label: `状态 ${r.status}`,
                     tone: 'slate' as const,
@@ -395,6 +409,15 @@ export function AccessFeeRulesPanel({
             </tbody>
           </table>
         </div>
+        <PaginationBar
+          total={total}
+          page={page}
+          pageSize={pageSize}
+          loading={loading}
+          unit="条收费规则"
+          onPageChange={setPage}
+          onPageSizeChange={setPageSize}
+        />
       </Card>
 
       <Modal

@@ -67,6 +67,7 @@ window.TRADEGO_ACCOUNTS = [
     account_code: 'MID_PP_BR_01', channel_code: 'PAYPLUS_BR_PROD', account_name: 'PayPlus 巴西主力 PIX 户', mid: 'PP-BR-88201',
     has_credentials: true, savedSecrets: ['payin_private_key', 'payout_secret_key', 'payout_callback_secret'],
     balance_available: '1,248,560.40', balance_frozen: '32,000.00', balance_currency: 'BRL', balance_synced_at: '16:02', supports_balance: true,
+    sync_order_enabled: true, sync_order_interval_sec: 0, sync_balance_enabled: true, sync_balance_interval_sec: 300,
     daily_limit: '1000000.00', daily_used_pct: 62, monthly_limit: '25000000.00', limit_currency: 'BRL', settle_cycle: 'D0',
     weight: 70, status: 1, egress_proxy: '', remark: '巴西主力 PIX 收付一体户，T+0 回款',
     products: [
@@ -80,6 +81,7 @@ window.TRADEGO_ACCOUNTS = [
     account_code: 'MID_PP_US_02', channel_code: 'PAYPLUS_BR_PROD', account_name: 'PayPlus 北美国际卡户', mid: 'PP-US-44109',
     has_credentials: true, savedSecrets: ['payin_private_key'],
     balance_available: '286,410.85', balance_frozen: '14,500.00', balance_currency: 'USD', balance_synced_at: '16:01', supports_balance: true,
+    sync_order_enabled: true, sync_order_interval_sec: 45, sync_balance_enabled: true, sync_balance_interval_sec: 0,
     daily_limit: '300000.00', daily_used_pct: 89, monthly_limit: '6000000.00', limit_currency: 'USD', settle_cycle: 'T+1',
     weight: 85, status: 1, egress_proxy: 'socks5://egress-us-01:1080', remark: '高转化 3DS2 通道，注意日限额即将触顶',
     products: [
@@ -103,6 +105,7 @@ window.TRADEGO_ACCOUNTS = [
     account_code: 'MID_EU_CARD_03', channel_code: 'ACQ_BACKUP_EU', account_name: 'Stripe 欧洲备选卡户', mid: 'acct_1Q9x2EU',
     has_credentials: true, savedSecrets: ['secret_key', 'webhook_signing_secret'],
     balance_available: '84,210.00', balance_frozen: '1,200.00', balance_currency: 'EUR', balance_synced_at: '账本估算', supports_balance: false,
+    sync_order_enabled: true, sync_order_interval_sec: 0, sync_balance_enabled: false, sync_balance_interval_sec: 0,
     daily_limit: '200000.00', daily_used_pct: 11, monthly_limit: '4000000.00', limit_currency: 'EUR', settle_cycle: 'T+2',
     weight: 30, status: 2, egress_proxy: '', remark: '近 5 分钟成功率低于阈值，自动熔断半开探测中',
     products: [

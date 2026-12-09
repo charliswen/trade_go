@@ -405,6 +405,13 @@
       const cbUrl = `${(ch.callback_domain || 'https://cb.tradego.io').replace(/\/+$/, '')}/webhook/${ch.callback_token || '{token}'}`;
       const balCcy = acc.balance_currency || acc.limit_currency || 'USD';
 
+      const orderSyncTxt = acc.sync_order_enabled === false
+        ? '已关闭'
+        : ((acc.sync_order_interval_sec || 0) === 0 ? '开启（按系统默认）' : `开启（每 ${acc.sync_order_interval_sec} 秒）`);
+      const balSyncTxt = acc.sync_balance_enabled === false
+        ? '已关闭'
+        : ((acc.sync_balance_interval_sec || 0) === 0 ? '开启（按系统默认）' : `开启（每 ${acc.sync_balance_interval_sec} 秒）`);
+
       document.getElementById('dr-body').innerHTML = `
         <div style="padding:14px 16px;border-radius:14px;background:#f7f8ff;border:1px solid #e0e4ff;display:flex;justify-content:space-between;align-items:center;">
           <div>
@@ -419,6 +426,8 @@
           ['回调地址', cbUrl],
           ['上游 MID', acc.mid || '-'],
           ['结算周期', acc.settle_cycle || 'T+1'],
+          ['同步订单状态', orderSyncTxt],
+          ['同步通道余额', balSyncTxt],
           ['冻结 / 在途余额', `${acc.balance_frozen || '0.00'} ${balCcy}`],
           ['日累计限额', acc.daily_limit === '0' ? '不限' : `${acc.daily_limit} ${acc.limit_currency} (${acc.daily_used_pct || 0}%)`],
           ['月累计限额', acc.monthly_limit === '0' ? '不限' : `${acc.monthly_limit} ${acc.limit_currency}`],

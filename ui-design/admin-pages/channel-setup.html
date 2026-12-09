@@ -77,7 +77,36 @@
       justify-content: space-between; gap: 12px; font-size: 12.5px; color: #475569;
     }
 
-    @media (max-width: 960px) { .grid-3 { grid-template-columns: 1fr 1fr; } .adapter-select-row { grid-template-columns: 1fr; } }
+    /* 定时同步策略双卡片与拨动开关 */
+    .sync-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; margin-top: 16px; padding-top: 16px; border-top: 1px dashed #e6e9f5; }
+    .sync-card {
+      border-radius: 14px; border: 1px solid var(--e-border); background: #fafbfd;
+      padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; transition: all .16s ease;
+    }
+    .sync-card.active { border-color: #d6daff; background: #f7f8ff; }
+    .sync-card.off { opacity: .72; }
+    .sync-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .switch { position: relative; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; user-select: none; }
+    .switch input { position: absolute; opacity: 0; width: 0; height: 0; }
+    .switch-track {
+      width: 36px; height: 20px; border-radius: 999px; background: #cbd5e1;
+      position: relative; transition: background .16s ease; flex-shrink: 0;
+    }
+    .switch-track::after {
+      content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px;
+      border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(15,23,42,.2);
+      transition: transform .16s ease;
+    }
+    .switch input:checked + .switch-track { background: #6366f1; }
+    .switch input:checked + .switch-track::after { transform: translateX(16px); }
+    .unit-wrap { position: relative; }
+    .unit-wrap .input { padding-right: 36px; }
+    .unit-suffix {
+      position: absolute; right: 11px; top: 50%; transform: translateY(-50%);
+      font-size: 12px; font-weight: 500; color: #64748b; pointer-events: none;
+    }
+
+    @media (max-width: 960px) { .grid-3 { grid-template-columns: 1fr 1fr; } .adapter-select-row, .sync-grid { grid-template-columns: 1fr; } }
     @media (max-width: 680px) { .grid-3, .grid-2 { grid-template-columns: 1fr; } }
   </style>
 </head>
@@ -206,6 +235,53 @@
         <div class="field"><label>出口固定代理 (egress_proxy)</label><input id="f-proxy" class="input mono" placeholder="留空表示直连（可选 socks5/http）" /></div>
         <div class="field"><label>运营备注</label><input id="f-remark" class="input" placeholder="例如：高转化本地主通道，T+0 回款" /></div>
       </div>
+
+      <!-- 定时同步策略：订单状态同步 + 通道余额同步 -->
+      <div class="sync-grid">
+        <div id="card-sync-order" class="sync-card active">
+          <div class="sync-head">
+            <div>
+              <div style="font-size:13px;font-weight:600;color:#0f172a;">定时同步订单状态</div>
+              <div style="font-size:11.5px;color:#64748b;margin-top:2px;">主动轮询未终态订单，兜底上游异步回调漏推或超时</div>
+            </div>
+            <label class="switch">
+              <input id="f-sync-order-on" type="checkbox" checked onchange="updateSyncUI()" />
+              <span class="switch-track"></span>
+              <span id="lbl-sync-order" style="font-size:12px;font-weight:600;color:#4f46e5;">已开启</span>
+            </label>
+          </div>
+          <div class="field">
+            <label>同步间隔时间（填 0 表示按系统默认策略执行）</label>
+            <div class="unit-wrap">
+              <input id="f-sync-order-sec" type="number" min="0" class="input mono" value="0" placeholder="0 = 按系统默认" oninput="updateSyncUI()" />
+              <span class="unit-suffix">秒</span>
+            </div>
+            <div id="hint-sync-order" style="margin-top:5px;font-size:11.5px;color:#5b5ce6;"></div>
+          </div>
+        </div>
+
+        <div id="card-sync-balance" class="sync-card active">
+          <div class="sync-head">
+            <div>
+              <div style="font-size:13px;font-weight:600;color:#0f172a;">定时同步通道余额</div>
+              <div style="font-size:11.5px;color:#64748b;margin-top:2px;">定时拉取上游真实可用/冻结余额，供通道列表与出款风控参考</div>
+            </div>
+            <label class="switch">
+              <input id="f-sync-balance-on" type="checkbox" checked onchange="updateSyncUI()" />
+              <span class="switch-track"></span>
+              <span id="lbl-sync-balance" style="font-size:12px;font-weight:600;color:#4f46e5;">已开启</span>
+            </label>
+          </div>
+          <div class="field">
+            <label>同步间隔时间（填 0 表示按系统默认策略执行）</label>
+            <div class="unit-wrap">
+              <input id="f-sync-balance-sec" type="number" min="0" class="input mono" value="0" placeholder="0 = 按系统默认" oninput="updateSyncUI()" />
+              <span class="unit-suffix">秒</span>
+            </div>
+            <div id="hint-sync-balance" style="margin-top:5px;font-size:11.5px;color:#5b5ce6;"></div>
+          </div>
+        </div>
+      </div>
     </div>
 
     <!-- Step 3: 当前适配器全部加密 API 密钥（通用 / 代收 / 代付全部集中于通道配置页） -->
@@ -277,6 +353,34 @@
       `;
     }
 
+    function updateSyncUI() {
+      const orderOn = document.getElementById('f-sync-order-on').checked;
+      const orderSec = Math.max(0, Number(document.getElementById('f-sync-order-sec').value) || 0);
+      const orderInput = document.getElementById('f-sync-order-sec');
+      orderInput.disabled = !orderOn;
+      document.getElementById('card-sync-order').className = 'sync-card ' + (orderOn ? 'active' : 'off');
+      document.getElementById('lbl-sync-order').textContent = orderOn ? '已开启' : '已关闭';
+      document.getElementById('lbl-sync-order').style.color = orderOn ? '#4f46e5' : '#94a3b8';
+      document.getElementById('hint-sync-order').textContent = !orderOn
+        ? '已关闭定时查单，仅依赖上游异步 Webhook 通知推进终态'
+        : (orderSec === 0 ? '当前生效：按系统默认间隔执行（0 = 系统默认）' : `当前生效：每 ${orderSec} 秒主动同步一次未终态订单`);
+
+      const balOn = document.getElementById('f-sync-balance-on').checked;
+      const balSec = Math.max(0, Number(document.getElementById('f-sync-balance-sec').value) || 0);
+      const balInput = document.getElementById('f-sync-balance-sec');
+      balInput.disabled = !balOn;
+      document.getElementById('card-sync-balance').className = 'sync-card ' + (balOn ? 'active' : 'off');
+      document.getElementById('lbl-sync-balance').textContent = balOn ? '已开启' : '已关闭';
+      document.getElementById('lbl-sync-balance').style.color = balOn ? '#4f46e5' : '#94a3b8';
+      const adp = ADAPTERS[state.adapterCode];
+      const supportsBal = (adp.capabilities || []).some((c) => c.includes('查余额'));
+      document.getElementById('hint-sync-balance').textContent = !balOn
+        ? '已关闭定时拉取余额，仅支持手动点击刷新或查看本地账本'
+        : (!supportsBal
+          ? `提示：${adp.name} 暂不支持上游直查余额（保存后将以本地账本估算）`
+          : (balSec === 0 ? '当前生效：按系统默认间隔执行（0 = 系统默认）' : `当前生效：每 ${balSec} 秒拉取一次上游通道余额`));
+    }
+
     function selectAdapter(code) {
       if (state.isEditMid || code === state.adapterCode) return;
       state.adapterCode = code;
@@ -284,6 +388,7 @@
       renderAdapterPicker();
       renderChannelDefaults();
       renderCommonVault();
+      updateSyncUI();
     }
 
     function onEnvChange() {
@@ -455,6 +560,10 @@
         limit_currency: document.getElementById('f-limit-ccy').value.trim().toUpperCase() || 'USD',
         settle_cycle: document.getElementById('f-settle-cycle').value || 'T+1',
         status: Number(document.getElementById('f-status').value) || 1,
+        sync_order_enabled: document.getElementById('f-sync-order-on').checked,
+        sync_order_interval_sec: Math.max(0, Number(document.getElementById('f-sync-order-sec').value) || 0),
+        sync_balance_enabled: document.getElementById('f-sync-balance-on').checked,
+        sync_balance_interval_sec: Math.max(0, Number(document.getElementById('f-sync-balance-sec').value) || 0),
         egress_proxy: document.getElementById('f-proxy').value.trim(),
         remark: document.getElementById('f-remark').value.trim(),
         products: state.existingProducts,
@@ -498,10 +607,15 @@
     document.getElementById('f-status').value = existingAcc ? String(existingAcc.status) : '1';
     document.getElementById('f-proxy').value = existingAcc ? (existingAcc.egress_proxy || '') : '';
     document.getElementById('f-remark').value = existingAcc ? (existingAcc.remark || '') : '';
+    document.getElementById('f-sync-order-on').checked = existingAcc ? (existingAcc.sync_order_enabled !== false) : true;
+    document.getElementById('f-sync-order-sec').value = existingAcc ? (existingAcc.sync_order_interval_sec ?? 0) : 0;
+    document.getElementById('f-sync-balance-on').checked = existingAcc ? (existingAcc.sync_balance_enabled !== false) : true;
+    document.getElementById('f-sync-balance-sec').value = existingAcc ? (existingAcc.sync_balance_interval_sec ?? 0) : 0;
 
     renderAdapterPicker();
     renderChannelDefaults();
     renderCommonVault();
+    updateSyncUI();
   </script>
 </body>
 </html>

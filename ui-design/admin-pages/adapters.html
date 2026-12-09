@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>适配器能力目录</title>
+  <link rel="stylesheet" href="../tokens.css" />
+  <style>
+    body { padding: 24px 28px 64px; background: var(--e-canvas); }
+    .adapter-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 16px; margin-top: 18px; }
+    .cap-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <div class="watermark-overlay"></div>
+  <div style="position:relative;z-index:1;">
+    <div>
+      <span class="badge badge-indigo badge-dot">ADAPTER REGISTRY</span>
+      <h1 style="margin:6px 0 4px;font-size:20px;color:#0f172a;">已注册通道适配器能力目录</h1>
+      <p style="margin:0;font-size:12.5px;color:#64748b;">展示后端 `channel_rpc` 自动注册的全部上游适配器元数据、原生能力矩阵与标准配置 Schema（只读参考）。</p>
+    </div>
+    <div id="grid" class="adapter-grid"></div>
+  </div>
+  <script src="./channels-data.js"></script>
+  <script>
+    document.getElementById('grid').innerHTML = Object.values(window.TRADEGO_ADAPTERS).map((a) => `
+      <div class="card" style="padding:22px;display:flex;flex-direction:column;justify-content:space-between;gap:14px;">
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong style="font-size:15.5px;color:#0f172a;">${a.name}</strong>
+            <span class="badge badge-indigo mono">${a.code}</span>
+          </div>
+          <p style="margin:6px 0 0;font-size:12.5px;color:#64748b;line-height:1.6;">${a.desc}</p>
+          <div class="cap-pills">${a.capabilities.map((c) => `<span class="badge badge-ok">✓ ${c}</span>`).join('')}</div>
+        </div>
+        <div style="padding-top:12px;border-top:1px solid #f0f1f8;font-size:12px;color:#64748b;display:flex;flex-direction:column;gap:6px;">
+          <div>支持国家：<span class="mono" style="color:#0f172a;">${a.countries.join(' / ')}</span></div>
+          <div>支持币种：<span class="mono" style="color:#0f172a;">${a.currencies.join(' / ')}</span></div>
+          <div>内置方式：<span class="mono" style="color:#0f172a;">${a.tradeWays.length} 种</span> · Schema 字段：<span class="mono" style="color:#0f172a;">${a.schema.length} 项</span></div>
+        </div>
+      </div>
+    `).join('');
+  </script>
+</body>
+</html>

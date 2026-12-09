@@ -1,0 +1,599 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>代收 / 代付渠道配置</title>
+  <link rel="stylesheet" href="../tokens.css" />
+  <style>
+    body { padding: 18px 28px 84px; background: var(--e-canvas); }
+
+    .sticky-bar {
+      position: sticky; top: 12px; z-index: 12;
+      background: rgba(255,255,255,.95); backdrop-filter: blur(8px);
+      border: 1px solid var(--e-border); border-radius: 16px;
+      padding: 12px 18px; margin-bottom: 18px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+      box-shadow: 0 4px 16px rgba(99,102,241,.07);
+    }
+
+    .context-card {
+      padding: 16px 20px; margin-bottom: 16px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px;
+    }
+    .context-meta {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 12px; color: #64748b;
+    }
+
+    .biz-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 16px; }
+    .biz-tab {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 10px 18px; border-radius: 14px;
+      border: 1px solid var(--e-border); background: #fff; color: #64748b;
+      font-size: 13.5px; font-weight: 600; cursor: pointer; transition: all .15s ease;
+    }
+    .biz-tab:hover { border-color: #c7ceff; color: #1e293b; }
+    .biz-tab.active-payin { background: #eef0ff; border-color: #c7ceff; color: #4f46e5; box-shadow: 0 3px 12px rgba(99,102,241,.12); }
+    .biz-tab.active-payout { background: #ecfdf5; border-color: #a7f3d0; color: #047857; box-shadow: 0 3px 12px rgba(16,185,129,.12); }
+
+    .biz-pane { display: none; }
+    .biz-pane.active { display: block; animation: fadeIn .16s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+    .section-card { padding: 22px 24px; margin-bottom: 16px; }
+    .section-head {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+      padding-bottom: 14px; margin-bottom: 16px; border-bottom: 1px solid #f0f1f8;
+    }
+    .section-head h3 { margin: 0; font-size: 15px; font-weight: 600; color: #0f172a; }
+    .section-head p { margin: 3px 0 0; font-size: 12px; color: #64748b; }
+
+    /* 渠道开关卡（直观开启/关闭，支持为同一渠道增配多档位） */
+    .channel-config-row {
+      border: 1px solid var(--e-border); border-radius: 16px; background: #fff;
+      padding: 16px 18px; transition: all .16s ease;
+      box-shadow: 0 2px 10px rgba(99,102,241,.035);
+    }
+    .channel-config-row.disabled-row {
+      background: #fafbfd; opacity: .7; border-style: dashed;
+    }
+    .row-top {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+      padding-bottom: 12px; margin-bottom: 12px; border-bottom: 1px solid #f2f3f8;
+    }
+
+    /* 雾紫现代拨动开关 */
+    .switch {
+      position: relative; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; user-select: none;
+    }
+    .switch input { position: absolute; opacity: 0; width: 0; height: 0; }
+    .switch-track {
+      width: 38px; height: 21px; border-radius: 999px; background: #cbd5e1;
+      position: relative; transition: background .16s ease; flex-shrink: 0;
+    }
+    .switch-track::after {
+      content: ""; position: absolute; top: 2.5px; left: 2.5px; width: 16px; height: 16px;
+      border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(15,23,42,.2);
+      transition: transform .16s ease;
+    }
+    .switch input:checked + .switch-track { background: #6366f1; }
+    .switch.payout input:checked + .switch-track { background: #10b981; }
+    .switch input:checked + .switch-track::after { transform: translateX(17px); }
+
+    .grid-amount { display: grid; grid-template-columns: 125px 125px 135px 1.2fr 95px 1.4fr; gap: 10px; align-items: start; }
+    .grid-fees {
+      margin-top: 12px; padding: 12px 14px; border-radius: 12px;
+      background: #f8f9fe; border: 1px solid #eceffb;
+      display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; align-items: end;
+    }
+    .field label { display: block; font-size: 11.5px; font-weight: 500; color: #64748b; margin-bottom: 4px; }
+    .field .input, .field .select { width: 100%; height: 34px; font-size: 12.5px; }
+    .pct-wrap { position: relative; }
+    .pct-wrap .input { padding-right: 26px; }
+    .pct-suffix {
+      position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+      font-size: 12px; font-weight: 600; color: #64748b; pointer-events: none;
+    }
+    .time-range-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .time-input { width: 106px !important; height: 34px; font-size: 12.5px; }
+    .fixed-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+    .fixed-chip {
+      padding: 1px 7px; border-radius: 6px; background: #eef0ff; color: #4f46e5;
+      font-size: 11px; font-weight: 500;
+    }
+
+    .way-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 10px; font-size: 12px; font-weight: 500; cursor: pointer; }
+    .way-chip-payin { background: #eef0ff; color: #4f46e5; border: 1px solid #d4d8ff; }
+    .way-chip-payin:hover { background: #e1e5ff; }
+    .way-chip-payout { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
+    .way-chip-payout:hover { background: #d1fae5; }
+
+    .icon-btn { width: 30px; height: 30px; border-radius: 8px; border: none; background: transparent; cursor: pointer; }
+    .icon-btn:hover { background: #fff1f2; }
+
+    @media (max-width: 1180px) { .grid-amount { grid-template-columns: repeat(2, 1fr); } .grid-fees { grid-template-columns: repeat(3, 1fr); } }
+    @media (max-width: 720px) { .grid-amount, .grid-fees { grid-template-columns: repeat(2, 1fr); } }
+  </style>
+</head>
+<body>
+  <div class="watermark-overlay"></div>
+  <div style="position:relative;z-index:1;">
+    <!-- 吸顶保存栏 -->
+    <div class="sticky-bar">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="backToList()">← 返回通道列表</button>
+        <div>
+          <strong style="font-size:15px;color:#0f172a;">收付渠道配置（开关 · 金额 · 费率）</strong>
+          <div style="font-size:11.5px;color:#64748b;margin-top:2px;">仅维护代收 / 代付渠道启停开关、单笔限额与上游成本费率；API 密钥请前往通道基础配置页修改</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="openBasicEdit()">🔑 修改通道与密钥</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="saveTradeConfig()">💾 保存渠道配置</button>
+      </div>
+    </div>
+
+    <!-- 目标通道选择器 -->
+    <div class="card context-card">
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;">
+        <label style="font-size:12.5px;font-weight:600;color:#334155;">目标上游通道 / MID：</label>
+        <select id="account-selector" class="select" style="min-width:320px;" onchange="onSelectAccount(this.value)"></select>
+      </div>
+      <div id="context-meta" class="context-meta"></div>
+    </div>
+
+    <!-- 代收 / 代付双分栏 -->
+    <div class="biz-tabs" role="tablist">
+      <button type="button" id="tab-btn-payin" class="biz-tab active-payin" onclick="switchBiz('payin')">
+        <span>💳 代收渠道 (PayIn)</span>
+        <span id="badge-payin-cnt" class="badge badge-indigo">已开 0 项</span>
+      </button>
+      <button type="button" id="tab-btn-payout" class="biz-tab" onclick="switchBiz('payout')">
+        <span>💸 代付渠道 (PayOut)</span>
+        <span id="badge-payout-cnt" class="badge badge-ok">已开 0 项</span>
+      </button>
+    </div>
+
+    <!-- 代收渠道面板 -->
+    <section id="pane-payin" class="biz-pane active">
+      <div class="card section-card">
+        <div class="section-head">
+          <div>
+            <h3>代收渠道开关、单笔限额与成本费率</h3>
+            <p>拨动每条渠道的启停开关即可开放或关闭该支付方式；可点击上方芯片按币种 / 限额新增多档配置</p>
+          </div>
+          <div id="payin-chips" style="display:flex;flex-wrap:wrap;gap:8px;"></div>
+        </div>
+        <div id="payin-rows" style="display:flex;flex-direction:column;gap:12px;"></div>
+      </div>
+    </section>
+
+    <!-- 代付渠道面板 -->
+    <section id="pane-payout" class="biz-pane">
+      <div class="card section-card">
+        <div class="section-head">
+          <div>
+            <h3>代付渠道开关、单笔限额与成本费率</h3>
+            <p>按需开启该通道支持的代付出款渠道，配置单笔出款金额上下限与上游成本费率</p>
+          </div>
+          <div id="payout-chips" style="display:flex;flex-wrap:wrap;gap:8px;"></div>
+        </div>
+        <div id="payout-rows" style="display:flex;flex-direction:column;gap:12px;"></div>
+      </div>
+    </section>
+  </div>
+
+  <script src="./channels-data.js"></script>
+  <script>
+    const qs = new URLSearchParams(location.search);
+    const paramCode = qs.get('account_code') || '';
+    const paramAdapter = qs.get('adapter') || '';
+    const paramChannel = qs.get('channel_code') || '';
+
+    const ADAPTERS = window.TRADEGO_ADAPTERS;
+    let CHANNELS = JSON.parse(JSON.stringify(window.TRADEGO_CHANNELS));
+    let ACCOUNTS = JSON.parse(JSON.stringify(window.TRADEGO_ACCOUNTS)).map((a) => ({
+      ...a,
+      products: (a.products || []).map((p) => ({
+        enabled: true,
+        weight: p.weight ?? 100,
+        daily_limit: p.daily_limit ?? '0',
+        fixed_amounts: p.fixed_amounts || '',
+        fail_fee: p.fail_fee ?? '0.00',
+        upstream_rebate_rate: p.upstream_rebate_rate ?? '0',
+        upstream_rebate_fixed: p.upstream_rebate_fixed ?? '0.00',
+        daily_start_time: p.daily_start_time || '00:00',
+        daily_end_time: p.daily_end_time || '23:59',
+        ...p,
+      })),
+    }));
+
+    if (paramCode && !ACCOUNTS.some((a) => a.account_code === paramCode)) {
+      const chCode = paramChannel || 'NEW_CHANNEL';
+      if (!CHANNELS.some((c) => c.channel_code === chCode)) {
+        CHANNELS.unshift({ channel_code: chCode, channel_name: chCode, adapter_code: paramAdapter || 'payplus', env: 2, supported_currencies: ['BRL', 'USD'] });
+      }
+      ACCOUNTS.unshift({
+        account_code: paramCode, channel_code: chCode, account_name: `${paramCode} (新建通道)`,
+        mid: '', has_credentials: true, savedSecrets: [], daily_limit: '500000.00', monthly_limit: '10000000.00',
+        limit_currency: 'BRL', weight: 100, status: 1, products: [],
+      });
+    }
+
+    // 为刚建档但尚未配置渠道的账号，自动按适配器预置“关闭态”默认渠道行，方便运营直接拨动开关启用！
+    function ensureDefaultCatalogRows(acc) {
+      const ch = CHANNELS.find((c) => c.channel_code === acc.channel_code) || CHANNELS[0];
+      const adp = ADAPTERS[ch.adapter_code] || ADAPTERS.payplus;
+      adp.tradeWays.forEach((w) => {
+        const exists = acc.products.some((p) => p.biz_type === w.biz_type && p.method_code === w.method_code);
+        if (!exists) {
+          acc.products.push({
+            biz_type: w.biz_type,
+            method_code: w.method_code,
+            currency: w.currencies[0] || 'USD',
+            country_code: w.countries[0] || '',
+            weight: 100,
+            min_amount: '10.00',
+            max_amount: '50000.00',
+            daily_limit: '500000',
+            fixed_amounts: '',
+            cost_rate: w.biz_type === 1 ? '0.018' : '0.006',
+            cost_fixed_fee: '0.30',
+            fail_fee: '0.00',
+            upstream_rebate_rate: '0',
+            upstream_rebate_fixed: '0.00',
+            daily_start_time: '00:00',
+            daily_end_time: '23:59',
+            enabled: false,
+          });
+        }
+      });
+    }
+    ACCOUNTS.forEach(ensureDefaultCatalogRows);
+
+    let currentAccountCode = (paramCode && ACCOUNTS.some((a) => a.account_code === paramCode))
+      ? paramCode
+      : ACCOUNTS[0].account_code;
+
+    function toast(message) {
+      if (window.parent !== window) window.parent.postMessage({ type: 'admin:toast', message }, '*');
+      else alert(message);
+    }
+    function backToList() {
+      if (window.parent !== window) window.parent.postMessage({ type: 'admin:open-menu', key: 'channels' }, '*');
+      else location.href = './channels.html';
+    }
+    function openBasicEdit() {
+      const acc = getCurrentAccount();
+      if (window.parent !== window) {
+        window.parent.postMessage({
+          type: 'admin:open-tab',
+          id: `setup:${acc.account_code}`,
+          title: `基础配置: ${acc.account_code}`,
+          url: `./admin-pages/channel-setup.html?account_code=${encodeURIComponent(acc.account_code)}`,
+          menu: 'channels',
+        }, '*');
+      } else {
+        location.href = `./channel-setup.html?account_code=${encodeURIComponent(acc.account_code)}`;
+      }
+    }
+
+    // 纯字符串百分比 <-> 小数精确互转（避免 JS 浮点 0.012000000000000002 精度误差）
+    function decimalToPctStr(raw) {
+      const s = String(raw ?? '').trim();
+      if (!s || s === '0') return '0';
+      if (!/^\d+(\.\d+)?$/.test(s)) return s;
+      const [intPart, fracPart = ''] = s.split('.');
+      // 纯字符串按十进制小数点右移 2 位，杜绝浮点误差
+      const padded = fracPart.padEnd(2, '0');
+      const movedInt = (intPart + padded.slice(0, 2)).replace(/^0+(?=\d)/, '');
+      const movedFrac = padded.slice(2).replace(/0+$/, '');
+      return movedFrac ? `${movedInt}.${movedFrac}` : movedInt;
+    }
+
+    function pctToDecimalStr(raw) {
+      const s = String(raw ?? '').trim();
+      if (!s || s === '0') return '0';
+      if (!/^\d+(\.\d+)?$/.test(s)) return '0';
+      const [intPart, fracPart = ''] = s.split('.');
+      const combined = intPart.padStart(3, '0');
+      const newInt = combined.slice(0, -2).replace(/^0+(?=\d)/, '') || '0';
+      const newFrac = (combined.slice(-2) + fracPart).replace(/0+$/, '');
+      return newFrac ? `${newInt}.${newFrac}` : newInt;
+    }
+
+    function getCurrentAccount() { return ACCOUNTS.find((a) => a.account_code === currentAccountCode) || ACCOUNTS[0]; }
+    function getCurrentChannel() { const a = getCurrentAccount(); return CHANNELS.find((c) => c.channel_code === a.channel_code) || CHANNELS[0]; }
+    function getCurrentAdapter() { return ADAPTERS[getCurrentChannel().adapter_code] || ADAPTERS.payplus; }
+    function formatCostPreview(p) {
+      const pct = decimalToPctStr(p.cost_rate);
+      const rebatePct = decimalToPctStr(p.upstream_rebate_rate);
+      const parts = [`成本 ${pct}%+${p.cost_fixed_fee || '0'}`];
+      if (Number(p.fail_fee) > 0) parts.push(`失败费 ${p.fail_fee}`);
+      if (Number(p.upstream_rebate_rate) > 0 || Number(p.upstream_rebate_fixed) > 0) {
+        parts.push(`返上游 ${rebatePct}%+${p.upstream_rebate_fixed || '0'}`);
+      }
+      return `${parts.join(' · ')} ${p.currency}`;
+    }
+
+    function formatScheduleBadge(p) {
+      const s = p.daily_start_time || '00:00';
+      const e = p.daily_end_time || '23:59';
+      if (s === '00:00' && e === '23:59') return '⏰ 每日全天 24h';
+      return `⏰ 每日 ${s} - ${e} (服务器时间)`;
+    }
+
+    function renderFixedChipsHtml(raw, ccy) {
+      const items = String(raw || '').split(/[,，\s]+/).map((s) => s.trim()).filter(Boolean);
+      if (!items.length) return '';
+      return `<div class="fixed-chips">${items.map((v) => `<span class="fixed-chip mono">${v} ${ccy}</span>`).join('')}</div>`;
+    }
+
+    function renderSelector() {
+      const sel = document.getElementById('account-selector');
+      sel.innerHTML = ACCOUNTS.map((a) => {
+        const ch = CHANNELS.find((c) => c.channel_code === a.channel_code);
+        return `<option value="${a.account_code}">${a.account_code} · ${a.account_name} (${ch ? ch.adapter_code : ''})</option>`;
+      }).join('');
+      sel.value = currentAccountCode;
+    }
+
+    function onSelectAccount(code) { currentAccountCode = code; renderAll(); }
+
+    function switchBiz(biz) {
+      document.getElementById('pane-payin').classList.toggle('active', biz === 'payin');
+      document.getElementById('pane-payout').classList.toggle('active', biz === 'payout');
+      document.getElementById('tab-btn-payin').className = 'biz-tab' + (biz === 'payin' ? ' active-payin' : '');
+      document.getElementById('tab-btn-payout').className = 'biz-tab' + (biz === 'payout' ? ' active-payout' : '');
+    }
+
+    function renderBizSection(bizType, chipsId, rowsId) {
+      const adp = getCurrentAdapter();
+      const acc = getCurrentAccount();
+      const ways = adp.tradeWays.filter((w) => w.biz_type === bizType);
+      const chipsEl = document.getElementById(chipsId);
+      const rowsEl = document.getElementById(rowsId);
+
+      if (!ways.length) {
+        chipsEl.innerHTML = '';
+        rowsEl.innerHTML = `<div style="border-radius:14px;border:1px dashed #cbd5e1;background:#fafbfd;padding:30px;text-align:center;font-size:12.5px;color:#94a3b8;">
+          当前适配器 <strong>${adp.name} (${adp.code})</strong> 暂不支持${bizType === 1 ? '代收' : '代付'}渠道。
+        </div>`;
+        return;
+      }
+
+      // 快捷新增多档位芯片
+      chipsEl.innerHTML = '';
+      ways.forEach((w) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'way-chip ' + (bizType === 1 ? 'way-chip-payin' : 'way-chip-payout');
+        b.innerHTML = `<span>+ 新增 ${w.name} 档位</span>`;
+        b.onclick = () => {
+          acc.products.push({
+            biz_type: bizType, method_code: w.method_code,
+            currency: w.currencies[0] || 'USD', country_code: w.countries[0] || '',
+            weight: 100, min_amount: '10.00', max_amount: '50000.00', daily_limit: '500000', fixed_amounts: '',
+            cost_rate: bizType === 1 ? '0.018' : '0.006', cost_fixed_fee: '0.30',
+            fail_fee: '0.00', upstream_rebate_rate: '0', upstream_rebate_fixed: '0.00',
+            daily_start_time: '00:00', daily_end_time: '23:59',
+            enabled: true,
+          });
+          renderAll();
+        };
+        chipsEl.appendChild(b);
+      });
+
+      const list = acc.products.map((p, idx) => ({ p, idx })).filter((x) => x.p.biz_type === bizType);
+      rowsEl.innerHTML = '';
+      const ch = getCurrentChannel();
+      const chDefaultCcy = (ch.supported_currencies && ch.supported_currencies[0]) || (adp.currencies && adp.currencies[0]) || 'USD';
+
+      list.forEach(({ p, idx }) => {
+        const meta = ways.find((w) => w.method_code === p.method_code);
+        const isOn = p.enabled !== false;
+        const isAllDay = (p.daily_start_time || '00:00') === '00:00' && (p.daily_end_time || '23:59') === '23:59';
+        const ccy = p.currency || chDefaultCcy;
+
+        const card = document.createElement('div');
+        card.className = 'channel-config-row' + (isOn ? '' : ' disabled-row');
+        card.innerHTML = `
+          <div class="row-top">
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+              <label class="switch ${bizType === 2 ? 'payout' : ''}">
+                <input type="checkbox" ${isOn ? 'checked' : ''} onchange="toggleRow(${idx}, this.checked)" />
+                <span class="switch-track"></span>
+                <span style="font-size:12px;font-weight:600;color:${isOn ? (bizType === 2 ? '#047857' : '#4f46e5') : '#94a3b8'};">${isOn ? '已开启' : '未开启'}</span>
+              </label>
+              <strong style="font-size:14px;color:#0f172a;">${meta ? meta.name : p.method_code}</strong>
+              <span class="badge ${bizType === 1 ? 'badge-indigo' : 'badge-ok'} mono">${p.method_code}</span>
+              <span class="badge badge-indigo mono" id="weight-prev-${idx}" style="font-size:11px;">权重 ${p.weight ?? 100}</span>
+              <span class="badge badge-slate mono" id="dlim-prev-${idx}" style="font-size:11px;">日限 ${p.daily_limit && p.daily_limit !== '0' ? `${p.daily_limit} ${ccy}` : '不限'}</span>
+              <span class="mono" id="prev-${idx}" style="font-size:12px;color:#5b5ce6;font-weight:500;">${formatCostPreview(p)}</span>
+              <span class="badge badge-slate mono" id="sched-prev-${idx}" style="font-size:11px;">${formatScheduleBadge(p)}</span>
+            </div>
+            <button type="button" class="icon-btn" style="color:#e11d48;" title="删除该配置档位" onclick="removeRow(${idx})">🗑</button>
+          </div>
+
+          <!-- 第一行：区间限额 + 每日限额 + 固定金额（同时支持） + 渠道路由权重 + 每日启停时间（服务器时间） -->
+          <div class="grid-amount">
+            <div class="field">
+              <label>单笔最小金额 (${ccy})</label>
+              <input class="input mono" ${isOn ? '' : 'disabled'} value="${p.min_amount || ''}" placeholder="0=不限" oninput="updateRow(${idx},'min_amount',this.value)" />
+            </div>
+            <div class="field">
+              <label>单笔最大金额 (${ccy})</label>
+              <input class="input mono" ${isOn ? '' : 'disabled'} value="${p.max_amount || ''}" placeholder="0=不限" oninput="updateRow(${idx},'max_amount',this.value)" />
+            </div>
+            <div class="field">
+              <label>产品每日限额 (${ccy}，0=不限)</label>
+              <input class="input mono" ${isOn ? '' : 'disabled'} value="${p.daily_limit || ''}" placeholder="独立每日限额，0=不限" oninput="updateDailyLimit(${idx}, this.value)" />
+            </div>
+            <div class="field">
+              <label>固定金额档位 (${ccy}，可与区间同时配置)</label>
+              <input class="input mono" ${isOn ? '' : 'disabled'} value="${p.fixed_amounts || ''}" placeholder="逗号分隔，如 50,100,200,500" oninput="updateFixedAmounts(${idx}, this.value)" />
+              <div id="fixed-prev-${idx}">${renderFixedChipsHtml(p.fixed_amounts, ccy)}</div>
+            </div>
+            <div class="field">
+              <label>路由权重</label>
+              <input type="number" min="0" max="1000" class="input mono" ${isOn ? '' : 'disabled'} value="${p.weight ?? 100}" oninput="updateWeight(${idx}, this.value)" />
+            </div>
+            <div class="field">
+              <label>每日启用 / 停用时间（服务器时间）</label>
+              <div class="time-range-wrap">
+                <input type="time" class="input mono time-input" ${isOn ? '' : 'disabled'} value="${p.daily_start_time || '00:00'}" onchange="updateSchedule(${idx},'daily_start_time',this.value)" />
+                <span style="font-size:12px;color:#94a3b8;">至</span>
+                <input type="time" class="input mono time-input" ${isOn ? '' : 'disabled'} value="${p.daily_end_time || '23:59'}" onchange="updateSchedule(${idx},'daily_end_time',this.value)" />
+                <button type="button" class="btn ${isAllDay ? 'btn-soft' : 'btn-secondary'} btn-sm" ${isOn ? '' : 'disabled'} onclick="setAllDay(${idx})">24h</button>
+                <button type="button" class="btn btn-secondary btn-sm" ${isOn ? '' : 'disabled'} onclick="setPresetWindow(${idx}, '08:00', '22:00')">08-22</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 第二行：完整费用体系（通道成本 + 失败手续费 + 返上游费用） -->
+          <div class="grid-fees">
+            <div class="field">
+              <label>通道成本费率（填 5 即 5%）</label>
+              <div class="pct-wrap">
+                <input class="input mono" ${isOn ? '' : 'disabled'} value="${decimalToPctStr(p.cost_rate)}" placeholder="如 1.2" oninput="updateRateField(${idx}, 'cost_rate', this.value)" />
+                <span class="pct-suffix">%</span>
+              </div>
+            </div>
+            <div class="field">
+              <label>单笔固定成本 (${ccy})</label>
+              <input class="input mono" ${isOn ? '' : 'disabled'} value="${p.cost_fixed_fee || '0.00'}" placeholder="0.00" oninput="updateRow(${idx},'cost_fixed_fee',this.value)" />
+            </div>
+            <div class="field">
+              <label>单笔失败手续费 (${ccy})</label>
+              <input class="input mono" ${isOn ? '' : 'disabled'} value="${p.fail_fee || '0.00'}" placeholder="失败/退票扣费" oninput="updateRow(${idx},'fail_fee',this.value)" />
+            </div>
+            <div class="field">
+              <label>返上游费率（填 0.5 即 0.5%）</label>
+              <div class="pct-wrap">
+                <input class="input mono" ${isOn ? '' : 'disabled'} value="${decimalToPctStr(p.upstream_rebate_rate)}" placeholder="如 0.3" oninput="updateRateField(${idx}, 'upstream_rebate_rate', this.value)" />
+                <span class="pct-suffix">%</span>
+              </div>
+            </div>
+            <div class="field">
+              <label>返上游固定费 (${ccy})</label>
+              <input class="input mono" ${isOn ? '' : 'disabled'} value="${p.upstream_rebate_fixed || '0.00'}" placeholder="0.00" oninput="updateRow(${idx},'upstream_rebate_fixed',this.value)" />
+            </div>
+          </div>
+        `;
+        rowsEl.appendChild(card);
+      });
+    }
+
+    function toggleRow(idx, checked) {
+      getCurrentAccount().products[idx].enabled = checked;
+      renderAll();
+    }
+
+    function updateRateField(idx, fieldKey, pctVal) {
+      const acc = getCurrentAccount();
+      acc.products[idx][fieldKey] = pctToDecimalStr(pctVal);
+      const el = document.getElementById('prev-' + idx);
+      if (el) el.textContent = formatCostPreview(acc.products[idx]);
+    }
+
+    function updateWeight(idx, val) {
+      const n = Math.max(0, Number(val) || 0);
+      getCurrentAccount().products[idx].weight = n;
+      const el = document.getElementById('weight-prev-' + idx);
+      if (el) el.textContent = `权重 ${n}`;
+    }
+
+    function updateDailyLimit(idx, val) {
+      const p = getCurrentAccount().products[idx];
+      p.daily_limit = val.trim();
+      const ch = getCurrentChannel();
+      const ccy = p.currency || (ch.supported_currencies && ch.supported_currencies[0]) || 'USD';
+      const el = document.getElementById('dlim-prev-' + idx);
+      if (el) el.textContent = `日限 ${p.daily_limit && p.daily_limit !== '0' ? `${p.daily_limit} ${ccy}` : '不限'}`;
+    }
+
+    function updateFixedAmounts(idx, val) {
+      const p = getCurrentAccount().products[idx];
+      p.fixed_amounts = val;
+      const el = document.getElementById('fixed-prev-' + idx);
+      if (el) el.innerHTML = renderFixedChipsHtml(val, p.currency);
+    }
+
+    function updateSchedule(idx, key, val) {
+      const p = getCurrentAccount().products[idx];
+      p[key] = val;
+      const el = document.getElementById('sched-prev-' + idx);
+      if (el) el.textContent = formatScheduleBadge(p);
+    }
+
+    function setAllDay(idx) {
+      const p = getCurrentAccount().products[idx];
+      p.daily_start_time = '00:00';
+      p.daily_end_time = '23:59';
+      renderAll();
+    }
+
+    function setPresetWindow(idx, start, end) {
+      const p = getCurrentAccount().products[idx];
+      p.daily_start_time = start;
+      p.daily_end_time = end;
+      renderAll();
+    }
+
+    function updateRow(idx, key, val) {
+      const acc = getCurrentAccount();
+      acc.products[idx][key] = val;
+      const el = document.getElementById('prev-' + idx);
+      if (el) el.textContent = formatCostPreview(acc.products[idx]);
+      if (key === 'currency') {
+        const fp = document.getElementById('fixed-prev-' + idx);
+        if (fp) fp.innerHTML = renderFixedChipsHtml(acc.products[idx].fixed_amounts, val);
+      }
+    }
+
+    function removeRow(idx) {
+      getCurrentAccount().products.splice(idx, 1);
+      renderAll();
+    }
+
+    function renderAll() {
+      const acc = getCurrentAccount();
+      const ch = getCurrentChannel();
+      const adp = getCurrentAdapter();
+
+      document.getElementById('context-meta').innerHTML = `
+        <span class="badge badge-indigo mono">${adp.name} (${adp.code})</span>
+        <span class="badge ${ch.env === 2 ? 'badge-ok' : 'badge-indigo'}">${ch.env === 2 ? 'PROD' : 'SANDBOX'}</span>
+        <span>通道支持国家：<strong class="mono" style="color:#0f172a;">${(ch.supported_countries || adp.countries || []).join(', ')}</strong></span>
+        <span>支持币种：<strong class="mono" style="color:#0f172a;">${(ch.supported_currencies || adp.currencies || []).join(', ')}</strong></span>
+        <span>结算周期：<strong class="mono" style="color:#4f46e5;">${acc.settle_cycle || 'T+1'}</strong></span>
+      `;
+
+      const inOn = acc.products.filter((p) => p.biz_type === 1 && p.enabled !== false).length;
+      const inAll = acc.products.filter((p) => p.biz_type === 1).length;
+      const outOn = acc.products.filter((p) => p.biz_type === 2 && p.enabled !== false).length;
+      const outAll = acc.products.filter((p) => p.biz_type === 2).length;
+      document.getElementById('badge-payin-cnt').textContent = `已开 ${inOn} / ${inAll}`;
+      document.getElementById('badge-payout-cnt').textContent = `已开 ${outOn} / ${outAll}`;
+
+      renderBizSection(1, 'payin-chips', 'payin-rows');
+      renderBizSection(2, 'payout-chips', 'payout-rows');
+    }
+
+    function saveTradeConfig() {
+      const acc = getCurrentAccount();
+      // 保留所有已配置产品（含启用与停用状态），以便通道列表同步展示各产品的启用/停用标
+      const payload = { ...acc, products: acc.products };
+      if (window.parent !== window) {
+        window.parent.postMessage({ type: 'admin:setup-saved', channel: null, account: payload }, '*');
+      }
+      const inOn = acc.products.filter((p) => p.biz_type === 1 && p.enabled !== false).length;
+      const outOn = acc.products.filter((p) => p.biz_type === 2 && p.enabled !== false).length;
+      toast(`已保存 ${acc.account_code} 渠道配置（启用代收 ${inOn} 项 / 代付 ${outOn} 项，路由缓存已热更新）`);
+    }
+
+    renderSelector();
+    renderAll();
+  </script>
+</body>
+</html>

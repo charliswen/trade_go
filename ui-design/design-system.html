@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TradeGo UI Design System · 视觉与组件规范</title>
+  <link rel="stylesheet" href="./tokens.css" />
+  <style>
+    .ds-wrap { max-width: 1120px; margin: 0 auto; padding: 36px 24px 96px; position: relative; z-index: 1; }
+    .ds-section { margin-top: 28px; padding: 26px; }
+    .ds-section h2 { margin: 0 0 6px; font-size: 18px; color: #0f172a; }
+    .ds-section p.sub { margin: 0 0 18px; font-size: 13px; color: #64748b; }
+    .swatch-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+    .swatch-card { border: 1px solid var(--e-border); border-radius: 14px; overflow: hidden; background: #fff; }
+    .swatch-top { height: 64px; }
+    .swatch-meta { padding: 10px 12px; font-size: 12px; }
+    .demo-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  </style>
+</head>
+<body>
+  <div class="watermark-overlay"></div>
+  <div class="ds-wrap">
+    <div class="hero-periwinkle" style="padding:30px 34px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:16px;">
+      <div>
+        <span class="badge badge-indigo badge-dot">TRADEGO DESIGN SYSTEM · E + D</span>
+        <h1 style="margin:10px 0 6px;font-size:26px;">双体系设计规范手册</h1>
+        <p style="margin:0;font-size:13.5px;color:#64748b;">
+          明确 <strong>后台与门户（风格 E · 轻盈雾紫白）</strong> 与 <strong>收银台（风格 D · 深栏明窗钴蓝）</strong> 的色彩 Token、金额排版、组件与交互边界。
+        </p>
+      </div>
+      <a class="btn btn-primary" href="./index.html">← 返回原型总览</a>
+    </div>
+
+    <!-- 色彩系统 -->
+    <section id="colors" class="card ds-section">
+      <h2>1. 双体系色板 Token</h2>
+      <p class="sub">Admin &amp; Portal 统一采用高留白低疲劳雾紫白体系；Checkout 采用高对比钴蓝青蓝体系强化支付信任。</p>
+
+      <div style="font-size:12px;font-weight:600;color:#5b5ce6;margin-bottom:10px;">风格 E · 轻盈雾紫白（Admin / Portal）</div>
+      <div class="swatch-grid" style="margin-bottom:22px;">
+        <div class="swatch-card"><div class="swatch-top" style="background:#f9fafc;border-bottom:1px solid #eceef5;"></div><div class="swatch-meta"><strong>画布底色</strong><div class="mono" style="color:#64748b;">#F9FAFC</div></div></div>
+        <div class="swatch-card"><div class="swatch-top" style="background:#ffffff;border-bottom:1px solid #eceef5;"></div><div class="swatch-meta"><strong>纯白表面</strong><div class="mono" style="color:#64748b;">#FFFFFF</div></div></div>
+        <div class="swatch-card"><div class="swatch-top" style="background:#eef0ff;"></div><div class="swatch-meta"><strong>选中态柔紫</strong><div class="mono" style="color:#64748b;">#EEF0FF</div></div></div>
+        <div class="swatch-card"><div class="swatch-top" style="background:linear-gradient(135deg,#f3f5ff,#ede7ff);"></div><div class="swatch-meta"><strong>欢迎卡渐变</strong><div class="mono" style="color:#64748b;">#F3F5FF → #EDE7FF</div></div></div>
+        <div class="swatch-card"><div class="swatch-top" style="background:#6366f1;"></div><div class="swatch-meta"><strong>主强调雾紫</strong><div class="mono" style="color:#64748b;">#6366F1</div></div></div>
+        <div class="swatch-card"><div class="swatch-top" style="background:#5b5ce6;"></div><div class="swatch-meta"><strong>主文字高亮</strong><div class="mono" style="color:#64748b;">#5B5CE6</div></div></div>
+      </div>
+
+      <div style="font-size:12px;font-weight:600;color:#2563eb;margin-bottom:10px;">风格 D · 深栏明窗钴蓝（Checkout / H5 Claim）</div>
+      <div class="swatch-grid">
+        <div class="swatch-card"><div class="swatch-top" style="background:#f1f5f9;"></div><div class="swatch-meta"><strong>冰蓝灰底色</strong><div class="mono" style="color:#64748b;">#F1F5F9</div></div></div>
+        <div class="swatch-card"><div class="swatch-top" style="background:#2563eb;"></div><div class="swatch-meta"><strong>钴蓝主按钮</strong><div class="mono" style="color:#64748b;">#2563EB</div></div></div>
+        <div class="swatch-card"><div class="swatch-top" style="background:#0891b2;"></div><div class="swatch-meta"><strong>青蓝渐变尾色</strong><div class="mono" style="color:#64748b;">#0891B2</div></div></div>
+        <div class="swatch-card"><div class="swatch-top" style="background:linear-gradient(145deg,#2563eb,#0891b2);"></div><div class="swatch-meta"><strong>订单摘要深栏</strong><div class="mono" style="color:#64748b;">145° Cobalt→Cyan</div></div></div>
+      </div>
+    </section>
+
+    <!-- 排版规范 -->
+    <section id="typography" class="card ds-section">
+      <h2>2. 字体与金融数字排版规范</h2>
+      <p class="sub">所有金额、费率、订单号、时间戳必须使用等宽字体并开启 <code class="mono">font-variant-numeric: tabular-nums</code>，杜绝前端浮点精度计算。</p>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;">
+        <div style="padding:16px;border-radius:14px;background:#fafbfd;border:1px solid var(--e-border);">
+          <div style="font-size:11px;color:#94a3b8;">核心大金额（KPI / 收银台总额）</div>
+          <div class="mono" style="font-size:28px;font-weight:700;margin-top:6px;">184,250.80 USD</div>
+        </div>
+        <div style="padding:16px;border-radius:14px;background:#fafbfd;border:1px solid var(--e-border);">
+          <div style="font-size:11px;color:#94a3b8;">流水动账正负语义色</div>
+          <div class="mono" style="font-size:18px;font-weight:600;margin-top:8px;color:#047857;">+2,450.00 USD</div>
+          <div class="mono" style="font-size:18px;font-weight:600;margin-top:4px;color:#be123c;">-15,000.00 BRL</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 基础组件 -->
+    <section id="components" class="card ds-section">
+      <h2>3. 按钮、状态徽章与表单规范</h2>
+      <p class="sub">统一 12px 圆角控件、低干扰 1px 边界，所有交互态提供清晰焦点环与状态反馈。</p>
+
+      <div style="display:flex;flex-direction:column;gap:16px;">
+        <div class="demo-row">
+          <button class="btn btn-primary">主要按钮 (风格 E)</button>
+          <button class="btn btn-secondary">次要描边按钮</button>
+          <button class="btn btn-soft">柔紫轻量按钮</button>
+          <button class="btn btn-danger">风控驳回 / 危险操作</button>
+          <button class="btn" style="background:#2563eb;color:#fff;">支付主按钮 (风格 D)</button>
+        </div>
+
+        <div class="demo-row">
+          <span class="badge badge-indigo badge-dot">进行中 / 系统主标</span>
+          <span class="badge badge-ok badge-dot">已支付 / 正常</span>
+          <span class="badge badge-warn badge-dot">审核中 / 重试 / 降级</span>
+          <span class="badge badge-err badge-dot">失败 / 拒付冻结</span>
+          <span class="badge badge-slate">已关闭 / 草稿</span>
+        </div>
+
+        <div class="demo-row">
+          <input class="input" style="width:220px;" placeholder="标准圆角输入框" />
+          <select class="select" style="width:160px;"><option>全部币种</option><option>USD</option><option>BRL</option></select>
+        </div>
+      </div>
+    </section>
+
+    <!-- 金融业务模式 -->
+    <section id="patterns" class="card ds-section">
+      <h2>4. 核心业务界面约束</h2>
+      <p class="sub">结合 TradeGo 资金安全与多端运营场景制定的落地守则：</p>
+      <ul style="margin:0;padding-left:20px;font-size:13px;color:#475569;line-height:1.9;">
+        <li><strong>内容区多标签切换 (Keep-Alive Tabs)</strong>：Admin 与 Portal 顶栏下方常驻轻盈多标签栏，点击左侧菜单若未打开则新建标签，已打开则直接切换并保留页内查询条件；首页固定常驻，支持单击关闭、鼠标中键关闭、关闭其他与关闭全部。</li>
+        <li><strong>防截屏水印</strong>：Admin 与 Portal 画布统一叠加极低透明度（4%~4.5%）动态斜纹水印，不干扰阅读且具备审计追溯能力。</li>
+        <li><strong>六池资金清晰分层</strong>：可用余额采用柔紫浅底高亮卡片置顶，其余 5 池（在途、冻结、循环保证金、固定保证金、垫资）以 2×2 细线副卡有序收纳。</li>
+        <li><strong>详情抽屉优先</strong>：订单详情、通道 3 步配置统一采用右侧滑出抽屉（460px~640px），保持主列表上下文不丢失。</li>
+        <li><strong>收银台零干扰转化</strong>：Checkout 剔除任何后台菜单与冗余外链，强化倒计时、金额等宽排版与 PCI-DSS / 3DS 信任背书。</li>
+      </ul>
+    </section>
+  </div>
+
+  <div class="design-ribbon">
+    <span>设计规范手册</span>
+    <a href="./index.html">总览</a>
+    <a href="./portal.html">Portal</a>
+    <a href="./admin.html">Admin</a>
+    <a href="./checkout.html">Checkout</a>
+  </div>
+</body>
+</html>

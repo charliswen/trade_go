@@ -1,0 +1,430 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TradeGo Checkout · 收银台与 H5 领款设计稿 (风格 D)</title>
+  <link rel="stylesheet" href="./tokens.css" />
+  <style>
+    body {
+      background: #f1f5f9;
+      background-image:
+        radial-gradient(circle at 12% 16%, rgba(37, 99, 235, 0.08), transparent 36%),
+        radial-gradient(circle at 88% 82%, rgba(8, 145, 178, 0.09), transparent 38%);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* 顶部设计评审工具栏（一键切换支付态 / 视口 / 语言） */
+    .review-bar {
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid #e2e8f0;
+      padding: 10px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 30;
+    }
+    .seg-group {
+      display: inline-flex;
+      background: #f1f5f9;
+      padding: 3px;
+      border-radius: 10px;
+      gap: 2px;
+    }
+    .seg-btn {
+      border: none;
+      background: transparent;
+      padding: 5px 11px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 500;
+      color: #475569;
+      cursor: pointer;
+    }
+    .seg-btn.active {
+      background: #2563eb;
+      color: #ffffff;
+      box-shadow: 0 2px 6px rgba(37, 99, 235, 0.25);
+    }
+
+    .stage-wrap {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 28px 18px 80px;
+    }
+
+    /* 视口模拟容器（桌面 920px / 移动端 390px） */
+    .checkout-frame {
+      width: 100%;
+      max-width: 920px;
+      transition: max-width 0.25s ease;
+    }
+    .checkout-frame.mobile {
+      max-width: 400px;
+    }
+    .checkout-frame.mobile .checkout-card {
+      grid-template-columns: 1fr;
+    }
+
+    .checkout-card {
+      background: #ffffff;
+      border-radius: 24px;
+      border: 1px solid rgba(226, 232, 240, 0.9);
+      box-shadow: var(--d-shadow-card);
+      overflow: hidden;
+      display: grid;
+      grid-template-columns: 5fr 7fr;
+    }
+
+    /* 左侧钴蓝至青蓝订单摘要深栏 */
+    .cobalt-left {
+      background: var(--d-panel-grad);
+      color: #ffffff;
+      padding: 32px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+      overflow: hidden;
+    }
+    .cobalt-left::before {
+      content: "";
+      position: absolute;
+      top: -70px;
+      right: -70px;
+      width: 210px;
+      height: 210px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.1);
+      filter: blur(22px);
+    }
+    .glass-box {
+      background: rgba(255, 255, 255, 0.13);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 16px;
+      padding: 15px 16px;
+      backdrop-filter: blur(6px);
+      font-size: 12.5px;
+    }
+
+    /* 右侧明窗 */
+    .white-right {
+      padding: 32px;
+      background: #ffffff;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .method-tabs {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      background: #f1f5f9;
+      padding: 4px;
+      border-radius: 14px;
+      margin-bottom: 20px;
+    }
+    .method-tab {
+      height: 36px;
+      border: none;
+      border-radius: 10px;
+      background: transparent;
+      font-size: 12px;
+      font-weight: 600;
+      color: #475569;
+      cursor: pointer;
+    }
+    .method-tab.active {
+      background: #ffffff;
+      color: #2563eb;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
+    }
+
+    .btn-cobalt {
+      width: 100%;
+      height: 44px;
+      border: none;
+      border-radius: 12px;
+      background: #2563eb;
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(37, 99, 235, 0.28);
+      transition: background 0.15s ease;
+    }
+    .btn-cobalt:hover {
+      background: #1d4ed8;
+    }
+
+    .pane {
+      display: none;
+    }
+    .pane.active {
+      display: block;
+    }
+
+    @media (max-width: 780px) {
+      .checkout-card {
+        grid-template-columns: 1fr;
+      }
+      .cobalt-left,
+      .white-right {
+        padding: 24px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- 设计评审控制栏 -->
+  <div class="review-bar">
+    <div style="display:flex;align-items:center;gap:10px;">
+      <span style="width:28px;height:28px;border-radius:8px;background:#2563eb;color:#fff;font-weight:700;display:inline-flex;align-items:center;justify-content:center;font-size:13px;">T</span>
+      <strong style="font-size:13.5px;color:#0f172a;">风格 D · 深栏明窗钴蓝收银台设计稿</strong>
+    </div>
+
+    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;">
+      <div class="seg-group" title="切换支付状态">
+        <button class="seg-btn active" data-stage="paying" onclick="setStage('paying')">待支付</button>
+        <button class="seg-btn" data-stage="processing" onclick="setStage('processing')">校验中</button>
+        <button class="seg-btn" data-stage="paid" onclick="setStage('paid')">支付成功</button>
+        <button class="seg-btn" data-stage="expired" onclick="setStage('expired')">会话超时</button>
+      </div>
+
+      <div class="seg-group" title="桌面/移动端预览">
+        <button class="seg-btn active" id="vp-desktop" onclick="setViewport('desktop')">桌面端</button>
+        <button class="seg-btn" id="vp-mobile" onclick="setViewport('mobile')">手机端 H5</button>
+      </div>
+
+      <div class="seg-group" title="语言切换">
+        <button class="seg-btn active" data-lang="zh" onclick="setLang('zh')">中文</button>
+        <button class="seg-btn" data-lang="en" onclick="setLang('en')">EN</button>
+        <button class="seg-btn" data-lang="pt" onclick="setLang('pt')">PT-BR</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="stage-wrap">
+    <div id="checkout-frame" class="checkout-frame">
+      <div class="checkout-card">
+        <!-- 左侧钴蓝深栏 -->
+        <section class="cobalt-left">
+          <div style="position:relative;z-index:1;">
+            <div style="display:flex;align-items:center;gap:12px;">
+              <div style="width:42px;height:42px;border-radius:12px;background:rgba(255,255,255,0.18);border:1px solid rgba(255,255,255,0.26);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;">RC</div>
+              <div>
+                <div style="font-size:14.5px;font-weight:600;">RapidCama Global Store</div>
+                <div style="font-size:11.5px;color:#dbeafe;">Cross-border Order Settlement</div>
+              </div>
+            </div>
+
+            <div style="margin-top:28px;">
+              <div id="lbl-due" style="font-size:12px;color:#dbeafe;font-weight:500;">应付总额</div>
+              <div class="mono" style="margin-top:6px;font-size:36px;font-weight:700;letter-spacing:-0.02em;">1,890.00 BRL</div>
+            </div>
+
+            <div class="glass-box" style="margin-top:24px;">
+              <div style="display:flex;justify-content:space-between;gap:8px;padding-bottom:10px;border-bottom:1px solid rgba(255,255,255,0.16);">
+                <span style="color:#dbeafe;">订单编号</span>
+                <span class="mono" style="font-weight:600;">PI20261209882101</span>
+              </div>
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding-top:10px;">
+                <span style="color:#dbeafe;">剩余有效时间</span>
+                <span id="countdown-pill" class="mono" style="background:rgba(255,255,255,0.18);padding:3px 10px;border-radius:999px;font-weight:600;">● 14:58</span>
+              </div>
+            </div>
+          </div>
+
+          <div style="position:relative;z-index:1;margin-top:32px;padding-top:16px;border-top:1px solid rgba(255,255,255,0.16);display:flex;flex-wrap:wrap;gap:8px;font-size:11px;color:#e0f2fe;">
+            <span style="background:rgba(255,255,255,0.14);padding:4px 10px;border-radius:999px;">🔒 TLS 1.3 加密</span>
+            <span style="background:rgba(255,255,255,0.14);padding:4px 10px;border-radius:999px;">PCI-DSS L1</span>
+            <span style="background:rgba(255,255,255,0.14);padding:4px 10px;border-radius:999px;">3DS 2.0</span>
+          </div>
+        </section>
+
+        <!-- 右侧纯白明窗 -->
+        <section class="white-right">
+          <!-- 状态 1：待支付 -->
+          <div id="stage-paying" class="pane active">
+            <div style="font-size:11.5px;font-weight:600;color:#64748b;letter-spacing:0.05em;margin-bottom:10px;">选择支付方式 / 模式</div>
+            <div class="method-tabs">
+              <button class="method-tab active" data-method="pix" onclick="setMethod('pix')">PIX 扫码</button>
+              <button class="method-tab" data-method="card" onclick="setMethod('card')">银行卡</button>
+              <button class="method-tab" data-method="spei" onclick="setMethod('spei')">SPEI</button>
+              <button class="method-tab" data-method="claim" onclick="setMethod('claim')">H5 领款</button>
+            </div>
+
+            <!-- PIX -->
+            <div id="method-pix" class="pane active">
+              <p style="margin:0 0 14px;font-size:12.5px;color:#64748b;line-height:1.6;">
+                使用任意巴西银行 App 扫描二维码，或点击下方按钮一键复制 PIX Copia e Cola 付款码即时入账。
+              </p>
+              <div style="display:flex;flex-wrap:wrap;align-items:center;gap:18px;border:1px solid #e2e8f0;background:#f8fafc;border-radius:16px;padding:16px;margin-bottom:16px;">
+                <div style="background:#ffffff;padding:10px;border-radius:14px;border:1px solid #e2e8f0;">
+                  <svg viewBox="0 0 21 21" style="width:120px;height:120px;display:block;">
+                    <rect width="21" height="21" fill="#ffffff" />
+                    <g fill="#0f172a">
+                      <rect x="0" y="0" width="7" height="7" rx="1"/><rect x="1" y="1" width="5" height="5" fill="#fff"/><rect x="2" y="2" width="3" height="3" fill="#2563eb"/>
+                      <rect x="14" y="0" width="7" height="7" rx="1"/><rect x="15" y="1" width="5" height="5" fill="#fff"/><rect x="16" y="2" width="3" height="3" fill="#2563eb"/>
+                      <rect x="0" y="14" width="7" height="7" rx="1"/><rect x="1" y="15" width="5" height="5" fill="#fff"/><rect x="2" y="16" width="3" height="3" fill="#2563eb"/>
+                      <rect x="9" y="1" width="1.8" height="1.8"/><rect x="11" y="3" width="1.8" height="1.8"/><rect x="8" y="6" width="2" height="2"/>
+                      <rect x="11" y="7" width="2" height="2"/><rect x="8" y="10" width="2" height="2"/><rect x="11" y="10" width="2.2" height="2.2"/>
+                      <rect x="14" y="10" width="2" height="2"/><rect x="17" y="10" width="2" height="2"/><rect x="9" y="14" width="2" height="2"/>
+                      <rect x="12" y="15" width="2" height="2"/><rect x="15" y="14" width="2" height="2"/><rect x="18" y="17" width="2" height="2"/>
+                      <rect x="10" y="18" width="2" height="2"/><rect x="14" y="18" width="2.2" height="2.2"/>
+                    </g>
+                  </svg>
+                </div>
+                <div style="flex:1;min-width:180px;">
+                  <div style="font-size:11.5px;color:#64748b;margin-bottom:6px;">PIX Copia e Cola</div>
+                  <div class="mono" style="background:#ffffff;border:1px solid #e2e8f0;border-radius:10px;padding:9px;font-size:11px;color:#475569;word-break:break-all;margin-bottom:10px;">
+                    00020126580014BR.GOV.BCB.PIX0136a4e9f2c8-tradego54071890.005802BR6304B7E2
+                  </div>
+                  <button class="btn btn-sm" style="width:100%;background:#eff6ff;color:#2563eb;border-color:#bfdbfe;" onclick="this.textContent='✓ 已复制到剪贴板'">复制 PIX 付款码</button>
+                </div>
+              </div>
+              <button class="btn-cobalt" onclick="setStage('processing');setTimeout(()=>setStage('paid'),800)">我已完成扫码支付</button>
+            </div>
+
+            <!-- Card -->
+            <div id="method-card" class="pane">
+              <div style="display:flex;flex-direction:column;gap:12px;margin-bottom:16px;font-size:12px;">
+                <div>
+                  <div style="color:#334155;font-weight:500;margin-bottom:5px;">卡号 (Visa / Mastercard)</div>
+                  <input class="input mono" style="width:100%;height:40px;" value="4532 8910 2231 8821" />
+                </div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+                  <div><div style="color:#334155;font-weight:500;margin-bottom:5px;">有效期 (MM/YY)</div><input class="input mono" style="width:100%;height:40px;" value="08/29" /></div>
+                  <div><div style="color:#334155;font-weight:500;margin-bottom:5px;">安全码 (CVC)</div><input class="input mono" style="width:100%;height:40px;" value="842" /></div>
+                </div>
+                <div>
+                  <div style="color:#334155;font-weight:500;margin-bottom:5px;">持卡人姓名</div>
+                  <input class="input" style="width:100%;height:40px;" value="CARLOS EDUARDO SILVA" />
+                </div>
+              </div>
+              <button class="btn-cobalt" onclick="setStage('processing');setTimeout(()=>setStage('paid'),800)">安全支付 · 1,890.00 BRL</button>
+            </div>
+
+            <!-- SPEI -->
+            <div id="method-spei" class="pane">
+              <p style="margin:0 0 14px;font-size:12.5px;color:#64748b;line-height:1.6;">
+                请通过任意墨西哥银行 App 向下方 18 位专属 CLABE 发起精准金额转账，系统秒级自动确认入账。
+              </p>
+              <div style="border:1px solid #e2e8f0;background:#f8fafc;border-radius:16px;padding:16px;font-size:12.5px;display:flex;flex-direction:column;gap:10px;margin-bottom:16px;">
+                <div style="display:flex;justify-content:space-between;"><span style="color:#64748b;">收款机构</span><strong>STP (Sistema de Transferencias)</strong></div>
+                <div style="display:flex;justify-content:space-between;"><span style="color:#64748b;">收款户名</span><strong>RapidCama Global Store</strong></div>
+                <div style="padding-top:10px;border-top:1px solid #e2e8f0;">
+                  <div style="font-size:11px;color:#64748b;margin-bottom:6px;">专属 18 位 CLABE 账号</div>
+                  <div style="display:flex;justify-content:space-between;align-items:center;background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:9px 12px;">
+                    <span class="mono" style="font-weight:700;letter-spacing:0.06em;">646180110400291847</span>
+                    <button class="btn btn-sm" style="background:#eff6ff;color:#2563eb;" onclick="this.textContent='✓ 已复制'">复制</button>
+                  </div>
+                </div>
+              </div>
+              <button class="btn-cobalt" onclick="setStage('processing');setTimeout(()=>setStage('paid'),800)">我已完成转账</button>
+            </div>
+
+            <!-- H5 Claim -->
+            <div id="method-claim" class="pane">
+              <p style="margin:0 0 14px;font-size:12.5px;color:#64748b;line-height:1.6;">
+                <strong>H5 资金自助领取 (Payout Claim)</strong>：请核对金额并填写您的 PIX Key 或银行收款账号，验证通过后实时划转。
+              </p>
+              <div style="display:flex;flex-direction:column;gap:12px;margin-bottom:16px;font-size:12px;">
+                <div><div style="color:#334155;font-weight:500;margin-bottom:5px;">收款账号类型</div><select class="select" style="width:100%;height:40px;"><option>CPF (巴西税号 PIX)</option><option>Email PIX</option><option>本地银行账号</option></select></div>
+                <div><div style="color:#334155;font-weight:500;margin-bottom:5px;">收款人法定姓名</div><input class="input" style="width:100%;height:40px;" placeholder="与银行一致的完整姓名" /></div>
+                <div><div style="color:#334155;font-weight:500;margin-bottom:5px;">PIX Key / 银行账号</div><input class="input mono" style="width:100%;height:40px;" placeholder="例如 382.410.992-91" /></div>
+              </div>
+              <button class="btn-cobalt" onclick="setStage('processing');setTimeout(()=>setStage('paid'),800)">确认领取资金 · 1,890.00 BRL</button>
+            </div>
+          </div>
+
+          <!-- 状态 2：校验中 -->
+          <div id="stage-processing" class="pane" style="text-align:center;padding:48px 0;">
+            <div style="width:48px;height:48px;margin:0 auto 16px;border-radius:50%;border:4px solid #dbeafe;border-top-color:#2563eb;animation:spin 0.8s linear infinite;"></div>
+            <div style="font-size:15px;font-weight:600;color:#0f172a;">正在与收单行安全校验交易…</div>
+            <div class="mono" style="margin-top:6px;font-size:12px;color:#94a3b8;">PI20261209882101</div>
+          </div>
+
+          <!-- 状态 3：支付成功 -->
+          <div id="stage-paid" class="pane" style="text-align:center;padding:24px 0;">
+            <div style="width:56px;height:56px;margin:0 auto 16px;border-radius:18px;background:#ecfdf5;border:1px solid #a7f3d0;color:#059669;font-size:26px;font-weight:700;display:flex;align-items:center;justify-content:center;">✓</div>
+            <h2 style="margin:0 0 6px;font-size:20px;color:#0f172a;">支付成功</h2>
+            <p style="margin:0 0 20px;font-size:12.5px;color:#64748b;">您的交易已完成清算确认，电子回执已同步回传至商户系统。</p>
+            <div style="max-width:340px;margin:0 auto 20px;border:1px solid #e2e8f0;background:#f8fafc;border-radius:14px;padding:14px;font-size:12.5px;display:flex;flex-direction:column;gap:8px;">
+              <div style="display:flex;justify-content:space-between;"><span style="color:#64748b;">订单号</span><span class="mono" style="font-weight:600;">PI20261209882101</span></div>
+              <div style="display:flex;justify-content:space-between;"><span style="color:#64748b;">实付金额</span><span class="mono" style="font-weight:700;color:#047857;">1,890.00 BRL</span></div>
+            </div>
+            <button class="btn-cobalt" style="max-width:240px;" onclick="setStage('paying')">返回商户页面</button>
+          </div>
+
+          <!-- 状态 4：会话超时 -->
+          <div id="stage-expired" class="pane" style="text-align:center;padding:36px 0;">
+            <div style="width:56px;height:56px;margin:0 auto 16px;border-radius:18px;background:#fff1f2;border:1px solid #fecdd3;color:#e11d48;font-size:24px;font-weight:700;display:flex;align-items:center;justify-content:center;">!</div>
+            <h2 style="margin:0 0 8px;font-size:19px;color:#0f172a;">支付会话已过期</h2>
+            <p style="margin:0 0 20px;font-size:12.5px;color:#64748b;">为保障资金安全，当前订单已超过有效支付时限，请返回商户重新下单。</p>
+            <button class="btn-cobalt" style="max-width:220px;" onclick="setStage('paying')">重新开启会话</button>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <div style="margin-top:20px;font-size:11.5px;color:#94a3b8;text-align:center;">
+      由 TradeGo 全球支付引擎提供 PCI-DSS Level 1 安全保护
+    </div>
+  </div>
+
+  <div class="design-ribbon">
+    <span>设计稿：Checkout (风格 D)</span>
+    <a href="./index.html">总览</a>
+    <a href="./portal.html">Portal</a>
+    <a href="./admin.html">Admin</a>
+  </div>
+
+  <style>@keyframes spin { to { transform: rotate(360deg); } }</style>
+  <script>
+    function setStage(stage) {
+      document.querySelectorAll('#stage-paying, #stage-processing, #stage-paid, #stage-expired').forEach((el) => el.classList.remove('active'));
+      document.getElementById('stage-' + stage).classList.add('active');
+      document.querySelectorAll('[data-stage]').forEach((b) => b.classList.toggle('active', b.getAttribute('data-stage') === stage));
+      const pill = document.getElementById('countdown-pill');
+      pill.textContent = stage === 'expired' ? '已超时' : '● 14:58';
+    }
+
+    function setMethod(m) {
+      setStage('paying');
+      document.querySelectorAll('#method-pix, #method-card, #method-spei, #method-claim').forEach((el) => el.classList.remove('active'));
+      document.getElementById('method-' + m).classList.add('active');
+      document.querySelectorAll('[data-method]').forEach((b) => b.classList.toggle('active', b.getAttribute('data-method') === m));
+      document.getElementById('lbl-due').textContent = m === 'claim' ? '待领取金额' : '应付总额';
+    }
+
+    function setViewport(vp) {
+      const frame = document.getElementById('checkout-frame');
+      frame.classList.toggle('mobile', vp === 'mobile');
+      document.getElementById('vp-desktop').classList.toggle('active', vp === 'desktop');
+      document.getElementById('vp-mobile').classList.toggle('active', vp === 'mobile');
+    }
+
+    function setLang(lang) {
+      document.querySelectorAll('[data-lang]').forEach((b) => b.classList.toggle('active', b.getAttribute('data-lang') === lang));
+      const map = { zh: '应付总额', en: 'Total Due', pt: 'Total a Pagar' };
+      document.getElementById('lbl-due').textContent = map[lang] || '应付总额';
+    }
+
+    const h = location.hash.replace('#', '');
+    if (['pix', 'card', 'spei', 'claim'].includes(h)) setMethod(h);
+    if (['paid', 'expired', 'processing'].includes(h)) setStage(h);
+  </script>
+</body>
+</html>

@@ -1,0 +1,462 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>通道列表</title>
+  <link rel="stylesheet" href="../tokens.css" />
+  <style>
+    body { padding: 24px 28px 72px; background: var(--e-canvas); }
+    .page-header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 18px; }
+    .page-header h1 { margin: 4px 0 4px; font-size: 20px; font-weight: 700; color: #0f172a; }
+    .page-header p { margin: 0; font-size: 12.5px; color: #64748b; }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-bottom: 18px; }
+    .kpi-card { padding: 18px 20px; display: flex; flex-direction: column; gap: 8px; }
+    .kpi-head { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: #64748b; font-weight: 500; }
+    .kpi-val { font-size: 24px; font-weight: 700; color: #0f172a; }
+    .kpi-foot { padding-top: 8px; border-top: 1px solid #f2f3f8; font-size: 11.5px; color: #64748b; display: flex; justify-content: space-between; align-items: center; }
+
+    .filter-strip { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+    .adapter-pills { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .adp-pill {
+      display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 11px;
+      border: 1px solid var(--e-border-strong); background: #fff; color: #475569;
+      font-size: 12px; font-weight: 500; cursor: pointer; transition: all .14s ease;
+    }
+    .adp-pill:hover { border-color: #c7ceff; background: #f8f9ff; color: var(--e-primary-ink); }
+    .adp-pill.active { background: var(--e-primary); border-color: var(--e-primary); color: #fff; box-shadow: 0 2px 8px rgba(99,102,241,.24); }
+
+    .limit-bar { width: 116px; height: 6px; border-radius: 99px; background: #eef0f6; overflow: hidden; margin-top: 4px; }
+    .limit-fill { height: 100%; border-radius: 99px; background: linear-gradient(90deg, #6366f1, #818cf8); }
+    .limit-fill.warn { background: linear-gradient(90deg, #f59e0b, #fbbf24); }
+    .limit-fill.danger { background: linear-gradient(90deg, #e11d48, #fb7185); }
+
+    /* 代收 / 代付独立列的产品微卡片 */
+    .prod-stack { display: flex; flex-direction: column; gap: 6px; min-width: 215px; }
+    .prod-card {
+      padding: 6px 9px; border-radius: 9px; border: 1px solid #e6e8f8; background: #f8f9ff;
+      display: flex; flex-direction: column; gap: 3px;
+    }
+    .prod-card.payout { border-color: #cdeee0; background: #f3fdf7; }
+    .prod-card.off { border-color: #e2e8f0; background: #f8fafc; opacity: .68; }
+    .prod-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .prod-name { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; font-size: 11.5px; color: #0f172a; }
+    .st-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+    .st-dot.on { background: #10b981; }
+    .st-dot.off { background: #94a3b8; }
+    .prod-st-txt { font-size: 10.5px; font-weight: 600; }
+    .prod-st-txt.on { color: #047857; }
+    .prod-st-txt.off { color: #64748b; }
+    .prod-meta { font-size: 10.5px; color: #64748b; display: flex; flex-wrap: wrap; gap: 6px; line-height: 1.4; }
+    .prod-empty { font-size: 11.5px; color: #94a3b8; }
+
+    /* 余额列样式 */
+    .bal-sync-btn {
+      border: none; background: transparent; color: #6366f1; font-size: 11px; cursor: pointer;
+      padding: 1px 4px; border-radius: 5px;
+    }
+    .bal-sync-btn:hover { background: #eef0ff; }
+
+    .icon-btn { width: 32px; height: 32px; border-radius: 9px; border: 1px solid transparent; background: transparent; color: #64748b; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+    .icon-btn:hover { background: #f4f5ff; color: var(--e-primary-ink); }
+  </style>
+</head>
+<body>
+  <div class="watermark-overlay"></div>
+  <div style="position:relative;z-index:1;">
+    <div class="page-header">
+      <div>
+        <span class="badge badge-indigo badge-dot">UPSTREAM CHANNELS</span>
+        <h1>通道列表</h1>
+        <p>实时查看各上游通道余额、已启用代收 / 代付方式、限额进度与运行状态；点击行查看详情或进入基础 / 收付配置。</p>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;">
+        <button class="btn btn-secondary btn-sm" onclick="syncAllBalances()">↻ 同步全部余额</button>
+        <button class="btn btn-primary btn-sm" onclick="openSetup(null)">+ 新建上游通道</button>
+      </div>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="card kpi-card">
+        <div class="kpi-head"><span>通道总数</span><span class="badge badge-ok">PROD 4 / SBX 1</span></div>
+        <div class="kpi-val mono" id="kpi-total">5</div>
+        <div class="kpi-foot"><span>已加密密钥 4 户 · 待补 1 户</span><span class="mono" style="color:#047857;">80% 就绪</span></div>
+      </div>
+      <div class="card kpi-card">
+        <div class="kpi-head"><span>已启用代收 / 代付方式</span><span class="badge badge-indigo">活跃路由</span></div>
+        <div class="kpi-val mono" id="kpi-ways">0 / 0</div>
+        <div class="kpi-foot"><span>仅统计开关已开启的方式</span><span>按权重实时分发</span></div>
+      </div>
+      <div class="card kpi-card">
+        <div class="kpi-head"><span>巴西 / 北美主力池余额</span><span class="badge badge-ok badge-dot">直查已同步</span></div>
+        <div class="kpi-val mono" style="font-size:19px;">1.24M BRL · 286K USD</div>
+        <div class="kpi-foot"><span>墨西哥 SPEI 池 942K MXN</span><a href="javascript:void(0)" onclick="syncAllBalances()" style="color:#5b5ce6;font-weight:600;">立即刷新 →</a></div>
+      </div>
+      <div class="card kpi-card">
+        <div class="kpi-head"><span>熔断 / 限额告警</span><span class="badge badge-warn badge-dot">需关注</span></div>
+        <div class="kpi-val mono" style="color:#b45309;">2</div>
+        <div class="kpi-foot"><span>1 户熔断 · 1 户日额 &gt;85%</span><a href="javascript:void(0)" onclick="filterStatus('2')" style="color:#b45309;font-weight:600;">仅看异常 →</a></div>
+      </div>
+    </div>
+
+    <div class="filter-strip">
+      <div class="adapter-pills" id="adapter-pills"></div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+        <select id="status-filter" class="select" style="height:34px;font-size:12px;" onchange="renderTable()">
+          <option value="">全部状态</option>
+          <option value="1">仅启用</option>
+          <option value="2">熔断降级</option>
+          <option value="3">已禁用</option>
+        </select>
+        <input id="search-input" class="input" style="height:34px;width:230px;font-size:12.5px;" placeholder="搜索通道编码 / 名称 / MID / 方式..." oninput="renderTable()" />
+      </div>
+    </div>
+
+    <div class="card table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>通道编码 / 名称</th>
+            <th>适配器 / 环境</th>
+            <th>通道余额</th>
+            <th>开放代收产品 (PayIn)</th>
+            <th>开放代付产品 (PayOut)</th>
+            <th>结算</th>
+            <th>状态</th>
+            <th class="text-right">操作</th>
+          </tr>
+        </thead>
+        <tbody id="channel-tbody"></tbody>
+      </table>
+      <div style="padding:11px 16px;border-top:1px solid var(--e-border);background:#fafbfd;display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#64748b;">
+        <span id="table-summary">共 5 条通道记录</span>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <button class="btn btn-secondary btn-sm" disabled>上一页</button>
+          <span class="mono">第 1 / 1 页</span>
+          <button class="btn btn-secondary btn-sm" disabled>下一页</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 通道详情抽屉 -->
+  <div id="detail-drawer" class="overlay-backdrop" onclick="if(event.target===this) closeDrawers()">
+    <div class="drawer-panel" style="max-width:500px;">
+      <div style="padding:18px 22px;border-bottom:1px solid var(--e-border);display:flex;justify-content:space-between;align-items:flex-start;">
+        <div>
+          <div style="display:flex;align-items:center;gap:8px;"><strong id="dr-code" class="mono" style="font-size:15.5px;"></strong><span id="dr-status-badge" class="badge badge-ok badge-dot"></span></div>
+          <div id="dr-name" style="font-size:12px;color:#64748b;margin-top:3px;"></div>
+        </div>
+        <button class="icon-btn" onclick="closeDrawers()">✕</button>
+      </div>
+      <div id="dr-body" style="padding:20px 22px;flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:14px;font-size:12.5px;"></div>
+      <div style="padding:14px 22px;border-top:1px solid var(--e-border);background:#fafbfd;display:flex;justify-content:space-between;align-items:center;">
+        <button id="dr-sync-btn" class="btn btn-secondary btn-sm">↻ 实时查余额</button>
+        <div style="display:flex;gap:8px;">
+          <button id="dr-basic-btn" class="btn btn-secondary btn-sm">基础配置</button>
+          <button id="dr-trade-btn" class="btn btn-primary btn-sm">收付配置 →</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="./channels-data.js"></script>
+  <script>
+    const ADAPTERS = window.TRADEGO_ADAPTERS;
+    let CHANNELS = JSON.parse(JSON.stringify(window.TRADEGO_CHANNELS));
+    let ACCOUNTS = JSON.parse(JSON.stringify(window.TRADEGO_ACCOUNTS));
+    let selectedAdapter = '';
+
+    function notifyHost(message) {
+      if (window.parent !== window) window.parent.postMessage({ type: 'admin:toast', message }, '*');
+    }
+
+    function openSetup(accountCode) {
+      closeDrawers();
+      const id = accountCode ? `setup:${accountCode}` : 'setup:NEW';
+      const title = accountCode ? `基础配置: ${accountCode}` : '新建上游通道';
+      const q = accountCode ? `?account_code=${encodeURIComponent(accountCode)}` : '';
+      const url = `./admin-pages/channel-setup.html${q}`;
+      if (window.parent !== window) {
+        window.parent.postMessage({ type: 'admin:open-tab', id, title, url, menu: 'channels' }, '*');
+      } else {
+        location.href = `./channel-setup.html${q}`;
+      }
+    }
+
+    function openTradeConfig(accountCode) {
+      closeDrawers();
+      const id = `trade-cfg:${accountCode}`;
+      const title = `收付配置: ${accountCode}`;
+      const url = `./admin-pages/channel-trade-config.html?account_code=${encodeURIComponent(accountCode)}`;
+      if (window.parent !== window) {
+        window.parent.postMessage({ type: 'admin:open-tab', id, title, url, menu: 'channels' }, '*');
+      } else {
+        location.href = `./channel-trade-config.html?account_code=${encodeURIComponent(accountCode)}`;
+      }
+    }
+
+    function filterStatus(v) {
+      document.getElementById('status-filter').value = v;
+      renderTable();
+    }
+
+    function getChannelMeta(acc) {
+      return CHANNELS.find((c) => c.channel_code === acc.channel_code) || { adapter_code: 'payplus', env: 2, callback_domain: 'https://cb.tradego.io', callback_token: '' };
+    }
+
+    function formatPct(raw) {
+      const n = Number(raw);
+      return (!raw || Number.isNaN(n)) ? '0%' : `${Number((n * 100).toFixed(4))}%`;
+    }
+
+    function syncOneBalance(code, evt) {
+      if (evt) evt.stopPropagation();
+      const acc = ACCOUNTS.find((a) => a.account_code === code);
+      if (!acc) return;
+      const now = new Date();
+      acc.balance_synced_at = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      renderTable();
+      notifyHost(acc.supports_balance ? `已同步 ${code} 上游余额：${acc.balance_available} ${acc.balance_currency}` : `${code} 适配器不支持直查上游余额，展示本地账本估算值`);
+    }
+
+    function syncAllBalances() {
+      const now = new Date();
+      const ts = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      ACCOUNTS.forEach((a) => { if (a.supports_balance) a.balance_synced_at = ts; });
+      renderTable();
+      notifyHost('已完成全部支持查余额通道的实时余额同步');
+    }
+
+    function renderAdapterPills() {
+      const box = document.getElementById('adapter-pills');
+      box.innerHTML = '';
+      const allBtn = document.createElement('button');
+      allBtn.type = 'button';
+      allBtn.className = 'adp-pill' + (selectedAdapter === '' ? ' active' : '');
+      allBtn.textContent = `全部通道 (${ACCOUNTS.length})`;
+      allBtn.onclick = () => { selectedAdapter = ''; renderAdapterPills(); renderTable(); };
+      box.appendChild(allBtn);
+
+      Object.values(ADAPTERS).forEach((adp) => {
+        const cnt = ACCOUNTS.filter((a) => getChannelMeta(a).adapter_code === adp.code).length;
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'adp-pill' + (selectedAdapter === adp.code ? ' active' : '');
+        b.innerHTML = `<span>${adp.name}</span><span class="mono" style="opacity:.75;font-size:11px;">(${cnt})</span>`;
+        b.onclick = () => { selectedAdapter = adp.code; renderAdapterPills(); renderTable(); };
+        box.appendChild(b);
+      });
+    }
+
+    function renderBizProductsHtml(acc, bizType) {
+      const list = (acc.products || []).filter((p) => p.biz_type === bizType);
+      if (!list.length) {
+        return `<span class="prod-empty">未开放 · <a href="javascript:void(0)" onclick="event.stopPropagation();openTradeConfig('${acc.account_code}')" style="color:#5b5ce6;">配置</a></span>`;
+      }
+      const ccyFallback = acc.balance_currency || acc.limit_currency || 'USD';
+      return `<div class="prod-stack">${list.map((p) => {
+        const isOn = p.enabled !== false;
+        const ccy = p.currency || ccyFallback;
+        const rangeText = (p.min_amount || p.max_amount)
+          ? `${p.min_amount || '0'}~${p.max_amount || '不限'}`
+          : '不限';
+        const fixedText = p.fixed_amounts ? `固定:${p.fixed_amounts.split(',').slice(0, 3).join('/')}${p.fixed_amounts.split(',').length > 3 ? '…' : ''}` : '';
+        const dailyText = p.daily_limit && p.daily_limit !== '0' ? `${p.daily_limit} ${ccy}` : '不限';
+        return `
+          <div class="prod-card ${bizType === 2 ? 'payout' : ''} ${isOn ? '' : 'off'}">
+            <div class="prod-card-top">
+              <span class="prod-name mono">
+                <span class="st-dot ${isOn ? 'on' : 'off'}"></span>
+                ${p.method_code}
+                <span style="font-size:10px;color:#6366f1;font-weight:500;">W${p.weight ?? 100}</span>
+              </span>
+              <span class="prod-st-txt ${isOn ? 'on' : 'off'}">${isOn ? '启用' : '停用'}</span>
+            </div>
+            <div class="prod-meta mono">
+              <span>区间 ${rangeText} ${ccy}</span>
+              ${fixedText ? `<span>${fixedText}</span>` : ''}
+              <span>日限 ${dailyText}</span>
+            </div>
+          </div>
+        `;
+      }).join('')}</div>`;
+    }
+
+    function renderTable() {
+      const q = (document.getElementById('search-input').value || '').trim().toLowerCase();
+      const stFilter = document.getElementById('status-filter').value;
+
+      let totalPayin = 0;
+      let totalPayout = 0;
+      ACCOUNTS.forEach((a) => {
+        (a.products || []).filter((p) => p.enabled !== false).forEach((p) => {
+          if (p.biz_type === 1) totalPayin++;
+          if (p.biz_type === 2) totalPayout++;
+        });
+      });
+      document.getElementById('kpi-total').textContent = String(ACCOUNTS.length);
+      document.getElementById('kpi-ways').textContent = `代收 ${totalPayin} / 代付 ${totalPayout}`;
+
+      const list = ACCOUNTS.filter((a) => {
+        const ch = getChannelMeta(a);
+        if (selectedAdapter && ch.adapter_code !== selectedAdapter) return false;
+        if (stFilter && String(a.status) !== stFilter) return false;
+        if (q) {
+          const methodsStr = (a.products || []).map((p) => p.method_code).join(' ');
+          if (!`${a.account_code} ${a.account_name} ${a.mid} ${a.channel_code} ${ch.adapter_code} ${methodsStr}`.toLowerCase().includes(q)) return false;
+        }
+        return true;
+      });
+
+      const tbody = document.getElementById('channel-tbody');
+      tbody.innerHTML = '';
+      list.forEach((acc) => {
+        const ch = getChannelMeta(acc);
+        const pct = acc.daily_used_pct || 0;
+        const fillCls = pct >= 85 ? 'danger' : pct >= 65 ? 'warn' : '';
+        const stBadge = acc.status === 1
+          ? '<span class="badge badge-ok badge-dot">启用</span>'
+          : acc.status === 2
+            ? '<span class="badge badge-warn badge-dot">熔断降级</span>'
+            : '<span class="badge badge-slate">禁用</span>';
+
+        const balCcy = acc.balance_currency || acc.limit_currency || 'USD';
+        const balHtml = `
+          <div class="mono" style="font-weight:700;color:#0f172a;font-size:13px;">
+            ${acc.balance_available || '0.00'} <span style="font-size:11px;font-weight:600;color:#4f46e5;">${balCcy}</span>
+            <button type="button" class="bal-sync-btn" title="同步该通道余额" onclick="syncOneBalance('${acc.account_code}', event)">↻</button>
+          </div>
+          <div class="mono" style="font-size:11px;color:#94a3b8;margin-top:2px;">
+            ${acc.balance_frozen && acc.balance_frozen !== '0.00' ? `冻结 ${acc.balance_frozen} · ` : ''}${acc.balance_synced_at || '未同步'}
+          </div>
+        `;
+
+        const tr = document.createElement('tr');
+        tr.style.cursor = 'pointer';
+        tr.onclick = () => openDetailDrawer(acc.account_code);
+        tr.innerHTML = `
+          <td>
+            <div class="mono" style="font-weight:600;color:#4f46e5;">${acc.account_code}</div>
+            <div style="font-weight:600;color:#0f172a;margin-top:2px;">${acc.account_name}</div>
+            <div class="mono" style="font-size:11px;color:#94a3b8;">MID: ${acc.mid || '-'}</div>
+          </td>
+          <td>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <span class="badge badge-indigo mono">${ch.adapter_code}</span>
+              <span class="badge ${ch.env === 2 ? 'badge-ok' : 'badge-slate'}" style="font-size:10.5px;">${ch.env === 2 ? 'PROD' : 'SBX'}</span>
+            </div>
+            <div style="margin-top:4px;"><span class="badge ${acc.has_credentials ? 'badge-ok' : 'badge-warn'} badge-dot" style="font-size:10.5px;padding:1px 7px;">${acc.has_credentials ? '密钥已加密' : '待补密钥'}</span></div>
+          </td>
+          <td>${balHtml}</td>
+          <td>${renderBizProductsHtml(acc, 1)}</td>
+          <td>${renderBizProductsHtml(acc, 2)}</td>
+          <td class="mono" style="font-weight:600;color:#4f46e5;">${acc.settle_cycle || 'T+1'}</td>
+          <td>${stBadge}</td>
+          <td class="text-right" onclick="event.stopPropagation()">
+            <div style="display:inline-flex;gap:6px;">
+              <button class="btn btn-secondary btn-sm" onclick="openSetup('${acc.account_code}')">基础配置</button>
+              <button class="btn btn-soft btn-sm" onclick="openTradeConfig('${acc.account_code}')">收付配置</button>
+            </div>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      document.getElementById('table-summary').textContent = `当前筛选匹配 ${list.length} / ${ACCOUNTS.length} 条上游通道`;
+    }
+
+    function openDetailDrawer(code) {
+      const acc = ACCOUNTS.find((a) => a.account_code === code);
+      if (!acc) return;
+      const ch = getChannelMeta(acc);
+      document.getElementById('dr-code').textContent = acc.account_code;
+      document.getElementById('dr-name').textContent = acc.account_name;
+      const st = document.getElementById('dr-status-badge');
+      st.className = 'badge badge-dot ' + (acc.status === 1 ? 'badge-ok' : acc.status === 2 ? 'badge-warn' : 'badge-slate');
+      st.textContent = acc.status === 1 ? '启用' : acc.status === 2 ? '熔断降级' : '禁用';
+
+      const allProds = acc.products || [];
+      const prodsHtml = allProds.length
+        ? allProds.map((p) => {
+            const isOn = p.enabled !== false;
+            const ccy = p.currency || acc.balance_currency || acc.limit_currency || 'USD';
+            const rangeText = `${p.min_amount || '0'}~${p.max_amount || '不限'}`;
+            const dLim = p.daily_limit && p.daily_limit !== '0' ? `${p.daily_limit} ${ccy}` : '不限';
+            return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 12px;border-radius:10px;background:${isOn ? '#fafbfd' : '#f8fafc'};border:1px solid #f0f1f8;opacity:${isOn ? '1' : '.68'};">
+              <div>
+                <div style="display:flex;align-items:center;gap:6px;">
+                  <span class="st-dot ${isOn ? 'on' : 'off'}"></span>
+                  <span class="badge ${p.biz_type === 1 ? 'badge-indigo' : 'badge-ok'}">${p.biz_type === 1 ? '代收' : '代付'}</span>
+                  <strong class="mono">${p.method_code}</strong>
+                  <span class="badge badge-slate mono" style="font-size:10.5px;">W${p.weight ?? 100}</span>
+                </div>
+                <div class="mono" style="font-size:11px;color:#64748b;margin-top:4px;">区间 ${rangeText} ${ccy} · 独立日限 ${dLim}</div>
+              </div>
+              <div style="text-align:right;">
+                <div class="mono" style="font-size:11.5px;font-weight:600;color:#4f46e5;">${formatPct(p.cost_rate)} + ${p.cost_fixed_fee || '0'}</div>
+                <div style="font-size:10.5px;color:${isOn ? '#047857' : '#94a3b8'};margin-top:2px;">${isOn ? '启用' : '停用'}</div>
+              </div>
+            </div>`;
+          }).join('')
+        : '<div style="font-size:12px;color:#94a3b8;padding:8px 0;">暂未配置任何代收/代付产品</div>';
+
+      const cbUrl = `${(ch.callback_domain || 'https://cb.tradego.io').replace(/\/+$/, '')}/webhook/${ch.callback_token || '{token}'}`;
+      const balCcy = acc.balance_currency || acc.limit_currency || 'USD';
+
+      document.getElementById('dr-body').innerHTML = `
+        <div style="padding:14px 16px;border-radius:14px;background:#f7f8ff;border:1px solid #e0e4ff;display:flex;justify-content:space-between;align-items:center;">
+          <div>
+            <div style="font-size:11px;color:#64748b;">通道可用余额 (${acc.balance_synced_at || '未同步'})</div>
+            <div class="mono" style="font-size:20px;font-weight:700;color:#0f172a;margin-top:2px;">${acc.balance_available || '0.00'} ${balCcy}</div>
+          </div>
+          <span class="badge ${acc.has_credentials ? 'badge-ok' : 'badge-warn'} badge-dot">${acc.has_credentials ? 'AES-256 已加密' : '未配置密钥'}</span>
+        </div>
+        <div class="card" style="overflow:hidden;">${[
+          ['绑定适配器', `${ch.adapter_code} (${ch.env === 2 ? 'PROD' : 'SANDBOX'})`],
+          ['通道编码', acc.channel_code],
+          ['回调地址', cbUrl],
+          ['上游 MID', acc.mid || '-'],
+          ['结算周期', acc.settle_cycle || 'T+1'],
+          ['冻结 / 在途余额', `${acc.balance_frozen || '0.00'} ${balCcy}`],
+          ['日累计限额', acc.daily_limit === '0' ? '不限' : `${acc.daily_limit} ${acc.limit_currency} (${acc.daily_used_pct || 0}%)`],
+          ['月累计限额', acc.monthly_limit === '0' ? '不限' : `${acc.monthly_limit} ${acc.limit_currency}`],
+          ['出口代理', acc.egress_proxy || '直连（默认）'],
+        ].map(([k, v]) => `<div style="display:flex;justify-content:space-between;gap:12px;padding:10px 14px;border-bottom:1px solid #f2f3f8;"><span style="color:#64748b;flex-shrink:0;">${k}</span><span class="mono" style="font-weight:500;text-align:right;word-break:break-all;">${v}</span></div>`).join('')}</div>
+        <div>
+          <div style="font-size:12px;font-weight:600;margin-bottom:8px;">已配置代收 / 代付产品 (${allProds.length})</div>
+          <div style="display:flex;flex-direction:column;gap:6px;">${prodsHtml}</div>
+        </div>
+      `;
+      document.getElementById('dr-sync-btn').onclick = () => { syncOneBalance(acc.account_code); openDetailDrawer(acc.account_code); };
+      document.getElementById('dr-basic-btn').onclick = () => openSetup(acc.account_code);
+      document.getElementById('dr-trade-btn').onclick = () => openTradeConfig(acc.account_code);
+      document.getElementById('detail-drawer').classList.add('open');
+    }
+
+    function closeDrawers() { document.querySelectorAll('.overlay-backdrop').forEach((d) => d.classList.remove('open')); }
+
+    window.addEventListener('message', (e) => {
+      if (!e.data || typeof e.data !== 'object') return;
+      if (e.data.type === 'admin:setup-saved') {
+        if (e.data.channel) {
+          const ch = e.data.channel;
+          const ci = CHANNELS.findIndex((c) => c.channel_code === ch.channel_code);
+          if (ci >= 0) CHANNELS[ci] = ch; else CHANNELS.unshift(ch);
+        }
+        if (e.data.account) {
+          const acc = e.data.account;
+          const ai = ACCOUNTS.findIndex((a) => a.account_code === acc.account_code);
+          if (ai >= 0) ACCOUNTS[ai] = { ...ACCOUNTS[ai], ...acc };
+          else ACCOUNTS.unshift({ balance_available: '0.00', balance_frozen: '0.00', balance_currency: acc.limit_currency || 'USD', balance_synced_at: '刚刚', supports_balance: true, ...acc });
+        }
+        renderAdapterPills(); renderTable();
+      }
+    });
+
+    renderAdapterPills();
+    renderTable();
+  </script>
+</body>
+</html>

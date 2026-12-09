@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>模块预览</title>
+  <link rel="stylesheet" href="../tokens.css" />
+  <style>
+    body { padding: 24px 28px 64px; background: var(--e-canvas); }
+  </style>
+</head>
+<body>
+  <div class="watermark-overlay"></div>
+  <div id="root" style="position:relative;z-index:1;"></div>
+  <script>
+    const m = new URLSearchParams(location.search).get('m') || 'merchants';
+    const MODULES = {
+      merchants: {
+        title: '商户与代理管理', sub: '管理下游商户开户、代收/代付开关、费率方案、API 密钥与代理分润链',
+        cols: ['商户号 / 名称', '代理归属', '开通能力', '结算周期', '状态'],
+        rows: [
+          ['<strong class="mono">1090</strong> · 1090_rapidcama', '直客', '<span class="badge badge-indigo">代收</span> <span class="badge badge-indigo">代付</span>', 'T+1 / 循环保证金 10%', '<span class="badge badge-ok badge-dot">正常</span>'],
+          ['<strong class="mono">1098</strong> · NovaPay Latam', 'AG_LATAM_01', '<span class="badge badge-indigo">代收</span>', 'D0 / 固定保证金 $5k', '<span class="badge badge-ok badge-dot">正常</span>'],
+        ],
+      },
+      routing: {
+        title: '智能路由与熔断策略', sub: '按商户分组、币种、支付方式动态编排通道权重与自动熔断切换',
+        cols: ['规则名称', '匹配条件', '流量分配', '自动熔断阈值', '状态'],
+        rows: [
+          ['<strong>BR_PIX_主备路由</strong>', '<span class="mono">BR · BRL · PIX</span>', 'PAYPLUS (70%) → HAIPAY (30%)', '5 分钟成功率 &lt; 85%', '<span class="badge badge-ok badge-dot">生效中</span>'],
+          ['<strong>EU_CARD_3DS_路由</strong>', '<span class="mono">EU · EUR · CARD</span>', 'ACQ_MAIN (100%)', '连续超时 10 次降级', '<span class="badge badge-warn badge-dot">降级运行</span>'],
+        ],
+      },
+      payin: {
+        title: '代收 / 退款与拒付', sub: '全平台收单检索、原路退款审批、拒付冻结与异常补单',
+        cols: ['平台单号', '商户', '方式 / 通道', '金额', '状态'],
+        rows: [
+          ['<span class="mono">PI20261209882101</span>', '1090_rapidcama', 'PIX · PAYPLUS_BR', '<span class="mono">1,890.00 BRL</span>', '<span class="badge badge-ok badge-dot">已支付</span>'],
+          ['<span class="mono">PI20261209882044</span>', 'NovaPay Latam', 'CARD · ACQ_EU', '<span class="mono">620.00 EUR</span>', '<span class="badge badge-err badge-dot">拒付冻结</span>'],
+        ],
+      },
+      payout: {
+        title: '代付审核与退票冲正', sub: '大额高危代付人工复核、失败单 Outbox 自动冲正追踪',
+        cols: ['代付单号', '商户', '收款人 / 银行', '金额', '风控命中'],
+        rows: [
+          ['<span class="mono">PO20261209771015</span>', '1090_rapidcama', 'Global Trade HK Ltd · HSBC', '<strong class="mono">48,000.00 USD</strong>', '<span class="badge badge-warn">单笔超限 &gt;$30k</span>'],
+        ],
+      },
+      ledger: {
+        title: '六池总账与渠道对账', sub: '复式试算平衡监控、渠道日切对账差异与长短款核销',
+        cols: ['对账日期', '上游通道', '平台统计', '渠道统计', '核对结论'],
+        rows: [
+          ['<span class="mono">2026-12-08</span>', 'PAYPLUS_BR_PROD', '<span class="mono">4,120 笔 / 2,980,450 BRL</span>', '<span class="mono">4,120 笔 / 2,980,450 BRL</span>', '<span class="badge badge-ok">完全一致</span>'],
+          ['<span class="mono">2026-12-08</span>', 'HAIPAY_LATAM_01', '<span class="mono">1,085 笔 / 842,100 MXN</span>', '<span class="mono">1,084 笔 / 841,600 MXN</span>', '<span class="badge badge-warn">1 笔长款待核销</span>'],
+        ],
+      },
+      monitor: {
+        title: '回调队列与容灾探活 (/readyz)', sub: 'Outbox 中继、自愈补偿 Worker 与微服务依赖健康面板',
+        cols: ['微服务', '监听端口', '核心容灾能力', '当前状态', '说明'],
+        rows: [
+          ['<strong>gateway</strong>', '<span class="mono">18080</span>', 'Stale-If-Error 凭据缓存 + 令牌桶限流', '<span class="badge badge-ok badge-dot">READY</span>', 'Redis 正常'],
+          ['<strong>notify_rpc</strong>', '<span class="mono">9007</span>', 'CAS 抢占 Worker + 异步首推', '<span class="badge badge-ok badge-dot">READY</span>', '积压 2 条'],
+          ['<strong>payout_rpc</strong>', '<span class="mono">9004</span>', 'Outbox 冲正补偿 + 滞留单自愈', '<span class="badge badge-ok badge-dot">READY</span>', '0 滞留'],
+        ],
+      },
+    };
+
+    const cfg = MODULES[m] || MODULES.merchants;
+    document.getElementById('root').innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:18px;flex-wrap:wrap;">
+        <div>
+          <span class="badge badge-slate">框架预览 · 待下一轮精修</span>
+          <h1 style="margin:6px 0 4px;font-size:20px;color:#0f172a;">${cfg.title}</h1>
+          <p style="margin:0;font-size:12.5px;color:#64748b;">${cfg.sub}</p>
+        </div>
+      </div>
+      <div class="card table-wrap">
+        <table class="data-table">
+          <thead><tr>${cfg.cols.map((c) => `<th>${c}</th>`).join('')}</tr></thead>
+          <tbody>${cfg.rows.map((r) => `<tr>${r.map((cell) => `<td>${cell}</td>`).join('')}</tr>`).join('')}</tbody>
+        </table>
+      </div>
+    `;
+  </script>
+</body>
+</html>

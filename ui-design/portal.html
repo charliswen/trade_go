@@ -1,0 +1,1121 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TradeGo Portal · 商户自助门户设计稿 (风格 E)</title>
+  <link rel="stylesheet" href="./tokens.css" />
+  <style>
+    .shell {
+      min-height: 100vh;
+      display: flex;
+      background: var(--e-canvas);
+    }
+    .sidebar {
+      width: 236px;
+      flex-shrink: 0;
+      background: #ffffff;
+      border-right: 1px solid var(--e-border);
+      display: flex;
+      flex-direction: column;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      z-index: 20;
+      transition: width 0.2s ease;
+    }
+    .sidebar.collapsed {
+      width: 72px;
+    }
+    .sidebar.collapsed .hide-collapsed {
+      display: none !important;
+    }
+    .sb-head {
+      height: 56px;
+      padding: 0 14px;
+      border-bottom: 1px solid #f2f3f8;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .merchant-avatar {
+      width: 32px;
+      height: 32px;
+      border-radius: 10px;
+      background: #fff3df;
+      border: 1px solid #fde2b8;
+      color: #b45309;
+      font-size: 12px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .sb-nav {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .nav-btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 12px;
+      border-radius: 11px;
+      border: none;
+      background: transparent;
+      color: #475569;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.14s ease;
+      text-align: left;
+    }
+    .nav-btn:hover {
+      background: #f5f7ff;
+      color: #1e293b;
+    }
+    .nav-btn.active {
+      background: var(--e-soft-bg);
+      color: var(--e-primary-ink);
+      font-weight: 600;
+    }
+    .nav-group-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 12px 4px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #94a3b8;
+      letter-spacing: 0.02em;
+    }
+    .sub-nav {
+      padding-left: 34px;
+      font-size: 12.5px;
+      padding-top: 7px;
+      padding-bottom: 7px;
+    }
+    .main-col {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+    .topbar {
+      height: 56px;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--e-border);
+      padding: 0 22px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 15;
+    }
+    .icon-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 9px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: #64748b;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .icon-btn:hover {
+      background: #f4f5ff;
+      color: var(--e-primary-ink);
+    }
+    .user-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      height: 32px;
+      padding: 0 12px 0 5px;
+      border-radius: 999px;
+      border: 1px solid var(--e-border);
+      background: #ffffff;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: #334155;
+      cursor: pointer;
+    }
+    .user-dot {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #6366f1, #38bdf8);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .content {
+      position: relative;
+      z-index: 1;
+      padding: 28px 32px 80px;
+      flex: 1;
+    }
+    .page-view {
+      display: none;
+    }
+    .page-view.active {
+      display: block;
+      animation: fadeSlide 0.18s ease;
+    }
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* 首页欢迎卡（100% 呼应参考截图） */
+    .welcome-wrap {
+      max-width: 980px;
+      margin: 12px auto 0;
+    }
+    .welcome-card {
+      padding: 38px 42px 30px;
+    }
+    .welcome-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 28px;
+    }
+    .welcome-title {
+      margin: 14px 0 10px;
+      font-size: 32px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: #0f172a;
+    }
+    .welcome-title span {
+      color: var(--e-primary-ink);
+    }
+    .welcome-info-bar {
+      margin-top: 30px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      background: rgba(255, 255, 255, 0.96);
+      border: 1px solid #ffffff;
+      border-radius: 18px;
+      padding: 16px 20px;
+      box-shadow: 0 6px 22px rgba(99, 102, 241, 0.06);
+    }
+    .info-cell {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 0 14px;
+    }
+    .info-cell + .info-cell {
+      border-left: 1px solid #f0f1f8;
+    }
+    .info-ico {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: #f4f5ff;
+      color: #6366f1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .shortcut-grid {
+      margin-top: 20px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+    }
+    .shortcut-card {
+      padding: 20px;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+    .shortcut-card:hover {
+      border-color: #c7ceff;
+      box-shadow: var(--e-shadow-hover);
+      transform: translateY(-1px);
+    }
+
+    /* 六池余额网格 */
+    .pool-cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 16px;
+    }
+    .pool-grid-4 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .pool-mini {
+      background: #fafbfd;
+      border: 1px solid #f1f2f8;
+      border-radius: 12px;
+      padding: 10px 12px;
+    }
+
+    /* 登录全屏模式 */
+    .login-screen {
+      display: none;
+      min-height: 100vh;
+      background: #f9fafc;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      position: relative;
+      overflow: hidden;
+    }
+    .login-screen.active {
+      display: flex;
+    }
+    .shell.hidden {
+      display: none;
+    }
+    .page-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .page-header h2 {
+      margin: 0;
+      font-size: 19px;
+      color: #0f172a;
+    }
+    .page-header p {
+      margin: 4px 0 0;
+      font-size: 12.5px;
+      color: #64748b;
+    }
+
+    @media (max-width: 900px) {
+      .welcome-info-bar,
+      .shortcut-grid {
+        grid-template-columns: 1fr;
+        gap: 12px;
+      }
+      .info-cell + .info-cell {
+        border-left: none;
+        border-top: 1px solid #f0f1f8;
+        padding-top: 12px;
+      }
+      .content {
+        padding: 18px 16px 80px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="watermark-overlay"></div>
+
+  <!-- ===================== 独立登录页设计稿 (#login) ===================== -->
+  <section id="login-screen" class="login-screen">
+    <div style="position:absolute;top:-110px;right:-90px;width:360px;height:360px;border-radius:50%;background:rgba(99,102,241,0.12);filter:blur(60px);"></div>
+    <div style="position:absolute;bottom:-100px;left:-80px;width:320px;height:320px;border-radius:50%;background:rgba(167,139,250,0.12);filter:blur(60px);"></div>
+
+    <div class="card" style="position:relative;z-index:2;width:100%;max-width:420px;padding:34px;border-radius:24px;box-shadow:0 16px 42px rgba(99,102,241,0.09);">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:24px;">
+        <div style="width:44px;height:44px;border-radius:14px;background:#eef0ff;border:1px solid #dce0ff;color:#5b5ce6;font-weight:700;font-size:18px;display:flex;align-items:center;justify-content:center;">T</div>
+        <div>
+          <div style="font-size:18px;font-weight:700;color:#0f172a;">TradeGo 商户门户</div>
+          <div style="font-size:12px;color:#94a3b8;">Merchant Self-Service Console</div>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:14px;">
+        <div>
+          <label style="display:block;font-size:12px;font-weight:500;color:#475569;margin-bottom:6px;">商户号 (Merchant No)</label>
+          <input class="input" style="width:100%;" value="1090" />
+        </div>
+        <div>
+          <label style="display:block;font-size:12px;font-weight:500;color:#475569;margin-bottom:6px;">子账号用户名</label>
+          <input class="input" style="width:100%;" value="1090admin" />
+        </div>
+        <div>
+          <label style="display:block;font-size:12px;font-weight:500;color:#475569;margin-bottom:6px;">登录密码</label>
+          <input class="input" type="password" style="width:100%;" value="••••••••••••" />
+        </div>
+        <div>
+          <label style="display:block;font-size:12px;font-weight:500;color:#475569;margin-bottom:6px;">谷歌动态验证码 <span style="color:#94a3b8;font-weight:400;">(可选 MFA)</span></label>
+          <input class="input mono" style="width:100%;" placeholder="6 位动态数字" />
+        </div>
+        <button class="btn btn-primary" style="width:100%;height:40px;margin-top:4px;" onclick="switchPage('home')">安全登录进入工作台</button>
+      </div>
+
+      <div style="margin-top:18px;padding-top:14px;border-top:1px solid #f1f2f8;text-align:center;font-size:11.5px;color:#94a3b8;">
+        租户强隔离 JWT · 全链路操作防篡改审计
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== 商户门户主壳层 ===================== -->
+  <div id="portal-shell" class="shell">
+    <!-- 纯白可折叠左侧栏 -->
+    <aside id="sidebar" class="sidebar">
+      <div class="sb-head">
+        <div class="merchant-avatar">RC</div>
+        <div class="hide-collapsed" style="min-width:0;">
+          <div style="font-size:13px;font-weight:600;color:#1e293b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">1090_rapidcama</div>
+          <div class="mono" style="font-size:11px;color:#94a3b8;">1090 · PayIn / PayOut</div>
+        </div>
+      </div>
+
+      <nav class="sb-nav">
+        <button class="nav-btn active" data-target="home" onclick="switchPage('home')">
+          <span>🏠</span><span class="hide-collapsed">首页</span>
+        </button>
+
+        <div class="nav-group-title hide-collapsed"><span>资金</span></div>
+        <button class="nav-btn sub-nav" data-target="balances" onclick="switchPage('balances')">
+          <span class="hide-collapsed">余额</span>
+        </button>
+        <button class="nav-btn sub-nav" data-target="ledger" onclick="switchPage('ledger')">
+          <span class="hide-collapsed">账务流水</span>
+        </button>
+
+        <div class="nav-group-title hide-collapsed"><span>交易</span></div>
+        <button class="nav-btn sub-nav" data-target="payin" onclick="switchPage('payin')">
+          <span class="hide-collapsed">代收订单</span>
+        </button>
+        <button class="nav-btn sub-nav" data-target="payout" onclick="switchPage('payout')">
+          <span class="hide-collapsed">代付订单</span>
+        </button>
+
+        <div class="nav-group-title hide-collapsed"><span>管理</span></div>
+        <button class="nav-btn sub-nav" data-target="notify" onclick="switchPage('notify')">
+          <span class="hide-collapsed">回调通知与联调</span>
+        </button>
+        <button class="nav-btn sub-nav" data-target="security" onclick="switchPage('security')">
+          <span class="hide-collapsed">API 密钥与安全</span>
+        </button>
+      </nav>
+
+      <div class="hide-collapsed" style="padding:12px 14px;border-top:1px solid #f2f3f8;">
+        <button class="btn btn-soft btn-sm" style="width:100%;" onclick="switchPage('login')">预览登录页状态</button>
+      </div>
+    </aside>
+
+    <div class="main-col">
+      <!-- 极简纯白顶栏 -->
+      <header class="topbar">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <button class="icon-btn" title="折叠侧边栏" onclick="document.getElementById('sidebar').classList.toggle('collapsed')">☰</button>
+          <span class="badge badge-indigo badge-dot">风格 E · 商户门户设计稿</span>
+        </div>
+
+        <div style="display:flex;align-items:center;gap:10px;">
+          <button class="btn btn-secondary btn-sm" id="lang-btn" onclick="toggleLang()">简</button>
+          <button class="user-pill" onclick="switchPage('security')">
+            <span class="user-dot">1</span>
+            <span>1090admin</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- 多标签页切换栏（点击左侧菜单：未打开则新建标签，已打开则切换并保留状态） -->
+      <div class="tabs-bar" aria-label="已打开页面标签栏">
+        <div id="portal-tabs-track" class="tabs-track" role="tablist"></div>
+        <div class="tabs-actions">
+          <button type="button" class="tabs-action-btn" onclick="closeOtherTabs()">关闭其他</button>
+          <button type="button" class="tabs-action-btn" onclick="closeAllTabs()">关闭全部</button>
+        </div>
+      </div>
+
+      <main class="content">
+        <!-- 1. 首页欢迎工作台 -->
+        <section id="page-home" class="page-view active">
+          <div class="welcome-wrap">
+            <div class="hero-periwinkle welcome-card">
+              <div class="dot-matrix" style="position:absolute;top:24px;left:46%;width:92px;height:52px;opacity:.55;"></div>
+              <div class="welcome-top" style="position:relative;z-index:1;">
+                <div style="max-width:460px;">
+                  <div style="width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,0.85);display:flex;align-items:center;justify-content:center;font-size:18px;box-shadow:0 2px 8px rgba(99,102,241,0.08);">👋</div>
+                  <h1 class="welcome-title">下午好，<span>1090admin</span></h1>
+                  <p style="margin:0;font-size:14px;color:#64748b;">欢迎回来，开始您的工作</p>
+                  <div style="margin-top:16px;width:28px;height:3px;border-radius:99px;background:#6366f1;opacity:0.75;"></div>
+                </div>
+
+                <!-- 柔光 3D 质感分析台 SVG -->
+                <svg viewBox="0 0 260 190" style="width:255px;height:auto;flex-shrink:0;" aria-hidden="true">
+                  <defs>
+                    <linearGradient id="pArc" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0%" stop-color="#A5B4FC" stop-opacity="0.72" />
+                      <stop offset="100%" stop-color="#DDD6FE" stop-opacity="0.18" />
+                    </linearGradient>
+                    <linearGradient id="pStage" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0%" stop-color="#A855F7" />
+                      <stop offset="50%" stop-color="#6366F1" />
+                      <stop offset="100%" stop-color="#38BDF8" />
+                    </linearGradient>
+                    <linearGradient id="pCard" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0%" stop-color="#7C7FF6" />
+                      <stop offset="100%" stop-color="#5B5CE6" />
+                    </linearGradient>
+                  </defs>
+                  <circle cx="150" cy="64" r="56" fill="url(#pArc)" />
+                  <ellipse cx="140" cy="166" rx="76" ry="15" fill="#6366F1" fill-opacity="0.1" />
+                  <rect x="72" y="138" width="136" height="24" rx="12" fill="#FFFFFF" stroke="#DFE3F8" stroke-width="1.5" />
+                  <rect x="86" y="128" width="108" height="16" rx="8" fill="url(#pStage)" opacity="0.92" />
+                  <rect x="96" y="24" width="90" height="106" rx="18" fill="#FFFFFF" fill-opacity="0.94" stroke="#E7EAFF" stroke-width="1.5" />
+                  <path d="M112 84 C128 84, 134 58, 152 62 C164 64, 168 48, 176 46" fill="none" stroke="#5B5CE6" stroke-width="2.6" stroke-linecap="round" />
+                  <circle cx="176" cy="46" r="4.5" fill="#6366F1" />
+                  <circle cx="176" cy="46" r="8" fill="#6366F1" fill-opacity="0.18" />
+                  <rect x="52" y="58" width="76" height="46" rx="12" fill="#FFFFFF" stroke="#ECEEF8" stroke-width="1.3" />
+                  <circle cx="74" cy="81" r="12" fill="#EEF0FF" />
+                  <path d="M74 69 A12 12 0 0 1 86 81 L74 81 Z" fill="#6366F1" />
+                  <path d="M86 81 A12 12 0 0 1 70 92.3 L74 81 Z" fill="#38BDF8" />
+                  <circle cx="74" cy="81" r="5.5" fill="#FFFFFF" />
+                  <rect x="94" y="74" width="24" height="4.5" rx="2.2" fill="#CBD5E1" />
+                  <rect x="94" y="83" width="16" height="4.5" rx="2.2" fill="#E2E8F0" />
+                  <rect x="150" y="88" width="72" height="36" rx="12" fill="url(#pCard)" />
+                  <rect x="164" y="100" width="32" height="4.5" rx="2.2" fill="#FFFFFF" fill-opacity="0.92" />
+                  <rect x="164" y="109" width="20" height="4.5" rx="2.2" fill="#FFFFFF" fill-opacity="0.58" />
+                  <circle cx="222" cy="52" r="5.5" fill="#6366F1" opacity="0.82" />
+                  <rect x="218" y="114" width="7" height="26" rx="3.5" fill="#D5DAFF" />
+                  <rect x="229" y="102" width="7" height="38" rx="3.5" fill="#B5BFFF" />
+                </svg>
+              </div>
+
+              <!-- 底部纯白三栏悬浮状态条 -->
+              <div class="welcome-info-bar" style="position:relative;z-index:1;">
+                <div class="info-cell">
+                  <div class="info-ico">👤</div>
+                  <div>
+                    <div style="font-size:11px;color:#94a3b8;">当前商户</div>
+                    <div class="mono" style="font-size:14px;font-weight:600;color:#1e293b;">1090</div>
+                  </div>
+                </div>
+                <div class="info-cell">
+                  <div class="info-ico">📅</div>
+                  <div>
+                    <div style="font-size:11px;color:#94a3b8;">今天</div>
+                    <div style="font-size:14px;font-weight:600;color:#1e293b;" id="portal-date">2026年12月9日 星期三</div>
+                  </div>
+                </div>
+                <div class="info-cell">
+                  <div class="info-ico">🕒</div>
+                  <div>
+                    <div style="font-size:11px;color:#94a3b8;">当前时间</div>
+                    <div class="mono" style="font-size:14px;font-weight:600;color:#1e293b;" id="portal-clock">14:42:30</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 轻量快捷概览卡 -->
+            <div class="shortcut-grid">
+              <div class="card shortcut-card" onclick="switchPage('balances')">
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                  <span style="font-size:12px;color:#64748b;font-weight:500;">主账户可用余额</span>
+                  <span class="badge badge-indigo">USD / BRL / EUR</span>
+                </div>
+                <div class="mono" style="margin-top:12px;font-size:22px;font-weight:700;color:#0f172a;">184,250.80 USD</div>
+                <div style="margin-top:8px;font-size:12px;color:#6366f1;">查看多币种六池余额 →</div>
+              </div>
+
+              <div class="card shortcut-card" onclick="switchPage('payout')">
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                  <span style="font-size:12px;color:#64748b;font-weight:500;">今日收付概况</span>
+                  <span class="badge badge-ok badge-dot">清算正常</span>
+                </div>
+                <div class="mono" style="margin-top:12px;font-size:22px;font-weight:700;color:#0f172a;">148 笔 / 98.6%</div>
+                <div style="margin-top:8px;font-size:12px;color:#6366f1;">查询订单或发起单笔代付 →</div>
+              </div>
+
+              <div class="card shortcut-card" onclick="switchPage('notify')">
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                  <span style="font-size:12px;color:#64748b;font-weight:500;">异步回调投递</span>
+                  <span class="badge badge-warn">1 条重试中</span>
+                </div>
+                <div class="mono" style="margin-top:12px;font-size:22px;font-weight:700;color:#0f172a;">99.4% 送达</div>
+                <div style="margin-top:8px;font-size:12px;color:#6366f1;">自助补发回调或模拟联调 →</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. 多币种六池余额 -->
+        <section id="page-balances" class="page-view">
+          <div class="page-header">
+            <div>
+              <h2>多币种六池余额</h2>
+              <p>严格按复式记账六池口径展示：可用、在途待结算、冻结、循环保证金、固定保证金与垫资</p>
+            </div>
+            <div style="display:flex;gap:8px;">
+              <button class="btn btn-secondary btn-sm" onclick="switchPage('ledger')">查看账务流水</button>
+              <button class="btn btn-primary btn-sm" onclick="openModal('payout-modal')">+ 发起单笔代付</button>
+            </div>
+          </div>
+
+          <div class="pool-cards">
+            <div class="card" style="padding:20px;display:flex;flex-direction:column;gap:14px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <div style="display:flex;align-items:center;gap:10px;">
+                  <div style="width:36px;height:36px;border-radius:11px;background:#eef0ff;color:#5b5ce6;font-weight:700;font-size:12px;display:flex;align-items:center;justify-content:center;">USD</div>
+                  <div>
+                    <div style="font-size:14px;font-weight:600;">USD 美元资金池</div>
+                    <div style="font-size:11px;color:#94a3b8;">T+1 自动清算</div>
+                  </div>
+                </div>
+                <span class="badge badge-ok badge-dot">正常</span>
+              </div>
+              <div style="background:#f7f8ff;border:1px solid #e8ebff;border-radius:12px;padding:12px 14px;">
+                <div style="font-size:11.5px;color:#64748b;">可用余额 (Available)</div>
+                <div class="mono" style="margin-top:4px;font-size:24px;font-weight:700;">184,250.80 USD</div>
+              </div>
+              <div class="pool-grid-4">
+                <div class="pool-mini"><div style="font-size:11px;color:#94a3b8;">在途待结算</div><div class="mono" style="font-weight:600;margin-top:2px;">12,400.00</div></div>
+                <div class="pool-mini"><div style="font-size:11px;color:#94a3b8;">冻结金额</div><div class="mono" style="font-weight:600;margin-top:2px;">3,200.00</div></div>
+                <div class="pool-mini"><div style="font-size:11px;color:#94a3b8;">循环保证金</div><div class="mono" style="font-weight:600;margin-top:2px;">9,500.00</div></div>
+                <div class="pool-mini"><div style="font-size:11px;color:#94a3b8;">固定保证金</div><div class="mono" style="font-weight:600;margin-top:2px;">5,000.00</div></div>
+              </div>
+            </div>
+
+            <div class="card" style="padding:20px;display:flex;flex-direction:column;gap:14px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <div style="display:flex;align-items:center;gap:10px;">
+                  <div style="width:36px;height:36px;border-radius:11px;background:#eef0ff;color:#5b5ce6;font-weight:700;font-size:12px;display:flex;align-items:center;justify-content:center;">BRL</div>
+                  <div>
+                    <div style="font-size:14px;font-weight:600;">BRL 巴西雷亚尔池</div>
+                    <div style="font-size:11px;color:#94a3b8;">PIX 即时结算</div>
+                  </div>
+                </div>
+                <span class="badge badge-ok badge-dot">正常</span>
+              </div>
+              <div style="background:#f7f8ff;border:1px solid #e8ebff;border-radius:12px;padding:12px 14px;">
+                <div style="font-size:11.5px;color:#64748b;">可用余额 (Available)</div>
+                <div class="mono" style="margin-top:4px;font-size:24px;font-weight:700;">426,890.50 BRL</div>
+              </div>
+              <div class="pool-grid-4">
+                <div class="pool-mini"><div style="font-size:11px;color:#94a3b8;">在途待结算</div><div class="mono" style="font-weight:600;margin-top:2px;">38,120.00</div></div>
+                <div class="pool-mini"><div style="font-size:11px;color:#94a3b8;">冻结金额</div><div class="mono" style="font-weight:600;margin-top:2px;">0.00</div></div>
+                <div class="pool-mini"><div style="font-size:11px;color:#94a3b8;">循环保证金</div><div class="mono" style="font-weight:600;margin-top:2px;">21,000.00</div></div>
+                <div class="pool-mini"><div style="font-size:11px;color:#94a3b8;">固定保证金</div><div class="mono" style="font-weight:600;margin-top:2px;">0.00</div></div>
+              </div>
+            </div>
+
+            <div class="card" style="padding:20px;display:flex;flex-direction:column;gap:14px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <div style="display:flex;align-items:center;gap:10px;">
+                  <div style="width:36px;height:36px;border-radius:11px;background:#eef0ff;color:#5b5ce6;font-weight:700;font-size:12px;display:flex;align-items:center;justify-content:center;">EUR</div>
+                  <div>
+                    <div style="font-size:14px;font-weight:600;">EUR 欧元资金池</div>
+                    <div style="font-size:11px;color:#94a3b8;">SEPA / 国际卡</div>
+                  </div>
+                </div>
+                <span class="badge badge-ok badge-dot">正常</span>
+              </div>
+              <div style="background:#f7f8ff;border:1px solid #e8ebff;border-radius:12px;padding:12px 14px;">
+                <div style="font-size:11.5px;color:#64748b;">可用余额 (Available)</div>
+                <div class="mono" style="margin-top:4px;font-size:24px;font-weight:700;">62,310.25 EUR</div>
+              </div>
+              <div class="pool-grid-4">
+                <div class="pool-mini"><div style="font-size:11px;color:#94a3b8;">在途待结算</div><div class="mono" style="font-weight:600;margin-top:2px;">4,150.00</div></div>
+                <div class="pool-mini"><div style="font-size:11px;color:#94a3b8;">冻结金额</div><div class="mono" style="font-weight:600;margin-top:2px;">1,200.00</div></div>
+                <div class="pool-mini"><div style="font-size:11px;color:#94a3b8;">循环保证金</div><div class="mono" style="font-weight:600;margin-top:2px;">3,000.00</div></div>
+                <div class="pool-mini"><div style="font-size:11px;color:#94a3b8;">固定保证金</div><div class="mono" style="font-weight:600;margin-top:2px;">0.00</div></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. 复式账务流水 -->
+        <section id="page-ledger" class="page-view">
+          <div class="page-header">
+            <div>
+              <h2>复式账务流水</h2>
+              <p>每笔动账均具备唯一复式记账凭证与实时余额快照</p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <select class="select"><option>全部币种</option><option>USD</option><option>BRL</option><option>EUR</option></select>
+              <input class="input" placeholder="业务单号 / 凭证号…" />
+              <button class="btn btn-primary btn-sm">查询</button>
+              <button class="btn btn-secondary btn-sm">导出 CSV</button>
+            </div>
+          </div>
+          <div class="card table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>凭证号 / 业务单号</th>
+                  <th>业务类型</th>
+                  <th>资金池</th>
+                  <th class="text-right">变动金额</th>
+                  <th class="text-right">变动后余额</th>
+                  <th>备注</th>
+                  <th>记账时间</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="mono"><div>PI20261209882101</div><div style="font-size:11px;color:#94a3b8;">LE20261209000501</div></td>
+                  <td><span class="badge badge-indigo">PAYIN_SETTLE</span></td>
+                  <td>AVAILABLE</td>
+                  <td class="text-right mono" style="color:#047857;font-weight:600;">+2,450.00 USD</td>
+                  <td class="text-right mono">184,250.80 USD</td>
+                  <td style="color:#64748b;">代收 T+1 结算入账</td>
+                  <td class="mono" style="color:#64748b;">2026-12-09 14:12:00</td>
+                </tr>
+                <tr>
+                  <td class="mono"><div>PO20261209771009</div><div style="font-size:11px;color:#94a3b8;">LE20261209000500</div></td>
+                  <td><span class="badge badge-warn">PAYOUT_FREEZE</span></td>
+                  <td>AVAILABLE</td>
+                  <td class="text-right mono" style="color:#be123c;font-weight:600;">-15,000.00 BRL</td>
+                  <td class="text-right mono">426,890.50 BRL</td>
+                  <td style="color:#64748b;">PIX 代付出款冻结</td>
+                  <td class="mono" style="color:#64748b;">2026-12-09 13:45:00</td>
+                </tr>
+                <tr>
+                  <td class="mono"><div>PI20261209882101</div><div style="font-size:11px;color:#94a3b8;">LE20261209000499</div></td>
+                  <td><span class="badge badge-slate">RESERVE_HOLD</span></td>
+                  <td>ROLLING_RESERVE</td>
+                  <td class="text-right mono" style="color:#047857;font-weight:600;">+245.00 USD</td>
+                  <td class="text-right mono">9,500.00 USD</td>
+                  <td style="color:#64748b;">循环保证金计提 (10%)</td>
+                  <td class="mono" style="color:#64748b;">2026-12-09 13:10:00</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- 4. 代收订单 -->
+        <section id="page-payin" class="page-view">
+          <div class="page-header">
+            <div>
+              <h2>代收交易订单</h2>
+              <p>实时查询全球收单状态、手续费与通道结算详情，点击“详情”查看右侧抽屉</p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <select class="select"><option>全部状态</option><option>已支付</option><option>支付中</option><option>已退款</option></select>
+              <input class="input" placeholder="平台单号 / 商户单号…" />
+              <button class="btn btn-primary btn-sm">查询</button>
+            </div>
+          </div>
+          <div class="card table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>平台单号 / 商户单号</th>
+                  <th>支付方式 / 国家</th>
+                  <th class="text-right">订单金额</th>
+                  <th class="text-right">手续费</th>
+                  <th>状态</th>
+                  <th>创建时间</th>
+                  <th class="text-right">操作</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="mono"><div style="font-weight:600;">PI20261209882101</div><div style="font-size:11px;color:#94a3b8;">RC-ORD-99421</div></td>
+                  <td><strong>PIX</strong> <span style="color:#94a3b8;">BR</span></td>
+                  <td class="text-right mono" style="font-weight:600;">1,890.00 BRL</td>
+                  <td class="text-right mono" style="color:#64748b;">28.35 BRL</td>
+                  <td><span class="badge badge-ok badge-dot">已支付</span></td>
+                  <td class="mono" style="color:#64748b;">2026-12-09 14:04:12</td>
+                  <td class="text-right"><button class="btn btn-soft btn-sm" onclick="openDrawer('PI20261209882101','1,890.00 BRL','PIX · BR','已支付')">详情</button></td>
+                </tr>
+                <tr>
+                  <td class="mono"><div style="font-weight:600;">PI20261209882098</div><div style="font-size:11px;color:#94a3b8;">RC-ORD-99420</div></td>
+                  <td><strong>CARD_VISA</strong> <span style="color:#94a3b8;">US</span></td>
+                  <td class="text-right mono" style="font-weight:600;">420.50 USD</td>
+                  <td class="text-right mono" style="color:#64748b;">12.62 USD</td>
+                  <td><span class="badge badge-ok badge-dot">已支付</span></td>
+                  <td class="mono" style="color:#64748b;">2026-12-09 13:51:03</td>
+                  <td class="text-right"><button class="btn btn-soft btn-sm" onclick="openDrawer('PI20261209882098','420.50 USD','CARD_VISA · US','已支付')">详情</button></td>
+                </tr>
+                <tr>
+                  <td class="mono"><div style="font-weight:600;">PI20261209882085</div><div style="font-size:11px;color:#94a3b8;">RC-ORD-99417</div></td>
+                  <td><strong>APPLE_PAY</strong> <span style="color:#94a3b8;">DE</span></td>
+                  <td class="text-right mono" style="font-weight:600;">199.00 EUR</td>
+                  <td class="text-right mono" style="color:#64748b;">0.00 EUR</td>
+                  <td><span class="badge badge-warn badge-dot">支付中</span></td>
+                  <td class="mono" style="color:#64748b;">2026-12-09 13:38:27</td>
+                  <td class="text-right"><button class="btn btn-soft btn-sm" onclick="openDrawer('PI20261209882085','199.00 EUR','APPLE_PAY · DE','支付中')">详情</button></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- 5. 代付订单 -->
+        <section id="page-payout" class="page-view">
+          <div class="page-header">
+            <div>
+              <h2>代付出款订单</h2>
+              <p>实时追踪出款打款进度，或发起单笔自助代付申请</p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <input class="input" placeholder="代付单号 / 收款人…" />
+              <button class="btn btn-secondary btn-sm">批量导入代付</button>
+              <button class="btn btn-primary btn-sm" onclick="openModal('payout-modal')">+ 发起单笔代付</button>
+            </div>
+          </div>
+          <div class="card table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>平台单号 / 商户单号</th>
+                  <th>收款人 / 银行账号</th>
+                  <th class="text-right">出款金额</th>
+                  <th class="text-right">手续费</th>
+                  <th>状态</th>
+                  <th>申请时间</th>
+                  <th class="text-right">操作</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="mono"><div style="font-weight:600;">PO20261209771009</div><div style="font-size:11px;color:#94a3b8;">WD-20261209-01</div></td>
+                  <td><div style="font-weight:500;">Carlos Eduardo Silva</div><div class="mono" style="font-size:11px;color:#94a3b8;">Itau Unibanco · 382.***.***-91</div></td>
+                  <td class="text-right mono" style="font-weight:600;">15,000.00 BRL</td>
+                  <td class="text-right mono" style="color:#64748b;">45.00 BRL</td>
+                  <td><span class="badge badge-ok badge-dot">已成功</span></td>
+                  <td class="mono" style="color:#64748b;">2026-12-09 13:44:00</td>
+                  <td class="text-right"><button class="btn btn-soft btn-sm" onclick="openDrawer('PO20261209771009','15,000.00 BRL','PIX_PAYOUT · Itau','已成功')">回执</button></td>
+                </tr>
+                <tr>
+                  <td class="mono"><div style="font-weight:600;">PO20261209771004</div><div style="font-size:11px;color:#94a3b8;">WD-20261209-02</div></td>
+                  <td><div style="font-weight:500;">RapidCama Logistics LLC</div><div class="mono" style="font-size:11px;color:#94a3b8;">JPMorgan Chase · ****6619</div></td>
+                  <td class="text-right mono" style="font-weight:600;">8,200.00 USD</td>
+                  <td class="text-right mono" style="color:#64748b;">25.00 USD</td>
+                  <td><span class="badge badge-indigo badge-dot">出款中</span></td>
+                  <td class="mono" style="color:#64748b;">2026-12-09 12:19:00</td>
+                  <td class="text-right"><button class="btn btn-soft btn-sm" onclick="openDrawer('PO20261209771004','8,200.00 USD','LOCAL_WIRE · Chase','出款中')">详情</button></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- 6. 回调通知与模拟联调 -->
+        <section id="page-notify" class="page-view">
+          <div class="page-header">
+            <div>
+              <h2>回调通知与联调台</h2>
+              <p>监控异步 Webhook 投递记录、一键自助补发，或发起签名模拟回调测试</p>
+            </div>
+            <button class="btn btn-secondary btn-sm">刷新队列</button>
+          </div>
+
+          <div class="card table-wrap" style="margin-bottom:20px;">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>通知编号 / 订单号</th>
+                  <th>类型</th>
+                  <th>目标 URL</th>
+                  <th>投递状态 / HTTP</th>
+                  <th>重试</th>
+                  <th class="text-right">操作</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="mono"><div style="font-weight:600;">NT202612090011</div><div style="font-size:11px;color:#94a3b8;">PI20261209882101</div></td>
+                  <td><span class="badge badge-indigo">代收</span></td>
+                  <td class="mono" style="color:#64748b;">https://api.rapidcama.example/webhooks/tradego</td>
+                  <td><span class="badge badge-ok">已送达</span> <span class="mono" style="font-size:11px;color:#94a3b8;">HTTP 200</span></td>
+                  <td class="mono">1</td>
+                  <td class="text-right"><button class="btn btn-soft btn-sm" onclick="alert('已重新入队补发 NT202612090011')">自助补发</button></td>
+                </tr>
+                <tr>
+                  <td class="mono"><div style="font-weight:600;">NT202612090010</div><div style="font-size:11px;color:#94a3b8;">PO20261209771009</div></td>
+                  <td><span class="badge badge-indigo">代付</span></td>
+                  <td class="mono" style="color:#64748b;">https://api.rapidcama.example/webhooks/payout</td>
+                  <td><span class="badge badge-warn">重试中</span> <span class="mono" style="font-size:11px;color:#be123c;">HTTP 504</span></td>
+                  <td class="mono">2 / 6</td>
+                  <td class="text-right"><button class="btn btn-primary btn-sm" onclick="alert('已触发立即补发 NT202612090010')">立即补发</button></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="card" style="padding:22px;">
+            <h3 style="margin:0 0 4px;font-size:15px;">授权模拟回调联调台</h3>
+            <p style="margin:0 0 16px;font-size:12px;color:#64748b;">使用当前商户真实密钥签名发送测试回调，仅写联调审计日志，不触碰真实订单与资金</p>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;">
+              <select class="select"><option>代收回调 (PayIn)</option><option>代付回调 (PayOut)</option></select>
+              <input class="input mono" value="MOCK_ORD_20261209_01" />
+              <select class="select"><option>PAID / SUCCESS</option><option>FAILED</option></select>
+              <input class="input mono" value="https://api.rapidcama.example/webhooks/test" />
+            </div>
+            <div style="margin-top:14px;text-align:right;">
+              <button class="btn btn-primary btn-sm" onclick="alert('模拟回调已签名投递 (HTTP 200)')">发起模拟回调</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 7. API 密钥与账号安全 -->
+        <section id="page-security" class="page-view">
+          <div class="page-header">
+            <div>
+              <h2>API 密钥与账号安全</h2>
+              <p>管理商户网关验签凭据、IP 白名单、登录密码及 MFA 双重认证</p>
+            </div>
+          </div>
+
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:18px;">
+            <div class="card" style="padding:22px;display:flex;flex-direction:column;gap:14px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <h3 style="margin:0;font-size:15px;">网关 API 凭据与白名单</h3>
+                <span class="badge badge-ok badge-dot">RSA-2048 已激活</span>
+              </div>
+              <div class="pool-mini">
+                <div style="font-size:11px;color:#94a3b8;">Merchant App ID</div>
+                <div class="mono" style="font-weight:600;margin-top:4px;">APP_1090_PROD_01</div>
+              </div>
+              <div class="pool-mini">
+                <div style="font-size:11px;color:#94a3b8;">出款接口 IP 白名单</div>
+                <div class="mono" style="font-weight:500;margin-top:4px;font-size:12px;">54.232.118.42, 18.229.61.109</div>
+              </div>
+              <div style="display:flex;gap:8px;">
+                <button class="btn btn-secondary btn-sm">下载平台公钥</button>
+                <button class="btn btn-soft btn-sm">轮换签名密钥</button>
+              </div>
+            </div>
+
+            <div class="card" style="padding:22px;display:flex;flex-direction:column;gap:12px;">
+              <h3 style="margin:0;font-size:15px;">修改登录密码</h3>
+              <input class="input" type="password" placeholder="当前原密码" />
+              <input class="input" type="password" placeholder="新密码（至少 8 位）" />
+              <input class="input" type="password" placeholder="确认新密码" />
+              <div><button class="btn btn-primary btn-sm" onclick="alert('密码已更新，JWT 会话令牌自动刷新')">保存新密码</button></div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- 订单详情右侧抽屉 -->
+  <div id="order-drawer" class="overlay-backdrop" onclick="if(event.target===this) closeOverlays()">
+    <div class="drawer-panel">
+      <div style="padding:18px 22px;border-bottom:1px solid var(--e-border);display:flex;justify-content:space-between;align-items:center;">
+        <div>
+          <div style="font-size:16px;font-weight:600;">订单详情</div>
+          <div class="mono" id="dr-no" style="font-size:12px;color:#94a3b8;margin-top:2px;">PI20261209882101</div>
+        </div>
+        <button class="icon-btn" onclick="closeOverlays()">✕</button>
+      </div>
+      <div style="padding:20px 22px;flex:1;overflow-y:auto;font-size:13px;display:flex;flex-direction:column;gap:14px;">
+        <div style="display:flex;justify-content:space-between;padding-bottom:12px;border-bottom:1px solid #f2f3f8;"><span style="color:#94a3b8;">交易金额</span><strong class="mono" id="dr-amt">1,890.00 BRL</strong></div>
+        <div style="display:flex;justify-content:space-between;padding-bottom:12px;border-bottom:1px solid #f2f3f8;"><span style="color:#94a3b8;">支付通道 / 方式</span><span id="dr-method">PIX · BR</span></div>
+        <div style="display:flex;justify-content:space-between;padding-bottom:12px;border-bottom:1px solid #f2f3f8;"><span style="color:#94a3b8;">订单状态</span><span class="badge badge-ok" id="dr-status">已支付</span></div>
+        <div style="display:flex;justify-content:space-between;padding-bottom:12px;border-bottom:1px solid #f2f3f8;"><span style="color:#94a3b8;">异步回调状态</span><span class="badge badge-ok">HTTP 200 已确认</span></div>
+        <div style="display:flex;justify-content:space-between;"><span style="color:#94a3b8;">全链路 Trace ID</span><span class="mono" style="font-size:11.5px;color:#64748b;">trc_9a82f1b4c019</span></div>
+      </div>
+      <div style="padding:14px 22px;border-top:1px solid var(--e-border);background:#fafbfd;display:flex;justify-content:flex-end;gap:8px;">
+        <button class="btn btn-secondary btn-sm" onclick="closeOverlays()">关闭</button>
+        <button class="btn btn-primary btn-sm" onclick="alert('已导出 PDF 交易凭证')">下载凭证</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 发起单笔代付弹窗 -->
+  <div id="payout-modal" class="overlay-backdrop" onclick="if(event.target===this) closeOverlays()">
+    <div class="modal-panel">
+      <div style="padding:18px 22px;border-bottom:1px solid var(--e-border);display:flex;justify-content:space-between;align-items:center;">
+        <div>
+          <div style="font-size:16px;font-weight:600;">发起单笔自助代付</div>
+          <div style="font-size:12px;color:#94a3b8;margin-top:2px;">提交后将实时冻结可用余额并进入智能路由出款</div>
+        </div>
+        <button class="icon-btn" onclick="closeOverlays()">✕</button>
+      </div>
+      <div style="padding:20px 22px;display:grid;grid-template-columns:1fr 1fr;gap:12px;font-size:12px;">
+        <div><div style="color:#64748b;margin-bottom:5px;">商户单号 *</div><input class="input mono" style="width:100%;" value="WD-20261209-09" /></div>
+        <div><div style="color:#64748b;margin-bottom:5px;">出款方式 *</div><select class="select" style="width:100%;"><option>PIX_PAYOUT</option><option>LOCAL_WIRE</option><option>SPEI_PAYOUT</option></select></div>
+        <div><div style="color:#64748b;margin-bottom:5px;">币种 *</div><select class="select" style="width:100%;"><option>BRL</option><option>USD</option><option>EUR</option></select></div>
+        <div><div style="color:#64748b;margin-bottom:5px;">出款金额 *</div><input class="input mono" style="width:100%;" value="2500.00" /></div>
+        <div><div style="color:#64748b;margin-bottom:5px;">收款人姓名 *</div><input class="input" style="width:100%;" placeholder="收款人全名" /></div>
+        <div><div style="color:#64748b;margin-bottom:5px;">收款账号 / PIX Key *</div><input class="input mono" style="width:100%;" placeholder="CPF / 银行卡号" /></div>
+      </div>
+      <div style="padding:14px 22px;border-top:1px solid var(--e-border);background:#fafbfd;display:flex;justify-content:flex-end;gap:8px;">
+        <button class="btn btn-secondary btn-sm" onclick="closeOverlays()">取消</button>
+        <button class="btn btn-primary btn-sm" onclick="closeOverlays();alert('代付申请已提交（演示状态）')">确认发起代付</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="design-ribbon">
+    <span>设计稿：商户门户 (风格 E)</span>
+    <a href="./index.html">总览</a>
+    <a href="./admin.html">Admin</a>
+    <a href="./checkout.html">Checkout</a>
+  </div>
+
+  <script>
+    const PORTAL_TAB_META = {
+      home: { title: '首页', pinned: true },
+      balances: { title: '余额', pinned: false },
+      ledger: { title: '账务流水', pinned: false },
+      payin: { title: '代收订单', pinned: false },
+      payout: { title: '代付订单', pinned: false },
+      notify: { title: '回调通知与联调', pinned: false },
+      security: { title: 'API 密钥与安全', pinned: false },
+    };
+
+    let openTabs = ['home'];
+    let activeTab = 'home';
+
+    function renderTabs() {
+      const track = document.getElementById('portal-tabs-track');
+      if (!track) return;
+      track.innerHTML = '';
+      openTabs.forEach((id) => {
+        const meta = PORTAL_TAB_META[id];
+        if (!meta) return;
+        const tab = document.createElement('div');
+        tab.className = 'tab-item' + (id === activeTab ? ' active' : '');
+        tab.setAttribute('role', 'tab');
+        tab.setAttribute('aria-selected', id === activeTab ? 'true' : 'false');
+        tab.title = meta.title;
+        tab.onclick = () => switchPage(id);
+        tab.onauxclick = (e) => {
+          if (e.button === 1 && !meta.pinned) {
+            e.preventDefault();
+            closeTab(id);
+          }
+        };
+
+        const dot = document.createElement('span');
+        dot.className = 'tab-dot';
+        tab.appendChild(dot);
+
+        const label = document.createElement('span');
+        label.textContent = meta.title;
+        tab.appendChild(label);
+
+        if (!meta.pinned) {
+          const closeBtn = document.createElement('button');
+          closeBtn.type = 'button';
+          closeBtn.className = 'tab-close';
+          closeBtn.setAttribute('aria-label', '关闭 ' + meta.title);
+          closeBtn.textContent = '×';
+          closeBtn.onclick = (e) => {
+            e.stopPropagation();
+            closeTab(id);
+          };
+          tab.appendChild(closeBtn);
+        }
+        track.appendChild(tab);
+        if (id === activeTab) {
+          requestAnimationFrame(() => tab.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' }));
+        }
+      });
+    }
+
+    function switchPage(id) {
+      const loginEl = document.getElementById('login-screen');
+      const shellEl = document.getElementById('portal-shell');
+      if (id === 'login') {
+        loginEl.classList.add('active');
+        shellEl.classList.add('hidden');
+        location.hash = 'login';
+        return;
+      }
+      if (!PORTAL_TAB_META[id]) id = 'home';
+      loginEl.classList.remove('active');
+      shellEl.classList.remove('hidden');
+
+      // 若未打开过该页面则新建标签；若已打开过则直接切换到已有标签（保留原页内容状态）
+      if (!openTabs.includes(id)) {
+        openTabs.push(id);
+      }
+      activeTab = id;
+
+      document.querySelectorAll('.page-view').forEach((v) => v.classList.remove('active'));
+      const target = document.getElementById('page-' + id) || document.getElementById('page-home');
+      target.classList.add('active');
+
+      document.querySelectorAll('.nav-btn').forEach((b) => {
+        b.classList.toggle('active', b.getAttribute('data-target') === id);
+      });
+      renderTabs();
+      location.hash = id;
+    }
+
+    function closeTab(id) {
+      const meta = PORTAL_TAB_META[id];
+      if (!meta || meta.pinned) return;
+      const idx = openTabs.indexOf(id);
+      if (idx === -1) return;
+      openTabs.splice(idx, 1);
+      if (activeTab === id) {
+        const nextId = openTabs[idx] || openTabs[idx - 1] || 'home';
+        switchPage(nextId);
+      } else {
+        renderTabs();
+      }
+    }
+
+    function closeOtherTabs() {
+      openTabs = openTabs.filter((id) => id === 'home' || id === activeTab);
+      renderTabs();
+    }
+
+    function closeAllTabs() {
+      openTabs = ['home'];
+      switchPage('home');
+    }
+
+    function openDrawer(no, amt, method, status) {
+      document.getElementById('dr-no').textContent = no;
+      document.getElementById('dr-amt').textContent = amt;
+      document.getElementById('dr-method').textContent = method;
+      document.getElementById('dr-status').textContent = status;
+      document.getElementById('order-drawer').classList.add('open');
+    }
+
+    function openModal(id) {
+      document.getElementById(id).classList.add('open');
+    }
+
+    function closeOverlays() {
+      document.querySelectorAll('.overlay-backdrop').forEach((el) => el.classList.remove('open'));
+    }
+
+    function toggleLang() {
+      const btn = document.getElementById('lang-btn');
+      btn.textContent = btn.textContent === '简' ? 'EN' : '简';
+    }
+
+    function tickClock() {
+      const d = new Date();
+      const days = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
+      const dateEl = document.getElementById('portal-date');
+      const clockEl = document.getElementById('portal-clock');
+      if (dateEl) dateEl.textContent = `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日${days[d.getDay()]}`;
+      if (clockEl) clockEl.textContent = d.toLocaleTimeString('zh-CN', { hour12: false });
+    }
+    tickClock();
+    setInterval(tickClock, 1000);
+
+    const initHash = location.hash.replace('#', '');
+    if (initHash) {
+      switchPage(initHash);
+    } else {
+      renderTabs();
+    }
+  </script>
+</body>
+</html>

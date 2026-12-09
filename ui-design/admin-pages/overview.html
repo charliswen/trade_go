@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>运营总览</title>
+  <link rel="stylesheet" href="../tokens.css" />
+  <style>
+    body { padding: 24px 28px 64px; background: var(--e-canvas); }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(215px, 1fr)); gap: 14px; margin-bottom: 18px; }
+    .kpi-card { padding: 18px 20px; display: flex; flex-direction: column; gap: 8px; }
+    .kpi-head { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: #64748b; font-weight: 500; }
+    .kpi-val { font-size: 24px; font-weight: 700; color: #0f172a; }
+    .kpi-foot { padding-top: 8px; border-top: 1px solid #f2f3f8; font-size: 11.5px; color: #64748b; display: flex; justify-content: space-between; align-items: center; }
+    .dash-flow { stroke-dasharray: 6 6; animation: dashFlow 1.8s linear infinite; }
+    @keyframes dashFlow { to { stroke-dashoffset: -48; } }
+  </style>
+</head>
+<body>
+  <div class="watermark-overlay"></div>
+  <div style="position:relative;z-index:1;">
+    <div class="hero-periwinkle" style="padding:28px 32px;margin-bottom:20px;">
+      <div class="dot-matrix" style="position:absolute;top:18px;left:48%;width:90px;height:48px;opacity:.5;"></div>
+      <div style="position:relative;z-index:1;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:20px;">
+        <div>
+          <span class="badge badge-indigo badge-dot">GLOBAL ACQUIRING ENGINE · LIVE CONSOLE</span>
+          <h1 style="margin:10px 0 6px;font-size:26px;color:#0f172a;">下午好，<span style="color:#5b5ce6;">ops_superadmin</span></h1>
+          <p style="margin:0;font-size:13px;color:#64748b;">实时掌控上游通道适配器、AES-256 加密 MID 凭据、六池资金清算与智能路由健康度。</p>
+          <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn btn-primary btn-sm" onclick="openMenu('setup')">+ 新建上游通道 / 商户</button>
+            <button class="btn btn-secondary btn-sm" onclick="openMenu('channels')">查看通道列表</button>
+            <button class="btn btn-secondary btn-sm" onclick="openMenu('payout')">待审核代付 (3)</button>
+          </div>
+        </div>
+        <div style="background:rgba(255,255,255,0.92);border:1px solid #fff;border-radius:16px;padding:14px 20px;display:flex;gap:24px;box-shadow:0 4px 16px rgba(99,102,241,0.06);">
+          <div><div style="font-size:11px;color:#94a3b8;">今日总收单额</div><div class="mono" style="font-size:18px;font-weight:700;color:#0f172a;">$1,482,910.40</div></div>
+          <div style="border-left:1px solid #eceef5;padding-left:20px;"><div style="font-size:11px;color:#94a3b8;">全局支付成功率</div><div class="mono" style="font-size:18px;font-weight:700;color:#047857;">97.84%</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="card kpi-card">
+        <div class="kpi-head"><span>已注册通道适配器</span><span class="badge badge-indigo">Plugin</span></div>
+        <div class="kpi-val mono">3</div>
+        <div class="kpi-foot"><div style="display:flex;gap:5px;"><span class="badge badge-indigo">payplus</span><span class="badge badge-indigo">haipay</span></div><a href="javascript:void(0)" onclick="openMenu('adapters')" style="color:#5b5ce6;font-weight:600;">能力目录 →</a></div>
+      </div>
+      <div class="card kpi-card">
+        <div class="kpi-head"><span>已配置上游通道</span><span class="badge badge-ok badge-dot">PROD 3</span></div>
+        <div class="kpi-val mono">4</div>
+        <div class="kpi-foot"><span>沙盒: 1 个</span><a href="javascript:void(0)" onclick="openMenu('channels')" style="color:#5b5ce6;font-weight:600;">管理通道 →</a></div>
+      </div>
+      <div class="card kpi-card">
+        <div class="kpi-head"><span>加密上游 MID 账号</span><span class="badge badge-indigo">AES-256</span></div>
+        <div class="kpi-val mono">5</div>
+        <div class="kpi-foot"><span>熔断降级: 1 户</span><a href="javascript:void(0)" onclick="openMenu('channels')" style="color:#5b5ce6;font-weight:600;">查看 MID →</a></div>
+      </div>
+      <div class="card kpi-card">
+        <div class="kpi-head"><span>待人工复核代付</span><span class="badge badge-warn badge-dot">风控拦截</span></div>
+        <div class="kpi-val mono">3</div>
+        <div class="kpi-foot"><span>大额超限待审批</span><a href="javascript:void(0)" onclick="openMenu('payout')" style="color:#5b5ce6;font-weight:600;">立即审批 →</a></div>
+      </div>
+    </div>
+
+    <div class="card" style="padding:22px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+        <div>
+          <div style="font-size:15px;font-weight:600;">收单与代付智能路由拓扑</div>
+          <div style="font-size:12px;color:#64748b;margin-top:2px;">实时展示网关流量经权重、限额与熔断策略分发至上游通道 MID</div>
+        </div>
+        <span class="badge badge-indigo badge-dot">实时链路视图</span>
+      </div>
+      <div style="overflow-x:auto;">
+        <svg viewBox="0 0 720 220" style="width:100%;min-width:600px;max-height:260px;">
+          <path d="M188 74 C250 74,260 110,306 110" fill="none" stroke="#6366F1" stroke-opacity="0.65" stroke-width="1.8" class="dash-flow"/>
+          <path d="M188 146 C250 146,260 110,306 110" fill="none" stroke="#6366F1" stroke-opacity="0.65" stroke-width="1.8" class="dash-flow"/>
+          <path d="M414 110 C460 110,470 46,524 46" fill="none" stroke="#6366F1" stroke-opacity="0.65" stroke-width="1.8" class="dash-flow"/>
+          <path d="M414 110 C460 110,470 110,524 110" fill="none" stroke="#6366F1" stroke-opacity="0.65" stroke-width="1.8" class="dash-flow"/>
+          <path d="M414 110 C460 110,470 174,524 174" fill="none" stroke="#94A3B8" stroke-opacity="0.5" stroke-width="1.6"/>
+          <g transform="translate(10,50)"><rect width="178" height="48" rx="12" fill="#fff" stroke="#E5E8FF" stroke-width="1.3"/><circle cx="16" cy="24" r="3.5" fill="#6366F1"/><text x="28" y="21" fill="#1F2937" font-size="12" font-weight="600">代收网关 (PayIn)</text><text x="28" y="37" fill="#64748B" font-size="11">PIX / Card / SPEI</text></g>
+          <g transform="translate(10,122)"><rect width="178" height="48" rx="12" fill="#fff" stroke="#E5E8FF" stroke-width="1.3"/><circle cx="16" cy="24" r="3.5" fill="#6366F1"/><text x="28" y="21" fill="#1F2937" font-size="12" font-weight="600">代付引擎 (PayOut)</text><text x="28" y="37" fill="#64748B" font-size="11">PIX / Wire / Claim</text></g>
+          <g transform="translate(360,110)"><circle r="54" fill="#F6F7FF" stroke="#6366F1" stroke-width="1.8"/><text x="0" y="-10" text-anchor="middle" fill="#5B5CE6" font-size="10.5" font-weight="600">SMART ROUTER</text><text x="0" y="9" text-anchor="middle" fill="#1F2937" font-size="13" font-weight="700">TradeGo 核心</text><text x="0" y="26" text-anchor="middle" fill="#059669" font-size="11">权重 · 限额 · 熔断</text></g>
+          <g transform="translate(524,24)"><rect width="186" height="44" rx="12" fill="#fff" stroke="#C7D2FE" stroke-width="1.3"/><text x="14" y="19" fill="#1F2937" font-size="12" font-weight="600">PAYPLUS_BR_PROD</text><text x="14" y="34" fill="#64748B" font-size="11">payplus · 权重 70 · 正常</text></g>
+          <g transform="translate(524,88)"><rect width="186" height="44" rx="12" fill="#fff" stroke="#C7D2FE" stroke-width="1.3"/><text x="14" y="19" fill="#1F2937" font-size="12" font-weight="600">HAIPAY_LATAM_01</text><text x="14" y="34" fill="#64748B" font-size="11">haipay · 权重 30 · 正常</text></g>
+          <g transform="translate(524,152)"><rect width="186" height="44" rx="12" fill="#fff" stroke="#ECEEF5" stroke-width="1.3"/><text x="14" y="19" fill="#64748B" font-size="12" font-weight="600">ACQ_BACKUP_EU</text><text x="14" y="34" fill="#B45309" font-size="11">熔断降级中 · 半开探测</text></g>
+        </svg>
+      </div>
+    </div>
+  </div>
+  <script>
+    function openMenu(key) {
+      if (window.parent !== window) {
+        window.parent.postMessage({ type: 'admin:open-menu', key }, '*');
+      }
+    }
+  </script>
+</body>
+</html>

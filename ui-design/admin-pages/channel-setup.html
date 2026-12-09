@@ -1,0 +1,507 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>新建 / 编辑上游通道</title>
+  <link rel="stylesheet" href="../tokens.css" />
+  <style>
+    body { padding: 18px 28px 84px; background: var(--e-canvas); }
+
+    .setup-sticky {
+      position: sticky; top: 12px; z-index: 12;
+      background: rgba(255,255,255,.95); backdrop-filter: blur(8px);
+      border: 1px solid var(--e-border); border-radius: 16px;
+      padding: 12px 18px; margin-bottom: 18px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+      box-shadow: 0 4px 16px rgba(99,102,241,.07);
+    }
+    .step-anchor {
+      display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 999px;
+      font-size: 12px; font-weight: 500; color: #64748b; background: #fff; border: 1px solid var(--e-border);
+    }
+    .step-anchor:hover { border-color: #c7ceff; color: var(--e-primary-ink); background: #f5f7ff; }
+    .step-num {
+      width: 18px; height: 18px; border-radius: 50%; background: var(--e-soft-bg);
+      color: var(--e-primary-ink); font-size: 11px; font-weight: 700;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+
+    .form-card { padding: 22px 24px; margin-bottom: 18px; }
+    .form-card-head {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+      padding-bottom: 14px; margin-bottom: 16px; border-bottom: 1px solid #f0f1f8;
+    }
+    .form-card-head h3 { margin: 0; font-size: 15px; font-weight: 600; color: #0f172a; }
+    .form-card-head p { margin: 3px 0 0; font-size: 12px; color: #64748b; }
+
+    .adapter-select-row {
+      display: grid; grid-template-columns: minmax(260px, 360px) 1fr; gap: 14px;
+      align-items: end; margin-bottom: 16px;
+    }
+    .adapter-meta-bar {
+      min-height: 36px; padding: 7px 14px; border-radius: 12px;
+      background: #f7f8ff; border: 1px solid #e4e7ff;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+      font-size: 12px; color: #475569;
+    }
+
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+    .field label { display: block; font-size: 12px; font-weight: 500; color: #475569; margin-bottom: 5px; }
+    .field label .req { color: #e11d48; margin-left: 2px; }
+    .field .input, .field .select { width: 100%; }
+
+    .vault-box {
+      border-radius: 14px; border: 1px solid #d9ddff; background: #f7f8ff; padding: 16px 18px;
+    }
+    .vault-box + .vault-box { margin-top: 12px; }
+    .vault-box.payout-tone { border-color: #bbf7d0; background: #f4fdf8; }
+    .textarea {
+      width: 100%; border-radius: 12px; border: 1px solid var(--e-border-strong);
+      background: #fff; padding: 9px 12px; font-size: 12.5px; outline: none; resize: vertical;
+    }
+    .textarea:focus { border-color: var(--e-primary); box-shadow: 0 0 0 3px rgba(99,102,241,.13); }
+    .secret-wrap { position: relative; }
+    .secret-wrap .input { padding-right: 38px; }
+    .secret-eye {
+      position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+      border: none; background: transparent; color: #94a3b8; cursor: pointer;
+      width: 26px; height: 26px; border-radius: 6px;
+    }
+    .secret-eye:hover { background: #eef0ff; color: var(--e-primary-ink); }
+
+    .next-tip {
+      border-radius: 14px; border: 1px dashed #c7ceff; background: #fafbff;
+      padding: 14px 18px; display: flex; flex-wrap: wrap; align-items: center;
+      justify-content: space-between; gap: 12px; font-size: 12.5px; color: #475569;
+    }
+
+    @media (max-width: 960px) { .grid-3 { grid-template-columns: 1fr 1fr; } .adapter-select-row { grid-template-columns: 1fr; } }
+    @media (max-width: 680px) { .grid-3, .grid-2 { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="watermark-overlay"></div>
+  <div style="position:relative;z-index:1;">
+    <div class="setup-sticky">
+      <div style="display:flex;align-items:center;gap:12px;min-width:0;">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="backToList()">← 返回列表</button>
+        <div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <strong id="setup-title" style="font-size:15px;color:#0f172a;">新建上游通道与商户</strong>
+            <span id="setup-mode-badge" class="badge badge-indigo">基础通道建档</span>
+          </div>
+          <div style="font-size:11.5px;color:#64748b;margin-top:2px;">
+            选择适配器并一次性完成通道网关、商户 MID 与全部 API 密钥配置；保存后在「收付渠道配置」页开关渠道并设置金额与费率
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+        <a class="step-anchor" href="#step-1"><span class="step-num">1</span>适配器与网关</a>
+        <a class="step-anchor" href="#step-2"><span class="step-num">2</span>商户与限额</a>
+        <a class="step-anchor" href="#step-3"><span class="step-num">3</span>API 密钥舱</a>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="saveChannelAndMid(false)">💾 仅保存</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="saveChannelAndMid(true)">保存并去配渠道开关 / 费率 →</button>
+      </div>
+    </div>
+
+    <!-- Step 1: 通道适配器与基础网关 -->
+    <div id="step-1" class="card form-card">
+      <div class="form-card-head">
+        <div>
+          <h3>1. 选择通道适配器与基础网关配置</h3>
+          <p>选择适配器后自动预填推荐 API 网关、支持币种与超时；回调 Token 留空时由系统自动生成</p>
+        </div>
+        <span id="adapter-selected-badge" class="badge badge-indigo badge-dot"></span>
+      </div>
+
+      <div class="adapter-select-row">
+        <div class="field">
+          <label>通道适配器 <span class="req">*</span></label>
+          <select id="f-adapter" class="select" onchange="selectAdapter(this.value)"></select>
+        </div>
+        <div id="adapter-meta-bar" class="adapter-meta-bar"></div>
+      </div>
+
+      <div style="padding-top:14px;border-top:1px solid #f0f1f8;">
+        <div class="grid-3">
+          <div class="field"><label>通道编码 (channel_code) <span class="req">*</span></label><input id="ch-code" class="input mono" placeholder="如 PAYPLUS_BR_PROD" /></div>
+          <div class="field"><label>通道名称 <span class="req">*</span></label><input id="ch-name" class="input" placeholder="如 PayPlus 巴西生产通道" /></div>
+          <div class="field">
+            <label>运行环境</label>
+            <select id="ch-env" class="select" onchange="onEnvChange()">
+              <option value="2">Production（生产环境）</option>
+              <option value="1">Sandbox（沙盒环境）</option>
+            </select>
+          </div>
+          <div class="field"><label>API 网关基础地址 <span class="req">*</span></label><input id="ch-url" class="input mono" /></div>
+          <div class="field"><label>异步回调域名 (callback_domain)</label><input id="ch-cb" class="input mono" value="https://cb.tradego.io" oninput="updateCallbackPreview()" /></div>
+          <div class="field"><label>收银台域名 (checkout_domain)</label><input id="ch-co" class="input mono" value="https://pay.tradego.io" /></div>
+          <div class="field"><label>支持国家（逗号分隔）</label><input id="ch-countries" class="input mono" /></div>
+          <div class="field"><label>支持币种（逗号分隔）</label><input id="ch-currencies" class="input mono" /></div>
+          <div class="field">
+            <label>上游超时 (ms) / 状态</label>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <input id="ch-timeout" class="input mono" type="number" value="8000" />
+              <select id="ch-status" class="select"><option value="1">启用</option><option value="2">维护中</option><option value="3">禁用</option></select>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid-2" style="margin-top:12px;">
+          <div class="field">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">
+              <label style="margin:0;">回调 Token (callback_token)</label>
+              <span style="font-size:11px;color:#94a3b8;">选填 · 留空保存时系统自动生成</span>
+            </div>
+            <div style="display:flex;gap:6px;">
+              <input id="ch-cb-token" class="input mono" placeholder="可手动输入；留空由系统自动生成" oninput="updateCallbackPreview()" />
+              <button type="button" class="btn btn-soft btn-sm" onclick="generateCallbackToken()">自动生成</button>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="copyCallbackUrl()">复制 URL</button>
+            </div>
+            <div id="cb-url-preview" class="mono" style="margin-top:6px;font-size:11px;color:#64748b;word-break:break-all;"></div>
+          </div>
+
+          <div class="field">
+            <label>Webhook IP 白名单（逗号分隔，生产环境建议配置）</label>
+            <input id="ch-ip" class="input mono" placeholder="例如 54.232.118.42, 18.229.61.109" />
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Step 2: 上游商户账号 (MID) 与总限额 -->
+    <div id="step-2" class="card form-card">
+      <div class="form-card-head">
+        <div>
+          <h3>2. 上游商户账号（MID）与总限额</h3>
+          <p>配置该上游通道对应的商户身份、路由权重与日/月累计风控限额</p>
+        </div>
+        <span class="badge badge-slate">Channel Account / MID</span>
+      </div>
+      <div class="grid-3">
+        <div class="field"><label>商户账号编码 (account_code) <span class="req">*</span></label><input id="f-account-code" class="input mono" placeholder="如 MID_PP_BR_02" /></div>
+        <div class="field"><label>商户展示名称 <span class="req">*</span></label><input id="f-account-name" class="input" placeholder="如 PayPlus 巴西主力 PIX 户" /></div>
+        <div class="field"><label>上游 MID / 商户号</label><input id="f-mid" class="input mono" placeholder="上游平台分配的商户编号" /></div>
+        <div class="field"><label>日累计限额（0 = 不限）</label><input id="f-daily" class="input mono" value="500000.00" /></div>
+        <div class="field"><label>月累计限额（0 = 不限）</label><input id="f-monthly" class="input mono" value="10000000.00" /></div>
+        <div class="field">
+          <label>限额统计币种 / 结算周期</label>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <input id="f-limit-ccy" class="input mono" value="BRL" />
+            <select id="f-settle-cycle" class="select mono">
+              <option value="D0">D0（当日结算）</option>
+              <option value="T+1" selected>T+1（次日结算）</option>
+              <option value="T+2">T+2</option>
+              <option value="T+3">T+3</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label>通道运行状态</label>
+          <select id="f-status" class="select"><option value="1">启用</option><option value="2">熔断降级</option><option value="3">禁用</option></select>
+        </div>
+        <div class="field"><label>出口固定代理 (egress_proxy)</label><input id="f-proxy" class="input mono" placeholder="留空表示直连（可选 socks5/http）" /></div>
+        <div class="field"><label>运营备注</label><input id="f-remark" class="input" placeholder="例如：高转化本地主通道，T+0 回款" /></div>
+      </div>
+    </div>
+
+    <!-- Step 3: 当前适配器全部加密 API 密钥（通用 / 代收 / 代付全部集中于通道配置页） -->
+    <div id="step-3" class="card form-card">
+      <div class="form-card-head">
+        <div>
+          <h3>3. 适配器 API 密钥与认证凭据</h3>
+          <p>当前适配器的通用、代收、代付全部密钥均在此统一维护；敏感字段经后端 AES-256-GCM 加密存储，编辑态留空保持原密文不变</p>
+        </div>
+        <span class="badge badge-ok badge-dot">🔒 AES-256-GCM Vault</span>
+      </div>
+      <div id="common-vault-container"></div>
+    </div>
+
+    <!-- 下一步引导条 -->
+    <div class="next-tip">
+      <div>
+        <strong style="color:#0f172a;">下一步：配置代收 / 代付渠道开关、限额与费率</strong>
+        <div style="font-size:12px;color:#64748b;margin-top:2px;">
+          通道与密钥保存后，进入 <strong>「收付渠道配置」</strong> 页面按需开关各支付渠道，并配置单笔金额范围与上游成本费率。
+        </div>
+      </div>
+      <button type="button" class="btn btn-soft btn-sm" onclick="saveChannelAndMid(true)">保存并进入收付渠道配置 →</button>
+    </div>
+  </div>
+
+  <script src="./channels-data.js"></script>
+  <script>
+    const qs = new URLSearchParams(location.search);
+    const paramAccountCode = qs.get('account_code') || '';
+    const paramChannelCode = qs.get('channel_code') || '';
+
+    const ADAPTERS = window.TRADEGO_ADAPTERS;
+    const CHANNELS = JSON.parse(JSON.stringify(window.TRADEGO_CHANNELS));
+    const existingAcc = paramAccountCode ? window.TRADEGO_ACCOUNTS.find((a) => a.account_code === paramAccountCode) : null;
+    const presetChannel = existingAcc
+      ? CHANNELS.find((c) => c.channel_code === existingAcc.channel_code)
+      : (paramChannelCode ? CHANNELS.find((c) => c.channel_code === paramChannelCode) : null);
+
+    const state = {
+      isEditMid: Boolean(existingAcc),
+      adapterCode: presetChannel ? presetChannel.adapter_code : 'payplus',
+      savedSecrets: existingAcc ? [...existingAcc.savedSecrets] : [],
+      existingProducts: existingAcc ? JSON.parse(JSON.stringify(existingAcc.products)) : [],
+    };
+
+    function backToList() {
+      if (window.parent !== window) window.parent.postMessage({ type: 'admin:open-menu', key: 'channels' }, '*');
+      else location.href = './channels.html';
+    }
+    function toast(message) {
+      if (window.parent !== window) window.parent.postMessage({ type: 'admin:toast', message }, '*');
+      else alert(message);
+    }
+
+    function renderAdapterPicker() {
+      const sel = document.getElementById('f-adapter');
+      sel.innerHTML = Object.values(ADAPTERS).map((a) => `<option value="${a.code}">${a.name} (${a.code})</option>`).join('');
+      sel.value = state.adapterCode;
+      sel.disabled = state.isEditMid;
+
+      const cur = ADAPTERS[state.adapterCode];
+      document.getElementById('adapter-selected-badge').textContent = `当前适配器: ${cur.name} (${cur.code})`;
+      document.getElementById('adapter-meta-bar').innerHTML = `
+        <span>${cur.desc}</span>
+        <span style="display:inline-flex;flex-wrap:wrap;gap:5px;">
+          ${cur.capabilities.map((c) => `<span class="badge badge-indigo" style="font-size:11px;padding:1px 8px;">${c}</span>`).join('')}
+        </span>
+      `;
+    }
+
+    function selectAdapter(code) {
+      if (state.isEditMid || code === state.adapterCode) return;
+      state.adapterCode = code;
+      document.getElementById('f-limit-ccy').value = ADAPTERS[code].currencies[0] || 'USD';
+      renderAdapterPicker();
+      renderChannelDefaults();
+      renderCommonVault();
+    }
+
+    function onEnvChange() {
+      if (state.isEditMid) return;
+      const adp = ADAPTERS[state.adapterCode];
+      const env = Number(document.getElementById('ch-env').value);
+      document.getElementById('ch-url').value = env === 2 ? adp.prodBaseUrl : adp.sandboxBaseUrl;
+      document.getElementById('ch-cb').value = env === 2 ? 'https://cb.tradego.io' : 'https://cb-sbx.tradego.io';
+      document.getElementById('ch-co').value = env === 2 ? 'https://pay.tradego.io' : 'https://pay-sbx.tradego.io';
+      updateCallbackPreview();
+    }
+
+    function renderChannelDefaults() {
+      if (presetChannel && (state.isEditMid || paramChannelCode)) {
+        fillChannelForm(presetChannel, state.isEditMid);
+        return;
+      }
+      const adp = ADAPTERS[state.adapterCode];
+      const envVal = Number(document.getElementById('ch-env').value || 2);
+      fillChannelForm({
+        channel_code: `${adp.code.toUpperCase()}_${adp.countries[0] || 'GLB'}_${envVal === 2 ? 'PROD' : 'SBX'}`,
+        channel_name: `${adp.name} (${envVal === 2 ? '生产' : '沙盒'})`,
+        env: envVal,
+        api_base_url: envVal === 2 ? adp.prodBaseUrl : adp.sandboxBaseUrl,
+        callback_domain: envVal === 2 ? 'https://cb.tradego.io' : 'https://cb-sbx.tradego.io',
+        checkout_domain: envVal === 2 ? 'https://pay.tradego.io' : 'https://pay-sbx.tradego.io',
+        callback_token: '',
+        supported_countries: adp.countries,
+        supported_currencies: adp.currencies,
+        timeout_ms: adp.defaultTimeout || 8000,
+        status: 1,
+        webhook_ip_whitelist: '',
+      }, false);
+    }
+
+    function fillChannelForm(ch, lockCode) {
+      document.getElementById('ch-code').value = ch.channel_code || '';
+      document.getElementById('ch-code').disabled = lockCode;
+      document.getElementById('ch-name').value = ch.channel_name || '';
+      document.getElementById('ch-env').value = String(ch.env || 2);
+      document.getElementById('ch-url').value = ch.api_base_url || '';
+      document.getElementById('ch-cb').value = ch.callback_domain || '';
+      document.getElementById('ch-co').value = ch.checkout_domain || '';
+      document.getElementById('ch-countries').value = (ch.supported_countries || []).join(',');
+      document.getElementById('ch-currencies').value = (ch.supported_currencies || []).join(',');
+      document.getElementById('ch-timeout').value = ch.timeout_ms || 8000;
+      document.getElementById('ch-status').value = String(ch.status || 1);
+      document.getElementById('ch-cb-token').value = ch.callback_token || '';
+      document.getElementById('ch-ip').value = ch.webhook_ip_whitelist || '';
+      updateCallbackPreview();
+    }
+
+    function createRandomCallbackToken() {
+      const hex = '0123456789abcdef';
+      let out = 'cbtk_';
+      for (let i = 0; i < 24; i++) out += hex[Math.floor(Math.random() * 16)];
+      return out;
+    }
+
+    function generateCallbackToken() {
+      document.getElementById('ch-cb-token').value = createRandomCallbackToken();
+      updateCallbackPreview();
+      toast('已生成高强度随机回调 Token');
+    }
+
+    async function copyCallbackUrl() {
+      const domain = (document.getElementById('ch-cb').value.trim() || 'https://cb.tradego.io').replace(/\/+$/, '');
+      const val = document.getElementById('ch-cb-token').value.trim();
+      if (!val) { toast('请先输入回调 Token，或点击「自动生成」后再复制完整回调 URL'); return; }
+      const fullUrl = `${domain}/webhook/${val}`;
+      try { await navigator.clipboard.writeText(fullUrl); } catch {}
+      toast(`已复制回调 URL：${fullUrl}`);
+    }
+
+    function updateCallbackPreview() {
+      const domain = (document.getElementById('ch-cb').value.trim() || 'https://cb.tradego.io').replace(/\/+$/, '');
+      const token = document.getElementById('ch-cb-token').value.trim();
+      document.getElementById('cb-url-preview').textContent = `回调地址预览：${domain}/webhook/${token || '{token}'}`;
+    }
+
+    function renderCommonVault() {
+      const adp = ADAPTERS[state.adapterCode];
+      const saved = new Set(state.savedSecrets || []);
+      const box = document.getElementById('common-vault-container');
+
+      const groupMeta = {
+        common: { title: '通用 API 凭据', hint: '跨代收/代付共用的基础应用标识与签名参数', cls: '' },
+        payin:  { title: '代收 API 凭据 (PayIn)', hint: '用于代收下单、查单及上游代收回调验签', cls: '' },
+        payout: { title: '代付 API 凭据 (PayOut)', hint: '独立隔离代付出款签名与代付回调验签密钥', cls: 'payout-tone' },
+      };
+
+      const groupsHtml = ['common', 'payin', 'payout'].map((gk) => {
+        const fields = adp.schema.filter((f) => f.group === gk);
+        if (!fields.length) return '';
+        const info = groupMeta[gk];
+        return `
+          <div class="vault-box ${info.cls}">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap;">
+              <div>
+                <div style="font-size:13.5px;font-weight:600;color:#0f172a;">${info.title}</div>
+                <div style="font-size:11.5px;color:#64748b;margin-top:2px;">${info.hint}</div>
+              </div>
+              <span class="badge ${gk === 'payout' ? 'badge-ok' : 'badge-indigo'}">${fields.length} 项配置</span>
+            </div>
+            <div class="grid-2">
+              ${fields.map((f) => {
+                const isSaved = saved.has(f.key);
+                const isReq = f.required && gk === 'common' && !isSaved;
+                const badge = f.secret && isSaved ? '<span class="badge badge-ok badge-dot">已加密保存（留空不改）</span>' : '';
+                const inputHtml = f.type === 'textarea'
+                  ? `<textarea class="textarea mono" rows="2" placeholder="${isSaved ? '已安全加密，留空保持不变；输入新值将覆盖' : f.desc}"></textarea>`
+                  : `<div class="secret-wrap"><input class="input mono" type="${f.secret ? 'password' : 'text'}" placeholder="${isSaved ? '••••••••（留空不改）' : f.desc}" />${f.secret ? '<button type="button" class="secret-eye" onclick="this.previousElementSibling.type=this.previousElementSibling.type===\'password\'?\'text\':\'password\'">👁</button>' : ''}</div>`;
+                return `
+                  <div class="field" style="${f.type === 'textarea' ? 'grid-column:1/-1;' : ''}">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:5px;">
+                      <label style="margin:0;">${f.name} <span class="mono" style="color:#94a3b8;font-size:11px;">(${f.key})</span>${isReq ? '<span class="req">*</span>' : ''}</label>
+                      ${badge}
+                    </div>
+                    ${inputHtml}
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      }).filter(Boolean).join('');
+
+      box.innerHTML = groupsHtml || `<div style="font-size:12.5px;color:#94a3b8;padding:10px 0;">当前适配器无需额外配置密钥。</div>`;
+    }
+
+    function saveChannelAndMid(goToTradeConfig) {
+      const chCode = document.getElementById('ch-code').value.trim();
+      const chName = document.getElementById('ch-name').value.trim();
+      const accountCode = document.getElementById('f-account-code').value.trim();
+      const accountName = document.getElementById('f-account-name').value.trim();
+      if (!chCode || !chName) { toast('请填写 Step 1 的通道编码与通道名称'); return; }
+      if (!accountCode || !accountName) { toast('请填写 Step 2 的商户账号编码与展示名称'); return; }
+
+      let cbToken = document.getElementById('ch-cb-token').value.trim();
+      let autoGenToken = false;
+      if (!cbToken) {
+        cbToken = createRandomCallbackToken();
+        document.getElementById('ch-cb-token').value = cbToken;
+        updateCallbackPreview();
+        autoGenToken = true;
+      }
+
+      const channelPayload = {
+        channel_code: chCode, channel_name: chName, adapter_code: state.adapterCode,
+        env: Number(document.getElementById('ch-env').value),
+        api_base_url: document.getElementById('ch-url').value.trim(),
+        callback_domain: document.getElementById('ch-cb').value.trim(),
+        checkout_domain: document.getElementById('ch-co').value.trim(),
+        callback_token: cbToken,
+        timeout_ms: Number(document.getElementById('ch-timeout').value) || 8000,
+        supported_countries: document.getElementById('ch-countries').value.split(',').map((s) => s.trim()).filter(Boolean),
+        supported_currencies: document.getElementById('ch-currencies').value.split(',').map((s) => s.trim()).filter(Boolean),
+        webhook_ip_whitelist: document.getElementById('ch-ip').value.trim() || '不限',
+        status: Number(document.getElementById('ch-status').value),
+      };
+
+      const accountPayload = {
+        account_code: accountCode, channel_code: chCode, account_name: accountName,
+        mid: document.getElementById('f-mid').value.trim(), has_credentials: true,
+        savedSecrets: state.savedSecrets,
+        daily_limit: document.getElementById('f-daily').value.trim() || '0',
+        daily_used_pct: existingAcc ? (existingAcc.daily_used_pct || 0) : 0,
+        monthly_limit: document.getElementById('f-monthly').value.trim() || '0',
+        limit_currency: document.getElementById('f-limit-ccy').value.trim().toUpperCase() || 'USD',
+        settle_cycle: document.getElementById('f-settle-cycle').value || 'T+1',
+        status: Number(document.getElementById('f-status').value) || 1,
+        egress_proxy: document.getElementById('f-proxy').value.trim(),
+        remark: document.getElementById('f-remark').value.trim(),
+        products: state.existingProducts,
+      };
+
+      if (window.parent !== window) {
+        window.parent.postMessage({ type: 'admin:setup-saved', channel: channelPayload, account: accountPayload }, '*');
+      }
+      toast(
+        `已保存通道 ${chCode} 与商户 ${accountCode}` +
+        (autoGenToken ? `（系统已生成回调 Token: ${cbToken}）` : '')
+      );
+
+      if (goToTradeConfig) {
+        const url = `./admin-pages/channel-trade-config.html?account_code=${encodeURIComponent(accountCode)}&adapter=${encodeURIComponent(state.adapterCode)}&channel_code=${encodeURIComponent(chCode)}`;
+        if (window.parent !== window) {
+          window.parent.postMessage({
+            type: 'admin:open-tab',
+            id: `trade-cfg:${accountCode}`,
+            title: `收付配置: ${accountCode}`,
+            url,
+            menu: 'channels',
+          }, '*');
+        } else {
+          location.href = `./channel-trade-config.html?account_code=${encodeURIComponent(accountCode)}`;
+        }
+      }
+    }
+
+    // 初始化
+    document.getElementById('setup-title').textContent = state.isEditMid ? `编辑上游通道：${existingAcc.account_code}` : '新建上游通道与商户';
+    document.getElementById('setup-mode-badge').textContent = state.isEditMid ? '编辑基础建档' : '基础通道建档';
+    document.getElementById('f-account-code').value = existingAcc ? existingAcc.account_code : '';
+    document.getElementById('f-account-code').disabled = state.isEditMid;
+    document.getElementById('f-account-name').value = existingAcc ? existingAcc.account_name : '';
+    document.getElementById('f-mid').value = existingAcc ? (existingAcc.mid || '') : '';
+    document.getElementById('f-daily').value = existingAcc ? existingAcc.daily_limit : '500000.00';
+    document.getElementById('f-monthly').value = existingAcc ? existingAcc.monthly_limit : '10000000.00';
+    document.getElementById('f-limit-ccy').value = existingAcc ? existingAcc.limit_currency : 'BRL';
+    document.getElementById('f-settle-cycle').value = existingAcc ? (existingAcc.settle_cycle || 'T+1') : 'T+1';
+    document.getElementById('f-status').value = existingAcc ? String(existingAcc.status) : '1';
+    document.getElementById('f-proxy').value = existingAcc ? (existingAcc.egress_proxy || '') : '';
+    document.getElementById('f-remark').value = existingAcc ? (existingAcc.remark || '') : '';
+
+    renderAdapterPicker();
+    renderChannelDefaults();
+    renderCommonVault();
+  </script>
+</body>
+</html>

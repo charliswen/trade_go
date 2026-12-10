@@ -83,6 +83,15 @@
     .cap-on-out { background: #ecfdf5; color: #047857; }
     .cap-on-wd { background: #f1f5f9; color: #334155; }
     .cap-off { background: #f8fafc; color: #cbd5e1; text-decoration: line-through; }
+    .ccy-perm-list { display: flex; flex-direction: column; gap: 4px; }
+    .ccy-perm-row {
+      display: inline-flex; align-items: center; gap: 5px; flex-wrap: nowrap;
+      padding: 2px 6px; border-radius: 6px; font-size: 10.5px;
+      background: #f8f9fe; border: 1px solid #eceffb; cursor: help;
+    }
+    .ccy-perm-row.match { background: #eef0ff; border-color: #c7ceff; }
+    .ccy-perm-code { font-weight: 700; color: #1e293b; min-width: 28px; }
+    .ccy-perm-cycle { font-weight: 700; color: #4f46e5; margin-left: auto; }
 
     .copy-mini {
       border: none; background: transparent; color: #94a3b8; cursor: pointer;
@@ -266,6 +275,8 @@
       custom.forEach((cm) => {
         if (!MERCHANTS.some((x) => x.id === cm.id)) MERCHANTS.unshift(cm);
       });
+      const overrides = JSON.parse(sessionStorage.getItem('tradego_merchant_overrides') || '{}');
+      MERCHANTS = MERCHANTS.map((m) => (overrides[m.id] ? { ...m, ...overrides[m.id] } : m));
       const gm = JSON.parse(sessionStorage.getItem('tradego_merchant_group_map') || 'null');
       if (gm && typeof gm === 'object') {
         MERCHANTS.forEach((m) => { if (Array.isArray(gm[m.id])) m.group_ids = gm[m.id]; });
@@ -290,6 +301,20 @@
 
     function notifyHost(message) {
       if (window.parent !== window) window.parent.postMessage({ type: 'admin:toast', message }, '*');
+    }
+
+    function openMerchantTradeConfig(id, biz) {
+      const m = MERCHANTS.find((x) => x.id === id);
+      if (!m) return;
+      const tabId = `merchant-trade:${m.merchant_no}`;
+      const title = `收付配置: ${m.merchant_no}`;
+      const q = `?id=${m.id}${biz ? `&biz=${biz}` : ''}`;
+      const url = `./admin-pages/merchant-trade-config.html${q}`;
+      if (window.parent !== window) {
+        window.parent.postMessage({ type: 'admin:open-tab', id: tabId, title, url, menu: 'merchants' }, '*');
+      } else {
+        location.href = `./merchant-trade-config.html${q}`;
+      }
     }
 
     function openMerchantDetail(id, tab) {
@@ -361,6 +386,42 @@
       if (expandedBalances.has(id)) expandedBalances.delete(id);
       else expandedBalances.add(id);
       renderTable();
+    }
+
+    function renderSettleChips(m, ccyFilter) {
+      const cs = m.currency_settlements || {};
+      const ccys = (m.currencies && m.currencies.length) ? m.currencies : Object.keys(cs);
+      if (!ccys.length) {
+        return `<div class="cap-tags">
+          <span class="cap-tag ${m.payin_enabled ? 'cap-on-in' : 'cap-off'}">代收</span>
+          <span class="cap-tag ${m.payout_enabled ? 'cap-on-out' : 'cap-off'}">代付</span>
+          <span class="cap-tag ${m.withdraw_enabled ? 'cap-on-wd' : 'cap-off'}">提现</span>
+        </div>`;
+      }
+      return `<div class="ccy-perm-list">${ccys.map((c) => {
+        const raw = cs[c] || {};
+        const cfg = {
+          payin_enabled: typeof raw.payin_enabled === 'boolean' ? raw.payin_enabled : Boolean(m.payin_enabled),
+          payout_enabled: typeof raw.payout_enabled === 'boolean' ? raw.payout_enabled : Boolean(m.payout_enabled),
+          withdraw_enabled: typeof raw.withdraw_enabled === 'boolean' ? raw.withdraw_enabled : Boolean(m.withdraw_enabled),
+          settle_cycle: raw.settle_cycle || m.settle_cycle || 'T+1',
+          rolling_reserve_rate: raw.rolling_reserve_rate ?? m.rolling_reserve_rate ?? '0',
+          rolling_reserve_days: raw.rolling_reserve_days ?? m.rolling_reserve_days ?? 0,
+          rolling_reserve_cap: raw.rolling_reserve_cap ?? m.rolling_reserve_cap ?? '0.00',
+          fixed_reserve_amount: raw.fixed_reserve_amount ?? m.fixed_reserve_amount ?? '0.00',
+        };
+        const pct = Number(cfg.rolling_reserve_rate || 0) * 100;
+        const pctStr = pct > 0 ? `${Number(pct.toFixed(4))}%/${cfg.rolling_reserve_days || 0}天${Number(String(cfg.rolling_reserve_cap || '0').replace(/,/g, '')) > 0 ? `(上限${cfg.rolling_reserve_cap})` : '(不封顶)'}` : '无循环保证金';
+        const permStr = [cfg.payin_enabled ? '代收' : '', cfg.payout_enabled ? '代付' : '', cfg.withdraw_enabled ? '提现' : ''].filter(Boolean).join('/') || '全部关闭';
+        const tip = `${c} 权限: ${permStr} · 结算 ${cfg.settle_cycle} · 循环保证金 ${pctStr} · 固定保证金 ${cfg.fixed_reserve_amount} ${c}`;
+        return `<div class="ccy-perm-row ${ccyFilter && c === ccyFilter ? 'match' : ''}" title="${tip}">
+          <span class="ccy-perm-code mono">${c}</span>
+          <span class="cap-tag ${cfg.payin_enabled ? 'cap-on-in' : 'cap-off'}">代收</span>
+          <span class="cap-tag ${cfg.payout_enabled ? 'cap-on-out' : 'cap-off'}">代付</span>
+          <span class="cap-tag ${cfg.withdraw_enabled ? 'cap-on-wd' : 'cap-off'}">提现</span>
+          <span class="ccy-perm-cycle mono">${cfg.settle_cycle}</span>
+        </div>`;
+      }).join('')}</div>`;
     }
 
     function renderBalancesCell(m, ccyFilter) {
@@ -482,13 +543,11 @@
             <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:5px;">${gBadges || '<span style="font-size:11px;color:#cbd5e1;">未分组</span>'}</div>
           </td>
           <td>${renderBalancesCell(m, ccyF)}</td>
-          <td style="min-width:130px;">
-            <div class="cap-tags">
-              <span class="cap-tag ${m.payin_enabled ? 'cap-on-in' : 'cap-off'}">代收</span>
-              <span class="cap-tag ${m.payout_enabled ? 'cap-on-out' : 'cap-off'}">代付</span>
-              <span class="cap-tag ${m.withdraw_enabled ? 'cap-on-wd' : 'cap-off'}">提现</span>
+          <td style="min-width:196px;">
+            ${renderSettleChips(m, ccyF)}
+            <div style="font-size:11px;color:#64748b;margin-top:5px;">
+              代收 <strong class="mono" style="color:#4f46e5;">${(m.rates || []).filter((r) => Number(r.biz_type) !== 2 && r.enabled !== false).length}</strong> · 代付 <strong class="mono" style="color:#047857;">${(m.rates || []).filter((r) => Number(r.biz_type) === 2 && r.enabled !== false).length}</strong>${(m.rates || []).some((r) => r.route_mode === 'FIXED') ? ` · <span style="color:#4f46e5;font-weight:600;">专属 ${(m.rates || []).filter((r) => r.route_mode === 'FIXED').length}</span>` : ''}
             </div>
-            <div style="font-size:11.5px;color:#64748b;margin-top:6px;">结算 <strong class="mono" style="color:#4f46e5;">${m.settle_cycle || 'T+1'}</strong></div>
           </td>
           <td style="min-width:105px;">
             <div style="display:flex;flex-direction:column;gap:4px;align-items:flex-start;">
@@ -498,7 +557,8 @@
           </td>
           <td class="text-right" style="white-space:nowrap;" onclick="event.stopPropagation()">
             <div style="display:inline-flex;gap:6px;">
-              <button class="btn btn-soft btn-sm" onclick="openMerchantDetail(${m.id}, 'rates')">费率 / 路由</button>
+              <button class="btn btn-secondary btn-sm" onclick="openMerchantDetail(${m.id})">基础配置</button>
+              <button class="btn btn-soft btn-sm" onclick="openMerchantTradeConfig(${m.id})">收付配置</button>
               <button class="btn btn-secondary btn-sm" onclick="openStatusModal(${m.id})">状态</button>
             </div>
           </td>
@@ -590,6 +650,9 @@
         }
         populateFilterSelects();
         renderTable();
+      } else if (e.data.type === 'admin:merchant-log-added' && e.data.log) {
+        LOGS.unshift(e.data.log);
+        if (document.getElementById('view-logs').style.display !== 'none') renderLogs();
       } else if (e.data.type === 'admin:group-saved') {
         if (Array.isArray(e.data.groups)) GROUPS = e.data.groups;
         if (e.data.merchantGroupMap) {

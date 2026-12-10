@@ -1,0 +1,1785 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>商户收付产品与路由配置</title>
+  <link rel="stylesheet" href="../tokens.css" />
+  <style>
+    body { padding: 18px 28px 88px; background: var(--e-canvas); }
+
+    .sticky-bar {
+      position: sticky; top: 12px; z-index: 12;
+      background: rgba(255,255,255,.95); backdrop-filter: blur(8px);
+      border: 1px solid var(--e-border); border-radius: 16px;
+      padding: 12px 18px; margin-bottom: 16px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+      box-shadow: 0 4px 16px rgba(99,102,241,.07);
+    }
+
+    .context-card {
+      padding: 15px 20px; margin-bottom: 14px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px;
+    }
+    .context-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12px; color: #64748b; }
+
+    .agent-banner {
+      padding: 11px 16px; border-radius: 14px; margin-bottom: 14px;
+      background: #fffbeb; border: 1px solid #fde68a; color: #92400e;
+      font-size: 12px; display: none; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    }
+
+    /* 代收 / 代付双分栏（与通道收付配置、商户组收付配置完全一致） */
+    .biz-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 16px; }
+    .biz-tab {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 10px 18px; border-radius: 14px;
+      border: 1px solid var(--e-border); background: #fff; color: #64748b;
+      font-size: 13.5px; font-weight: 600; cursor: pointer; transition: all .15s ease;
+    }
+    .biz-tab:hover { border-color: #c7ceff; color: #1e293b; }
+    .biz-tab.active-payin { background: #eef0ff; border-color: #c7ceff; color: #4f46e5; box-shadow: 0 3px 12px rgba(99,102,241,.12); }
+    .biz-tab.active-payout { background: #ecfdf5; border-color: #a7f3d0; color: #047857; box-shadow: 0 3px 12px rgba(16,185,129,.12); }
+
+    .biz-pane { display: none; }
+    .biz-pane.active { display: block; animation: fadeIn .16s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* 4 层裁决优先级链条 */
+    .priority-banner {
+      padding: 11px 16px; border-radius: 14px; margin-bottom: 14px;
+      background: linear-gradient(90deg, #eef0ff 0%, #f8f9ff 100%);
+      border: 1px solid #d7dcff;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+      font-size: 12px; color: #3730a3;
+    }
+    .priority-banner.payout {
+      background: linear-gradient(90deg, #ecfdf5 0%, #f6fef9 100%);
+      border-color: #bbf7d0; color: #065f46;
+    }
+    .prio-chain { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .prio-step { padding: 2px 10px; border-radius: 999px; font-weight: 600; font-size: 11.5px; background: #6366f1; color: #fff; }
+    .priority-banner.payout .prio-step { background: #10b981; }
+    .prio-step-agent { padding: 2px 10px; border-radius: 999px; font-weight: 600; font-size: 11.5px; background: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
+    .prio-step-sub { padding: 2px 10px; border-radius: 999px; font-weight: 500; font-size: 11.5px; background: #fff; color: #475569; border: 1px solid #cbd5e1; }
+    .prio-step-muted { padding: 2px 10px; border-radius: 999px; font-weight: 400; font-size: 11.5px; background: #f8fafc; color: #94a3b8; border: 1px dashed #cbd5e1; }
+
+    .section-card { padding: 20px 22px; margin-bottom: 16px; }
+    .section-head {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+      padding-bottom: 13px; margin-bottom: 15px; border-bottom: 1px solid #f0f1f8;
+    }
+    .section-head h3 { margin: 0; font-size: 15px; font-weight: 600; color: #0f172a; }
+    .section-head p { margin: 3px 0 0; font-size: 12px; color: #64748b; }
+
+    /* 按币种切换配置条 */
+    .ccy-bar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 10px 14px; border-radius: 12px; margin-bottom: 14px;
+      background: #f8f9fe; border: 1px solid #eceffb;
+    }
+    .ccy-bar.payout { background: #f5fbf8; border-color: #dcf3e7; }
+    .ccy-bar-left { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .ccy-bar-label { font-size: 12px; font-weight: 600; color: #475569; }
+    .ccy-tabs { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+    .ccy-tab {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 12px; border-radius: 9px; border: 1px solid var(--e-border);
+      background: #fff; color: #475569; font-size: 12px; font-weight: 600;
+      cursor: pointer; transition: all .13s ease;
+    }
+    .ccy-tab:hover { border-color: #c7ceff; color: #1e293b; }
+    .ccy-tab.active { background: #6366f1; border-color: #6366f1; color: #fff; box-shadow: 0 2px 8px rgba(99,102,241,.22); }
+    .ccy-bar.payout .ccy-tab.active { background: #10b981; border-color: #10b981; box-shadow: 0 2px 8px rgba(16,185,129,.22); }
+    .ccy-cnt { padding: 0 6px; border-radius: 999px; font-size: 10.5px; font-weight: 700; background: #eef0f8; color: #64748b; }
+    .ccy-tab.active .ccy-cnt { background: rgba(255,255,255,.22); color: #fff; }
+
+    /* 代付自动审单策略网格 */
+    .policy-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; align-items: end; }
+    .switch-card {
+      padding: 9px 12px; border-radius: 11px; border: 1px solid var(--e-border); background: #fafbfd;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 58px;
+    }
+
+    /* 产品配置卡 */
+    .product-card {
+      border: 1px solid var(--e-border); border-radius: 16px; background: #fff;
+      padding: 16px 18px; transition: all .16s ease;
+      box-shadow: 0 2px 10px rgba(99,102,241,.035);
+    }
+    .product-card.disabled-row { background: #fafbfd; opacity: .72; border-style: dashed; }
+    .row-top {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+      padding-bottom: 12px; margin-bottom: 12px; border-bottom: 1px solid #f2f3f8;
+    }
+
+    /* 拨动开关 */
+    .switch { position: relative; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; user-select: none; }
+    .switch input { position: absolute; opacity: 0; width: 0; height: 0; }
+    .switch-track {
+      width: 38px; height: 21px; border-radius: 999px; background: #cbd5e1;
+      position: relative; transition: background .16s ease; flex-shrink: 0;
+    }
+    .switch-track::after {
+      content: ""; position: absolute; top: 2.5px; left: 2.5px; width: 16px; height: 16px;
+      border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(15,23,42,.2);
+      transition: transform .16s ease;
+    }
+    .switch input:checked + .switch-track { background: #6366f1; }
+    .switch.payout input:checked + .switch-track { background: #10b981; }
+    .switch input:checked + .switch-track::after { transform: translateX(17px); }
+
+    /* 产品与限额 7 列网格 */
+    .grid-amount { display: grid; grid-template-columns: 1.35fr 92px 110px 110px 1.15fr 120px 1.35fr; gap: 10px; align-items: start; }
+    .field label { display: block; font-size: 11.5px; font-weight: 500; color: #64748b; margin-bottom: 4px; }
+    .field .input, .field .select { width: 100%; height: 34px; font-size: 12.5px; }
+    .pct-wrap { position: relative; }
+    .pct-wrap .input { padding-right: 26px; }
+    .pct-suffix { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font-size: 12px; font-weight: 600; color: #64748b; pointer-events: none; }
+    .time-range-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+    .time-input { width: 96px !important; height: 34px; font-size: 12px; }
+    .fixed-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+    .fixed-chip { padding: 1px 7px; border-radius: 6px; background: #eef0ff; color: #4f46e5; font-size: 11px; font-weight: 500; }
+    .fixed-chip.payout { background: #ecfdf5; color: #047857; }
+
+    /* 动态费用与路由子面板 */
+    .sub-panel {
+      margin-top: 12px; padding: 12px 14px; border-radius: 12px;
+      background: #f8f9fe; border: 1px solid #eceffb;
+    }
+    .sub-panel.payout { background: #f6fbf8; border-color: #dcf3e7; }
+    .sub-panel.route-panel { background: #fafbff; border-color: #e4e8fb; }
+    .sub-panel.route-panel.payout { background: #f8fcf9; border-color: #d6efe2; }
+    .sub-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+    .sub-head-left { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .sub-title { font-size: 12px; font-weight: 600; color: #334155; }
+    .sub-hint { font-size: 11px; color: #94a3b8; }
+
+    .fees-col-head { display: grid; grid-template-columns: 1.55fr 1fr 1fr 1fr 1fr 34px; gap: 10px; padding: 0 2px 6px; font-size: 11px; font-weight: 600; color: #64748b; }
+    .fees-list { display: flex; flex-direction: column; gap: 8px; }
+    .fee-row { display: grid; grid-template-columns: 1.55fr 1fr 1fr 1fr 1fr 34px; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 10px; background: #fff; border: 1px solid #e7eaf6; }
+    .fee-row .input, .fee-row .select { width: 100%; height: 32px; font-size: 12.5px; }
+    .fees-empty { border-radius: 10px; border: 1px dashed #cbd5e1; background: rgba(255,255,255,.7); padding: 12px; text-align: center; font-size: 12px; color: #94a3b8; }
+
+    /* 路由模式切换胶囊 */
+    .mode-pills { display: inline-flex; padding: 2px; border-radius: 9px; background: #eef0f8; gap: 3px; }
+    .mode-pills.payout { background: #e8f3ee; }
+    .mode-pill { border: none; background: transparent; padding: 5px 12px; border-radius: 7px; font-size: 12px; font-weight: 500; color: #64748b; cursor: pointer; transition: all .13s ease; }
+    .mode-pill.active { background: #fff; color: #4f46e5; font-weight: 600; box-shadow: 0 1px 4px rgba(15,23,42,.08); }
+    .mode-pills.payout .mode-pill.active { color: #047857; }
+    .mode-pill.active-fixed { background: #6366f1; color: #fff; font-weight: 600; }
+    .mode-pills.payout .mode-pill.active-fixed { background: #10b981; }
+
+    .inherit-box {
+      padding: 10px 13px; border-radius: 10px; background: #fff; border: 1px dashed #c7ceff;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+      font-size: 12px; color: #334155;
+    }
+    .inherit-box.payout { border-color: #a7f3d0; }
+    .fixed-route-controls { display: grid; grid-template-columns: 1.4fr 150px 1fr; gap: 10px; align-items: end; margin-bottom: 10px; }
+    .target-row { display: grid; grid-template-columns: 28px 1fr 128px 34px; gap: 8px; align-items: center; padding: 7px 9px; border-radius: 9px; background: #fff; border: 1px solid #e7eaf6; }
+    .target-row .select, .target-row .input { height: 32px; font-size: 12px; width: 100%; }
+    .seq-badge { width: 24px; height: 24px; border-radius: 7px; background: #eef0ff; color: #4f46e5; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; }
+    .seq-badge.payout { background: #ecfdf5; color: #047857; }
+
+    .way-chip-payin {
+      display: inline-flex; align-items: center; gap: 6px; padding: 6px 13px; border-radius: 10px;
+      font-size: 12px; font-weight: 600; cursor: pointer;
+      background: #eef0ff; color: #4f46e5; border: 1px solid #d4d8ff;
+    }
+    .way-chip-payin:hover { background: #e1e5ff; }
+    .way-chip-payout {
+      display: inline-flex; align-items: center; gap: 6px; padding: 6px 13px; border-radius: 10px;
+      font-size: 12px; font-weight: 600; cursor: pointer;
+      background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0;
+    }
+    .way-chip-payout:hover { background: #d1fae5; }
+
+    .icon-btn { width: 30px; height: 30px; border-radius: 8px; border: none; background: transparent; cursor: pointer; }
+    .icon-btn:hover:not(:disabled) { background: #fff1f2; }
+
+    /* API 应用信息与代收/代付独立密钥区块 */
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .day-pill {
+      border: 1px solid var(--e-border); background: #fff; color: #64748b;
+      padding: 3px 9px; border-radius: 7px; font-size: 11px; cursor: pointer; transition: all .12s ease;
+    }
+    .day-pill:hover { border-color: #a5b4fc; color: #4f46e5; }
+    .app-meta-editor {
+      margin-top: 12px; padding-top: 12px; border-top: 1px solid #f0f1f8;
+      display: none; flex-direction: column; gap: 12px;
+    }
+    .cred-card-payin { border-top: 3px solid #6366f1; }
+    .cred-card-payout { border-top: 3px solid #10b981; }
+    .key-item {
+      border: 1px solid var(--e-border); border-radius: 12px; padding: 13px 15px; background: #fafbfd;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .key-item.grace { border-color: #fcd34d; background: #fffdf5; }
+    .key-item.disabled { opacity: .65; background: #f8fafc; }
+    .pem-area {
+      width: 100%; min-height: 70px; border-radius: 10px; border: 1px solid var(--e-border-strong);
+      padding: 8px 10px; font-size: 11.5px; line-height: 1.45; resize: vertical; background: #fff; color: #1e293b;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    .pem-area:focus { outline: none; border-color: #6366f1; box-shadow: 0 0 0 3px rgba(99,102,241,.10); }
+    .event-checks { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+    .event-check {
+      display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 8px;
+      border: 1px solid var(--e-border); background: #fff; font-size: 11.5px; color: #334155; cursor: pointer;
+    }
+    .event-check input { accent-color: #6366f1; }
+    .webhook-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; }
+    .cred-box { background: #f7f8ff; border: 1px solid #dfe3ff; border-radius: 12px; padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+
+    @media (max-width: 1180px) {
+      .grid-amount, .policy-grid, .grid-3 { grid-template-columns: repeat(2, 1fr); }
+      .fees-col-head { display: none; }
+      .fee-row { grid-template-columns: repeat(3, 1fr); }
+      .fixed-route-controls { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 720px) {
+      .grid-amount, .fee-row, .policy-grid, .grid-2, .grid-3 { grid-template-columns: 1fr; }
+      .target-row { grid-template-columns: 28px 1fr 90px 30px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="watermark-overlay"></div>
+  <div style="position:relative;z-index:1;">
+    <!-- 吸顶保存栏 -->
+    <div class="sticky-bar">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="backToList()">← 返回商户列表</button>
+        <div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <strong id="hd-merchant-name" style="font-size:15px;color:#0f172a;">商户收付配置</strong>
+            <span id="hd-merchant-no" class="badge badge-indigo mono"></span>
+            <span id="hd-merchant-type" class="badge badge-indigo"></span>
+            <span style="font-size:12px;color:#64748b;">· 收付配置（API 应用 · 独立密钥 · 产品与路由）</span>
+          </div>
+          <div style="font-size:11.5px;color:#64748b;margin-top:2px;">仅针对当前商户维护 API 应用（AppID）、代收/代付独立验签密钥与回调、分币种产品限额、动态收费项与通道路由</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="openMerchantProfile()">🏢 修改基础档案</button>
+      </div>
+    </div>
+
+    <!-- 当前商户上下文与生效范围 (AppID) 选择器 -->
+    <div class="card context-card">
+      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <label style="font-size:12.5px;font-weight:600;color:#334155;">生效范围 (AppID)：</label>
+          <select id="app-scope-selector" class="select" style="min-width:340px;" onchange="onSelectAppScope(this.value)"></select>
+        </div>
+        <button type="button" class="btn btn-soft btn-sm" onclick="createApp()">+ 新增 API 应用</button>
+      </div>
+      <div id="context-meta" class="context-meta"></div>
+      <div id="app-meta-editor" class="app-meta-editor"></div>
+    </div>
+
+    <!-- 应用专属覆盖模式提示条 -->
+    <div id="app-scope-banner" style="display:none;margin-bottom:14px;padding:11px 16px;border-radius:14px;background:linear-gradient(135deg,#eef0ff 0%,#f5f3ff 100%);border:1px solid #c7ceff;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:12px;color:#3730a3;"></div>
+
+    <!-- 代理商专属提示条 -->
+    <div id="agent-banner" class="agent-banner">
+      <span>🤝 <strong>代理模式生效：</strong>当前主体为代理商。此处配置的费率为代理底价/分润基准线；此处为产品指定的通道将作为<strong>名下未单独指定通道的下级商户</strong>的默认继承通道。</span>
+      <span class="badge badge-warn">支持下级商户继承</span>
+    </div>
+
+    <!-- 代收 / 代付双分栏 -->
+    <div class="biz-tabs" role="tablist">
+      <button type="button" id="tab-btn-payin" class="biz-tab active-payin" onclick="switchBiz('payin')">
+        <span>💳 代收配置（密钥 · 产品 · 路由）</span>
+        <span id="badge-payin-cnt" class="badge badge-indigo">已开 0 项</span>
+      </button>
+      <button type="button" id="tab-btn-payout" class="biz-tab" onclick="switchBiz('payout')">
+        <span>💸 代付配置（密钥 · 策略 · 产品与路由）</span>
+        <span id="badge-payout-cnt" class="badge badge-ok">已开 0 项</span>
+      </button>
+    </div>
+
+    <!-- 代收面板 -->
+    <section id="pane-payin" class="biz-pane active">
+      <div class="priority-banner">
+        <div class="prio-chain">
+          <strong style="margin-right:2px;">🧭 代收路由裁决优先级：</strong>
+          <span id="payin-prio-first" class="prio-step">① 商户专属指定通道</span>
+          <span>›</span>
+          <span id="payin-prio-agent" class="prio-step-agent">② 上级代理指定通道</span>
+          <span>›</span>
+          <span class="prio-step-sub">③ 所属商户组代收路由</span>
+          <span>›</span>
+          <span class="prio-step-sub">④ 全局代收策略模板</span>
+        </div>
+        <span style="font-size:11.5px;color:#4f46e5;">单产品未单独指定时，自动按右侧链路向下继承</span>
+      </div>
+
+      <!-- 代收独立 API 密钥、IP 白名单与回调配置（trade_payin） -->
+      <div id="payin-cred-card" class="card section-card cred-card-payin"></div>
+
+      <div class="card section-card">
+        <div class="section-head">
+          <div>
+            <h3>代收产品开关、限额、收费项与路由绑定</h3>
+            <p>先按币种切换，再点击右上角新增该币种下的代收产品；费率直填百分比（如 2.2 即 2.2%），支持动态增删 1~7 类费用与多通道路由</p>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <input id="change-reason-payin" class="input" style="width:190px;height:32px;font-size:12px;" placeholder="代收变更原因（可选）" />
+            <button type="button" id="btn-add-payin" class="way-chip-payin" onclick="addProductRow(1)">+ 新增产品配置</button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="saveMerchantTradeConfig(1)">💾 保存代收产品与路由</button>
+          </div>
+        </div>
+        <div id="payin-ccy-bar" class="ccy-bar"></div>
+        <div id="payin-rows" style="display:flex;flex-direction:column;gap:14px;"></div>
+      </div>
+    </section>
+
+    <!-- 代付面板 -->
+    <section id="pane-payout" class="biz-pane">
+      <div class="priority-banner payout">
+        <div class="prio-chain">
+          <strong style="margin-right:2px;">🧭 代付路由裁决优先级：</strong>
+          <span id="payout-prio-first" class="prio-step">① 商户专属指定通道</span>
+          <span>›</span>
+          <span id="payout-prio-agent" class="prio-step-agent">② 上级代理指定通道</span>
+          <span>›</span>
+          <span class="prio-step-sub">③ 所属商户组代付路由</span>
+          <span>›</span>
+          <span class="prio-step-sub">④ 全局代付策略模板</span>
+        </div>
+        <span style="font-size:11.5px;color:#047857;">单产品未单独指定时，自动按右侧链路向下继承</span>
+      </div>
+
+      <!-- 代付独立 API 密钥、IP 白名单与回调配置（trade_payout） -->
+      <div id="payout-cred-card" class="card section-card cred-card-payout"></div>
+
+      <!-- 代付审单与自动容灾策略（对齐 t_payout_merchant_policy） -->
+      <div class="card section-card">
+        <div class="section-head">
+          <div>
+            <h3>代付审单与自动容灾策略</h3>
+            <p>控制该商户 API / 门户发起代付时的自动免审金额上限，以及上游出款失败时的自动重试与备选通道切换策略</p>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <button type="button" class="btn btn-primary btn-sm" onclick="savePayoutPolicyOnly()">💾 保存代付审单策略</button>
+          </div>
+        </div>
+        <div id="app-policy-override-bar" style="display:none;margin-bottom:12px;padding:9px 12px;border-radius:10px;background:#ecfdf5;border:1px solid #a7f3d0;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:12px;color:#065f46;"></div>
+        <div class="policy-grid">
+          <div class="switch-card">
+            <div><strong style="font-size:12.5px;color:#0f172a;">自动审核放行</strong><div style="font-size:11px;color:#94a3b8;">阈值内免人工复核</div></div>
+            <label class="switch payout"><input id="po-auto-approve" type="checkbox" onchange="onPolicyChange()" /><span class="switch-track"></span></label>
+          </div>
+          <div class="field">
+            <label>单笔免审上限（超过转人工）</label>
+            <input id="po-single-limit" class="input mono" placeholder="如 20000.00" oninput="onPolicyChange()" />
+          </div>
+          <div class="field">
+            <label>单日免审累计上限</label>
+            <input id="po-daily-limit" class="input mono" placeholder="如 200000.00" oninput="onPolicyChange()" />
+          </div>
+          <div class="switch-card">
+            <div><strong style="font-size:12.5px;color:#0f172a;">失败自动切备通道</strong><div style="font-size:11px;color:#94a3b8;">上游拒单触发容灾</div></div>
+            <label class="switch payout"><input id="po-auto-failover" type="checkbox" onchange="onPolicyChange()" /><span class="switch-track"></span></label>
+          </div>
+          <div class="field">
+            <label>上游失败最大重试次数</label>
+            <input id="po-max-retry" class="input mono" type="number" min="0" max="5" placeholder="0~5" oninput="onPolicyChange()" />
+          </div>
+        </div>
+      </div>
+
+      <div class="card section-card">
+        <div class="section-head">
+          <div>
+            <h3>代付产品开关、限额、收费项与路由绑定</h3>
+            <p>先按币种切换，再点击右上角新增该币种下的代付产品；费率直填百分比（如 1.0 即 1.0%），支持动态增删费用项与多通道路由</p>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <input id="change-reason-payout" class="input" style="width:190px;height:32px;font-size:12px;" placeholder="代付变更原因（可选）" />
+            <button type="button" id="btn-add-payout" class="way-chip-payout" onclick="addProductRow(2)">+ 新增产品配置</button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="saveMerchantTradeConfig(2)">💾 保存代付产品与路由</button>
+          </div>
+        </div>
+        <div id="payout-ccy-bar" class="ccy-bar payout"></div>
+        <div id="payout-rows" style="display:flex;flex-direction:column;gap:14px;"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- 一次性凭据 / 平台回签公钥弹窗 -->
+  <div id="cred-modal" class="overlay-backdrop" onclick="if(event.target===this) this.classList.remove('open')">
+    <div class="modal-panel" style="max-width:520px;">
+      <div style="padding:16px 20px;border-bottom:1px solid var(--e-border);display:flex;justify-content:space-between;align-items:center;">
+        <strong id="cm-title" style="font-size:15px;color:#047857;">凭据详情</strong>
+        <button type="button" class="icon-btn" onclick="document.getElementById('cred-modal').classList.remove('open')">✕</button>
+      </div>
+      <div id="cm-body" style="padding:18px 20px;display:flex;flex-direction:column;gap:10px;"></div>
+      <div style="padding:12px 20px;border-top:1px solid var(--e-border);background:#fafbfd;display:flex;justify-content:space-between;align-items:center;">
+        <span style="font-size:11.5px;color:#b45309;">⚠️ 密钥请安全妥善交付，勿在明文工单中留存</span>
+        <button type="button" class="btn btn-primary btn-sm" onclick="document.getElementById('cred-modal').classList.remove('open')">我已保存</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./merchants-data.js"></script>
+  <script src="./channels-data.js"></script>
+  <script src="./routing-data.js"></script>
+  <script>
+    const qs = new URLSearchParams(location.search);
+    const paramId = Number(qs.get('id')) || 0;
+    const paramBiz = qs.get('biz') === 'payout' ? 'payout' : 'payin';
+    const paramAppId = qs.get('app_id') || '';
+
+    const FEE_TYPES = window.TRADEGO_MERCHANT_FEE_TYPES || [
+      { code: 1, name: '成功交易手续费' }, { code: 2, name: '失败交易手续费' },
+      { code: 3, name: '退款手续费' }, { code: 4, name: '预拒付手续费' },
+      { code: 5, name: '正式拒付手续费' }, { code: 6, name: '3DS验证手续费' },
+      { code: 7, name: '预授权/请款手续费' },
+    ];
+    const FEE_TYPE_MAP = Object.fromEntries(FEE_TYPES.map((t) => [t.code, t]));
+    const PRODUCTS = window.TRADEGO_MERCHANT_PRODUCTS || [];
+    const DISPATCH_MODES = window.TRADEGO_MERCHANT_DISPATCH_MODES || [];
+    const DISPATCH_MAP = Object.fromEntries(DISPATCH_MODES.map((d) => [d.code, d]));
+    const UPSTREAM_ACCOUNTS = JSON.parse(JSON.stringify(window.TRADEGO_ACCOUNTS || []));
+
+    function genUid(prefix) { return (prefix || 'mr_') + Math.random().toString(36).slice(2, 9); }
+
+    function loadAllGroups() {
+      try {
+        const sg = JSON.parse(sessionStorage.getItem('tradego_custom_groups') || 'null');
+        if (Array.isArray(sg)) return sg;
+      } catch {}
+      return JSON.parse(JSON.stringify(window.TRADEGO_MERCHANT_GROUPS || []));
+    }
+
+    function loadAllRoutingPolicies() {
+      try {
+        const sp = JSON.parse(sessionStorage.getItem('tradego_custom_routing_policies') || 'null');
+        if (Array.isArray(sp)) return sp;
+      } catch {}
+      return JSON.parse(JSON.stringify(window.TRADEGO_ROUTING_POLICIES || []));
+    }
+
+    function normalizeRateRow(r) {
+      const biz = Number(r.biz_type) === 2 ? 2 : 1;
+      const fees = Array.isArray(r.fees)
+        ? r.fees.map((f) => ({
+            fee_type: Number(f.fee_type) || 1,
+            rate: String(f.rate ?? '0'),
+            fixed_fee: String(f.fixed_fee ?? '0.00'),
+            min_fee: String(f.min_fee ?? '0'),
+            max_fee: String(f.max_fee ?? '0'),
+          }))
+        : [{ fee_type: 1, rate: String(r.rate ?? (biz === 2 ? '0.010' : '0.025')), fixed_fee: String(r.fixed_fee ?? (biz === 2 ? '2.00' : '0.50')), min_fee: '0', max_fee: '0' }];
+
+      const targets = Array.isArray(r.targets)
+        ? r.targets.map((t) => ({ account_code: t.account_code || '', label: t.label || t.account_code || '', weight: Number(t.weight) || 100 }))
+        : [];
+
+      return {
+        _uid: r._uid || r.id || genUid(biz === 2 ? 'mr_out_' : 'mr_in_'),
+        id: r.id || genUid(),
+        app_id: r.app_id || '',
+        biz_type: biz,
+        method_code: r.method_code || '',
+        currency: r.currency || '',
+        enabled: r.enabled !== false,
+        min_amount: String(r.min_amount ?? ''),
+        max_amount: String(r.max_amount ?? ''),
+        fixed_amounts: String(r.fixed_amounts ?? ''),
+        daily_limit: String(r.daily_limit ?? ''),
+        daily_start_time: r.daily_start_time || '00:00',
+        daily_end_time: r.daily_end_time || '23:59',
+        fees,
+        route_mode: r.route_mode === 'FIXED' ? 'FIXED' : 'INHERIT',
+        dispatch_mode: r.dispatch_mode || 'WEIGHT',
+        consec_switch_cnt: Number(r.consec_switch_cnt) || 3,
+        targets,
+      };
+    }
+
+    function normalizePolicy(p) {
+      return {
+        auto_approve_enabled: Boolean(p && p.auto_approve_enabled),
+        single_auto_limit: String((p && p.single_auto_limit) ?? '0.00'),
+        daily_auto_limit: String((p && p.daily_auto_limit) ?? '0.00'),
+        auto_failover_enabled: p ? p.auto_failover_enabled !== false : true,
+        max_retry_count: Number((p && p.max_retry_count) ?? 2),
+      };
+    }
+
+    const PAYIN_EVENTS = ['PAYIN_SUCCESS', 'PAYIN_FAIL', 'REFUND', 'DISPUTE'];
+    const PAYOUT_EVENTS = ['PAYOUT_SUCCESS', 'PAYOUT_PARTIAL', 'PAYOUT_FAIL'];
+    const KEY_STATUS_META = {
+      1: { label: '生效中', cls: 'badge-ok' },
+      2: { label: '替换宽限期', cls: 'badge-warn' },
+      3: { label: '已停用', cls: 'badge-slate' },
+    };
+    const VERIFY_META = {
+      0: { label: '未测试', cls: 'badge-slate' },
+      1: { label: '连通性通过', cls: 'badge-ok' },
+      2: { label: '测试失败', cls: 'badge-err' },
+    };
+    const credCollapsed = { payin: false, payout: false };
+
+    function emptyCred(biz) {
+      return biz === 'payout'
+        ? { keys: [], ip_whitelist: '', webhook: { notify_url: '', subscribe_events: ['PAYOUT_SUCCESS', 'PAYOUT_PARTIAL', 'PAYOUT_FAIL'], status: 1, verify_status: 0, last_verified_at: '' } }
+        : { keys: [], ip_whitelist: '', webhook: { notify_url: '', return_url: '', subscribe_events: ['PAYIN_SUCCESS', 'PAYIN_FAIL', 'REFUND', 'DISPUTE'], status: 1, verify_status: 0, last_verified_at: '' } };
+    }
+
+    function normalizeCred(c, biz) {
+      const def = emptyCred(biz);
+      if (!c || typeof c !== 'object') return def;
+      return {
+        keys: Array.isArray(c.keys) ? c.keys : [],
+        ip_whitelist: String(c.ip_whitelist ?? ''),
+        webhook: { ...def.webhook, ...(c.webhook || {}) },
+      };
+    }
+
+    function normalizeApp(a) {
+      const copy = { ...a };
+      if (!Array.isArray(copy.allowed_currencies)) copy.allowed_currencies = [];
+      if (!copy.payin_cred && copy.sign_type) {
+        const legacyAlg = copy.sign_type === 'HMAC-SHA256' ? 'HMAC-SHA256' : 'RSA2';
+        copy.payin_cred = {
+          keys: [{
+            key_no: `PK_IN_${String(copy.app_id || '0000').slice(-4)}`, env: 2, key_name: '默认代收主密钥', sign_alg: legacyAlg,
+            key_bits: legacyAlg === 'RSA2' ? 2048 : 256, public_key: '', platform_key_ver: 'PLAT_IN_V2026Q4',
+            status: copy.status === 1 ? 1 : 3, updated_at: copy.updated_at || '刚刚',
+          }],
+          ip_whitelist: copy.ip_whitelist || '',
+          webhook: { notify_url: copy.notify_url || '', return_url: '', subscribe_events: ['PAYIN_SUCCESS', 'PAYIN_FAIL', 'REFUND', 'DISPUTE'], status: 1, verify_status: 0, last_verified_at: '' },
+        };
+      }
+      copy.payin_cred = normalizeCred(copy.payin_cred, 'payin');
+      copy.payout_cred = normalizeCred(copy.payout_cred, 'payout');
+      return copy;
+    }
+
+    function loadAllMerchants() {
+      let list = JSON.parse(JSON.stringify(window.TRADEGO_MERCHANTS || []));
+      try {
+        const custom = JSON.parse(sessionStorage.getItem('tradego_custom_merchants') || '[]');
+        custom.forEach((cm) => { if (!list.some((x) => x.id === cm.id)) list.unshift(cm); });
+        const overrides = JSON.parse(sessionStorage.getItem('tradego_merchant_overrides') || '{}');
+        list = list.map((m) => (overrides[m.id] ? { ...m, ...overrides[m.id] } : m));
+        const gm = JSON.parse(sessionStorage.getItem('tradego_merchant_group_map') || 'null');
+        if (gm && typeof gm === 'object') {
+          list.forEach((m) => { if (Array.isArray(gm[m.id])) m.group_ids = gm[m.id]; });
+        }
+      } catch {}
+      return list.map((m) => ({
+        ...m,
+        group_ids: Array.isArray(m.group_ids) ? m.group_ids : [],
+        currencies: Array.isArray(m.currencies) ? m.currencies : ['USD'],
+        apps: (Array.isArray(m.apps) ? m.apps : []).map(normalizeApp),
+        global_payin_cred: normalizeCred(m.global_payin_cred, 'payin'),
+        global_payout_cred: normalizeCred(m.global_payout_cred, 'payout'),
+        rates: (m.rates || []).map(normalizeRateRow),
+        payout_policy: normalizePolicy(m.payout_policy),
+        app_payout_policies: (m.app_payout_policies && typeof m.app_payout_policies === 'object') ? m.app_payout_policies : {},
+      }));
+    }
+
+    let GROUPS = loadAllGroups();
+    let ROUTING_POLICIES = loadAllRoutingPolicies();
+    let MERCHANTS = loadAllMerchants();
+    let currentMerchantId = (paramId && MERCHANTS.some((m) => m.id === paramId)) ? paramId : (MERCHANTS[0] ? MERCHANTS[0].id : 0);
+    let currentAppId = '';
+    {
+      const initM = MERCHANTS.find((m) => m.id === currentMerchantId) || MERCHANTS[0];
+      if (paramAppId && initM && (initM.apps || []).some((a) => a.app_id === paramAppId)) {
+        currentAppId = paramAppId;
+      }
+    }
+    const activeCcyByBiz = { 1: '', 2: '' };
+
+    function getCurrentMerchant() { return MERCHANTS.find((m) => m.id === currentMerchantId) || MERCHANTS[0]; }
+    function getCurrentApp(m) {
+      const target = m || getCurrentMerchant();
+      if (!target || !currentAppId) return null;
+      return (target.apps || []).find((a) => a.app_id === currentAppId) || null;
+    }
+
+    function decimalToPct(raw) {
+      const s = String(raw ?? '').trim();
+      if (!s || s === '0') return '0';
+      if (!/^\d+(\.\d+)?$/.test(s)) return s;
+      const [i, f = ''] = s.split('.');
+      const pad = f.padEnd(2, '0');
+      const mi = (i + pad.slice(0, 2)).replace(/^0+(?=\d)/, '');
+      const mf = pad.slice(2).replace(/0+$/, '');
+      return mf ? `${mi}.${mf}` : mi;
+    }
+
+    function pctToDecimal(raw) {
+      const s = String(raw ?? '').trim();
+      if (!s || s === '0') return '0';
+      if (!/^\d+(\.\d+)?$/.test(s)) return '0';
+      const [i, f = ''] = s.split('.');
+      const c = i.padStart(3, '0');
+      const ni = c.slice(0, -2).replace(/^0+(?=\d)/, '') || '0';
+      const nf = (c.slice(-2) + f).replace(/0+$/, '');
+      return nf ? `${ni}.${nf}` : ni;
+    }
+
+    function toast(message) {
+      if (window.parent !== window) window.parent.postMessage({ type: 'admin:toast', message }, '*');
+      else alert(message);
+    }
+    function backToList() {
+      if (window.parent !== window) window.parent.postMessage({ type: 'admin:open-menu', key: 'merchants' }, '*');
+      else location.href = './merchants.html';
+    }
+    function openMerchantProfile() {
+      const m = getCurrentMerchant();
+      if (!m) return;
+      const url = `./admin-pages/merchant-detail.html?id=${m.id}`;
+      if (window.parent !== window) window.parent.postMessage({ type: 'admin:open-tab', id: `merchant:${m.merchant_no}`, title: `基础配置: ${m.merchant_no}`, url, menu: 'merchants' }, '*');
+      else location.href = `./merchant-detail.html?id=${m.id}`;
+    }
+
+    function switchBiz(biz) {
+      document.getElementById('tab-btn-payin').className = 'biz-tab' + (biz === 'payin' ? ' active-payin' : '');
+      document.getElementById('tab-btn-payout').className = 'biz-tab' + (biz === 'payout' ? ' active-payout' : '');
+      document.getElementById('pane-payin').classList.toggle('active', biz === 'payin');
+      document.getElementById('pane-payout').classList.toggle('active', biz === 'payout');
+    }
+
+    function getProductsForBiz(bizType) { return PRODUCTS.filter((p) => p.biz_type === bizType); }
+    function getProductMeta(bizType, methodCode) { return PRODUCTS.find((p) => p.biz_type === bizType && p.method_code === methodCode) || null; }
+
+    function getMerchantCurrencies(m, bizType) {
+      const app = getCurrentApp(m);
+      const base = (app && Array.isArray(app.allowed_currencies) && app.allowed_currencies.length)
+        ? app.allowed_currencies
+        : ((m.currencies && m.currencies.length) ? m.currencies : ['USD']);
+      const set = new Set(base);
+      (m.rates || []).forEach((r) => {
+        if (r.biz_type === bizType && (r.app_id || '') === currentAppId && r.currency) set.add(r.currency);
+      });
+      return Array.from(set);
+    }
+
+    function ensureActiveCcy(m, bizType) {
+      const ccys = getMerchantCurrencies(m, bizType);
+      if (!activeCcyByBiz[bizType] || !ccys.includes(activeCcyByBiz[bizType])) {
+        const firstConfigured = ccys.find((c) => (m.rates || []).some((r) => r.biz_type === bizType && (r.app_id || '') === currentAppId && r.currency === c));
+        activeCcyByBiz[bizType] = firstConfigured || ccys[0] || 'USD';
+      }
+      return { ccys, curCcy: activeCcyByBiz[bizType] };
+    }
+
+    function switchBizCurrency(bizType, ccy) {
+      activeCcyByBiz[bizType] = ccy;
+      renderBizPane(bizType);
+    }
+
+    function findUpstreamMatches(bizType, methodCode, currency) {
+      const exact = [];
+      const fallback = [];
+      UPSTREAM_ACCOUNTS.forEach((acc) => {
+        const matchedProd = (acc.products || []).find((p) => p.biz_type === bizType && p.method_code === methodCode && (!currency || p.currency === currency));
+        const fee1 = matchedProd && (matchedProd.fees || []).find((f) => Number(f.fee_type) === 1);
+        const costText = fee1 ? `${decimalToPct(fee1.rate)}% + ${fee1.fixed_fee} ${matchedProd.currency}` : '未配成本';
+        const item = { account_code: acc.account_code, account_name: acc.account_name, status: acc.status, costText };
+        if (matchedProd) exact.push(item);
+        else if ((acc.products || []).some((p) => p.biz_type === bizType)) fallback.push(item);
+      });
+      return { exact, fallback };
+    }
+
+    function resolveInheritedRoute(m, row) {
+      const isPayOut = row.biz_type === 2;
+      const bizLabel = isPayOut ? '代付' : '代收';
+      if (!row.method_code) return { badge: '待选产品', badgeCls: 'badge-slate', summary: `请先选择${bizLabel}产品后预览继承链路` };
+
+      if (m.merchant_type !== 1 && m.agent_no) {
+        const ag = MERCHANTS.find((x) => x.merchant_no === m.agent_no);
+        if (ag) {
+          const agRule = (ag.rates || []).find((r) => r.enabled && r.biz_type === row.biz_type && r.method_code === row.method_code && (!row.currency || r.currency === row.currency) && r.route_mode === 'FIXED' && (r.targets || []).length);
+          if (agRule) {
+            const disp = (DISPATCH_MAP[agRule.dispatch_mode] || {}).label || agRule.dispatch_mode;
+            const targetNames = agRule.targets.map((t) => `${t.account_code}${agRule.dispatch_mode === 'WEIGHT' ? `(${t.weight})` : ''}`).join(' / ');
+            return { badge: `② 继承上级代理 ${ag.merchant_no}`, badgeCls: 'badge-warn', summary: `${ag.merchant_name} 指定 [${disp}] → ${targetNames}` };
+          }
+        }
+      }
+
+      const mGroups = (m.group_ids || [])
+        .map((gid) => GROUPS.find((g) => g.id === gid))
+        .filter((g) => g && g.status === 1)
+        .sort((a, b) => (b.priority || 0) - (a.priority || 0));
+
+      for (const g of mGroups) {
+        const pr = (g.product_routes || []).find((r) => r.enabled !== false && r.biz_type === row.biz_type && r.method_code === row.method_code && (!row.currency || r.currency === row.currency));
+        if (pr && (pr.targets || []).length) {
+          const disp = (DISPATCH_MAP[pr.dispatch_mode] || {}).label || pr.dispatch_mode;
+          const targetNames = pr.targets.map((t) => `${t.strategy_code || t.account_code}(${t.weight}%)`).join(' / ');
+          return { badge: `③ 继承商户组「${g.group_name}」`, badgeCls: 'badge-indigo', summary: `组级${bizLabel}路由 [${disp}] → ${targetNames}` };
+        }
+      }
+
+      const gp = ROUTING_POLICIES.find((p) => p.status === 1 && p.biz_type === row.biz_type && p.currency === row.currency && p.is_default)
+        || ROUTING_POLICIES.find((p) => p.status === 1 && p.biz_type === row.biz_type && p.currency === row.currency);
+      if (gp) {
+        const hitRule = (gp.rules || []).find((r) => r.enabled !== false && r.method_code === row.method_code);
+        const detail = hitRule ? `${gp.policy_name} → ${(hitRule.targets || []).map((t) => t.account_code).join(' / ')}` : `${gp.policy_name}（按通道默认权重兜底）`;
+        return { badge: `④ 继承全局${bizLabel}策略模板`, badgeCls: 'badge-ok', summary: detail };
+      }
+
+      return { badge: '④ 平台通道默认权重兜底', badgeCls: 'badge-slate', summary: `暂未匹配到 ${row.currency || '-'} 专属${bizLabel}模板，按上游启用通道默认权重自动分发` };
+    }
+
+    function populateAppScopeSelector() {
+      const m = getCurrentMerchant();
+      const sel = document.getElementById('app-scope-selector');
+      if (!m || !sel) return;
+      const apps = Array.isArray(m.apps) ? m.apps : [];
+      if (currentAppId && !apps.some((a) => a.app_id === currentAppId)) currentAppId = '';
+      const globalCnt = (m.rates || []).filter((r) => !r.app_id).length;
+      sel.innerHTML =
+        `<option value="" ${!currentAppId ? 'selected' : ''}>🌐 商户全局默认（app_id=0 · 全部应用继承 · ${globalCnt} 项）</option>` +
+        apps.map((a) => {
+          const ovCnt = (m.rates || []).filter((r) => r.app_id === a.app_id).length;
+          const cTag = (a.allowed_currencies && a.allowed_currencies.length) ? a.allowed_currencies.join('/') : '全币种';
+          return `<option value="${a.app_id}" ${currentAppId === a.app_id ? 'selected' : ''}>🧩 ${a.app_id} · ${a.app_name} [${cTag}]（覆盖 ${ovCnt} 项）</option>`;
+        }).join('');
+    }
+
+    function onSelectAppScope(val) {
+      currentAppId = val || '';
+      activeCcyByBiz[1] = '';
+      activeCcyByBiz[2] = '';
+      renderAll();
+    }
+
+    function renderContext() {
+      const m = getCurrentMerchant();
+      if (!m) return;
+      populateAppScopeSelector();
+      const app = getCurrentApp(m);
+      const groupNames = (m.group_ids || []).map((gid) => (GROUPS.find((g) => g.id === gid) || {}).group_name).filter(Boolean);
+      const isAgent = m.merchant_type === 1;
+
+      document.getElementById('hd-merchant-name').textContent = m.merchant_name;
+      document.getElementById('hd-merchant-no').textContent = m.merchant_no;
+      const typeEl = document.getElementById('hd-merchant-type');
+      typeEl.className = `badge ${isAgent ? 'badge-warn' : 'badge-indigo'}`;
+      typeEl.textContent = isAgent ? '代理商' : '普通商户';
+
+      const cs = m.currency_settlements || {};
+      const ccys = m.currencies || [];
+      const settleSummary = ccys.map((c) => `${c}:${(cs[c] || {}).settle_cycle || m.settle_cycle || 'T+1'}`).join(' / ');
+      const payinCcys = ccys.filter((c) => (typeof (cs[c] || {}).payin_enabled === 'boolean' ? cs[c].payin_enabled : Boolean(m.payin_enabled)));
+      const payoutCcys = ccys.filter((c) => (typeof (cs[c] || {}).payout_enabled === 'boolean' ? cs[c].payout_enabled : Boolean(m.payout_enabled)));
+
+      document.getElementById('context-meta').innerHTML = `
+        <span class="badge ${isAgent ? 'badge-warn' : 'badge-indigo'}">${isAgent ? '代理商' : '普通商户'}</span>
+        <span class="badge badge-slate mono">开通币种：${ccys.join(' / ') || '-'}</span>
+        <span>分币种结算：<strong class="mono" style="color:#4f46e5;">${settleSummary || (m.settle_cycle || 'T+1')}</strong></span>
+        ${m.agent_no ? `<span>上级代理：<strong class="mono" style="color:#92400e;">${m.agent_no}</strong></span>` : '<span>归属：直属平台</span>'}
+        <span>商户组：${groupNames.length ? groupNames.map((n) => `<span class="badge badge-indigo" style="font-size:10.5px;padding:1px 7px;">${n}</span>`).join(' ') : '<span style="color:#94a3b8;">未绑定</span>'}</span>
+        <span class="badge ${payinCcys.length ? 'badge-indigo' : 'badge-slate'} mono">${payinCcys.length ? `代收已开：${payinCcys.join('/')}` : '代收全未开'}</span>
+        <span class="badge ${payoutCcys.length ? 'badge-ok' : 'badge-slate'} mono">${payoutCcys.length ? `代付已开：${payoutCcys.join('/')}` : '代付全未开'}</span>
+      `;
+
+      // 应用级信息编辑器与覆盖横幅联动
+      const appEditor = document.getElementById('app-meta-editor');
+      const scopeBanner = document.getElementById('app-scope-banner');
+      if (app) {
+        const appCcys = Array.isArray(app.allowed_currencies) ? app.allowed_currencies : [];
+        const appCcysText = appCcys.length ? appCcys.join(' / ') : `继承商户全部币种 (${ccys.join(' / ')})`;
+        appEditor.style.display = 'flex';
+        appEditor.innerHTML = `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <strong style="font-size:13px;color:#0f172a;">🧩 应用基础信息</strong>
+              <span class="badge badge-indigo mono">${app.app_id}</span>
+              <span class="badge ${app.status === 1 ? 'badge-ok' : 'badge-slate'} badge-dot">${app.status === 1 ? '启用' : '停用'}</span>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-secondary btn-sm" onclick="onSelectAppScope('')">↩ 切回商户全局默认</button>
+              <button type="button" class="btn btn-primary btn-sm" onclick="saveAppMeta()">💾 保存应用信息</button>
+            </div>
+          </div>
+          <div class="grid-3">
+            <div class="field">
+              <label>应用名称</label>
+              <input class="input" value="${app.app_name || ''}" oninput="getCurrentApp().app_name=this.value" />
+            </div>
+            <div class="field">
+              <label>卡账单描述符（Billing Descriptor）</label>
+              <input class="input mono" value="${app.billing_descriptor || ''}" oninput="getCurrentApp().billing_descriptor=this.value" placeholder="如 RAPIDCAMA*BR" />
+            </div>
+            <div class="field">
+              <label>应用状态</label>
+              <select class="select" onchange="getCurrentApp().status=Number(this.value);renderContext()">
+                <option value="1" ${app.status === 1 ? 'selected' : ''}>启用（允许 API 调用）</option>
+                <option value="2" ${app.status !== 1 ? 'selected' : ''}>停用（拦截该应用所有请求）</option>
+              </select>
+            </div>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+            <span style="font-size:12px;font-weight:600;color:#475569;">允许交易币种（单选/多选 · 不选继承全部）：</span>
+            <button type="button" class="day-pill" style="${!appCcys.length ? 'background:#eef0ff;border-color:#6366f1;color:#4f46e5;font-weight:600;' : ''}" onclick="clearAppAllowedCurrencies()">全部开通币种 (${ccys.join('/')})</button>
+            ${ccys.map((c) => {
+              const sel = appCcys.includes(c);
+              return `<button type="button" class="day-pill mono" style="${sel ? 'background:#eef0ff;border-color:#6366f1;color:#4f46e5;font-weight:700;' : ''}" onclick="toggleAppAllowedCurrency('${c}')">${sel ? '✓ ' : '+ '}${c}</button>`;
+            }).join('')}
+          </div>
+        `;
+        scopeBanner.style.display = 'flex';
+        scopeBanner.innerHTML = `
+          <span>🧩 <strong>应用专属覆盖模式：</strong>当前正在配置 <span class="mono" style="font-weight:700;">${app.app_id}</span>（${app.app_name}）· 允许币种：<strong class="mono">${appCcysText}</strong>。优先命中应用专属密钥、产品、费率与路由；未配置项自动回落继承「商户全局默认 (app_id=0)」。</span>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="onSelectAppScope('')">↩ 切回商户全局默认</button>
+        `;
+      } else {
+        appEditor.style.display = 'none';
+        scopeBanner.style.display = 'none';
+      }
+
+      ['payin-prio-first', 'payout-prio-first'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = app ? `① 应用专属 (${app.app_id}) › 商户全局` : '① 商户专属指定通道';
+      });
+
+      document.getElementById('agent-banner').style.display = isAgent ? 'flex' : 'none';
+      ['payin-prio-agent', 'payout-prio-agent'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (isAgent) { el.className = 'prio-step-agent'; el.textContent = '② 当前代理指定通道（下级默认继承）'; }
+        else if (m.agent_no) { el.className = 'prio-step-agent'; el.textContent = `② 上级代理 ${m.agent_no} 指定通道`; }
+        else { el.className = 'prio-step-muted'; el.textContent = '② 上级代理（直属平台跳过）'; }
+      });
+
+      // 代付策略：应用模式下支持「继承全局」或「单独覆盖」
+      const overrideBar = document.getElementById('app-policy-override-bar');
+      const hasAppPolicy = Boolean(app && m.app_payout_policies && m.app_payout_policies[app.app_id]);
+      if (app) {
+        overrideBar.style.display = 'flex';
+        overrideBar.innerHTML = `
+          <label style="display:inline-flex;align-items:center;gap:6px;margin:0;cursor:pointer;font-weight:600;">
+            <input type="checkbox" ${hasAppPolicy ? 'checked' : ''} onchange="toggleAppPolicyOverride(this.checked)" style="accent-color:#10b981;" />
+            为应用 <span class="mono">${app.app_id}</span> 单独覆盖代付审单与容灾策略
+          </label>
+          <span style="font-size:11.5px;color:#047857;">${hasAppPolicy ? '已启用应用级专属策略（优先于商户全局）' : '未勾选 · 当前只读展示并自动继承商户全局代付策略'}</span>
+        `;
+      } else {
+        overrideBar.style.display = 'none';
+      }
+
+      const po = (app && hasAppPolicy) ? normalizePolicy(m.app_payout_policies[app.app_id]) : (m.payout_policy || normalizePolicy({}));
+      const lockedByInherit = Boolean(app && !hasAppPolicy);
+      document.getElementById('po-auto-approve').checked = po.auto_approve_enabled;
+      document.getElementById('po-single-limit').value = po.single_auto_limit;
+      document.getElementById('po-daily-limit').value = po.daily_auto_limit;
+      document.getElementById('po-auto-failover').checked = po.auto_failover_enabled;
+      document.getElementById('po-max-retry').value = String(po.max_retry_count);
+      document.getElementById('po-auto-approve').disabled = lockedByInherit;
+      document.getElementById('po-auto-failover').disabled = lockedByInherit;
+      document.getElementById('po-max-retry').disabled = lockedByInherit;
+      document.getElementById('po-single-limit').disabled = lockedByInherit || !po.auto_approve_enabled;
+      document.getElementById('po-daily-limit').disabled = lockedByInherit || !po.auto_approve_enabled;
+    }
+
+    function toggleAppPolicyOverride(checked) {
+      const m = getCurrentMerchant();
+      const app = getCurrentApp(m);
+      if (!m || !app) return;
+      if (!m.app_payout_policies) m.app_payout_policies = {};
+      if (checked) {
+        m.app_payout_policies[app.app_id] = normalizePolicy(m.payout_policy);
+        toast(`已为 ${app.app_id} 开启专属代付策略覆盖（初始值已复制商户全局）`);
+      } else {
+        delete m.app_payout_policies[app.app_id];
+        toast(`已恢复 ${app.app_id} 继承商户全局代付策略（保存后生效）`);
+      }
+      renderContext();
+    }
+
+    function onPolicyChange() {
+      const m = getCurrentMerchant();
+      if (!m) return;
+      const app = getCurrentApp(m);
+      if (app && !(m.app_payout_policies && m.app_payout_policies[app.app_id])) return;
+      const autoOn = document.getElementById('po-auto-approve').checked;
+      document.getElementById('po-single-limit').disabled = !autoOn;
+      document.getElementById('po-daily-limit').disabled = !autoOn;
+      const nextPolicy = {
+        auto_approve_enabled: autoOn,
+        single_auto_limit: document.getElementById('po-single-limit').value.trim() || '0.00',
+        daily_auto_limit: document.getElementById('po-daily-limit').value.trim() || '0.00',
+        auto_failover_enabled: document.getElementById('po-auto-failover').checked,
+        max_retry_count: Math.max(0, Math.min(5, Number(document.getElementById('po-max-retry').value) || 0)),
+      };
+      if (app) {
+        if (!m.app_payout_policies) m.app_payout_policies = {};
+        m.app_payout_policies[app.app_id] = nextPolicy;
+      } else {
+        m.payout_policy = nextPolicy;
+      }
+    }
+
+    function renderBizPane(bizType) {
+      const m = getCurrentMerchant();
+      if (!m) return;
+      const isPayOut = bizType === 2;
+      const bizLabel = isPayOut ? '代付' : '代收';
+      const poCls = isPayOut ? 'payout' : '';
+      const accentColor = isPayOut ? '#047857' : '#4f46e5';
+      const accentBadge = isPayOut ? 'badge-ok' : 'badge-indigo';
+
+      const catalog = getProductsForBiz(bizType);
+      const app = getCurrentApp(m);
+      const allBizRows = m.rates.map((r, idx) => ({ r, idx })).filter((x) => x.r.biz_type === bizType && (x.r.app_id || '') === currentAppId);
+      const { ccys, curCcy } = ensureActiveCcy(m, bizType);
+      const defaultCcy = (m.currencies && m.currencies[0]) || 'USD';
+
+      const enabledCnt = allBizRows.filter((x) => x.r.enabled && x.r.method_code).length;
+      document.getElementById(isPayOut ? 'badge-payout-cnt' : 'badge-payin-cnt').textContent = app ? `专属 ${enabledCnt} 项` : `已开 ${enabledCnt} 项`;
+      document.getElementById(isPayOut ? 'btn-add-payout' : 'btn-add-payin').textContent = app ? `+ 新增 ${curCcy} 应用覆盖` : `+ 新增 ${curCcy} 产品配置`;
+
+      const curSettle = (m.currency_settlements && m.currency_settlements[curCcy]) || { settle_cycle: m.settle_cycle || 'T+1', rolling_reserve_rate: m.rolling_reserve_rate || '0', rolling_reserve_days: m.rolling_reserve_days || 0 };
+      const curPermOn = isPayOut
+        ? (typeof curSettle.payout_enabled === 'boolean' ? curSettle.payout_enabled : Boolean(m.payout_enabled))
+        : (typeof curSettle.payin_enabled === 'boolean' ? curSettle.payin_enabled : Boolean(m.payin_enabled));
+      const curRollPct = decimalToPct(curSettle.rolling_reserve_rate);
+      const settleHint = `结算 ${curSettle.settle_cycle || 'T+1'} · 循环保证金 ${Number(curRollPct) > 0 ? `${curRollPct}%/${curSettle.rolling_reserve_days || 0}天` : '未启用'}`;
+
+      document.getElementById(isPayOut ? 'payout-ccy-bar' : 'payin-ccy-bar').innerHTML = `
+        <div class="ccy-bar-left">
+          <span class="ccy-bar-label">💱 切换配置币种：</span>
+          <div class="ccy-tabs">
+            ${ccys.map((c) => {
+              const cnt = allBizRows.filter(({ r }) => (r.currency || defaultCcy) === c).length;
+              const cCfg = (m.currency_settlements && m.currency_settlements[c]) || {};
+              const cOn = isPayOut
+                ? (typeof cCfg.payout_enabled === 'boolean' ? cCfg.payout_enabled : Boolean(m.payout_enabled))
+                : (typeof cCfg.payin_enabled === 'boolean' ? cCfg.payin_enabled : Boolean(m.payin_enabled));
+              return `<button type="button" class="ccy-tab mono ${c === curCcy ? 'active' : ''}" onclick="switchBizCurrency(${bizType}, '${c}')">${c}<span class="ccy-cnt">${cnt}</span>${!cOn ? '<span style="font-size:10px;opacity:.75;">关</span>' : ''}</button>`;
+            }).join('')}
+          </div>
+        </div>
+        <span style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11.5px;color:#64748b;">
+          <span class="badge ${curPermOn ? accentBadge : 'badge-warn'}" style="font-size:10.5px;padding:1px 7px;">${curCcy} ${bizLabel}${curPermOn ? '权限已开' : '权限未开'}</span>
+          <span>${settleHint}</span>
+        </span>
+      `;
+
+      const ccyCatalog = catalog.filter((p) => !Array.isArray(p.currencies) || !p.currencies.length || p.currencies.includes(curCcy));
+      const effectiveCatalog = ccyCatalog.length ? ccyCatalog : catalog;
+      const indexedRows = allBizRows.filter(({ r }) => (r.currency || defaultCcy) === curCcy);
+      const rowsEl = document.getElementById(isPayOut ? 'payout-rows' : 'payin-rows');
+
+      if (!indexedRows.length) {
+        if (app) {
+          const inheritedGlobal = m.rates.filter((r) => !r.app_id && r.biz_type === bizType && (r.currency || defaultCcy) === curCcy);
+          const inhPreview = inheritedGlobal.length
+            ? `<div style="margin:12px auto 0;max-width:680px;text-align:left;background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:12px 14px;">
+                <div style="font-size:11.5px;font-weight:600;color:#475569;margin-bottom:8px;">当前自动继承的商户全局 ${curCcy} ${bizLabel}配置（共 ${inheritedGlobal.length} 项）：</div>
+                <div style="display:flex;flex-wrap:wrap;gap:6px;">
+                  ${inheritedGlobal.map((gr) => {
+                    const f1 = (gr.fees || []).find((f) => Number(f.fee_type) === 1);
+                    const fTxt = f1 ? `${decimalToPct(f1.rate)}%+${f1.fixed_fee}` : '未配费';
+                    return `<span class="badge ${accentBadge} mono" style="font-size:11px;padding:3px 9px;">${gr.method_code} · ${fTxt} · ${gr.route_mode === 'FIXED' ? '专属通道' : '继承路由'}</span>`;
+                  }).join('')}
+                </div>
+              </div>`
+            : `<div style="margin-top:6px;font-size:11.5px;color:#94a3b8;">（商户全局在 ${curCcy} 币种下暂未配置${bizLabel}产品）</div>`;
+          rowsEl.innerHTML = `<div style="border:1px dashed #a5b4fc;background:#f8f9ff;border-radius:14px;padding:24px 20px;text-align:center;color:#475569;font-size:12.5px;">
+            <div>应用 <strong class="mono" style="color:#4f46e5;">${app.app_id}</strong> 在 <strong class="mono">${curCcy}</strong> 币种下暂无专属覆盖，运行期将自动继承商户全局默认配置</div>
+            ${inhPreview}
+            <div style="margin-top:14px;display:inline-flex;gap:8px;flex-wrap:wrap;justify-content:center;">
+              ${inheritedGlobal.length ? `<button type="button" class="btn btn-soft btn-sm" onclick="cloneGlobalRowsToApp(${bizType}, '${curCcy}')">📋 从商户全局复制 ${curCcy} 配置到此应用</button>` : ''}
+              <button type="button" class="btn btn-secondary btn-sm" onclick="addProductRow(${bizType})">+ 新增 ${curCcy} 应用专属覆盖</button>
+            </div>
+          </div>`;
+        } else {
+          rowsEl.innerHTML = `<div style="border:1px dashed #cbd5e1;border-radius:14px;padding:30px;text-align:center;color:#94a3b8;font-size:12.5px;">当前币种 <strong class="mono">${curCcy}</strong> 尚未配置任何${bizLabel}产品，请点击右上角「+ 新增 ${curCcy} 产品配置」添加</div>`;
+        }
+        return;
+      }
+
+      rowsEl.innerHTML = indexedRows.map(({ r, idx }) => {
+        const prodMeta = getProductMeta(bizType, r.method_code);
+        const rowCcy = r.currency || curCcy;
+        const rowCatalog = (prodMeta && !effectiveCatalog.some((p) => p.method_code === prodMeta.method_code))
+          ? [prodMeta, ...effectiveCatalog]
+          : effectiveCatalog;
+
+        const feeSummary = (r.fees || []).length
+          ? r.fees.map((f) => {
+              const ft = FEE_TYPE_MAP[Number(f.fee_type)] || { name: `费用#${f.fee_type}` };
+              return `${ft.name.replace('手续费', '')} ${decimalToPct(f.rate)}%+${f.fixed_fee || '0'}`;
+            }).join(' · ')
+          : '未配置费用项';
+
+        const { exact, fallback } = r.method_code ? findUpstreamMatches(bizType, r.method_code, rowCcy) : { exact: [], fallback: [] };
+        const costHints = exact.map((e) => `${e.account_code}: ${e.costText}`).slice(0, 2);
+
+        const fixedList = (r.fixed_amounts || '').split(',').map((s) => s.trim()).filter(Boolean);
+        const fixedChipsHtml = fixedList.length
+          ? `<div class="fixed-chips">${fixedList.map((v) => `<span class="fixed-chip ${poCls} mono">${v} ${rowCcy}</span>`).join('')}</div>`
+          : '';
+
+        let routeBodyHtml = '';
+        if (r.route_mode === 'INHERIT') {
+          const inh = resolveInheritedRoute(m, r);
+          routeBodyHtml = `
+            <div class="inherit-box ${poCls}">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <span class="badge ${inh.badgeCls}">${inh.badge}</span>
+                <span style="color:#334155;">${inh.summary}</span>
+              </div>
+              <span style="font-size:11px;color:#94a3b8;">自动随上级/分组/模板热更新</span>
+            </div>
+          `;
+        } else {
+          const dispMeta = DISPATCH_MAP[r.dispatch_mode] || DISPATCH_MODES[0];
+          const weightTotal = (r.targets || []).reduce((acc, t) => acc + (Number(t.weight) || 0), 0);
+          const allChannelOpts = [
+            ...(exact.length ? [{ group: `匹配 ${r.method_code || ''} (${rowCcy}) 的上游${bizLabel}通道`, items: exact }] : []),
+            ...(fallback.length ? [{ group: `其他可用上游${bizLabel}通道（兜底备选）`, items: fallback }] : []),
+          ];
+
+          const targetsHtml = (r.targets || []).length
+            ? r.targets.map((t, tIdx) => `
+                <div class="target-row">
+                  <span class="seq-badge ${poCls} mono">${tIdx + 1}</span>
+                  <select class="select" onchange="updateRouteTarget(${idx}, ${tIdx}, 'account_code', this.value)">
+                    <option value="">请选择指定上游通道产品…</option>
+                    ${allChannelOpts.map((grp) => `
+                      <optgroup label="${grp.group}">
+                        ${grp.items.map((it) => `
+                          <option value="${it.account_code}" ${t.account_code === it.account_code ? 'selected' : ''}>
+                            ${it.account_code} · ${it.account_name}（成本 ${it.costText}${it.status !== 1 ? ' · 已停用' : ''}）
+                          </option>
+                        `).join('')}
+                      </optgroup>
+                    `).join('')}
+                  </select>
+                  <div class="pct-wrap" style="${dispMeta && dispMeta.needWeight ? '' : 'opacity:.45;'}">
+                    <input class="input mono" type="number" min="1" value="${t.weight}" ${dispMeta && dispMeta.needWeight ? '' : 'disabled'} oninput="updateRouteTarget(${idx}, ${tIdx}, 'weight', this.value)" />
+                    <span class="pct-suffix" style="font-size:10.5px;">权重</span>
+                  </div>
+                  <button type="button" class="icon-btn" style="color:#e11d48;" title="移除通道" onclick="removeRouteTarget(${idx}, ${tIdx})">🗑</button>
+                </div>
+              `).join('')
+            : `<div class="fees-empty">尚未指定上游${bizLabel}通道，请点击右侧「+ 添加指定通道」</div>`;
+
+          routeBodyHtml = `
+            <div class="fixed-route-controls">
+              <div class="field">
+                <label>多通道调度策略</label>
+                <select class="select" onchange="updateRouteField(${idx}, 'dispatch_mode', this.value)">
+                  ${DISPATCH_MODES.map((dm) => `<option value="${dm.code}" ${r.dispatch_mode === dm.code ? 'selected' : ''}>${dm.label}</option>`).join('')}
+                </select>
+              </div>
+              <div class="field" style="${r.dispatch_mode === 'CONSEC_FAIL_SWITCH' ? '' : 'display:none;'}">
+                <label>连续失败切换笔数</label>
+                <input class="input mono" type="number" min="1" max="20" value="${r.consec_switch_cnt || 3}" oninput="updateRouteField(${idx}, 'consec_switch_cnt', Number(this.value)||3)" />
+              </div>
+              <div style="display:flex;align-items:center;justify-content:flex-end;gap:8px;padding-bottom:2px;">
+                ${dispMeta && dispMeta.needWeight ? `<span class="badge ${weightTotal > 0 ? accentBadge : 'badge-warn'} mono">权重合计：${weightTotal}</span>` : `<span style="font-size:11.5px;color:#64748b;">${dispMeta ? dispMeta.desc : ''}</span>`}
+                <button type="button" class="btn btn-soft btn-sm" onclick="addRouteTarget(${idx})">+ 添加指定通道</button>
+              </div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:7px;">${targetsHtml}</div>
+          `;
+        }
+
+        const routeBadge = r.route_mode === 'FIXED'
+          ? `<span class="badge ${accentBadge}">🎯 专属指定 (${(r.targets || []).filter((t) => t.account_code).length} 通道)</span>`
+          : `<span class="badge badge-slate">🔄 继承默认路由</span>`;
+
+        return `
+          <div class="product-card ${r.enabled ? '' : 'disabled-row'}" data-uid="${r._uid}">
+            <div class="row-top">
+              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                <label class="switch ${poCls}">
+                  <input type="checkbox" ${r.enabled ? 'checked' : ''} onchange="toggleRate(${idx}, this.checked)" />
+                  <span class="switch-track"></span>
+                  <span style="font-size:12px;font-weight:600;color:${r.enabled ? accentColor : '#94a3b8'};">${r.enabled ? '已开启' : '已关闭'}</span>
+                </label>
+                <strong style="font-size:14px;color:#0f172a;">${prodMeta ? prodMeta.name : `新${bizLabel}产品配置`}</strong>
+                <span class="badge ${accentBadge} mono">${r.method_code || '未选产品'}</span>
+                <span class="badge badge-slate mono">${rowCcy}</span>
+                ${routeBadge}
+                <span class="mono" style="font-size:11.5px;color:${accentColor};">${feeSummary}</span>
+              </div>
+              <button type="button" class="icon-btn" style="color:#e11d48;" title="删除该产品配置" onclick="removeRateRow(${idx})">🗑</button>
+            </div>
+
+            <div class="grid-amount">
+              <div class="field">
+                <label>开放${bizLabel}产品 *</label>
+                <select class="select" onchange="updateRateMethod(${idx}, this.value)">
+                  <option value="">请选择 ${rowCcy} 产品…</option>
+                  ${rowCatalog.map((p) => `<option value="${p.method_code}" ${r.method_code === p.method_code ? 'selected' : ''}>${p.name} (${p.method_code})</option>`).join('')}
+                </select>
+              </div>
+              <div class="field">
+                <label>绑定币种</label>
+                <select class="select mono" disabled title="请在上方币种栏切换币种"><option value="${rowCcy}" selected>${rowCcy}</option></select>
+              </div>
+              <div class="field"><label>单笔最小</label><input class="input mono" value="${r.min_amount}" placeholder="不限" oninput="updateRateField(${idx}, 'min_amount', this.value)" /></div>
+              <div class="field"><label>单笔最大</label><input class="input mono" value="${r.max_amount}" placeholder="不限" oninput="updateRateField(${idx}, 'max_amount', this.value)" /></div>
+              <div class="field">
+                <label>固定金额（逗号分隔，可与区间并用）</label>
+                <input class="input mono" value="${r.fixed_amounts}" placeholder="如 50,100,200" oninput="updateRateField(${idx}, 'fixed_amounts', this.value, true)" />
+                ${fixedChipsHtml}
+              </div>
+              <div class="field"><label>每日限额</label><input class="input mono" value="${r.daily_limit}" placeholder="不限" oninput="updateRateField(${idx}, 'daily_limit', this.value)" /></div>
+              <div class="field">
+                <label>每日启用时段（服务器时间）</label>
+                <div class="time-range-wrap">
+                  <input type="time" class="input mono time-input" value="${r.daily_start_time || '00:00'}" onchange="updateRateField(${idx}, 'daily_start_time', this.value)" />
+                  <span style="color:#94a3b8;font-size:11px;">至</span>
+                  <input type="time" class="input mono time-input" value="${r.daily_end_time || '23:59'}" onchange="updateRateField(${idx}, 'daily_end_time', this.value)" />
+                </div>
+              </div>
+            </div>
+
+            <div class="sub-panel ${poCls}">
+              <div class="sub-head">
+                <div class="sub-head-left">
+                  <span class="sub-title">💰 ${m.merchant_type === 1 ? `代理${bizLabel}底价明细` : `商户${bizLabel}收费明细`}（直填百分比，如 ${isPayOut ? '1.0' : '2.2'} 即 ${isPayOut ? '1.0%' : '2.2%'}）</span>
+                  ${costHints.length ? `<span class="badge badge-slate mono" style="font-size:10.5px;">参考上游成本：${costHints.join(' | ')}</span>` : '<span class="sub-hint">可自由增删多类费用项</span>'}
+                </div>
+                <button type="button" class="btn btn-soft btn-sm" style="padding:4px 10px;font-size:11.5px;" onclick="addFeeRow(${idx})">+ 增加费用</button>
+              </div>
+              ${(r.fees || []).length ? `
+                <div class="fees-col-head"><span>费用类型</span><span>百分比 (%)</span><span>固定值 (${rowCcy})</span><span>最小值</span><span>最大值 (0不封顶)</span><span></span></div>
+                <div class="fees-list">
+                  ${r.fees.map((f, fIdx) => `
+                    <div class="fee-row">
+                      <select class="select" onchange="updateFeeField(${idx}, ${fIdx}, 'fee_type', Number(this.value), true)">
+                        ${FEE_TYPES.map((ft) => `<option value="${ft.code}" ${Number(f.fee_type) === ft.code ? 'selected' : ''}>${ft.code}: ${ft.name}</option>`).join('')}
+                      </select>
+                      <div class="pct-wrap"><input class="input mono" value="${decimalToPct(f.rate)}" placeholder="0" oninput="updateFeeField(${idx}, ${fIdx}, 'rate', pctToDecimal(this.value))" /><span class="pct-suffix">%</span></div>
+                      <input class="input mono" value="${f.fixed_fee}" placeholder="0.00" oninput="updateFeeField(${idx}, ${fIdx}, 'fixed_fee', this.value)" />
+                      <input class="input mono" value="${f.min_fee}" placeholder="0" oninput="updateFeeField(${idx}, ${fIdx}, 'min_fee', this.value)" />
+                      <input class="input mono" value="${f.max_fee}" placeholder="0" oninput="updateFeeField(${idx}, ${fIdx}, 'max_fee', this.value)" />
+                      <button type="button" class="icon-btn" style="color:#e11d48;" title="删除该费用项" onclick="removeFeeRow(${idx}, ${fIdx})">🗑</button>
+                    </div>
+                  `).join('')}
+                </div>
+              ` : `<div class="fees-empty">暂未配置费用项，请点击右上角「+ 增加费用」</div>`}
+            </div>
+
+            <div class="sub-panel route-panel ${poCls}">
+              <div class="sub-head">
+                <div class="sub-head-left">
+                  <span class="sub-title">🧭 ${bizLabel}路由与通道绑定</span>
+                  <span class="sub-hint">${m.merchant_type === 1 ? `代理指定${bizLabel}通道后，名下未单独指定的商户将默认继承` : `专属指定优先级高于代理、商户组与全局${bizLabel}模板`}</span>
+                </div>
+                <div class="mode-pills ${poCls}">
+                  <button type="button" class="mode-pill ${r.route_mode === 'INHERIT' ? 'active' : ''}" onclick="setRouteMode(${idx}, 'INHERIT')">🔄 继承默认路由</button>
+                  <button type="button" class="mode-pill ${r.route_mode === 'FIXED' ? 'active-fixed' : ''}" onclick="setRouteMode(${idx}, 'FIXED')">🎯 ${m.merchant_type === 1 ? '代理指定通道' : '专属指定通道'}</button>
+                </div>
+              </div>
+              ${routeBodyHtml}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderAll() { renderContext(); renderCredCard('payin'); renderCredCard('payout'); renderBizPane(1); renderBizPane(2); }
+
+    function showCredModal(title, rows) {
+      document.getElementById('cm-title').textContent = title;
+      document.getElementById('cm-body').innerHTML = rows.map(([k, v]) => `
+        <div class="cred-box">
+          <div style="min-width:0;"><div style="font-size:11px;color:#64748b;">${k}</div><div class="mono" style="font-size:12.5px;font-weight:700;word-break:break-all;margin-top:2px;white-space:pre-wrap;">${v}</div></div>
+          <button type="button" class="btn btn-soft btn-sm" onclick="navigator.clipboard.writeText(${JSON.stringify(String(v))}).catch(()=>{});toast('已复制 ${k}')">复制</button>
+        </div>
+      `).join('');
+      document.getElementById('cred-modal').classList.add('open');
+    }
+
+    function getActiveCred(biz) {
+      const m = getCurrentMerchant();
+      if (!m) return null;
+      const app = getCurrentApp(m);
+      if (app) return biz === 'payout' ? app.payout_cred : app.payin_cred;
+      return biz === 'payout' ? m.global_payout_cred : m.global_payin_cred;
+    }
+
+    function toggleCredCollapse(biz) {
+      credCollapsed[biz] = !credCollapsed[biz];
+      renderCredCard(biz);
+    }
+
+    function renderCredCard(biz) {
+      const m = getCurrentMerchant();
+      const cardEl = document.getElementById(biz === 'payout' ? 'payout-cred-card' : 'payin-cred-card');
+      if (!m || !cardEl) return;
+      const app = getCurrentApp(m);
+      const isPayout = biz === 'payout';
+      const cred = getActiveCred(biz);
+      const scopeLabel = app ? `应用 ${app.app_id}` : '商户全局默认 (app_id=0)';
+      const bizTitle = isPayout ? '🔑 代付 API 密钥、IP 白名单与回调配置' : '🔑 代收 API 密钥、IP 白名单与回调配置';
+      const bizSub = isPayout
+        ? `独立存储于 trade_payout（t_payout_merchant_key / ip / webhook），当前范围：${scopeLabel}，出款接口强校验验签与白名单`
+        : `独立存储于 trade_payin（t_payin_merchant_key / ip / webhook），当前范围：${scopeLabel}，用于代收下单验签、异步回调与同步跳转`;
+      const events = isPayout ? PAYOUT_EVENTS : PAYIN_EVENTS;
+      const wh = cred.webhook;
+      const vMeta = VERIFY_META[wh.verify_status] || VERIFY_META[0];
+      const activeKeyCnt = (cred.keys || []).filter((k) => k.status === 1).length;
+      const collapsed = Boolean(credCollapsed[biz]);
+
+      const keysHtml = (cred.keys || []).length
+        ? cred.keys.map((k, kIdx) => {
+            const st = KEY_STATUS_META[k.status] || KEY_STATUS_META[1];
+            const cls = k.status === 2 ? 'grace' : (k.status === 3 ? 'disabled' : '');
+            const isHmac = k.sign_alg === 'HMAC-SHA256';
+            return `
+              <div class="key-item ${cls}">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                    <strong class="mono" style="color:${isPayout ? '#047857' : '#4f46e5'};">${k.key_no}</strong>
+                    <span class="badge ${k.env === 2 ? (isPayout ? 'badge-ok' : 'badge-indigo') : 'badge-warn'}">${k.env === 2 ? '生产 Production' : '沙盒 Sandbox'}</span>
+                    <span class="badge badge-slate mono">${k.sign_alg}${k.sign_alg === 'RSA2' ? `-${k.key_bits || 2048}` : ''}</span>
+                    <span class="badge ${st.cls} badge-dot">${st.label}</span>
+                    <span style="font-size:11px;color:#94a3b8;">平台回签版本：<span class="mono">${k.platform_key_ver || '-'}</span></span>
+                  </div>
+                  <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                    <button type="button" class="btn btn-soft btn-sm" onclick="rotateBizKey('${biz}', ${kIdx})">🔄 轮换密钥</button>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="cycleKeyStatus('${biz}', ${kIdx})">${k.status === 1 ? '设为宽限期' : (k.status === 2 ? '停用' : '重新启用')}</button>
+                    <button type="button" class="btn btn-secondary btn-sm" style="color:#be123c;" onclick="removeBizKey('${biz}', ${kIdx})">删除</button>
+                  </div>
+                </div>
+                <div class="grid-3">
+                  <div class="field"><label>密钥名称</label><input class="input" value="${k.key_name || ''}" oninput="updateBizKeyField('${biz}', ${kIdx}, 'key_name', this.value)" /></div>
+                  <div class="field">
+                    <label>所属环境</label>
+                    <select class="select" onchange="updateBizKeyField('${biz}', ${kIdx}, 'env', Number(this.value), true)">
+                      <option value="2" ${k.env === 2 ? 'selected' : ''}>生产环境 (Production)</option>
+                      <option value="1" ${k.env === 1 ? 'selected' : ''}>沙盒环境 (Sandbox)</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label>签名算法</label>
+                    <select class="select mono" onchange="updateBizKeyField('${biz}', ${kIdx}, 'sign_alg', this.value, true)">
+                      <option value="RSA2" ${k.sign_alg === 'RSA2' ? 'selected' : ''}>RSA2 (RSA-SHA256)</option>
+                      <option value="ED25519" ${k.sign_alg === 'ED25519' ? 'selected' : ''}>ED25519</option>
+                      <option value="HMAC-SHA256" ${k.sign_alg === 'HMAC-SHA256' ? 'selected' : ''}>HMAC-SHA256</option>
+                    </select>
+                  </div>
+                </div>
+                ${isHmac
+                  ? `<div style="padding:10px 12px;border-radius:10px;background:#fff;border:1px dashed #cbd5e1;font-size:12px;color:#475569;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                      <span>🔐 对称密钥已通过 KMS/AES-GCM 加密托管（不回显明文）</span>
+                      <span class="mono" style="font-size:11px;color:#94a3b8;">更新于 ${k.updated_at || '-'}</span>
+                    </div>`
+                  : `<div class="field">
+                      <label>商户${isPayout ? '代付' : '代收'}公钥（PEM 格式，用于平台验签商户请求）</label>
+                      <textarea class="pem-area" placeholder="-----BEGIN PUBLIC KEY-----&#10;...&#10;-----END PUBLIC KEY-----" oninput="updateBizKeyField('${biz}', ${kIdx}, 'public_key', this.value)">${k.public_key || ''}</textarea>
+                    </div>`
+                }
+              </div>
+            `;
+          }).join('')
+        : `<div style="border:1px dashed #cbd5e1;border-radius:12px;padding:16px;text-align:center;font-size:12px;color:#94a3b8;">
+            ${app ? `应用 <strong class="mono">${app.app_id}</strong> 尚未配置专属${isPayout ? '代付' : '代收'}密钥（将默认回落使用商户全局密钥），点击「+ 新增${isPayout ? '代付' : '代收'}密钥」签发独立凭据` : `当前尚未配置商户全局${isPayout ? '代付' : '代收'}密钥，点击右上角「+ 新增${isPayout ? '代付' : '代收'}密钥」签发`}
+          </div>`;
+
+      cardEl.innerHTML = `
+        <div class="section-head" style="${collapsed ? 'margin-bottom:0;padding-bottom:0;border-bottom:none;' : ''}">
+          <div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <h3>${bizTitle}</h3>
+              <span class="badge ${isPayout ? 'badge-ok' : 'badge-indigo'}">生效密钥 ${activeKeyCnt} 个</span>
+              <span class="badge ${vMeta.cls}">${wh.notify_url ? `回调 ${vMeta.label}` : '回调未配'}</span>
+              <span class="badge badge-slate mono">${isPayout ? 'trade_payout' : 'trade_payin'}</span>
+            </div>
+            <p>${bizSub}</p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="toggleCredCollapse('${biz}')">${collapsed ? '▾ 展开配置' : '▴ 收起'}</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="viewPlatformPubKey('${biz}')">🔑 平台${isPayout ? '代付' : '代收'}公钥</button>
+            <button type="button" class="btn btn-soft btn-sm" onclick="addBizKey('${biz}')">+ 新增${isPayout ? '代付' : '代收'}密钥</button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="saveCredConfig('${biz}')">💾 保存${isPayout ? '代付' : '代收'}密钥配置</button>
+          </div>
+        </div>
+        ${collapsed ? '' : `
+          <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:14px;">${keysHtml}</div>
+          <div style="padding-top:14px;border-top:1px solid #f0f1f8;display:flex;flex-direction:column;gap:12px;">
+            <div class="grid-2">
+              <div class="field">
+                <label>${isPayout ? '代付' : '代收'} API 调用 IP 白名单（逗号或 CIDR 分隔${isPayout ? ' · 出款强校验' : ' · 留空不限'}）</label>
+                <input class="input mono" value="${cred.ip_whitelist || ''}" oninput="updateBizIp('${biz}', this.value)" placeholder="例如 54.232.118.42, 18.229.61.0/24" />
+              </div>
+              <div class="field">
+                <label style="display:flex;justify-content:space-between;align-items:center;">
+                  <span>${isPayout ? '代付' : '代收'}异步回调 URL (HTTPS)</span>
+                  <span style="display:inline-flex;align-items:center;gap:6px;">
+                    <span class="badge ${vMeta.cls}" style="font-size:10.5px;padding:1px 7px;">${vMeta.label}${wh.verify_status === 1 && wh.last_verified_at ? ' · ' + wh.last_verified_at : ''}</span>
+                    <label style="display:inline-flex;align-items:center;gap:4px;margin:0;cursor:pointer;font-size:11px;color:#475569;">
+                      <input type="checkbox" ${wh.status === 1 ? 'checked' : ''} onchange="toggleWebhookStatus('${biz}', this.checked)" style="accent-color:${isPayout ? '#10b981' : '#6366f1'};" />启用回调
+                    </label>
+                  </span>
+                </label>
+                <div class="webhook-row">
+                  <input class="input mono" value="${wh.notify_url || ''}" oninput="updateWebhookUrl('${biz}', 'notify_url', this.value)" placeholder="https://merchant.example.com/webhooks/${biz}" />
+                  <button type="button" class="btn btn-soft btn-sm" onclick="testBizWebhook('${biz}')">⚡ 测试回调</button>
+                </div>
+                <div class="field-hint">修改回调地址后将自动重置连通性测试状态，避免误发正式通知</div>
+              </div>
+            </div>
+            ${!isPayout ? `
+              <div class="field">
+                <label>代收默认同步跳转 URL（return_url，下单未传时兜底）</label>
+                <input class="input mono" value="${wh.return_url || ''}" oninput="updateWebhookUrl('payin', 'return_url', this.value)" placeholder="https://merchant.example.com/checkout/result" />
+              </div>
+            ` : ''}
+            <div class="field">
+              <label>${isPayout ? '代付' : '代收'}订阅回调事件</label>
+              <div class="event-checks">
+                ${events.map((ev) => {
+                  const checked = (wh.subscribe_events || []).includes(ev);
+                  return `<label class="event-check mono"><input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleWebhookEvent('${biz}', '${ev}', this.checked)" />${ev}</label>`;
+                }).join('')}
+              </div>
+            </div>
+          </div>
+        `}
+      `;
+    }
+
+    function createApp() {
+      const m = getCurrentMerchant();
+      if (!m) return;
+      const appId = `APP_${m.id}_${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+      const newApp = normalizeApp({
+        app_id: appId,
+        app_name: `${m.merchant_name} 新应用`,
+        billing_descriptor: '',
+        allowed_currencies: [],
+        status: 1,
+        updated_at: '刚刚',
+        payin_cred: emptyCred('payin'),
+        payout_cred: emptyCred('payout'),
+      });
+      m.apps.unshift(newApp);
+      currentAppId = appId;
+      activeCcyByBiz[1] = '';
+      activeCcyByBiz[2] = '';
+      renderAll();
+      toast(`已新增应用 ${appId}，可在当前页配置允许币种、代收/代付密钥与产品覆盖`);
+    }
+
+    function toggleAppAllowedCurrency(ccy) {
+      const app = getCurrentApp();
+      if (!app) return;
+      const set = new Set(app.allowed_currencies || []);
+      if (set.has(ccy)) set.delete(ccy); else set.add(ccy);
+      app.allowed_currencies = Array.from(set);
+      activeCcyByBiz[1] = '';
+      activeCcyByBiz[2] = '';
+      renderAll();
+    }
+
+    function clearAppAllowedCurrencies() {
+      const app = getCurrentApp();
+      if (!app) return;
+      app.allowed_currencies = [];
+      activeCcyByBiz[1] = '';
+      activeCcyByBiz[2] = '';
+      renderAll();
+    }
+
+    function addBizKey(biz) {
+      const m = getCurrentMerchant();
+      const cred = getActiveCred(biz);
+      if (!m || !cred) return;
+      const isPayout = biz === 'payout';
+      const keyNo = `PK_${isPayout ? 'OUT' : 'IN'}_${m.id}_${Math.random().toString(36).slice(2, 5).toUpperCase()}`;
+      cred.keys.unshift({
+        key_no: keyNo, env: 2, key_name: `${isPayout ? '代付' : '代收'}生产主密钥`, sign_alg: 'RSA2', key_bits: 2048,
+        public_key: '', platform_key_ver: isPayout ? 'PLAT_OUT_V2026Q4' : 'PLAT_IN_V2026Q4', status: 1,
+        updated_at: new Date().toLocaleString('zh-CN', { hour12: false }).slice(0, 16),
+      });
+      credCollapsed[biz] = false;
+      renderCredCard(biz);
+      toast(`已新增${isPayout ? '代付' : '代收'}密钥 ${keyNo}，请补充公钥后保存`);
+    }
+
+    function updateBizKeyField(biz, kIdx, field, val, rerender = false) {
+      const cred = getActiveCred(biz);
+      if (!cred || !cred.keys[kIdx]) return;
+      cred.keys[kIdx][field] = val;
+      if (field === 'sign_alg') cred.keys[kIdx].key_bits = val === 'RSA2' ? 2048 : 256;
+      if (rerender) renderCredCard(biz);
+    }
+
+    function cycleKeyStatus(biz, kIdx) {
+      const cred = getActiveCred(biz);
+      if (!cred || !cred.keys[kIdx]) return;
+      const k = cred.keys[kIdx];
+      k.status = k.status === 1 ? 2 : (k.status === 2 ? 3 : 1);
+      renderCredCard(biz);
+      toast(`密钥 ${k.key_no} 状态已切换为「${KEY_STATUS_META[k.status].label}」`);
+    }
+
+    function removeBizKey(biz, kIdx) {
+      const cred = getActiveCred(biz);
+      if (!cred) return;
+      const removed = cred.keys.splice(kIdx, 1)[0];
+      renderCredCard(biz);
+      if (removed) toast(`已移除密钥 ${removed.key_no}（保存后生效）`);
+    }
+
+    function rotateBizKey(biz, kIdx) {
+      const cred = getActiveCred(biz);
+      if (!cred || !cred.keys[kIdx]) return;
+      const isPayout = biz === 'payout';
+      const k = cred.keys[kIdx];
+      k.updated_at = new Date().toLocaleString('zh-CN', { hour12: false }).slice(0, 16);
+      if (k.sign_alg === 'HMAC-SHA256') {
+        const secret = `sk_${biz}_` + Math.random().toString(36).slice(2, 14) + Math.random().toString(36).slice(2, 10);
+        showCredModal(`✓ ${isPayout ? '代付' : '代收'} HMAC 密钥已轮换`, [
+          ['生效范围', currentAppId || '商户全局默认 (app_id=0)'],
+          ['密钥编号', k.key_no],
+          ['新对称密钥（旧密钥已失效）', secret],
+        ]);
+      } else {
+        k.status = 2;
+        renderCredCard(biz);
+        toast(`已将旧公钥 ${k.key_no} 置为「替换宽限期」，请新增并上传新${isPayout ? '代付' : '代收'}公钥完成平滑切换`);
+      }
+    }
+
+    function viewPlatformPubKey(biz) {
+      const isPayout = biz === 'payout';
+      const ver = isPayout ? 'PLAT_OUT_V2026Q4' : 'PLAT_IN_V2026Q4';
+      const pem = `-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA${isPayout ? 'TRADEGOPAYOUT' : 'TRADEGOPAYIN'}2026Q4...\n-----END PUBLIC KEY-----`;
+      showCredModal(`🔑 平台${isPayout ? '代付' : '代收'}回签公钥（供商户验签回调）`, [
+        ['归属业务库', isPayout ? 'trade_payout（代付独立公钥）' : 'trade_payin（代收独立公钥）'],
+        ['平台公钥版本号', ver],
+        ['平台公钥内容 (PEM)', pem],
+      ]);
+    }
+
+    function updateBizIp(biz, val) {
+      const cred = getActiveCred(biz);
+      if (cred) cred.ip_whitelist = val;
+    }
+
+    function updateWebhookUrl(biz, field, val) {
+      const cred = getActiveCred(biz);
+      if (!cred) return;
+      cred.webhook[field] = val;
+      if (field === 'notify_url' && cred.webhook.verify_status !== 0) {
+        cred.webhook.verify_status = 0;
+        cred.webhook.last_verified_at = '';
+        renderCredCard(biz);
+      }
+    }
+
+    function toggleWebhookStatus(biz, checked) {
+      const cred = getActiveCred(biz);
+      if (cred) cred.webhook.status = checked ? 1 : 2;
+    }
+
+    function toggleWebhookEvent(biz, ev, checked) {
+      const cred = getActiveCred(biz);
+      if (!cred) return;
+      const set = new Set(cred.webhook.subscribe_events || []);
+      if (checked) set.add(ev); else set.delete(ev);
+      cred.webhook.subscribe_events = Array.from(set);
+    }
+
+    function testBizWebhook(biz) {
+      const cred = getActiveCred(biz);
+      if (!cred) return;
+      const isPayout = biz === 'payout';
+      const wh = cred.webhook;
+      const url = (wh.notify_url || '').trim();
+      if (!url || !/^https:\/\//i.test(url)) {
+        wh.verify_status = 2;
+        renderCredCard(biz);
+        toast(`测试失败：${isPayout ? '代付' : '代收'}异步回调 URL 必须以 https:// 开头`);
+        return;
+      }
+      wh.verify_status = 1;
+      wh.last_verified_at = new Date().toLocaleString('zh-CN', { hour12: false }).slice(0, 16);
+      renderCredCard(biz);
+      toast(`⚡ ${isPayout ? '代付' : '代收'}测试回调已发送至 ${url}，HTTP 200 验签通过`);
+    }
+
+    function persistPatch(m, patch, logEntry, toastMsg) {
+      try {
+        const ovKey = 'tradego_merchant_overrides';
+        const overrides = JSON.parse(sessionStorage.getItem(ovKey) || '{}');
+        overrides[m.id] = { ...(overrides[m.id] || {}), ...patch };
+        sessionStorage.setItem(ovKey, JSON.stringify(overrides));
+
+        const cKey = 'tradego_custom_merchants';
+        const custom = JSON.parse(sessionStorage.getItem(cKey) || '[]');
+        const cIdx = custom.findIndex((x) => x.id === m.id);
+        if (cIdx >= 0) { custom[cIdx] = { ...custom[cIdx], ...patch }; sessionStorage.setItem(cKey, JSON.stringify(custom)); }
+      } catch {}
+      if (window.parent !== window) {
+        window.parent.postMessage({ type: 'admin:merchant-saved', merchant: { id: m.id, merchant_no: m.merchant_no, ...patch } }, '*');
+        if (logEntry) window.parent.postMessage({ type: 'admin:merchant-log-added', log: logEntry }, '*');
+      }
+      populateAppScopeSelector();
+      toast(toastMsg);
+    }
+
+    function saveAppMeta() {
+      const m = getCurrentMerchant();
+      const app = getCurrentApp(m);
+      if (!m || !app) return;
+      const snapApps = JSON.parse(JSON.stringify(persistedAppsMap[m.id] || []));
+      let sIdx = snapApps.findIndex((x) => x.app_id === app.app_id);
+      if (sIdx < 0) { snapApps.unshift(JSON.parse(JSON.stringify(app))); sIdx = 0; }
+      snapApps[sIdx].app_name = app.app_name;
+      snapApps[sIdx].billing_descriptor = app.billing_descriptor;
+      snapApps[sIdx].allowed_currencies = [...(app.allowed_currencies || [])];
+      snapApps[sIdx].status = app.status;
+      persistedAppsMap[m.id] = snapApps;
+      persistPatch(
+        m,
+        { apps: snapApps },
+        { time: new Date().toLocaleString('zh-CN', { hour12: false }), merchant_no: m.merchant_no, operator: 'ops_superadmin', action: '更新 API 应用信息', detail: `应用 ${app.app_id}（${app.app_name}）允许币种：${(app.allowed_currencies || []).join('/') || '全部开通币种'}`, ip: '10.24.0.18' },
+        `已保存应用 ${app.app_id} 基础信息与允许币种`
+      );
+    }
+
+    function saveCredConfig(biz) {
+      const m = getCurrentMerchant();
+      if (!m) return;
+      const app = getCurrentApp(m);
+      const isPayout = biz === 'payout';
+      const bizLabel = isPayout ? '代付' : '代收';
+      const scopeTag = app ? `应用 ${app.app_id}` : '商户全局默认';
+      let patch;
+      if (app) {
+        const snapApps = JSON.parse(JSON.stringify(persistedAppsMap[m.id] || []));
+        let sIdx = snapApps.findIndex((x) => x.app_id === app.app_id);
+        if (sIdx < 0) { snapApps.unshift(JSON.parse(JSON.stringify(app))); sIdx = 0; }
+        if (isPayout) snapApps[sIdx].payout_cred = JSON.parse(JSON.stringify(app.payout_cred));
+        else snapApps[sIdx].payin_cred = JSON.parse(JSON.stringify(app.payin_cred));
+        persistedAppsMap[m.id] = snapApps;
+        patch = { apps: snapApps };
+      } else {
+        patch = isPayout
+          ? { global_payout_cred: JSON.parse(JSON.stringify(m.global_payout_cred)) }
+          : { global_payin_cred: JSON.parse(JSON.stringify(m.global_payin_cred)) };
+      }
+      persistPatch(
+        m,
+        patch,
+        { time: new Date().toLocaleString('zh-CN', { hour12: false }), merchant_no: m.merchant_no, operator: 'ops_superadmin', action: `更新${bizLabel}密钥与回调`, detail: `[${scopeTag}] 已更新${bizLabel}独立密钥、IP 白名单与回调地址`, ip: '10.24.0.18' },
+        `已保存 ${m.merchant_no} [${scopeTag}] ${bizLabel}密钥、白名单与回调配置`
+      );
+    }
+
+    function savePayoutPolicyOnly() {
+      const m = getCurrentMerchant();
+      if (!m) return;
+      onPolicyChange();
+      const scopeTag = currentAppId ? `应用 ${currentAppId}` : '商户全局默认';
+      const patch = currentAppId
+        ? { app_payout_policies: JSON.parse(JSON.stringify(m.app_payout_policies || {})) }
+        : { payout_policy: m.payout_policy };
+      persistPatch(
+        m,
+        patch,
+        { time: new Date().toLocaleString('zh-CN', { hour12: false }), merchant_no: m.merchant_no, operator: 'ops_superadmin', action: '更新代付审单与容灾策略', detail: `[${scopeTag}] 已更新代付自动免审与失败切备策略`, ip: '10.24.0.18' },
+        `已保存 ${m.merchant_no} [${scopeTag}] 代付审单与容灾策略`
+      );
+    }
+
+    function cloneGlobalRowsToApp(bizType, ccy) {
+      const m = getCurrentMerchant();
+      if (!m || !currentAppId) return;
+      const defaultCcy = (m.currencies && m.currencies[0]) || 'USD';
+      const globals = (m.rates || []).filter((r) => !r.app_id && r.biz_type === bizType && (r.currency || defaultCcy) === ccy);
+      if (!globals.length) { toast(`商户全局在 ${ccy} 下暂无可复制的配置`); return; }
+      globals.forEach((gr) => {
+        const uid = genUid(bizType === 2 ? 'mr_app_out_' : 'mr_app_in_');
+        const copy = JSON.parse(JSON.stringify(gr));
+        copy._uid = uid;
+        copy.id = uid;
+        copy.app_id = currentAppId;
+        m.rates.push(copy);
+      });
+      populateAppScopeSelector();
+      renderBizPane(bizType);
+      toast(`已从商户全局复制 ${globals.length} 条 ${ccy} 配置到应用 ${currentAppId}，可直接微调后保存`);
+    }
+
+    function addProductRow(bizType) {
+      const m = getCurrentMerchant();
+      if (!m) return;
+      const { curCcy } = ensureActiveCcy(m, bizType);
+      const uid = genUid(bizType === 2 ? 'mr_out_' : 'mr_in_');
+      m.rates.push({
+        _uid: uid, id: uid, app_id: currentAppId, biz_type: bizType, method_code: '', currency: curCcy, enabled: true,
+        min_amount: bizType === 2 ? '20' : '10', max_amount: bizType === 2 ? '100,000' : '50,000',
+        fixed_amounts: '', daily_limit: '500,000', daily_start_time: '00:00', daily_end_time: '23:59',
+        fees: [{ fee_type: 1, rate: bizType === 2 ? '0.010' : '0.025', fixed_fee: bizType === 2 ? '2.00' : '0.50', min_fee: '0', max_fee: '0' }],
+        route_mode: 'INHERIT', dispatch_mode: 'WEIGHT', consec_switch_cnt: 3, targets: [],
+      });
+      populateAppScopeSelector();
+      renderBizPane(bizType);
+      requestAnimationFrame(() => {
+        const el = document.querySelector(`[data-uid="${uid}"]`);
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
+    }
+
+    function toggleRate(idx, checked) { const r = getCurrentMerchant().rates[idx]; r.enabled = checked; renderBizPane(r.biz_type); }
+    function removeRateRow(idx) { const m = getCurrentMerchant(); const biz = m.rates[idx].biz_type; m.rates.splice(idx, 1); renderBizPane(biz); }
+    function updateRateMethod(idx, methodCode) {
+      const m = getCurrentMerchant();
+      const r = m.rates[idx];
+      r.method_code = methodCode;
+      if (!r.currency) r.currency = ensureActiveCcy(m, r.biz_type).curCcy;
+      renderBizPane(r.biz_type);
+    }
+    function updateRateField(idx, field, val, rerender = false) { const r = getCurrentMerchant().rates[idx]; r[field] = val; if (rerender) renderBizPane(r.biz_type); }
+    function addFeeRow(idx) {
+      const r = getCurrentMerchant().rates[idx];
+      const used = new Set((r.fees || []).map((f) => Number(f.fee_type)));
+      const next = FEE_TYPES.find((t) => !used.has(t.code)) || FEE_TYPES[0];
+      r.fees.push({ fee_type: next.code, rate: '0', fixed_fee: '0.00', min_fee: '0', max_fee: '0' });
+      renderBizPane(r.biz_type);
+    }
+    function updateFeeField(idx, fIdx, field, val, rerender = false) { const r = getCurrentMerchant().rates[idx]; r.fees[fIdx][field] = val; if (rerender) renderBizPane(r.biz_type); }
+    function removeFeeRow(idx, fIdx) { const r = getCurrentMerchant().rates[idx]; r.fees.splice(fIdx, 1); renderBizPane(r.biz_type); }
+
+    function setRouteMode(idx, mode) {
+      const r = getCurrentMerchant().rates[idx];
+      r.route_mode = mode;
+      if (mode === 'FIXED' && (!r.targets || !r.targets.length)) {
+        const { exact } = r.method_code ? findUpstreamMatches(r.biz_type, r.method_code, r.currency) : { exact: [] };
+        const firstAcc = exact[0];
+        r.targets = [{ account_code: firstAcc ? firstAcc.account_code : '', label: firstAcc ? firstAcc.account_name : '', weight: 100 }];
+      }
+      renderBizPane(r.biz_type);
+    }
+    function updateRouteField(idx, field, val) { const r = getCurrentMerchant().rates[idx]; r[field] = val; renderBizPane(r.biz_type); }
+    function addRouteTarget(idx) { const r = getCurrentMerchant().rates[idx]; if (!Array.isArray(r.targets)) r.targets = []; r.targets.push({ account_code: '', label: '', weight: 50 }); renderBizPane(r.biz_type); }
+    function updateRouteTarget(idx, tIdx, field, val) {
+      const r = getCurrentMerchant().rates[idx];
+      const t = r.targets[tIdx];
+      if (field === 'weight') t.weight = Math.max(1, Number(val) || 1);
+      else {
+        t.account_code = val;
+        const acc = UPSTREAM_ACCOUNTS.find((a) => a.account_code === val);
+        t.label = acc ? `${acc.account_name} (${acc.account_code})` : val;
+      }
+      renderBizPane(r.biz_type);
+    }
+    function removeRouteTarget(idx, tIdx) { const r = getCurrentMerchant().rates[idx]; r.targets.splice(tIdx, 1); renderBizPane(r.biz_type); }
+
+    // 记录各商户初始已落盘的产品与 API 应用列表，用于分模块独立保存时互不干扰
+    const persistedRatesMap = {};
+    const persistedAppsMap = {};
+    MERCHANTS.forEach((m) => {
+      persistedRatesMap[m.id] = JSON.parse(JSON.stringify(m.rates || []));
+      persistedAppsMap[m.id] = JSON.parse(JSON.stringify(m.apps || []));
+    });
+
+    function saveMerchantTradeConfig(bizType) {
+      const m = getCurrentMerchant();
+      if (!m) return;
+      const targetBiz = bizType === 2 ? 2 : 1;
+      const bizLabel = targetBiz === 2 ? '代付' : '代收';
+      const scopeTag = currentAppId ? `应用 ${currentAppId}` : '商户全局默认';
+      const bizRates = (m.rates || []).filter((r) => r.biz_type === targetBiz && (r.app_id || '') === currentAppId);
+
+      const emptyRow = bizRates.find((r) => !r.method_code);
+      if (emptyRow) {
+        switchBiz(targetBiz === 2 ? 'payout' : 'payin');
+        if (emptyRow.currency) { activeCcyByBiz[targetBiz] = emptyRow.currency; renderBizPane(targetBiz); }
+        toast(`币种 ${emptyRow.currency || ''} 存在未选择产品的${bizLabel}配置栏，请先选择产品或删除该栏`);
+        return;
+      }
+
+      for (const r of bizRates) {
+        if (r.route_mode === 'FIXED') {
+          const validTargets = (r.targets || []).filter((t) => t.account_code);
+          if (!validTargets.length) {
+            switchBiz(targetBiz === 2 ? 'payout' : 'payin');
+            if (r.currency) { activeCcyByBiz[targetBiz] = r.currency; renderBizPane(targetBiz); }
+            toast(`产品 ${r.method_code} (${r.currency}) 为专属指定模式，请至少选择一个上游通道`);
+            return;
+          }
+          if (new Set(validTargets.map((t) => t.account_code)).size !== validTargets.length) {
+            switchBiz(targetBiz === 2 ? 'payout' : 'payin');
+            if (r.currency) { activeCcyByBiz[targetBiz] = r.currency; renderBizPane(targetBiz); }
+            toast(`产品 ${r.method_code} (${r.currency}) 指定了重复的上游通道，请去重后再保存`);
+            return;
+          }
+        }
+      }
+
+      // 仅落盘当前「生效范围 (全局/AppID) + 当前 Tab (代收/代付)」的产品与路由，其余范围与另一 Tab 互不干扰
+      const otherSavedRates = (persistedRatesMap[m.id] || []).filter(
+        (r) => !(r.biz_type === targetBiz && (r.app_id || '') === currentAppId)
+      );
+      const mergedRates = [...otherSavedRates, ...JSON.parse(JSON.stringify(bizRates))];
+      persistedRatesMap[m.id] = mergedRates;
+      const patch = { rates: mergedRates };
+      const reasonEl = document.getElementById(targetBiz === 2 ? 'change-reason-payout' : 'change-reason-payin');
+      const reason = reasonEl ? reasonEl.value.trim() : '';
+      const onCnt = bizRates.filter((r) => r.enabled).length;
+      const fixedCnt = bizRates.filter((r) => r.route_mode === 'FIXED').length;
+      const logEntry = {
+        time: new Date().toLocaleString('zh-CN', { hour12: false }),
+        merchant_no: m.merchant_no,
+        operator: 'ops_superadmin',
+        action: `更新${bizLabel}产品与路由`,
+        detail: `[${scopeTag}] 已开启${bizLabel} ${onCnt} 项，专属指定路由 ${fixedCnt} 项${reason ? `；原因：${reason}` : ''}`,
+        ip: '10.24.0.18',
+      };
+      persistPatch(m, patch, logEntry, `已保存 ${m.merchant_no} [${scopeTag}] ${bizLabel}产品与路由配置并同步列表`);
+      if (reasonEl) reasonEl.value = '';
+    }
+
+    window.addEventListener('message', (e) => {
+      if (!e.data || typeof e.data !== 'object') return;
+      if (e.data.type === 'admin:group-saved') {
+        if (Array.isArray(e.data.groups)) GROUPS = e.data.groups;
+        if (e.data.merchantGroupMap) MERCHANTS.forEach((m) => { if (Array.isArray(e.data.merchantGroupMap[m.id])) m.group_ids = e.data.merchantGroupMap[m.id]; });
+        renderAll();
+      } else if (e.data.type === 'admin:merchant-saved' && e.data.merchant) {
+        const idx = MERCHANTS.findIndex((x) => x.id === e.data.merchant.id);
+        if (idx >= 0) {
+          if (e.data.merchant.id !== currentMerchantId) {
+            MERCHANTS[idx] = { ...MERCHANTS[idx], ...e.data.merchant, rates: (e.data.merchant.rates || MERCHANTS[idx].rates).map(normalizeRateRow) };
+          } else {
+            // 仅合并基础档案变更（开通币种、商户组、分币种权限开关等），不覆盖当前页正在编辑的应用、密钥与路由
+            MERCHANTS[idx] = {
+              ...MERCHANTS[idx],
+              ...e.data.merchant,
+              apps: MERCHANTS[idx].apps,
+              global_payin_cred: MERCHANTS[idx].global_payin_cred,
+              global_payout_cred: MERCHANTS[idx].global_payout_cred,
+              rates: MERCHANTS[idx].rates,
+              payout_policy: MERCHANTS[idx].payout_policy,
+              app_payout_policies: MERCHANTS[idx].app_payout_policies,
+            };
+          }
+          renderAll();
+        }
+      }
+    });
+
+    renderAll();
+    switchBiz(paramBiz);
+  </script>
+</body>
+</html>

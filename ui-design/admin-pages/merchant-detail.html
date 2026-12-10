@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>商户全景工作台</title>
+  <title>商户基础配置与档案</title>
   <link rel="stylesheet" href="../tokens.css" />
   <style>
     body { padding: 18px 28px 84px; background: var(--e-canvas); }
@@ -25,7 +25,7 @@
     .bal-card { padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
     .bal-sub-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; padding-top: 8px; border-top: 1px solid #f1f2f8; font-size: 11px; }
 
-    /* 子 Tab 导航 */
+    /* 子 Tab 导航（纯粹的商户档案域 5 个 Tab，收付产品与路由已独立至「收付配置」页） */
     .sub-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
     .sub-tab {
       border: 1px solid var(--e-border); background: #fff; color: #64748b;
@@ -78,6 +78,91 @@
       display: flex; align-items: center; gap: 8px;
     }
 
+    /* 按币种切换结算与保证金条 */
+    .ccy-bar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 10px 14px; border-radius: 12px; margin-bottom: 14px;
+      background: #f8f9fe; border: 1px solid #eceffb;
+    }
+    .ccy-bar-left { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .ccy-bar-label { font-size: 12px; font-weight: 600; color: #475569; }
+    .ccy-tabs { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+    .ccy-tab {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 12px; border-radius: 9px; border: 1px solid var(--e-border);
+      background: #fff; color: #475569; font-size: 12px; font-weight: 600;
+      cursor: pointer; transition: all .13s ease;
+    }
+    .ccy-tab:hover { border-color: #c7ceff; color: #1e293b; }
+    .ccy-tab.active { background: #6366f1; border-color: #6366f1; color: #fff; box-shadow: 0 2px 8px rgba(99,102,241,.22); }
+    .ccy-sub { padding: 0 6px; border-radius: 999px; font-size: 10.5px; font-weight: 600; background: #eef0f8; color: #64748b; }
+    .ccy-tab.active .ccy-sub { background: rgba(255,255,255,.22); color: #fff; }
+
+    .settle-summary-table {
+      margin-top: 14px; border: 1px solid var(--e-border); border-radius: 12px; overflow: hidden;
+    }
+    .settle-summary-table table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    .settle-summary-table th { background: #f8f9fe; color: #64748b; font-weight: 600; text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--e-border); }
+    .settle-summary-table td { padding: 8px 12px; border-bottom: 1px solid #f2f3f8; color: #334155; }
+    .settle-summary-table tr:last-child td { border-bottom: none; }
+    .settle-summary-table tbody tr { cursor: pointer; transition: background .12s ease; }
+    .settle-summary-table tbody tr:hover { background: #f9faff; }
+    .settle-summary-table tbody tr.active-row { background: #eef0ff; }
+    .cap-mini-wrap { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+    .cap-mini { padding: 1px 6px; border-radius: 5px; font-size: 10.5px; font-weight: 600; }
+    .cap-mini-in { background: #eef0ff; color: #4f46e5; }
+    .cap-mini-out { background: #ecfdf5; color: #047857; }
+    .cap-mini-wd { background: #fffbeb; color: #b45309; }
+    .cap-mini-off { background: #f1f5f9; color: #94a3b8; text-decoration: line-through; }
+
+    /* 多选下拉框（开通币种） */
+    .multi-select { position: relative; }
+    .ms-trigger {
+      min-height: 36px; padding: 4px 30px 4px 8px; border-radius: 10px;
+      border: 1px solid var(--e-border-strong); background: #fff;
+      display: flex; flex-wrap: wrap; align-items: center; gap: 5px;
+      cursor: pointer; position: relative; transition: border-color .14s ease, box-shadow .14s ease;
+    }
+    .ms-trigger:hover { border-color: #a5b4fc; }
+    .multi-select.open .ms-trigger { border-color: #6366f1; box-shadow: 0 0 0 3px rgba(99,102,241,.12); }
+    .ms-arrow {
+      position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+      font-size: 11px; color: #64748b; pointer-events: none; transition: transform .15s ease;
+    }
+    .multi-select.open .ms-arrow { transform: translateY(-50%) rotate(180deg); color: #4f46e5; }
+    .ms-chip {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 2px 7px; border-radius: 6px; background: #eef0ff; color: #4f46e5;
+      font-size: 11.5px; font-weight: 600;
+    }
+    .ms-chip-x {
+      border: none; background: transparent; color: #6366f1; cursor: pointer;
+      padding: 0 1px; font-size: 12px; line-height: 1; font-weight: 700;
+    }
+    .ms-chip-x:hover { color: #e11d48; }
+    .ms-placeholder { font-size: 12.5px; color: #94a3b8; padding: 2px 4px; }
+    .ms-menu {
+      display: none; position: absolute; left: 0; right: 0; top: calc(100% + 5px); z-index: 40;
+      background: #fff; border: 1px solid var(--e-border-strong); border-radius: 12px;
+      box-shadow: 0 12px 28px rgba(15,23,42,.12); padding: 8px;
+    }
+    .multi-select.open .ms-menu { display: block; }
+    .ms-search { width: 100%; height: 30px; font-size: 12px; margin-bottom: 6px; }
+    .ms-opts { max-height: 210px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+    .ms-opt {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 7px 9px; border-radius: 8px; cursor: pointer; font-size: 12.5px; color: #334155;
+      user-select: none; transition: background .12s ease;
+    }
+    .ms-opt:hover { background: #f5f7ff; }
+    .ms-opt.selected { background: #eef0ff; color: #4f46e5; font-weight: 600; }
+    .ms-opt-left { display: flex; align-items: center; gap: 8px; }
+    .ms-box {
+      width: 15px; height: 15px; border-radius: 4px; border: 1.5px solid #cbd5e1; background: #fff;
+      display: inline-flex; align-items: center; justify-content: center; font-size: 10px; color: #fff; flex-shrink: 0;
+    }
+    .ms-opt.selected .ms-box { background: #6366f1; border-color: #6366f1; }
+
     /* 拨动开关 */
     .switch-card {
       padding: 12px 14px; border-radius: 12px; border: 1px solid var(--e-border); background: #fafbfd;
@@ -90,17 +175,11 @@
     .switch input:checked + .switch-track { background: #6366f1; }
     .switch input:checked + .switch-track::after { transform: translateX(16px); }
 
-    /* 费率行卡片 */
-    .rate-row { border: 1px solid var(--e-border); border-radius: 14px; background: #fff; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
-    .rate-row.off { opacity: .66; border-style: dashed; background: #fafbfd; }
-    .rate-grid { display: grid; grid-template-columns: 110px 110px 110px 110px 110px 125px 1.3fr; gap: 10px; }
-    .rate-grid .input, .rate-grid .select { height: 32px; font-size: 12px; }
-
     .cred-box { background: #f7f8ff; border: 1px solid #dfe3ff; border-radius: 12px; padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
     .icon-btn { width: 30px; height: 30px; border-radius: 8px; border: none; background: transparent; cursor: pointer; }
 
-    @media (max-width: 1120px) { .rate-grid { grid-template-columns: repeat(3, 1fr); } .grid-3, .grid-4 { grid-template-columns: 1fr 1fr; } }
-    @media (max-width: 720px) { .grid-3, .grid-4, .grid-2, .rate-grid { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 1120px) { .grid-3, .grid-4 { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 720px) { .grid-3, .grid-4, .grid-2 { grid-template-columns: 1fr; } }
   </style>
 </head>
 <body>
@@ -121,18 +200,16 @@
         </div>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button type="button" class="btn btn-primary btn-sm" onclick="saveMerchant()">💾 保存商户配置</button>
+        <button type="button" class="btn btn-soft btn-sm" onclick="openTradeConfigPage()">💳 收付配置与密钥</button>
       </div>
     </div>
 
     <!-- 多币种六池余额快览 -->
     <div id="balance-strip" class="balance-strip"></div>
 
-    <!-- 6 个业务子 Tab -->
+    <!-- 4 个商户档案子 Tab -->
     <div class="sub-tabs" role="tablist">
       <button type="button" class="sub-tab active" data-tab="profile" onclick="switchTab('profile')">🏢 基础档案与结算</button>
-      <button type="button" class="sub-tab" data-tab="rates" onclick="switchTab('rates')">💹 收付费率与路由 (<span id="cnt-rates">0</span>)</button>
-      <button type="button" class="sub-tab" data-tab="apps" onclick="switchTab('apps')">🔑 API 应用与密钥 (<span id="cnt-apps">0</span>)</button>
       <button type="button" class="sub-tab" data-tab="users" onclick="switchTab('users')">👥 门户账号与 MFA (<span id="cnt-users">0</span>)</button>
       <button type="button" class="sub-tab" data-tab="kyb" onclick="switchTab('kyb')">📄 KYB 合规审核</button>
       <button type="button" class="sub-tab" data-tab="logs" onclick="switchTab('logs')">🛡️ 审计日志</button>
@@ -143,13 +220,32 @@
       <div class="card section-card">
         <div class="section-head">
           <div><h3>主体基础档案与分组</h3><p>维护商户基本信息、上级代理归属、开通币种及所属分组</p></div>
+          <button type="button" class="btn btn-primary btn-sm" onclick="saveProfileTab()">💾 保存基础档案与结算</button>
         </div>
         <div class="grid-3">
           <div class="field"><label>商户名称</label><input id="p-name" class="input" /></div>
           <div class="field"><label>联系邮箱</label><input id="p-email" class="input" /></div>
-          <div class="field"><label>国家 / 行业</label><div style="display:grid;grid-template-columns:90px 1fr;gap:8px;"><input id="p-country" class="input mono" /><input id="p-biz" class="input" /></div></div>
+          <div class="field">
+            <label>国家 / 地区与行业</label>
+            <div style="display:grid;grid-template-columns:132px 1fr;gap:8px;">
+              <select id="p-country" class="select"></select>
+              <select id="p-biz" class="select"></select>
+            </div>
+          </div>
           <div class="field"><label>上级代理</label><input id="p-agent" class="input mono" disabled /></div>
-          <div class="field"><label>开通币种（逗号分隔）</label><input id="p-ccy" class="input mono" /></div>
+          <div class="field">
+            <label>开通币种（下拉多选）</label>
+            <div id="p-ccy-ms" class="multi-select">
+              <div class="ms-trigger" onclick="toggleCcyDropdown(event)">
+                <div id="p-ccy-chips" style="display:flex;flex-wrap:wrap;gap:5px;flex:1;min-width:0;"></div>
+                <span class="ms-arrow">▾</span>
+              </div>
+              <div class="ms-menu" onclick="event.stopPropagation()">
+                <input id="p-ccy-search" class="input ms-search" placeholder="搜索币种代码或名称…" oninput="renderCcyOptions()" />
+                <div id="p-ccy-opts" class="ms-opts"></div>
+              </div>
+            </div>
+          </div>
           <div class="field">
             <label>商户运行状态</label>
             <select id="p-status" class="select">
@@ -163,7 +259,7 @@
           <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
             <div>
               <strong style="font-size:13px;color:#0f172a;">绑定商户组（支持多选）</strong>
-              <span style="font-size:11.5px;color:#64748b;margin-left:6px;">一个商户可同时归属多个商户组，保存后立即同步列表</span>
+              <span style="font-size:11.5px;color:#64748b;margin-left:6px;">一个商户可同时归属多个商户组，保存后立即同步列表与收付配置页</span>
             </div>
             <span id="p-groups-badge" class="badge badge-indigo">已绑定 0 个商户组</span>
           </div>
@@ -173,26 +269,32 @@
 
       <div class="card section-card">
         <div class="section-head">
-          <div><h3>业务权限开关与结算保证金</h3><p>控制代收 / 代付 / 提现能力，以及结算周期与循环保证金比例、留存天数和收取上限</p></div>
+          <div><h3>分币种业务权限与结算保证金</h3><p>不同币种各自独立配置代收 / 代付 / 提现权限开关、结算周期与循环/固定保证金策略</p></div>
+          <button type="button" class="btn btn-soft btn-sm" onclick="copyCurrentSettleToAll()">📋 复制当前币种配置至全部币种</button>
         </div>
+
+        <!-- 按币种切换权限、结算与保证金配置 -->
+        <div id="settle-ccy-bar" class="ccy-bar"></div>
+
         <div class="grid-3" style="margin-bottom:16px;">
-          <div class="switch-card"><div><strong style="font-size:13px;">代收权限 (PayIn)</strong><div style="font-size:11px;color:#94a3b8;">允许发起收单下单</div></div><label class="switch"><input id="p-payin" type="checkbox" /><span class="switch-track"></span></label></div>
-          <div class="switch-card"><div><strong style="font-size:13px;">代付权限 (PayOut)</strong><div style="font-size:11px;color:#94a3b8;">允许 API 与门户发起代付</div></div><label class="switch"><input id="p-payout" type="checkbox" /><span class="switch-track"></span></label></div>
-          <div class="switch-card"><div><strong style="font-size:13px;">提现权限 (Withdraw)</strong><div style="font-size:11px;color:#94a3b8;">允许从可用余额提现结算</div></div><label class="switch"><input id="p-withdraw" type="checkbox" /><span class="switch-track"></span></label></div>
+          <div class="switch-card"><div><strong style="font-size:13px;"><span class="mono" id="lbl-cap-in-ccy">USD</span> 代收权限 (PayIn)</strong><div style="font-size:11px;color:#94a3b8;">允许该币种发起收单下单</div></div><label class="switch"><input id="p-payin" type="checkbox" onchange="onSettleFieldInput()" /><span class="switch-track"></span></label></div>
+          <div class="switch-card"><div><strong style="font-size:13px;"><span class="mono" id="lbl-cap-out-ccy">USD</span> 代付权限 (PayOut)</strong><div style="font-size:11px;color:#94a3b8;">允许该币种 API 与门户发起代付</div></div><label class="switch"><input id="p-payout" type="checkbox" onchange="onSettleFieldInput()" /><span class="switch-track"></span></label></div>
+          <div class="switch-card"><div><strong style="font-size:13px;"><span class="mono" id="lbl-cap-wd-ccy">USD</span> 提现权限 (Withdraw)</strong><div style="font-size:11px;color:#94a3b8;">允许该币种从可用余额提现结算</div></div><label class="switch"><input id="p-withdraw" type="checkbox" onchange="onSettleFieldInput()" /><span class="switch-track"></span></label></div>
         </div>
+
         <div class="grid-4">
           <div class="field">
-            <label>默认结算周期</label>
-            <select id="p-settle" class="select mono" onchange="updateReservePreview()"><option value="D0">D0（当日结算）</option><option value="T+1">T+1（次日结算）</option><option value="T+2">T+2</option><option value="T+3">T+3</option></select>
+            <label><span class="mono" id="lbl-settle-ccy">USD</span> 结算周期</label>
+            <select id="p-settle" class="select mono" onchange="onSettleFieldInput()"><option value="D0">D0（当日结算）</option><option value="T+1">T+1（次日结算）</option><option value="T+2">T+2</option><option value="T+3">T+3</option></select>
           </div>
           <div class="field">
             <label>循环保证金比例（填 10 即 10%）</label>
-            <div class="pct-wrap"><input id="p-rolling" class="input mono" placeholder="如 10" oninput="updateReservePreview()" /><span class="pct-suffix">%</span></div>
+            <div class="pct-wrap"><input id="p-rolling" class="input mono" placeholder="如 10" oninput="onSettleFieldInput()" /><span class="pct-suffix">%</span></div>
             <div class="field-hint" id="p-rolling-hint">系统换算系数：0</div>
           </div>
           <div class="field">
             <label>循环保证金留存天数</label>
-            <div class="pct-wrap"><input id="p-rolling-days" class="input mono" type="number" min="0" placeholder="如 180" oninput="updateReservePreview()" /><span class="pct-suffix">天</span></div>
+            <div class="pct-wrap"><input id="p-rolling-days" class="input mono" type="number" min="0" placeholder="如 180" oninput="onSettleFieldInput()" /><span class="pct-suffix">天</span></div>
             <div class="quick-days">
               <button type="button" class="day-pill" onclick="setDetailDays(30)">30天</button>
               <button type="button" class="day-pill" onclick="setDetailDays(90)">90天</button>
@@ -200,52 +302,31 @@
             </div>
           </div>
           <div class="field">
-            <label>循环保证金收取上限</label>
-            <div class="pct-wrap"><input id="p-rolling-cap" class="input mono" placeholder="0 表示不封顶" oninput="updateReservePreview()" /><span class="pct-suffix" style="font-size:11px;">封顶</span></div>
+            <label>循环保证金收取上限 (<span class="mono" id="lbl-cap-ccy">USD</span>)</label>
+            <div class="pct-wrap"><input id="p-rolling-cap" class="input mono" placeholder="0 表示不封顶" oninput="onSettleFieldInput()" /><span class="pct-suffix" style="font-size:11px;">封顶</span></div>
             <div class="field-hint">达到上限后停止继续计提；0 表示不封顶</div>
           </div>
         </div>
         <div class="grid-3" style="margin-top:14px;">
           <div class="field">
-            <label>固定保证金金额</label>
-            <input id="p-fixed-res" class="input mono" oninput="updateReservePreview()" />
+            <label>固定保证金金额 (<span class="mono" id="lbl-fix-ccy">USD</span>)</label>
+            <input id="p-fixed-res" class="input mono" oninput="onSettleFieldInput()" />
           </div>
         </div>
         <div id="p-reserve-preview" class="reserve-preview"></div>
+        <div id="settle-summary-table" class="settle-summary-table"></div>
       </div>
     </section>
 
-    <!-- 2. 收付费率与路由 -->
-    <section id="pane-rates" class="pane">
-      <div class="card section-card">
-        <div class="section-head">
-          <div><h3>商户代收 / 代付费率与通道路由绑定</h3><p>费率直填百分比（如填 2.2 即 2.2%，系统自动精确换算小数）；支持智能默认路由或指定上游通道</p></div>
-          <div style="display:flex;gap:8px;">
-            <button type="button" class="btn btn-soft btn-sm" onclick="addRateRow(1)">+ 新增代收费率</button>
-            <button type="button" class="btn btn-secondary btn-sm" onclick="addRateRow(2)">+ 新增代付费率</button>
-          </div>
-        </div>
-        <div id="rates-list" style="display:flex;flex-direction:column;gap:12px;"></div>
-      </div>
-    </section>
-
-    <!-- 3. API 应用与密钥 -->
-    <section id="pane-apps" class="pane">
-      <div class="card section-card">
-        <div class="section-head">
-          <div><h3>商户 API 应用（AppID）与验签密钥</h3><p>每个应用拥有独立签名算法、密钥对与出款 IP 白名单；重置密钥后一次性展示新凭据</p></div>
-          <button type="button" class="btn btn-primary btn-sm" onclick="createApp()">+ 新增 API 应用</button>
-        </div>
-        <div id="apps-list" style="display:flex;flex-direction:column;gap:12px;"></div>
-      </div>
-    </section>
-
-    <!-- 4. 门户账号与 MFA -->
+    <!-- 2. 门户账号与 MFA -->
     <section id="pane-users" class="pane">
       <div class="card section-card">
         <div class="section-head">
           <div><h3>商户门户账号与 TOTP 双重认证</h3><p>支持重置登录密码（强制首次改密）、解绑丢失的谷歌验证器 MFA 及管理子账号状态</p></div>
-          <button type="button" class="btn btn-primary btn-sm" onclick="addPortalUser()">+ 新增门户子账号</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-soft btn-sm" onclick="addPortalUser()">+ 新增门户子账号</button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="saveUsersTab()">💾 保存账号与白名单</button>
+          </div>
         </div>
         <div class="table-wrap" style="margin-bottom:16px;">
           <table class="data-table">
@@ -260,21 +341,22 @@
       </div>
     </section>
 
-    <!-- 5. KYB 合规审核 -->
+    <!-- 4. KYB 合规审核 -->
     <section id="pane-kyb" class="pane">
       <div class="card section-card">
         <div class="section-head">
           <div><h3>企业主体 KYB 合规档案与审核</h3><p>核验营业执照、法定代表人及受益人穿透材料，给出合规审核结论</p></div>
-          <div style="display:flex;gap:8px;">
-            <button type="button" class="btn btn-primary btn-sm" onclick="setKybStatus(2)">✓ 审核通过</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-soft btn-sm" onclick="setKybStatus(2)">✓ 审核通过</button>
             <button type="button" class="btn btn-danger btn-sm" onclick="setKybStatus(3)">✕ 驳回补件</button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="saveKybTab()">💾 保存 KYB 档案</button>
           </div>
         </div>
         <div id="kyb-body"></div>
       </div>
     </section>
 
-    <!-- 6. 审计日志 -->
+    <!-- 5. 审计日志 -->
     <section id="pane-logs" class="pane">
       <div class="card table-wrap">
         <table class="data-table">
@@ -316,18 +398,64 @@
       2: { label: 'KYB 已通过', cls: 'badge-ok' }, 3: { label: 'KYB 已驳回', cls: 'badge-err' },
     };
 
-    // 同时支持检索独立新建页刚创建的会话商户
-    let allMerchants = [...(window.TRADEGO_MERCHANTS || [])];
+    function getLatestGroups() {
+      try {
+        const sg = JSON.parse(sessionStorage.getItem('tradego_custom_groups') || 'null');
+        if (Array.isArray(sg)) return sg;
+      } catch {}
+      return JSON.parse(JSON.stringify(window.TRADEGO_MERCHANT_GROUPS || []));
+    }
+
+    let GROUPS = getLatestGroups();
+    let allMerchants = JSON.parse(JSON.stringify(window.TRADEGO_MERCHANTS || []));
     try {
       const custom = JSON.parse(sessionStorage.getItem('tradego_custom_merchants') || '[]');
-      custom.forEach((cm) => {
-        if (!allMerchants.some((x) => x.id === cm.id)) allMerchants.unshift(cm);
-      });
+      custom.forEach((cm) => { if (!allMerchants.some((x) => x.id === cm.id)) allMerchants.unshift(cm); });
+      const overrides = JSON.parse(sessionStorage.getItem('tradego_merchant_overrides') || '{}');
+      allMerchants = allMerchants.map((item) => (overrides[item.id] ? { ...item, ...overrides[item.id] } : item));
+      const gm = JSON.parse(sessionStorage.getItem('tradego_merchant_group_map') || 'null');
+      if (gm && typeof gm === 'object') {
+        allMerchants.forEach((item) => { if (Array.isArray(gm[item.id])) item.group_ids = gm[item.id]; });
+      }
     } catch {}
+
     const rawM = allMerchants.find((x) => x.id === paramId) || allMerchants[0];
     const m = JSON.parse(JSON.stringify(rawM));
     if (!Array.isArray(m.group_ids)) m.group_ids = [];
-    const logs = window.TRADEGO_MERCHANT_LOGS.filter((l) => l.merchant_no === m.merchant_no);
+    if (!Array.isArray(m.currencies) || !m.currencies.length) m.currencies = ['USD'];
+    if (!m.currency_settlements || typeof m.currency_settlements !== 'object') m.currency_settlements = {};
+
+    function defaultSettleCfg() {
+      return {
+        payin_enabled: Boolean(m.payin_enabled),
+        payout_enabled: Boolean(m.payout_enabled),
+        withdraw_enabled: Boolean(m.withdraw_enabled),
+        settle_cycle: m.settle_cycle || 'T+1',
+        rolling_reserve_rate: m.rolling_reserve_rate || '0',
+        rolling_reserve_days: Number(m.rolling_reserve_days) || 0,
+        rolling_reserve_cap: m.rolling_reserve_cap || '0.00',
+        fixed_reserve_amount: m.fixed_reserve_amount || '0.00',
+      };
+    }
+
+    function ensureCurrencySettlements() {
+      const ccys = (m.currencies && m.currencies.length) ? m.currencies : ['USD'];
+      ccys.forEach((c) => {
+        if (!m.currency_settlements[c]) {
+          m.currency_settlements[c] = defaultSettleCfg();
+        } else {
+          // 兼容存量仅含结算字段的缓存数据，补齐分币种业务权限开关
+          const cfg = m.currency_settlements[c];
+          if (typeof cfg.payin_enabled !== 'boolean') cfg.payin_enabled = Boolean(m.payin_enabled);
+          if (typeof cfg.payout_enabled !== 'boolean') cfg.payout_enabled = Boolean(m.payout_enabled);
+          if (typeof cfg.withdraw_enabled !== 'boolean') cfg.withdraw_enabled = Boolean(m.withdraw_enabled);
+        }
+      });
+      return ccys;
+    }
+
+    let activeSettleCcy = ensureCurrencySettlements()[0];
+    const logs = (window.TRADEGO_MERCHANT_LOGS || []).filter((l) => l.merchant_no === m.merchant_no);
 
     function decimalToPct(raw) {
       const s = String(raw ?? '').trim();
@@ -358,6 +486,17 @@
       if (window.parent !== window) window.parent.postMessage({ type: 'admin:open-menu', key: 'merchants' }, '*');
       else location.href = './merchants.html';
     }
+    function openTradeConfigPage(appId) {
+      const appQs = appId ? `&app_id=${encodeURIComponent(appId)}` : '';
+      const url = `./admin-pages/merchant-trade-config.html?id=${m.id}${appQs}`;
+      if (window.parent !== window) {
+        const tabId = appId ? `merchant-trade:${m.merchant_no}:${appId}` : `merchant-trade:${m.merchant_no}`;
+        const title = appId ? `收付配置: ${appId}` : `收付配置: ${m.merchant_no}`;
+        window.parent.postMessage({ type: 'admin:open-tab', id: tabId, title, url, menu: 'merchants' }, '*');
+      } else {
+        location.href = `./merchant-trade-config.html?id=${m.id}${appQs}`;
+      }
+    }
     function showCredModal(title, rows) {
       document.getElementById('cm-title').textContent = title;
       document.getElementById('cm-body').innerHTML = rows.map(([k, v]) => `
@@ -384,7 +523,8 @@
       document.getElementById('hd-status').textContent = st.label;
       document.getElementById('hd-kyb').className = `badge ${kyb.cls}`;
       document.getElementById('hd-kyb').textContent = kyb.label;
-      document.getElementById('hd-sub').textContent = `${m.merchant_type === 1 ? '代理商' : '下游商户'} · ${m.country_code} · ${m.email} · 结算 ${m.settle_cycle}`;
+      const settleBrief = (m.currencies || []).map((c) => `${c}:${(m.currency_settlements[c] || {}).settle_cycle || m.settle_cycle || 'T+1'}`).join(' / ');
+      document.getElementById('hd-sub').textContent = `${m.merchant_type === 1 ? '代理商' : '下游商户'} · ${m.country_code} · ${m.email} · 分币种结算 ${settleBrief}`;
 
       document.getElementById('balance-strip').innerHTML = (m.balances || []).map((b) => `
         <div class="card bal-card">
@@ -404,18 +544,9 @@
       `).join('');
     }
 
-    function getLatestGroups() {
-      try {
-        const sg = JSON.parse(sessionStorage.getItem('tradego_custom_groups') || 'null');
-        if (Array.isArray(sg)) return sg;
-      } catch {}
-      return window.TRADEGO_MERCHANT_GROUPS || [];
-    }
-
     function renderDetailGroups() {
-      const groups = getLatestGroups();
       const selSet = new Set(m.group_ids || []);
-      document.getElementById('p-groups-grid').innerHTML = groups.map((g) => {
+      document.getElementById('p-groups-grid').innerHTML = GROUPS.map((g) => {
         const sel = selSet.has(g.id);
         return `
           <div class="group-card ${sel ? 'selected' : ''}" onclick="toggleDetailGroup(${g.id})">
@@ -443,7 +574,219 @@
 
     function setDetailDays(d) {
       document.getElementById('p-rolling-days').value = String(d);
+      onSettleFieldInput();
+    }
+
+    function switchSettleCurrency(ccy) {
+      activeSettleCcy = ccy;
+      hydrateCurrentSettleForm();
+      renderSettleCurrencyBarAndTable();
+    }
+
+    const COUNTRIES = window.TRADEGO_COUNTRIES || [{ code: 'BR', name: '巴西' }, { code: 'MX', name: '墨西哥' }, { code: 'US', name: '美国' }, { code: 'DE', name: '德国' }, { code: 'HK', name: '中国香港' }];
+    const INDUSTRIES = window.TRADEGO_INDUSTRIES || [{ code: 'E-Commerce / SaaS', label: '跨境电商 / SaaS 软件 (E-Commerce / SaaS)' }];
+    const CURRENCIES = window.TRADEGO_CURRENCIES || [{ code: 'USD', name: '美元' }, { code: 'BRL', name: '巴西雷亚尔' }, { code: 'MXN', name: '墨西哥比索' }, { code: 'EUR', name: '欧元' }];
+
+    function populateCountryAndIndustry() {
+      const cSel = document.getElementById('p-country');
+      const curC = (m.country_code || '').toUpperCase();
+      const hasC = COUNTRIES.some((c) => c.code === curC);
+      cSel.innerHTML =
+        (!hasC && curC ? `<option value="${curC}">${curC}</option>` : '') +
+        COUNTRIES.map((c) => `<option value="${c.code}">${c.code} · ${c.name}</option>`).join('');
+      cSel.value = curC || COUNTRIES[0].code;
+
+      const bSel = document.getElementById('p-biz');
+      const curB = m.business_type || '';
+      const hasB = INDUSTRIES.some((i) => i.code === curB);
+      bSel.innerHTML =
+        (!hasB && curB ? `<option value="${curB}">${curB}</option>` : '') +
+        INDUSTRIES.map((i) => `<option value="${i.code}">${i.label}</option>`).join('');
+      bSel.value = curB || INDUSTRIES[0].code;
+    }
+
+    function toggleCcyDropdown(evt) {
+      if (evt) evt.stopPropagation();
+      const box = document.getElementById('p-ccy-ms');
+      const willOpen = !box.classList.contains('open');
+      box.classList.toggle('open', willOpen);
+      if (willOpen) {
+        const inp = document.getElementById('p-ccy-search');
+        inp.value = '';
+        renderCcyOptions();
+        setTimeout(() => inp.focus(), 10);
+      }
+    }
+
+    function renderCcySelectChips() {
+      const box = document.getElementById('p-ccy-chips');
+      const list = m.currencies || [];
+      if (!list.length) {
+        box.innerHTML = '<span class="ms-placeholder">请选择开通币种…</span>';
+        return;
+      }
+      box.innerHTML = list.map((c) => `
+        <span class="ms-chip mono">
+          <span>${c}</span>
+          <button type="button" class="ms-chip-x" title="移除 ${c}" onclick="toggleMerchantCurrency('${c}', event)">×</button>
+        </span>
+      `).join('');
+    }
+
+    function renderCcyOptions() {
+      const kw = (document.getElementById('p-ccy-search').value || '').trim().toLowerCase();
+      const selected = new Set(m.currencies || []);
+      const allList = [...CURRENCIES];
+      (m.currencies || []).forEach((c) => { if (!allList.some((x) => x.code === c)) allList.unshift({ code: c, name: c }); });
+      const filtered = allList.filter((item) => !kw || `${item.code} ${item.name}`.toLowerCase().includes(kw));
+      const box = document.getElementById('p-ccy-opts');
+      if (!filtered.length) {
+        box.innerHTML = '<div style="padding:10px;text-align:center;font-size:12px;color:#94a3b8;">无匹配币种</div>';
+        return;
+      }
+      box.innerHTML = filtered.map((item) => {
+        const isSel = selected.has(item.code);
+        return `
+          <div class="ms-opt ${isSel ? 'selected' : ''}" onclick="toggleMerchantCurrency('${item.code}', event)">
+            <span class="ms-opt-left">
+              <span class="ms-box">${isSel ? '✓' : ''}</span>
+              <span class="mono" style="font-weight:700;">${item.code}</span>
+              <span style="color:#64748b;font-weight:400;">${item.name}</span>
+            </span>
+            ${isSel ? '<span style="font-size:11px;color:#4f46e5;">已开通</span>' : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function toggleMerchantCurrency(code, evt) {
+      if (evt) evt.stopPropagation();
+      const set = new Set(m.currencies || []);
+      if (set.has(code)) {
+        if (set.size <= 1) { toast('至少需保留 1 个开通币种'); return; }
+        set.delete(code);
+      } else {
+        set.add(code);
+      }
+      m.currencies = Array.from(set);
+      const ccys = ensureCurrencySettlements();
+      if (!ccys.includes(activeSettleCcy)) activeSettleCcy = ccys[0];
+      renderCcySelectChips();
+      renderCcyOptions();
+      hydrateCurrentSettleForm();
+      renderSettleCurrencyBarAndTable();
+    }
+
+    document.addEventListener('click', () => {
+      const box = document.getElementById('p-ccy-ms');
+      if (box) box.classList.remove('open');
+    });
+
+    function hydrateProfile() {
+      document.getElementById('p-name').value = m.merchant_name;
+      document.getElementById('p-email').value = m.email;
+      populateCountryAndIndustry();
+      document.getElementById('p-agent').value = m.agent_no ? `${m.agent_no} · ${m.agent_name}` : '直属平台';
+      renderCcySelectChips();
+      renderCcyOptions();
+      document.getElementById('p-status').value = String(m.status);
+      document.getElementById('p-portal-ip').value = m.portal_ip_whitelist || '';
+      renderDetailGroups();
+      hydrateCurrentSettleForm();
+      renderSettleCurrencyBarAndTable();
+    }
+
+    function copyCurrentSettleToAll() {
+      const ccys = ensureCurrencySettlements();
+      const cur = m.currency_settlements[activeSettleCcy];
+      ccys.forEach((c) => { m.currency_settlements[c] = { ...cur }; });
+      renderSettleCurrencyBarAndTable();
+      toast(`已将 ${activeSettleCcy} 的业务权限、结算周期与保证金策略复制到全部 ${ccys.length} 个币种`);
+    }
+
+    function hydrateCurrentSettleForm() {
+      const ccys = ensureCurrencySettlements();
+      if (!ccys.includes(activeSettleCcy)) activeSettleCcy = ccys[0];
+      const cfg = m.currency_settlements[activeSettleCcy];
+      document.getElementById('lbl-cap-in-ccy').textContent = activeSettleCcy;
+      document.getElementById('lbl-cap-out-ccy').textContent = activeSettleCcy;
+      document.getElementById('lbl-cap-wd-ccy').textContent = activeSettleCcy;
+      document.getElementById('p-payin').checked = Boolean(cfg.payin_enabled);
+      document.getElementById('p-payout').checked = Boolean(cfg.payout_enabled);
+      document.getElementById('p-withdraw').checked = Boolean(cfg.withdraw_enabled);
+      document.getElementById('lbl-settle-ccy').textContent = activeSettleCcy;
+      document.getElementById('lbl-cap-ccy').textContent = activeSettleCcy;
+      document.getElementById('lbl-fix-ccy').textContent = activeSettleCcy;
+      document.getElementById('p-settle').value = cfg.settle_cycle || 'T+1';
+      document.getElementById('p-rolling').value = decimalToPct(cfg.rolling_reserve_rate);
+      document.getElementById('p-rolling-days').value = String(cfg.rolling_reserve_days ?? 0);
+      document.getElementById('p-rolling-cap').value = cfg.rolling_reserve_cap || '0.00';
+      document.getElementById('p-fixed-res').value = cfg.fixed_reserve_amount || '0.00';
       updateReservePreview();
+    }
+
+    function onSettleFieldInput() {
+      const cfg = m.currency_settlements[activeSettleCcy] || defaultSettleCfg();
+      cfg.payin_enabled = document.getElementById('p-payin').checked;
+      cfg.payout_enabled = document.getElementById('p-payout').checked;
+      cfg.withdraw_enabled = document.getElementById('p-withdraw').checked;
+      cfg.settle_cycle = document.getElementById('p-settle').value;
+      cfg.rolling_reserve_rate = pctToDecimal(document.getElementById('p-rolling').value);
+      cfg.rolling_reserve_days = Math.max(0, Number(document.getElementById('p-rolling-days').value) || 0);
+      cfg.rolling_reserve_cap = document.getElementById('p-rolling-cap').value.trim() || '0.00';
+      cfg.fixed_reserve_amount = document.getElementById('p-fixed-res').value.trim() || '0.00';
+      m.currency_settlements[activeSettleCcy] = cfg;
+      updateReservePreview();
+      renderSettleCurrencyBarAndTable();
+    }
+
+    function renderSettleCurrencyBarAndTable() {
+      const ccys = ensureCurrencySettlements();
+      document.getElementById('settle-ccy-bar').innerHTML = `
+        <div class="ccy-bar-left">
+          <span class="ccy-bar-label">💱 切换配置币种：</span>
+          <div class="ccy-tabs">
+            ${ccys.map((c) => {
+              const cfg = m.currency_settlements[c] || defaultSettleCfg();
+              return `<button type="button" class="ccy-tab mono ${c === activeSettleCcy ? 'active' : ''}" onclick="switchSettleCurrency('${c}')">${c}<span class="ccy-sub">${cfg.settle_cycle || 'T+1'}</span></button>`;
+            }).join('')}
+          </div>
+        </div>
+        <span style="font-size:11.5px;color:#64748b;">当前正在编辑 <strong class="mono" style="color:#4f46e5;">${activeSettleCcy}</strong> 的业务权限、结算周期与保证金</span>
+      `;
+
+      document.getElementById('settle-summary-table').innerHTML = `
+        <table>
+          <thead>
+            <tr><th>币种</th><th>业务权限 (代收 / 代付 / 提现)</th><th>结算周期</th><th>循环保证金比例</th><th>留存天数</th><th>循环收取上限</th><th>固定保证金</th></tr>
+          </thead>
+          <tbody>
+            ${ccys.map((c) => {
+              const cfg = m.currency_settlements[c] || defaultSettleCfg();
+              const ratePct = decimalToPct(cfg.rolling_reserve_rate);
+              const capNum = Number(String(cfg.rolling_reserve_cap || '0').replace(/,/g, '')) || 0;
+              const fixNum = Number(String(cfg.fixed_reserve_amount || '0').replace(/,/g, '')) || 0;
+              return `
+                <tr class="${c === activeSettleCcy ? 'active-row' : ''}" onclick="switchSettleCurrency('${c}')">
+                  <td><span class="badge badge-indigo mono">${c}</span></td>
+                  <td>
+                    <span class="cap-mini-wrap">
+                      <span class="cap-mini ${cfg.payin_enabled ? 'cap-mini-in' : 'cap-mini-off'}">代收</span>
+                      <span class="cap-mini ${cfg.payout_enabled ? 'cap-mini-out' : 'cap-mini-off'}">代付</span>
+                      <span class="cap-mini ${cfg.withdraw_enabled ? 'cap-mini-wd' : 'cap-mini-off'}">提现</span>
+                    </span>
+                  </td>
+                  <td class="mono" style="font-weight:700;color:#4f46e5;">${cfg.settle_cycle || 'T+1'}</td>
+                  <td class="mono">${Number(ratePct) > 0 ? ratePct + '%' : '<span style="color:#94a3b8;">未启用</span>'}</td>
+                  <td class="mono">${Number(ratePct) > 0 ? (cfg.rolling_reserve_days || 0) + ' 天' : '-'}</td>
+                  <td class="mono">${Number(ratePct) > 0 ? (capNum > 0 ? `${capNum.toLocaleString('en-US', { minimumFractionDigits: 2 })} ${c}` : '不封顶') : '-'}</td>
+                  <td class="mono">${fixNum > 0 ? `${fixNum.toLocaleString('en-US', { minimumFractionDigits: 2 })} ${c}` : '0.00'}</td>
+                </tr>
+              `;
+            }).join('')}
+          </tbody>
+        </table>
+      `;
     }
 
     function updateReservePreview() {
@@ -454,126 +797,23 @@
       const capNum = Number(String(document.getElementById('p-rolling-cap').value || '0').replace(/,/g, '')) || 0;
       const fixedNum = Number(String(document.getElementById('p-fixed-res').value || '0').replace(/,/g, '')) || 0;
       const settle = document.getElementById('p-settle').value;
+      const caps = [
+        document.getElementById('p-payin').checked ? '代收' : '',
+        document.getElementById('p-payout').checked ? '代付' : '',
+        document.getElementById('p-withdraw').checked ? '提现' : '',
+      ].filter(Boolean);
 
       document.getElementById('p-rolling-hint').textContent = `系统换算系数：${dec}`;
-      const parts = [`结算周期 ${settle}`];
+      const parts = [`权限 ${caps.length ? caps.join('/') : '全部关闭'}`, `结算周期 ${settle}`];
       if (rateNum > 0) {
         const daysText = days > 0 ? `留存 ${days} 天后滚动释放` : '留存天数未设置';
-        const capText = capNum > 0 ? `，累计收取上限 ${capNum.toLocaleString('en-US', { minimumFractionDigits: 2 })}` : '，不设收取上限';
+        const capText = capNum > 0 ? `，累计收取上限 ${capNum.toLocaleString('en-US', { minimumFractionDigits: 2 })} ${activeSettleCcy}` : '，不设收取上限';
         parts.push(`循环保证金 ${rateRaw}%（${daysText}${capText}）`);
       } else {
         parts.push('未启用循环保证金');
       }
-      if (fixedNum > 0) parts.push(`固定保证金 ${fixedNum.toLocaleString('en-US', { minimumFractionDigits: 2 })}`);
-      document.getElementById('p-reserve-preview').innerHTML = `<span>🛡️</span><span><strong>当前保证金策略：</strong>${parts.join('；')}。</span>`;
-    }
-
-    function hydrateProfile() {
-      document.getElementById('p-name').value = m.merchant_name;
-      document.getElementById('p-email').value = m.email;
-      document.getElementById('p-country').value = m.country_code;
-      document.getElementById('p-biz').value = m.business_type;
-      document.getElementById('p-agent').value = m.agent_no ? `${m.agent_no} · ${m.agent_name}` : '直属平台';
-      document.getElementById('p-ccy').value = (m.currencies || []).join(',');
-      document.getElementById('p-status').value = String(m.status);
-      document.getElementById('p-payin').checked = Boolean(m.payin_enabled);
-      document.getElementById('p-payout').checked = Boolean(m.payout_enabled);
-      document.getElementById('p-withdraw').checked = Boolean(m.withdraw_enabled);
-      document.getElementById('p-settle').value = m.settle_cycle || 'T+1';
-      document.getElementById('p-rolling').value = decimalToPct(m.rolling_reserve_rate);
-      document.getElementById('p-rolling-days').value = String(m.rolling_reserve_days ?? 0);
-      document.getElementById('p-rolling-cap').value = m.rolling_reserve_cap || '0.00';
-      document.getElementById('p-fixed-res').value = m.fixed_reserve_amount || '0.00';
-      document.getElementById('p-portal-ip').value = m.portal_ip_whitelist || '';
-      renderDetailGroups();
-      updateReservePreview();
-    }
-
-    function renderRates() {
-      document.getElementById('cnt-rates').textContent = String(m.rates.length);
-      const box = document.getElementById('rates-list');
-      if (!m.rates.length) {
-        box.innerHTML = `<div style="border:1px dashed #cbd5e1;border-radius:14px;padding:24px;text-align:center;font-size:12.5px;color:#94a3b8;">尚未配置商户收付费率，请点击右上角新增</div>`;
-        return;
-      }
-      const channelsOpt = ['智能路由 (自动优选)', 'MID_PP_BR_01 (指定通道)', 'MID_PP_US_02 (指定通道)', 'MID_HP_MX_01 (指定通道)'];
-      box.innerHTML = m.rates.map((r, idx) => `
-        <div class="rate-row ${r.enabled ? '' : 'off'}">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
-            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-              <label class="switch"><input type="checkbox" ${r.enabled ? 'checked' : ''} onchange="m.rates[${idx}].enabled=this.checked;renderRates()" /><span class="switch-track"></span></label>
-              <span class="badge ${r.biz_type === 1 ? 'badge-indigo' : 'badge-ok'}">${r.biz_type === 1 ? '代收' : '代付'}</span>
-              <strong class="mono">${r.method_code}</strong>
-              <span class="badge badge-slate mono">${r.currency}</span>
-              <span class="mono" style="font-size:11.5px;color:#5b5ce6;">商户费率 ${decimalToPct(r.rate)}% + ${r.fixed_fee} ${r.currency}</span>
-            </div>
-            <button type="button" class="icon-btn" style="color:#e11d48;" onclick="m.rates.splice(${idx},1);renderRates()">🗑</button>
-          </div>
-          <div class="rate-grid">
-            <div class="field"><label>费率 (%)</label><div class="pct-wrap"><input class="input mono" value="${decimalToPct(r.rate)}" oninput="m.rates[${idx}].rate=pctToDecimal(this.value)" /><span class="pct-suffix">%</span></div></div>
-            <div class="field"><label>单笔固定费</label><input class="input mono" value="${r.fixed_fee}" oninput="m.rates[${idx}].fixed_fee=this.value" /></div>
-            <div class="field"><label>失败手续费</label><input class="input mono" value="${r.fail_fee || '0.00'}" oninput="m.rates[${idx}].fail_fee=this.value" /></div>
-            <div class="field"><label>单笔最小</label><input class="input mono" value="${r.min_amount}" oninput="m.rates[${idx}].min_amount=this.value" /></div>
-            <div class="field"><label>单笔最大</label><input class="input mono" value="${r.max_amount}" oninput="m.rates[${idx}].max_amount=this.value" /></div>
-            <div class="field"><label>每日限额</label><input class="input mono" value="${r.daily_limit}" oninput="m.rates[${idx}].daily_limit=this.value" /></div>
-            <div class="field"><label>路由策略 / 绑定通道</label><select class="select" onchange="m.rates[${idx}].bind_channel=this.value">${channelsOpt.map((o) => `<option ${r.bind_channel === o ? 'selected' : ''}>${o}</option>`).join('')}</select></div>
-          </div>
-        </div>
-      `).join('');
-    }
-
-    function addRateRow(bizType) {
-      m.rates.push({
-        biz_type: bizType, method_code: bizType === 1 ? 'PIX' : 'PIX_PAYOUT',
-        currency: (m.currencies && m.currencies[0]) || 'USD', enabled: true,
-        rate: bizType === 1 ? '0.025' : '0.010', fixed_fee: '0.50', fail_fee: '0.00',
-        min_amount: '10', max_amount: '50,000', daily_limit: '500,000',
-        route_mode: 'SMART', bind_channel: '智能路由 (自动优选)',
-      });
-      renderRates();
-    }
-
-    function renderApps() {
-      document.getElementById('cnt-apps').textContent = String(m.apps.length);
-      const box = document.getElementById('apps-list');
-      if (!m.apps.length) {
-        box.innerHTML = `<div style="border:1px dashed #cbd5e1;border-radius:14px;padding:24px;text-align:center;font-size:12.5px;color:#94a3b8;">暂无 API 应用，点击右上角「+ 新增 API 应用」签发 AppID 与密钥</div>`;
-        return;
-      }
-      box.innerHTML = m.apps.map((a, idx) => `
-        <div class="card" style="padding:16px 18px;display:flex;flex-direction:column;gap:12px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
-            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-              <strong class="mono" style="color:#4f46e5;">${a.app_id}</strong>
-              <span style="font-weight:600;color:#0f172a;">${a.app_name}</span>
-              <span class="badge badge-indigo mono">${a.sign_type}</span>
-              <span class="badge ${a.status === 1 ? 'badge-ok' : 'badge-slate'} badge-dot">${a.status === 1 ? '启用' : '停用'}</span>
-            </div>
-            <div style="display:flex;gap:6px;">
-              <button type="button" class="btn btn-soft btn-sm" onclick="rotateAppKey(${idx})">🔄 轮换签名密钥</button>
-              <button type="button" class="btn btn-secondary btn-sm" onclick="m.apps[${idx}].status=m.apps[${idx}].status===1?2:1;renderApps()">${a.status === 1 ? '停用' : '启用'}</button>
-            </div>
-          </div>
-          <div class="grid-2">
-            <div class="field"><label>出款接口 IP 白名单（逗号分隔）</label><input class="input mono" value="${a.ip_whitelist || ''}" oninput="m.apps[${idx}].ip_whitelist=this.value" placeholder="留空表示不限" /></div>
-            <div class="field"><label>默认异步回调 URL</label><input class="input mono" value="${a.notify_url || ''}" oninput="m.apps[${idx}].notify_url=this.value" /></div>
-          </div>
-        </div>
-      `).join('');
-    }
-
-    function createApp() {
-      const appId = `APP_${m.id}_${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
-      const secret = 'sk_live_' + Math.random().toString(36).slice(2, 14) + Math.random().toString(36).slice(2, 10);
-      m.apps.unshift({ app_id: appId, app_name: `${m.merchant_name} API 应用`, sign_type: 'RSA-2048', status: 1, ip_whitelist: '', notify_url: '', updated_at: '刚刚' });
-      renderApps();
-      showCredModal('✓ API 应用已签发（一次性凭据）', [['App ID', appId], ['签名模式', 'RSA-2048'], ['API Secret / 初始密钥', secret]]);
-    }
-
-    function rotateAppKey(idx) {
-      const a = m.apps[idx];
-      const secret = 'sk_live_' + Math.random().toString(36).slice(2, 14) + Math.random().toString(36).slice(2, 10);
-      showCredModal(`✓ ${a.app_id} 密钥已轮换`, [['App ID', a.app_id], ['新签名密钥（旧密钥已失效）', secret]]);
+      if (fixedNum > 0) parts.push(`固定保证金 ${fixedNum.toLocaleString('en-US', { minimumFractionDigits: 2 })} ${activeSettleCcy}`);
+      document.getElementById('p-reserve-preview').innerHTML = `<span>🛡️</span><span><strong>${activeSettleCcy} 当前权限与结算策略：</strong>${parts.join('；')}。</span>`;
     }
 
     function renderUsers() {
@@ -633,9 +873,11 @@
       m.kyb_status = next;
       m.kyb.note = document.getElementById('kyb-note').value.trim();
       m.kyb.reviewer = 'ops_superadmin';
-      renderHeaderAndBalances();
       renderKyb();
-      saveMerchant();
+      persistMerchantChanges(
+        { kyb_status: m.kyb_status, kyb: m.kyb },
+        `已更新商户 ${m.merchant_no} 的 KYB 状态为「${(KYB_META[next] || {}).label || next}」`
+      );
     }
 
     function renderLogs() {
@@ -644,42 +886,110 @@
         : '<tr><td colspan="5" style="text-align:center;color:#94a3b8;padding:24px;">暂无变更记录</td></tr>';
     }
 
-    function saveMerchant() {
-      m.merchant_name = document.getElementById('p-name').value.trim() || m.merchant_name;
-      m.email = document.getElementById('p-email').value.trim();
-      m.country_code = document.getElementById('p-country').value.trim().toUpperCase();
-      m.business_type = document.getElementById('p-biz').value.trim();
-      m.currencies = document.getElementById('p-ccy').value.split(',').map((s) => s.trim().toUpperCase()).filter(Boolean);
-      m.status = Number(document.getElementById('p-status').value);
-      m.payin_enabled = document.getElementById('p-payin').checked;
-      m.payout_enabled = document.getElementById('p-payout').checked;
-      m.withdraw_enabled = document.getElementById('p-withdraw').checked;
-      m.settle_cycle = document.getElementById('p-settle').value;
-      m.rolling_reserve_rate = pctToDecimal(document.getElementById('p-rolling').value);
-      m.rolling_reserve_days = Math.max(0, Number(document.getElementById('p-rolling-days').value) || 0);
-      m.rolling_reserve_cap = document.getElementById('p-rolling-cap').value.trim() || '0.00';
-      m.fixed_reserve_amount = document.getElementById('p-fixed-res').value.trim();
-      m.portal_ip_whitelist = document.getElementById('p-portal-ip').value.trim();
-
-      // 若是会话新建的商户，一并回写 sessionStorage
+    // 统一按当前 Tab 局部增量持久化，避免互相覆盖其他 Tab 或独立收付配置页的数据
+    function persistMerchantChanges(patch, toastMsg) {
       try {
-        const key = 'tradego_custom_merchants';
-        const custom = JSON.parse(sessionStorage.getItem(key) || '[]');
+        const ovKey = 'tradego_merchant_overrides';
+        const overrides = JSON.parse(sessionStorage.getItem(ovKey) || '{}');
+        const prev = overrides[m.id] || {};
+        overrides[m.id] = { ...prev, ...patch };
+        sessionStorage.setItem(ovKey, JSON.stringify(overrides));
+
+        const cKey = 'tradego_custom_merchants';
+        const custom = JSON.parse(sessionStorage.getItem(cKey) || '[]');
         const cIdx = custom.findIndex((x) => x.id === m.id);
-        if (cIdx >= 0) { custom[cIdx] = m; sessionStorage.setItem(key, JSON.stringify(custom)); }
+        if (cIdx >= 0) {
+          custom[cIdx] = { ...custom[cIdx], ...patch };
+          sessionStorage.setItem(cKey, JSON.stringify(custom));
+        }
       } catch {}
 
       renderHeaderAndBalances();
       if (window.parent !== window) {
-        window.parent.postMessage({ type: 'admin:merchant-saved', merchant: m }, '*');
+        window.parent.postMessage({ type: 'admin:merchant-saved', merchant: { id: m.id, ...patch } }, '*');
       }
-      toast(`已保存商户 ${m.merchant_no} 全部配置并同步更新列表`);
+      toast(toastMsg);
     }
+
+    function saveProfileTab() {
+      m.merchant_name = document.getElementById('p-name').value.trim() || m.merchant_name;
+      m.email = document.getElementById('p-email').value.trim();
+      m.country_code = document.getElementById('p-country').value.trim().toUpperCase();
+      m.business_type = document.getElementById('p-biz').value.trim();
+      if (!Array.isArray(m.currencies) || !m.currencies.length) m.currencies = ['USD'];
+      m.status = Number(document.getElementById('p-status').value);
+      onSettleFieldInput();
+      const firstCcy = m.currencies[0] || 'USD';
+      // 仅保留当前开通币种对应的权限与结算配置，并汇总派生顶级布尔字段供列表快速筛选兼容
+      const cleanedSettlements = {};
+      m.currencies.forEach((c) => { cleanedSettlements[c] = m.currency_settlements[c] || defaultSettleCfg(); });
+      m.currency_settlements = cleanedSettlements;
+      const primaryCfg = cleanedSettlements[firstCcy] || defaultSettleCfg();
+      m.payin_enabled = m.currencies.some((c) => Boolean(cleanedSettlements[c].payin_enabled));
+      m.payout_enabled = m.currencies.some((c) => Boolean(cleanedSettlements[c].payout_enabled));
+      m.withdraw_enabled = m.currencies.some((c) => Boolean(cleanedSettlements[c].withdraw_enabled));
+      m.settle_cycle = primaryCfg.settle_cycle;
+      m.rolling_reserve_rate = primaryCfg.rolling_reserve_rate;
+      m.rolling_reserve_days = primaryCfg.rolling_reserve_days;
+      m.rolling_reserve_cap = primaryCfg.rolling_reserve_cap;
+      m.fixed_reserve_amount = primaryCfg.fixed_reserve_amount;
+
+      persistMerchantChanges(
+        {
+          merchant_name: m.merchant_name,
+          email: m.email,
+          country_code: m.country_code,
+          business_type: m.business_type,
+          currencies: m.currencies,
+          group_ids: m.group_ids,
+          status: m.status,
+          payin_enabled: m.payin_enabled,
+          payout_enabled: m.payout_enabled,
+          withdraw_enabled: m.withdraw_enabled,
+          currency_settlements: m.currency_settlements,
+          settle_cycle: m.settle_cycle,
+          rolling_reserve_rate: m.rolling_reserve_rate,
+          rolling_reserve_days: m.rolling_reserve_days,
+          rolling_reserve_cap: m.rolling_reserve_cap,
+          fixed_reserve_amount: m.fixed_reserve_amount,
+        },
+        `已保存商户 ${m.merchant_no} 基础档案与分币种结算配置`
+      );
+    }
+
+    function saveUsersTab() {
+      m.portal_ip_whitelist = document.getElementById('p-portal-ip').value.trim();
+      persistMerchantChanges(
+        { users: m.users, portal_ip_whitelist: m.portal_ip_whitelist },
+        `已保存商户 ${m.merchant_no} 的门户账号与登录白名单`
+      );
+    }
+
+    function saveKybTab() {
+      m.kyb = m.kyb || {};
+      m.kyb.note = document.getElementById('kyb-note').value.trim();
+      persistMerchantChanges(
+        { kyb_status: m.kyb_status, kyb: m.kyb },
+        `已保存商户 ${m.merchant_no} 的 KYB 合规审核意见`
+      );
+    }
+
+    window.addEventListener('message', (e) => {
+      if (!e.data || typeof e.data !== 'object') return;
+      if (e.data.type === 'admin:merchant-log-added' && e.data.log && e.data.log.merchant_no === m.merchant_no) {
+        if (!logs.some((l) => l.time === e.data.log.time && l.detail === e.data.log.detail)) {
+          logs.unshift(e.data.log);
+          renderLogs();
+        }
+      } else if (e.data.type === 'admin:group-saved') {
+        if (Array.isArray(e.data.groups)) GROUPS = e.data.groups;
+        if (e.data.merchantGroupMap && Array.isArray(e.data.merchantGroupMap[m.id])) m.group_ids = e.data.merchantGroupMap[m.id];
+        renderDetailGroups();
+      }
+    });
 
     renderHeaderAndBalances();
     hydrateProfile();
-    renderRates();
-    renderApps();
     renderUsers();
     renderKyb();
     renderLogs();

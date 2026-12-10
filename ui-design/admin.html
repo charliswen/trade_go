@@ -193,7 +193,9 @@
       'trade-config':{ id: 'trade-config', title: '收付产品配置',   url: './admin-pages/channel-trade-config.html', menu: 'channels',     pinned: false },
       adapters:  { id: 'adapters',  title: '适配器能力目录',   url: './admin-pages/adapters.html',      menu: 'adapters',  pinned: false },
       merchants:     { id: 'merchants',    title: '商户列表',       url: './admin-pages/merchants.html',           menu: 'merchants',    pinned: false },
+      'merchant-trade': { id: 'merchant-trade:M1090', title: '收付配置: M1090', url: './admin-pages/merchant-trade-config.html?id=1090', menu: 'merchants', pinned: false },
       groups:        { id: 'groups',       title: '商户组管理',     url: './admin-pages/merchant-groups.html',     menu: 'groups',       pinned: false },
+      'group-trade':  { id: 'group-trade:1',  title: '收付配置: 拉美 VIP 大客组', url: './admin-pages/merchant-group-trade-config.html?id=1', menu: 'groups', pinned: false },
       routing:           { id: 'routing',         title: '智能路由策略',   url: './admin-pages/routing.html',         menu: 'routing',         pinned: false },
       'circuit-breaker': { id: 'circuit-breaker', title: '通道熔断监控',   url: './admin-pages/circuit-breaker.html', menu: 'circuit-breaker', pinned: false },
       'routing-events':    { id: 'routing-events',    title: '熔断与切换日志', url: './admin-pages/routing-events.html',    menu: 'routing-events',    pinned: false },
@@ -361,10 +363,17 @@
           }
         });
       } else if (data.type === 'admin:merchant-saved' && data.merchant) {
-        // 将商户全景工作台保存后的最新信息同步回已打开的商户列表页与商户组管理页
+        // 将商户基础档案或独立收付配置保存后的最新信息同步广播给相关标签页
         tabs.forEach((t) => {
-          if ((t.id === 'merchants' || t.id === 'groups') && t.frameEl.contentWindow) {
+          if ((t.id === 'merchants' || t.id === 'groups' || t.id.startsWith('merchant:') || t.id.startsWith('merchant-trade:')) && t.frameEl.contentWindow) {
             t.frameEl.contentWindow.postMessage({ type: 'admin:merchant-saved', merchant: data.merchant }, '*');
+          }
+        });
+      } else if (data.type === 'admin:merchant-log-added' && data.log) {
+        // 将商户独立配置页产生的审计日志实时广播给商户列表与商户详情页
+        tabs.forEach((t) => {
+          if ((t.id === 'merchants' || t.id.startsWith('merchant:')) && t.frameEl.contentWindow) {
+            t.frameEl.contentWindow.postMessage({ type: 'admin:merchant-log-added', log: data.log }, '*');
           }
         });
       } else if (data.type === 'admin:merchant-created' && data.merchant) {
@@ -375,9 +384,9 @@
           }
         });
       } else if (data.type === 'admin:group-saved') {
-        // 将商户组变更与成员关系实时同步回已打开的商户组管理页与商户列表页
+        // 将商户组变更与成员关系实时同步回商户组列表/基础页/收付配置页、商户列表/基础页及商户收付配置页
         tabs.forEach((t) => {
-          if ((t.id === 'groups' || t.id === 'merchants') && t.frameEl.contentWindow) {
+          if ((t.id === 'groups' || t.id === 'merchants' || t.id.startsWith('group:') || t.id.startsWith('group-trade:') || t.id.startsWith('merchant:') || t.id.startsWith('merchant-trade:')) && t.frameEl.contentWindow) {
             t.frameEl.contentWindow.postMessage({
               type: 'admin:group-saved',
               groups: data.groups,

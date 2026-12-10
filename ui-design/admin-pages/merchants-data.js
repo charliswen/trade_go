@@ -1,4 +1,82 @@
-// 商户列表与商户全景工作台共享演示数据（完全对齐 trade_go 真实商户/代理/六池/KYB/API应用模型）
+// 商户列表、商户收付产品配置与商户全景工作台共享演示数据（完全对齐 trade_go 真实商户/代理/六池/KYB/API应用模型）
+
+// 标准国家 / 地区下拉字典
+window.TRADEGO_COUNTRIES = [
+  { code: 'BR', name: '巴西' },
+  { code: 'MX', name: '墨西哥' },
+  { code: 'US', name: '美国' },
+  { code: 'DE', name: '德国' },
+  { code: 'GB', name: '英国' },
+  { code: 'FR', name: '法国' },
+  { code: 'HK', name: '中国香港' },
+  { code: 'SG', name: '新加坡' },
+  { code: 'CO', name: '哥伦比亚' },
+  { code: 'CL', name: '智利' },
+  { code: 'AR', name: '阿根廷' },
+  { code: 'JP', name: '日本' },
+];
+
+// 标准商户行业类型下拉字典
+window.TRADEGO_INDUSTRIES = [
+  { code: 'E-Commerce / SaaS', label: '跨境电商 / SaaS 软件 (E-Commerce / SaaS)' },
+  { code: 'Digital Goods', label: '数字商品 / 虚拟充值 (Digital Goods)' },
+  { code: 'Cross-border Retail', label: '跨境零售独立站 (Cross-border Retail)' },
+  { code: 'Gaming / Top-up', label: '游戏发行与点卡充值 (Gaming / Top-up)' },
+  { code: 'ISO / Payment Agent', label: '支付代理 / 渠道合作方 (ISO / Payment Agent)' },
+  { code: 'Entertainment / Live', label: '泛娱乐 / 音视频直播 (Entertainment / Live)' },
+  { code: 'Travel & Ticketing', label: '航旅机酒与票务 (Travel & Ticketing)' },
+  { code: 'Education / Course', label: '在线教育与知识付费 (Education / Course)' },
+  { code: 'B2B Trade / Logistics', label: 'B2B 外贸与跨境物流 (B2B Trade / Logistics)' },
+];
+
+// 标准开通币种下拉字典
+window.TRADEGO_CURRENCIES = [
+  { code: 'USD', name: '美元' },
+  { code: 'BRL', name: '巴西雷亚尔' },
+  { code: 'MXN', name: '墨西哥比索' },
+  { code: 'EUR', name: '欧元' },
+  { code: 'GBP', name: '英镑' },
+  { code: 'ARS', name: '阿根廷比索' },
+  { code: 'COP', name: '哥伦比亚比索' },
+  { code: 'CLP', name: '智利比索' },
+  { code: 'HKD', name: '港币' },
+  { code: 'SGD', name: '新加坡元' },
+];
+
+// 商户侧动态费用类型字典（编号 1~7 与通道侧成本编码一一对应，便于实时核算毛利）
+window.TRADEGO_MERCHANT_FEE_TYPES = [
+  { code: 1, name: '成功交易手续费' },
+  { code: 2, name: '失败交易手续费' },
+  { code: 3, name: '退款手续费' },
+  { code: 4, name: '预拒付手续费' },
+  { code: 5, name: '正式拒付手续费' },
+  { code: 6, name: '3DS验证手续费' },
+  { code: 7, name: '预授权/请款手续费' },
+];
+
+// 商户可开放的代收 / 代付标准产品目录
+window.TRADEGO_MERCHANT_PRODUCTS = [
+  { biz_type: 1, method_code: 'PIX', name: 'PIX 即时扫码', currencies: ['BRL'], countries: ['BR'] },
+  { biz_type: 1, method_code: 'SPEI', name: '墨西哥 SPEI 转账', currencies: ['MXN'], countries: ['MX'] },
+  { biz_type: 1, method_code: 'CARD_VISA', name: '国际信用卡 (Visa / MC 3DS)', currencies: ['USD', 'EUR', 'GBP', 'BRL'], countries: ['US', 'GB', 'DE', 'BR'] },
+  { biz_type: 1, method_code: 'APPLE_PAY', name: 'Apple Pay', currencies: ['USD', 'EUR', 'BRL'], countries: ['US', 'DE', 'BR'] },
+  { biz_type: 1, method_code: 'SEPA_DEBIT', name: 'SEPA 银行借记', currencies: ['EUR'], countries: ['DE', 'FR'] },
+  { biz_type: 2, method_code: 'PIX_PAYOUT', name: 'PIX 即时代付', currencies: ['BRL'], countries: ['BR'] },
+  { biz_type: 2, method_code: 'SPEI_PAYOUT', name: 'SPEI 即时代付', currencies: ['MXN'], countries: ['MX'] },
+  { biz_type: 2, method_code: 'LOCAL_WIRE', name: '本地银行电汇', currencies: ['USD', 'EUR'], countries: ['US', 'DE'] },
+  { biz_type: 2, method_code: 'CLAIM_H5', name: 'H5 链接领款', currencies: ['BRL', 'MXN'], countries: ['BR', 'MX'] },
+];
+
+// 商户专属指定多通道调度策略字典（与智能路由策略页完全对齐）
+window.TRADEGO_MERCHANT_DISPATCH_MODES = [
+  { code: 'WEIGHT', label: '权重轮询 (WEIGHT)', needWeight: true, desc: '按设定权重比例分配流量' },
+  { code: 'FAILOVER', label: '顺序故障转移 (FAILOVER)', needWeight: false, desc: '按排序依次命中，主通道失败/熔断自动切换备通道' },
+  { code: 'ROUND_ROBIN', label: '均匀轮询 (ROUND_ROBIN)', needWeight: false, desc: '在多个指定通道间严格轮流分发' },
+  { code: 'SUCCESS_RATE', label: '成功率优先 (SUCCESS_RATE)', needWeight: false, desc: '实时优先路由至近 5 分钟成功率最高的指定通道' },
+  { code: 'LOWEST_COST', label: '成本最低优先 (LOWEST_COST)', needWeight: false, desc: '优先命中上游综合成本最低的指定通道' },
+  { code: 'LOWEST_LATENCY', label: '延迟最低优先 (LOWEST_LATENCY)', needWeight: false, desc: '优先命中平均耗时最低的指定通道' },
+  { code: 'CONSEC_FAIL_SWITCH', label: '连续失败切换 (CONSEC_FAIL_SWITCH)', needWeight: false, desc: '当前主通道连续失败达到阈值后自动切换至下一通道' },
+];
 
 window.TRADEGO_MERCHANT_GROUPS = [
   {
@@ -116,6 +194,11 @@ window.TRADEGO_MERCHANTS = [
     payout_enabled: true,
     withdraw_enabled: true,
     settle_cycle: 'T+1',
+    currency_settlements: {
+      USD: { payin_enabled: true,  payout_enabled: true,  withdraw_enabled: true,  settle_cycle: 'T+2', rolling_reserve_rate: '0.10', rolling_reserve_days: 180, rolling_reserve_cap: '50000.00',  fixed_reserve_amount: '5000.00' },
+      BRL: { payin_enabled: true,  payout_enabled: true,  withdraw_enabled: true,  settle_cycle: 'D0',  rolling_reserve_rate: '0.05', rolling_reserve_days: 30,  rolling_reserve_cap: '100000.00', fixed_reserve_amount: '0.00' },
+      EUR: { payin_enabled: true,  payout_enabled: false, withdraw_enabled: true,  settle_cycle: 'T+1', rolling_reserve_rate: '0.08', rolling_reserve_days: 90,  rolling_reserve_cap: '30000.00',  fixed_reserve_amount: '2000.00' },
+    },
     rolling_reserve_rate: '0.10', // 10%
     rolling_reserve_days: 180,
     rolling_reserve_cap: '50000.00',
@@ -129,13 +212,112 @@ window.TRADEGO_MERCHANTS = [
       { currency: 'EUR', available: '62,310.25', advance: '2,500.00', pending: '4,150.00', frozen: '1,200.00', rolling: '3,000.00', fixed: '0.00' },
     ],
     rates: [
-      { biz_type: 1, method_code: 'PIX', currency: 'BRL', enabled: true, rate: '0.022', fixed_fee: '0.50', fail_fee: '0.00', min_amount: '10', max_amount: '50,000', daily_limit: '500,000', route_mode: 'SMART', bind_channel: '智能路由 (自动优选)' },
-      { biz_type: 1, method_code: 'CARD_VISA', currency: 'USD', enabled: true, rate: '0.038', fixed_fee: '0.40', fail_fee: '0.20', min_amount: '5', max_amount: '10,000', daily_limit: '200,000', route_mode: 'FIXED', bind_channel: 'MID_PP_US_02 (指定通道)' },
-      { biz_type: 2, method_code: 'PIX_PAYOUT', currency: 'BRL', enabled: true, rate: '0.010', fixed_fee: '2.00', fail_fee: '0.50', min_amount: '20', max_amount: '100,000', daily_limit: '800,000', route_mode: 'SMART', bind_channel: '智能路由 (自动优选)' },
+      {
+        id: 'mr_1090_1', biz_type: 1, method_code: 'PIX', currency: 'BRL', enabled: true,
+        min_amount: '10', max_amount: '50,000', fixed_amounts: '', daily_limit: '500,000',
+        daily_start_time: '00:00', daily_end_time: '23:59',
+        fees: [
+          { fee_type: 1, rate: '0.022', fixed_fee: '0.50', min_fee: '1.00', max_fee: '300.00' },
+          { fee_type: 3, rate: '0', fixed_fee: '1.00', min_fee: '0', max_fee: '0' },
+        ],
+        route_mode: 'INHERIT', dispatch_mode: 'WEIGHT', consec_switch_cnt: 3, targets: [],
+      },
+      {
+        id: 'mr_1090_2', biz_type: 1, method_code: 'CARD_VISA', currency: 'USD', enabled: true,
+        min_amount: '5', max_amount: '10,000', fixed_amounts: '', daily_limit: '200,000',
+        daily_start_time: '00:00', daily_end_time: '23:59',
+        fees: [
+          { fee_type: 1, rate: '0.038', fixed_fee: '0.40', min_fee: '0.50', max_fee: '0' },
+          { fee_type: 2, rate: '0', fixed_fee: '0.20', min_fee: '0', max_fee: '0' },
+          { fee_type: 5, rate: '0', fixed_fee: '25.00', min_fee: '0', max_fee: '0' },
+          { fee_type: 6, rate: '0', fixed_fee: '0.10', min_fee: '0', max_fee: '0' },
+        ],
+        route_mode: 'FIXED', dispatch_mode: 'FAILOVER', consec_switch_cnt: 3,
+        targets: [
+          { account_code: 'MID_PP_US_02', label: 'PayPlus 北美国际卡户 (MID_PP_US_02)', weight: 80 },
+          { account_code: 'MID_EU_CARD_03', label: 'Stripe 欧洲备选卡户 (MID_EU_CARD_03)', weight: 20 },
+        ],
+      },
+      {
+        id: 'mr_1090_3', biz_type: 2, method_code: 'PIX_PAYOUT', currency: 'BRL', enabled: true,
+        min_amount: '20', max_amount: '100,000', fixed_amounts: '', daily_limit: '800,000',
+        daily_start_time: '06:00', daily_end_time: '23:30',
+        fees: [
+          { fee_type: 1, rate: '0.010', fixed_fee: '2.00', min_fee: '3.00', max_fee: '200.00' },
+          { fee_type: 2, rate: '0', fixed_fee: '0.50', min_fee: '0', max_fee: '0' },
+        ],
+        route_mode: 'INHERIT', dispatch_mode: 'WEIGHT', consec_switch_cnt: 3, targets: [],
+      },
+      {
+        id: 'mr_1090_eu_1', app_id: 'APP_1090_EU_02', biz_type: 1, method_code: 'CARD_VISA', currency: 'EUR', enabled: true,
+        min_amount: '5', max_amount: '8,000', fixed_amounts: '', daily_limit: '150,000',
+        daily_start_time: '00:00', daily_end_time: '23:59',
+        fees: [
+          { fee_type: 1, rate: '0.032', fixed_fee: '0.30', min_fee: '0.50', max_fee: '0' },
+          { fee_type: 6, rate: '0', fixed_fee: '0.06', min_fee: '0', max_fee: '0' },
+        ],
+        route_mode: 'FIXED', dispatch_mode: 'FAILOVER', consec_switch_cnt: 3,
+        targets: [
+          { account_code: 'MID_EU_CARD_03', label: 'Stripe 欧洲备选卡户 (MID_EU_CARD_03)', weight: 100 },
+        ],
+      },
     ],
+    payout_policy: {
+      auto_approve_enabled: true,
+      single_auto_limit: '20000.00',
+      daily_auto_limit: '200000.00',
+      auto_failover_enabled: true,
+      max_retry_count: 2,
+    },
+    app_payout_policies: {},
+    global_payin_cred: {
+      keys: [
+        { key_no: 'PK_IN_1090_GLOBAL', env: 2, key_name: '商户全局默认代收公钥 (app_id=0)', sign_alg: 'RSA2', key_bits: 2048, public_key: '-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA1090GLOBALIN...\n-----END PUBLIC KEY-----', platform_key_ver: 'PLAT_IN_V2026Q4', status: 1, updated_at: '2026-12-01 10:00' },
+      ],
+      ip_whitelist: '54.232.118.42, 18.229.61.109',
+      webhook: { notify_url: 'https://api.rapidcama.com/webhooks/payin', return_url: 'https://checkout.rapidcama.com/result', subscribe_events: ['PAYIN_SUCCESS', 'PAYIN_FAIL', 'REFUND', 'DISPUTE'], status: 1, verify_status: 1, last_verified_at: '2026-12-08 14:22' },
+    },
+    global_payout_cred: {
+      keys: [
+        { key_no: 'PK_OUT_1090_GLOBAL', env: 2, key_name: '商户全局默认代付公钥 (app_id=0)', sign_alg: 'RSA2', key_bits: 2048, public_key: '-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA1090GLOBALOUT...\n-----END PUBLIC KEY-----', platform_key_ver: 'PLAT_OUT_V2026Q4', status: 1, updated_at: '2026-12-05 16:40' },
+      ],
+      ip_whitelist: '54.232.118.42',
+      webhook: { notify_url: 'https://api.rapidcama.com/webhooks/payout', subscribe_events: ['PAYOUT_SUCCESS', 'PAYOUT_PARTIAL', 'PAYOUT_FAIL'], status: 1, verify_status: 1, last_verified_at: '2026-12-07 18:05' },
+    },
     apps: [
-      { app_id: 'APP_1090_PROD_01', app_name: 'RapidCama 生产收单网关', sign_type: 'RSA-2048', status: 1, ip_whitelist: '54.232.118.42, 18.229.61.109', notify_url: 'https://api.rapidcama.com/webhooks/tradego', updated_at: '2026-12-01 11:10' },
-      { app_id: 'APP_1090_PAYOUT_02', app_name: 'RapidCama 自动出款应用', sign_type: 'RSA-2048', status: 1, ip_whitelist: '54.232.118.42', notify_url: 'https://api.rapidcama.com/webhooks/payout', updated_at: '2026-12-05 16:40' },
+      {
+        app_id: 'APP_1090_PROD_01', app_name: 'RapidCama 巴西主站网关', status: 1, billing_descriptor: 'RAPIDCAMA*BR', allowed_currencies: ['USD', 'BRL'], updated_at: '2026-12-05 16:40',
+        payin_cred: {
+          keys: [
+            { key_no: 'PK_IN_1090_01', env: 2, key_name: '生产代收主公钥', sign_alg: 'RSA2', key_bits: 2048, public_key: '-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA1090PAYIN...\n-----END PUBLIC KEY-----', platform_key_ver: 'PLAT_IN_V2026Q4', status: 1, updated_at: '2026-12-01 11:10' },
+            { key_no: 'PK_IN_1090_SB', env: 1, key_name: '沙盒联调代收密钥', sign_alg: 'HMAC-SHA256', key_bits: 256, public_key: '', platform_key_ver: 'PLAT_IN_SB_V1', status: 1, updated_at: '2026-11-20 09:00' },
+          ],
+          ip_whitelist: '54.232.118.42, 18.229.61.109',
+          webhook: { notify_url: 'https://api.rapidcama.com/webhooks/payin', return_url: 'https://checkout.rapidcama.com/result', subscribe_events: ['PAYIN_SUCCESS', 'PAYIN_FAIL', 'REFUND', 'DISPUTE'], status: 1, verify_status: 1, last_verified_at: '2026-12-08 14:22' },
+        },
+        payout_cred: {
+          keys: [
+            { key_no: 'PK_OUT_1090_01', env: 2, key_name: '生产代付独立公钥', sign_alg: 'RSA2', key_bits: 2048, public_key: '-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA1090PAYOUT...\n-----END PUBLIC KEY-----', platform_key_ver: 'PLAT_OUT_V2026Q4', status: 1, updated_at: '2026-12-05 16:40' },
+          ],
+          ip_whitelist: '54.232.118.42',
+          webhook: { notify_url: 'https://api.rapidcama.com/webhooks/payout', subscribe_events: ['PAYOUT_SUCCESS', 'PAYOUT_PARTIAL', 'PAYOUT_FAIL'], status: 1, verify_status: 1, last_verified_at: '2026-12-07 18:05' },
+        },
+      },
+      {
+        app_id: 'APP_1090_EU_02', app_name: 'RapidCama 欧洲独立站', status: 1, billing_descriptor: 'RAPIDCAMA*EU', allowed_currencies: ['EUR'], updated_at: '2026-12-03 10:15',
+        payin_cred: {
+          keys: [
+            { key_no: 'PK_IN_1090_EU1', env: 2, key_name: '欧洲站代收 Ed25519 公钥', sign_alg: 'ED25519', key_bits: 256, public_key: '-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA1090EUPAYINKEY...\n-----END PUBLIC KEY-----', platform_key_ver: 'PLAT_IN_V2026Q4', status: 1, updated_at: '2026-12-03 10:15' },
+          ],
+          ip_whitelist: '18.194.88.12',
+          webhook: { notify_url: 'https://eu.rapidcama.com/hooks/payin', return_url: 'https://eu.rapidcama.com/done', subscribe_events: ['PAYIN_SUCCESS', 'PAYIN_FAIL', 'REFUND'], status: 1, verify_status: 0, last_verified_at: '' },
+        },
+        payout_cred: {
+          keys: [],
+          ip_whitelist: '',
+          webhook: { notify_url: '', subscribe_events: ['PAYOUT_SUCCESS', 'PAYOUT_FAIL'], status: 2, verify_status: 0, last_verified_at: '' },
+        },
+      },
     ],
     users: [
       { user_name: '1090admin', role: '商户主管理员', is_master: true, mfa_bound: true, must_change_pwd: false, status: 1, last_login: '2026-12-09 14:20' },
@@ -160,6 +342,11 @@ window.TRADEGO_MERCHANTS = [
     payout_enabled: false,
     withdraw_enabled: true,
     settle_cycle: 'D0',
+    currency_settlements: {
+      USD: { payin_enabled: false, payout_enabled: false, withdraw_enabled: true,  settle_cycle: 'D0', rolling_reserve_rate: '0', rolling_reserve_days: 0, rolling_reserve_cap: '0.00', fixed_reserve_amount: '0.00' },
+      MXN: { payin_enabled: false, payout_enabled: false, withdraw_enabled: true,  settle_cycle: 'D0', rolling_reserve_rate: '0', rolling_reserve_days: 0, rolling_reserve_cap: '0.00', fixed_reserve_amount: '0.00' },
+      BRL: { payin_enabled: false, payout_enabled: false, withdraw_enabled: true,  settle_cycle: 'D0', rolling_reserve_rate: '0', rolling_reserve_days: 0, rolling_reserve_cap: '0.00', fixed_reserve_amount: '0.00' },
+    },
     rolling_reserve_rate: '0',
     rolling_reserve_days: 0,
     rolling_reserve_cap: '0.00',
@@ -172,8 +359,38 @@ window.TRADEGO_MERCHANTS = [
       { currency: 'MXN', available: '198,400.00', advance: '0.00', pending: '15,200.00', frozen: '0.00', rolling: '0.00', fixed: '0.00' },
     ],
     rates: [
-      { biz_type: 1, method_code: 'SPEI', currency: 'MXN', enabled: true, rate: '0.018', fixed_fee: '3.50', fail_fee: '0.00', min_amount: '100', max_amount: '200,000', daily_limit: '1,000,000', route_mode: 'SMART', bind_channel: '代理底价分润线' },
+      {
+        id: 'mr_1001_1', biz_type: 1, method_code: 'SPEI', currency: 'MXN', enabled: true,
+        min_amount: '100', max_amount: '200,000', fixed_amounts: '', daily_limit: '1,000,000',
+        daily_start_time: '00:00', daily_end_time: '23:59',
+        fees: [
+          { fee_type: 1, rate: '0.018', fixed_fee: '3.50', min_fee: '0', max_fee: '0' },
+        ],
+        route_mode: 'FIXED', dispatch_mode: 'WEIGHT', consec_switch_cnt: 3,
+        targets: [
+          { account_code: 'MID_HP_MX_01', label: 'HaiPay 墨西哥 SPEI 主户 (MID_HP_MX_01)', weight: 100 },
+        ],
+      },
+      {
+        id: 'mr_1001_2', biz_type: 2, method_code: 'SPEI_PAYOUT', currency: 'MXN', enabled: true,
+        min_amount: '100', max_amount: '100,000', fixed_amounts: '', daily_limit: '800,000',
+        daily_start_time: '00:00', daily_end_time: '23:59',
+        fees: [
+          { fee_type: 1, rate: '0.008', fixed_fee: '4.50', min_fee: '0', max_fee: '0' },
+        ],
+        route_mode: 'FIXED', dispatch_mode: 'FAILOVER', consec_switch_cnt: 3,
+        targets: [
+          { account_code: 'MID_HP_MX_01', label: 'HaiPay 墨西哥 SPEI 主户 (MID_HP_MX_01)', weight: 100 },
+        ],
+      },
     ],
+    payout_policy: {
+      auto_approve_enabled: false,
+      single_auto_limit: '0.00',
+      daily_auto_limit: '0.00',
+      auto_failover_enabled: true,
+      max_retry_count: 1,
+    },
     apps: [],
     users: [
       { user_name: 'ag1001_owner', role: '代理主账号', is_master: true, mfa_bound: true, must_change_pwd: false, status: 1, last_login: '2026-12-08 21:05' },
@@ -197,6 +414,10 @@ window.TRADEGO_MERCHANTS = [
     payout_enabled: true,
     withdraw_enabled: true,
     settle_cycle: 'D0',
+    currency_settlements: {
+      MXN: { payin_enabled: true,  payout_enabled: true,  withdraw_enabled: true,  settle_cycle: 'D0',  rolling_reserve_rate: '0.05', rolling_reserve_days: 60,  rolling_reserve_cap: '200000.00', fixed_reserve_amount: '0.00' },
+      USD: { payin_enabled: true,  payout_enabled: false, withdraw_enabled: true,  settle_cycle: 'T+1', rolling_reserve_rate: '0.08', rolling_reserve_days: 90,  rolling_reserve_cap: '30000.00',  fixed_reserve_amount: '2000.00' },
+    },
     rolling_reserve_rate: '0.05',
     rolling_reserve_days: 90,
     rolling_reserve_cap: '30000.00',
@@ -209,11 +430,54 @@ window.TRADEGO_MERCHANTS = [
       { currency: 'USD', available: '29,400.00', advance: '0.00', pending: '1,800.00', frozen: '0.00', rolling: '1,500.00', fixed: '2,000.00' },
     ],
     rates: [
-      { biz_type: 1, method_code: 'SPEI', currency: 'MXN', enabled: true, rate: '0.025', fixed_fee: '4.00', fail_fee: '0.00', min_amount: '100', max_amount: '150,000', daily_limit: '800,000', route_mode: 'FIXED', bind_channel: 'MID_HP_MX_01 (指定通道)' },
-      { biz_type: 2, method_code: 'SPEI_PAYOUT', currency: 'MXN', enabled: true, rate: '0.012', fixed_fee: '6.00', fail_fee: '2.00', min_amount: '100', max_amount: '100,000', daily_limit: '500,000', route_mode: 'SMART', bind_channel: '智能路由 (自动优选)' },
+      {
+        id: 'mr_1098_1', biz_type: 1, method_code: 'SPEI', currency: 'MXN', enabled: true,
+        min_amount: '100', max_amount: '150,000', fixed_amounts: '100,500,1000,5000', daily_limit: '800,000',
+        daily_start_time: '00:00', daily_end_time: '23:59',
+        fees: [
+          { fee_type: 1, rate: '0.025', fixed_fee: '4.00', min_fee: '5.00', max_fee: '0' },
+        ],
+        route_mode: 'FIXED', dispatch_mode: 'WEIGHT', consec_switch_cnt: 3,
+        targets: [
+          { account_code: 'MID_HP_MX_01', label: 'HaiPay 墨西哥 SPEI 主户 (MID_HP_MX_01)', weight: 100 },
+        ],
+      },
+      {
+        id: 'mr_1098_2', biz_type: 2, method_code: 'SPEI_PAYOUT', currency: 'MXN', enabled: true,
+        min_amount: '100', max_amount: '100,000', fixed_amounts: '', daily_limit: '500,000',
+        daily_start_time: '00:00', daily_end_time: '23:59',
+        fees: [
+          { fee_type: 1, rate: '0.012', fixed_fee: '6.00', min_fee: '8.00', max_fee: '0' },
+          { fee_type: 2, rate: '0', fixed_fee: '2.00', min_fee: '0', max_fee: '0' },
+        ],
+        route_mode: 'INHERIT', dispatch_mode: 'WEIGHT', consec_switch_cnt: 3, targets: [],
+      },
     ],
+    payout_policy: {
+      auto_approve_enabled: true,
+      single_auto_limit: '50000.00',
+      daily_auto_limit: '300000.00',
+      auto_failover_enabled: true,
+      max_retry_count: 2,
+    },
     apps: [
-      { app_id: 'APP_1098_MX_01', app_name: 'NovaPay 墨西哥收银台', sign_type: 'HMAC-SHA256', status: 1, ip_whitelist: '34.95.188.12', notify_url: 'https://hook.novapay-latam.com/cb', updated_at: '2026-11-28 09:30' },
+      {
+        app_id: 'APP_1098_MX_01', app_name: 'NovaPay 墨西哥收银台', status: 1, billing_descriptor: 'NOVAPAY*MX', allowed_currencies: ['MXN', 'USD'], updated_at: '2026-11-28 09:30',
+        payin_cred: {
+          keys: [
+            { key_no: 'PK_IN_1098_01', env: 2, key_name: '墨西哥代收 HMAC 密钥', sign_alg: 'HMAC-SHA256', key_bits: 256, public_key: '', platform_key_ver: 'PLAT_IN_V2026Q4', status: 1, updated_at: '2026-11-28 09:30' },
+          ],
+          ip_whitelist: '34.95.188.12',
+          webhook: { notify_url: 'https://hook.novapay-latam.com/cb/payin', return_url: 'https://novapay-latam.com/pay/done', subscribe_events: ['PAYIN_SUCCESS', 'PAYIN_FAIL'], status: 1, verify_status: 1, last_verified_at: '2026-12-06 10:11' },
+        },
+        payout_cred: {
+          keys: [
+            { key_no: 'PK_OUT_1098_01', env: 2, key_name: '墨西哥代付 RSA 公钥', sign_alg: 'RSA2', key_bits: 2048, public_key: '-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA1098PAYOUT...\n-----END PUBLIC KEY-----', platform_key_ver: 'PLAT_OUT_V2026Q4', status: 1, updated_at: '2026-12-02 15:40' },
+          ],
+          ip_whitelist: '34.95.188.12',
+          webhook: { notify_url: 'https://hook.novapay-latam.com/cb/payout', subscribe_events: ['PAYOUT_SUCCESS', 'PAYOUT_PARTIAL', 'PAYOUT_FAIL'], status: 1, verify_status: 1, last_verified_at: '2026-12-06 10:15' },
+        },
+      },
     ],
     users: [
       { user_name: 'novapay_admin', role: '商户主管理员', is_master: true, mfa_bound: false, must_change_pwd: false, status: 1, last_login: '2026-12-09 11:12' },
@@ -237,6 +501,10 @@ window.TRADEGO_MERCHANTS = [
     payout_enabled: false,
     withdraw_enabled: true,
     settle_cycle: 'T+2',
+    currency_settlements: {
+      EUR: { payin_enabled: true,  payout_enabled: false, withdraw_enabled: true,  settle_cycle: 'T+2', rolling_reserve_rate: '0.15', rolling_reserve_days: 180, rolling_reserve_cap: '100000.00', fixed_reserve_amount: '10000.00' },
+      USD: { payin_enabled: true,  payout_enabled: false, withdraw_enabled: false, settle_cycle: 'T+3', rolling_reserve_rate: '0.15', rolling_reserve_days: 180, rolling_reserve_cap: '80000.00',  fixed_reserve_amount: '5000.00' },
+    },
     rolling_reserve_rate: '0.15',
     rolling_reserve_days: 180,
     rolling_reserve_cap: '100000.00',
@@ -248,10 +516,41 @@ window.TRADEGO_MERCHANTS = [
       { currency: 'EUR', available: '18,950.40', advance: '0.00', pending: '6,200.00', frozen: '4,800.00', rolling: '2,800.00', fixed: '10,000.00' },
     ],
     rates: [
-      { biz_type: 1, method_code: 'CARD_VISA', currency: 'EUR', enabled: true, rate: '0.036', fixed_fee: '0.35', fail_fee: '0.25', min_amount: '5', max_amount: '5,000', daily_limit: '50,000', route_mode: 'SMART', bind_channel: '智能路由 (自动优选)' },
+      {
+        id: 'mr_1104_1', biz_type: 1, method_code: 'CARD_VISA', currency: 'EUR', enabled: true,
+        min_amount: '5', max_amount: '5,000', fixed_amounts: '', daily_limit: '50,000',
+        daily_start_time: '00:00', daily_end_time: '23:59',
+        fees: [
+          { fee_type: 1, rate: '0.036', fixed_fee: '0.35', min_fee: '0.50', max_fee: '0' },
+          { fee_type: 2, rate: '0', fixed_fee: '0.25', min_fee: '0', max_fee: '0' },
+          { fee_type: 6, rate: '0', fixed_fee: '0.08', min_fee: '0', max_fee: '0' },
+        ],
+        route_mode: 'INHERIT', dispatch_mode: 'FAILOVER', consec_switch_cnt: 3, targets: [],
+      },
     ],
+    payout_policy: {
+      auto_approve_enabled: false,
+      single_auto_limit: '5000.00',
+      daily_auto_limit: '20000.00',
+      auto_failover_enabled: true,
+      max_retry_count: 1,
+    },
     apps: [
-      { app_id: 'APP_1104_EU_01', app_name: 'EuroCraft Shopify Bridge', sign_type: 'RSA-2048', status: 1, ip_whitelist: '18.194.22.101', notify_url: 'https://pay.eurocraft.de/tradego/hook', updated_at: '2026-12-02 14:00' },
+      {
+        app_id: 'APP_1104_EU_01', app_name: 'EuroCraft Shopify Bridge', status: 1, billing_descriptor: 'EUROCRAFT*DE', allowed_currencies: ['EUR'], updated_at: '2026-12-02 14:00',
+        payin_cred: {
+          keys: [
+            { key_no: 'PK_IN_1104_01', env: 2, key_name: '欧洲收单 RSA2 公钥', sign_alg: 'RSA2', key_bits: 2048, public_key: '-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA1104PAYIN...\n-----END PUBLIC KEY-----', platform_key_ver: 'PLAT_IN_V2026Q4', status: 1, updated_at: '2026-12-02 14:00' },
+          ],
+          ip_whitelist: '18.194.22.101',
+          webhook: { notify_url: 'https://pay.eurocraft.de/tradego/payin', return_url: 'https://shop.eurocraft.de/thanks', subscribe_events: ['PAYIN_SUCCESS', 'PAYIN_FAIL', 'REFUND', 'DISPUTE'], status: 1, verify_status: 0, last_verified_at: '' },
+        },
+        payout_cred: {
+          keys: [],
+          ip_whitelist: '',
+          webhook: { notify_url: '', subscribe_events: ['PAYOUT_SUCCESS', 'PAYOUT_FAIL'], status: 2, verify_status: 0, last_verified_at: '' },
+        },
+      },
     ],
     users: [
       { user_name: 'eurocraft_ops', role: '商户主管理员', is_master: true, mfa_bound: false, must_change_pwd: true, status: 1, last_login: '从未登录' },
@@ -275,6 +574,9 @@ window.TRADEGO_MERCHANTS = [
     payout_enabled: false,
     withdraw_enabled: false,
     settle_cycle: 'T+3',
+    currency_settlements: {
+      USD: { payin_enabled: true,  payout_enabled: false, withdraw_enabled: false, settle_cycle: 'T+3', rolling_reserve_rate: '0.20', rolling_reserve_days: 180, rolling_reserve_cap: '0.00', fixed_reserve_amount: '20000.00' },
+    },
     rolling_reserve_rate: '0.20',
     rolling_reserve_days: 180,
     rolling_reserve_cap: '0.00', // 0 表示不封顶
@@ -286,8 +588,29 @@ window.TRADEGO_MERCHANTS = [
       { currency: 'USD', available: '0.00', advance: '12,000.00', pending: '0.00', frozen: '31,420.00', rolling: '6,200.00', fixed: '20,000.00' },
     ],
     rates: [],
+    payout_policy: {
+      auto_approve_enabled: false,
+      single_auto_limit: '0.00',
+      daily_auto_limit: '0.00',
+      auto_failover_enabled: false,
+      max_retry_count: 0,
+    },
     apps: [
-      { app_id: 'APP_1112_HK_01', app_name: 'FlashGaming API', sign_type: 'HMAC-SHA256', status: 2, ip_whitelist: '', notify_url: 'https://api.flashgaming.hk/cb', updated_at: '2026-12-06 10:12' },
+      {
+        app_id: 'APP_1112_HK_01', app_name: 'FlashGaming API', status: 2, billing_descriptor: 'FLASHGAME*HK', allowed_currencies: [], updated_at: '2026-12-06 10:12',
+        payin_cred: {
+          keys: [
+            { key_no: 'PK_IN_1112_01', env: 2, key_name: '代收 HMAC 密钥', sign_alg: 'HMAC-SHA256', key_bits: 256, public_key: '', platform_key_ver: 'PLAT_IN_V2026Q4', status: 3, updated_at: '2026-12-06 10:12' },
+          ],
+          ip_whitelist: '',
+          webhook: { notify_url: 'https://api.flashgaming.hk/cb/payin', return_url: '', subscribe_events: ['PAYIN_SUCCESS', 'PAYIN_FAIL'], status: 2, verify_status: 2, last_verified_at: '' },
+        },
+        payout_cred: {
+          keys: [],
+          ip_whitelist: '',
+          webhook: { notify_url: '', subscribe_events: ['PAYOUT_SUCCESS', 'PAYOUT_FAIL'], status: 2, verify_status: 0, last_verified_at: '' },
+        },
+      },
     ],
     users: [
       { user_name: 'flash_admin', role: '商户主管理员', is_master: true, mfa_bound: false, must_change_pwd: true, status: 2, last_login: '2026-12-05 18:22' },

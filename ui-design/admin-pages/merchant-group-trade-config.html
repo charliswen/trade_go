@@ -1,0 +1,706 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>商户组收付路由配置</title>
+  <link rel="stylesheet" href="../tokens.css" />
+  <style>
+    body { padding: 18px 28px 88px; background: var(--e-canvas); }
+
+    .sticky-bar {
+      position: sticky; top: 12px; z-index: 12;
+      background: rgba(255,255,255,.95); backdrop-filter: blur(8px);
+      border: 1px solid var(--e-border); border-radius: 16px;
+      padding: 12px 18px; margin-bottom: 16px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+      box-shadow: 0 4px 16px rgba(99,102,241,.07);
+    }
+
+    .context-card {
+      padding: 15px 20px; margin-bottom: 16px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px;
+    }
+    .context-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12px; color: #64748b; }
+
+    /* 代收 / 代付双大 Tab（与通道收付产品配置页完全一致） */
+    .biz-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 16px; }
+    .biz-tab {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 10px 18px; border-radius: 14px;
+      border: 1px solid var(--e-border); background: #fff; color: #64748b;
+      font-size: 13.5px; font-weight: 600; cursor: pointer; transition: all .15s ease;
+    }
+    .biz-tab:hover { border-color: #c7ceff; color: #1e293b; }
+    .biz-tab.active-payin { background: #eef0ff; border-color: #c7ceff; color: #4f46e5; box-shadow: 0 3px 12px rgba(99,102,241,.12); }
+    .biz-tab.active-payout { background: #ecfdf5; border-color: #a7f3d0; color: #047857; box-shadow: 0 3px 12px rgba(16,185,129,.12); }
+
+    .biz-pane { display: none; }
+    .biz-pane.active { display: block; animation: fadeIn .16s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+    .section-card { padding: 20px 22px; margin-bottom: 16px; }
+    .section-head {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+      padding-bottom: 13px; margin-bottom: 15px; border-bottom: 1px solid #f0f1f8;
+    }
+    .section-head h3 { margin: 0; font-size: 15px; font-weight: 600; color: #0f172a; }
+    .section-head p { margin: 3px 0 0; font-size: 12px; color: #64748b; }
+
+    .priority-banner {
+      padding: 10px 15px; border-radius: 13px; margin-bottom: 14px;
+      background: linear-gradient(90deg, #eef0ff 0%, #f8f9ff 100%);
+      border: 1px solid #d7dcff;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+      font-size: 12px; color: #3730a3;
+    }
+    .priority-banner.payout {
+      background: linear-gradient(90deg, #ecfdf5 0%, #f6fef9 100%);
+      border-color: #bbf7d0; color: #065f46;
+    }
+    .prio-chain { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .prio-step { padding: 2px 10px; border-radius: 999px; font-weight: 600; font-size: 11.5px; background: #6366f1; color: #fff; }
+    .priority-banner.payout .prio-step { background: #10b981; }
+    .prio-step-sub { padding: 2px 10px; border-radius: 999px; font-weight: 500; font-size: 11.5px; background: #fff; color: #475569; border: 1px solid #cbd5e1; }
+
+    .fallback-bar {
+      padding: 12px 14px; border-radius: 12px; background: #fafbfd; border: 1px solid var(--e-border);
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    /* 按币种切换配置条 */
+    .ccy-bar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 10px 14px; border-radius: 12px; margin-bottom: 14px;
+      background: #f8f9fe; border: 1px solid #eceffb;
+    }
+    .ccy-bar.payout { background: #f5fbf8; border-color: #dcf3e7; }
+    .ccy-bar-left { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .ccy-bar-label { font-size: 12px; font-weight: 600; color: #475569; }
+    .ccy-tabs { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+    .ccy-tab {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 12px; border-radius: 9px; border: 1px solid var(--e-border);
+      background: #fff; color: #475569; font-size: 12px; font-weight: 600;
+      cursor: pointer; transition: all .13s ease;
+    }
+    .ccy-tab:hover { border-color: #c7ceff; color: #1e293b; }
+    .ccy-tab.active { background: #6366f1; border-color: #6366f1; color: #fff; box-shadow: 0 2px 8px rgba(99,102,241,.22); }
+    .ccy-bar.payout .ccy-tab.active { background: #10b981; border-color: #10b981; box-shadow: 0 2px 8px rgba(16,185,129,.22); }
+    .ccy-cnt { padding: 0 6px; border-radius: 999px; font-size: 10.5px; font-weight: 700; background: #eef0f8; color: #64748b; }
+    .ccy-tab.active .ccy-cnt { background: rgba(255,255,255,.22); color: #fff; }
+
+    /* 产品路由策略卡片 */
+    .route-card {
+      border: 1px solid var(--e-border); border-radius: 14px; background: #fff;
+      padding: 15px 17px; display: flex; flex-direction: column; gap: 12px;
+      transition: opacity .14s ease; box-shadow: 0 2px 10px rgba(99,102,241,.035);
+    }
+    .route-card.off { opacity: .64; border-style: dashed; background: #fafbfd; }
+    .route-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+    .route-meta-grid { display: grid; grid-template-columns: 1.2fr 95px 1.25fr 1.2fr; gap: 10px; }
+    .field label { display: block; font-size: 11.5px; font-weight: 500; color: #64748b; margin-bottom: 4px; }
+    .field .input, .field .select { width: 100%; height: 34px; font-size: 12.5px; }
+
+    .targets-box {
+      background: #f9faff; border: 1px solid #e6e9f8; border-radius: 11px; padding: 11px 13px;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .targets-box.payout { background: #f6fbf8; border-color: #dcf3e7; }
+    .targets-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11.5px; color: #475569; font-weight: 600; }
+    .target-row { display: grid; grid-template-columns: 28px 1fr 120px 30px; gap: 8px; align-items: center; }
+    .target-row .select, .target-row .input { height: 32px; font-size: 12px; width: 100%; }
+    .seq-badge {
+      width: 24px; height: 24px; border-radius: 7px; background: #eef0ff; color: #4f46e5;
+      display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700;
+    }
+    .seq-badge.payout { background: #ecfdf5; color: #047857; }
+    .route-summary { font-size: 11.5px; color: #5b5ce6; background: #f3f4ff; padding: 7px 11px; border-radius: 8px; }
+    .route-summary.payout { color: #047857; background: #ecfdf5; }
+
+    .switch { position: relative; display: inline-flex; align-items: center; cursor: pointer; }
+    .switch input { position: absolute; opacity: 0; width: 0; height: 0; }
+    .switch-track { width: 34px; height: 19px; border-radius: 999px; background: #cbd5e1; position: relative; transition: background .16s ease; }
+    .switch-track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 15px; height: 15px; border-radius: 50%; background: #fff; transition: transform .16s ease; box-shadow: 0 1px 3px rgba(15,23,42,.2); }
+    .switch input:checked + .switch-track { background: #6366f1; }
+    .switch.payout input:checked + .switch-track { background: #10b981; }
+    .switch input:checked + .switch-track::after { transform: translateX(15px); }
+
+    .way-chip-payin {
+      display: inline-flex; align-items: center; gap: 6px; padding: 6px 13px; border-radius: 10px;
+      font-size: 12px; font-weight: 600; cursor: pointer;
+      background: #eef0ff; color: #4f46e5; border: 1px solid #d4d8ff;
+    }
+    .way-chip-payin:hover { background: #e1e5ff; }
+    .way-chip-payout {
+      display: inline-flex; align-items: center; gap: 6px; padding: 6px 13px; border-radius: 10px;
+      font-size: 12px; font-weight: 600; cursor: pointer;
+      background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0;
+    }
+    .way-chip-payout:hover { background: #d1fae5; }
+    .icon-del { border: none; background: transparent; color: #e11d48; cursor: pointer; width: 28px; height: 28px; border-radius: 7px; font-size: 13px; }
+    .icon-del:hover { background: #fff1f2; }
+
+    @media (max-width: 960px) { .route-meta-grid { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 680px) { .route-meta-grid { grid-template-columns: 1fr; } .target-row { grid-template-columns: 26px 1fr 90px 28px; } }
+  </style>
+</head>
+<body>
+  <div class="watermark-overlay"></div>
+  <div style="position:relative;z-index:1;">
+    <!-- 吸顶保存栏（与通道收付产品配置页完全一致） -->
+    <div class="sticky-bar">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="backToList()">← 返回商户组管理</button>
+        <div>
+          <strong style="font-size:15px;color:#0f172a;">商户组收付路由配置（代收 · 代付 · 分币种）</strong>
+          <div style="font-size:11.5px;color:#64748b;margin-top:2px;">仅维护商户组代收 / 代付专属产品路由与兜底策略模板；基础信息与专属域名请前往基础配置页修改</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="openBasicEdit()">🏢 修改基础与域名</button>
+      </div>
+    </div>
+
+    <!-- 目标商户组选择器 -->
+    <div class="card context-card">
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;">
+        <label style="font-size:12.5px;font-weight:600;color:#334155;">目标商户组：</label>
+        <select id="group-selector" class="select" style="min-width:280px;" onchange="onSelectGroup(this.value)"></select>
+      </div>
+      <div id="context-meta" class="context-meta"></div>
+    </div>
+
+    <!-- 代收 / 代付双分栏 -->
+    <div class="biz-tabs" role="tablist">
+      <button type="button" id="tab-btn-payin" class="biz-tab active-payin" onclick="switchBiz('payin')">
+        <span>💳 代收产品路由 (PayIn)</span>
+        <span id="badge-payin-cnt" class="badge badge-indigo">已配 0 条</span>
+      </button>
+      <button type="button" id="tab-btn-payout" class="biz-tab" onclick="switchBiz('payout')">
+        <span>💸 代付产品路由 (PayOut)</span>
+        <span id="badge-payout-cnt" class="badge badge-ok">已配 0 条</span>
+      </button>
+    </div>
+
+    <!-- 代收面板 -->
+    <section id="pane-payin" class="biz-pane active">
+      <div class="priority-banner">
+        <div class="prio-chain">
+          <strong>🧭 商户组代收裁决优先级：</strong>
+          <span class="prio-step">① 商户组代收产品路由（按币种）</span>
+          <span>→ 未命中时回落 →</span>
+          <span class="prio-step-sub">② 代收兜底策略模板</span>
+        </div>
+        <span style="font-size:11.5px;color:#4f46e5;">跨多组归属按优先级 P 值高者优先；商户/代理专属指定优先级更高</span>
+      </div>
+
+      <div class="card section-card">
+        <div class="section-head">
+          <div>
+            <h3>代收兜底策略模板与按币种产品路由</h3>
+            <p>先在下方切换币种，再点击右上角新增该币种下的代收产品路由与调度策略</p>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <button type="button" id="btn-add-payin" class="way-chip-payin" onclick="addProductRoute(1)">+ 新增代收路由策略</button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="saveGroupTradeConfig(1)">💾 保存代收路由</button>
+          </div>
+        </div>
+        <div class="fallback-bar">
+          <div>
+            <strong style="font-size:12.5px;color:#0f172a;">💳 代收兜底策略模板</strong>
+            <div style="font-size:11px;color:#64748b;margin-top:2px;">当本组未配置对应代收产品的专属路由时，自动按所选代收策略模板执行</div>
+          </div>
+          <select id="g-payin-policy" class="select" style="width:300px;"></select>
+        </div>
+        <div id="payin-ccy-bar" class="ccy-bar"></div>
+        <div id="payin-routes-list" style="display:flex;flex-direction:column;gap:12px;"></div>
+      </div>
+    </section>
+
+    <!-- 代付面板 -->
+    <section id="pane-payout" class="biz-pane">
+      <div class="priority-banner payout">
+        <div class="prio-chain">
+          <strong>🧭 商户组代付裁决优先级：</strong>
+          <span class="prio-step">① 商户组代付产品路由（按币种）</span>
+          <span>→ 未命中时回落 →</span>
+          <span class="prio-step-sub">② 代付兜底策略模板</span>
+        </div>
+        <span style="font-size:11.5px;color:#047857;">支持代付专用「通道余额优先」策略；商户/代理专属指定优先级更高</span>
+      </div>
+
+      <div class="card section-card">
+        <div class="section-head">
+          <div>
+            <h3>代付兜底策略模板与按币种产品路由</h3>
+            <p>先在下方切换币种，再点击右上角新增该币种下的代付产品路由与调度策略</p>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <button type="button" id="btn-add-payout" class="way-chip-payout" onclick="addProductRoute(2)">+ 新增代付路由策略</button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="saveGroupTradeConfig(2)">💾 保存代付路由</button>
+          </div>
+        </div>
+        <div class="fallback-bar">
+          <div>
+            <strong style="font-size:12.5px;color:#0f172a;">💸 代付兜底策略模板</strong>
+            <div style="font-size:11px;color:#64748b;margin-top:2px;">当本组未配置对应代付产品的专属路由时，自动按所选代付策略模板执行</div>
+          </div>
+          <select id="g-payout-policy" class="select" style="width:300px;"></select>
+        </div>
+        <div id="payout-ccy-bar" class="ccy-bar payout"></div>
+        <div id="payout-routes-list" style="display:flex;flex-direction:column;gap:12px;"></div>
+      </div>
+    </section>
+  </div>
+
+  <script src="./merchants-data.js"></script>
+  <script src="./routing-data.js"></script>
+  <script>
+    const qs = new URLSearchParams(location.search);
+    const paramId = Number(qs.get('id')) || 0;
+    const paramBiz = qs.get('biz') === 'payout' ? 'payout' : 'payin';
+
+    const RISK_META = {
+      LOW: { label: '低风险放量', cls: 'badge-ok' },
+      NORMAL: { label: '标准风控', cls: 'badge-indigo' },
+      STRICT: { label: '观察严控', cls: 'badge-warn' },
+    };
+
+    const TRADE_METHODS = {
+      1: [
+        { code: 'PIX', name: 'PIX 即时扫码', currencies: ['BRL'] },
+        { code: 'SPEI', name: '墨西哥 SPEI 转账', currencies: ['MXN'] },
+        { code: 'CARD_VISA', name: '国际信用卡 (3DS)', currencies: ['USD', 'EUR', 'GBP', 'BRL'] },
+        { code: 'APPLE_PAY', name: 'Apple Pay', currencies: ['USD', 'BRL', 'EUR'] },
+        { code: 'SEPA_DEBIT', name: 'SEPA 借记', currencies: ['EUR'] },
+      ],
+      2: [
+        { code: 'PIX_PAYOUT', name: 'PIX 即时代付', currencies: ['BRL'] },
+        { code: 'SPEI_PAYOUT', name: 'SPEI 即时代付', currencies: ['MXN'] },
+        { code: 'CLAIM_H5', name: 'H5 链接领款', currencies: ['BRL', 'MXN'] },
+        { code: 'LOCAL_WIRE', name: '本地银行电汇', currencies: ['USD', 'EUR'] },
+      ],
+    };
+
+    const STRATEGY_CATALOG = {
+      '1:PIX': [
+        { code: 'RT_PP_BR_PIX', label: 'PayPlus 巴西主力 PIX 策略 (MID_PP_BR_01)' },
+        { code: 'RT_HP_BR_PIX', label: 'HaiPay 巴西备选 PIX 策略 (HAIPAY_LATAM_01)' },
+        { code: 'RT_PP_SBX_PIX', label: 'PayPlus 沙盒联调 PIX 策略 (MID_PP_SBX_01)' },
+      ],
+      '1:SPEI': [
+        { code: 'RT_HP_MX_SPEI', label: 'HaiPay 墨西哥 SPEI 主通道 (MID_HP_MX_01)' },
+        { code: 'RT_HP_MX_BAK', label: 'HaiPay 墨西哥 SPEI 备用线路' },
+      ],
+      '1:CARD_VISA': [
+        { code: 'RT_PP_US_CARD', label: 'PayPlus 北美 3DS 国际卡 (MID_PP_US_02)' },
+        { code: 'RT_ST_EU_CARD', label: 'Stripe 欧洲卡容灾策略 (MID_EU_CARD_03)' },
+        { code: 'RT_PP_BR_CARD', label: 'PayPlus 巴西本地卡收单 (MID_PP_BR_01)' },
+      ],
+      '1:APPLE_PAY': [
+        { code: 'RT_PP_US_AP', label: 'PayPlus 北美 Apple Pay (MID_PP_US_02)' },
+        { code: 'RT_PP_BR_AP', label: 'PayPlus 巴西 Apple Pay (MID_PP_BR_01)' },
+      ],
+      '1:SEPA_DEBIT': [
+        { code: 'RT_ST_EU_SEPA', label: 'Stripe 欧洲 SEPA 借记策略 (MID_EU_CARD_03)' },
+      ],
+      '2:PIX_PAYOUT': [
+        { code: 'RT_PP_BR_PO', label: 'PayPlus 巴西 D0 极速代付 (MID_PP_BR_01)' },
+        { code: 'RT_HP_BR_PO', label: 'HaiPay 巴西代付容灾策略 (HAIPAY_LATAM_01)' },
+      ],
+      '2:SPEI_PAYOUT': [
+        { code: 'RT_HP_MX_PO', label: 'HaiPay 墨西哥 SPEI 代付主策略 (MID_HP_MX_01)' },
+      ],
+      '2:CLAIM_H5': [
+        { code: 'RT_HP_CLAIM', label: 'HaiPay 拉美 H5 链接领款策略 (MID_HP_MX_01)' },
+      ],
+      '2:LOCAL_WIRE': [
+        { code: 'RT_PP_WIRE', label: 'PayPlus 欧美本地银行电汇 (MID_PP_US_02)' },
+      ],
+    };
+
+    const DISPATCH_LABELS = {
+      WEIGHT: '加权分流', FAILOVER: '主备顺序容灾', ROUND_ROBIN: '顺序轮询',
+      SUCCESS_RATE: '成功率优先', LOWEST_COST: '成本最低优先', LOWEST_LATENCY: '延迟最低优先',
+      CONSEC_FAIL_SWITCH: '连续失败切换', BALANCE_FIRST: '通道余额优先',
+    };
+
+    function loadGroups() {
+      let list = JSON.parse(JSON.stringify(window.TRADEGO_MERCHANT_GROUPS || []));
+      try {
+        const sg = JSON.parse(sessionStorage.getItem('tradego_custom_groups') || 'null');
+        if (Array.isArray(sg) && sg.length) list = sg;
+      } catch {}
+      return list;
+    }
+
+    function loadMerchants() {
+      let list = JSON.parse(JSON.stringify(window.TRADEGO_MERCHANTS || []));
+      try {
+        const gm = JSON.parse(sessionStorage.getItem('tradego_merchant_group_map') || 'null');
+        if (gm && typeof gm === 'object') {
+          list.forEach((m) => { if (Array.isArray(gm[m.id])) m.group_ids = gm[m.id]; });
+        }
+      } catch {}
+      return list;
+    }
+
+    let GROUPS = loadGroups();
+    let MERCHANTS = loadMerchants();
+    let currentGroupId = (paramId && GROUPS.some((g) => g.id === paramId)) ? paramId : (GROUPS[0] ? GROUPS[0].id : 0);
+    const activeCcyByBiz = { 1: '', 2: '' };
+
+    function getCurrentGroup() { return GROUPS.find((g) => g.id === currentGroupId) || GROUPS[0]; }
+    function getStrategyOptions(bizType, code) { return STRATEGY_CATALOG[`${bizType}:${code}`] || [{ code: 'RT_DEFAULT', label: '标准默认通道策略' }]; }
+
+    function toast(message) {
+      if (window.parent !== window) window.parent.postMessage({ type: 'admin:toast', message }, '*');
+      else alert(message);
+    }
+    function backToList() {
+      if (window.parent !== window) window.parent.postMessage({ type: 'admin:open-menu', key: 'groups' }, '*');
+      else location.href = './merchant-groups.html';
+    }
+    function openBasicEdit() {
+      const g = getCurrentGroup();
+      if (!g) return;
+      const url = `./admin-pages/merchant-group-edit.html?id=${g.id}`;
+      if (window.parent !== window) window.parent.postMessage({ type: 'admin:open-tab', id: `group:${g.id}`, title: `基础配置: ${g.group_name}`, url, menu: 'groups' }, '*');
+      else location.href = `./merchant-group-edit.html?id=${g.id}`;
+    }
+
+    function switchBiz(biz) {
+      document.getElementById('tab-btn-payin').className = 'biz-tab' + (biz === 'payin' ? ' active-payin' : '');
+      document.getElementById('tab-btn-payout').className = 'biz-tab' + (biz === 'payout' ? ' active-payout' : '');
+      document.getElementById('pane-payin').classList.toggle('active', biz === 'payin');
+      document.getElementById('pane-payout').classList.toggle('active', biz === 'payout');
+    }
+
+    function getRouteCurrencies(g, bizType) {
+      const set = new Set();
+      (TRADE_METHODS[bizType] || []).forEach((m) => (m.currencies || []).forEach((c) => set.add(c)));
+      (g.product_routes || []).forEach((r) => { if (r.biz_type === bizType && r.currency) set.add(r.currency); });
+      return Array.from(set);
+    }
+
+    function ensureActiveCcy(g, bizType) {
+      const ccys = getRouteCurrencies(g, bizType);
+      if (!activeCcyByBiz[bizType] || !ccys.includes(activeCcyByBiz[bizType])) {
+        const firstConfigured = ccys.find((c) => (g.product_routes || []).some((r) => r.biz_type === bizType && r.currency === c));
+        activeCcyByBiz[bizType] = firstConfigured || ccys[0] || 'BRL';
+      }
+      return { ccys, curCcy: activeCcyByBiz[bizType] };
+    }
+
+    function switchBizCurrency(bizType, ccy) {
+      activeCcyByBiz[bizType] = ccy;
+      renderBizPane(bizType);
+    }
+
+    function populateGroupSelector() {
+      document.getElementById('group-selector').innerHTML = GROUPS.map((g) =>
+        `<option value="${g.id}" ${g.id === currentGroupId ? 'selected' : ''}>[P${g.priority || 50}] ${g.group_name}</option>`
+      ).join('');
+    }
+
+    function populateFallbackPolicies() {
+      const g = getCurrentGroup();
+      if (!g) return;
+      let pols = window.TRADEGO_ROUTING_POLICIES || [];
+      try {
+        const sp = JSON.parse(sessionStorage.getItem('tradego_custom_routing_policies') || 'null');
+        if (Array.isArray(sp)) pols = sp;
+      } catch {}
+
+      const fill = (elId, bizType, curVal, defText, field) => {
+        const opts = pols.filter((p) => (p.biz_type || 1) === bizType && p.status === 1);
+        const sel = document.getElementById(elId);
+        sel.innerHTML = `<option value="${defText}">${defText}</option>` +
+          opts.map((p) => `<option value="${p.policy_name}">${p.policy_name}${p.is_default ? ' [默认]' : ''}</option>`).join('');
+        sel.value = curVal || defText;
+        if (!sel.value) sel.value = defText;
+        sel.onchange = () => { g[field] = sel.value; };
+      };
+      fill('g-payin-policy', 1, g.payin_policy, '按币种默认代收模板', 'payin_policy');
+      fill('g-payout-policy', 2, g.payout_policy, '按币种默认代付模板', 'payout_policy');
+    }
+
+    function renderContext() {
+      const g = getCurrentGroup();
+      if (!g) return;
+      const rk = RISK_META[g.risk_level] || RISK_META.NORMAL;
+      const memCnt = MERCHANTS.filter((m) => (m.group_ids || []).includes(g.id)).length;
+      document.getElementById('context-meta').innerHTML = `
+        <span class="badge badge-indigo mono">优先级 P${g.priority || 50}</span>
+        <span class="badge ${rk.cls}">${rk.label}</span>
+        <span class="badge ${g.status === 1 ? 'badge-ok' : 'badge-slate'} badge-dot">${g.status === 1 ? '启用中' : '已停用'}</span>
+        <span>成员商户：<strong class="mono" style="color:#4f46e5;">${memCnt}</strong> 户</span>
+      `;
+    }
+
+    function renderBizPane(bizType) {
+      const g = getCurrentGroup();
+      if (!g) return;
+      if (!Array.isArray(g.product_routes)) g.product_routes = [];
+
+      const isPayOut = bizType === 2;
+      const bizLbl = isPayOut ? '代付' : '代收';
+      const poCls = isPayOut ? 'payout' : '';
+      const accentColor = isPayOut ? '#047857' : '#4f46e5';
+      const accentBadge = isPayOut ? 'badge-ok' : 'badge-indigo';
+
+      const allBiz = g.product_routes.map((r, rIdx) => ({ r, rIdx })).filter((x) => x.r.biz_type === bizType);
+      document.getElementById(isPayOut ? 'badge-payout-cnt' : 'badge-payin-cnt').textContent = `已配 ${allBiz.length} 条`;
+
+      const { ccys, curCcy } = ensureActiveCcy(g, bizType);
+      document.getElementById(isPayOut ? 'btn-add-payout' : 'btn-add-payin').textContent = `+ 新增 ${curCcy} ${bizLbl}路由策略`;
+
+      const ccyBar = document.getElementById(isPayOut ? 'payout-ccy-bar' : 'payin-ccy-bar');
+      ccyBar.innerHTML = `
+        <div class="ccy-bar-left">
+          <span class="ccy-bar-label">💱 切换配置币种：</span>
+          <div class="ccy-tabs">
+            ${ccys.map((c) => {
+              const cnt = allBiz.filter(({ r }) => r.currency === c).length;
+              return `<button type="button" class="ccy-tab mono ${c === curCcy ? 'active' : ''}" onclick="switchBizCurrency(${bizType}, '${c}')">${c}<span class="ccy-cnt">${cnt}</span></button>`;
+            }).join('')}
+          </div>
+        </div>
+        <span style="font-size:11.5px;color:#64748b;">当前仅展示并配置 <strong class="mono" style="color:${accentColor};">${curCcy}</strong> 币种下的${bizLbl}产品路由</span>
+      `;
+
+      const indexed = allBiz.filter(({ r }) => r.currency === curCcy);
+      const box = document.getElementById(isPayOut ? 'payout-routes-list' : 'payin-routes-list');
+      if (!indexed.length) {
+        box.innerHTML = `<div style="border:1px dashed #cbd5e1;border-radius:14px;padding:28px;text-align:center;font-size:12.5px;color:#94a3b8;">当前币种 <strong class="mono">${curCcy}</strong> 未配置商户组专属${bizLbl}产品路由，所有 ${curCcy} ${bizLbl}订单将按上方「${bizLbl}兜底策略模板」执行；点击右上角「+ 新增 ${curCcy} ${bizLbl}路由策略」可覆盖指定产品。</div>`;
+        return;
+      }
+
+      const allMethods = TRADE_METHODS[bizType] || [];
+      const ccyMethods = allMethods.filter((m) => (m.currencies || []).includes(curCcy));
+      const effectiveMethods = ccyMethods.length ? ccyMethods : allMethods;
+
+      const strategyOpts = [
+        ...(isPayOut ? [['BALANCE_FIRST', '通道余额优先（代付专用 · 优先高余额）']] : []),
+        ['WEIGHT', '加权分流（按权重比例）'],
+        ['FAILOVER', '主备顺序容灾（P1 故障切 P2）'],
+        ['ROUND_ROBIN', '顺序轮询（均匀轮流切通道）'],
+        ['SUCCESS_RATE', '成功率优先（近 5 分钟成功率）'],
+        ['LOWEST_COST', '成本最低优先（按金额试算成本）'],
+        ['LOWEST_LATENCY', '延迟最低优先（实时响应耗时 ms）'],
+        ['CONSEC_FAIL_SWITCH', '连续失败切换（连败 N 笔切下一条）'],
+      ];
+
+      box.innerHTML = indexed.map(({ r, rIdx }) => {
+        const curMethod = allMethods.find((x) => x.code === r.method_code) || effectiveMethods[0];
+        const rowMethods = (curMethod && !effectiveMethods.some((m) => m.code === curMethod.code))
+          ? [curMethod, ...effectiveMethods]
+          : effectiveMethods;
+        const stratOpts = getStrategyOptions(bizType, r.method_code);
+        const totalW = (r.targets || []).reduce((s, t) => s + (Number(t.weight) || 0), 0) || 1;
+        const isSeqMode = r.dispatch_mode === 'FAILOVER' || r.dispatch_mode === 'CONSEC_FAIL_SWITCH';
+
+        const summaryParts = (r.targets || []).map((t, idx) => {
+          const name = (t.label || t.strategy_code || '').split(' (')[0];
+          if (r.dispatch_mode === 'WEIGHT') return `${name} (${Math.round(((Number(t.weight) || 0) / totalW) * 100)}%)`;
+          if (isSeqMode) return `#${idx + 1} ${name}`;
+          return name;
+        });
+
+        const amtTag = (r.min_amount || r.max_amount)
+          ? `<span class="badge ${accentBadge} mono" style="font-size:10.5px;">金额分段 ${r.min_amount || '0'} ~ ${r.max_amount || '∞'}</span>`
+          : '';
+
+        return `
+          <div class="route-card ${r.enabled ? '' : 'off'}">
+            <div class="route-head">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <label class="switch ${poCls}"><input type="checkbox" ${r.enabled ? 'checked' : ''} onchange="toggleRoute(${rIdx}, this.checked)" /><span class="switch-track"></span></label>
+                <span class="badge ${accentBadge}">${isPayOut ? '代付 PayOut' : '代收 PayIn'}</span>
+                <strong style="font-size:13.5px;color:#0f172a;">${curMethod ? curMethod.name : r.method_code}</strong>
+                <span class="badge badge-slate mono">${r.currency}</span>
+                ${amtTag}
+                <span class="badge ${accentBadge}" style="font-size:10.5px;">高于策略模板</span>
+              </div>
+              <button type="button" class="icon-del" title="删除整条产品路由" onclick="removeRoute(${rIdx})">🗑</button>
+            </div>
+
+            <div class="route-meta-grid">
+              <div class="field">
+                <label>${bizLbl}产品</label>
+                <select class="select" onchange="onRouteMethodChange(${rIdx}, this.value)">
+                  ${rowMethods.map((m) => `<option value="${m.code}" ${m.code === r.method_code ? 'selected' : ''}>${m.name} (${m.code})</option>`).join('')}
+                </select>
+              </div>
+              <div class="field">
+                <label>绑定币种</label>
+                <select class="select mono" disabled title="请在上方币种栏切换币种"><option value="${r.currency}" selected>${r.currency}</option></select>
+              </div>
+              <div class="field">
+                <label>调度与切换策略</label>
+                <select class="select" onchange="updateRouteField(${rIdx}, 'dispatch_mode', this.value)">
+                  ${strategyOpts.map(([k, lbl]) => `<option value="${k}" ${r.dispatch_mode === k ? 'selected' : ''}>${lbl}</option>`).join('')}
+                </select>
+              </div>
+              <div class="field">
+                <label>${r.dispatch_mode === 'CONSEC_FAIL_SWITCH' ? '金额分段 / 连败笔数' : '金额分段（留空不限）'}</label>
+                <div style="display:flex;gap:5px;align-items:center;">
+                  <input class="input mono" style="min-width:0;" value="${r.min_amount || ''}" placeholder="最小" oninput="updateRouteField(${rIdx}, 'min_amount', this.value, false)" />
+                  <span style="color:#94a3b8;">~</span>
+                  <input class="input mono" style="min-width:0;" value="${r.max_amount || ''}" placeholder="最大" oninput="updateRouteField(${rIdx}, 'max_amount', this.value, false)" />
+                  ${r.dispatch_mode === 'CONSEC_FAIL_SWITCH' ? `<input class="input mono" style="width:58px;flex-shrink:0;" type="number" min="1" value="${r.consec_switch_cnt || 3}" oninput="updateRouteField(${rIdx}, 'consec_switch_cnt', Math.max(1,Number(this.value)||3), false)" />` : ''}
+                </div>
+              </div>
+            </div>
+
+            <div class="targets-box ${poCls}">
+              <div class="targets-head">
+                <span>指定${bizLbl}产品路由策略（当前 ${(r.targets || []).length} 条，支持单条直连或多条组合）</span>
+                <button type="button" class="btn btn-soft btn-sm" style="padding:3px 10px;font-size:11.5px;" onclick="addTargetStrategy(${rIdx})">+ 追加路由策略</button>
+              </div>
+              ${(r.targets || []).map((t, tIdx) => `
+                <div class="target-row">
+                  <span class="seq-badge ${poCls} mono">${isSeqMode ? 'P' + (tIdx + 1) : tIdx + 1}</span>
+                  <select class="select" onchange="onTargetSelectChange(${rIdx}, ${tIdx}, this.value)">
+                    ${stratOpts.map((o) => `<option value="${o.code}" ${o.code === t.strategy_code ? 'selected' : ''}>${o.label}</option>`).join('')}
+                  </select>
+                  <div style="position:relative;">
+                    <input class="input mono" type="number" min="1" max="1000" value="${t.weight}" oninput="updateTargetWeight(${rIdx}, ${tIdx}, this.value)" />
+                    <span style="position:absolute;right:8px;top:50%;transform:translateY(-50%);font-size:10.5px;color:#94a3b8;pointer-events:none;">${r.dispatch_mode === 'WEIGHT' ? '权重' : '顺序'}</span>
+                  </div>
+                  <button type="button" class="icon-del" title="移除该路由策略" onclick="removeTargetStrategy(${rIdx}, ${tIdx})">✕</button>
+                </div>
+              `).join('')}
+            </div>
+
+            <div class="route-summary ${poCls}">
+              <strong>生效预览（${DISPATCH_LABELS[r.dispatch_mode] || (isPayOut ? '通道余额优先' : '加权分流')}${r.dispatch_mode === 'CONSEC_FAIL_SWITCH' ? ` · 连败 ${r.consec_switch_cnt || 3} 笔切` : ''}）：</strong>
+              ${summaryParts.join(isSeqMode ? ' → ' : ' / ')}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderAll() {
+      renderContext();
+      populateFallbackPolicies();
+      renderBizPane(1);
+      renderBizPane(2);
+    }
+
+    function onSelectGroup(idVal) {
+      currentGroupId = Number(idVal);
+      activeCcyByBiz[1] = '';
+      activeCcyByBiz[2] = '';
+      renderAll();
+    }
+
+    function addProductRoute(bizType) {
+      const g = getCurrentGroup();
+      const { curCcy } = ensureActiveCcy(g, bizType);
+      const allMethods = TRADE_METHODS[bizType] || TRADE_METHODS[1];
+      const ccyMethods = allMethods.filter((m) => (m.currencies || []).includes(curCcy));
+      const methods = ccyMethods.length ? ccyMethods : allMethods;
+      const used = new Set((g.product_routes || []).filter((r) => r.biz_type === bizType && r.currency === curCcy).map((r) => r.method_code));
+      const pick = methods.find((m) => !used.has(m.code)) || methods[0];
+      const opts = getStrategyOptions(bizType, pick.code);
+      g.product_routes.push({
+        id: 'pr_' + Date.now() + '_' + Math.floor(Math.random() * 100),
+        biz_type: bizType, method_code: pick.code, currency: curCcy,
+        min_amount: '', max_amount: '',
+        dispatch_mode: bizType === 2 ? 'BALANCE_FIRST' : 'WEIGHT',
+        consec_switch_cnt: 3, enabled: true,
+        targets: [{ strategy_code: opts[0].code, label: opts[0].label, weight: 100 }],
+      });
+      renderBizPane(bizType);
+    }
+
+    function toggleRoute(rIdx, checked) { const r = getCurrentGroup().product_routes[rIdx]; r.enabled = checked; renderBizPane(r.biz_type); }
+    function removeRoute(rIdx) { const g = getCurrentGroup(); const biz = g.product_routes[rIdx].biz_type; g.product_routes.splice(rIdx, 1); renderBizPane(biz); }
+    function updateRouteField(rIdx, key, val, rerender = true) { const r = getCurrentGroup().product_routes[rIdx]; r[key] = val; if (rerender) renderBizPane(r.biz_type); }
+    function onRouteMethodChange(rIdx, nextCode) {
+      const r = getCurrentGroup().product_routes[rIdx];
+      r.method_code = nextCode;
+      const opts = getStrategyOptions(r.biz_type, nextCode);
+      r.targets = [{ strategy_code: opts[0].code, label: opts[0].label, weight: 100 }];
+      renderBizPane(r.biz_type);
+    }
+    function addTargetStrategy(rIdx) {
+      const r = getCurrentGroup().product_routes[rIdx];
+      const opts = getStrategyOptions(r.biz_type, r.method_code);
+      const used = new Set(r.targets.map((t) => t.strategy_code));
+      const next = opts.find((o) => !used.has(o.code)) || opts[0];
+      r.targets.push({ strategy_code: next.code, label: next.label, weight: 50 });
+      renderBizPane(r.biz_type);
+    }
+    function removeTargetStrategy(rIdx, tIdx) {
+      const r = getCurrentGroup().product_routes[rIdx];
+      if (r.targets.length <= 1) { toast('每条产品路由至少保留 1 个目标路由策略'); return; }
+      r.targets.splice(tIdx, 1);
+      renderBizPane(r.biz_type);
+    }
+    function onTargetSelectChange(rIdx, tIdx, nextCode) {
+      const r = getCurrentGroup().product_routes[rIdx];
+      const hit = getStrategyOptions(r.biz_type, r.method_code).find((o) => o.code === nextCode);
+      r.targets[tIdx].strategy_code = nextCode;
+      r.targets[tIdx].label = hit ? hit.label : nextCode;
+      renderBizPane(r.biz_type);
+    }
+    function updateTargetWeight(rIdx, tIdx, val) { getCurrentGroup().product_routes[rIdx].targets[tIdx].weight = Math.max(1, Number(val) || 1); }
+
+    function saveGroupTradeConfig(bizType) {
+      const g = getCurrentGroup();
+      if (!g) return;
+      const targetBiz = bizType === 2 ? 2 : 1;
+      const bizLabel = targetBiz === 2 ? '代付' : '代收';
+      const latestGroups = loadGroups();
+      const idx = latestGroups.findIndex((x) => x.id === g.id);
+      const curBizRoutes = JSON.parse(JSON.stringify((g.product_routes || []).filter((r) => r.biz_type === targetBiz)));
+      if (idx >= 0) {
+        // 仅落盘当前 Tab 对应的代收/代付路由与兜底策略，保留另一 Tab 已落盘状态
+        const otherSavedRoutes = (latestGroups[idx].product_routes || []).filter((r) => r.biz_type !== targetBiz);
+        const patch = targetBiz === 1
+          ? { payin_policy: document.getElementById('g-payin-policy').value }
+          : { payout_policy: document.getElementById('g-payout-policy').value };
+        latestGroups[idx] = {
+          ...latestGroups[idx],
+          ...patch,
+          product_routes: [...otherSavedRoutes, ...curBizRoutes],
+          updated_at: new Date().toLocaleString('zh-CN', { hour12: false }).slice(0, 16),
+        };
+      }
+      try { sessionStorage.setItem('tradego_custom_groups', JSON.stringify(latestGroups)); } catch {}
+      if (window.parent !== window) {
+        window.parent.postMessage({ type: 'admin:group-saved', groups: latestGroups }, '*');
+      }
+      toast(`已保存商户组「${g.group_name}」${bizLabel}路由配置（共 ${curBizRoutes.length} 条）`);
+    }
+
+    window.addEventListener('message', (e) => {
+      if (!e.data || typeof e.data !== 'object') return;
+      if (e.data.type === 'admin:group-saved' && Array.isArray(e.data.groups)) {
+        const curG = getCurrentGroup();
+        const curDraft = curG ? {
+          product_routes: curG.product_routes,
+          payin_policy: document.getElementById('g-payin-policy').value,
+          payout_policy: document.getElementById('g-payout-policy').value,
+        } : null;
+        GROUPS = JSON.parse(JSON.stringify(e.data.groups));
+        if (curDraft) {
+          const hit = GROUPS.find((x) => x.id === currentGroupId);
+          if (hit) Object.assign(hit, curDraft);
+        }
+        populateGroupSelector();
+        renderContext();
+      }
+    });
+
+    populateGroupSelector();
+    renderAll();
+    switchBiz(paramBiz);
+  </script>
+</body>
+</html>

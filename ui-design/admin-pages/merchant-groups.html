@@ -203,12 +203,23 @@
       const isNew = !id;
       const g = isNew ? null : GROUPS.find((x) => x.id === id);
       const tabId = isNew ? 'group:NEW' : `group:${g.id}`;
-      const title = isNew ? '+ 新增商户组' : `配置: ${g.group_name}`;
+      const title = isNew ? '+ 新增商户组' : `基础配置: ${g.group_name}`;
       const url = `./admin-pages/merchant-group-edit.html${isNew ? '' : `?id=${g.id}`}`;
       if (window.parent !== window) {
         window.parent.postMessage({ type: 'admin:open-tab', id: tabId, title, url, menu: 'groups' }, '*');
       } else {
         location.href = `./merchant-group-edit.html${isNew ? '' : `?id=${g.id}`}`;
+      }
+    }
+
+    function openGroupTradeConfig(id) {
+      const g = GROUPS.find((x) => x.id === id);
+      if (!g) return;
+      const url = `./admin-pages/merchant-group-trade-config.html?id=${g.id}`;
+      if (window.parent !== window) {
+        window.parent.postMessage({ type: 'admin:open-tab', id: `group-trade:${g.id}`, title: `收付配置: ${g.group_name}`, url, menu: 'groups' }, '*');
+      } else {
+        location.href = `./merchant-group-trade-config.html?id=${g.id}`;
       }
     }
 
@@ -417,7 +428,8 @@
             </td>
             <td class="text-right" style="white-space:nowrap;">
               <div style="display:inline-flex;gap:6px;">
-                <button type="button" class="btn btn-soft btn-sm" onclick="openGroupEdit(${g.id})">配置</button>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="openGroupEdit(${g.id})">基础配置</button>
+                <button type="button" class="btn btn-soft btn-sm" onclick="openGroupTradeConfig(${g.id})">收付配置</button>
                 <button type="button" class="btn btn-secondary btn-sm" onclick="openGroupMembers(${g.id})">成员 (${members.length})</button>
                 <button type="button" class="btn btn-secondary btn-sm" style="color:#be123c;" onclick="deleteGroup(${g.id})">删除</button>
               </div>

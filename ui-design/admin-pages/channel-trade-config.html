@@ -131,6 +131,31 @@
     .way-chip-payout { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
     .way-chip-payout:hover { background: #d1fae5; }
 
+    /* 按币种切换配置条 */
+    .ccy-bar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 10px 14px; border-radius: 12px; margin-bottom: 14px;
+      background: #f8f9fe; border: 1px solid #eceffb;
+    }
+    .ccy-bar.payout { background: #f5fbf8; border-color: #dcf3e7; }
+    .ccy-bar-left { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .ccy-bar-label { font-size: 12px; font-weight: 600; color: #475569; }
+    .ccy-tabs { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+    .ccy-tab {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 12px; border-radius: 9px; border: 1px solid var(--e-border);
+      background: #fff; color: #475569; font-size: 12px; font-weight: 600;
+      cursor: pointer; transition: all .13s ease;
+    }
+    .ccy-tab:hover { border-color: #c7ceff; color: #1e293b; }
+    .ccy-tab.active { background: #6366f1; border-color: #6366f1; color: #fff; box-shadow: 0 2px 8px rgba(99,102,241,.22); }
+    .ccy-bar.payout .ccy-tab.active { background: #10b981; border-color: #10b981; box-shadow: 0 2px 8px rgba(16,185,129,.22); }
+    .ccy-cnt {
+      padding: 0 6px; border-radius: 999px; font-size: 10.5px; font-weight: 700;
+      background: #eef0f8; color: #64748b;
+    }
+    .ccy-tab.active .ccy-cnt { background: rgba(255,255,255,.22); color: #fff; }
+
     .icon-btn { width: 30px; height: 30px; border-radius: 8px; border: none; background: transparent; cursor: pointer; }
     .icon-btn:hover:not(:disabled) { background: #fff1f2; }
     .icon-btn:disabled { opacity: .4; cursor: not-allowed; }
@@ -152,10 +177,8 @@
         </div>
       </div>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-        <input id="cost-change-reason" class="input" style="width:210px;height:32px;font-size:12px;" placeholder="成本变更原因（可选，写入记录）" />
         <button type="button" class="btn btn-secondary btn-sm" onclick="openCostLogs()">💰 成本变更记录</button>
         <button type="button" class="btn btn-secondary btn-sm" onclick="openBasicEdit()">🔑 修改通道与密钥</button>
-        <button type="button" class="btn btn-primary btn-sm" onclick="saveTradeConfig()">💾 保存产品配置</button>
       </div>
     </div>
 
@@ -186,10 +209,15 @@
         <div class="section-head">
           <div>
             <h3>代收产品开关、单笔限额与成本费率</h3>
-            <p>点击右上角“新增产品配置”添加一栏，再在下拉框中选择要开放的产品；同一产品可按币种/金额区间配置多档</p>
+            <p>先按币种切换，再点击右上角“新增产品配置”添加一栏并下拉选择该币种下的代收产品；同一产品可按金额区间配置多档</p>
           </div>
-          <div id="payin-chips" style="display:flex;flex-wrap:wrap;gap:8px;"></div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+            <input id="cost-change-reason-payin" class="input" style="width:195px;height:32px;font-size:12px;" placeholder="代收成本变更原因（可选）" />
+            <div id="payin-chips" style="display:flex;flex-wrap:wrap;gap:8px;"></div>
+            <button type="button" class="btn btn-primary btn-sm" onclick="saveTradeConfig(1)">💾 保存代收产品配置</button>
+          </div>
         </div>
+        <div id="payin-ccy-bar" class="ccy-bar"></div>
         <div id="payin-rows" style="display:flex;flex-direction:column;gap:12px;"></div>
       </div>
     </section>
@@ -200,10 +228,15 @@
         <div class="section-head">
           <div>
             <h3>代付产品开关、单笔限额与成本费率</h3>
-            <p>点击右上角“新增产品配置”添加一栏，再在下拉框中选择要开放的代付产品；同一产品可按币种/金额区间配置多档</p>
+            <p>先按币种切换，再点击右上角“新增产品配置”添加一栏并下拉选择该币种下的代付产品；同一产品可按金额区间配置多档</p>
           </div>
-          <div id="payout-chips" style="display:flex;flex-wrap:wrap;gap:8px;"></div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+            <input id="cost-change-reason-payout" class="input" style="width:195px;height:32px;font-size:12px;" placeholder="代付成本变更原因（可选）" />
+            <div id="payout-chips" style="display:flex;flex-wrap:wrap;gap:8px;"></div>
+            <button type="button" class="btn btn-primary btn-sm" onclick="saveTradeConfig(2)">💾 保存代付产品配置</button>
+          </div>
         </div>
+        <div id="payout-ccy-bar" class="ccy-bar payout"></div>
         <div id="payout-rows" style="display:flex;flex-direction:column;gap:12px;"></div>
       </div>
     </section>
@@ -441,7 +474,7 @@
       sel.value = currentAccountCode;
     }
 
-    function onSelectAccount(code) { currentAccountCode = code; renderAll(); }
+    function onSelectAccount(code) { currentAccountCode = code; activeCurrencyByBiz[1] = ''; activeCurrencyByBiz[2] = ''; renderAll(); }
 
     function switchBiz(biz) {
       document.getElementById('pane-payin').classList.toggle('active', biz === 'payin');
@@ -450,34 +483,90 @@
       document.getElementById('tab-btn-payout').className = 'biz-tab' + (biz === 'payout' ? ' active-payout' : '');
     }
 
+    const activeCurrencyByBiz = { 1: '', 2: '' };
+
+    function getChannelCurrencies(bizType) {
+      const ch = getCurrentChannel();
+      const adp = getCurrentAdapter();
+      const acc = getCurrentAccount();
+      const base = (ch && Array.isArray(ch.supported_currencies) && ch.supported_currencies.length)
+        ? ch.supported_currencies
+        : (adp && Array.isArray(adp.currencies) && adp.currencies.length ? adp.currencies : ['USD']);
+      const set = new Set(base);
+      (acc.products || []).forEach((p) => {
+        if (p.biz_type === bizType && p.currency) set.add(p.currency);
+      });
+      return Array.from(set);
+    }
+
+    function ensureActiveCurrency(bizType) {
+      const ccys = getChannelCurrencies(bizType);
+      if (!activeCurrencyByBiz[bizType] || !ccys.includes(activeCurrencyByBiz[bizType])) {
+        activeCurrencyByBiz[bizType] = ccys[0] || 'USD';
+      }
+      return { ccys, curCcy: activeCurrencyByBiz[bizType] };
+    }
+
+    function switchBizCurrency(bizType, ccy) {
+      activeCurrencyByBiz[bizType] = ccy;
+      renderAll();
+    }
+
     function renderBizSection(bizType, chipsId, rowsId) {
       const adp = getCurrentAdapter();
       const acc = getCurrentAccount();
       const ways = adp.tradeWays.filter((w) => w.biz_type === bizType);
       const chipsEl = document.getElementById(chipsId);
       const rowsEl = document.getElementById(rowsId);
+      const ccyBarEl = document.getElementById(bizType === 1 ? 'payin-ccy-bar' : 'payout-ccy-bar');
 
       if (!ways.length) {
         chipsEl.innerHTML = '';
+        if (ccyBarEl) ccyBarEl.style.display = 'none';
         rowsEl.innerHTML = `<div style="border-radius:14px;border:1px dashed #cbd5e1;background:#fafbfd;padding:30px;text-align:center;font-size:12.5px;color:#94a3b8;">
           当前适配器 <strong>${adp.name} (${adp.code})</strong> 暂不支持${bizType === 1 ? '代收' : '代付'}产品。
         </div>`;
         return;
       }
 
-      // 右上角“+ 新增产品配置”按钮：新增一栏空白配置并在卡片内下拉选择具体产品
+      const ch = getCurrentChannel();
+      const chDefaultCcy = (ch.supported_currencies && ch.supported_currencies[0]) || (adp.currencies && adp.currencies[0]) || 'USD';
+      const { ccys, curCcy } = ensureActiveCurrency(bizType);
+      const allBizList = acc.products.map((p, idx) => ({ p, idx })).filter((x) => x.p.biz_type === bizType);
+
+      // 渲染币种切换条（按币种隔离产品配置）
+      if (ccyBarEl) {
+        ccyBarEl.style.display = 'flex';
+        const ccyTabsHtml = ccys.map((c) => {
+          const cnt = allBizList.filter(({ p }) => (p.currency || chDefaultCcy) === c).length;
+          return `<button type="button" class="ccy-tab mono ${c === curCcy ? 'active' : ''}" onclick="switchBizCurrency(${bizType}, '${c}')">${c}<span class="ccy-cnt">${cnt}</span></button>`;
+        }).join('');
+        ccyBarEl.innerHTML = `
+          <div class="ccy-bar-left">
+            <span class="ccy-bar-label">💱 切换配置币种：</span>
+            <div class="ccy-tabs">${ccyTabsHtml}</div>
+          </div>
+          <span style="font-size:11.5px;color:#64748b;">当前仅展示并配置 <strong class="mono" style="color:${bizType === 2 ? '#047857' : '#4f46e5'};">${curCcy}</strong> 币种下的${bizType === 1 ? '代收' : '代付'}产品</span>
+        `;
+      }
+
+      // 仅列出支持当前币种的适配器产品（无交集时兜底展示全部）
+      const ccyWays = ways.filter((w) => !Array.isArray(w.currencies) || !w.currencies.length || w.currencies.includes(curCcy));
+      const effectiveWays = ccyWays.length ? ccyWays : ways;
+
+      // 右上角“+ 新增 {curCcy} 产品配置”按钮：自动绑定当前选中币种
       chipsEl.innerHTML = '';
       const addBtn = document.createElement('button');
       addBtn.type = 'button';
       addBtn.className = 'way-chip ' + (bizType === 1 ? 'way-chip-payin' : 'way-chip-payout');
-      addBtn.innerHTML = '<span>+ 新增产品配置</span>';
+      addBtn.innerHTML = `<span>+ 新增 ${curCcy} 产品配置</span>`;
       addBtn.onclick = () => {
         const newIdx = acc.products.length;
         acc.products.push({
           _uid: genProductUid(),
           biz_type: bizType,
           method_code: '',
-          currency: '',
+          currency: curCcy,
           country_code: '',
           weight: 100,
           min_amount: '10.00',
@@ -499,16 +588,21 @@
       };
       chipsEl.appendChild(addBtn);
 
-      const list = acc.products.map((p, idx) => ({ p, idx })).filter((x) => x.p.biz_type === bizType);
+      const list = allBizList.filter(({ p }) => (p.currency || chDefaultCcy) === curCcy);
       rowsEl.innerHTML = '';
-      const ch = getCurrentChannel();
-      const chDefaultCcy = (ch.supported_currencies && ch.supported_currencies[0]) || (adp.currencies && adp.currencies[0]) || 'USD';
+
+      if (!list.length) {
+        rowsEl.innerHTML = `<div style="border-radius:14px;border:1px dashed #cbd5e1;background:#fafbfd;padding:28px;text-align:center;font-size:12.5px;color:#94a3b8;">
+          当前币种 <strong class="mono">${curCcy}</strong> 尚未配置任何${bizType === 1 ? '代收' : '代付'}产品，点击右上角「+ 新增 ${curCcy} 产品配置」添加。
+        </div>`;
+        return;
+      }
 
       // 统计同业务方向 + 支付方式 + 币种出现次数，提示运营按区间或权重区分同币种多档位（跳过未选产品行）
       const dupCounts = {};
       list.forEach(({ p }) => {
         if (!p.method_code) return;
-        const c = p.currency || chDefaultCcy;
+        const c = p.currency || curCcy;
         const k = `${p.method_code}:${c}`;
         dupCounts[k] = (dupCounts[k] || 0) + 1;
       });
@@ -518,16 +612,16 @@
         const meta = hasMethod ? ways.find((w) => w.method_code === p.method_code) : null;
         const isOn = p.enabled !== false;
         const isAllDay = (p.daily_start_time || '00:00') === '00:00' && (p.daily_end_time || '23:59') === '23:59';
-        const ccy = p.currency || chDefaultCcy;
-        const wayCcys = hasMethod ? getWayCurrencies(bizType, p.method_code) : [];
+        const ccy = p.currency || curCcy;
+        const wayCcys = hasMethod ? getWayCurrencies(bizType, p.method_code) : [curCcy];
         const isUnsupportedCcy = hasMethod && !wayCcys.includes(ccy);
         const isDupCcy = hasMethod && (dupCounts[`${p.method_code}:${ccy}`] || 0) > 1;
+        const optionWays = (hasMethod && meta && !effectiveWays.some((w) => w.method_code === p.method_code))
+          ? [meta, ...effectiveWays]
+          : effectiveWays;
         const methodOptionsHtml = (!hasMethod ? '<option value="" selected>请选择产品</option>' : '') +
-          ways.map((w) => `<option value="${w.method_code}" ${w.method_code === p.method_code ? 'selected' : ''}>${w.name} (${w.method_code})</option>`).join('');
-        const ccyOptionsHtml = hasMethod
-          ? ((isUnsupportedCcy ? `<option value="${ccy}" selected>${ccy}（通道未支持）</option>` : '') +
-            wayCcys.map((c) => `<option value="${c}" ${c === ccy ? 'selected' : ''}>${c}</option>`).join(''))
-          : '<option value="" selected>—</option>';
+          optionWays.map((w) => `<option value="${w.method_code}" ${w.method_code === p.method_code ? 'selected' : ''}>${w.name} (${w.method_code})</option>`).join('');
+        const ccyOptionsHtml = `<option value="${ccy}" selected>${ccy}${isUnsupportedCcy ? '（通道未支持）' : ''}</option>`;
 
         const fees = Array.isArray(p.fees) ? p.fees : (p.fees = []);
         const usedFeeCodes = new Set(fees.map((f) => Number(f.fee_type)));
@@ -599,8 +693,8 @@
               <select class="select" ${isOn ? '' : 'disabled'} onchange="updateMethod(${idx}, this.value)">${methodOptionsHtml}</select>
             </div>
             <div class="field">
-              <label>产品币种</label>
-              <select class="select mono" ${isOn && hasMethod ? '' : 'disabled'} onchange="updateCurrency(${idx}, this.value)">${ccyOptionsHtml}</select>
+              <label>绑定币种</label>
+              <select class="select mono" disabled title="请在上方币种栏切换币种">${ccyOptionsHtml}</select>
             </div>
             <div class="field">
               <label>单笔最小金额 (${ccy})</label>
@@ -746,7 +840,7 @@
       renderAll();
     }
 
-    // 切换产品档位对应的支付方式，并自动补全默认国家与未占用币种
+    // 切换产品档位对应的支付方式，保持绑定当前选中币种并自动补全默认国家
     function updateMethod(idx, val) {
       const acc = getCurrentAccount();
       const p = acc.products[idx];
@@ -755,13 +849,8 @@
       const adp = getCurrentAdapter();
       const way = (adp.tradeWays || []).find((w) => w.biz_type === p.biz_type && w.method_code === val);
       p.country_code = way && Array.isArray(way.countries) ? (way.countries[0] || '') : '';
-      const validCcys = val ? getWayCurrencies(p.biz_type, val) : [];
-      if (!val) {
-        p.currency = '';
-      } else if (!p.currency || !validCcys.includes(p.currency)) {
-        // 先清空自身 currency，避免 pickDefaultCurrency 把当前行误判为已占用
-        p.currency = '';
-        p.currency = pickDefaultCurrency(acc, p.biz_type, val);
+      if (!p.currency) {
+        p.currency = activeCurrencyByBiz[p.biz_type] || getChannelCurrencies(p.biz_type)[0] || 'USD';
       }
       renderAll();
     }
@@ -810,8 +899,9 @@
       renderBizSection(2, 'payout-chips', 'payout-rows');
     }
 
-    // 记录各通道各产品的初始动态费用快照，保存时自动按 fee_type 计算 Diff 生成成本变更日志
+    // 记录各通道各产品的初始动态费用快照与已落盘产品，支持代收/代付分 Tab 独立保存与成本 Diff
     let feeBaselineMap = {};
+    let persistedProductsMap = {};
 
     function toFeeMap(fees) {
       const m = {};
@@ -827,13 +917,15 @@
       return m;
     }
 
-    function snapshotAccountFees(acc) {
-      const map = {};
+    function snapshotAccountFees(acc, bizType) {
+      const prev = feeBaselineMap[acc.account_code] || {};
+      const next = bizType ? { ...prev } : {};
       (acc.products || []).forEach((p, idx) => {
+        if (bizType && p.biz_type !== bizType) return;
         const key = p._uid || `${p.biz_type}:${p.method_code}:${idx}`;
-        map[key] = toFeeMap(p.fees);
+        next[key] = toFeeMap(p.fees);
       });
-      feeBaselineMap[acc.account_code] = map;
+      feeBaselineMap[acc.account_code] = next;
     }
 
     function openCostLogs() {
@@ -853,14 +945,16 @@
       );
     }
 
-    function recordCostChanges(acc, ch) {
+    function recordCostChanges(acc, ch, bizType) {
       const base = feeBaselineMap[acc.account_code] || {};
-      const reasonInput = document.getElementById('cost-change-reason');
-      const reason = (reasonInput && reasonInput.value.trim()) || '收付产品配置页调整通道动态费用明细';
+      const reasonInput = document.getElementById(bizType === 2 ? 'cost-change-reason-payout' : 'cost-change-reason-payin');
+      const bizLabel = bizType === 2 ? '代付' : '代收';
+      const reason = (reasonInput && reasonInput.value.trim()) || `收付产品配置页调整通道${bizLabel}动态费用明细`;
       const nowStr = new Date().toLocaleString('zh-CN', { hour12: false });
       const newEntries = [];
 
       (acc.products || []).forEach((p, idx) => {
+        if (bizType && p.biz_type !== bizType) return;
         const ccy = p.currency || (ch.supported_currencies && ch.supported_currencies[0]) || 'USD';
         const key = p._uid || `${p.biz_type}:${p.method_code}:${idx}`;
         const beforeMap = base[key] || {};
@@ -923,30 +1017,43 @@
         }
         if (reasonInput) reasonInput.value = '';
       }
-      snapshotAccountFees(acc);
+      snapshotAccountFees(acc, bizType);
       return newEntries.length;
     }
 
-    function saveTradeConfig() {
+    function saveTradeConfig(bizType) {
       const acc = getCurrentAccount();
-      if ((acc.products || []).some((p) => !p.method_code)) {
-        toast('存在未选择产品的配置项，请先选择产品或删除该栏');
+      const ch = getCurrentChannel();
+      const chDefaultCcy = (ch.supported_currencies && ch.supported_currencies[0]) || 'USD';
+      const targetBiz = bizType === 2 ? 2 : 1;
+      const bizLabel = targetBiz === 2 ? '代付' : '代收';
+      const bizProducts = (acc.products || []).filter((p) => p.biz_type === targetBiz);
+      const emptyProd = bizProducts.find((p) => !p.method_code);
+      if (emptyProd) {
+        switchBiz(targetBiz === 2 ? 'payout' : 'payin');
+        activeCurrencyByBiz[targetBiz] = emptyProd.currency || chDefaultCcy;
+        renderAll();
+        toast(`币种 ${activeCurrencyByBiz[targetBiz]} 存在未选择产品的${bizLabel}配置项，请先选择产品或删除该栏`);
         return;
       }
-      const ch = getCurrentChannel();
-      const costDiffCnt = recordCostChanges(acc, ch);
-      // 保留所有已配置产品（含启用与停用状态），以便通道列表同步展示各产品的启用/停用标
-      const payload = { ...acc, products: acc.products };
+      const costDiffCnt = recordCostChanges(acc, ch, targetBiz);
+      // 仅落盘当前 Tab 对应的业务类型产品，保留另一 Tab 已落盘状态互不干扰
+      const otherSaved = (persistedProductsMap[acc.account_code] || []).filter((p) => p.biz_type !== targetBiz);
+      const mergedProducts = [...otherSaved, ...JSON.parse(JSON.stringify(bizProducts))];
+      persistedProductsMap[acc.account_code] = mergedProducts;
+      const payload = { ...acc, products: mergedProducts };
       if (window.parent !== window) {
         window.parent.postMessage({ type: 'admin:setup-saved', channel: null, account: payload }, '*');
       }
-      const inOn = acc.products.filter((p) => p.biz_type === 1 && p.enabled !== false).length;
-      const outOn = acc.products.filter((p) => p.biz_type === 2 && p.enabled !== false).length;
+      const onCnt = bizProducts.filter((p) => p.enabled !== false).length;
       const costNote = costDiffCnt ? `，已自动记录 ${costDiffCnt} 条成本变更日志` : '';
-      toast(`已保存 ${acc.account_code} 产品配置（启用代收 ${inOn} 项 / 代付 ${outOn} 项${costNote}）`);
+      toast(`已保存 ${acc.account_code} ${bizLabel}产品配置（启用 ${onCnt} / ${bizProducts.length} 项${costNote}）`);
     }
 
-    ACCOUNTS.forEach((a) => snapshotAccountFees(a));
+    ACCOUNTS.forEach((a) => {
+      snapshotAccountFees(a);
+      persistedProductsMap[a.account_code] = JSON.parse(JSON.stringify(a.products || []));
+    });
     renderSelector();
     renderAll();
   </script>

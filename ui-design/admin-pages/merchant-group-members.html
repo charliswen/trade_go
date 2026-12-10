@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>商户组成员管理</title>
+  <link rel="stylesheet" href="../tokens.css" />
+  <style>
+    body { padding: 18px 28px 84px; background: var(--e-canvas); }
+
+    .sticky-bar {
+      position: sticky; top: 12px; z-index: 12;
+      background: rgba(255,255,255,.95); backdrop-filter: blur(8px);
+      border: 1px solid var(--e-border); border-radius: 16px;
+      padding: 12px 18px; margin-bottom: 16px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+      box-shadow: 0 4px 16px rgba(99,102,241,.07);
+    }
+
+    /* 已绑定成员快览条 */
+    .selected-bar {
+      padding: 14px 18px; margin-bottom: 14px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .sel-chips { display: flex; flex-wrap: wrap; gap: 7px; }
+    .sel-chip {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 10px; border-radius: 999px;
+      background: #eef0ff; border: 1px solid #d5daff; color: #3730a3;
+      font-size: 12px; font-weight: 500;
+    }
+    .sel-chip button {
+      border: none; background: transparent; color: #6366f1; cursor: pointer;
+      font-size: 13px; line-height: 1; padding: 0 2px; border-radius: 999px;
+    }
+    .sel-chip button:hover { background: #dbe0ff; color: #312e81; }
+
+    .filter-card { padding: 13px 16px; margin-bottom: 14px; }
+    .filter-grid { display: grid; grid-template-columns: 2fr repeat(3, 1fr) auto; gap: 10px; align-items: center; }
+    .filter-card .input, .filter-card .select { width: 100%; height: 34px; font-size: 12.5px; }
+
+    .chk-box { width: 16px; height: 16px; accent-color: #6366f1; cursor: pointer; }
+    tr.in-group { background: #fafbff; }
+
+    .cap-tags { display: flex; gap: 4px; flex-wrap: wrap; }
+    .cap-tag { padding: 1px 6px; border-radius: 5px; font-size: 10.5px; font-weight: 500; }
+    .cap-on-in { background: #eef0ff; color: #4f46e5; }
+    .cap-on-out { background: #ecfdf5; color: #047857; }
+    .cap-on-wd { background: #f1f5f9; color: #334155; }
+    .cap-off { background: #f8fafc; color: #cbd5e1; text-decoration: line-through; }
+
+    @media (max-width: 980px) { .filter-grid { grid-template-columns: 1fr 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="watermark-overlay"></div>
+  <div style="position:relative;z-index:1;">
+    <!-- 吸顶身份与操作栏 -->
+    <div class="sticky-bar">
+      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="backToList()">← 返回商户组管理</button>
+        <div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <strong id="hd-title" style="font-size:15.5px;color:#0f172a;">组内成员管理</strong>
+            <span id="hd-prio" class="badge badge-indigo mono">P100</span>
+            <span id="hd-cnt" class="badge badge-ok">已绑定 0 个成员</span>
+          </div>
+          <div id="hd-desc" style="font-size:11.5px;color:#64748b;margin-top:2px;">勾选或移出商户/代理；单个商户支持同时加入多个商户组</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="openGroupConfig()">⚙️ 编辑分组规则</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="saveMembers()">💾 保存成员变更</button>
+      </div>
+    </div>
+
+    <!-- 已绑定成员快览条 -->
+    <div class="card selected-bar">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+        <div style="font-size:12.5px;font-weight:600;color:#0f172a;">
+          当前已加入本商户组的成员（<span id="sel-num" class="mono" style="color:#4f46e5;">0</span>）
+        </div>
+        <div style="display:flex;gap:8px;">
+          <button type="button" class="btn btn-soft btn-sm" onclick="selectAllFiltered()">全选当前筛选结果</button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="clearAllMembers()">清空全部成员</button>
+        </div>
+      </div>
+      <div id="sel-chips" class="sel-chips"></div>
+    </div>
+
+    <!-- 成员检索筛选栏 -->
+    <div class="card filter-card">
+      <div class="filter-grid">
+        <input id="f-kw" class="input" placeholder="搜索商户号 / 名称 / 邮箱..." oninput="renderTable()" />
+        <select id="f-bind" class="select" onchange="renderTable()">
+          <option value="ALL">绑定状态：全部</option>
+          <option value="IN">仅看已加入本组</option>
+          <option value="OUT">仅看未加入本组</option>
+        </select>
+        <select id="f-type" class="select" onchange="renderTable()">
+          <option value="0">主体类型：全部</option>
+          <option value="2">普通商户</option>
+          <option value="1">代理商</option>
+        </select>
+        <select id="f-status" class="select" onchange="renderTable()">
+          <option value="0">运行状态：全部</option>
+          <option value="1">正常</option>
+          <option value="5">观察</option>
+          <option value="3">冻结</option>
+        </select>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="resetFilters()">重置</button>
+      </div>
+    </div>
+
+    <!-- 商户成员多选主表 -->
+    <div class="card table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th style="width:42px;text-align:center;">
+              <input id="chk-all" type="checkbox" class="chk-box" onchange="toggleCheckAll(this.checked)" />
+            </th>
+            <th>商户号 / 名称</th>
+            <th>类型 / 国家</th>
+            <th>当前所属全部商户组（支持多组）</th>
+            <th>业务能力 / 币种</th>
+            <th>运行状态</th>
+            <th class="text-right">操作</th>
+          </tr>
+        </thead>
+        <tbody id="members-tbody"></tbody>
+      </table>
+      <div style="padding:11px 16px;border-top:1px solid var(--e-border);background:#fafbfd;display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#64748b;">
+        <span id="table-summary">共 0 条商户</span>
+        <span style="font-size:11.5px;color:#94a3b8;">勾选调整后点击右上角「保存成员变更」生效并实时同步至商户列表</span>
+      </div>
+    </div>
+  </div>
+
+  <script src="./merchants-data.js"></script>
+  <script>
+    const STATUS_META = {
+      1: { label: '正常', cls: 'badge-ok' },
+      2: { label: '禁用', cls: 'badge-slate' },
+      3: { label: '冻结', cls: 'badge-err' },
+      4: { label: '注销', cls: 'badge-slate' },
+      5: { label: '观察', cls: 'badge-warn' },
+      6: { label: '限流', cls: 'badge-warn' },
+    };
+
+    const qs = new URLSearchParams(location.search);
+    const groupId = Number(qs.get('id')) || 1;
+
+    let GROUPS = JSON.parse(JSON.stringify(window.TRADEGO_MERCHANT_GROUPS));
+    try {
+      const sg = JSON.parse(sessionStorage.getItem('tradego_custom_groups') || 'null');
+      if (Array.isArray(sg)) GROUPS = sg;
+    } catch {}
+
+    let MERCHANTS = JSON.parse(JSON.stringify(window.TRADEGO_MERCHANTS));
+    try {
+      const sm = JSON.parse(sessionStorage.getItem('tradego_custom_merchants') || '[]');
+      sm.forEach((cm) => {
+        const idx = MERCHANTS.findIndex((x) => x.id === cm.id);
+        if (idx >= 0) MERCHANTS[idx] = cm; else MERCHANTS.unshift(cm);
+      });
+      const gm = JSON.parse(sessionStorage.getItem('tradego_merchant_group_map') || 'null');
+      if (gm && typeof gm === 'object') {
+        MERCHANTS.forEach((m) => { if (Array.isArray(gm[m.id])) m.group_ids = gm[m.id]; });
+      }
+    } catch {}
+
+    const group = GROUPS.find((g) => g.id === groupId) || GROUPS[0];
+    const selectedIds = new Set(
+      MERCHANTS.filter((m) => (m.group_ids || []).includes(group.id)).map((m) => m.id)
+    );
+
+    function toast(message) {
+      if (window.parent !== window) window.parent.postMessage({ type: 'admin:toast', message }, '*');
+      else alert(message);
+    }
+
+    function backToList() {
+      if (window.parent !== window) window.parent.postMessage({ type: 'admin:open-menu', key: 'groups' }, '*');
+      else location.href = './merchant-groups.html';
+    }
+
+    function openGroupConfig() {
+      const url = `./admin-pages/merchant-group-edit.html?id=${group.id}`;
+      if (window.parent !== window) {
+        window.parent.postMessage({ type: 'admin:open-tab', id: `group:${group.id}`, title: `配置: ${group.group_name}`, url, menu: 'groups' }, '*');
+      } else {
+        location.href = `./merchant-group-edit.html?id=${group.id}`;
+      }
+    }
+
+    function getFilteredList() {
+      const kw = (document.getElementById('f-kw').value || '').trim().toLowerCase();
+      const bindF = document.getElementById('f-bind').value;
+      const typeF = Number(document.getElementById('f-type').value);
+      const stF = Number(document.getElementById('f-status').value);
+      return MERCHANTS.filter((m) => {
+        const isIn = selectedIds.has(m.id);
+        if (bindF === 'IN' && !isIn) return false;
+        if (bindF === 'OUT' && isIn) return false;
+        if (typeF && m.merchant_type !== typeF) return false;
+        if (stF && m.status !== stF) return false;
+        if (kw && !`${m.merchant_no} ${m.merchant_name} ${m.email}`.toLowerCase().includes(kw)) return false;
+        return true;
+      });
+    }
+
+    function toggleOne(mid) {
+      if (selectedIds.has(mid)) selectedIds.delete(mid);
+      else selectedIds.add(mid);
+      renderSelectedBar();
+      renderTable();
+    }
+
+    function toggleCheckAll(checked) {
+      getFilteredList().forEach((m) => {
+        if (checked) selectedIds.add(m.id);
+        else selectedIds.delete(m.id);
+      });
+      renderSelectedBar();
+      renderTable();
+    }
+
+    function selectAllFiltered() {
+      getFilteredList().forEach((m) => selectedIds.add(m.id));
+      renderSelectedBar();
+      renderTable();
+    }
+
+    function clearAllMembers() {
+      selectedIds.clear();
+      renderSelectedBar();
+      renderTable();
+    }
+
+    function resetFilters() {
+      document.getElementById('f-kw').value = '';
+      document.getElementById('f-bind').value = 'ALL';
+      document.getElementById('f-type').value = '0';
+      document.getElementById('f-status').value = '0';
+      renderTable();
+    }
+
+    function renderSelectedBar() {
+      document.getElementById('hd-title').textContent = `成员管理 · ${group.group_name}`;
+      document.getElementById('hd-prio').textContent = `P${group.priority || 50}`;
+      document.getElementById('hd-cnt').textContent = `已绑定 ${selectedIds.size} 个成员`;
+      document.getElementById('sel-num').textContent = String(selectedIds.size);
+
+      const box = document.getElementById('sel-chips');
+      const members = MERCHANTS.filter((m) => selectedIds.has(m.id));
+      if (!members.length) {
+        box.innerHTML = `<span style="font-size:12px;color:#94a3b8;">当前暂无已加入成员，请在下方列表中勾选商户或代理</span>`;
+        return;
+      }
+      box.innerHTML = members.map((m) => `
+        <span class="sel-chip">
+          <strong class="mono">${m.merchant_no}</strong>
+          <span>${m.merchant_name}</span>
+          <button type="button" title="移出本组" onclick="toggleOne(${m.id})">×</button>
+        </span>
+      `).join('');
+    }
+
+    function renderTable() {
+      const list = getFilteredList();
+      const tbody = document.getElementById('members-tbody');
+      document.getElementById('chk-all').checked = list.length > 0 && list.every((m) => selectedIds.has(m.id));
+
+      if (!list.length) {
+        tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;padding:30px;color:#94a3b8;">无匹配商户</td></tr>`;
+        document.getElementById('table-summary').textContent = `当前筛选匹配 0 / ${MERCHANTS.length} 条商户`;
+        return;
+      }
+
+      tbody.innerHTML = list.map((m) => {
+        const isIn = selectedIds.has(m.id);
+        const st = STATUS_META[m.status] || { label: '未知', cls: 'badge-slate' };
+
+        // 计算预览态下该商户所属的所有商户组
+        const previewSet = new Set(m.group_ids || []);
+        if (isIn) previewSet.add(group.id); else previewSet.delete(group.id);
+        const gBadges = [...previewSet].map((gid) => {
+          const gObj = GROUPS.find((x) => x.id === gid);
+          if (!gObj) return '';
+          const isCur = gid === group.id;
+          return `<span class="badge ${isCur ? 'badge-indigo' : 'badge-slate'}" style="font-size:10.5px;padding:1px 7px;">${isCur ? '★ ' : ''}${gObj.group_name}</span>`;
+        }).join('');
+
+        return `
+          <tr class="${isIn ? 'in-group' : ''}" style="cursor:pointer;" onclick="toggleOne(${m.id})">
+            <td style="text-align:center;" onclick="event.stopPropagation()">
+              <input type="checkbox" class="chk-box" ${isIn ? 'checked' : ''} onchange="toggleOne(${m.id})" />
+            </td>
+            <td>
+              <strong class="mono" style="color:#4f46e5;">${m.merchant_no}</strong>
+              <div style="font-weight:600;color:#0f172a;margin-top:2px;">${m.merchant_name}</div>
+              <div style="font-size:11px;color:#94a3b8;">${m.email || '-'}</div>
+            </td>
+            <td>
+              <div style="display:flex;gap:5px;flex-wrap:wrap;">
+                <span class="badge ${m.merchant_type === 1 ? 'badge-warn' : 'badge-indigo'}">${m.merchant_type === 1 ? '代理' : '商户'}</span>
+                <span class="badge badge-slate mono">${m.country_code || '-'}</span>
+              </div>
+            </td>
+            <td style="max-width:260px;">
+              <div style="display:flex;flex-wrap:wrap;gap:4px;">${gBadges || '<span style="font-size:11px;color:#cbd5e1;">未归属任何组</span>'}</div>
+            </td>
+            <td>
+              <div class="cap-tags">
+                <span class="cap-tag ${m.payin_enabled ? 'cap-on-in' : 'cap-off'}">代收</span>
+                <span class="cap-tag ${m.payout_enabled ? 'cap-on-out' : 'cap-off'}">代付</span>
+                <span class="cap-tag ${m.withdraw_enabled ? 'cap-on-wd' : 'cap-off'}">提现</span>
+              </div>
+              <div class="mono" style="font-size:11px;color:#64748b;margin-top:4px;">${(m.currencies || []).join(' / ') || '-'}</div>
+            </td>
+            <td><span class="badge ${st.cls} badge-dot">${st.label}</span></td>
+            <td class="text-right" onclick="event.stopPropagation()">
+              <button type="button" class="btn ${isIn ? 'btn-secondary' : 'btn-soft'} btn-sm" style="${isIn ? 'color:#be123c;' : ''}" onclick="toggleOne(${m.id})">
+                ${isIn ? '移出本组' : '+ 加入本组'}
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      document.getElementById('table-summary').textContent = `当前筛选匹配 ${list.length} / ${MERCHANTS.length} 条商户`;
+    }
+
+    function saveMembers() {
+      const merchantGroupMap = {};
+      MERCHANTS.forEach((m) => {
+        const set = new Set(m.group_ids || []);
+        if (selectedIds.has(m.id)) set.add(group.id);
+        else set.delete(group.id);
+        m.group_ids = [...set];
+        merchantGroupMap[m.id] = m.group_ids;
+      });
+
+      const gIdx = GROUPS.findIndex((g) => g.id === group.id);
+      if (gIdx >= 0) {
+        GROUPS[gIdx].updated_at = new Date().toLocaleString('zh-CN', { hour12: false }).slice(0, 16);
+      }
+
+      try {
+        sessionStorage.setItem('tradego_custom_groups', JSON.stringify(GROUPS));
+        sessionStorage.setItem('tradego_merchant_group_map', JSON.stringify(merchantGroupMap));
+      } catch {}
+
+      if (window.parent !== window) {
+        window.parent.postMessage({ type: 'admin:group-saved', groups: GROUPS, merchantGroupMap }, '*');
+      }
+      toast(`已保存「${group.group_name}」成员配置（共 ${selectedIds.size} 个成员）并同步至列表`);
+      backToList();
+    }
+
+    renderSelectedBar();
+    renderTable();
+  </script>
+</body>
+</html>

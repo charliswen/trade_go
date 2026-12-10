@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>熔断与切换日志</title>
+  <link rel="stylesheet" href="../tokens.css" />
+  <style>
+    body { padding: 24px 28px 72px; background: var(--e-canvas); }
+    .page-header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 18px; }
+    .page-header h1 { margin: 4px 0 4px; font-size: 20px; font-weight: 700; color: #0f172a; }
+    .page-header p { margin: 0; font-size: 12.5px; color: #64748b; }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(205px, 1fr)); gap: 14px; margin-bottom: 16px; }
+    .kpi-card { padding: 17px 20px; display: flex; flex-direction: column; gap: 7px; }
+    .kpi-head { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: #64748b; font-weight: 500; }
+    .kpi-val { font-size: 24px; font-weight: 700; color: #0f172a; }
+    .kpi-foot { padding-top: 8px; border-top: 1px solid #f2f3f8; font-size: 11.5px; color: #64748b; display: flex; justify-content: space-between; align-items: center; }
+
+    .filter-card { padding: 13px 16px; margin-bottom: 14px; display: flex; flex-direction: column; gap: 10px; }
+    .filter-grid { display: grid; grid-template-columns: 2fr repeat(3, 1fr) auto; gap: 10px; align-items: center; }
+    .filter-time-row {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+      padding-top: 10px; border-top: 1px solid #f1f2f8;
+    }
+    .time-quick { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .tq-btn {
+      border: 1px solid var(--e-border); background: #fff; color: #475569;
+      padding: 4px 10px; border-radius: 8px; font-size: 11.5px; font-weight: 500; cursor: pointer;
+    }
+    .tq-btn:hover { border-color: #c7ceff; color: #0f172a; }
+    .tq-btn.active { background: var(--e-soft-bg); border-color: #a5b4fc; color: var(--e-primary-ink); font-weight: 600; }
+    .time-range-inputs { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 7px; font-size: 12px; color: #64748b; }
+    .time-range-inputs .input { width: 195px; height: 32px; font-size: 12px; }
+    .filter-card .input, .filter-card .select { width: 100%; height: 34px; font-size: 12.5px; }
+    .filter-card .time-range-inputs .input { width: 195px; height: 32px; }
+
+    @media (max-width: 980px) { .filter-grid { grid-template-columns: 1fr 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="watermark-overlay"></div>
+  <div style="position:relative;z-index:1;">
+    <div class="page-header">
+      <div>
+        <span class="badge badge-indigo badge-dot">CIRCUIT BREAKER &amp; ROUTING AUDIT</span>
+        <h1>熔断与切换日志</h1>
+        <p>完整追溯上游通道自动/人工熔断跳闸、半开试探恢复、流量切换与路由策略模板变更事件（统一按服务器时间）。</p>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="openRoutingPage()">🧭 智能路由策略</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="openBreakerPage()">⚡ 通道熔断监控</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="reloadEvents()">↻ 刷新</button>
+        <button type="button" class="btn btn-soft btn-sm" onclick="exportCsv()">⬇ 导出日志 CSV</button>
+      </div>
+    </div>
+
+    <!-- 4 项事件 KPI -->
+    <div class="kpi-grid">
+      <div class="card kpi-card">
+        <div class="kpi-head"><span>累计事件记录</span><span class="badge badge-indigo">实时留痕</span></div>
+        <div class="kpi-val mono" id="kpi-total">5</div>
+        <div class="kpi-foot"><span id="kpi-sys-split">系统自动 3 · 人工操作 2</span></div>
+      </div>
+      <div class="card kpi-card">
+        <div class="kpi-head"><span>熔断跳闸事件 (OPEN)</span><span class="badge badge-err badge-dot">告警</span></div>
+        <div class="kpi-val mono" style="color:#be123c;" id="kpi-trip">2</div>
+        <div class="kpi-foot"><span>自动切离故障通道</span><a href="javascript:void(0)" onclick="quickType('TRIP')" style="color:#be123c;font-weight:600;">仅看熔断 →</a></div>
+      </div>
+      <div class="card kpi-card">
+        <div class="kpi-head"><span>半开探测 / 自动恢复</span><span class="badge badge-ok badge-dot">自愈</span></div>
+        <div class="kpi-val mono" style="color:#047857;" id="kpi-recover">2</div>
+        <div class="kpi-foot"><span>冷却后探测放量与闭合恢复</span></div>
+      </div>
+      <div class="card kpi-card">
+        <div class="kpi-head"><span>路由策略 / 阈值变更</span><span class="badge badge-slate">配置审计</span></div>
+        <div class="kpi-val mono" id="kpi-policy">1</div>
+        <div class="kpi-foot"><span>含模板保存、默认切换与阈值调整</span></div>
+      </div>
+    </div>
+
+    <!-- 多维筛选栏 -->
+    <div class="card filter-card">
+      <div class="filter-grid">
+        <input id="f-kw" class="input" placeholder="搜索通道编码 / 策略模板名 / 触发依据 / 执行方..." oninput="renderTable()" />
+        <select id="f-ccy" class="select mono" onchange="renderTable()">
+          <option value="">币种：全部</option>
+          <option value="BRL">BRL</option>
+          <option value="USD">USD</option>
+          <option value="MXN">MXN</option>
+          <option value="EUR">EUR</option>
+          <option value="GBP">GBP</option>
+        </select>
+        <select id="f-type" class="select" onchange="renderTable()">
+          <option value="">事件类型：全部</option>
+          <option value="TRIP">熔断跳闸 (OPEN)</option>
+          <option value="HALF">半开探测 (HALF_OPEN)</option>
+          <option value="RECOVER">恢复闭合 (CLOSED)</option>
+          <option value="POLICY">策略 / 阈值变更</option>
+        </select>
+        <select id="f-op" class="select" onchange="renderTable()">
+          <option value="">执行方：全部</option>
+          <option value="SYSTEM">系统自动 (system_router)</option>
+          <option value="MANUAL">人工操作 (ops_*)</option>
+        </select>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="resetFilters()">重置</button>
+      </div>
+      <div class="filter-time-row">
+        <div class="time-quick">
+          <span style="font-size:12px;color:#64748b;font-weight:500;">时间范围（服务器时间）：</span>
+          <button type="button" class="tq-btn active" data-range="ALL" onclick="applyQuickRange('ALL')">全部</button>
+          <button type="button" class="tq-btn" data-range="1H" onclick="applyQuickRange('1H')">近 1 小时</button>
+          <button type="button" class="tq-btn" data-range="TODAY" onclick="applyQuickRange('TODAY')">今天</button>
+          <button type="button" class="tq-btn" data-range="7D" onclick="applyQuickRange('7D')">近 7 天</button>
+        </div>
+        <div class="time-range-inputs">
+          <span>起</span>
+          <input id="f-time-start" class="input mono" type="datetime-local" onchange="onCustomTimeChange()" />
+          <span>至</span>
+          <input id="f-time-end" class="input mono" type="datetime-local" onchange="onCustomTimeChange()" />
+        </div>
+      </div>
+    </div>
+
+    <!-- 事件主表 -->
+    <div class="card table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>时间（服务器时间）</th>
+            <th>通道 / 策略对象</th>
+            <th>币种</th>
+            <th>事件动作</th>
+            <th>触发依据 / 详情说明</th>
+            <th>执行方</th>
+          </tr>
+        </thead>
+        <tbody id="events-tbody"></tbody>
+      </table>
+      <div style="padding:11px 16px;border-top:1px solid var(--e-border);background:#fafbfd;display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#64748b;">
+        <span id="table-summary">共 5 条事件日志</span>
+        <span style="font-size:11.5px;color:#94a3b8;">所有手动/自动熔断、半开与策略切换操作均实时同步至本日志页</span>
+      </div>
+    </div>
+  </div>
+
+  <script src="./routing-data.js"></script>
+  <script>
+    let EVENTS = [];
+
+    function notifyHost(message) {
+      if (window.parent !== window) window.parent.postMessage({ type: 'admin:toast', message }, '*');
+      else alert(message);
+    }
+
+    function openRoutingPage() {
+      if (window.parent !== window) window.parent.postMessage({ type: 'admin:open-menu', key: 'routing' }, '*');
+      else location.href = './routing.html';
+    }
+
+    function openBreakerPage() {
+      if (window.parent !== window) window.parent.postMessage({ type: 'admin:open-menu', key: 'circuit-breaker' }, '*');
+      else location.href = './circuit-breaker.html';
+    }
+
+    function loadEvents() {
+      let base = JSON.parse(JSON.stringify(window.TRADEGO_CB_EVENTS || []));
+      try {
+        const stored = JSON.parse(sessionStorage.getItem('tradego_cb_events') || 'null');
+        if (Array.isArray(stored) && stored.length) base = stored;
+      } catch {}
+      EVENTS = base;
+    }
+
+    function reloadEvents() {
+      loadEvents();
+      renderKpis();
+      renderTable();
+      notifyHost('已刷新熔断与切换日志');
+    }
+
+    function detectCcy(ev) {
+      if (ev.currency) return ev.currency;
+      const txt = `${ev.target} ${ev.trigger}`.toUpperCase();
+      for (const c of ['BRL', 'USD', 'MXN', 'EUR', 'GBP']) {
+        if (txt.includes(c)) return c;
+      }
+      return '-';
+    }
+
+    function detectKind(ev) {
+      const a = ev.action || '';
+      if (a.includes('OPEN') && !a.includes('HALF_OPEN') && !a.includes('OPEN →')) return 'TRIP';
+      if (a.includes('熔断') && !a.includes('阈值') && !a.includes('恢复') && !a.includes('半开')) return 'TRIP';
+      if (a.includes('半开') || a.includes('HALF_OPEN')) return 'HALF';
+      if (a.includes('恢复') || a.includes('→ CLOSED')) return 'RECOVER';
+      return 'POLICY';
+    }
+
+    function badgeForKind(k) {
+      if (k === 'TRIP') return 'badge-err';
+      if (k === 'HALF') return 'badge-warn';
+      if (k === 'RECOVER') return 'badge-ok';
+      return 'badge-indigo';
+    }
+
+    function quickType(t) {
+      document.getElementById('f-type').value = t;
+      renderTable();
+    }
+
+    function toLocalInputVal(dt) {
+      const p = (n) => String(n).padStart(2, '0');
+      return `${dt.getFullYear()}-${p(dt.getMonth() + 1)}-${p(dt.getDate())}T${p(dt.getHours())}:${p(dt.getMinutes())}`;
+    }
+
+    function parseEventMs(raw) {
+      if (!raw) return null;
+      const norm = String(raw).trim().replace(/\//g, '-').replace(' ', 'T');
+      const ms = Date.parse(norm);
+      return Number.isFinite(ms) ? ms : null;
+    }
+
+    function setQuickBtnActive(code) {
+      document.querySelectorAll('.tq-btn').forEach((b) => b.classList.toggle('active', b.getAttribute('data-range') === code));
+    }
+
+    function applyQuickRange(code) {
+      setQuickBtnActive(code);
+      const startEl = document.getElementById('f-time-start');
+      const endEl = document.getElementById('f-time-end');
+      if (code === 'ALL') {
+        startEl.value = '';
+        endEl.value = '';
+      } else {
+        // 以最新一条事件时间或当前时间作为参考终点，便于演示数据命中
+        const latestMs = EVENTS.map((e) => parseEventMs(e.time)).filter(Boolean).sort((a, b) => b - a)[0] || Date.now();
+        const end = new Date(Math.max(Date.now(), latestMs));
+        let start = new Date(end.getTime());
+        if (code === '1H') start = new Date(end.getTime() - 3600 * 1000);
+        else if (code === 'TODAY') start.setHours(0, 0, 0, 0);
+        else if (code === '7D') start = new Date(end.getTime() - 7 * 24 * 3600 * 1000);
+        startEl.value = toLocalInputVal(start);
+        endEl.value = toLocalInputVal(end);
+      }
+      renderTable();
+    }
+
+    function onCustomTimeChange() {
+      setQuickBtnActive('');
+      renderTable();
+    }
+
+    function resetFilters() {
+      document.getElementById('f-kw').value = '';
+      document.getElementById('f-ccy').value = '';
+      document.getElementById('f-type').value = '';
+      document.getElementById('f-op').value = '';
+      document.getElementById('f-time-start').value = '';
+      document.getElementById('f-time-end').value = '';
+      setQuickBtnActive('ALL');
+      renderTable();
+    }
+
+    function renderKpis() {
+      const total = EVENTS.length;
+      const sysCnt = EVENTS.filter((e) => e.operator === 'system_router').length;
+      const tripCnt = EVENTS.filter((e) => detectKind(e) === 'TRIP').length;
+      const recCnt = EVENTS.filter((e) => ['HALF', 'RECOVER'].includes(detectKind(e))).length;
+      const polCnt = EVENTS.filter((e) => detectKind(e) === 'POLICY').length;
+
+      document.getElementById('kpi-total').textContent = String(total);
+      document.getElementById('kpi-sys-split').textContent = `系统自动 ${sysCnt} · 人工操作 ${total - sysCnt}`;
+      document.getElementById('kpi-trip').textContent = String(tripCnt);
+      document.getElementById('kpi-recover').textContent = String(recCnt);
+      document.getElementById('kpi-policy').textContent = String(polCnt);
+    }
+
+    function renderTable() {
+      const kw = (document.getElementById('f-kw').value || '').trim().toLowerCase();
+      const ccyF = document.getElementById('f-ccy').value;
+      const typeF = document.getElementById('f-type').value;
+      const opF = document.getElementById('f-op').value;
+      const tStartRaw = document.getElementById('f-time-start').value;
+      const tEndRaw = document.getElementById('f-time-end').value;
+      const tStartMs = tStartRaw ? Date.parse(tStartRaw) : null;
+      const tEndMs = tEndRaw ? Date.parse(tEndRaw) + 59999 : null;
+
+      const list = EVENTS.filter((ev) => {
+        const ccy = detectCcy(ev);
+        const kind = detectKind(ev);
+        const evMs = parseEventMs(ev.time);
+        if (tStartMs !== null && evMs !== null && evMs < tStartMs) return false;
+        if (tEndMs !== null && evMs !== null && evMs > tEndMs) return false;
+        if (ccyF && ccy !== ccyF) return false;
+        if (typeF && kind !== typeF) return false;
+        if (opF === 'SYSTEM' && ev.operator !== 'system_router') return false;
+        if (opF === 'MANUAL' && ev.operator === 'system_router') return false;
+        if (kw && !`${ev.target} ${ev.action} ${ev.trigger} ${ev.operator} ${ccy}`.toLowerCase().includes(kw)) return false;
+        return true;
+      });
+
+      const tbody = document.getElementById('events-tbody');
+      if (!list.length) {
+        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:34px;color:#94a3b8;">当前筛选条件下暂无熔断与切换日志</td></tr>`;
+        document.getElementById('table-summary').textContent = `当前匹配 0 / ${EVENTS.length} 条事件日志`;
+        return;
+      }
+
+      tbody.innerHTML = list.map((ev) => {
+        const ccy = detectCcy(ev);
+        const kind = detectKind(ev);
+        const isSys = ev.operator === 'system_router';
+        return `
+          <tr>
+            <td class="mono" style="color:#64748b;white-space:nowrap;">${ev.time}</td>
+            <td style="font-weight:600;color:#0f172a;">${ev.target}</td>
+            <td>${ccy !== '-' ? `<span class="badge badge-slate mono">${ccy}</span>` : '<span style="color:#cbd5e1;">-</span>'}</td>
+            <td><span class="badge ${badgeForKind(kind)}">${ev.action}</span></td>
+            <td style="color:#475569;">${ev.trigger}</td>
+            <td>
+              <span class="badge ${isSys ? 'badge-slate' : 'badge-indigo'} mono" style="font-size:11px;">${ev.operator}</span>
+            </td>
+          </tr>
+        `;
+      }).join('');
+      document.getElementById('table-summary').textContent = `当前匹配 ${list.length} / ${EVENTS.length} 条事件日志`;
+    }
+
+    function exportCsv() {
+      const header = '时间,通道/策略对象,币种,事件动作,触发依据,执行方\n';
+      const rows = EVENTS.map((e) => `"${e.time}","${e.target}","${detectCcy(e)}","${e.action}","${e.trigger}","${e.operator}"`).join('\n');
+      const blob = new Blob(['\ufeff' + header + rows], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `routing-circuit-events-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      notifyHost('已导出熔断与切换日志 CSV');
+    }
+
+    // 监听智能路由页实时推送的新事件
+    window.addEventListener('message', (e) => {
+      if (e.data && e.data.type === 'admin:cb-event-added' && Array.isArray(e.data.events)) {
+        EVENTS = e.data.events;
+        renderKpis();
+        renderTable();
+      }
+    });
+
+    loadEvents();
+    renderKpis();
+    renderTable();
+  </script>
+</body>
+</html>

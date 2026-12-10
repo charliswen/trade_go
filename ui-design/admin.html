@@ -85,7 +85,7 @@
           <span class="done-dot hide-collapsed" title="已精修"></span>
         </button>
 
-        <div class="nav-cat hide-collapsed">上游通道管理</div>
+        <div class="nav-cat hide-collapsed">通道管理</div>
         <button class="nav-btn" data-menu="channels" onclick="openMenuTab('channels')">
           <span class="nav-btn-left"><span>🔌</span><span class="hide-collapsed">通道列表</span></span>
           <span class="done-dot hide-collapsed" title="已精修"></span>
@@ -94,13 +94,31 @@
           <span class="nav-btn-left"><span>🧩</span><span class="hide-collapsed">适配器能力目录</span></span>
           <span class="done-dot hide-collapsed" title="已精修"></span>
         </button>
-
-        <div class="nav-cat hide-collapsed">商户与路由</div>
-        <button class="nav-btn" data-menu="merchants" onclick="openMenuTab('merchants')">
-          <span class="nav-btn-left"><span>🏢</span><span class="hide-collapsed">商户与代理管理</span></span>
-        </button>
         <button class="nav-btn" data-menu="routing" onclick="openMenuTab('routing')">
-          <span class="nav-btn-left"><span>🧭</span><span class="hide-collapsed">智能路由与熔断</span></span>
+          <span class="nav-btn-left"><span>🧭</span><span class="hide-collapsed">智能路由策略</span></span>
+          <span class="done-dot hide-collapsed" title="已精修"></span>
+        </button>
+        <button class="nav-btn" data-menu="circuit-breaker" onclick="openMenuTab('circuit-breaker')">
+          <span class="nav-btn-left"><span>⚡</span><span class="hide-collapsed">通道熔断监控</span></span>
+          <span class="done-dot hide-collapsed" title="已精修"></span>
+        </button>
+        <button class="nav-btn" data-menu="routing-events" onclick="openMenuTab('routing-events')">
+          <span class="nav-btn-left"><span>📜</span><span class="hide-collapsed">熔断与切换日志</span></span>
+          <span class="done-dot hide-collapsed" title="已精修"></span>
+        </button>
+        <button class="nav-btn" data-menu="channel-cost-logs" onclick="openMenuTab('channel-cost-logs')">
+          <span class="nav-btn-left"><span>💰</span><span class="hide-collapsed">成本变更记录</span></span>
+          <span class="done-dot hide-collapsed" title="已精修"></span>
+        </button>
+
+        <div class="nav-cat hide-collapsed">商户管理</div>
+        <button class="nav-btn" data-menu="merchants" onclick="openMenuTab('merchants')">
+          <span class="nav-btn-left"><span>🏢</span><span class="hide-collapsed">商户列表</span></span>
+          <span class="done-dot hide-collapsed" title="已精修"></span>
+        </button>
+        <button class="nav-btn" data-menu="groups" onclick="openMenuTab('groups')">
+          <span class="nav-btn-left"><span>📁</span><span class="hide-collapsed">商户组管理</span></span>
+          <span class="done-dot hide-collapsed" title="已精修"></span>
         </button>
 
         <div class="nav-cat hide-collapsed">交易与清算</div>
@@ -115,6 +133,10 @@
         </button>
 
         <div class="nav-cat hide-collapsed">稳定性与运维</div>
+        <button class="nav-btn" data-menu="domains" onclick="openMenuTab('domains')">
+          <span class="nav-btn-left"><span>🌐</span><span class="hide-collapsed">域名管理</span></span>
+          <span class="done-dot hide-collapsed" title="已精修"></span>
+        </button>
         <button class="nav-btn" data-menu="monitor" onclick="openMenuTab('monitor')">
           <span class="nav-btn-left"><span>🛡️</span><span class="hide-collapsed">回调队列与容灾探活</span></span>
         </button>
@@ -168,13 +190,18 @@
       overview:  { id: 'overview',  title: '运营总览',         url: './admin-pages/overview.html',      menu: 'overview',  pinned: true },
       channels:      { id: 'channels',     title: '通道列表',       url: './admin-pages/channels.html',            menu: 'channels',     pinned: false },
       setup:         { id: 'setup:NEW',    title: '新建通道与商户', url: './admin-pages/channel-setup.html',        menu: 'channels',     pinned: false },
-      'trade-config':{ id: 'trade-config', title: '收付渠道配置',   url: './admin-pages/channel-trade-config.html', menu: 'channels',     pinned: false },
+      'trade-config':{ id: 'trade-config', title: '收付产品配置',   url: './admin-pages/channel-trade-config.html', menu: 'channels',     pinned: false },
       adapters:  { id: 'adapters',  title: '适配器能力目录',   url: './admin-pages/adapters.html',      menu: 'adapters',  pinned: false },
-      merchants: { id: 'merchants', title: '商户与代理管理',   url: './admin-pages/module-preview.html?m=merchants', menu: 'merchants', pinned: false },
-      routing:   { id: 'routing',   title: '智能路由与熔断',   url: './admin-pages/module-preview.html?m=routing',   menu: 'routing',   pinned: false },
+      merchants:     { id: 'merchants',    title: '商户列表',       url: './admin-pages/merchants.html',           menu: 'merchants',    pinned: false },
+      groups:        { id: 'groups',       title: '商户组管理',     url: './admin-pages/merchant-groups.html',     menu: 'groups',       pinned: false },
+      routing:           { id: 'routing',         title: '智能路由策略',   url: './admin-pages/routing.html',         menu: 'routing',         pinned: false },
+      'circuit-breaker': { id: 'circuit-breaker', title: '通道熔断监控',   url: './admin-pages/circuit-breaker.html', menu: 'circuit-breaker', pinned: false },
+      'routing-events':    { id: 'routing-events',    title: '熔断与切换日志', url: './admin-pages/routing-events.html',    menu: 'routing-events',    pinned: false },
+      'channel-cost-logs': { id: 'channel-cost-logs', title: '成本变更记录',   url: './admin-pages/channel-cost-logs.html', menu: 'channel-cost-logs', pinned: false },
       payin:     { id: 'payin',     title: '代收 / 退款与拒付', url: './admin-pages/module-preview.html?m=payin',     menu: 'payin',     pinned: false },
       payout:    { id: 'payout',    title: '代付审核与冲正',   url: './admin-pages/module-preview.html?m=payout',    menu: 'payout',    pinned: false },
       ledger:    { id: 'ledger',    title: '六池总账与对账',   url: './admin-pages/module-preview.html?m=ledger',    menu: 'ledger',    pinned: false },
+      domains:   { id: 'domains',   title: '域名管理',         url: './admin-pages/domains.html',                    menu: 'domains',   pinned: false },
       monitor:   { id: 'monitor',   title: '回调队列与容灾探活', url: './admin-pages/module-preview.html?m=monitor', menu: 'monitor',   pinned: false },
     };
 
@@ -331,6 +358,70 @@
               channel: data.channel || null,
               account: data.account || null,
             }, '*');
+          }
+        });
+      } else if (data.type === 'admin:merchant-saved' && data.merchant) {
+        // 将商户全景工作台保存后的最新信息同步回已打开的商户列表页与商户组管理页
+        tabs.forEach((t) => {
+          if ((t.id === 'merchants' || t.id === 'groups') && t.frameEl.contentWindow) {
+            t.frameEl.contentWindow.postMessage({ type: 'admin:merchant-saved', merchant: data.merchant }, '*');
+          }
+        });
+      } else if (data.type === 'admin:merchant-created' && data.merchant) {
+        // 将独立开户页新建的商户/代理实时同步回已打开的商户列表页与商户组管理页
+        tabs.forEach((t) => {
+          if ((t.id === 'merchants' || t.id === 'groups') && t.frameEl.contentWindow) {
+            t.frameEl.contentWindow.postMessage({ type: 'admin:merchant-created', merchant: data.merchant }, '*');
+          }
+        });
+      } else if (data.type === 'admin:group-saved') {
+        // 将商户组变更与成员关系实时同步回已打开的商户组管理页与商户列表页
+        tabs.forEach((t) => {
+          if ((t.id === 'groups' || t.id === 'merchants') && t.frameEl.contentWindow) {
+            t.frameEl.contentWindow.postMessage({
+              type: 'admin:group-saved',
+              groups: data.groups,
+              merchantGroupMap: data.merchantGroupMap,
+            }, '*');
+          }
+        });
+      } else if (data.type === 'admin:domain-saved' && data.domain) {
+        // 将独立域名配置页保存后的最新记录实时同步回已打开的域名管理页
+        tabs.forEach((t) => {
+          if (t.id === 'domains' && t.frameEl.contentWindow) {
+            t.frameEl.contentWindow.postMessage({ type: 'admin:domain-saved', domain: data.domain }, '*');
+          }
+        });
+      } else if (data.type === 'admin:routing-saved') {
+        // 将独立路由策略模板保存后的最新记录实时同步回已打开的智能路由与熔断页
+        tabs.forEach((t) => {
+          if (t.id === 'routing' && t.frameEl.contentWindow) {
+            t.frameEl.contentWindow.postMessage({
+              type: 'admin:routing-saved',
+              policies: data.policies,
+              policyName: data.policyName,
+            }, '*');
+          }
+        });
+      } else if (data.type === 'admin:cb-event-added' && Array.isArray(data.events)) {
+        // 将熔断与策略变更事件实时推送给已打开的独立日志页
+        tabs.forEach((t) => {
+          if (t.id === 'routing-events' && t.frameEl.contentWindow) {
+            t.frameEl.contentWindow.postMessage({ type: 'admin:cb-event-added', events: data.events }, '*');
+          }
+        });
+      } else if (data.type === 'admin:cb-state-changed' && Array.isArray(data.breakers)) {
+        // 将通道熔断状态变化实时同步回智能路由策略页（KPI 与模拟演练联动）
+        tabs.forEach((t) => {
+          if (t.id === 'routing' && t.frameEl.contentWindow) {
+            t.frameEl.contentWindow.postMessage({ type: 'admin:cb-state-changed', breakers: data.breakers }, '*');
+          }
+        });
+      } else if (data.type === 'admin:cost-log-added' && Array.isArray(data.logs)) {
+        // 将收付产品配置保存产生的成本变更记录实时同步给所有已打开的成本记录标签页
+        tabs.forEach((t) => {
+          if (t.menu === 'channel-cost-logs' && t.frameEl.contentWindow) {
+            t.frameEl.contentWindow.postMessage({ type: 'admin:cost-log-added', logs: data.logs }, '*');
           }
         });
       }

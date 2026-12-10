@@ -1,0 +1,469 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>域名管理</title>
+  <link rel="stylesheet" href="../tokens.css" />
+  <style>
+    body { padding: 24px 28px 72px; background: var(--e-canvas); }
+    .page-header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 18px; }
+    .page-header h1 { margin: 4px 0 4px; font-size: 20px; font-weight: 700; color: #0f172a; }
+    .page-header p { margin: 0; font-size: 12.5px; color: #64748b; }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-bottom: 18px; }
+    .kpi-card { padding: 18px 20px; display: flex; flex-direction: column; gap: 8px; }
+    .kpi-head { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: #64748b; font-weight: 500; }
+    .kpi-val { font-size: 24px; font-weight: 700; color: #0f172a; }
+    .kpi-foot { padding-top: 8px; border-top: 1px solid #f2f3f8; font-size: 11.5px; color: #64748b; display: flex; justify-content: space-between; align-items: center; }
+
+    /* 域名类型分段胶囊 */
+    .type-tabs {
+      display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px;
+    }
+    .type-tab {
+      border: 1px solid var(--e-border); background: #fff; color: #475569;
+      padding: 8px 14px; border-radius: 11px; font-size: 12.5px; font-weight: 500;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 7px;
+      transition: all .14s ease;
+    }
+    .type-tab:hover { border-color: #c7ceff; color: #0f172a; }
+    .type-tab.active {
+      background: var(--e-soft-bg); border-color: var(--e-soft-border);
+      color: var(--e-primary-ink); font-weight: 600;
+    }
+    .type-cnt {
+      padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 600;
+      background: #f1f5f9; color: #64748b;
+    }
+    .type-tab.active .type-cnt { background: #dfe3ff; color: #4f46e5; }
+
+    .filter-card { padding: 13px 16px; margin-bottom: 14px; }
+    .filter-grid { display: grid; grid-template-columns: 2fr repeat(2, 1fr) auto; gap: 10px; align-items: center; }
+    .filter-card .input, .filter-card .select { width: 100%; height: 34px; font-size: 12.5px; }
+
+    .badge-sky { background: #e0f2fe; color: #0369a1; }
+    .default-crown {
+      display: inline-flex; align-items: center; gap: 3px;
+      padding: 1px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 600;
+      background: #fef3c7; color: #b45309; border: 1px solid #fde68a;
+    }
+    .copy-mini {
+      border: none; background: transparent; color: #94a3b8; cursor: pointer;
+      padding: 1px 5px; border-radius: 5px; font-size: 11px;
+    }
+    .copy-mini:hover { background: #eef0ff; color: var(--e-primary-ink); }
+
+    .switch { position: relative; display: inline-flex; align-items: center; cursor: pointer; }
+    .switch input { position: absolute; opacity: 0; width: 0; height: 0; }
+    .switch-track { width: 34px; height: 19px; border-radius: 999px; background: #cbd5e1; position: relative; transition: background .16s ease; }
+    .switch-track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 15px; height: 15px; border-radius: 50%; background: #fff; transition: transform .16s ease; box-shadow: 0 1px 3px rgba(15,23,42,.2); }
+    .switch input:checked + .switch-track { background: #6366f1; }
+    .switch input:checked + .switch-track::after { transform: translateX(15px); }
+
+    .ssl-bar { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; }
+    .ping-pill {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 1px 7px; border-radius: 6px; font-size: 11px;
+      background: #f1f5f9; color: #334155;
+    }
+
+    @media (max-width: 1040px) { .filter-grid { grid-template-columns: 1fr 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="watermark-overlay"></div>
+  <div style="position:relative;z-index:1;">
+    <div class="page-header">
+      <div>
+        <span class="badge badge-indigo badge-dot">DOMAIN &amp; EDGE ROUTING</span>
+        <h1>域名管理</h1>
+        <p>统一管理平台<strong>登录域名、网关域名、收银台域名、回调域名</strong>的默认主域、DNS 解析校验、TLS 证书周期与 HTTPS 探活检测。</p>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="probeAllDomains()">⚡ 全量探活检测</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="openDomainEdit(null)">+ 新增域名</button>
+      </div>
+    </div>
+
+    <!-- 4 项运营 KPI -->
+    <div class="kpi-grid">
+      <div class="card kpi-card">
+        <div class="kpi-head"><span>已配置域名总数</span><span class="badge badge-indigo" id="kpi-enabled-split">9 启用 · 1 停用</span></div>
+        <div class="kpi-val mono" id="kpi-total">10</div>
+        <div class="kpi-foot" id="kpi-type-dist"><span>登录 3 · 网关 2 · 收银台 3 · 回调 2</span></div>
+      </div>
+      <div class="card kpi-card">
+        <div class="kpi-head"><span>4 类默认主域覆盖</span><span class="badge badge-ok badge-dot" id="kpi-default-badge">全部就绪</span></div>
+        <div class="kpi-val mono" id="kpi-default-cnt">4 / 4</div>
+        <div class="kpi-foot"><span>登录 · 网关 · 收银台 · 回调均已设默认</span></div>
+      </div>
+      <div class="card kpi-card">
+        <div class="kpi-head"><span>TLS 证书预警（≤30 天）</span><span class="badge badge-warn badge-dot">SSL 监控</span></div>
+        <div class="kpi-val mono" style="color:#b45309;" id="kpi-ssl-warn">2</div>
+        <div class="kpi-foot"><span>自动续签与自定义证书统一巡检</span><a href="javascript:void(0)" onclick="quickFilterSslWarn()" style="color:#b45309;font-weight:600;">仅看预警 →</a></div>
+      </div>
+      <div class="card kpi-card">
+        <div class="kpi-head"><span>平均探活延迟 / 解析状态</span><span class="badge badge-ok">HTTPS 200</span></div>
+        <div class="kpi-val mono" id="kpi-avg-ms">30 ms</div>
+        <div class="kpi-foot"><span id="kpi-dns-stat">9 已验证 · 1 待解析</span><span>边缘节点实时探活</span></div>
+      </div>
+    </div>
+
+    <!-- 4 大域名类型快速切换胶囊 -->
+    <div id="type-tabs" class="type-tabs" role="tablist"></div>
+
+    <!-- 组合筛选栏 -->
+    <div class="card filter-card">
+      <div class="filter-grid">
+        <input id="f-kw" class="input" placeholder="搜索域名主机名 / 线路 / 备注..." oninput="renderTable()" />
+        <select id="f-status" class="select" onchange="renderTable()">
+          <option value="0">运行状态：全部</option>
+          <option value="1">启用中</option>
+          <option value="2">已停用</option>
+        </select>
+        <select id="f-ssl" class="select" onchange="renderTable()">
+          <option value="">证书 / 解析：全部</option>
+          <option value="WARN">证书即将到期 (≤30天)</option>
+          <option value="UNVERIFIED">DNS 待验证</option>
+        </select>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="resetFilters()">重置</button>
+      </div>
+    </div>
+
+    <!-- 域名主表 -->
+    <div class="card table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>域名地址与角色</th>
+            <th>域名类型 / 线路</th>
+            <th>DNS 解析与 TLS 证书</th>
+            <th>探活与关联状态</th>
+            <th>启用状态</th>
+            <th class="text-right">操作</th>
+          </tr>
+        </thead>
+        <tbody id="domains-tbody"></tbody>
+      </table>
+      <div style="padding:11px 16px;border-top:1px solid var(--e-border);background:#fafbfd;display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#64748b;">
+        <span id="table-summary">共 10 条域名记录</span>
+        <span class="mono" style="font-size:11.5px;color:#94a3b8;">回调域名统一路径：https://{domain}/webhook/{token}</span>
+      </div>
+    </div>
+  </div>
+
+  <script src="./domains-data.js"></script>
+  <script>
+    const DOMAIN_TYPES = window.TRADEGO_DOMAIN_TYPES;
+    let DOMAINS = JSON.parse(JSON.stringify(window.TRADEGO_DOMAINS));
+    // 合并会话中新增或编辑保存的域名
+    try {
+      const saved = JSON.parse(sessionStorage.getItem('tradego_custom_domains') || '[]');
+      saved.forEach((sd) => {
+        const idx = DOMAINS.findIndex((x) => x.id === sd.id);
+        if (idx >= 0) DOMAINS[idx] = sd;
+        else DOMAINS.unshift(sd);
+      });
+    } catch {}
+
+    let activeType = 'ALL';
+
+    function notifyHost(message) {
+      if (window.parent !== window) window.parent.postMessage({ type: 'admin:toast', message }, '*');
+      else alert(message);
+    }
+
+    function persistDomain(rec) {
+      try {
+        const key = 'tradego_custom_domains';
+        const list = JSON.parse(sessionStorage.getItem(key) || '[]');
+        const idx = list.findIndex((x) => x.id === rec.id);
+        if (idx >= 0) list[idx] = rec; else list.unshift(rec);
+        sessionStorage.setItem(key, JSON.stringify(list));
+      } catch {}
+    }
+
+    function openDomainEdit(id) {
+      const isNew = !id;
+      const d = isNew ? null : DOMAINS.find((x) => x.id === id);
+      const tabId = isNew ? 'domain:NEW' : `domain:${d.id}`;
+      const title = isNew ? '+ 新增域名' : `域名: ${d.domain}`;
+      const url = `./admin-pages/domain-edit.html${isNew ? '' : `?id=${d.id}`}`;
+      if (window.parent !== window) {
+        window.parent.postMessage({ type: 'admin:open-tab', id: tabId, title, url, menu: 'domains' }, '*');
+      } else {
+        location.href = `./domain-edit.html${isNew ? '' : `?id=${d.id}`}`;
+      }
+    }
+
+    function setTypeTab(type) {
+      activeType = type;
+      renderTypeTabs();
+      renderTable();
+    }
+
+    function quickFilterSslWarn() {
+      activeType = 'ALL';
+      document.getElementById('f-ssl').value = 'WARN';
+      renderTypeTabs();
+      renderTable();
+    }
+
+    function resetFilters() {
+      activeType = 'ALL';
+      document.getElementById('f-kw').value = '';
+      document.getElementById('f-status').value = '0';
+      document.getElementById('f-ssl').value = '';
+      renderTypeTabs();
+      renderTable();
+    }
+
+    function renderTypeTabs() {
+      const items = [
+        { code: 'ALL', icon: '🌐', label: '全部域名', cnt: DOMAINS.length },
+        ...Object.values(DOMAIN_TYPES).map((t) => ({
+          code: t.code,
+          icon: t.icon,
+          label: t.label,
+          cnt: DOMAINS.filter((d) => d.type === t.code).length,
+        })),
+      ];
+      document.getElementById('type-tabs').innerHTML = items.map((it) => `
+        <button type="button" class="type-tab ${activeType === it.code ? 'active' : ''}" onclick="setTypeTab('${it.code}')">
+          <span>${it.icon}</span>
+          <span>${it.label}</span>
+          <span class="type-cnt mono">${it.cnt}</span>
+        </button>
+      `).join('');
+    }
+
+    function renderKpis() {
+      const total = DOMAINS.length;
+      const enabled = DOMAINS.filter((d) => d.status === 1).length;
+      document.getElementById('kpi-total').textContent = String(total);
+      document.getElementById('kpi-enabled-split').textContent = `${enabled} 启用 · ${total - enabled} 停用`;
+
+      const typeCounts = Object.values(DOMAIN_TYPES)
+        .map((t) => `${t.label.replace('域名', '')} ${DOMAINS.filter((d) => d.type === t.code).length}`)
+        .join(' · ');
+      document.getElementById('kpi-type-dist').innerHTML = `<span>${typeCounts}</span>`;
+
+      const coveredTypes = Object.keys(DOMAIN_TYPES).filter((code) =>
+        DOMAINS.some((d) => d.type === code && d.is_default && d.status === 1)
+      ).length;
+      document.getElementById('kpi-default-cnt').textContent = `${coveredTypes} / 4`;
+      const defBadge = document.getElementById('kpi-default-badge');
+      defBadge.className = `badge ${coveredTypes === 4 ? 'badge-ok' : 'badge-warn'} badge-dot`;
+      defBadge.textContent = coveredTypes === 4 ? '全部就绪' : '存在缺失';
+
+      const sslWarn = DOMAINS.filter((d) => d.dns_verified && d.ssl_days_left > 0 && d.ssl_days_left <= 30).length;
+      document.getElementById('kpi-ssl-warn').textContent = String(sslWarn);
+
+      const live = DOMAINS.filter((d) => d.status === 1 && d.latency_ms > 0);
+      const avg = live.length ? Math.round(live.reduce((s, d) => s + d.latency_ms, 0) / live.length) : 0;
+      document.getElementById('kpi-avg-ms').textContent = avg ? `${avg} ms` : '-';
+      const verified = DOMAINS.filter((d) => d.dns_verified).length;
+      document.getElementById('kpi-dns-stat').textContent = `${verified} 已验证 · ${total - verified} 待解析`;
+    }
+
+    function copyDomainUrl(domain, type, evt) {
+      evt.stopPropagation();
+      const full = `https://${domain}`;
+      navigator.clipboard.writeText(full).catch(() => {});
+      notifyHost(`已复制域名地址：${full}`);
+    }
+
+    function toggleDomainStatus(id, checked) {
+      const d = DOMAINS.find((x) => x.id === id);
+      if (!d) return;
+      if (!checked && d.is_default) {
+        notifyHost(`「${d.domain}」为当前类型的默认主域，请先将其他域名设为默认后再停用`);
+        renderTable();
+        return;
+      }
+      if (checked && !d.dns_verified) {
+        notifyHost(`「${d.domain}」尚未完成 DNS 解析验证，请先编辑校验 CNAME`);
+        renderTable();
+        return;
+      }
+      d.status = checked ? 1 : 2;
+      persistDomain(d);
+      renderKpis();
+      renderTable();
+      notifyHost(`已${checked ? '启用' : '停用'}域名：${d.domain}`);
+    }
+
+    function setDefaultDomain(id) {
+      const target = DOMAINS.find((x) => x.id === id);
+      if (!target) return;
+      if (target.status !== 1 || !target.dns_verified) {
+        notifyHost('仅已通过 DNS 验证且启用中的域名可设为默认主域');
+        return;
+      }
+      DOMAINS.forEach((d) => {
+        if (d.type === target.type) {
+          d.is_default = d.id === target.id;
+          persistDomain(d);
+        }
+      });
+      renderKpis();
+      renderTable();
+      notifyHost(`已将 ${target.domain} 设为「${DOMAIN_TYPES[target.type].label}」默认主域`);
+    }
+
+    function probeSingle(id) {
+      const d = DOMAINS.find((x) => x.id === id);
+      if (!d) return;
+      const now = new Date().toLocaleString('zh-CN', { hour12: false });
+      d.dns_verified = true;
+      if (!d.ssl_days_left) d.ssl_days_left = 90;
+      d.latency_ms = Math.floor(16 + Math.random() * 34);
+      d.last_check_at = now;
+      persistDomain(d);
+      renderKpis();
+      renderTable();
+      notifyHost(`探活通过：https://${d.domain} · HTTP 200 · ${d.latency_ms}ms`);
+    }
+
+    function probeAllDomains() {
+      const now = new Date().toLocaleString('zh-CN', { hour12: false });
+      let cnt = 0;
+      DOMAINS.forEach((d) => {
+        if (d.status === 1 && d.dns_verified) {
+          d.latency_ms = Math.floor(15 + Math.random() * 35);
+          d.last_check_at = now;
+          cnt++;
+        }
+      });
+      renderKpis();
+      renderTable();
+      notifyHost(`已完成 ${cnt} 个启用域名的全量 HTTPS 探活检测`);
+    }
+
+    function deleteDomain(id) {
+      const d = DOMAINS.find((x) => x.id === id);
+      if (!d) return;
+      if (d.is_default) {
+        notifyHost('默认主域不可删除，请先切换其他域名为默认主域');
+        return;
+      }
+      if (d.type === 'CALLBACK' && d.bound_channels > 0) {
+        notifyHost(`该回调域名正关联 ${d.bound_channels} 条上游通道，请先解绑后再删除`);
+        return;
+      }
+      DOMAINS = DOMAINS.filter((x) => x.id !== id);
+      renderTypeTabs();
+      renderKpis();
+      renderTable();
+      notifyHost(`已删除域名：${d.domain}`);
+    }
+
+    function renderTable() {
+      const kw = (document.getElementById('f-kw').value || '').trim().toLowerCase();
+      const stF = Number(document.getElementById('f-status').value);
+      const sslF = document.getElementById('f-ssl').value;
+
+      const list = DOMAINS.filter((d) => {
+        if (activeType !== 'ALL' && d.type !== activeType) return false;
+        if (stF && d.status !== stF) return false;
+        if (sslF === 'WARN' && !(d.dns_verified && d.ssl_days_left > 0 && d.ssl_days_left <= 30)) return false;
+        if (sslF === 'UNVERIFIED' && d.dns_verified) return false;
+        if (kw && !`${d.domain} ${d.remark} ${d.region}`.toLowerCase().includes(kw)) return false;
+        return true;
+      });
+
+      const tbody = document.getElementById('domains-tbody');
+      if (!list.length) {
+        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:34px;color:#94a3b8;">当前筛选条件下暂无域名记录</td></tr>`;
+        document.getElementById('table-summary').textContent = `当前匹配 0 / ${DOMAINS.length} 条域名记录`;
+        return;
+      }
+
+      tbody.innerHTML = list.map((d) => {
+        const tm = DOMAIN_TYPES[d.type] || DOMAIN_TYPES.GATEWAY;
+
+        const roleHtml = d.type === 'CALLBACK'
+          ? `<div style="font-size:11.5px;color:#334155;margin-top:5px;">已关联 <strong class="mono" style="color:#4f46e5;">${d.bound_channels || 0}</strong> 条上游通道</div>`
+          : '';
+
+        const sslHtml = !d.dns_verified
+          ? `<span class="badge badge-warn">DNS 待验证</span><div class="mono" style="font-size:10.5px;color:#94a3b8;margin-top:4px;">CNAME → ${d.cname_target}</div>`
+          : `
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <span class="badge badge-ok" style="font-size:10.5px;">DNS 已解析</span>
+              <span class="badge ${d.ssl_days_left <= 30 ? 'badge-warn' : 'badge-slate'}" style="font-size:10.5px;">
+                ${d.ssl_mode === 'AUTO' ? '自动证书' : '自定义证书'} · 剩 ${d.ssl_days_left} 天
+              </span>
+            </div>
+            <div class="mono" style="font-size:10.5px;color:#94a3b8;margin-top:4px;">CNAME → ${d.cname_target}</div>
+          `;
+
+        return `
+          <tr>
+            <td style="min-width:250px;">
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <strong class="mono" style="font-size:13px;color:#0f172a;">https://${d.domain}</strong>
+                <button type="button" class="copy-mini" title="复制完整域名" onclick="copyDomainUrl('${d.domain}', '${d.type}', event)">📋</button>
+                ${d.is_default ? '<span class="default-crown">★ 默认主域</span>' : ''}
+              </div>
+              <div style="font-size:11.5px;color:#64748b;margin-top:4px;max-width:340px;">${d.remark || '-'}</div>
+            </td>
+            <td style="min-width:155px;">
+              <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+                <span class="badge ${tm.badgeCls}">${tm.icon} ${tm.label}</span>
+              </div>
+              <div style="font-size:11.5px;color:#64748b;margin-top:5px;">${d.region || '-'}</div>
+            </td>
+            <td style="min-width:210px;">${sslHtml}</td>
+            <td style="min-width:185px;">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                ${d.latency_ms ? `<span class="ping-pill mono">● ${d.latency_ms}ms</span>` : '<span style="font-size:11.5px;color:#94a3b8;">未探测</span>'}
+                <span class="mono" style="font-size:10.5px;color:#94a3b8;">${d.last_check_at || ''}</span>
+              </div>
+              ${roleHtml}
+            </td>
+            <td>
+              <label class="switch" title="${d.status === 1 ? '点击停用' : '点击启用'}">
+                <input type="checkbox" ${d.status === 1 ? 'checked' : ''} onchange="toggleDomainStatus(${d.id}, this.checked)" />
+                <span class="switch-track"></span>
+              </label>
+              <div style="font-size:11px;color:${d.status === 1 ? '#047857' : '#94a3b8'};margin-top:4px;">${d.status === 1 ? '启用中' : '已停用'}</div>
+            </td>
+            <td class="text-right" style="white-space:nowrap;">
+              <div style="display:inline-flex;gap:5px;flex-wrap:wrap;justify-content:flex-end;">
+                <button type="button" class="btn btn-secondary btn-sm" onclick="probeSingle(${d.id})" title="检测 DNS 与 HTTPS 延迟">探活</button>
+                ${!d.is_default ? `<button type="button" class="btn btn-soft btn-sm" onclick="setDefaultDomain(${d.id})">设为默认</button>` : ''}
+                <button type="button" class="btn btn-secondary btn-sm" onclick="openDomainEdit(${d.id})">编辑</button>
+                <button type="button" class="btn btn-secondary btn-sm" style="color:#be123c;" onclick="deleteDomain(${d.id})">删除</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      document.getElementById('table-summary').textContent = `当前筛选匹配 ${list.length} / ${DOMAINS.length} 条域名记录`;
+    }
+
+    // 接收独立编辑页保存后的实时同步
+    window.addEventListener('message', (e) => {
+      if (e.data && e.data.type === 'admin:domain-saved' && e.data.domain) {
+        const rec = e.data.domain;
+        if (rec.is_default) {
+          DOMAINS.forEach((d) => { if (d.type === rec.type) d.is_default = false; });
+        }
+        const idx = DOMAINS.findIndex((x) => x.id === rec.id);
+        if (idx >= 0) DOMAINS[idx] = rec;
+        else DOMAINS.unshift(rec);
+        renderTypeTabs();
+        renderKpis();
+        renderTable();
+      }
+    });
+
+    renderTypeTabs();
+    renderKpis();
+    renderTable();
+  </script>
+</body>
+</html>

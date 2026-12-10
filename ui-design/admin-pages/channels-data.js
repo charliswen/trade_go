@@ -1,4 +1,15 @@
 // 共享的上游通道、适配器与 MID 演示数据集（供 channels.html / channel-setup.html / adapters.html 复用）
+window.TRADEGO_CHANNEL_FEE_TYPES = [
+  { code: 1, name: '成功交易成本', isRebate: false },
+  { code: 2, name: '失败交易成本', isRebate: false },
+  { code: 3, name: '退款成本', isRebate: false },
+  { code: 4, name: '预拒付成本', isRebate: false },
+  { code: 5, name: '正式拒付成本', isRebate: false },
+  { code: 6, name: '3DS验证成本', isRebate: false },
+  { code: 7, name: '预授权/请款成本', isRebate: false },
+  { code: 8, name: '渠道返佣', isRebate: true },
+];
+
 window.TRADEGO_ADAPTERS = {
   payplus: {
     code: 'payplus', name: 'PayPlus 全球收单', desc: '支持巴西 PIX、欧美信用卡、Apple Pay 与全球本地代付',
@@ -71,10 +82,46 @@ window.TRADEGO_ACCOUNTS = [
     daily_limit: '1000000.00', daily_used_pct: 62, monthly_limit: '25000000.00', limit_currency: 'BRL', settle_cycle: 'D0',
     weight: 70, status: 1, egress_proxy: '', remark: '巴西主力 PIX 收付一体户，T+0 回款',
     products: [
-      { biz_type: 1, method_code: 'PIX', currency: 'BRL', country_code: 'BR', enabled: true, weight: 90, min_amount: '10', max_amount: '50,000', fixed_amounts: '', daily_limit: '500,000', cost_rate: '0.012', cost_fixed_fee: '0.20', fail_fee: '0.10', upstream_rebate_rate: '0.003', upstream_rebate_fixed: '0.00', daily_start_time: '00:00', daily_end_time: '23:59' },
-      { biz_type: 1, method_code: 'APPLE_PAY', currency: 'BRL', country_code: 'BR', enabled: true, weight: 30, min_amount: '50', max_amount: '1,000', fixed_amounts: '50,100,200,500,1000', daily_limit: '100,000', cost_rate: '0.025', cost_fixed_fee: '0.30', fail_fee: '0.15', upstream_rebate_rate: '0.005', upstream_rebate_fixed: '0.00', daily_start_time: '08:00', daily_end_time: '22:00' },
-      { biz_type: 1, method_code: 'CARD_VISA', currency: 'BRL', country_code: 'BR', enabled: false, weight: 20, min_amount: '20', max_amount: '10,000', fixed_amounts: '', daily_limit: '200,000', cost_rate: '0.028', cost_fixed_fee: '0.30', fail_fee: '0.15', upstream_rebate_rate: '0', upstream_rebate_fixed: '0.00', daily_start_time: '00:00', daily_end_time: '23:59' },
-      { biz_type: 2, method_code: 'PIX_PAYOUT', currency: 'BRL', country_code: 'BR', enabled: true, weight: 100, min_amount: '20', max_amount: '100,000', fixed_amounts: '', daily_limit: '800,000', cost_rate: '0.005', cost_fixed_fee: '1.50', fail_fee: '0.50', upstream_rebate_rate: '0.002', upstream_rebate_fixed: '0.20', daily_start_time: '06:00', daily_end_time: '23:30' },
+      {
+        biz_type: 1, method_code: 'PIX', currency: 'BRL', country_code: 'BR', enabled: true, weight: 90,
+        min_amount: '10', max_amount: '50,000', fixed_amounts: '', daily_limit: '500,000',
+        daily_start_time: '00:00', daily_end_time: '23:59',
+        fees: [
+          { fee_type: 1, rate: '0.012', fixed_fee: '0.20', min_fee: '0.50', max_fee: '200.00' },
+          { fee_type: 2, rate: '0', fixed_fee: '0.10', min_fee: '0', max_fee: '0' },
+          { fee_type: 3, rate: '0', fixed_fee: '0.50', min_fee: '0', max_fee: '0' },
+          { fee_type: 8, rate: '0.003', fixed_fee: '0.00', min_fee: '0', max_fee: '0' },
+        ],
+      },
+      {
+        biz_type: 1, method_code: 'APPLE_PAY', currency: 'BRL', country_code: 'BR', enabled: true, weight: 30,
+        min_amount: '50', max_amount: '1,000', fixed_amounts: '50,100,200,500,1000', daily_limit: '100,000',
+        daily_start_time: '08:00', daily_end_time: '22:00',
+        fees: [
+          { fee_type: 1, rate: '0.025', fixed_fee: '0.30', min_fee: '1.00', max_fee: '0' },
+          { fee_type: 6, rate: '0', fixed_fee: '0.15', min_fee: '0', max_fee: '0' },
+          { fee_type: 8, rate: '0.005', fixed_fee: '0.00', min_fee: '0', max_fee: '0' },
+        ],
+      },
+      {
+        biz_type: 1, method_code: 'CARD_VISA', currency: 'BRL', country_code: 'BR', enabled: false, weight: 20,
+        min_amount: '20', max_amount: '10,000', fixed_amounts: '', daily_limit: '200,000',
+        daily_start_time: '00:00', daily_end_time: '23:59',
+        fees: [
+          { fee_type: 1, rate: '0.028', fixed_fee: '0.30', min_fee: '0', max_fee: '0' },
+          { fee_type: 5, rate: '0', fixed_fee: '80.00', min_fee: '0', max_fee: '0' },
+        ],
+      },
+      {
+        biz_type: 2, method_code: 'PIX_PAYOUT', currency: 'BRL', country_code: 'BR', enabled: true, weight: 100,
+        min_amount: '20', max_amount: '100,000', fixed_amounts: '', daily_limit: '800,000',
+        daily_start_time: '06:00', daily_end_time: '23:30',
+        fees: [
+          { fee_type: 1, rate: '0.005', fixed_fee: '1.50', min_fee: '2.00', max_fee: '150.00' },
+          { fee_type: 2, rate: '0', fixed_fee: '0.50', min_fee: '0', max_fee: '0' },
+          { fee_type: 8, rate: '0.002', fixed_fee: '0.20', min_fee: '0', max_fee: '0' },
+        ],
+      },
     ],
   },
   {
@@ -85,8 +132,22 @@ window.TRADEGO_ACCOUNTS = [
     daily_limit: '300000.00', daily_used_pct: 89, monthly_limit: '6000000.00', limit_currency: 'USD', settle_cycle: 'T+1',
     weight: 85, status: 1, egress_proxy: 'socks5://egress-us-01:1080', remark: '高转化 3DS2 通道，注意日限额即将触顶',
     products: [
-      { biz_type: 1, method_code: 'CARD_VISA', currency: 'USD', country_code: 'US', enabled: true, weight: 85, min_amount: '5', max_amount: '10,000', daily_limit: '200,000', cost_rate: '0.028', cost_fixed_fee: '0.30' },
-      { biz_type: 1, method_code: 'APPLE_PAY', currency: 'USD', country_code: 'US', enabled: true, weight: 70, min_amount: '5', max_amount: '5,000', daily_limit: '100,000', cost_rate: '0.026', cost_fixed_fee: '0.30' },
+      {
+        biz_type: 1, method_code: 'CARD_VISA', currency: 'USD', country_code: 'US', enabled: true, weight: 85, min_amount: '5', max_amount: '10,000', daily_limit: '200,000',
+        fees: [
+          { fee_type: 1, rate: '0.028', fixed_fee: '0.30', min_fee: '0.50', max_fee: '0' },
+          { fee_type: 4, rate: '0', fixed_fee: '10.00', min_fee: '0', max_fee: '0' },
+          { fee_type: 5, rate: '0', fixed_fee: '25.00', min_fee: '0', max_fee: '0' },
+          { fee_type: 6, rate: '0', fixed_fee: '0.08', min_fee: '0', max_fee: '0' },
+          { fee_type: 7, rate: '0', fixed_fee: '0.10', min_fee: '0', max_fee: '0' },
+        ],
+      },
+      {
+        biz_type: 1, method_code: 'APPLE_PAY', currency: 'USD', country_code: 'US', enabled: true, weight: 70, min_amount: '5', max_amount: '5,000', daily_limit: '100,000',
+        fees: [
+          { fee_type: 1, rate: '0.026', fixed_fee: '0.30', min_fee: '0', max_fee: '0' },
+        ],
+      },
     ],
   },
   {
@@ -96,9 +157,26 @@ window.TRADEGO_ACCOUNTS = [
     daily_limit: '500000.00', daily_used_pct: 38, monthly_limit: '12000000.00', limit_currency: 'MXN', settle_cycle: 'D0',
     weight: 100, status: 1, egress_proxy: '', remark: '支持 SPEI 实时到账与 H5 领款',
     products: [
-      { biz_type: 1, method_code: 'SPEI', currency: 'MXN', country_code: 'MX', enabled: true, weight: 100, min_amount: '100', max_amount: '200,000', daily_limit: '500,000', cost_rate: '0.015', cost_fixed_fee: '3.00' },
-      { biz_type: 2, method_code: 'SPEI_PAYOUT', currency: 'MXN', country_code: 'MX', enabled: true, weight: 95, min_amount: '100', max_amount: '150,000', daily_limit: '400,000', cost_rate: '0.008', cost_fixed_fee: '5.00' },
-      { biz_type: 2, method_code: 'CLAIM_H5', currency: 'MXN', country_code: 'MX', enabled: false, weight: 60, min_amount: '100', max_amount: '50,000', daily_limit: '150,000', cost_rate: '0.010', cost_fixed_fee: '4.00' },
+      {
+        biz_type: 1, method_code: 'SPEI', currency: 'MXN', country_code: 'MX', enabled: true, weight: 100, min_amount: '100', max_amount: '200,000', daily_limit: '500,000',
+        fees: [
+          { fee_type: 1, rate: '0.015', fixed_fee: '3.00', min_fee: '5.00', max_fee: '500.00' },
+          { fee_type: 2, rate: '0', fixed_fee: '1.00', min_fee: '0', max_fee: '0' },
+        ],
+      },
+      {
+        biz_type: 2, method_code: 'SPEI_PAYOUT', currency: 'MXN', country_code: 'MX', enabled: true, weight: 95, min_amount: '100', max_amount: '150,000', daily_limit: '400,000',
+        fees: [
+          { fee_type: 1, rate: '0.008', fixed_fee: '5.00', min_fee: '5.00', max_fee: '300.00' },
+          { fee_type: 2, rate: '0', fixed_fee: '2.00', min_fee: '0', max_fee: '0' },
+        ],
+      },
+      {
+        biz_type: 2, method_code: 'CLAIM_H5', currency: 'MXN', country_code: 'MX', enabled: false, weight: 60, min_amount: '100', max_amount: '50,000', daily_limit: '150,000',
+        fees: [
+          { fee_type: 1, rate: '0.010', fixed_fee: '4.00', min_fee: '0', max_fee: '0' },
+        ],
+      },
     ],
   },
   {
@@ -109,7 +187,14 @@ window.TRADEGO_ACCOUNTS = [
     daily_limit: '200000.00', daily_used_pct: 11, monthly_limit: '4000000.00', limit_currency: 'EUR', settle_cycle: 'T+2',
     weight: 30, status: 2, egress_proxy: '', remark: '近 5 分钟成功率低于阈值，自动熔断半开探测中',
     products: [
-      { biz_type: 1, method_code: 'CARD_VISA', currency: 'EUR', country_code: 'DE', enabled: true, weight: 30, min_amount: '1', max_amount: '5,000', daily_limit: '200,000', cost_rate: '0.025', cost_fixed_fee: '0.25' },
+      {
+        biz_type: 1, method_code: 'CARD_VISA', currency: 'EUR', country_code: 'DE', enabled: true, weight: 30, min_amount: '1', max_amount: '5,000', daily_limit: '200,000',
+        fees: [
+          { fee_type: 1, rate: '0.025', fixed_fee: '0.25', min_fee: '0', max_fee: '0' },
+          { fee_type: 5, rate: '0', fixed_fee: '15.00', min_fee: '0', max_fee: '0' },
+          { fee_type: 6, rate: '0', fixed_fee: '0.05', min_fee: '0', max_fee: '0' },
+        ],
+      },
     ],
   },
   {
@@ -119,5 +204,78 @@ window.TRADEGO_ACCOUNTS = [
     daily_limit: '0', daily_used_pct: 0, monthly_limit: '0', limit_currency: 'USD', settle_cycle: 'T+1',
     weight: 100, status: 1, egress_proxy: '', remark: '待补全测试私钥后供商户联调使用',
     products: [],
+  },
+];
+
+// 通道成本变更审计记录（支持 1~8 类动态费用项：百分比 / 固定值 / 最小值 / 最大值完整前后快照）
+window.TRADEGO_CHANNEL_COST_LOGS = [
+  {
+    id: 'cl_1001',
+    time: '2026-12-09 16:40:18',
+    account_code: 'MID_PP_BR_01',
+    account_name: 'PayPlus 巴西主力 PIX 户',
+    adapter_code: 'payplus',
+    biz_type: 1,
+    method_code: 'PIX',
+    currency: 'BRL',
+    changes: [
+      { fee_type: 1, kind: 'MODIFIED', before: { rate: '0.015', fixed_fee: '0.25', min_fee: '0.50', max_fee: '300.00' }, after: { rate: '0.012', fixed_fee: '0.20', min_fee: '0.50', max_fee: '200.00' } },
+      { fee_type: 8, kind: 'MODIFIED', before: { rate: '0.002', fixed_fee: '0.00', min_fee: '0', max_fee: '0' }, after: { rate: '0.003', fixed_fee: '0.00', min_fee: '0', max_fee: '0' } },
+    ],
+    direction: 'DOWN',
+    operator: 'ops_superadmin',
+    reason: '月交易额破 2000 万 BRL，上游阶梯降价（封顶下调至 200 BRL）并提高渠道返佣',
+  },
+  {
+    id: 'cl_1002',
+    time: '2026-12-09 11:15:42',
+    account_code: 'MID_PP_US_02',
+    account_name: 'PayPlus 北美国际卡户',
+    adapter_code: 'payplus',
+    biz_type: 1,
+    method_code: 'CARD_VISA',
+    currency: 'USD',
+    changes: [
+      { fee_type: 1, kind: 'MODIFIED', before: { rate: '0.025', fixed_fee: '0.30', min_fee: '0.50', max_fee: '0' }, after: { rate: '0.028', fixed_fee: '0.30', min_fee: '0.50', max_fee: '0' } },
+      { fee_type: 5, kind: 'MODIFIED', before: { rate: '0', fixed_fee: '20.00', min_fee: '0', max_fee: '0' }, after: { rate: '0', fixed_fee: '25.00', min_fee: '0', max_fee: '0' } },
+      { fee_type: 6, kind: 'ADDED', before: null, after: { rate: '0', fixed_fee: '0.08', min_fee: '0', max_fee: '0' } },
+    ],
+    direction: 'UP',
+    operator: 'finance_lead',
+    reason: '卡组织跨境交换费与正式拒付成本上调，并新增 3DS 验证单笔成本',
+  },
+  {
+    id: 'cl_1003',
+    time: '2026-12-08 19:22:09',
+    account_code: 'MID_PP_BR_01',
+    account_name: 'PayPlus 巴西主力 PIX 户',
+    adapter_code: 'payplus',
+    biz_type: 2,
+    method_code: 'PIX_PAYOUT',
+    currency: 'BRL',
+    changes: [
+      { fee_type: 1, kind: 'MODIFIED', before: { rate: '0.006', fixed_fee: '1.80', min_fee: '2.00', max_fee: '200.00' }, after: { rate: '0.005', fixed_fee: '1.50', min_fee: '2.00', max_fee: '150.00' } },
+      { fee_type: 2, kind: 'MODIFIED', before: { rate: '0', fixed_fee: '0.80', min_fee: '0', max_fee: '0' }, after: { rate: '0', fixed_fee: '0.50', min_fee: '0', max_fee: '0' } },
+    ],
+    direction: 'DOWN',
+    operator: 'ops_superadmin',
+    reason: '新签巴西 D0 代付协议，全面下调成功出款成本与失败退票成本',
+  },
+  {
+    id: 'cl_1004',
+    time: '2026-12-07 14:05:33',
+    account_code: 'MID_HP_MX_01',
+    account_name: 'HaiPay 墨西哥 SPEI 主户',
+    adapter_code: 'haipay',
+    biz_type: 1,
+    method_code: 'SPEI',
+    currency: 'MXN',
+    changes: [
+      { fee_type: 2, kind: 'ADDED', before: null, after: { rate: '0', fixed_fee: '1.00', min_fee: '0', max_fee: '0' } },
+      { fee_type: 3, kind: 'REMOVED', before: { rate: '0', fixed_fee: '2.00', min_fee: '0', max_fee: '0' }, after: null },
+    ],
+    direction: 'ADJUST',
+    operator: 'finance_lead',
+    reason: '上游免除 SPEI 退款成本，补充录入失败交易单笔成本',
   },
 ];

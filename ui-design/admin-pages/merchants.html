@@ -1,0 +1,609 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>商户列表</title>
+  <link rel="stylesheet" href="../tokens.css" />
+  <style>
+    body { padding: 24px 28px 72px; background: var(--e-canvas); }
+    .page-header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 18px; }
+    .page-header h1 { margin: 4px 0 4px; font-size: 20px; font-weight: 700; color: #0f172a; }
+    .page-header p { margin: 0; font-size: 12.5px; color: #64748b; }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-bottom: 18px; }
+    .kpi-card { padding: 18px 20px; display: flex; flex-direction: column; gap: 8px; }
+    .kpi-head { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: #64748b; font-weight: 500; }
+    .kpi-val { font-size: 24px; font-weight: 700; color: #0f172a; }
+    .kpi-foot { padding-top: 8px; border-top: 1px solid #f2f3f8; font-size: 11.5px; color: #64748b; display: flex; justify-content: space-between; align-items: center; }
+
+    .top-switch {
+      display: inline-flex; padding: 3px; border-radius: 11px;
+      background: #fff; border: 1px solid var(--e-border); gap: 3px; margin-bottom: 14px;
+    }
+    .sw-btn { border: none; background: transparent; padding: 6px 14px; border-radius: 8px; font-size: 12.5px; font-weight: 500; color: #64748b; cursor: pointer; }
+    .sw-btn.active { background: var(--e-soft-bg); color: var(--e-primary-ink); font-weight: 600; }
+
+    .filter-card { padding: 14px 16px; margin-bottom: 14px; }
+    .filter-grid { display: grid; grid-template-columns: 2fr repeat(5, 1fr); gap: 10px; }
+    .filter-card .input, .filter-card .select { width: 100%; height: 34px; font-size: 12.5px; }
+
+    /* 多币种资金池对齐矩阵 */
+    .bal-box {
+      min-width: 440px;
+      border: 1px solid #edf0f7;
+      border-radius: 10px;
+      background: #fcfdff;
+      overflow: hidden;
+    }
+    .bal-grid {
+      display: grid;
+      grid-template-columns: 44px repeat(5, minmax(74px, 1fr));
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+    }
+    .bal-head {
+      background: #f5f6fc;
+      border-bottom: 1px solid #edf0f7;
+      font-size: 10.5px;
+      font-weight: 600;
+      color: #64748b;
+    }
+    .bal-head span:not(:first-child) { text-align: right; }
+    .bal-row {
+      font-size: 11.5px;
+      border-top: 1px solid #f2f4fa;
+      transition: background .12s ease;
+    }
+    .bal-row:first-of-type { border-top: none; }
+    .bal-row.match-ccy { background: #eef0ff; }
+    .bal-cell { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .bal-ccy-pill {
+      display: inline-flex; align-items: center; justify-content: center;
+      padding: 1px 6px; border-radius: 5px; font-size: 10.5px; font-weight: 700;
+      background: #eef0ff; color: #4f46e5;
+    }
+    .val-avail { font-weight: 700; color: #0f172a; }
+    .val-adv { font-weight: 600; color: #b45309; }
+    .val-res { font-weight: 600; color: #4f46e5; cursor: help; border-bottom: 1px dashed #c7ceff; }
+    .val-pend { color: #475569; }
+    .val-frz { font-weight: 600; color: #be123c; }
+    .val-zero { color: #cbd5e1; font-weight: 400; }
+    .bal-toggle {
+      width: 100%; border: none; border-top: 1px dashed #e6e9f4;
+      background: #f9faff; color: #5b5ce6; font-size: 11px; font-weight: 500;
+      padding: 4px 10px; cursor: pointer; text-align: center;
+    }
+    .bal-toggle:hover { background: #eef0ff; }
+
+    .cap-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+    .cap-tag { padding: 2px 7px; border-radius: 6px; font-size: 11px; font-weight: 500; }
+    .cap-on-in { background: #eef0ff; color: #4f46e5; }
+    .cap-on-out { background: #ecfdf5; color: #047857; }
+    .cap-on-wd { background: #f1f5f9; color: #334155; }
+    .cap-off { background: #f8fafc; color: #cbd5e1; text-decoration: line-through; }
+
+    .copy-mini {
+      border: none; background: transparent; color: #94a3b8; cursor: pointer;
+      padding: 1px 4px; border-radius: 5px; font-size: 11px;
+    }
+    .copy-mini:hover { background: #eef0ff; color: var(--e-primary-ink); }
+
+    .icon-btn { width: 32px; height: 32px; border-radius: 9px; border: 1px solid transparent; background: transparent; color: #64748b; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+    .icon-btn:hover { background: #f4f5ff; color: var(--e-primary-ink); }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .field label { display: block; font-size: 12px; font-weight: 500; color: #475569; margin-bottom: 5px; }
+    .field .input, .field .select { width: 100%; }
+    .textarea { width: 100%; border-radius: 12px; border: 1px solid var(--e-border-strong); padding: 9px 12px; font-size: 12.5px; outline: none; }
+
+    .cred-box { background: #f7f8ff; border: 1px solid #dfe3ff; border-radius: 12px; padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+
+    @media (max-width: 1120px) { .filter-grid { grid-template-columns: repeat(3, 1fr); } }
+    @media (max-width: 720px) { .filter-grid, .grid-2 { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="watermark-overlay"></div>
+  <div style="position:relative;z-index:1;">
+    <div class="page-header">
+      <div>
+        <span class="badge badge-indigo badge-dot">DOWNSTREAM MERCHANTS &amp; AGENTS</span>
+        <h1>商户列表</h1>
+        <p>统一管理下游商户与代理入驻、账户余额、业务开关、KYB 合规审核、收付费率与 API 密钥；点击行打开独立商户全景标签页。</p>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;">
+        <button class="btn btn-secondary btn-sm" onclick="openGroupsTab()">📁 商户组管理 (<span id="group-cnt">3</span>)</button>
+        <button class="btn btn-secondary btn-sm" onclick="notifyHost('已刷新商户档案与实时余额')">↻ 刷新</button>
+        <button class="btn btn-primary btn-sm" onclick="openCreateMerchantTab()">+ 新增商户 / 代理</button>
+      </div>
+    </div>
+
+    <!-- 4 项运营 KPI -->
+    <div class="kpi-grid">
+      <div class="card kpi-card">
+        <div class="kpi-head"><span>商户 / 代理总数</span><span class="badge badge-indigo" id="kpi-type-split">4 商户 · 1 代理</span></div>
+        <div class="kpi-val mono" id="kpi-total">5</div>
+        <div class="kpi-foot"><span>正常活跃 3 户</span><span>多币种六池托管</span></div>
+      </div>
+      <div class="card kpi-card">
+        <div class="kpi-head"><span>风控异常商户</span><span class="badge badge-warn badge-dot">观察 / 冻结</span></div>
+        <div class="kpi-val mono" style="color:#b45309;" id="kpi-risk">2</div>
+        <div class="kpi-foot"><span>1 户观察 · 1 户冻结</span><a href="javascript:void(0)" onclick="quickFilterStatus('3')" style="color:#b45309;font-weight:600;">仅看冻结 →</a></div>
+      </div>
+      <div class="card kpi-card">
+        <div class="kpi-head"><span>KYB 合规待审</span><span class="badge badge-indigo">Compliance</span></div>
+        <div class="kpi-val mono" id="kpi-kyb">1</div>
+        <div class="kpi-foot"><span>1 户审核中 · 1 户已驳回</span><a href="javascript:void(0)" onclick="openMerchantDetail(1104, 'kyb')" style="color:#5b5ce6;font-weight:600;">去审核 →</a></div>
+      </div>
+      <div class="card kpi-card">
+        <div class="kpi-head"><span>商户资金池概览（USD 汇总）</span><span class="badge badge-ok badge-dot">多币种实时</span></div>
+        <div class="kpi-val mono" style="font-size:19px;" id="kpi-usd-avail">256,330.95 USD</div>
+        <div class="kpi-foot mono" id="kpi-usd-sub"><span>预支 27,000.00</span><span>保证金 44,200.00</span></div>
+      </div>
+    </div>
+
+    <!-- 视角切换：商户列表 / 全局审计日志 -->
+    <div class="top-switch">
+      <button type="button" id="sw-list" class="sw-btn active" onclick="setView('list')">🏢 商户档案列表</button>
+      <button type="button" id="sw-logs" class="sw-btn" onclick="setView('logs')">🛡️ 全局操作审计日志</button>
+    </div>
+
+    <!-- 视图 A：商户列表 -->
+    <div id="view-list">
+      <div class="card filter-card">
+        <div class="filter-grid">
+          <input id="f-keyword" class="input" placeholder="搜索商户号 / 名称 / 邮箱..." oninput="renderTable()" />
+          <select id="f-type" class="select" onchange="renderTable()">
+            <option value="0">主体类型：全部</option>
+            <option value="2">普通商户</option>
+            <option value="1">代理商</option>
+          </select>
+          <select id="f-status" class="select" onchange="renderTable()">
+            <option value="0">状态：全部</option>
+            <option value="1">正常</option>
+            <option value="5">观察</option>
+            <option value="6">限流</option>
+            <option value="3">冻结</option>
+            <option value="2">禁用</option>
+            <option value="4">注销</option>
+          </select>
+          <select id="f-group" class="select" onchange="renderTable()"></select>
+          <select id="f-ccy" class="select" onchange="renderTable()">
+            <option value="">开通币种：全部</option>
+            <option value="USD">USD</option>
+            <option value="BRL">BRL</option>
+            <option value="MXN">MXN</option>
+            <option value="EUR">EUR</option>
+          </select>
+          <select id="f-agent" class="select" onchange="renderTable()"></select>
+        </div>
+        <div style="margin-top:10px;display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#64748b;">
+          <span id="filter-hint">点击任意商户行，将在多标签区新开该商户全景工作台</span>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="resetFilters()">重置筛选</button>
+        </div>
+      </div>
+
+      <div class="card table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>商户号 / 主体信息</th>
+              <th>代理 / 分组</th>
+              <th>多币种账户资金（可用 / 预支 / 保证金 / 在途 / 冻结）</th>
+              <th>业务能力 / 结算</th>
+              <th>状态 / KYB</th>
+              <th class="text-right">操作</th>
+            </tr>
+          </thead>
+          <tbody id="merchant-tbody"></tbody>
+        </table>
+        <div style="padding:11px 16px;border-top:1px solid var(--e-border);background:#fafbfd;display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#64748b;">
+          <span id="table-summary">共 5 条商户记录</span>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <button class="btn btn-secondary btn-sm" disabled>上一页</button>
+            <span class="mono">第 1 / 1 页</span>
+            <button class="btn btn-secondary btn-sm" disabled>下一页</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 视图 B：全局审计日志 -->
+    <div id="view-logs" style="display:none;">
+      <div class="card table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr><th>操作时间</th><th>商户号</th><th>操作人</th><th>变更动作</th><th>详情说明</th><th>来源 IP</th></tr>
+          </thead>
+          <tbody id="logs-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- 弹窗 1：商户状态变更（带原因审计） -->
+  <div id="status-modal" class="overlay-backdrop" onclick="if(event.target===this) closeOverlays()">
+    <div class="modal-panel" style="max-width:440px;">
+      <div style="padding:16px 20px;border-bottom:1px solid var(--e-border);display:flex;justify-content:space-between;align-items:center;">
+        <div><strong style="font-size:15px;">变更商户状态</strong><div id="st-modal-sub" class="mono" style="font-size:12px;color:#64748b;"></div></div>
+        <button class="icon-btn" onclick="closeOverlays()">✕</button>
+      </div>
+      <div style="padding:18px 20px;display:flex;flex-direction:column;gap:12px;">
+        <div class="field">
+          <label>目标状态 *</label>
+          <select id="st-target" class="select">
+            <option value="1">正常（全能力开放）</option>
+            <option value="5">观察（重点风控监控）</option>
+            <option value="6">限流（降低交易配额）</option>
+            <option value="3">冻结（暂停出款与资金动账）</option>
+            <option value="2">禁用（拒绝全部 API 与登录）</option>
+            <option value="4">注销（终态归档）</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>变更原因（写入审计日志）*</label>
+          <textarea id="st-reason" class="textarea" rows="3" placeholder="请输入状态变更依据或风控工单号…"></textarea>
+        </div>
+      </div>
+      <div style="padding:12px 20px;border-top:1px solid var(--e-border);background:#fafbfd;display:flex;justify-content:flex-end;gap:8px;">
+        <button class="btn btn-secondary btn-sm" onclick="closeOverlays()">取消</button>
+        <button class="btn btn-primary btn-sm" onclick="confirmStatusChange()">确认变更</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./merchants-data.js"></script>
+  <script>
+    let GROUPS = JSON.parse(JSON.stringify(window.TRADEGO_MERCHANT_GROUPS));
+    let MERCHANTS = JSON.parse(JSON.stringify(window.TRADEGO_MERCHANTS));
+    // 合并会话中新建或编辑的商户与商户组数据
+    try {
+      const sg = JSON.parse(sessionStorage.getItem('tradego_custom_groups') || 'null');
+      if (Array.isArray(sg)) GROUPS = sg;
+      const custom = JSON.parse(sessionStorage.getItem('tradego_custom_merchants') || '[]');
+      custom.forEach((cm) => {
+        if (!MERCHANTS.some((x) => x.id === cm.id)) MERCHANTS.unshift(cm);
+      });
+      const gm = JSON.parse(sessionStorage.getItem('tradego_merchant_group_map') || 'null');
+      if (gm && typeof gm === 'object') {
+        MERCHANTS.forEach((m) => { if (Array.isArray(gm[m.id])) m.group_ids = gm[m.id]; });
+      }
+    } catch {}
+    let LOGS = JSON.parse(JSON.stringify(window.TRADEGO_MERCHANT_LOGS));
+
+    const STATUS_META = {
+      1: { label: '正常', cls: 'badge-ok' },
+      2: { label: '禁用', cls: 'badge-slate' },
+      3: { label: '冻结', cls: 'badge-err' },
+      4: { label: '注销', cls: 'badge-slate' },
+      5: { label: '观察', cls: 'badge-warn' },
+      6: { label: '限流', cls: 'badge-warn' },
+    };
+    const KYB_META = {
+      0: { label: 'KYB 未提交', cls: 'badge-slate' },
+      1: { label: 'KYB 待审核', cls: 'badge-warn' },
+      2: { label: 'KYB 已通过', cls: 'badge-ok' },
+      3: { label: 'KYB 已驳回', cls: 'badge-err' },
+    };
+
+    function notifyHost(message) {
+      if (window.parent !== window) window.parent.postMessage({ type: 'admin:toast', message }, '*');
+    }
+
+    function openMerchantDetail(id, tab) {
+      const m = MERCHANTS.find((x) => x.id === id);
+      if (!m) return;
+      const tabId = `merchant:${m.merchant_no}`;
+      const title = `商户: ${m.merchant_no}`;
+      const q = `?id=${m.id}${tab ? `&tab=${tab}` : ''}`;
+      const url = `./admin-pages/merchant-detail.html${q}`;
+      if (window.parent !== window) {
+        window.parent.postMessage({ type: 'admin:open-tab', id: tabId, title, url, menu: 'merchants' }, '*');
+      } else {
+        location.href = `./merchant-detail.html${q}`;
+      }
+    }
+
+    function setView(v) {
+      document.getElementById('sw-list').classList.toggle('active', v === 'list');
+      document.getElementById('sw-logs').classList.toggle('active', v === 'logs');
+      document.getElementById('view-list').style.display = v === 'list' ? 'block' : 'none';
+      document.getElementById('view-logs').style.display = v === 'logs' ? 'block' : 'none';
+      if (v === 'logs') renderLogs();
+    }
+
+    function quickFilterStatus(st) {
+      setView('list');
+      document.getElementById('f-status').value = st;
+      renderTable();
+    }
+
+    function resetFilters() {
+      document.getElementById('f-keyword').value = '';
+      document.getElementById('f-type').value = '0';
+      document.getElementById('f-status').value = '0';
+      document.getElementById('f-group').value = '0';
+      document.getElementById('f-ccy').value = '';
+      document.getElementById('f-agent').value = '';
+      renderTable();
+    }
+
+    function populateFilterSelects() {
+      const gSel = document.getElementById('f-group');
+      gSel.innerHTML = `<option value="0">分组：全部</option>` + GROUPS.map((g) => `<option value="${g.id}">${g.group_name}</option>`).join('');
+      const aSel = document.getElementById('f-agent');
+      const agents = MERCHANTS.filter((m) => m.merchant_type === 1);
+      aSel.innerHTML = `<option value="">代理线：全部</option><option value="DIRECT">直属平台</option>` + agents.map((a) => `<option value="${a.merchant_no}">${a.merchant_no} · ${a.merchant_name}</option>`).join('');
+      document.getElementById('group-cnt').textContent = String(GROUPS.length);
+    }
+
+    async function copyNo(no, evt) {
+      evt.stopPropagation();
+      try { await navigator.clipboard.writeText(no); } catch {}
+      notifyHost(`已复制商户号：${no}`);
+    }
+
+    const expandedBalances = new Set();
+
+    function parseAmt(v) {
+      const n = Number(String(v || '0').replace(/,/g, ''));
+      return Number.isFinite(n) ? n : 0;
+    }
+
+    function fmtAmt(n) {
+      return n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function toggleBalExpand(id, evt) {
+      evt.stopPropagation();
+      if (expandedBalances.has(id)) expandedBalances.delete(id);
+      else expandedBalances.add(id);
+      renderTable();
+    }
+
+    function renderBalancesCell(m, ccyFilter) {
+      const raw = m.balances || [];
+      if (!raw.length) return '<span style="color:#94a3b8;font-size:12px;">暂无资金账户</span>';
+      // 若按币种筛选，优先把命中币种排在首位
+      const ordered = ccyFilter
+        ? [...raw].sort((a, b) => (a.currency === ccyFilter ? -1 : b.currency === ccyFilter ? 1 : 0))
+        : raw;
+      const isExpanded = expandedBalances.has(m.id);
+      const visible = isExpanded || ordered.length <= 2 ? ordered : ordered.slice(0, 2);
+
+      const rowsHtml = visible.map((b) => {
+        const availNum = parseAmt(b.available);
+        const advNum = parseAmt(b.advance);
+        const rollNum = parseAmt(b.rolling);
+        const fixNum = parseAmt(b.fixed);
+        const resTotal = rollNum + fixNum;
+        const pendNum = parseAmt(b.pending);
+        const frzNum = parseAmt(b.frozen);
+        const resTip = `循环保证金 ${fmtAmt(rollNum)} + 固定保证金 ${fmtAmt(fixNum)}`;
+
+        return `
+          <div class="bal-grid bal-row mono ${ccyFilter && b.currency === ccyFilter ? 'match-ccy' : ''}">
+            <span><span class="bal-ccy-pill">${b.currency}</span></span>
+            <span class="bal-cell ${availNum > 0 ? 'val-avail' : 'val-zero'}">${fmtAmt(availNum)}</span>
+            <span class="bal-cell ${advNum > 0 ? 'val-adv' : 'val-zero'}" title="信用预支 / 授信垫资金额">${fmtAmt(advNum)}</span>
+            <span class="bal-cell"><span class="${resTotal > 0 ? 'val-res' : 'val-zero'}" title="${resTip}">${fmtAmt(resTotal)}</span></span>
+            <span class="bal-cell ${pendNum > 0 ? 'val-pend' : 'val-zero'}" title="待结算在途金额">${fmtAmt(pendNum)}</span>
+            <span class="bal-cell ${frzNum > 0 ? 'val-frz' : 'val-zero'}" title="风控/提现冻结金额">${fmtAmt(frzNum)}</span>
+          </div>
+        `;
+      }).join('');
+
+      const toggleBtn = ordered.length > 2
+        ? `<button type="button" class="bal-toggle" onclick="toggleBalExpand(${m.id}, event)">${isExpanded ? '收起币种明细 ▴' : `展开全部 ${ordered.length} 个币种 (+${ordered.length - 2}) ▾`}</button>`
+        : '';
+
+      return `
+        <div class="bal-box">
+          <div class="bal-grid bal-head">
+            <span>币种</span>
+            <span>可用</span>
+            <span>预支</span>
+            <span>保证金</span>
+            <span>在途</span>
+            <span>冻结</span>
+          </div>
+          ${rowsHtml}
+          ${toggleBtn}
+        </div>
+      `;
+    }
+
+    function renderTable() {
+      const kw = (document.getElementById('f-keyword').value || '').trim().toLowerCase();
+      const typeF = Number(document.getElementById('f-type').value);
+      const stF = Number(document.getElementById('f-status').value);
+      const grpF = Number(document.getElementById('f-group').value);
+      const ccyF = document.getElementById('f-ccy').value;
+      const agF = document.getElementById('f-agent').value;
+
+      const mCnt = MERCHANTS.filter((m) => m.merchant_type === 2).length;
+      const aCnt = MERCHANTS.filter((m) => m.merchant_type === 1).length;
+      document.getElementById('kpi-total').textContent = String(MERCHANTS.length);
+      document.getElementById('kpi-type-split').textContent = `${mCnt} 商户 · ${aCnt} 代理`;
+      document.getElementById('kpi-risk').textContent = String(MERCHANTS.filter((m) => [3, 5, 6].includes(m.status)).length);
+      document.getElementById('kpi-kyb').textContent = String(MERCHANTS.filter((m) => m.kyb_status === 1).length);
+
+      // 实时汇总 USD 资金池（可用 / 预支 / 保证金）
+      let usdAvail = 0, usdAdv = 0, usdRes = 0;
+      MERCHANTS.forEach((m) => (m.balances || []).forEach((b) => {
+        if (b.currency === 'USD') {
+          usdAvail += parseAmt(b.available);
+          usdAdv += parseAmt(b.advance);
+          usdRes += parseAmt(b.rolling) + parseAmt(b.fixed);
+        }
+      }));
+      document.getElementById('kpi-usd-avail').textContent = `${fmtAmt(usdAvail)} USD`;
+      document.getElementById('kpi-usd-sub').innerHTML = `<span style="color:#b45309;font-weight:600;">预支 ${fmtAmt(usdAdv)}</span><span style="color:#4f46e5;font-weight:600;">保证金 ${fmtAmt(usdRes)}</span>`;
+
+      const list = MERCHANTS.filter((m) => {
+        if (typeF && m.merchant_type !== typeF) return false;
+        if (stF && m.status !== stF) return false;
+        if (grpF && !(m.group_ids || []).includes(grpF)) return false;
+        if (ccyF && !(m.currencies || []).includes(ccyF)) return false;
+        if (agF === 'DIRECT' && m.agent_no) return false;
+        if (agF && agF !== 'DIRECT' && m.agent_no !== agF) return false;
+        if (kw && !`${m.merchant_no} ${m.merchant_name} ${m.email}`.toLowerCase().includes(kw)) return false;
+        return true;
+      });
+
+      const tbody = document.getElementById('merchant-tbody');
+      tbody.innerHTML = '';
+      list.forEach((m) => {
+        const st = STATUS_META[m.status] || { label: '未知', cls: 'badge-slate' };
+        const kyb = KYB_META[m.kyb_status] || { label: 'KYB 未知', cls: 'badge-slate' };
+        const gBadges = (m.group_ids || []).map((gid) => {
+          const g = GROUPS.find((x) => x.id === gid);
+          return g ? `<span class="badge badge-indigo" style="font-size:10.5px;padding:1px 7px;">${g.group_name}</span>` : '';
+        }).join('');
+
+        const tr = document.createElement('tr');
+        tr.style.cursor = 'pointer';
+        tr.onclick = () => openMerchantDetail(m.id);
+        tr.innerHTML = `
+          <td style="min-width:190px;">
+            <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+              <strong class="mono" style="color:#4f46e5;">${m.merchant_no}</strong>
+              <button type="button" class="copy-mini" title="复制商户号" onclick="copyNo('${m.merchant_no}', event)">📋</button>
+              <span class="badge ${m.merchant_type === 1 ? 'badge-warn' : 'badge-indigo'}" style="font-size:10px;padding:1px 6px;">${m.merchant_type === 1 ? '代理' : '商户'}</span>
+              <span class="badge badge-slate mono" style="font-size:10px;padding:1px 6px;">${m.country_code || '-'}</span>
+            </div>
+            <div style="font-weight:600;color:#0f172a;margin-top:3px;">${m.merchant_name}</div>
+            <div style="font-size:11px;color:#94a3b8;">${m.email || '-'}</div>
+          </td>
+          <td style="min-width:140px;">
+            <div style="font-size:12px;color:#334155;">${m.agent_no ? `<span class="mono" style="font-weight:600;">${m.agent_no}</span> · ${m.agent_name || ''}` : '<span style="color:#94a3b8;">直属平台</span>'}</div>
+            <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:5px;">${gBadges || '<span style="font-size:11px;color:#cbd5e1;">未分组</span>'}</div>
+          </td>
+          <td>${renderBalancesCell(m, ccyF)}</td>
+          <td style="min-width:130px;">
+            <div class="cap-tags">
+              <span class="cap-tag ${m.payin_enabled ? 'cap-on-in' : 'cap-off'}">代收</span>
+              <span class="cap-tag ${m.payout_enabled ? 'cap-on-out' : 'cap-off'}">代付</span>
+              <span class="cap-tag ${m.withdraw_enabled ? 'cap-on-wd' : 'cap-off'}">提现</span>
+            </div>
+            <div style="font-size:11.5px;color:#64748b;margin-top:6px;">结算 <strong class="mono" style="color:#4f46e5;">${m.settle_cycle || 'T+1'}</strong></div>
+          </td>
+          <td style="min-width:105px;">
+            <div style="display:flex;flex-direction:column;gap:4px;align-items:flex-start;">
+              <span class="badge ${st.cls} badge-dot">${st.label}</span>
+              <span class="badge ${kyb.cls}" style="font-size:10.5px;padding:1px 7px;">${kyb.label}</span>
+            </div>
+          </td>
+          <td class="text-right" style="white-space:nowrap;" onclick="event.stopPropagation()">
+            <div style="display:inline-flex;gap:6px;">
+              <button class="btn btn-soft btn-sm" onclick="openMerchantDetail(${m.id}, 'rates')">费率 / 路由</button>
+              <button class="btn btn-secondary btn-sm" onclick="openStatusModal(${m.id})">状态</button>
+            </div>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+      document.getElementById('table-summary').textContent = `当前筛选匹配 ${list.length} / ${MERCHANTS.length} 条商户记录`;
+    }
+
+    function renderLogs() {
+      document.getElementById('logs-tbody').innerHTML = LOGS.map((l) => `
+        <tr>
+          <td class="mono" style="color:#64748b;">${l.time}</td>
+          <td class="mono" style="font-weight:600;color:#4f46e5;">${l.merchant_no}</td>
+          <td class="mono">${l.operator}</td>
+          <td><span class="badge badge-indigo">${l.action}</span></td>
+          <td style="color:#475569;">${l.detail}</td>
+          <td class="mono" style="color:#94a3b8;">${l.ip}</td>
+        </tr>
+      `).join('');
+    }
+
+    // 在多标签工作区打开独立「新增商户 / 代理」页面（不使用弹窗/抽屉）
+    function openCreateMerchantTab() {
+      const url = './admin-pages/merchant-create.html';
+      if (window.parent !== window) {
+        window.parent.postMessage({ type: 'admin:open-tab', id: 'merchant:create', title: '+ 新增商户 / 代理', url, menu: 'merchants' }, '*');
+      } else {
+        location.href = './merchant-create.html';
+      }
+    }
+
+    // 跳转至独立「商户组管理」标签页
+    function openGroupsTab() {
+      if (window.parent !== window) {
+        window.parent.postMessage({ type: 'admin:open-menu', key: 'groups' }, '*');
+      } else {
+        location.href = './merchant-groups.html';
+      }
+    }
+
+    // 状态变更弹窗
+    let statusTargetId = null;
+    function openStatusModal(id) {
+      const m = MERCHANTS.find((x) => x.id === id);
+      if (!m) return;
+      statusTargetId = id;
+      document.getElementById('st-modal-sub').textContent = `${m.merchant_no} · ${m.merchant_name}`;
+      document.getElementById('st-target').value = String(m.status);
+      document.getElementById('st-reason').value = '';
+      document.getElementById('status-modal').classList.add('open');
+    }
+    function confirmStatusChange() {
+      const m = MERCHANTS.find((x) => x.id === statusTargetId);
+      const nextSt = Number(document.getElementById('st-target').value);
+      const reason = document.getElementById('st-reason').value.trim();
+      if (!m) return;
+      if (!reason) { notifyHost('请填写状态变更原因（审计必填）'); return; }
+      const oldLbl = (STATUS_META[m.status] || {}).label || '';
+      const newLbl = (STATUS_META[nextSt] || {}).label || '';
+      m.status = nextSt;
+      LOGS.unshift({ time: new Date().toLocaleString('zh-CN', { hour12: false }), merchant_no: m.merchant_no, operator: 'ops_superadmin', action: `状态变更：${oldLbl} → ${newLbl}`, detail: reason, ip: '10.24.0.18' });
+      closeOverlays(); renderTable();
+      notifyHost(`已将 ${m.merchant_no} 状态变更为「${newLbl}」`);
+    }
+
+    function closeOverlays() { document.querySelectorAll('.overlay-backdrop').forEach((el) => el.classList.remove('open')); }
+
+    // 接收来自独立新建页与全景工作台保存后的实时同步
+    window.addEventListener('message', (e) => {
+      if (!e.data || typeof e.data !== 'object') return;
+      if (e.data.type === 'admin:merchant-saved' && e.data.merchant) {
+        const updated = e.data.merchant;
+        const idx = MERCHANTS.findIndex((m) => m.id === updated.id);
+        if (idx >= 0) MERCHANTS[idx] = { ...MERCHANTS[idx], ...updated };
+        renderTable();
+      } else if (e.data.type === 'admin:merchant-created' && e.data.merchant) {
+        const rec = e.data.merchant;
+        if (!MERCHANTS.some((m) => m.id === rec.id)) {
+          MERCHANTS.unshift(rec);
+          LOGS.unshift({
+            time: rec.created_at || new Date().toLocaleString('zh-CN', { hour12: false }),
+            merchant_no: rec.merchant_no,
+            operator: 'ops_superadmin',
+            action: '开户入驻',
+            detail: `新增${rec.merchant_type === 1 ? '代理商' : '商户'} ${rec.merchant_name}`,
+            ip: '10.24.0.18',
+          });
+        }
+        populateFilterSelects();
+        renderTable();
+      } else if (e.data.type === 'admin:group-saved') {
+        if (Array.isArray(e.data.groups)) GROUPS = e.data.groups;
+        if (e.data.merchantGroupMap) {
+          MERCHANTS.forEach((m) => {
+            if (Array.isArray(e.data.merchantGroupMap[m.id])) m.group_ids = e.data.merchantGroupMap[m.id];
+          });
+        }
+        populateFilterSelects();
+        renderTable();
+      }
+    });
+
+    populateFilterSelects();
+    renderTable();
+  </script>
+</body>
+</html>

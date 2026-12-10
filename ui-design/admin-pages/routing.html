@@ -1,0 +1,746 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>智能路由策略</title>
+  <link rel="stylesheet" href="../tokens.css" />
+  <style>
+    body { padding: 24px 28px 76px; background: var(--e-canvas); }
+    .page-header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 16px; }
+    .page-header h1 { margin: 4px 0 4px; font-size: 20px; font-weight: 700; color: #0f172a; }
+    .page-header p { margin: 0; font-size: 12.5px; color: #64748b; }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(215px, 1fr)); gap: 14px; margin-bottom: 16px; }
+    .kpi-card { padding: 17px 20px; display: flex; flex-direction: column; gap: 7px; }
+    .kpi-head { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: #64748b; font-weight: 500; }
+    .kpi-val { font-size: 24px; font-weight: 700; color: #0f172a; }
+    .kpi-foot { padding-top: 8px; border-top: 1px solid #f2f3f8; font-size: 11.5px; color: #64748b; display: flex; justify-content: space-between; align-items: center; }
+
+    /* 全局路由优先级链条 */
+    .priority-strip {
+      padding: 11px 16px; border-radius: 14px; margin-bottom: 16px;
+      background: linear-gradient(90deg, #eef0ff 0%, #ffffff 100%);
+      border: 1px solid #dce0ff;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+      font-size: 12px; color: #3730a3;
+    }
+    .p-chain { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .p-node { padding: 2px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 600; background: #fff; border: 1px solid #cfd5ff; color: #4338ca; }
+    .p-node.hi { background: #6366f1; border-color: #6366f1; color: #fff; }
+
+    /* 页内主视角切换按钮（置于右上角新增按钮左侧） */
+    .view-tabs { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .view-tab {
+      border: 1px solid var(--e-border); background: #fff; color: #475569;
+      padding: 6px 12px; border-radius: 10px; font-size: 12.5px; font-weight: 500;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: all .14s ease;
+    }
+    .view-tab:hover { border-color: #c7ceff; color: #0f172a; }
+    .view-tab.active { background: var(--e-soft-bg); border-color: var(--e-soft-border); color: var(--e-primary-ink); font-weight: 600; }
+    .tab-cnt { padding: 1px 7px; border-radius: 999px; font-size: 11px; background: #f1f5f9; color: #64748b; font-weight: 600; }
+    .view-tab.active .tab-cnt { background: #dfe3ff; color: #4f46e5; }
+    .tab-cnt-err { background: #ffe4e6; color: #be123c; }
+
+    .pane { display: none; }
+    .pane.active { display: block; animation: fadeIn .15s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: translateY(0); } }
+
+    .filter-card { padding: 13px 16px; margin-bottom: 14px; }
+    .filter-row { display: grid; grid-template-columns: 2fr 1fr 1fr auto; gap: 10px; align-items: center; }
+    .filter-card .input, .filter-card .select { width: 100%; height: 34px; font-size: 12.5px; }
+
+    .default-crown { display: inline-flex; align-items: center; gap: 3px; padding: 1px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 600; background: #fef3c7; color: #b45309; border: 1px solid #fde68a; }
+
+    /* 模板内产品规则微条 */
+    .rl-list { display: flex; flex-direction: column; gap: 5px; min-width: 270px; }
+    .rl-item { padding: 5px 8px; border-radius: 8px; background: #f8f9ff; border: 1px solid #e5e8f8; font-size: 11.5px; }
+    .rl-item.match-ccy { background: #eef0ff; border-color: #a5b4fc; }
+    .rl-biz-in { background: #eef0ff; color: #4f46e5; padding: 0 5px; border-radius: 4px; font-size: 10px; font-weight: 700; }
+    .rl-biz-out { background: #ecfdf5; color: #047857; padding: 0 5px; border-radius: 4px; font-size: 10px; font-weight: 700; }
+
+    .switch { position: relative; display: inline-flex; align-items: center; cursor: pointer; }
+    .switch input { position: absolute; opacity: 0; width: 0; height: 0; }
+    .switch-track { width: 34px; height: 19px; border-radius: 999px; background: #cbd5e1; position: relative; transition: background .16s ease; }
+    .switch-track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 15px; height: 15px; border-radius: 50%; background: #fff; transition: transform .16s ease; box-shadow: 0 1px 3px rgba(15,23,42,.2); }
+    .switch input:checked + .switch-track { background: #6366f1; }
+    .switch input:checked + .switch-track::after { transform: translateX(15px); }
+
+    .biz-switch {
+      display: inline-flex; padding: 3px; border-radius: 11px;
+      background: #fff; border: 1px solid var(--e-border); gap: 3px;
+    }
+    .biz-sw-btn {
+      border: none; background: transparent; padding: 6px 14px; border-radius: 8px;
+      font-size: 12.5px; font-weight: 500; color: #64748b; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .biz-sw-btn.active { background: var(--e-soft-bg); color: var(--e-primary-ink); font-weight: 600; }
+    .biz-sw-btn.active-out { background: #ecfdf5; color: #047857; font-weight: 600; }
+
+    /* 熔断器状态过滤与成功率进度条 */
+    .cb-pills { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 12px; }
+    .cb-pill {
+      border: 1px solid var(--e-border); background: #fff; color: #475569;
+      padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 500; cursor: pointer;
+    }
+    .cb-pill.active { background: var(--e-soft-bg); border-color: #a5b4fc; color: var(--e-primary-ink); font-weight: 600; }
+
+    .sr-bar-wrap { width: 110px; height: 6px; border-radius: 999px; background: #eef0f6; overflow: hidden; margin-top: 4px; }
+    .sr-bar-fill { height: 100%; border-radius: 999px; }
+
+    /* 全局熔断参数卡片 */
+    .section-card { padding: 20px 22px; margin-top: 16px; }
+    .section-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding-bottom: 12px; margin-bottom: 14px; border-bottom: 1px solid #f0f1f8; }
+    .section-head h3 { margin: 0; font-size: 14.5px; font-weight: 600; color: #0f172a; }
+    .section-head p { margin: 2px 0 0; font-size: 12px; color: #64748b; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+    .field label { display: block; font-size: 12px; font-weight: 500; color: #475569; margin-bottom: 5px; }
+    .field .input, .field .select { width: 100%; }
+    .unit-wrap { position: relative; }
+    .unit-wrap .input { padding-right: 32px; }
+    .unit-suffix { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font-size: 11.5px; font-weight: 600; color: #64748b; pointer-events: none; }
+
+    /* 模拟演练双栏 */
+    .sim-layout { display: grid; grid-template-columns: 360px 1fr; gap: 16px; align-items: start; }
+    .trace-step {
+      padding: 13px 15px; border-radius: 12px; border: 1px solid var(--e-border); background: #fff;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .trace-title { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: #0f172a; }
+    .step-no {
+      width: 22px; height: 22px; border-radius: 7px; background: #eef0ff; color: #4f46e5;
+      display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700;
+    }
+    .cand-row {
+      padding: 8px 11px; border-radius: 9px; font-size: 12px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .cand-pass { background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; }
+    .cand-drop { background: #fff1f2; border: 1px solid #fecdd3; color: #9f1239; }
+    .winner-box {
+      padding: 15px 18px; border-radius: 14px;
+      background: linear-gradient(135deg, #eef0ff 0%, #ecfdf5 100%);
+      border: 1px solid #c7d2fe;
+    }
+
+    @media (max-width: 1020px) { .grid-4 { grid-template-columns: 1fr 1fr; } .sim-layout { grid-template-columns: 1fr; } }
+    @media (max-width: 680px) { .filter-row, .grid-4 { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="watermark-overlay"></div>
+  <div style="position:relative;z-index:1;">
+    <div class="page-header">
+      <div>
+        <span class="badge badge-indigo badge-dot">SMART ROUTING POLICIES</span>
+        <h1>智能路由策略</h1>
+        <p>统一管理代收与代付分币种兜底路由策略模板、8 种调度切换算法与金额分段规则，并提供上线前路由模拟演练。</p>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+        <div class="view-tabs" role="tablist">
+          <button type="button" class="view-tab active" data-view="policies" onclick="switchView('policies')">
+            🧭 路由策略模板 <span class="tab-cnt mono" id="cnt-policies">8</span>
+          </button>
+          <button type="button" class="view-tab" data-view="simulator" onclick="switchView('simulator')">
+            🧪 路由模拟演练
+          </button>
+        </div>
+        <button type="button" class="btn btn-soft btn-sm" onclick="openPolicyEdit(null, 1)">+ 新增代收策略</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="openPolicyEdit(null, 2)">+ 新增代付策略</button>
+      </div>
+    </div>
+
+    <!-- 4 项 KPI -->
+    <div class="kpi-grid">
+      <div class="card kpi-card">
+        <div class="kpi-head"><span>路由策略模板总数</span><span class="badge badge-indigo" id="kpi-pol-st">代收 5 · 代付 3</span></div>
+        <div class="kpi-val mono" id="kpi-pol-cnt">8</div>
+        <div class="kpi-foot"><span id="kpi-pol-rules">共 8 套启用 · 10 条规则</span><span id="kpi-pol-ccys">代收/代付分币种兜底</span></div>
+      </div>
+      <div class="card kpi-card">
+        <div class="kpi-head"><span>代收默认兜底覆盖</span><span class="badge badge-indigo">PayIn</span></div>
+        <div class="kpi-val mono" id="kpi-in-def">4 币种</div>
+        <div class="kpi-foot"><span>BRL · USD · MXN · EUR</span><span>支持金额分段与轮询</span></div>
+      </div>
+      <div class="card kpi-card">
+        <div class="kpi-head"><span>代付默认兜底覆盖</span><span class="badge badge-ok">PayOut</span></div>
+        <div class="kpi-val mono" style="color:#047857;" id="kpi-out-def">3 币种</div>
+        <div class="kpi-foot"><span>BRL · MXN · USD</span><span>支持通道余额优先</span></div>
+      </div>
+      <div class="card kpi-card">
+        <div class="kpi-head"><span>通道熔断异常提醒</span><span class="badge badge-err badge-dot" id="kpi-cb-badge">2 异常</span></div>
+        <div class="kpi-val mono" style="color:#be123c;" id="kpi-cb-open">1 熔断 · 1 半开</div>
+        <div class="kpi-foot"><span>路由分发自动跳过 OPEN 通道</span><a href="javascript:void(0)" onclick="openBreakerPage()" style="color:#be123c;font-weight:600;">去监控页 →</a></div>
+      </div>
+    </div>
+
+    <!-- 全局路由裁决优先级总览条 -->
+    <div class="priority-strip">
+      <div class="p-chain">
+        <span>🧭 <strong>全局路由裁决顺序：</strong></span>
+        <span class="p-node">① 商户单品指定通道</span>
+        <span>→</span>
+        <span class="p-node">② 商户组专属产品路由 (跨多组按 P 值)</span>
+        <span>→</span>
+        <span class="p-node hi">③ 智能路由策略模板（本页管理）</span>
+        <span>→</span>
+        <span class="p-node">④ 产品默认权重兜底</span>
+      </div>
+      <a href="javascript:void(0)" onclick="openGroupsPage()" style="color:#4f46e5;font-weight:600;font-size:12px;">管理商户组路由 →</a>
+    </div>
+
+    <!-- 视角 1：路由策略模板（代收/代付分开 + 分币种） -->
+    <section id="pane-policies" class="pane active">
+      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;">
+        <div class="biz-switch" role="tablist">
+          <button type="button" id="pol-biz-1" class="biz-sw-btn active" onclick="setPolBiz(1)">💳 代收策略模板 <span class="tab-cnt mono" id="cnt-pol-in">5</span></button>
+          <button type="button" id="pol-biz-2" class="biz-sw-btn" onclick="setPolBiz(2)">💸 代付策略模板 <span class="tab-cnt mono" id="cnt-pol-out">3</span></button>
+        </div>
+        <div class="cb-pills" id="pol-ccy-pills" style="margin-bottom:0;"></div>
+      </div>
+      <div class="card filter-card">
+        <div class="filter-row" style="grid-template-columns:2fr 1fr auto;">
+          <input id="f-pol-kw" class="input" placeholder="搜索策略模板名称 / 产品方式 / 通道名称 / 说明..." oninput="renderPolicies()" />
+          <select id="f-pol-status" class="select" onchange="renderPolicies()">
+            <option value="0">模板状态：全部</option>
+            <option value="1">启用中</option>
+            <option value="2">已停用</option>
+          </select>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="polCcyFilter='ALL';document.getElementById('f-pol-kw').value='';document.getElementById('f-pol-status').value='0';renderPolicies()">重置</button>
+        </div>
+      </div>
+
+      <div class="card table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>币种 / 策略模板名称</th>
+              <th id="pol-rules-col-th">代收产品路由规则</th>
+              <th>准入过滤与容灾能力</th>
+              <th>启用状态</th>
+              <th class="text-right">操作</th>
+            </tr>
+          </thead>
+          <tbody id="policies-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 视角 2：路由模拟演练 -->
+    <section id="pane-simulator" class="pane">
+      <div class="sim-layout">
+        <div class="card" style="padding:20px;display:flex;flex-direction:column;gap:13px;">
+          <div>
+            <strong style="font-size:15px;color:#0f172a;">🧪 模拟交易请求参数</strong>
+            <div style="font-size:12px;color:#64748b;margin-top:2px;">无副作用试算真实路由决策链路（含商户组覆盖、限额/固定额/营业时段与熔断过滤）</div>
+          </div>
+          <div class="field">
+            <label>模拟商户</label>
+            <select id="sim-merchant" class="select"></select>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+            <div class="field">
+              <label>业务类型</label>
+              <select id="sim-biz" class="select" onchange="syncSimMethods()">
+                <option value="1">代收 (PayIn)</option>
+                <option value="2">代付 (PayOut)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>交易方式</label>
+              <select id="sim-method" class="select mono" onchange="syncSimCcy()"></select>
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+            <div class="field">
+              <label>交易币种</label>
+              <select id="sim-ccy" class="select mono"></select>
+            </div>
+            <div class="field">
+              <label>模拟金额</label>
+              <input id="sim-amt" class="input mono" type="number" value="150" />
+            </div>
+          </div>
+          <div class="field">
+            <label>模拟服务器时间（测试每日营业窗口）</label>
+            <input id="sim-time" class="input mono" type="time" value="14:30" />
+          </div>
+          <button type="button" class="btn btn-primary" style="width:100%;justify-content:center;" onclick="runSimulation()">▶ 执行路由模拟演练</button>
+        </div>
+
+        <div id="sim-output" style="display:flex;flex-direction:column;gap:12px;"></div>
+      </div>
+    </section>
+  </div>
+
+  <script src="./channels-data.js"></script>
+  <script src="./merchants-data.js"></script>
+  <script src="./routing-data.js"></script>
+  <script>
+    const DISPATCH_LABELS = {
+      WEIGHT: '加权分流',
+      FAILOVER: '主备容灾',
+      ROUND_ROBIN: '顺序轮询',
+      SUCCESS_RATE: '成功率优先',
+      LOWEST_COST: '成本最低优先',
+      LOWEST_LATENCY: '延迟最低优先',
+      CONSEC_FAIL_SWITCH: '连败切换',
+      BALANCE_FIRST: '通道余额优先',
+    };
+    const SIM_METHODS = {
+      1: [
+        { code: 'PIX', name: 'PIX 即时扫码', ccys: ['BRL'] },
+        { code: 'SPEI', name: '墨西哥 SPEI', ccys: ['MXN'] },
+        { code: 'CARD_VISA', name: '国际信用卡 (3DS)', ccys: ['USD', 'EUR', 'BRL'] },
+        { code: 'APPLE_PAY', name: 'Apple Pay', ccys: ['BRL', 'USD'] },
+      ],
+      2: [
+        { code: 'PIX_PAYOUT', name: 'PIX 即时代付', ccys: ['BRL'] },
+        { code: 'SPEI_PAYOUT', name: 'SPEI 即时代付', ccys: ['MXN'] },
+      ],
+    };
+
+    let POLICIES = JSON.parse(JSON.stringify(window.TRADEGO_ROUTING_POLICIES));
+    let CB_CONFIG = JSON.parse(JSON.stringify(window.TRADEGO_GLOBAL_CB_CONFIG));
+    let BREAKERS = JSON.parse(JSON.stringify(window.TRADEGO_CIRCUIT_BREAKERS));
+    let EVENTS = JSON.parse(JSON.stringify(window.TRADEGO_CB_EVENTS));
+    let polBizFilter = 1; // 1: 代收策略, 2: 代付策略
+    let polCcyFilter = 'ALL';
+    let cbFilter = 'ALL';
+
+    try {
+      const sp = JSON.parse(sessionStorage.getItem('tradego_custom_routing_policies') || 'null');
+      if (Array.isArray(sp)) POLICIES = sp;
+      const sb = JSON.parse(sessionStorage.getItem('tradego_circuit_breakers') || 'null');
+      if (Array.isArray(sb)) BREAKERS = sb;
+    } catch {}
+
+    function notifyHost(message) {
+      if (window.parent !== window) window.parent.postMessage({ type: 'admin:toast', message }, '*');
+      else alert(message);
+    }
+
+    function openGroupsPage() {
+      if (window.parent !== window) window.parent.postMessage({ type: 'admin:open-menu', key: 'groups' }, '*');
+      else location.href = './merchant-groups.html';
+    }
+
+    function openBreakerPage() {
+      if (window.parent !== window) window.parent.postMessage({ type: 'admin:open-menu', key: 'circuit-breaker' }, '*');
+      else location.href = './circuit-breaker.html';
+    }
+
+    function openEventsPage() {
+      if (window.parent !== window) window.parent.postMessage({ type: 'admin:open-menu', key: 'routing-events' }, '*');
+      else location.href = './routing-events.html';
+    }
+
+    function setPolBiz(biz) {
+      polBizFilter = biz;
+      polCcyFilter = 'ALL';
+      renderPolicies();
+    }
+
+    function openPolicyEdit(id, bizOverride) {
+      const isNew = !id;
+      const p = isNew ? null : POLICIES.find((x) => x.id === id);
+      const biz = bizOverride || polBizFilter;
+      const params = new URLSearchParams();
+      if (isNew) {
+        params.set('biz', String(biz));
+        if (polCcyFilter !== 'ALL') params.set('ccy', polCcyFilter);
+      } else {
+        params.set('id', String(p.id));
+      }
+      const tabId = isNew ? `routing-pol:NEW:${biz}` : `routing-pol:${p.id}`;
+      const title = isNew ? `+ 新增${biz === 1 ? '代收' : '代付'}策略` : `策略: ${p.policy_name}`;
+      const url = `./admin-pages/routing-policy-edit.html?${params.toString()}`;
+      if (window.parent !== window) {
+        window.parent.postMessage({ type: 'admin:open-tab', id: tabId, title, url, menu: 'routing' }, '*');
+      } else {
+        location.href = `./routing-policy-edit.html?${params.toString()}`;
+      }
+    }
+
+    function switchView(v) {
+      document.querySelectorAll('.pane').forEach((p) => p.classList.remove('active'));
+      (document.getElementById('pane-' + v) || document.getElementById('pane-policies')).classList.add('active');
+      document.querySelectorAll('.view-tab').forEach((b) => b.classList.toggle('active', b.getAttribute('data-view') === v));
+      if (v === 'simulator') runSimulation();
+    }
+
+    function jumpToCb(state) {
+      cbFilter = state;
+      switchView('breakers');
+      renderBreakers();
+    }
+
+    function pushEvent(target, action, trigger, operator = 'ops_superadmin') {
+      EVENTS.unshift({
+        time: new Date().toLocaleString('zh-CN', { hour12: false }),
+        target, action, trigger, operator,
+      });
+      try { sessionStorage.setItem('tradego_cb_events', JSON.stringify(EVENTS)); } catch {}
+      if (window.parent !== window) {
+        window.parent.postMessage({ type: 'admin:cb-event-added', events: EVENTS }, '*');
+      }
+    }
+
+    function renderKpis() {
+      const enabledP = POLICIES.filter((p) => p.status === 1).length;
+      const inCnt = POLICIES.filter((p) => p.biz_type === 1).length;
+      const outCnt = POLICIES.filter((p) => p.biz_type === 2).length;
+      const inDefCcys = new Set(POLICIES.filter((p) => p.biz_type === 1 && p.status === 1 && p.is_default).map((p) => p.currency));
+      const outDefCcys = new Set(POLICIES.filter((p) => p.biz_type === 2 && p.status === 1 && p.is_default).map((p) => p.currency));
+      const totalRules = POLICIES.reduce((s, p) => s + (p.rules || []).length, 0);
+      document.getElementById('kpi-pol-cnt').textContent = String(POLICIES.length);
+      document.getElementById('kpi-pol-st').textContent = `代收 ${inCnt} · 代付 ${outCnt}`;
+      document.getElementById('kpi-pol-rules').textContent = `共 ${enabledP} 套启用 · ${totalRules} 条规则`;
+      document.getElementById('kpi-pol-ccys').textContent = '代收/代付分币种兜底';
+      document.getElementById('kpi-in-def').textContent = `${inDefCcys.size} 币种`;
+      document.getElementById('kpi-out-def').textContent = `${outDefCcys.size} 币种`;
+      document.getElementById('cnt-policies').textContent = String(POLICIES.length);
+      document.getElementById('cnt-pol-in').textContent = String(inCnt);
+      document.getElementById('cnt-pol-out').textContent = String(outCnt);
+
+      const openCnt = BREAKERS.filter((b) => b.state === 'OPEN').length;
+      const halfCnt = BREAKERS.filter((b) => b.state === 'HALF_OPEN').length;
+      const alertSum = openCnt + halfCnt;
+      document.getElementById('kpi-cb-open').textContent = alertSum ? `${openCnt} 熔断 · ${halfCnt} 半开` : '全部健康闭合';
+      document.getElementById('kpi-cb-open').style.color = alertSum ? '#be123c' : '#047857';
+      const cbB = document.getElementById('kpi-cb-badge');
+      cbB.className = `badge ${alertSum ? 'badge-err' : 'badge-ok'} badge-dot`;
+      cbB.textContent = alertSum ? `${alertSum} 异常` : '正常';
+    }
+
+    // ===== 1. 路由策略模板 =====
+    function persistPolicies() {
+      try { sessionStorage.setItem('tradego_custom_routing_policies', JSON.stringify(POLICIES)); } catch {}
+    }
+
+    function togglePolicyStatus(id, checked) {
+      const p = POLICIES.find((x) => x.id === id);
+      if (!p) return;
+      if (!checked && p.is_default) {
+        const bLbl = p.biz_type === 1 ? '代收' : '代付';
+        notifyHost(`当前模板为 ${p.currency} ${bLbl}默认兜底模板，请先切换同币种同方向默认模板后再停用`);
+        renderPolicies();
+        return;
+      }
+      p.status = checked ? 1 : 2;
+      persistPolicies();
+      pushEvent(p.policy_name, checked ? '启用策略模板' : '停用策略模板', '后台手动操作');
+      renderKpis();
+      renderPolicies();
+      notifyHost(`已${checked ? '启用' : '停用'}策略模板：${p.policy_name}`);
+    }
+
+    function setDefaultPolicy(id) {
+      const target = POLICIES.find((x) => x.id === id);
+      const bLbl = target && target.biz_type === 2 ? '代付' : '代收';
+      if (!target || target.status !== 1) { notifyHost(`仅启用中的模板可设为 ${bLbl}默认兜底`); return; }
+      POLICIES.forEach((p) => { if (p.biz_type === target.biz_type && p.currency === target.currency) p.is_default = p.id === id; });
+      persistPolicies();
+      pushEvent(target.policy_name, `设为 ${target.currency} ${bLbl}默认兜底`, `替换同币种原${bLbl}默认策略`);
+      renderKpis();
+      renderPolicies();
+      notifyHost(`已将「${target.policy_name}」设为 ${target.currency} ${bLbl}默认兜底模板`);
+    }
+
+    function deletePolicy(id) {
+      const p = POLICIES.find((x) => x.id === id);
+      if (!p) return;
+      const bLbl = p.biz_type === 2 ? '代付' : '代收';
+      if (p.is_default) { notifyHost(`${p.currency} ${bLbl}默认兜底模板不可删除，请先切换默认模板`); return; }
+      POLICIES = POLICIES.filter((x) => x.id !== id);
+      persistPolicies();
+      renderKpis();
+      renderPolicies();
+      notifyHost(`已删除策略模板：${p.policy_name}`);
+    }
+
+    function renderPolicies() {
+      const b1 = document.getElementById('pol-biz-1');
+      const b2 = document.getElementById('pol-biz-2');
+      b1.className = `biz-sw-btn ${polBizFilter === 1 ? 'active' : ''}`;
+      b2.className = `biz-sw-btn ${polBizFilter === 2 ? 'active-out' : ''}`;
+      document.getElementById('pol-rules-col-th').textContent = polBizFilter === 1 ? '代收产品路由规则' : '代付产品路由规则';
+
+      const bizBase = POLICIES.filter((p) => (p.biz_type || 1) === polBizFilter);
+      const allCcys = ['BRL', 'USD', 'MXN', 'EUR', 'GBP'];
+      const pillItems = [
+        ['ALL', `全部币种 (${bizBase.length})`],
+        ...allCcys.map((c) => [c, `${c} (${bizBase.filter((p) => p.currency === c).length})`]),
+      ];
+      document.getElementById('pol-ccy-pills').innerHTML = pillItems.map(([k, lbl]) => `
+        <button type="button" class="cb-pill mono ${polCcyFilter === k ? 'active' : ''}" onclick="polCcyFilter='${k}';renderPolicies()">${lbl}</button>
+      `).join('');
+
+      const kw = (document.getElementById('f-pol-kw').value || '').trim().toLowerCase();
+      const stF = Number(document.getElementById('f-pol-status').value);
+      const list = bizBase.filter((p) => {
+        if (polCcyFilter !== 'ALL' && p.currency !== polCcyFilter) return false;
+        if (stF && p.status !== stF) return false;
+        if (kw) {
+          const rTxt = (p.rules || []).map((r) => `${r.method_code} ${r.currency} ${(r.targets || []).map((t) => t.label).join(' ')}`).join(' ');
+          if (!`${p.currency} ${p.policy_name} ${p.desc} ${rTxt}`.toLowerCase().includes(kw)) return false;
+        }
+        return true;
+      });
+
+      const tbody = document.getElementById('policies-tbody');
+      const curBizLbl = polBizFilter === 1 ? '代收' : '代付';
+      if (!list.length) {
+        tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;padding:30px;color:#94a3b8;">当前币种暂无${curBizLbl}策略模板，可点击右上角「+ 新增${curBizLbl}策略」创建</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = list.map((p) => {
+        const bLbl = p.biz_type === 2 ? '代付' : '代收';
+        const rulesHtml = (p.rules || []).filter((r) => r.enabled).map((r) => {
+          const ts = (r.targets || []).map((t) => `${t.label}(${t.weight})`).join(r.dispatch_mode === 'FAILOVER' || r.dispatch_mode === 'CONSEC_FAIL_SWITCH' ? ' → ' : ' / ');
+          const amtTag = (r.min_amount || r.max_amount)
+            ? `<span class="badge badge-indigo mono" style="font-size:10px;padding:0 5px;">${r.min_amount || '0'}~${r.max_amount || '∞'}</span>`
+            : '';
+          const modeTxt = r.dispatch_mode === 'CONSEC_FAIL_SWITCH'
+            ? `连败${r.consec_switch_cnt || 3}笔切`
+            : (DISPATCH_LABELS[r.dispatch_mode] || r.dispatch_mode);
+          return `
+            <div class="rl-item">
+              <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+                <span class="${p.biz_type === 1 ? 'rl-biz-in' : 'rl-biz-out'}">${bLbl}</span>
+                <strong class="mono">${r.method_code}</strong>
+                ${amtTag}
+                <span class="badge badge-slate" style="font-size:10px;padding:0 5px;">${modeTxt}</span>
+                ${r.custom_cb_rate_pct ? `<span class="badge badge-warn" style="font-size:10px;padding:0 5px;">熔断 &lt;${r.custom_cb_rate_pct}%</span>` : ''}
+              </div>
+              <div style="font-size:11px;color:#475569;margin-top:2px;">${ts}</div>
+            </div>
+          `;
+        }).join('');
+
+        const guards = [
+          p.skip_open_cb ? '跳过熔断' : '',
+          p.skip_limit_exceeded ? '限额校验' : '',
+          p.skip_off_hours ? '时段过滤' : '',
+          (p.biz_type === 2 && p.skip_low_balance !== false) ? '校验通道余额' : '',
+          p.auto_failover ? `失败重试×${p.max_failover_retries}` : '不自动重试',
+        ].filter(Boolean);
+
+        return `
+          <tr>
+            <td style="min-width:240px;">
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <span class="badge ${p.biz_type === 1 ? 'badge-indigo' : 'badge-ok'} mono">${p.currency}</span>
+                <strong style="font-size:13.5px;color:#0f172a;">${p.policy_name}</strong>
+                ${p.is_default ? `<span class="default-crown">★ ${p.currency} ${bLbl}默认</span>` : ''}
+              </div>
+              <div style="font-size:11.5px;color:#64748b;margin-top:4px;max-width:300px;">${p.desc || '-'}</div>
+              <div class="mono" style="font-size:10.5px;color:#94a3b8;margin-top:4px;">更新：${p.updated_at || '-'}</div>
+            </td>
+            <td><div class="rl-list">${rulesHtml || '<span style="color:#94a3b8;font-size:12px;">未配置规则</span>'}</div></td>
+            <td style="min-width:170px;">
+              <div style="display:flex;flex-wrap:wrap;gap:4px;">
+                ${guards.map((g) => `<span class="badge badge-slate" style="font-size:10.5px;padding:1px 7px;">${g}</span>`).join('')}
+              </div>
+            </td>
+            <td>
+              <label class="switch">
+                <input type="checkbox" ${p.status === 1 ? 'checked' : ''} onchange="togglePolicyStatus(${p.id}, this.checked)" />
+                <span class="switch-track"></span>
+              </label>
+              <div style="font-size:11px;color:${p.status === 1 ? '#047857' : '#94a3b8'};margin-top:4px;">${p.status === 1 ? '启用中' : '已停用'}</div>
+            </td>
+            <td class="text-right" style="white-space:nowrap;">
+              <div style="display:inline-flex;gap:6px;">
+                <button type="button" class="btn btn-soft btn-sm" onclick="openPolicyEdit(${p.id})">配置策略</button>
+                ${!p.is_default ? `<button type="button" class="btn btn-secondary btn-sm" onclick="setDefaultPolicy(${p.id})">设为默认</button>` : ''}
+                <button type="button" class="btn btn-secondary btn-sm" style="color:#be123c;" onclick="deletePolicy(${p.id})">删除</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // ===== 2. 路由模拟演练 =====
+    function initSimulator() {
+      const merchants = window.TRADEGO_MERCHANTS || [];
+      document.getElementById('sim-merchant').innerHTML = merchants
+        .filter((m) => m.merchant_type === 2)
+        .map((m) => `<option value="${m.id}">${m.merchant_no} · ${m.merchant_name}</option>`).join('');
+      syncSimMethods();
+    }
+
+    function syncSimMethods() {
+      const biz = Number(document.getElementById('sim-biz').value);
+      const ms = SIM_METHODS[biz] || [];
+      document.getElementById('sim-method').innerHTML = ms.map((m) => `<option value="${m.code}">${m.name} (${m.code})</option>`).join('');
+      syncSimCcy();
+    }
+
+    function syncSimCcy() {
+      const biz = Number(document.getElementById('sim-biz').value);
+      const code = document.getElementById('sim-method').value;
+      const m = (SIM_METHODS[biz] || []).find((x) => x.code === code);
+      const ccys = m ? m.ccys : ['USD'];
+      document.getElementById('sim-ccy').innerHTML = ccys.map((c) => `<option value="${c}">${c}</option>`).join('');
+    }
+
+    function runSimulation() {
+      const mid = Number(document.getElementById('sim-merchant').value);
+      const biz = Number(document.getElementById('sim-biz').value);
+      const method = document.getElementById('sim-method').value;
+      const ccy = document.getElementById('sim-ccy').value;
+      const amt = Number(document.getElementById('sim-amt').value) || 0;
+      const timeStr = document.getElementById('sim-time').value || '14:30';
+
+      const m = (window.TRADEGO_MERCHANTS || []).find((x) => x.id === mid) || window.TRADEGO_MERCHANTS[0];
+      let groups = window.TRADEGO_MERCHANT_GROUPS || [];
+      try { const sg = JSON.parse(sessionStorage.getItem('tradego_custom_groups') || 'null'); if (Array.isArray(sg)) groups = sg; } catch {}
+
+      const mGroups = (m.group_ids || [])
+        .map((gid) => groups.find((g) => g.id === gid))
+        .filter((g) => g && g.status === 1)
+        .sort((a, b) => (b.priority || 0) - (a.priority || 0));
+
+      // Step 1: 裁决策略来源
+      let hitSource = '';
+      let dispatchMode = 'WEIGHT';
+      let rawCandidates = [];
+
+      const matchAmountSeg = (r) => {
+        const minV = r.min_amount ? Number(String(r.min_amount).replace(/,/g, '')) : null;
+        const maxV = r.max_amount ? Number(String(r.max_amount).replace(/,/g, '')) : null;
+        if (minV !== null && amt < minV) return false;
+        if (maxV !== null && amt > maxV) return false;
+        return true;
+      };
+
+      for (const g of mGroups) {
+        const pr = (g.product_routes || []).find((r) => r.enabled && r.biz_type === biz && r.method_code === method && r.currency === ccy && matchAmountSeg(r));
+        if (pr) {
+          const segLbl = (pr.min_amount || pr.max_amount) ? ` [金额段 ${pr.min_amount || '0'}~${pr.max_amount || '∞'}]` : '';
+          hitSource = `② 商户组专属产品路由 ·「${g.group_name}」(P${g.priority})${segLbl} — 优先于策略模板`;
+          dispatchMode = pr.dispatch_mode;
+          rawCandidates = pr.targets.map((t) => ({ code: t.strategy_code, label: t.label, weight: t.weight }));
+          break;
+        }
+      }
+      if (!hitSource) {
+        const defPol = POLICIES.find((p) => p.biz_type === biz && p.currency === ccy && p.is_default && p.status === 1)
+          || POLICIES.find((p) => p.biz_type === biz && p.currency === ccy && p.status === 1);
+        const rl = defPol && (defPol.rules || []).find((r) => r.enabled && r.method_code === method && matchAmountSeg(r));
+        if (rl) {
+          const segLbl = (rl.min_amount || rl.max_amount) ? ` [金额段 ${rl.min_amount || '0'}~${rl.max_amount || '∞'}]` : '';
+          hitSource = `③ ${ccy} ${biz === 1 ? '代收' : '代付'}兜底策略模板 ·「${defPol.policy_name}」${segLbl}`;
+          dispatchMode = rl.dispatch_mode;
+          rawCandidates = rl.targets.map((t) => ({ code: t.account_code, label: t.label, weight: t.weight }));
+        } else {
+          hitSource = '④ 全局产品默认权重兜底（未命中专属规则与模板规则）';
+          rawCandidates = (window.TRADEGO_ACCOUNTS || [])
+            .filter((a) => a.products && a.products.some((p) => p.enabled && p.biz_type === biz && p.method_code === method && p.currency === ccy))
+            .map((a) => ({ code: a.account_code, label: a.account_name, weight: a.weight }));
+        }
+      }
+
+      // Step 2: 结合 channels-data 与熔断器做准入过滤（含代付余额校验）
+      const evalResults = rawCandidates.map((c) => {
+        const acc = (window.TRADEGO_ACCOUNTS || []).find((a) => c.label.includes(a.account_code) || c.code === a.account_code || c.label.includes(a.account_name));
+        const prod = acc && (acc.products || []).find((p) => p.biz_type === biz && p.method_code === method && p.currency === ccy);
+        const cb = BREAKERS.find((b) => acc && b.account_code === acc.account_code && b.biz_type === biz && b.method_code === method && b.currency === ccy);
+        const reasons = [];
+        const balNum = acc ? Number(String(acc.balance_available || '0').replace(/,/g, '')) : 0;
+
+        if (cb && cb.state === 'OPEN') reasons.push(`熔断跳闸 OPEN（剩余冷却 ${cb.cooldown_left_sec}s）`);
+        if (biz === 2 && acc && balNum < amt) reasons.push(`通道可用余额 ${acc.balance_available} ${acc.balance_currency} 不足代付金额 ${amt}`);
+        if (prod) {
+          const minA = Number(String(prod.min_amount || '0').replace(/,/g, ''));
+          const maxA = Number(String(prod.max_amount || '999999999').replace(/,/g, ''));
+          if (amt < minA || amt > maxA) reasons.push(`金额 ${amt} 超出单笔区间 [${minA} ~ ${maxA}]`);
+          if (prod.fixed_amounts) {
+            const fixed = prod.fixed_amounts.split(',').map((s) => Number(s.trim())).filter(Boolean);
+            if (fixed.length && !fixed.includes(amt)) reasons.push(`金额 ${amt} 未命中固定金额档位 [${prod.fixed_amounts}]`);
+          }
+          if (prod.daily_start_time && prod.daily_end_time) {
+            if (timeStr < prod.daily_start_time || timeStr > prod.daily_end_time) {
+              reasons.push(`服务器时间 ${timeStr} 不在营业时段 ${prod.daily_start_time}~${prod.daily_end_time} 内`);
+            }
+          }
+        }
+        return {
+          ...c,
+          passed: reasons.length === 0,
+          reasons,
+          sr: cb ? cb.success_rate_5m : 97.0,
+          latency: cb ? cb.avg_latency_ms : 450,
+          balText: acc ? `${acc.balance_available} ${acc.balance_currency}` : '-',
+          cbState: cb ? cb.state : 'CLOSED',
+        };
+      });
+
+      const passed = evalResults.filter((x) => x.passed);
+      const totalW = passed.reduce((s, x) => s + (Number(x.weight) || 1), 0) || 1;
+      const winner = passed[0];
+      const backup = passed[1];
+
+      document.getElementById('sim-output').innerHTML = `
+        <div class="trace-step">
+          <div class="trace-title"><span class="step-no">1</span>策略层级裁决命中</div>
+          <div style="font-size:12.5px;color:#334155;">
+            商户 <strong class="mono" style="color:#4f46e5;">${m.merchant_no}</strong>（所属组：${mGroups.map((g) => `${g.group_name} P${g.priority}`).join('、') || '无'}）发起
+            <strong>${biz === 1 ? '代收' : '代付'} ${method} · ${amt} ${ccy}</strong>（服务器时间 ${timeStr}）。
+          </div>
+          <div style="padding:8px 12px;border-radius:9px;background:#f5f6ff;border:1px solid #dfe3ff;font-size:12px;color:#3730a3;font-weight:600;">
+            命中来源：${hitSource} · 调度算法：${DISPATCH_LABELS[dispatchMode] || dispatchMode}
+          </div>
+        </div>
+
+        <div class="trace-step">
+          <div class="trace-title"><span class="step-no">2</span>候选通道准入与熔断过滤（共 ${evalResults.length} 候选 / 通过 ${passed.length}）</div>
+          ${evalResults.length ? evalResults.map((r) => `
+            <div class="cand-row ${r.passed ? 'cand-pass' : 'cand-drop'}">
+              <div>
+                <strong>${r.passed ? '✓ 通过' : '✕ 剔除'} · ${r.label}</strong>
+                <div style="font-size:11px;margin-top:2px;">${r.passed ? `熔断 ${r.cbState} · 5m 成功率 ${r.sr.toFixed(1)}% · 延迟 ${r.latency}ms${biz === 2 ? ` · 通道余额 ${r.balText}` : ''}` : `原因：${r.reasons.join('；')}`}</div>
+              </div>
+              <span class="mono" style="font-weight:700;">${r.passed ? `占比 ${Math.round(((Number(r.weight) || 1) / totalW) * 100)}%` : '已过滤'}</span>
+            </div>
+          `).join('') : '<div style="font-size:12px;color:#94a3b8;">当前币种与支付方式暂无可用候选通道</div>'}
+        </div>
+
+        <div class="winner-box">
+          <div style="font-size:11.5px;font-weight:600;color:#4f46e5;margin-bottom:5px;">Step 3 · 最终模拟路由结果</div>
+          ${winner
+            ? `<div style="font-size:15px;font-weight:700;color:#0f172a;">🎯 首选中标通道：${winner.label}</div>
+               <div style="font-size:12px;color:#475569;margin-top:4px;">
+                 容灾备选队列：${backup ? `失败自动切至 <strong>${backup.label}</strong>` : '当前无次级备选通道（建议补充备域/备通道以提升容灾度）'}
+               </div>`
+            : `<div style="font-size:15px;font-weight:700;color:#be123c;">⚠️ 无可用通道（触发 ROUTE_NO_AVAILABLE_CHANNEL 阻断）</div>
+               <div style="font-size:12px;color:#9f1239;margin-top:4px;">请检查金额区间、固定金额档位、每日营业时间或熔断器状态。</div>`
+          }
+        </div>
+      `;
+    }
+
+    // 接收来自独立策略编辑页与通道熔断监控页的实时同步
+    window.addEventListener('message', (e) => {
+      if (!e.data || typeof e.data !== 'object') return;
+      if (e.data.type === 'admin:routing-saved' && Array.isArray(e.data.policies)) {
+        POLICIES = e.data.policies;
+        pushEvent(e.data.policyName || '策略模板', '保存路由策略模板', '独立配置页保存同步');
+        renderKpis();
+        renderPolicies();
+      } else if (e.data.type === 'admin:cb-state-changed' && Array.isArray(e.data.breakers)) {
+        BREAKERS = e.data.breakers;
+        renderKpis();
+      }
+    });
+
+    initSimulator();
+    renderKpis();
+    renderPolicies();
+  </script>
+</body>
+</html>

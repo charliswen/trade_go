@@ -1,0 +1,515 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>通道成本变更记录</title>
+  <link rel="stylesheet" href="../tokens.css" />
+  <style>
+    body { padding: 24px 28px 72px; background: var(--e-canvas); }
+    .page-header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 18px; }
+    .page-header h1 { margin: 4px 0 4px; font-size: 20px; font-weight: 700; color: #0f172a; }
+    .page-header p { margin: 0; font-size: 12.5px; color: #64748b; }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(205px, 1fr)); gap: 14px; margin-bottom: 16px; }
+    .kpi-card { padding: 17px 20px; display: flex; flex-direction: column; gap: 7px; }
+    .kpi-head { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: #64748b; font-weight: 500; }
+    .kpi-val { font-size: 24px; font-weight: 700; color: #0f172a; }
+    .kpi-foot { padding-top: 8px; border-top: 1px solid #f2f3f8; font-size: 11.5px; color: #64748b; display: flex; justify-content: space-between; align-items: center; }
+
+    .filter-card { padding: 13px 16px; margin-bottom: 14px; display: flex; flex-direction: column; gap: 10px; }
+    .filter-grid { display: grid; grid-template-columns: 1.6fr 1.3fr repeat(4, 1fr) auto; gap: 10px; align-items: center; }
+    .filter-card .input, .filter-card .select { width: 100%; height: 34px; font-size: 12.5px; }
+
+    .filter-time-row {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+      padding-top: 10px; border-top: 1px solid #f1f2f8;
+    }
+    .time-quick { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .tq-btn {
+      border: 1px solid var(--e-border); background: #fff; color: #475569;
+      padding: 4px 10px; border-radius: 8px; font-size: 11.5px; font-weight: 500; cursor: pointer;
+    }
+    .tq-btn:hover { border-color: #c7ceff; color: #0f172a; }
+    .tq-btn.active { background: var(--e-soft-bg); border-color: #a5b4fc; color: var(--e-primary-ink); font-weight: 600; }
+    .time-range-inputs { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 7px; font-size: 12px; color: #64748b; }
+    .filter-card .time-range-inputs .input { width: 195px; height: 32px; font-size: 12px; }
+
+    /* 成本 Diff 对比列表 */
+    .diff-stack { display: flex; flex-direction: column; gap: 5px; min-width: 310px; }
+    .diff-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 4px 9px; border-radius: 8px; font-size: 11.5px;
+      background: #f8f9fd; border: 1px solid #edf0f7;
+    }
+    .diff-row.changed-down { background: #f0fdf4; border-color: #bbf7d0; }
+    .diff-row.changed-up { background: #fff1f2; border-color: #fecdd3; }
+    .diff-row.changed-adj { background: #eef0ff; border-color: #c7d2fe; }
+    .diff-lbl { color: #475569; font-weight: 500; }
+    .diff-old { color: #94a3b8; text-decoration: line-through; }
+    .diff-arrow { color: #94a3b8; margin: 0 4px; }
+    .diff-new-down { color: #047857; font-weight: 700; }
+    .diff-new-up { color: #be123c; font-weight: 700; }
+    .diff-new-adj { color: #4338ca; font-weight: 700; }
+    .unchanged-hint { font-size: 11px; color: #94a3b8; margin-top: 2px; }
+
+    .biz-in { background: #eef0ff; color: #4f46e5; padding: 1px 6px; border-radius: 5px; font-size: 10.5px; font-weight: 700; }
+    .biz-out { background: #ecfdf5; color: #047857; padding: 1px 6px; border-radius: 5px; font-size: 10.5px; font-weight: 700; }
+
+    @media (max-width: 1120px) { .filter-grid { grid-template-columns: repeat(3, 1fr); } }
+    @media (max-width: 680px) { .filter-grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="watermark-overlay"></div>
+  <div style="position:relative;z-index:1;">
+    <div class="page-header">
+      <div>
+        <span class="badge badge-indigo badge-dot">CHANNEL COST AUDIT TRAIL</span>
+        <h1>通道成本变更记录</h1>
+        <p>完整留痕上游通道 1~8 类动态费用项（百分比、固定值、最小值保底与最大值封顶）的每次新增、修改与删除对比（服务器时间），支撑毛利核算与财务对账。</p>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="openChannelsPage()">🔌 返回通道列表</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="reloadLogs()">↻ 刷新</button>
+        <button type="button" class="btn btn-soft btn-sm" onclick="exportCsv()">⬇ 导出审计 CSV</button>
+      </div>
+    </div>
+
+    <!-- 4 项审计 KPI -->
+    <div class="kpi-grid">
+      <div class="card kpi-card">
+        <div class="kpi-head"><span>累计成本变更次数</span><span class="badge badge-indigo">财务审计</span></div>
+        <div class="kpi-val mono" id="kpi-total">5</div>
+        <div class="kpi-foot"><span id="kpi-acc-cnt">涉及 4 条上游通道</span><span>实时自动留痕</span></div>
+      </div>
+      <div class="card kpi-card">
+        <div class="kpi-head"><span>成本下调（降本优化）</span><span class="badge badge-ok badge-dot">↓ 降本</span></div>
+        <div class="kpi-val mono" style="color:#047857;" id="kpi-down">2</div>
+        <div class="kpi-foot"><span>费率或固定成本降低</span><a href="javascript:void(0)" onclick="quickDir('DOWN')" style="color:#047857;font-weight:600;">仅看下调 →</a></div>
+      </div>
+      <div class="card kpi-card">
+        <div class="kpi-head"><span>成本上调（涨价关注）</span><span class="badge badge-err badge-dot">↑ 上调</span></div>
+        <div class="kpi-val mono" style="color:#be123c;" id="kpi-up">2</div>
+        <div class="kpi-foot"><span>需核对下游商户毛利倒挂</span><a href="javascript:void(0)" onclick="quickDir('UP')" style="color:#be123c;font-weight:600;">仅看上调 →</a></div>
+      </div>
+      <div class="card kpi-card">
+        <div class="kpi-head"><span>结构 / 返佣调整</span><span class="badge badge-slate">新增 / 删除 / 返佣</span></div>
+        <div class="kpi-val mono" id="kpi-adj">1</div>
+        <div class="kpi-foot"><span>调整费用项结构或渠道返佣</span></div>
+      </div>
+    </div>
+
+    <!-- 多维筛选栏 + 时间筛选 -->
+    <div class="card filter-card">
+      <div class="filter-grid">
+        <input id="f-kw" class="input" placeholder="搜索通道编码 / 名称 / 方式 / 操作人 / 变更原因..." oninput="renderTable()" />
+        <select id="f-acc" class="select" onchange="renderTable()"></select>
+        <select id="f-biz" class="select" onchange="renderTable()">
+          <option value="0">业务方向：全部</option>
+          <option value="1">代收 PayIn</option>
+          <option value="2">代付 PayOut</option>
+        </select>
+        <select id="f-ccy" class="select mono" onchange="renderTable()">
+          <option value="">币种：全部</option>
+          <option value="BRL">BRL</option>
+          <option value="USD">USD</option>
+          <option value="MXN">MXN</option>
+          <option value="EUR">EUR</option>
+          <option value="GBP">GBP</option>
+        </select>
+        <select id="f-fee-type" class="select" onchange="renderTable()">
+          <option value="">费用类型：全部</option>
+        </select>
+        <select id="f-dir" class="select" onchange="renderTable()">
+          <option value="">变动方向：全部</option>
+          <option value="DOWN">↓ 成本下调</option>
+          <option value="UP">↑ 成本上调</option>
+          <option value="ADJUST">⇄ 结构 / 返佣调整</option>
+        </select>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="resetFilters()">重置</button>
+      </div>
+      <div class="filter-time-row">
+        <div class="time-quick">
+          <span style="font-size:12px;color:#64748b;font-weight:500;">变更时间（服务器时间）：</span>
+          <button type="button" class="tq-btn active" data-range="ALL" onclick="applyQuickRange('ALL')">全部</button>
+          <button type="button" class="tq-btn" data-range="TODAY" onclick="applyQuickRange('TODAY')">今天</button>
+          <button type="button" class="tq-btn" data-range="7D" onclick="applyQuickRange('7D')">近 7 天</button>
+          <button type="button" class="tq-btn" data-range="30D" onclick="applyQuickRange('30D')">近 30 天</button>
+        </div>
+        <div class="time-range-inputs">
+          <span>起</span>
+          <input id="f-time-start" class="input mono" type="datetime-local" onchange="onCustomTimeChange()" />
+          <span>至</span>
+          <input id="f-time-end" class="input mono" type="datetime-local" onchange="onCustomTimeChange()" />
+        </div>
+      </div>
+    </div>
+
+    <!-- 成本变更 Diff 主表 -->
+    <div class="card table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>变更时间（服务器时间）</th>
+            <th>上游通道 / 产品</th>
+            <th>成本变更明细（变更前 → 变更后）</th>
+            <th>变动方向</th>
+            <th>操作人与变更原因</th>
+            <th class="text-right">快捷操作</th>
+          </tr>
+        </thead>
+        <tbody id="logs-tbody"></tbody>
+      </table>
+      <div style="padding:11px 16px;border-top:1px solid var(--e-border);background:#fafbfd;display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#64748b;">
+        <span id="table-summary">共 5 条成本变更记录</span>
+        <span style="font-size:11.5px;color:#94a3b8;">在「收付产品配置」中修改任意费用并保存后，将自动新增留痕至本表</span>
+      </div>
+    </div>
+  </div>
+
+  <script src="./channels-data.js"></script>
+  <script>
+    let LOGS = [];
+    const qs = new URLSearchParams(location.search);
+    const initAccount = qs.get('account') || '';
+
+    function decimalToPctStr(raw) {
+      const s = String(raw ?? '').trim();
+      if (!s || s === '0') return '0';
+      if (!/^\d+(\.\d+)?$/.test(s)) return s;
+      const [i, f = ''] = s.split('.');
+      const pad = f.padEnd(2, '0');
+      const mi = (i + pad.slice(0, 2)).replace(/^0+(?=\d)/, '');
+      const mf = pad.slice(2).replace(/0+$/, '');
+      return mf ? `${mi}.${mf}` : mi;
+    }
+
+    function notifyHost(message) {
+      if (window.parent !== window) window.parent.postMessage({ type: 'admin:toast', message }, '*');
+      else alert(message);
+    }
+
+    function openChannelsPage() {
+      if (window.parent !== window) window.parent.postMessage({ type: 'admin:open-menu', key: 'channels' }, '*');
+      else location.href = './channels.html';
+    }
+
+    function openTradeConfig(accCode) {
+      const url = `./admin-pages/channel-trade-config.html?account_code=${encodeURIComponent(accCode)}`;
+      if (window.parent !== window) {
+        window.parent.postMessage({ type: 'admin:open-tab', id: `trade-cfg:${accCode}`, title: `收付配置: ${accCode}`, url, menu: 'channels' }, '*');
+      } else {
+        location.href = `./channel-trade-config.html?account_code=${encodeURIComponent(accCode)}`;
+      }
+    }
+
+    const FEE_TYPES = window.TRADEGO_CHANNEL_FEE_TYPES || [
+      { code: 1, name: '成功交易成本', isRebate: false },
+      { code: 2, name: '失败交易成本', isRebate: false },
+      { code: 3, name: '退款成本', isRebate: false },
+      { code: 4, name: '预拒付成本', isRebate: false },
+      { code: 5, name: '正式拒付成本', isRebate: false },
+      { code: 6, name: '3DS验证成本', isRebate: false },
+      { code: 7, name: '预授权/请款成本', isRebate: false },
+      { code: 8, name: '渠道返佣', isRebate: true },
+    ];
+    const FEE_TYPE_MAP = Object.fromEntries(FEE_TYPES.map((t) => [t.code, t]));
+
+    function getFeeTypeMeta(code) {
+      return FEE_TYPE_MAP[Number(code)] || { code: Number(code), name: `费用#${code}`, isRebate: false };
+    }
+
+    function loadLogs() {
+      let base = JSON.parse(JSON.stringify(window.TRADEGO_CHANNEL_COST_LOGS || []));
+      try {
+        const stored = JSON.parse(sessionStorage.getItem('tradego_channel_cost_logs') || 'null');
+        if (Array.isArray(stored) && stored.length && stored.every((x) => Array.isArray(x.changes))) {
+          base = stored;
+        }
+      } catch {}
+      LOGS = base;
+    }
+
+    function populateFilterSelects() {
+      const accs = window.TRADEGO_ACCOUNTS || [];
+      const sel = document.getElementById('f-acc');
+      const cur = sel.value || initAccount;
+      sel.innerHTML =
+        `<option value="">通道：全部</option>` +
+        accs.map((a) => `<option value="${a.account_code}">${a.account_code} · ${a.account_name}</option>`).join('');
+      if (cur) sel.value = cur;
+
+      const fSel = document.getElementById('f-fee-type');
+      const curFee = fSel.value;
+      fSel.innerHTML =
+        `<option value="">费用类型：全部</option>` +
+        FEE_TYPES.map((t) => `<option value="${t.code}">${t.code}: ${t.name}</option>`).join('');
+      if (curFee) fSel.value = curFee;
+    }
+
+    function reloadLogs() {
+      loadLogs();
+      renderKpis();
+      renderTable();
+      notifyHost('已刷新通道成本变更记录');
+    }
+
+    function toLocalInputVal(dt) {
+      const p = (n) => String(n).padStart(2, '0');
+      return `${dt.getFullYear()}-${p(dt.getMonth() + 1)}-${p(dt.getDate())}T${p(dt.getHours())}:${p(dt.getMinutes())}`;
+    }
+
+    function parseMs(raw) {
+      if (!raw) return null;
+      const ms = Date.parse(String(raw).trim().replace(/\//g, '-').replace(' ', 'T'));
+      return Number.isFinite(ms) ? ms : null;
+    }
+
+    function setQuickBtnActive(code) {
+      document.querySelectorAll('.tq-btn').forEach((b) => b.classList.toggle('active', b.getAttribute('data-range') === code));
+    }
+
+    function applyQuickRange(code) {
+      setQuickBtnActive(code);
+      const startEl = document.getElementById('f-time-start');
+      const endEl = document.getElementById('f-time-end');
+      if (code === 'ALL') {
+        startEl.value = '';
+        endEl.value = '';
+      } else {
+        const latestMs = LOGS.map((e) => parseMs(e.time)).filter(Boolean).sort((a, b) => b - a)[0] || Date.now();
+        const end = new Date(Math.max(Date.now(), latestMs));
+        let start = new Date(end.getTime());
+        if (code === 'TODAY') start.setHours(0, 0, 0, 0);
+        else if (code === '7D') start = new Date(end.getTime() - 7 * 24 * 3600 * 1000);
+        else if (code === '30D') start = new Date(end.getTime() - 30 * 24 * 3600 * 1000);
+        startEl.value = toLocalInputVal(start);
+        endEl.value = toLocalInputVal(end);
+      }
+      renderTable();
+    }
+
+    function onCustomTimeChange() {
+      setQuickBtnActive('');
+      renderTable();
+    }
+
+    function quickDir(d) {
+      document.getElementById('f-dir').value = d;
+      renderTable();
+    }
+
+    function resetFilters() {
+      document.getElementById('f-kw').value = '';
+      document.getElementById('f-acc').value = '';
+      document.getElementById('f-biz').value = '0';
+      document.getElementById('f-ccy').value = '';
+      document.getElementById('f-fee-type').value = '';
+      document.getElementById('f-dir').value = '';
+      document.getElementById('f-time-start').value = '';
+      document.getElementById('f-time-end').value = '';
+      setQuickBtnActive('ALL');
+      renderTable();
+    }
+
+    function renderKpis() {
+      const accs = new Set(LOGS.map((l) => l.account_code));
+      document.getElementById('kpi-total').textContent = String(LOGS.length);
+      document.getElementById('kpi-acc-cnt').textContent = `涉及 ${accs.size} 条上游通道`;
+      document.getElementById('kpi-down').textContent = String(LOGS.filter((l) => l.direction === 'DOWN').length);
+      document.getElementById('kpi-up').textContent = String(LOGS.filter((l) => l.direction === 'UP').length);
+      document.getElementById('kpi-adj').textContent = String(LOGS.filter((l) => l.direction === 'ADJUST').length);
+    }
+
+    function formatFeeObj(obj, ccy) {
+      if (!obj) return '-';
+      const rateNum = Number(obj.rate || 0);
+      const fixedNum = Number(obj.fixed_fee || 0);
+      const minNum = Number(obj.min_fee || 0);
+      const maxNum = Number(obj.max_fee || 0);
+      const mainParts = [];
+      if (rateNum > 0 || fixedNum === 0) mainParts.push(`${decimalToPctStr(obj.rate)}%`);
+      if (fixedNum > 0) mainParts.push(`${Number(obj.fixed_fee).toFixed(2)} ${ccy}`);
+      let res = mainParts.join(' + ');
+      if (minNum > 0 || maxNum > 0) {
+        const bounds = [
+          minNum > 0 ? `保底 ${Number(obj.min_fee).toFixed(2)}` : '',
+          maxNum > 0 ? `封顶 ${Number(obj.max_fee).toFixed(2)}` : '',
+        ].filter(Boolean).join(' / ');
+        res += ` (${bounds})`;
+      }
+      return res;
+    }
+
+    function renderCostDiff(log) {
+      const ccy = log.currency || 'USD';
+      const changes = Array.isArray(log.changes) ? log.changes : [];
+      if (!changes.length) {
+        return `<div class="diff-stack"><div class="diff-row"><span class="diff-lbl">无费用项变动</span></div></div>`;
+      }
+
+      const rows = changes.map((c) => {
+        const meta = getFeeTypeMeta(c.fee_type);
+        const label = `${meta.code}:${meta.name}`;
+
+        if (c.kind === 'ADDED') {
+          const rowCls = meta.isRebate ? 'changed-down' : 'changed-up';
+          const valCls = meta.isRebate ? 'diff-new-down' : 'diff-new-up';
+          return `
+            <div class="diff-row ${rowCls}">
+              <span class="diff-lbl"><span class="badge badge-indigo" style="font-size:10px;padding:0 5px;margin-right:4px;">新增</span>${label}</span>
+              <span class="mono ${valCls}">${formatFeeObj(c.after, ccy)}</span>
+            </div>
+          `;
+        }
+
+        if (c.kind === 'REMOVED') {
+          const rowCls = meta.isRebate ? 'changed-up' : 'changed-down';
+          return `
+            <div class="diff-row ${rowCls}">
+              <span class="diff-lbl"><span class="badge badge-slate" style="font-size:10px;padding:0 5px;margin-right:4px;">删除</span>${label}</span>
+              <span class="mono diff-old">${formatFeeObj(c.before, ccy)}</span>
+            </div>
+          `;
+        }
+
+        // MODIFIED：判断成本升降方向（渠道返佣越高越有利，其它成本越低越有利）
+        const rDiff = Number(c.after?.rate || 0) - Number(c.before?.rate || 0);
+        const fDiff = Number(c.after?.fixed_fee || 0) - Number(c.before?.fixed_fee || 0);
+        const maxDiff = Number(c.after?.max_fee || 0) - Number(c.before?.max_fee || 0);
+        let rowCls = 'changed-adj';
+        let valCls = 'diff-new-adj';
+        if (meta.isRebate) {
+          rowCls = 'changed-adj';
+          valCls = 'diff-new-adj';
+        } else if (rDiff < 0 || (rDiff === 0 && fDiff < 0) || (rDiff === 0 && fDiff === 0 && maxDiff < 0)) {
+          rowCls = 'changed-down';
+          valCls = 'diff-new-down';
+        } else if (rDiff > 0 || (rDiff === 0 && fDiff > 0) || (rDiff === 0 && fDiff === 0 && maxDiff > 0)) {
+          rowCls = 'changed-up';
+          valCls = 'diff-new-up';
+        }
+
+        return `
+          <div class="diff-row ${rowCls}">
+            <span class="diff-lbl">${label}</span>
+            <span class="mono">
+              <span class="diff-old">${formatFeeObj(c.before, ccy)}</span>
+              <span class="diff-arrow">→</span>
+              <span class="${valCls}">${formatFeeObj(c.after, ccy)}</span>
+            </span>
+          </div>
+        `;
+      });
+
+      return `<div class="diff-stack">${rows.join('')}</div>`;
+    }
+
+    function renderTable() {
+      const kw = (document.getElementById('f-kw').value || '').trim().toLowerCase();
+      const accF = document.getElementById('f-acc').value;
+      const bizF = Number(document.getElementById('f-biz').value);
+      const ccyF = document.getElementById('f-ccy').value;
+      const feeTypeF = Number(document.getElementById('f-fee-type').value || 0);
+      const dirF = document.getElementById('f-dir').value;
+      const tStartRaw = document.getElementById('f-time-start').value;
+      const tEndRaw = document.getElementById('f-time-end').value;
+      const tStartMs = tStartRaw ? Date.parse(tStartRaw) : null;
+      const tEndMs = tEndRaw ? Date.parse(tEndRaw) + 59999 : null;
+
+      const list = LOGS.filter((l) => {
+        const ms = parseMs(l.time);
+        if (tStartMs !== null && ms !== null && ms < tStartMs) return false;
+        if (tEndMs !== null && ms !== null && ms > tEndMs) return false;
+        if (accF && l.account_code !== accF) return false;
+        if (bizF && l.biz_type !== bizF) return false;
+        if (ccyF && l.currency !== ccyF) return false;
+        if (feeTypeF && !(Array.isArray(l.changes) && l.changes.some((c) => Number(c.fee_type) === feeTypeF))) return false;
+        if (dirF && l.direction !== dirF) return false;
+        const feeNames = (l.changes || []).map((c) => getFeeTypeMeta(c.fee_type).name).join(' ');
+        if (kw && !`${l.account_code} ${l.account_name} ${l.method_code} ${l.currency} ${feeNames} ${l.operator} ${l.reason}`.toLowerCase().includes(kw)) return false;
+        return true;
+      });
+
+      const tbody = document.getElementById('logs-tbody');
+      if (!list.length) {
+        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:34px;color:#94a3b8;">当前筛选条件下暂无成本变更记录</td></tr>`;
+        document.getElementById('table-summary').textContent = `当前匹配 0 / ${LOGS.length} 条成本变更记录`;
+        return;
+      }
+
+      const dirMeta = {
+        DOWN: { label: '↓ 成本下调', cls: 'badge-ok' },
+        UP: { label: '↑ 成本上调', cls: 'badge-err' },
+        ADJUST: { label: '⇄ 结构调整', cls: 'badge-indigo' },
+      };
+
+      tbody.innerHTML = list.map((l) => {
+        const dm = dirMeta[l.direction] || dirMeta.ADJUST;
+        return `
+          <tr>
+            <td class="mono" style="color:#64748b;white-space:nowrap;">${l.time}</td>
+            <td style="min-width:210px;">
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <span class="${l.biz_type === 1 ? 'biz-in' : 'biz-out'}">${l.biz_type === 1 ? '代收' : '代付'}</span>
+                <strong class="mono">${l.method_code}</strong>
+                <span class="badge badge-slate mono" style="font-size:10px;padding:1px 5px;">${l.currency}</span>
+              </div>
+              <div style="font-size:12.5px;font-weight:600;color:#0f172a;margin-top:4px;">${l.account_name}</div>
+              <div class="mono" style="font-size:11px;color:#94a3b8;">${l.account_code} · ${l.adapter_code || ''}</div>
+            </td>
+            <td>${renderCostDiff(l)}</td>
+            <td style="white-space:nowrap;"><span class="badge ${dm.cls}">${dm.label}</span></td>
+            <td style="max-width:230px;">
+              <span class="badge badge-indigo mono" style="font-size:11px;">${l.operator}</span>
+              <div style="font-size:12px;color:#475569;margin-top:5px;line-height:1.45;">${l.reason || '-'}</div>
+            </td>
+            <td class="text-right" style="white-space:nowrap;">
+              <button type="button" class="btn btn-soft btn-sm" onclick="openTradeConfig('${l.account_code}')">去改费率</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+      document.getElementById('table-summary').textContent = `当前匹配 ${list.length} / ${LOGS.length} 条成本变更记录`;
+    }
+
+    function exportCsv() {
+      const header = '变更时间,通道编码,通道名称,业务方向,方式,币种,动态费用变更明细,变动方向,操作人,变更原因\n';
+      const rows = LOGS.map((l) => {
+        const ccy = l.currency || 'USD';
+        const diffSummary = (l.changes || []).map((c) => {
+          const name = `${c.fee_type}:${getFeeTypeMeta(c.fee_type).name}`;
+          if (c.kind === 'ADDED') return `[新增]${name}=${formatFeeObj(c.after, ccy)}`;
+          if (c.kind === 'REMOVED') return `[删除]${name}(原${formatFeeObj(c.before, ccy)})`;
+          return `${name}: ${formatFeeObj(c.before, ccy)} -> ${formatFeeObj(c.after, ccy)}`;
+        }).join(' ; ');
+        return [
+          l.time, l.account_code, l.account_name, l.biz_type === 1 ? '代收' : '代付',
+          l.method_code, ccy, diffSummary,
+          l.direction, l.operator, (l.reason || '').replace(/"/g, '""'),
+        ].map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',');
+      }).join('\n');
+      const blob = new Blob(['\ufeff' + header + rows], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `channel-cost-logs-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      notifyHost('已导出通道成本变更记录 CSV');
+    }
+
+    window.addEventListener('message', (e) => {
+      if (e.data && e.data.type === 'admin:cost-log-added' && Array.isArray(e.data.logs)) {
+        LOGS = e.data.logs;
+        renderKpis();
+        renderTable();
+      }
+    });
+
+    loadLogs();
+    populateFilterSelects();
+    renderKpis();
+    renderTable();
+  </script>
+</body>
+</html>

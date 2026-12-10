@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>配置域名</title>
+  <link rel="stylesheet" href="../tokens.css" />
+  <style>
+    body { padding: 18px 28px 88px; background: var(--e-canvas); }
+
+    .sticky-bar {
+      position: sticky; top: 12px; z-index: 12;
+      background: rgba(255,255,255,.95); backdrop-filter: blur(8px);
+      border: 1px solid var(--e-border); border-radius: 16px;
+      padding: 12px 18px; margin-bottom: 18px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+      box-shadow: 0 4px 16px rgba(99,102,241,.07);
+    }
+
+    .form-wrap { max-width: 1080px; display: flex; flex-direction: column; gap: 16px; }
+    .section-card { padding: 20px 22px; }
+    .section-head {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+      padding-bottom: 12px; margin-bottom: 16px; border-bottom: 1px solid #f0f1f8;
+    }
+    .section-head h3 { margin: 0; font-size: 14.5px; font-weight: 600; color: #0f172a; }
+    .section-head p { margin: 2px 0 0; font-size: 12px; color: #64748b; }
+
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+    .field label { display: block; font-size: 12px; font-weight: 500; color: #475569; margin-bottom: 5px; }
+    .field .input, .field .select { width: 100%; }
+    .textarea { width: 100%; border-radius: 12px; border: 1px solid var(--e-border-strong); padding: 10px 12px; font-size: 12px; outline: none; }
+    .textarea:focus { border-color: #6366f1; box-shadow: 0 0 0 3px rgba(99,102,241,.10); }
+
+    /* URL 实时预览条 */
+    .url-preview {
+      margin-top: 12px; padding: 11px 14px; border-radius: 11px;
+      background: #f7f8ff; border: 1px solid #dfe3ff;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+      font-size: 12px; color: #3730a3;
+    }
+
+    .switch-card {
+      padding: 12px 14px; border-radius: 12px; border: 1px solid var(--e-border); background: #fafbfd;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .switch { position: relative; display: inline-flex; align-items: center; cursor: pointer; }
+    .switch input { position: absolute; opacity: 0; width: 0; height: 0; }
+    .switch-track { width: 36px; height: 20px; border-radius: 999px; background: #cbd5e1; position: relative; transition: background .16s ease; }
+    .switch-track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .16s ease; box-shadow: 0 1px 3px rgba(15,23,42,.2); }
+    .switch input:checked + .switch-track { background: #6366f1; }
+    .switch input:checked + .switch-track::after { transform: translateX(16px); }
+
+    /* DNS CNAME 引导卡片 */
+    .dns-box {
+      padding: 14px 16px; border-radius: 13px; background: #fafbfd; border: 1px solid var(--e-border);
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+    }
+
+    @media (max-width: 900px) { .grid-3, .grid-2 { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="watermark-overlay"></div>
+  <div style="position:relative;z-index:1;">
+    <!-- 吸顶操作栏 -->
+    <div class="sticky-bar">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="backToList()">← 返回域名列表</button>
+        <div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <strong id="page-title" style="font-size:15.5px;color:#0f172a;">新增域名</strong>
+            <span id="type-badge" class="badge badge-indigo">登录域名</span>
+          </div>
+          <div id="page-sub" style="font-size:11.5px;color:#64748b;margin-top:2px;">配置登录域名、网关域名、收银台域名、回调域名的默认主域、DNS 解析与 TLS 证书</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="backToList()">取消</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="saveDomain()">💾 保存域名配置</button>
+      </div>
+    </div>
+
+    <div class="form-wrap">
+      <!-- 1. 域名基础信息与类型 -->
+      <section class="card section-card">
+        <div class="section-head">
+          <div>
+            <h3>1. 域名基础配置</h3>
+            <p>选择域名类型并填写主机名，系统将自动匹配推荐的 CNAME 目标节点与访问路径规范</p>
+          </div>
+        </div>
+
+        <div class="grid-3">
+          <div class="field">
+            <label>域名类型 *</label>
+            <select id="d-type" class="select" onchange="onTypeChange()">
+              <option value="LOGIN">🔐 登录域名（后台 / 商户门户登录）</option>
+              <option value="GATEWAY">⚡ 网关域名（Open API 交易接入）</option>
+              <option value="CHECKOUT">💳 收银台域名（H5 收银台 / 领取页）</option>
+              <option value="CALLBACK">🔔 回调域名（上游通道异步通知）</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>域名主机名（不含 https://）*</label>
+            <input id="d-host" class="input mono" placeholder="如 pay-latam.tradego.io" oninput="updatePreview()" />
+          </div>
+          <div class="field">
+            <label>线路 / 节点标签</label>
+            <input id="d-region" class="input" placeholder="如 全球 Anycast / 南美圣保罗节点" />
+          </div>
+          <div class="field" style="grid-column: span 2;">
+            <label>备注说明</label>
+            <input id="d-remark" class="input" placeholder="如 拉美大客专属高防域" />
+          </div>
+          <div class="field">
+            <label>默认主域设置</label>
+            <div class="switch-card" style="padding:7px 12px;">
+              <span style="font-size:12.5px;font-weight:500;color:#0f172a;">设为当前类型默认主域</span>
+              <label class="switch"><input id="d-default" type="checkbox" /><span class="switch-track"></span></label>
+            </div>
+          </div>
+        </div>
+
+        <!-- 实时生效路径预览 -->
+        <div class="url-preview">
+          <div style="min-width:0;">
+            <span style="font-size:11.5px;color:#64748b;">生效访问路径预览：</span>
+            <strong id="url-preview-text" class="mono" style="margin-left:6px;word-break:break-all;">https://example.tradego.io/login</strong>
+          </div>
+          <button type="button" class="btn btn-soft btn-sm" onclick="copyPreviewUrl()">📋 复制示例地址</button>
+        </div>
+      </section>
+
+      <!-- 2. DNS 解析校验与 TLS 证书 -->
+      <section class="card section-card">
+        <div class="section-head">
+          <div>
+            <h3>2. DNS CNAME 解析校验与 TLS 证书配置</h3>
+            <p>请先在域名服务商处添加 CNAME 记录指向平台边缘节点，通过验证后即可自动签发 HTTPS 证书</p>
+          </div>
+          <span id="dns-status-badge" class="badge badge-warn badge-dot">待验证 DNS</span>
+        </div>
+
+        <div class="dns-box" style="margin-bottom:16px;">
+          <div style="display:flex;flex-wrap:wrap;gap:22px;font-size:12.5px;">
+            <div><span style="color:#94a3b8;font-size:11px;display:block;">记录类型</span><strong class="mono">CNAME</strong></div>
+            <div><span style="color:#94a3b8;font-size:11px;display:block;">主机记录</span><strong id="dns-host-lbl" class="mono" style="color:#4f46e5;">-</strong></div>
+            <div><span style="color:#94a3b8;font-size:11px;display:block;">指向目标（记录值）</span><strong id="dns-target-lbl" class="mono">edge-login.tradego.io</strong></div>
+          </div>
+          <div style="display:flex;gap:8px;">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="copyCnameTarget()">📋 复制目标值</button>
+            <button type="button" class="btn btn-soft btn-sm" onclick="verifyDnsNow()">🔍 立即校验 DNS</button>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label>TLS / HTTPS 证书模式</label>
+            <select id="d-ssl-mode" class="select" onchange="toggleSslCustom()">
+              <option value="AUTO">自动签发并到期自动续签（Let's Encrypt · 推荐）</option>
+              <option value="CUSTOM">手动上传自定义 SSL 证书（PEM 证书链 + 私钥）</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>保存后立即启用</label>
+            <select id="d-status" class="select">
+              <option value="1">启用（需通过 DNS 验证）</option>
+              <option value="2">暂存停用（稍后手动启用）</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="ssl-custom-wrap" class="grid-2" style="margin-top:14px;display:none;">
+          <div class="field">
+            <label>SSL 证书公钥链（PEM 格式）</label>
+            <textarea id="d-ssl-cert" class="textarea mono" rows="4" placeholder="-----BEGIN CERTIFICATE-----&#10;...&#10;-----END CERTIFICATE-----"></textarea>
+          </div>
+          <div class="field">
+            <label>SSL 证书私钥（AES-256 加密存储）</label>
+            <textarea id="d-ssl-key" class="textarea mono" rows="4" placeholder="-----BEGIN PRIVATE KEY-----&#10;...&#10;-----END PRIVATE KEY-----"></textarea>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script src="./domains-data.js"></script>
+  <script>
+    const DOMAIN_TYPES = window.TRADEGO_DOMAIN_TYPES;
+    const qs = new URLSearchParams(location.search);
+    const editId = Number(qs.get('id')) || 0;
+
+    // 读取基础数据 + 会话保存数据
+    let allDomains = [...(window.TRADEGO_DOMAINS || [])];
+    try {
+      const saved = JSON.parse(sessionStorage.getItem('tradego_custom_domains') || '[]');
+      saved.forEach((sd) => {
+        const idx = allDomains.findIndex((x) => x.id === sd.id);
+        if (idx >= 0) allDomains[idx] = sd;
+        else allDomains.unshift(sd);
+      });
+    } catch {}
+
+    const found = editId ? allDomains.find((x) => x.id === editId) : null;
+    const rec = found
+      ? JSON.parse(JSON.stringify(found))
+      : {
+          id: 0,
+          domain: '',
+          type: 'CHECKOUT',
+          region: '全球边缘加速',
+          is_default: false,
+          status: 1,
+          dns_verified: false,
+          cname_target: 'edge-pay.tradego.io',
+          ssl_mode: 'AUTO',
+          ssl_days_left: 0,
+          latency_ms: 0,
+          bound_channels: 0,
+          remark: '',
+        };
+
+    function toast(message) {
+      if (window.parent !== window) window.parent.postMessage({ type: 'admin:toast', message }, '*');
+      else alert(message);
+    }
+
+    function backToList() {
+      if (window.parent !== window) window.parent.postMessage({ type: 'admin:open-menu', key: 'domains' }, '*');
+      else location.href = './domains.html';
+    }
+
+    function onTypeChange() {
+      const t = document.getElementById('d-type').value;
+      const meta = DOMAIN_TYPES[t] || DOMAIN_TYPES.GATEWAY;
+
+      const tb = document.getElementById('type-badge');
+      tb.className = `badge ${meta.badgeCls}`;
+      tb.textContent = `${meta.icon} ${meta.label}`;
+
+      document.getElementById('dns-target-lbl').textContent = meta.cnameTarget;
+      rec.cname_target = meta.cnameTarget;
+      updatePreview();
+    }
+
+    function updatePreview() {
+      const t = document.getElementById('d-type').value;
+      const meta = DOMAIN_TYPES[t] || DOMAIN_TYPES.GATEWAY;
+      const host = (document.getElementById('d-host').value || '').trim().replace(/^https?:\/\//i, '').replace(/\/.*$/, '') || 'your-domain.tradego.io';
+      document.getElementById('url-preview-text').textContent = `https://${host}${meta.samplePath}`;
+      document.getElementById('dns-host-lbl').textContent = host;
+    }
+
+    function copyPreviewUrl() {
+      const txt = document.getElementById('url-preview-text').textContent;
+      navigator.clipboard.writeText(txt).catch(() => {});
+      toast(`已复制示例地址：${txt}`);
+    }
+
+    function copyCnameTarget() {
+      const txt = document.getElementById('dns-target-lbl').textContent;
+      navigator.clipboard.writeText(txt).catch(() => {});
+      toast(`已复制 CNAME 目标值：${txt}`);
+    }
+
+    function updateDnsBadge() {
+      const b = document.getElementById('dns-status-badge');
+      if (rec.dns_verified) {
+        b.className = 'badge badge-ok badge-dot';
+        b.textContent = `DNS 已解析 · SSL 剩 ${rec.ssl_days_left || 90} 天`;
+      } else {
+        b.className = 'badge badge-warn badge-dot';
+        b.textContent = '待验证 DNS 解析';
+      }
+    }
+
+    function verifyDnsNow() {
+      const host = (document.getElementById('d-host').value || '').trim();
+      if (!host) { toast('请先输入域名主机名'); return; }
+      rec.dns_verified = true;
+      if (!rec.ssl_days_left) rec.ssl_days_left = 90;
+      rec.latency_ms = Math.floor(18 + Math.random() * 28);
+      updateDnsBadge();
+      toast(`DNS CNAME 校验通过：${host} → ${rec.cname_target} (${rec.latency_ms}ms)`);
+    }
+
+    function toggleSslCustom() {
+      const m = document.getElementById('d-ssl-mode').value;
+      document.getElementById('ssl-custom-wrap').style.display = m === 'CUSTOM' ? 'grid' : 'none';
+    }
+
+    function hydrate() {
+      document.getElementById('page-title').textContent = found ? `编辑域名 · ${rec.domain}` : '新增域名';
+      document.getElementById('d-type').value = rec.type;
+      document.getElementById('d-host').value = rec.domain;
+      document.getElementById('d-region').value = rec.region || '';
+      document.getElementById('d-remark').value = rec.remark || '';
+      document.getElementById('d-default').checked = Boolean(rec.is_default);
+      document.getElementById('d-ssl-mode').value = rec.ssl_mode || 'AUTO';
+      document.getElementById('d-status').value = String(rec.status || 1);
+      onTypeChange();
+      toggleSslCustom();
+      updateDnsBadge();
+    }
+
+    function saveDomain() {
+      const host = (document.getElementById('d-host').value || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+      if (!host || !host.includes('.')) {
+        toast('请输入合法的域名主机名，例如 pay-latam.tradego.io');
+        return;
+      }
+      const nextStatus = Number(document.getElementById('d-status').value);
+      if (nextStatus === 1 && !rec.dns_verified) {
+        toast('启用前请先点击「立即校验 DNS」完成解析验证，或选择「暂存停用」');
+        return;
+      }
+
+      const t = document.getElementById('d-type').value;
+      const saved = {
+        ...rec,
+        id: rec.id || Math.floor(500 + Math.random() * 400),
+        domain: host,
+        type: t,
+        region: document.getElementById('d-region').value.trim() || '全球节点',
+        remark: document.getElementById('d-remark').value.trim(),
+        is_default: document.getElementById('d-default').checked,
+        ssl_mode: document.getElementById('d-ssl-mode').value,
+        status: nextStatus,
+        last_check_at: rec.dns_verified ? new Date().toLocaleString('zh-CN', { hour12: false }) : '未探测',
+      };
+
+      // 写入 sessionStorage 以便刷新保持
+      try {
+        const key = 'tradego_custom_domains';
+        const list = JSON.parse(sessionStorage.getItem(key) || '[]');
+        const idx = list.findIndex((x) => x.id === saved.id);
+        if (idx >= 0) list[idx] = saved; else list.unshift(saved);
+        sessionStorage.setItem(key, JSON.stringify(list));
+      } catch {}
+
+      if (window.parent !== window) {
+        window.parent.postMessage({ type: 'admin:domain-saved', domain: saved }, '*');
+      }
+      toast(`已保存${DOMAIN_TYPES[t].label}：https://${host}`);
+      backToList();
+    }
+
+    hydrate();
+  </script>
+</body>
+</html>

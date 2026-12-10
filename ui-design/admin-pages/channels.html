@@ -72,6 +72,7 @@
         <p>实时查看各上游通道余额、已启用代收 / 代付方式、限额进度与运行状态；点击行查看详情或进入基础 / 收付配置。</p>
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:8px;">
+        <button class="btn btn-secondary btn-sm" onclick="openCostLogs('')">💰 成本变更记录</button>
         <button class="btn btn-secondary btn-sm" onclick="syncAllBalances()">↻ 同步全部余额</button>
         <button class="btn btn-primary btn-sm" onclick="openSetup(null)">+ 新建上游通道</button>
       </div>
@@ -103,6 +104,14 @@
     <div class="filter-strip">
       <div class="adapter-pills" id="adapter-pills"></div>
       <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+        <select id="ccy-filter" class="select mono" style="height:34px;font-size:12px;min-width:120px;" onchange="renderTable()">
+          <option value="">币种：全部</option>
+          <option value="BRL">BRL</option>
+          <option value="USD">USD</option>
+          <option value="MXN">MXN</option>
+          <option value="EUR">EUR</option>
+          <option value="GBP">GBP</option>
+        </select>
         <select id="status-filter" class="select" style="height:34px;font-size:12px;" onchange="renderTable()">
           <option value="">全部状态</option>
           <option value="1">仅启用</option>
@@ -154,6 +163,7 @@
       <div style="padding:14px 22px;border-top:1px solid var(--e-border);background:#fafbfd;display:flex;justify-content:space-between;align-items:center;">
         <button id="dr-sync-btn" class="btn btn-secondary btn-sm">↻ 实时查余额</button>
         <div style="display:flex;gap:8px;">
+          <button id="dr-cost-btn" class="btn btn-secondary btn-sm">💰 成本记录</button>
           <button id="dr-basic-btn" class="btn btn-secondary btn-sm">基础配置</button>
           <button id="dr-trade-btn" class="btn btn-primary btn-sm">收付配置 →</button>
         </div>
@@ -182,6 +192,23 @@
         window.parent.postMessage({ type: 'admin:open-tab', id, title, url, menu: 'channels' }, '*');
       } else {
         location.href = `./channel-setup.html${q}`;
+      }
+    }
+
+    function openCostLogs(accountCode) {
+      closeDrawers();
+      if (!accountCode && window.parent !== window) {
+        window.parent.postMessage({ type: 'admin:open-menu', key: 'channel-cost-logs' }, '*');
+        return;
+      }
+      const id = accountCode ? `cost-logs:${accountCode}` : 'channel-cost-logs';
+      const title = accountCode ? `成本记录: ${accountCode}` : '成本变更记录';
+      const q = accountCode ? `?account=${encodeURIComponent(accountCode)}` : '';
+      const url = `./admin-pages/channel-cost-logs.html${q}`;
+      if (window.parent !== window) {
+        window.parent.postMessage({ type: 'admin:open-tab', id, title, url, menu: 'channel-cost-logs' }, '*');
+      } else {
+        location.href = `./channel-cost-logs.html${q}`;
       }
     }
 
@@ -250,26 +277,41 @@
       });
     }
 
-    function renderBizProductsHtml(acc, bizType) {
+    function accountSupportsCcy(acc, ch, ccy) {
+      if (!ccy) return true;
+      const set = new Set();
+      if (acc.balance_currency) set.add(acc.balance_currency.toUpperCase());
+      if (acc.limit_currency) set.add(acc.limit_currency.toUpperCase());
+      (ch.supported_currencies || []).forEach((c) => set.add(String(c).toUpperCase()));
+      (acc.products || []).forEach((p) => { if (p.currency) set.add(String(p.currency).toUpperCase()); });
+      return set.has(ccy.toUpperCase());
+    }
+
+    function renderBizProductsHtml(acc, bizType, ccyFilter) {
       const list = (acc.products || []).filter((p) => p.biz_type === bizType);
       if (!list.length) {
         return `<span class="prod-empty">未开放 · <a href="javascript:void(0)" onclick="event.stopPropagation();openTradeConfig('${acc.account_code}')" style="color:#5b5ce6;">配置</a></span>`;
       }
       const ccyFallback = acc.balance_currency || acc.limit_currency || 'USD';
-      return `<div class="prod-stack">${list.map((p) => {
+      const ordered = ccyFilter
+        ? [...list].sort((a, b) => ((a.currency || ccyFallback) === ccyFilter ? -1 : (b.currency || ccyFallback) === ccyFilter ? 1 : 0))
+        : list;
+      return `<div class="prod-stack">${ordered.map((p) => {
         const isOn = p.enabled !== false;
         const ccy = p.currency || ccyFallback;
+        const isMatch = ccyFilter && ccy === ccyFilter;
         const rangeText = (p.min_amount || p.max_amount)
           ? `${p.min_amount || '0'}~${p.max_amount || '不限'}`
           : '不限';
         const fixedText = p.fixed_amounts ? `固定:${p.fixed_amounts.split(',').slice(0, 3).join('/')}${p.fixed_amounts.split(',').length > 3 ? '…' : ''}` : '';
         const dailyText = p.daily_limit && p.daily_limit !== '0' ? `${p.daily_limit} ${ccy}` : '不限';
         return `
-          <div class="prod-card ${bizType === 2 ? 'payout' : ''} ${isOn ? '' : 'off'}">
+          <div class="prod-card ${bizType === 2 ? 'payout' : ''} ${isOn ? '' : 'off'}" ${isMatch ? 'style="border-color:#818cf8;box-shadow:0 0 0 1px rgba(99,102,241,.22);"' : ''}>
             <div class="prod-card-top">
               <span class="prod-name mono">
                 <span class="st-dot ${isOn ? 'on' : 'off'}"></span>
                 ${p.method_code}
+                <span class="badge badge-slate" style="font-size:10px;padding:0 5px;">${ccy}</span>
                 <span style="font-size:10px;color:#6366f1;font-weight:500;">W${p.weight ?? 100}</span>
               </span>
               <span class="prod-st-txt ${isOn ? 'on' : 'off'}">${isOn ? '启用' : '停用'}</span>
@@ -286,6 +328,7 @@
 
     function renderTable() {
       const q = (document.getElementById('search-input').value || '').trim().toLowerCase();
+      const ccyFilter = document.getElementById('ccy-filter').value;
       const stFilter = document.getElementById('status-filter').value;
 
       let totalPayin = 0;
@@ -302,6 +345,7 @@
       const list = ACCOUNTS.filter((a) => {
         const ch = getChannelMeta(a);
         if (selectedAdapter && ch.adapter_code !== selectedAdapter) return false;
+        if (ccyFilter && !accountSupportsCcy(a, ch, ccyFilter)) return false;
         if (stFilter && String(a.status) !== stFilter) return false;
         if (q) {
           const methodsStr = (a.products || []).map((p) => p.method_code).join(' ');
@@ -312,6 +356,10 @@
 
       const tbody = document.getElementById('channel-tbody');
       tbody.innerHTML = '';
+      if (!list.length) {
+        tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;padding:34px;color:#94a3b8;">当前筛选条件下暂无匹配通道</td></tr>`;
+        return;
+      }
       list.forEach((acc) => {
         const ch = getChannelMeta(acc);
         const pct = acc.daily_used_pct || 0;
@@ -350,8 +398,8 @@
             <div style="margin-top:4px;"><span class="badge ${acc.has_credentials ? 'badge-ok' : 'badge-warn'} badge-dot" style="font-size:10.5px;padding:1px 7px;">${acc.has_credentials ? '密钥已加密' : '待补密钥'}</span></div>
           </td>
           <td>${balHtml}</td>
-          <td>${renderBizProductsHtml(acc, 1)}</td>
-          <td>${renderBizProductsHtml(acc, 2)}</td>
+          <td>${renderBizProductsHtml(acc, 1, ccyFilter)}</td>
+          <td>${renderBizProductsHtml(acc, 2, ccyFilter)}</td>
           <td class="mono" style="font-weight:600;color:#4f46e5;">${acc.settle_cycle || 'T+1'}</td>
           <td>${stBadge}</td>
           <td class="text-right" onclick="event.stopPropagation()">
@@ -378,24 +426,33 @@
       st.textContent = acc.status === 1 ? '启用' : acc.status === 2 ? '熔断降级' : '禁用';
 
       const allProds = acc.products || [];
+      const feeTypeMap = Object.fromEntries((window.TRADEGO_CHANNEL_FEE_TYPES || []).map((t) => [t.code, t.name]));
       const prodsHtml = allProds.length
         ? allProds.map((p) => {
             const isOn = p.enabled !== false;
             const ccy = p.currency || acc.balance_currency || acc.limit_currency || 'USD';
             const rangeText = `${p.min_amount || '0'}~${p.max_amount || '不限'}`;
             const dLim = p.daily_limit && p.daily_limit !== '0' ? `${p.daily_limit} ${ccy}` : '不限';
-            return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 12px;border-radius:10px;background:${isOn ? '#fafbfd' : '#f8fafc'};border:1px solid #f0f1f8;opacity:${isOn ? '1' : '.68'};">
+            const fees = Array.isArray(p.fees) ? p.fees : [];
+            const mainFee = fees.find((f) => Number(f.fee_type) === 1) || fees[0];
+            const feeMainTxt = mainFee
+              ? `${formatPct(mainFee.rate)} + ${mainFee.fixed_fee || '0'}`
+              : '未配费用';
+            const extraFeeCount = fees.length > 1 ? ` · 共 ${fees.length} 项费用` : '';
+            const extraTitle = fees.map((f) => `${feeTypeMap[f.fee_type] || ('费用#' + f.fee_type)}: ${formatPct(f.rate)}+${f.fixed_fee || '0'}`).join(' | ');
+            return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 12px;border-radius:10px;background:${isOn ? '#fafbfd' : '#f8fafc'};border:1px solid #f0f1f8;opacity:${isOn ? '1' : '.68'};" title="${extraTitle}">
               <div>
                 <div style="display:flex;align-items:center;gap:6px;">
                   <span class="st-dot ${isOn ? 'on' : 'off'}"></span>
                   <span class="badge ${p.biz_type === 1 ? 'badge-indigo' : 'badge-ok'}">${p.biz_type === 1 ? '代收' : '代付'}</span>
                   <strong class="mono">${p.method_code}</strong>
+                  <span class="badge badge-slate mono" style="font-size:10.5px;">${ccy}</span>
                   <span class="badge badge-slate mono" style="font-size:10.5px;">W${p.weight ?? 100}</span>
                 </div>
                 <div class="mono" style="font-size:11px;color:#64748b;margin-top:4px;">区间 ${rangeText} ${ccy} · 独立日限 ${dLim}</div>
               </div>
               <div style="text-align:right;">
-                <div class="mono" style="font-size:11.5px;font-weight:600;color:#4f46e5;">${formatPct(p.cost_rate)} + ${p.cost_fixed_fee || '0'}</div>
+                <div class="mono" style="font-size:11.5px;font-weight:600;color:#4f46e5;">${feeMainTxt}${extraFeeCount}</div>
                 <div style="font-size:10.5px;color:${isOn ? '#047857' : '#94a3b8'};margin-top:2px;">${isOn ? '启用' : '停用'}</div>
               </div>
             </div>`;
@@ -439,6 +496,7 @@
         </div>
       `;
       document.getElementById('dr-sync-btn').onclick = () => { syncOneBalance(acc.account_code); openDetailDrawer(acc.account_code); };
+      document.getElementById('dr-cost-btn').onclick = () => openCostLogs(acc.account_code);
       document.getElementById('dr-basic-btn').onclick = () => openSetup(acc.account_code);
       document.getElementById('dr-trade-btn').onclick = () => openTradeConfig(acc.account_code);
       document.getElementById('detail-drawer').classList.add('open');

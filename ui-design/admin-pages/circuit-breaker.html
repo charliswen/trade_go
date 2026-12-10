@@ -1,0 +1,387 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>通道熔断监控</title>
+  <link rel="stylesheet" href="../tokens.css" />
+  <style>
+    body { padding: 24px 28px 76px; background: var(--e-canvas); }
+    .page-header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 18px; }
+    .page-header h1 { margin: 4px 0 4px; font-size: 20px; font-weight: 700; color: #0f172a; }
+    .page-header p { margin: 0; font-size: 12.5px; color: #64748b; }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-bottom: 16px; }
+    .kpi-card { padding: 17px 20px; display: flex; flex-direction: column; gap: 7px; }
+    .kpi-head { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: #64748b; font-weight: 500; }
+    .kpi-val { font-size: 24px; font-weight: 700; color: #0f172a; }
+    .kpi-foot { padding-top: 8px; border-top: 1px solid #f2f3f8; font-size: 11.5px; color: #64748b; display: flex; justify-content: space-between; align-items: center; }
+
+    .cb-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+    .cb-pills { display: flex; flex-wrap: wrap; gap: 7px; }
+    .cb-pill {
+      border: 1px solid var(--e-border); background: #fff; color: #475569;
+      padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 500; cursor: pointer;
+    }
+    .cb-pill.active { background: var(--e-soft-bg); border-color: #a5b4fc; color: var(--e-primary-ink); font-weight: 600; }
+
+    .rl-biz-in { background: #eef0ff; color: #4f46e5; padding: 0 5px; border-radius: 4px; font-size: 10px; font-weight: 700; }
+    .rl-biz-out { background: #ecfdf5; color: #047857; padding: 0 5px; border-radius: 4px; font-size: 10px; font-weight: 700; }
+
+    .sr-bar-wrap { width: 110px; height: 6px; border-radius: 999px; background: #eef0f6; overflow: hidden; margin-top: 4px; }
+    .sr-bar-fill { height: 100%; border-radius: 999px; }
+
+    .section-card { padding: 20px 22px; margin-top: 18px; }
+    .section-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding-bottom: 12px; margin-bottom: 14px; border-bottom: 1px solid #f0f1f8; }
+    .section-head h3 { margin: 0; font-size: 14.5px; font-weight: 600; color: #0f172a; }
+    .section-head p { margin: 2px 0 0; font-size: 12px; color: #64748b; }
+
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+    .field label { display: block; font-size: 12px; font-weight: 500; color: #475569; margin-bottom: 5px; }
+    .field .input, .field .select { width: 100%; }
+    .unit-wrap { position: relative; }
+    .unit-wrap .input { padding-right: 34px; }
+    .unit-suffix { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font-size: 11.5px; font-weight: 600; color: #64748b; pointer-events: none; }
+
+    @media (max-width: 1020px) { .grid-4 { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 640px) { .grid-4 { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="watermark-overlay"></div>
+  <div style="position:relative;z-index:1;">
+    <div class="page-header">
+      <div>
+        <span class="badge badge-indigo badge-dot">CHANNEL CIRCUIT BREAKER &amp; THRESHOLDS</span>
+        <h1>通道熔断监控</h1>
+        <p>实时监控各上游通道产品的近 5 分钟成功率、连败数与延迟，支持一键手动熔断/半开探测/强制恢复，并维护全局熔断器阈值。</p>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="openPage('routing')">🧭 智能路由策略</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="openPage('routing-events')">📜 熔断与切换日志</button>
+        <button type="button" class="btn btn-soft btn-sm" onclick="refreshSnapshot()">↻ 刷新实时指标</button>
+      </div>
+    </div>
+
+    <!-- 4 项实时监控 KPI -->
+    <div class="kpi-grid">
+      <div class="card kpi-card">
+        <div class="kpi-head"><span>监控通道产品总数</span><span class="badge badge-ok badge-dot" id="kpi-closed-lbl">4 闭合正常</span></div>
+        <div class="kpi-val mono" id="kpi-total">6</div>
+        <div class="kpi-foot"><span>滑动窗口实时采样</span><span>服务器时间</span></div>
+      </div>
+      <div class="card kpi-card">
+        <div class="kpi-head"><span>熔断跳闸 (OPEN)</span><span class="badge badge-err badge-dot">自动切离</span></div>
+        <div class="kpi-val mono" style="color:#be123c;" id="kpi-open">1</div>
+        <div class="kpi-foot"><span>已自动切走流量进入冷却</span><a href="javascript:void(0)" onclick="cbFilter='OPEN';renderBreakers()" style="color:#be123c;font-weight:600;">仅看熔断 →</a></div>
+      </div>
+      <div class="card kpi-card">
+        <div class="kpi-head"><span>半开探测 (HALF-OPEN)</span><span class="badge badge-warn badge-dot">小流量试探</span></div>
+        <div class="kpi-val mono" style="color:#b45309;" id="kpi-half">1</div>
+        <div class="kpi-foot"><span>放行试探笔数达标后自动恢复</span><a href="javascript:void(0)" onclick="cbFilter='HALF_OPEN';renderBreakers()" style="color:#b45309;font-weight:600;">查看 →</a></div>
+      </div>
+      <div class="card kpi-card">
+        <div class="kpi-head"><span>近 5 分钟全网加权成功率</span><span class="badge badge-ok">实时健康度</span></div>
+        <div class="kpi-val mono" style="color:#047857;" id="kpi-sr">93.8%</div>
+        <div class="kpi-foot"><span id="kpi-thresh-hint">全局熔断下限 &lt;75% / 连败 8 笔</span></div>
+      </div>
+    </div>
+
+    <!-- 状态胶囊 + 币种 / 业务筛选 -->
+    <div class="cb-toolbar">
+      <div class="cb-pills" id="cb-filter-pills"></div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <input id="f-kw" class="input" style="width:190px;height:32px;font-size:12px;" placeholder="搜索通道名 / 编码 / 方式..." oninput="renderBreakers()" />
+        <select id="f-ccy" class="select mono" style="height:32px;font-size:12px;min-width:118px;" onchange="renderBreakers()">
+          <option value="">币种：全部</option>
+          <option value="BRL">BRL</option>
+          <option value="USD">USD</option>
+          <option value="MXN">MXN</option>
+          <option value="EUR">EUR</option>
+        </select>
+        <select id="f-biz" class="select" style="height:32px;font-size:12px;min-width:115px;" onchange="renderBreakers()">
+          <option value="0">业务：全部</option>
+          <option value="1">代收 PayIn</option>
+          <option value="2">代付 PayOut</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- 实时熔断监控主表 -->
+    <div class="card table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>上游通道 / 交易产品</th>
+            <th>熔断器状态</th>
+            <th>近 5 分钟成功率 / 采样</th>
+            <th>连续失败 / 延迟 / 日限额</th>
+            <th>最近状态说明</th>
+            <th class="text-right">应急操控</th>
+          </tr>
+        </thead>
+        <tbody id="breakers-tbody"></tbody>
+      </table>
+    </div>
+
+    <!-- 全局默认熔断器阈值配置 -->
+    <section class="card section-card">
+      <div class="section-head">
+        <div>
+          <h3>全局默认熔断器阈值配置（自动跳闸与半开恢复）</h3>
+          <p>所有未单独覆写熔断阈值的路由规则均沿用本配置；百分比类阈值直接填写数值（如填 75 表示 75%）</p>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" onclick="saveGlobalCbConfig()">💾 保存全局熔断阈值</button>
+      </div>
+      <div class="grid-4">
+        <div class="field">
+          <label>统计滑动时间窗口</label>
+          <div class="unit-wrap"><input id="cb-win" class="input mono" type="number" min="1" /><span class="unit-suffix">分钟</span></div>
+        </div>
+        <div class="field">
+          <label>最小触发采样笔数</label>
+          <div class="unit-wrap"><input id="cb-min-smp" class="input mono" type="number" min="1" /><span class="unit-suffix">笔</span></div>
+        </div>
+        <div class="field">
+          <label>触发熔断成功率下限</label>
+          <div class="unit-wrap"><input id="cb-min-sr" class="input mono" type="number" min="1" max="100" /><span class="unit-suffix">%</span></div>
+        </div>
+        <div class="field">
+          <label>连续失败直接跳闸次数</label>
+          <div class="unit-wrap"><input id="cb-consec" class="input mono" type="number" min="1" /><span class="unit-suffix">笔</span></div>
+        </div>
+        <div class="field">
+          <label>单笔超时失败判定</label>
+          <div class="unit-wrap"><input id="cb-timeout" class="input mono" type="number" min="500" step="500" /><span class="unit-suffix">ms</span></div>
+        </div>
+        <div class="field">
+          <label>熔断冷却时长（转半开前）</label>
+          <div class="unit-wrap"><input id="cb-cool" class="input mono" type="number" min="10" /><span class="unit-suffix">秒</span></div>
+        </div>
+        <div class="field">
+          <label>半开探测放量笔数</label>
+          <div class="unit-wrap"><input id="cb-probes" class="input mono" type="number" min="1" /><span class="unit-suffix">笔</span></div>
+        </div>
+        <div class="field">
+          <label>半开自动恢复成功率</label>
+          <div class="unit-wrap"><input id="cb-rec-sr" class="input mono" type="number" min="1" max="100" /><span class="unit-suffix">%</span></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="./routing-data.js"></script>
+  <script>
+    let CB_CONFIG = JSON.parse(JSON.stringify(window.TRADEGO_GLOBAL_CB_CONFIG));
+    let BREAKERS = JSON.parse(JSON.stringify(window.TRADEGO_CIRCUIT_BREAKERS));
+    let cbFilter = 'ALL';
+
+    try {
+      const sb = JSON.parse(sessionStorage.getItem('tradego_circuit_breakers') || 'null');
+      if (Array.isArray(sb)) BREAKERS = sb;
+      const sc = JSON.parse(sessionStorage.getItem('tradego_global_cb_config') || 'null');
+      if (sc && typeof sc === 'object') CB_CONFIG = sc;
+    } catch {}
+
+    function notifyHost(message) {
+      if (window.parent !== window) window.parent.postMessage({ type: 'admin:toast', message }, '*');
+      else alert(message);
+    }
+
+    function openPage(key) {
+      if (window.parent !== window) window.parent.postMessage({ type: 'admin:open-menu', key }, '*');
+      else location.href = key === 'routing' ? './routing.html' : './routing-events.html';
+    }
+
+    function pushAuditEvent(target, action, trigger) {
+      let events = JSON.parse(JSON.stringify(window.TRADEGO_CB_EVENTS || []));
+      try {
+        const stored = JSON.parse(sessionStorage.getItem('tradego_cb_events') || 'null');
+        if (Array.isArray(stored)) events = stored;
+      } catch {}
+      events.unshift({
+        time: new Date().toLocaleString('zh-CN', { hour12: false }),
+        target, action, trigger, operator: 'ops_superadmin',
+      });
+      try { sessionStorage.setItem('tradego_cb_events', JSON.stringify(events)); } catch {}
+      if (window.parent !== window) {
+        window.parent.postMessage({ type: 'admin:cb-event-added', events }, '*');
+      }
+    }
+
+    function persistBreakers() {
+      try { sessionStorage.setItem('tradego_circuit_breakers', JSON.stringify(BREAKERS)); } catch {}
+      if (window.parent !== window) {
+        window.parent.postMessage({ type: 'admin:cb-state-changed', breakers: BREAKERS }, '*');
+      }
+    }
+
+    function renderKpis() {
+      const openCnt = BREAKERS.filter((b) => b.state === 'OPEN').length;
+      const halfCnt = BREAKERS.filter((b) => b.state === 'HALF_OPEN').length;
+      const closedCnt = BREAKERS.filter((b) => b.state === 'CLOSED').length;
+      document.getElementById('kpi-total').textContent = String(BREAKERS.length);
+      document.getElementById('kpi-closed-lbl').textContent = `${closedCnt} 闭合正常`;
+      document.getElementById('kpi-open').textContent = String(openCnt);
+      document.getElementById('kpi-half').textContent = String(halfCnt);
+
+      const totSmp = BREAKERS.reduce((s, b) => s + b.samples_5m, 0) || 1;
+      const weightedOk = BREAKERS.reduce((s, b) => s + b.samples_5m * b.success_rate_5m, 0);
+      document.getElementById('kpi-sr').textContent = (weightedOk / totSmp).toFixed(1) + '%';
+      document.getElementById('kpi-thresh-hint').textContent = `全局熔断下限 <${CB_CONFIG.min_success_rate_pct}% / 连败 ${CB_CONFIG.max_consec_failures} 笔`;
+    }
+
+    function setBreakerState(id, nextState) {
+      const b = BREAKERS.find((x) => x.id === id);
+      if (!b) return;
+      const old = b.state;
+      b.state = nextState;
+      b.updated_at = new Date().toTimeString().slice(0, 8);
+      if (nextState === 'OPEN') {
+        b.cooldown_left_sec = CB_CONFIG.cooldown_seconds;
+        b.last_event = '管理员手动熔断跳闸，流量已即时切离';
+      } else if (nextState === 'HALF_OPEN') {
+        b.cooldown_left_sec = 0;
+        b.half_open_done = 0;
+        b.half_open_total = CB_CONFIG.half_open_probes;
+        b.last_event = `管理员手动进入半开探测 (0/${b.half_open_total})`;
+      } else {
+        b.cooldown_left_sec = 0;
+        b.consec_failures = 0;
+        if (b.success_rate_5m < 85) b.success_rate_5m = 95.0;
+        b.last_event = '管理员手动强制恢复闭合，重新参与路由';
+      }
+      persistBreakers();
+      pushAuditEvent(`${b.account_code} · ${b.method_code} (${b.currency})`, `人工状态切换 (${old} → ${nextState})`, b.last_event);
+      renderKpis();
+      renderBreakers();
+      notifyHost(`已将 ${b.account_code} (${b.method_code}) 切换为 ${nextState}`);
+    }
+
+    function refreshSnapshot() {
+      const nowT = new Date().toTimeString().slice(0, 8);
+      BREAKERS.forEach((b) => {
+        b.updated_at = nowT;
+        if (b.state === 'OPEN' && b.cooldown_left_sec > 5) b.cooldown_left_sec -= 5;
+      });
+      persistBreakers();
+      renderKpis();
+      renderBreakers();
+      notifyHost('已刷新全量通道熔断实时监控指标');
+    }
+
+    function renderBreakers() {
+      const kw = (document.getElementById('f-kw').value || '').trim().toLowerCase();
+      const ccyF = document.getElementById('f-ccy').value;
+      const bizF = Number(document.getElementById('f-biz').value);
+      const base = BREAKERS.filter((b) => {
+        if (ccyF && b.currency !== ccyF) return false;
+        if (bizF && b.biz_type !== bizF) return false;
+        if (kw && !`${b.account_name} ${b.account_code} ${b.adapter} ${b.method_code} ${b.currency}`.toLowerCase().includes(kw)) return false;
+        return true;
+      });
+
+      const cnts = {
+        ALL: base.length,
+        CLOSED: base.filter((b) => b.state === 'CLOSED').length,
+        HALF_OPEN: base.filter((b) => b.state === 'HALF_OPEN').length,
+        OPEN: base.filter((b) => b.state === 'OPEN').length,
+      };
+      const pills = [
+        ['ALL', `全部监控通道 (${cnts.ALL})`],
+        ['CLOSED', `🟢 闭合正常 (${cnts.CLOSED})`],
+        ['HALF_OPEN', `🟡 半开探测 (${cnts.HALF_OPEN})`],
+        ['OPEN', `🔴 熔断跳闸 (${cnts.OPEN})`],
+      ];
+      document.getElementById('cb-filter-pills').innerHTML = pills.map(([k, lbl]) => `
+        <button type="button" class="cb-pill ${cbFilter === k ? 'active' : ''}" onclick="cbFilter='${k}';renderBreakers()">${lbl}</button>
+      `).join('');
+
+      const list = base.filter((b) => cbFilter === 'ALL' || b.state === cbFilter);
+      if (!list.length) {
+        document.getElementById('breakers-tbody').innerHTML = `<tr><td colspan="6" style="text-align:center;padding:30px;color:#94a3b8;">当前筛选条件下暂无通道监控记录</td></tr>`;
+        return;
+      }
+
+      document.getElementById('breakers-tbody').innerHTML = list.map((b) => {
+        const stHtml = b.state === 'CLOSED'
+          ? `<span class="badge badge-ok badge-dot">闭合正常 CLOSED</span>`
+          : b.state === 'HALF_OPEN'
+          ? `<span class="badge badge-warn badge-dot">半开探测 (${b.half_open_done}/${b.half_open_total})</span>`
+          : `<span class="badge badge-err badge-dot">熔断跳闸 OPEN</span><div class="mono" style="font-size:11px;color:#be123c;margin-top:3px;">冷却剩余 ${b.cooldown_left_sec}s</div>`;
+
+        const srColor = b.success_rate_5m >= 90 ? '#10b981' : b.success_rate_5m >= CB_CONFIG.min_success_rate_pct ? '#f59e0b' : '#e11d48';
+
+        const ops = b.state === 'CLOSED'
+          ? `<button type="button" class="btn btn-secondary btn-sm" style="color:#be123c;" onclick="setBreakerState('${b.id}','OPEN')">手动熔断</button>`
+          : b.state === 'OPEN'
+          ? `<button type="button" class="btn btn-soft btn-sm" onclick="setBreakerState('${b.id}','HALF_OPEN')">半开探测</button><button type="button" class="btn btn-secondary btn-sm" onclick="setBreakerState('${b.id}','CLOSED')">强制恢复</button>`
+          : `<button type="button" class="btn btn-primary btn-sm" onclick="setBreakerState('${b.id}','CLOSED')">放量恢复</button><button type="button" class="btn btn-secondary btn-sm" style="color:#be123c;" onclick="setBreakerState('${b.id}','OPEN')">重新熔断</button>`;
+
+        return `
+          <tr>
+            <td style="min-width:210px;">
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <span class="${b.biz_type === 1 ? 'rl-biz-in' : 'rl-biz-out'}">${b.biz_type === 1 ? '代收' : '代付'}</span>
+                <strong class="mono">${b.method_code}</strong>
+                <span class="badge badge-slate mono" style="font-size:10px;padding:1px 5px;">${b.currency}</span>
+              </div>
+              <div style="font-size:12px;font-weight:600;color:#0f172a;margin-top:3px;">${b.account_name}</div>
+              <div class="mono" style="font-size:11px;color:#94a3b8;">${b.account_code} · ${b.adapter}</div>
+            </td>
+            <td style="min-width:140px;">${stHtml}</td>
+            <td style="min-width:140px;">
+              <div class="mono" style="font-size:13px;font-weight:700;color:${srColor};">${b.success_rate_5m.toFixed(1)}% <span style="font-size:11px;font-weight:400;color:#94a3b8;">(${b.samples_5m} 笔)</span></div>
+              <div class="sr-bar-wrap"><div class="sr-bar-fill" style="width:${Math.min(100, b.success_rate_5m)}%;background:${srColor};"></div></div>
+            </td>
+            <td class="mono" style="font-size:12px;min-width:165px;">
+              <div>连败：<strong style="color:${b.consec_failures >= 5 ? '#be123c' : '#334155'};">${b.consec_failures}</strong> 笔 · 耗时 <strong>${b.avg_latency_ms}ms</strong></div>
+              <div style="font-size:11px;color:${b.daily_used_pct >= 85 ? '#b45309' : '#64748b'};margin-top:3px;">日限额已用 ${b.daily_used_pct}%</div>
+            </td>
+            <td style="font-size:12px;color:#475569;max-width:230px;">
+              <div>${b.last_event}</div>
+              <div class="mono" style="font-size:10.5px;color:#94a3b8;margin-top:3px;">更新 ${b.updated_at}</div>
+            </td>
+            <td class="text-right" style="white-space:nowrap;">
+              <div style="display:inline-flex;gap:6px;">${ops}</div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function hydrateCbConfig() {
+      document.getElementById('cb-win').value = CB_CONFIG.window_minutes;
+      document.getElementById('cb-min-smp').value = CB_CONFIG.min_samples;
+      document.getElementById('cb-min-sr').value = CB_CONFIG.min_success_rate_pct;
+      document.getElementById('cb-consec').value = CB_CONFIG.max_consec_failures;
+      document.getElementById('cb-timeout').value = CB_CONFIG.timeout_threshold_ms;
+      document.getElementById('cb-cool').value = CB_CONFIG.cooldown_seconds;
+      document.getElementById('cb-probes').value = CB_CONFIG.half_open_probes;
+      document.getElementById('cb-rec-sr').value = CB_CONFIG.recover_rate_pct;
+    }
+
+    function saveGlobalCbConfig() {
+      CB_CONFIG = {
+        window_minutes: Math.max(1, Number(document.getElementById('cb-win').value) || 5),
+        min_samples: Math.max(1, Number(document.getElementById('cb-min-smp').value) || 20),
+        min_success_rate_pct: Math.min(100, Math.max(1, Number(document.getElementById('cb-min-sr').value) || 75)),
+        max_consec_failures: Math.max(1, Number(document.getElementById('cb-consec').value) || 8),
+        timeout_threshold_ms: Math.max(500, Number(document.getElementById('cb-timeout').value) || 8000),
+        cooldown_seconds: Math.max(10, Number(document.getElementById('cb-cool').value) || 180),
+        half_open_probes: Math.max(1, Number(document.getElementById('cb-probes').value) || 5),
+        recover_rate_pct: Math.min(100, Math.max(1, Number(document.getElementById('cb-rec-sr').value) || 80)),
+      };
+      try { sessionStorage.setItem('tradego_global_cb_config', JSON.stringify(CB_CONFIG)); } catch {}
+      pushAuditEvent('全局默认熔断器', '更新熔断阈值', `窗口 ${CB_CONFIG.window_minutes}m / 成功率 <${CB_CONFIG.min_success_rate_pct}% 或连败 ${CB_CONFIG.max_consec_failures} 笔熔断，冷却 ${CB_CONFIG.cooldown_seconds}s`);
+      renderKpis();
+      renderBreakers();
+      notifyHost('已保存全局默认熔断器阈值配置');
+    }
+
+    hydrateCbConfig();
+    renderKpis();
+    renderBreakers();
+  </script>
+</body>
+</html>

@@ -1,0 +1,671 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>新增商户 / 代理</title>
+  <link rel="stylesheet" href="../tokens.css" />
+  <style>
+    body { padding: 18px 28px 88px; background: var(--e-canvas); }
+
+    .sticky-bar {
+      position: sticky; top: 12px; z-index: 12;
+      background: rgba(255,255,255,.95); backdrop-filter: blur(8px);
+      border: 1px solid var(--e-border); border-radius: 16px;
+      padding: 12px 18px; margin-bottom: 18px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+      box-shadow: 0 4px 16px rgba(99,102,241,.07);
+    }
+
+    .form-container { max-width: 1120px; display: flex; flex-direction: column; gap: 16px; }
+    .section-card { padding: 20px 22px; }
+    .section-head {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+      padding-bottom: 12px; margin-bottom: 16px; border-bottom: 1px solid #f0f1f8;
+    }
+    .section-head h3 { margin: 0; font-size: 14.5px; font-weight: 600; color: #0f172a; }
+    .section-head p { margin: 2px 0 0; font-size: 12px; color: #64748b; }
+
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+    .field label { display: block; font-size: 12px; font-weight: 500; color: #475569; margin-bottom: 5px; }
+    .field .input, .field .select { width: 100%; }
+    .field-hint { font-size: 11px; color: #94a3b8; margin-top: 4px; }
+
+    /* 主体类型切换 */
+    .type-pills { display: inline-flex; padding: 3px; border-radius: 11px; background: #f4f6fb; border: 1px solid var(--e-border); gap: 4px; }
+    .type-pill {
+      border: none; background: transparent; padding: 7px 16px; border-radius: 8px;
+      font-size: 12.5px; font-weight: 500; color: #64748b; cursor: pointer; transition: all .14s ease;
+    }
+    .type-pill.active { background: #fff; color: var(--e-primary-ink); font-weight: 600; box-shadow: 0 2px 6px rgba(15,23,42,.06); }
+
+    /* 币种快捷胶囊 */
+    .ccy-picks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
+    .ccy-chip {
+      border: 1px solid var(--e-border); background: #fff; color: #475569;
+      padding: 3px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 600;
+      cursor: pointer; transition: all .12s ease;
+    }
+    .ccy-chip.active { background: var(--e-soft-bg); border-color: #a5b4fc; color: var(--e-primary-ink); }
+
+    /* 商户组多选卡片网格 */
+    .group-multi-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+    .group-card {
+      position: relative; padding: 12px 14px; border-radius: 13px;
+      border: 1px solid var(--e-border); background: #fafbfd;
+      display: flex; align-items: flex-start; gap: 10px; cursor: pointer;
+      transition: all .14s ease; user-select: none;
+    }
+    .group-card:hover { border-color: #c7ceff; background: #fff; }
+    .group-card.selected {
+      background: #f5f6ff; border-color: #6366f1;
+      box-shadow: 0 0 0 2px rgba(99,102,241,.10);
+    }
+    .group-check {
+      width: 17px; height: 17px; margin-top: 1px; border-radius: 5px; flex-shrink: 0;
+      border: 1.5px solid #cbd5e1; background: #fff;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 11px; font-weight: 700; color: #fff; transition: all .12s ease;
+    }
+    .group-card.selected .group-check { background: #6366f1; border-color: #6366f1; }
+
+    /* 拨动开关卡片 */
+    .switch-card {
+      padding: 12px 14px; border-radius: 12px; border: 1px solid var(--e-border); background: #fafbfd;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .switch { position: relative; display: inline-flex; align-items: center; cursor: pointer; }
+    .switch input { position: absolute; opacity: 0; width: 0; height: 0; }
+    .switch-track { width: 36px; height: 20px; border-radius: 999px; background: #cbd5e1; position: relative; transition: background .16s ease; }
+    .switch-track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .16s ease; box-shadow: 0 1px 3px rgba(15,23,42,.2); }
+    .switch input:checked + .switch-track { background: #6366f1; }
+    .switch input:checked + .switch-track::after { transform: translateX(16px); }
+
+    /* 百分比 / 单位后缀输入框 */
+    .unit-wrap { position: relative; }
+    .unit-wrap .input { padding-right: 34px; }
+    .unit-suffix {
+      position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+      font-size: 12px; font-weight: 600; color: #64748b; pointer-events: none;
+    }
+
+    .quick-days { display: flex; gap: 5px; margin-top: 6px; }
+    .day-pill {
+      border: 1px solid var(--e-border); background: #fff; color: #64748b;
+      padding: 2px 8px; border-radius: 6px; font-size: 11px; cursor: pointer;
+    }
+    .day-pill:hover { border-color: #a5b4fc; color: #4f46e5; }
+
+    .reserve-preview {
+      margin-top: 14px; padding: 11px 14px; border-radius: 11px;
+      background: #f7f8ff; border: 1px solid #dfe3ff;
+      font-size: 12px; color: #3730a3; display: flex; align-items: center; gap: 8px;
+    }
+
+    /* 开户成功页内凭证交付面板（无弹窗） */
+    .success-panel { display: none; max-width: 820px; }
+    .success-hero {
+      padding: 22px 24px; border-radius: 16px;
+      background: linear-gradient(135deg, #ecfdf5 0%, #f5f6ff 100%);
+      border: 1px solid #bbf7d0; margin-bottom: 16px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px;
+    }
+    .cred-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    .cred-box {
+      background: #fff; border: 1px solid #dfe3ff; border-radius: 12px; padding: 13px 15px;
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    }
+
+    @media (max-width: 980px) { .grid-3, .grid-4 { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 680px) { .grid-2, .grid-3, .grid-4, .cred-grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="watermark-overlay"></div>
+  <div style="position:relative;z-index:1;">
+    <!-- 吸顶操作栏 -->
+    <div class="sticky-bar">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="backToList()">← 返回商户列表</button>
+        <div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <strong style="font-size:15.5px;color:#0f172a;">新增商户 / 代理</strong>
+            <span class="badge badge-indigo badge-dot">独立开户页</span>
+          </div>
+          <div style="font-size:11.5px;color:#64748b;margin-top:2px;">配置主体档案、多选绑定商户组、结算周期与循环保证金策略，并初始化门户主账号</div>
+        </div>
+      </div>
+      <div id="form-actions" style="display:flex;gap:8px;">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="resetForm()">重置表单</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="submitCreate()">✓ 确认开户并生成初始凭证</button>
+      </div>
+    </div>
+
+    <!-- 表单主视图 -->
+    <div id="create-form-view" class="form-container">
+      <!-- 1. 主体类型与基础档案 -->
+      <section class="card section-card">
+        <div class="section-head">
+          <div>
+            <h3>1. 主体类型与基础档案</h3>
+            <p>先确定主体为下游商户或代理商，再维护主体名称、国家、上级代理与开通币种</p>
+          </div>
+          <div class="type-pills" role="radiogroup" aria-label="主体类型">
+            <button type="button" id="pill-merchant" class="type-pill active" onclick="setMerchantType(2)">🏢 普通商户 (Merchant)</button>
+            <button type="button" id="pill-agent" class="type-pill" onclick="setMerchantType(1)">🤝 代理商 (Agent)</button>
+          </div>
+        </div>
+
+        <div class="grid-3">
+          <div class="field">
+            <label>商户 / 代理名称 *</label>
+            <input id="f-name" class="input" placeholder="例如 RapidPay Brasil Ltda" />
+          </div>
+          <div class="field">
+            <label>联系邮箱 *</label>
+            <input id="f-email" class="input" placeholder="例如 finance@rapidpay.com" />
+          </div>
+          <div class="field">
+            <label>国家 / 地区代码 *</label>
+            <input id="f-country" class="input mono" value="BR" placeholder="如 BR / MX / US / DE" />
+          </div>
+          <div class="field">
+            <label>行业类型</label>
+            <input id="f-biz" class="input" value="E-Commerce / SaaS" placeholder="例如 Digital Goods / Retail" />
+          </div>
+          <div class="field" id="agent-field-wrap">
+            <label>上级代理（可选）</label>
+            <select id="f-agent" class="select"></select>
+          </div>
+          <div class="field">
+            <label>开通币种（逗号分隔）*</label>
+            <input id="f-ccy" class="input mono" value="USD,BRL" oninput="syncCcyChips()" />
+            <div class="ccy-picks" id="ccy-chips"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. 绑定商户组（支持多选） -->
+      <section class="card section-card">
+        <div class="section-head">
+          <div>
+            <h3>2. 绑定商户组（支持多选）</h3>
+            <p>一个商户可同时绑定多个商户组，用于命中不同路由策略组、限额模板或差异化风控标签</p>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span class="badge badge-indigo" id="selected-groups-badge">已绑定 1 个商户组</span>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="clearSelectedGroups()">清空选择</button>
+          </div>
+        </div>
+        <div id="groups-multi-grid" class="group-multi-grid"></div>
+      </section>
+
+      <!-- 3. 业务权限、结算周期与循环保证金 -->
+      <section class="card section-card">
+        <div class="section-head">
+          <div>
+            <h3>3. 业务权限、结算周期与保证金策略</h3>
+            <p>费率及循环保证金比例直接填写百分比数值（如填 10 即 10%）；循环保证金支持设置留存天数与收取上限</p>
+          </div>
+          <span class="badge badge-slate">时区统一按服务器时间</span>
+        </div>
+
+        <div class="grid-3" style="margin-bottom:16px;" id="cap-switches-row">
+          <div class="switch-card">
+            <div><strong style="font-size:13px;">开通代收 (PayIn)</strong><div style="font-size:11px;color:#94a3b8;">允许商户发起收单交易</div></div>
+            <label class="switch"><input id="f-payin" type="checkbox" checked /><span class="switch-track"></span></label>
+          </div>
+          <div class="switch-card">
+            <div><strong style="font-size:13px;">开通代付 (PayOut)</strong><div style="font-size:11px;color:#94a3b8;">允许 API 与门户发起代付</div></div>
+            <label class="switch"><input id="f-payout" type="checkbox" checked /><span class="switch-track"></span></label>
+          </div>
+          <div class="switch-card">
+            <div><strong style="font-size:13px;">开通提现 (Withdraw)</strong><div style="font-size:11px;color:#94a3b8;">允许从可用余额提现结算</div></div>
+            <label class="switch"><input id="f-withdraw" type="checkbox" checked /><span class="switch-track"></span></label>
+          </div>
+        </div>
+
+        <div class="grid-4">
+          <div class="field">
+            <label>默认结算周期</label>
+            <select id="f-settle" class="select mono" onchange="updateReservePreview()">
+              <option value="D0">D0（当日结算）</option>
+              <option value="T+1" selected>T+1（次日结算）</option>
+              <option value="T+2">T+2</option>
+              <option value="T+3">T+3</option>
+            </select>
+            <div class="field-hint">决定在途资金转入可用的周期</div>
+          </div>
+          <div class="field">
+            <label>循环保证金比例（填 10 即 10%）</label>
+            <div class="unit-wrap">
+              <input id="f-rolling-rate" class="input mono" value="10" placeholder="如 10，填 0 关闭" oninput="updateReservePreview()" />
+              <span class="unit-suffix">%</span>
+            </div>
+            <div class="field-hint" id="rolling-decimal-hint">系统换算系数：0.1</div>
+          </div>
+          <div class="field">
+            <label>循环保证金留存天数</label>
+            <div class="unit-wrap">
+              <input id="f-rolling-days" class="input mono" type="number" min="0" value="180" placeholder="如 180" oninput="updateReservePreview()" />
+              <span class="unit-suffix">天</span>
+            </div>
+            <div class="quick-days">
+              <button type="button" class="day-pill" onclick="setDays(30)">30天</button>
+              <button type="button" class="day-pill" onclick="setDays(90)">90天</button>
+              <button type="button" class="day-pill" onclick="setDays(180)">180天</button>
+            </div>
+          </div>
+          <div class="field">
+            <label>循环保证金收取上限</label>
+            <div class="unit-wrap">
+              <input id="f-rolling-cap" class="input mono" value="50000.00" placeholder="0 或留空表示不封顶" oninput="updateReservePreview()" />
+              <span class="unit-suffix" style="font-size:11px;">封顶</span>
+            </div>
+            <div class="field-hint">累计达到上限后停止继续计提；填 0 不封顶</div>
+          </div>
+        </div>
+
+        <div class="grid-3" style="margin-top:14px;">
+          <div class="field">
+            <label>固定保证金金额</label>
+            <input id="f-fixed-res" class="input mono" value="5000.00" placeholder="0.00 表示不收取" oninput="updateReservePreview()" />
+            <div class="field-hint">长期冻结于固定保证金池，解约清算时退还</div>
+          </div>
+          <div class="field">
+            <label>初始运行状态</label>
+            <select id="f-status" class="select">
+              <option value="1" selected>正常（开户即启用）</option>
+              <option value="5">观察（限额试跑期）</option>
+              <option value="6">限流（低配额接入）</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>初始 KYB 状态</label>
+            <select id="f-kyb" class="select">
+              <option value="0" selected>未提交（待商户门户补充材料）</option>
+              <option value="1">待审核</option>
+              <option value="2">已通过（免审快速通道）</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="reserve-preview" class="reserve-preview"></div>
+      </section>
+
+      <!-- 4. 初始化门户主账号与安全配置 -->
+      <section class="card section-card">
+        <div class="section-head">
+          <div>
+            <h3>4. 初始化门户主账号与登录安全</h3>
+            <p>开户后自动签发默认门户主账号、初始登录密码与资金密码，首次登录强制改密</p>
+          </div>
+        </div>
+        <div class="grid-3">
+          <div class="field">
+            <label>门户主账号用户名（留空自动生成）</label>
+            <input id="f-init-user" class="input mono" placeholder="留空按商户号生成，如 m1120admin" />
+          </div>
+          <div class="field">
+            <label>门户登录 IP 白名单（可选）</label>
+            <input id="f-portal-ip" class="input mono" placeholder="多个 IP/CIDR 用逗号分隔，留空不限制" />
+          </div>
+          <div class="field">
+            <label>初始安全策略</label>
+            <div style="display:flex;align-items:center;gap:14px;height:36px;font-size:12.5px;color:#334155;">
+              <label style="display:inline-flex;align-items:center;gap:5px;margin:0;cursor:pointer;"><input id="f-force-pwd" type="checkbox" checked style="accent-color:#6366f1;" />首次登录强制改密</label>
+              <label style="display:inline-flex;align-items:center;gap:5px;margin:0;cursor:pointer;"><input id="f-force-mfa" type="checkbox" checked style="accent-color:#6366f1;" />引导绑定 MFA</label>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- 开户成功后页内凭证交付面板（无弹窗） -->
+    <div id="create-success-view" class="success-panel">
+      <div class="success-hero">
+        <div>
+          <span class="badge badge-ok badge-dot">开户完成 · 已实时同步至商户列表</span>
+          <h2 id="succ-title" style="margin:6px 0 4px;font-size:18px;color:#0f172a;"></h2>
+          <p id="succ-sub" style="margin:0;font-size:12.5px;color:#475569;"></p>
+        </div>
+        <button type="button" class="btn btn-soft btn-sm" onclick="copyAllCreds()">📋 一键复制全部开户凭证</button>
+      </div>
+
+      <div class="card section-card">
+        <div class="section-head">
+          <div>
+            <h3>一次性初始凭证交付清单</h3>
+            <p style="color:#b45309;">⚠️ 初始登录密码与资金密码仅在此处展示一次，请立即安全交付给商户</p>
+          </div>
+        </div>
+        <div id="succ-creds" class="cred-grid"></div>
+        <div style="margin-top:18px;padding-top:14px;border-top:1px solid #f0f1f8;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="backToList()">← 返回商户列表</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="continueCreateNext()">+ 继续新增下一个</button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="openCreatedDetail()">前往配置费率与 API 密钥 →</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="./merchants-data.js"></script>
+  <script>
+    const PRESET_CCYS = ['USD', 'BRL', 'MXN', 'EUR', 'GBP', 'ARS'];
+    let merchantType = 2; // 2: 普通商户, 1: 代理商
+    let selectedGroupIds = new Set([1]);
+    let lastCreated = null;
+    let lastCredPairs = [];
+
+    function pctToDecimal(raw) {
+      const s = String(raw ?? '').trim();
+      if (!s || s === '0') return '0';
+      if (!/^\d+(\.\d+)?$/.test(s)) return '0';
+      const [i, f = ''] = s.split('.');
+      const c = i.padStart(3, '0');
+      const ni = c.slice(0, -2).replace(/^0+(?=\d)/, '') || '0';
+      const nf = (c.slice(-2) + f).replace(/0+$/, '');
+      return nf ? `${ni}.${nf}` : ni;
+    }
+
+    function toast(message) {
+      if (window.parent !== window) window.parent.postMessage({ type: 'admin:toast', message }, '*');
+      else alert(message);
+    }
+
+    function backToList() {
+      if (window.parent !== window) window.parent.postMessage({ type: 'admin:open-menu', key: 'merchants' }, '*');
+      else location.href = './merchants.html';
+    }
+
+    function setMerchantType(t) {
+      merchantType = t;
+      document.getElementById('pill-merchant').classList.toggle('active', t === 2);
+      document.getElementById('pill-agent').classList.toggle('active', t === 1);
+      const agWrap = document.getElementById('agent-field-wrap');
+      agWrap.style.opacity = t === 1 ? '0.45' : '1';
+      document.getElementById('f-agent').disabled = t === 1;
+      if (t === 1) {
+        document.getElementById('f-agent').value = '';
+        document.getElementById('f-payin').checked = false;
+        document.getElementById('f-payout').checked = false;
+        document.getElementById('f-withdraw').checked = true;
+        document.getElementById('f-rolling-rate').value = '0';
+        document.getElementById('f-rolling-days').value = '0';
+        document.getElementById('f-rolling-cap').value = '0.00';
+        document.getElementById('f-fixed-res').value = '0.00';
+      } else {
+        document.getElementById('f-payin').checked = true;
+        document.getElementById('f-payout').checked = true;
+        document.getElementById('f-withdraw').checked = true;
+        document.getElementById('f-rolling-rate').value = '10';
+        document.getElementById('f-rolling-days').value = '180';
+        document.getElementById('f-rolling-cap').value = '50000.00';
+        document.getElementById('f-fixed-res').value = '5000.00';
+      }
+      updateReservePreview();
+    }
+
+    function initAgents() {
+      const agents = (window.TRADEGO_MERCHANTS || []).filter((m) => m.merchant_type === 1);
+      document.getElementById('f-agent').innerHTML =
+        `<option value="">直属平台（无上级代理）</option>` +
+        agents.map((a) => `<option value="${a.merchant_no}">${a.merchant_no} · ${a.merchant_name}</option>`).join('');
+    }
+
+    function getParsedCcys() {
+      return document.getElementById('f-ccy').value.split(',').map((s) => s.trim().toUpperCase()).filter(Boolean);
+    }
+
+    function toggleCcyChip(c) {
+      const set = new Set(getParsedCcys());
+      if (set.has(c)) {
+        if (set.size > 1) set.delete(c);
+      } else {
+        set.add(c);
+      }
+      document.getElementById('f-ccy').value = [...set].join(',');
+      syncCcyChips();
+    }
+
+    function syncCcyChips() {
+      const cur = new Set(getParsedCcys());
+      document.getElementById('ccy-chips').innerHTML = PRESET_CCYS.map((c) => `
+        <button type="button" class="ccy-chip mono ${cur.has(c) ? 'active' : ''}" onclick="toggleCcyChip('${c}')">${cur.has(c) ? '✓ ' : '+ '}${c}</button>
+      `).join('');
+    }
+
+    function getLatestGroups() {
+      try {
+        const sg = JSON.parse(sessionStorage.getItem('tradego_custom_groups') || 'null');
+        if (Array.isArray(sg)) return sg;
+      } catch {}
+      return window.TRADEGO_MERCHANT_GROUPS || [];
+    }
+
+    function renderGroupMultiSelect() {
+      const groups = getLatestGroups();
+      const box = document.getElementById('groups-multi-grid');
+      box.innerHTML = groups.map((g) => {
+        const sel = selectedGroupIds.has(g.id);
+        return `
+          <div class="group-card ${sel ? 'selected' : ''}" onclick="toggleGroup(${g.id})">
+            <span class="group-check">${sel ? '✓' : ''}</span>
+            <div style="min-width:0;flex:1;">
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <strong style="font-size:13px;color:#0f172a;">${g.group_name}</strong>
+                <span class="badge badge-indigo mono" style="font-size:10px;padding:1px 6px;">P${g.priority || 50}</span>
+                ${(g.product_routes && g.product_routes.length) ? `<span class="badge badge-ok" style="font-size:10px;padding:1px 6px;">${g.product_routes.length} 条产品路由</span>` : ''}
+              </div>
+              <div style="font-size:11.5px;color:#64748b;margin-top:4px;line-height:1.45;">${g.desc || '自定义路由与风控商户组'}</div>
+            </div>
+          </div>
+        `;
+      }).join('');
+      document.getElementById('selected-groups-badge').textContent = `已绑定 ${selectedGroupIds.size} 个商户组`;
+    }
+
+    function toggleGroup(id) {
+      if (selectedGroupIds.has(id)) selectedGroupIds.delete(id);
+      else selectedGroupIds.add(id);
+      renderGroupMultiSelect();
+    }
+
+    function clearSelectedGroups() {
+      selectedGroupIds.clear();
+      renderGroupMultiSelect();
+    }
+
+    function setDays(d) {
+      document.getElementById('f-rolling-days').value = String(d);
+      updateReservePreview();
+    }
+
+    function updateReservePreview() {
+      const rateRaw = (document.getElementById('f-rolling-rate').value || '').trim();
+      const dec = pctToDecimal(rateRaw);
+      const rateNum = Number(rateRaw) || 0;
+      const days = Math.max(0, Number(document.getElementById('f-rolling-days').value) || 0);
+      const capNum = Number(String(document.getElementById('f-rolling-cap').value || '0').replace(/,/g, '')) || 0;
+      const fixedNum = Number(String(document.getElementById('f-fixed-res').value || '0').replace(/,/g, '')) || 0;
+      const settle = document.getElementById('f-settle').value;
+
+      document.getElementById('rolling-decimal-hint').textContent = `系统换算系数：${dec}`;
+
+      const parts = [`结算周期 ${settle}`];
+      if (rateNum > 0) {
+        const capText = capNum > 0 ? `，累计收取上限 ${capNum.toLocaleString('en-US', { minimumFractionDigits: 2 })}（达上限后停止扣留）` : '，不设收取上限';
+        const daysText = days > 0 ? `留存 ${days} 天后自动滚动释放` : '留存天数未设置（需人工释放）';
+        parts.push(`循环保证金按 ${rateRaw}% 计提，${daysText}${capText}`);
+      } else {
+        parts.push('未启用循环保证金');
+      }
+      if (fixedNum > 0) {
+        parts.push(`固定保证金 ${fixedNum.toLocaleString('en-US', { minimumFractionDigits: 2 })}`);
+      }
+      document.getElementById('reserve-preview').innerHTML = `<span>🛡️</span><span><strong>策略生效预览：</strong>${parts.join('；')}。</span>`;
+    }
+
+    function resetForm() {
+      document.getElementById('f-name').value = '';
+      document.getElementById('f-email').value = '';
+      document.getElementById('f-country').value = 'BR';
+      document.getElementById('f-biz').value = 'E-Commerce / SaaS';
+      document.getElementById('f-ccy').value = 'USD,BRL';
+      document.getElementById('f-init-user').value = '';
+      document.getElementById('f-portal-ip').value = '';
+      selectedGroupIds = new Set([1]);
+      setMerchantType(2);
+      syncCcyChips();
+      renderGroupMultiSelect();
+      toast('已重置开户表单');
+    }
+
+    function persistCreatedMerchant(rec) {
+      try {
+        const key = 'tradego_custom_merchants';
+        const existing = JSON.parse(sessionStorage.getItem(key) || '[]');
+        const idx = existing.findIndex((x) => x.id === rec.id);
+        if (idx >= 0) existing[idx] = rec; else existing.unshift(rec);
+        sessionStorage.setItem(key, JSON.stringify(existing));
+      } catch {}
+    }
+
+    function submitCreate() {
+      const name = document.getElementById('f-name').value.trim();
+      const email = document.getElementById('f-email').value.trim();
+      const country = document.getElementById('f-country').value.trim().toUpperCase();
+      const ccys = getParsedCcys();
+      if (!name || !email || !country) {
+        toast('请完整填写商户名称、联系邮箱和国家代码');
+        return;
+      }
+      if (!ccys.length) {
+        toast('请至少选择一个开通币种');
+        return;
+      }
+
+      const newId = Math.floor(1120 + Math.random() * 800);
+      const no = (merchantType === 1 ? 'AG' : 'M') + newId;
+      const agNo = merchantType === 1 ? '' : document.getElementById('f-agent').value;
+      const agObj = (window.TRADEGO_MERCHANTS || []).find((a) => a.merchant_no === agNo);
+      const initUser = document.getElementById('f-init-user').value.trim() || `${no.toLowerCase()}admin`;
+      const loginPwd = 'Tg@' + Math.random().toString(36).slice(2, 10).toUpperCase();
+      const fundPwd = 'Fn#' + Math.random().toString(36).slice(2, 10).toUpperCase();
+
+      const rec = {
+        id: newId,
+        merchant_no: no,
+        merchant_name: name,
+        email,
+        merchant_type: merchantType,
+        country_code: country,
+        business_type: document.getElementById('f-biz').value.trim() || 'General',
+        agent_no: agNo,
+        agent_name: agObj ? agObj.merchant_name : '',
+        group_ids: [...selectedGroupIds],
+        currencies: ccys,
+        payin_enabled: document.getElementById('f-payin').checked,
+        payout_enabled: document.getElementById('f-payout').checked,
+        withdraw_enabled: document.getElementById('f-withdraw').checked,
+        settle_cycle: document.getElementById('f-settle').value,
+        rolling_reserve_rate: pctToDecimal(document.getElementById('f-rolling-rate').value),
+        rolling_reserve_days: Math.max(0, Number(document.getElementById('f-rolling-days').value) || 0),
+        rolling_reserve_cap: (document.getElementById('f-rolling-cap').value || '0.00').trim(),
+        fixed_reserve_amount: (document.getElementById('f-fixed-res').value || '0.00').trim(),
+        status: Number(document.getElementById('f-status').value),
+        kyb_status: Number(document.getElementById('f-kyb').value),
+        created_at: new Date().toLocaleString('zh-CN', { hour12: false }),
+        balances: ccys.map((c) => ({ currency: c, available: '0.00', advance: '0.00', pending: '0.00', frozen: '0.00', rolling: '0.00', fixed: '0.00' })),
+        rates: [],
+        apps: [],
+        users: [{
+          user_name: initUser, role: merchantType === 1 ? '代理主账号' : '商户主管理员',
+          is_master: true, mfa_bound: false,
+          must_change_pwd: document.getElementById('f-force-pwd').checked,
+          status: 1, last_login: '从未登录',
+        }],
+        portal_ip_whitelist: document.getElementById('f-portal-ip').value.trim(),
+        kyb: { company_name: name, reg_no: '-', legal_person: '-', submitted_at: '-', reviewer: '-', note: '待商户提交 KYB 资料' },
+      };
+
+      lastCreated = rec;
+      persistCreatedMerchant(rec);
+
+      // 实时通知外壳广播给商户列表页
+      if (window.parent !== window) {
+        window.parent.postMessage({ type: 'admin:merchant-created', merchant: rec }, '*');
+      }
+
+      const groupNames = rec.group_ids
+        .map((gid) => (window.TRADEGO_MERCHANT_GROUPS.find((g) => g.id === gid) || {}).group_name)
+        .filter(Boolean);
+
+      lastCredPairs = [
+        ['商户编号', no],
+        ['门户主账号', initUser],
+        ['初始登录密码（首次登录强制改密）', loginPwd],
+        ['初始资金密码', fundPwd],
+      ];
+
+      document.getElementById('succ-title').textContent = `${name} (${no}) 开户成功`;
+      document.getElementById('succ-sub').textContent =
+        `类型：${merchantType === 1 ? '代理商' : '普通商户'} · 绑定商户组：${groupNames.length ? groupNames.join('、') : '未绑定'} · 币种：${ccys.join(' / ')}`;
+
+      document.getElementById('succ-creds').innerHTML = lastCredPairs.map(([k, v]) => `
+        <div class="cred-box">
+          <div style="min-width:0;">
+            <div style="font-size:11px;color:#64748b;">${k}</div>
+            <div class="mono" style="font-size:14px;font-weight:700;color:#0f172a;margin-top:2px;word-break:break-all;">${v}</div>
+          </div>
+          <button type="button" class="btn btn-soft btn-sm" onclick="copyText('${v}', '${k}')">复制</button>
+        </div>
+      `).join('');
+
+      document.getElementById('create-form-view').style.display = 'none';
+      document.getElementById('form-actions').style.display = 'none';
+      document.getElementById('create-success-view').style.display = 'block';
+      toast(`已开户 ${no} 并同步至商户列表`);
+    }
+
+    function copyText(val, label) {
+      navigator.clipboard.writeText(val).catch(() => {});
+      toast(`已复制 ${label}`);
+    }
+
+    function copyAllCreds() {
+      const txt = lastCredPairs.map(([k, v]) => `${k}: ${v}`).join('\n');
+      navigator.clipboard.writeText(txt).catch(() => {});
+      toast('已复制全部开户初始凭证');
+    }
+
+    function continueCreateNext() {
+      document.getElementById('create-success-view').style.display = 'none';
+      document.getElementById('create-form-view').style.display = 'flex';
+      document.getElementById('form-actions').style.display = 'flex';
+      resetForm();
+    }
+
+    function openCreatedDetail() {
+      if (!lastCreated) return;
+      const tabId = `merchant:${lastCreated.merchant_no}`;
+      const title = `商户: ${lastCreated.merchant_no}`;
+      const url = `./admin-pages/merchant-detail.html?id=${lastCreated.id}&tab=rates`;
+      if (window.parent !== window) {
+        window.parent.postMessage({ type: 'admin:open-tab', id: tabId, title, url, menu: 'merchants' }, '*');
+      } else {
+        location.href = `./merchant-detail.html?id=${lastCreated.id}&tab=rates`;
+      }
+    }
+
+    initAgents();
+    syncCcyChips();
+    renderGroupMultiSelect();
+    updateReservePreview();
+  </script>
+</body>
+</html>

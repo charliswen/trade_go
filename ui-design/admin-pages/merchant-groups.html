@@ -1,0 +1,461 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>商户组管理</title>
+  <link rel="stylesheet" href="../tokens.css" />
+  <style>
+    body { padding: 24px 28px 72px; background: var(--e-canvas); }
+    .page-header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 18px; }
+    .page-header h1 { margin: 4px 0 4px; font-size: 20px; font-weight: 700; color: #0f172a; }
+    .page-header p { margin: 0; font-size: 12.5px; color: #64748b; }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(215px, 1fr)); gap: 14px; margin-bottom: 18px; }
+    .kpi-card { padding: 18px 20px; display: flex; flex-direction: column; gap: 8px; }
+    .kpi-head { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: #64748b; font-weight: 500; }
+    .kpi-val { font-size: 24px; font-weight: 700; color: #0f172a; }
+    .kpi-foot { padding-top: 8px; border-top: 1px solid #f2f3f8; font-size: 11.5px; color: #64748b; display: flex; justify-content: space-between; align-items: center; }
+
+    .filter-card { padding: 13px 16px; margin-bottom: 14px; }
+    .filter-grid { display: grid; grid-template-columns: 2fr repeat(2, 1fr) auto; gap: 10px; align-items: center; }
+    .filter-card .input, .filter-card .select { width: 100%; height: 34px; font-size: 12.5px; }
+
+    /* 域名绑定紧凑清单 */
+    .dom-list { display: flex; flex-direction: column; gap: 5px; min-width: 260px; }
+    .dom-row { display: flex; align-items: baseline; gap: 7px; font-size: 11.5px; line-height: 1.4; }
+    .dom-tag {
+      display: inline-flex; align-items: center; justify-content: center;
+      min-width: 44px; padding: 1px 6px; border-radius: 5px;
+      font-size: 10.5px; font-weight: 600; flex-shrink: 0;
+    }
+    .dt-login { background: #eef0ff; color: #4f46e5; }
+    .dt-gw { background: #e0f2fe; color: #0369a1; }
+    .dt-chk { background: #ecfdf5; color: #047857; }
+    .dt-cb { background: #fef3c7; color: #b45309; }
+    .dom-def { color: #94a3b8; font-size: 11px; }
+
+    /* 成员商户胶囊 */
+    .member-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+    .m-chip {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 2px 8px; border-radius: 7px; font-size: 11px;
+      background: #f5f6fc; border: 1px solid #e6e8f4; color: #334155;
+      cursor: pointer; transition: all .12s ease;
+    }
+    .m-chip:hover { background: #eef0ff; border-color: #c7ceff; color: #4f46e5; }
+
+    .prio-pill {
+      display: inline-flex; align-items: center; padding: 1px 7px; border-radius: 999px;
+      font-size: 10.5px; font-weight: 700; background: #eef0ff; color: #4f46e5;
+    }
+
+    /* 专属产品路由摘要微条 */
+    .pr-list { display: flex; flex-direction: column; gap: 5px; min-width: 265px; }
+    .pr-item {
+      padding: 5px 8px; border-radius: 8px; background: #f8f9ff; border: 1px solid #e4e7f7;
+      font-size: 11.5px; display: flex; flex-direction: column; gap: 2px;
+    }
+    .pr-item-top { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+    .pr-biz-in { background: #eef0ff; color: #4f46e5; padding: 0 5px; border-radius: 4px; font-size: 10px; font-weight: 700; }
+    .pr-biz-out { background: #ecfdf5; color: #047857; padding: 0 5px; border-radius: 4px; font-size: 10px; font-weight: 700; }
+    .pr-targets { font-size: 11px; color: #475569; }
+
+    .switch { position: relative; display: inline-flex; align-items: center; cursor: pointer; }
+    .switch input { position: absolute; opacity: 0; width: 0; height: 0; }
+    .switch-track { width: 34px; height: 19px; border-radius: 999px; background: #cbd5e1; position: relative; transition: background .16s ease; }
+    .switch-track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 15px; height: 15px; border-radius: 50%; background: #fff; transition: transform .16s ease; box-shadow: 0 1px 3px rgba(15,23,42,.2); }
+    .switch input:checked + .switch-track { background: #6366f1; }
+    .switch input:checked + .switch-track::after { transform: translateX(15px); }
+
+    @media (max-width: 980px) { .filter-grid { grid-template-columns: 1fr 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="watermark-overlay"></div>
+  <div style="position:relative;z-index:1;">
+    <div class="page-header">
+      <div>
+        <span class="badge badge-indigo badge-dot">MERCHANT GROUPS &amp; POLICIES</span>
+        <h1>商户组管理</h1>
+        <p>维护商户分组、优先级、按代收/代付方式配置的专属产品路由策略（优先级高于策略模板）、专属域名与组内成员。</p>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="openDomainsPage()">🌐 管理域名池</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="openGroupEdit(null)">+ 新增商户组</button>
+      </div>
+    </div>
+
+    <!-- 4 项 KPI -->
+    <div class="kpi-grid">
+      <div class="card kpi-card">
+        <div class="kpi-head"><span>商户组总数</span><span class="badge badge-indigo" id="kpi-st-split">3 启用 · 0 停用</span></div>
+        <div class="kpi-val mono" id="kpi-total">3</div>
+        <div class="kpi-foot"><span>支持一商户多组归属</span><span>按优先级裁决冲突</span></div>
+      </div>
+      <div class="card kpi-card">
+        <div class="kpi-head"><span>已绑定专属域名分组</span><span class="badge badge-ok badge-dot">引用域名池</span></div>
+        <div class="kpi-val mono" id="kpi-dom-bound">2</div>
+        <div class="kpi-foot"><span>未绑定项自动跟随平台默认主域</span></div>
+      </div>
+      <div class="card kpi-card">
+        <div class="kpi-head"><span>已纳管成员商户</span><span class="badge badge-indigo">多对多关系</span></div>
+        <div class="kpi-val mono" id="kpi-members">5</div>
+        <div class="kpi-foot" id="kpi-multi-hint"><span>其中 1 户同时归属多个分组</span></div>
+      </div>
+      <div class="card kpi-card">
+        <div class="kpi-head"><span>专属产品路由策略</span><span class="badge badge-indigo">优先于策略模板</span></div>
+        <div class="kpi-val mono" style="color:#4f46e5;" id="kpi-routes-cnt">4</div>
+        <div class="kpi-foot" id="kpi-routes-sub"><span>覆盖 2 个商户组 · 代收/代付独立配置</span></div>
+      </div>
+    </div>
+
+    <!-- 组合筛选栏 -->
+    <div class="card filter-card">
+      <div class="filter-grid">
+        <input id="f-kw" class="input" placeholder="搜索分组名称 / 路由策略 / 绑定域名 / 备注..." oninput="renderTable()" />
+        <select id="f-status" class="select" onchange="renderTable()">
+          <option value="0">状态：全部</option>
+          <option value="1">启用中</option>
+          <option value="2">已停用</option>
+        </select>
+        <select id="f-risk" class="select" onchange="renderTable()">
+          <option value="">风控等级：全部</option>
+          <option value="LOW">低风险放量</option>
+          <option value="NORMAL">标准风控</option>
+          <option value="STRICT">观察严控</option>
+        </select>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="resetFilters()">重置</button>
+      </div>
+    </div>
+
+    <!-- 商户组主表 -->
+    <div class="card table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>商户组名称 / 优先级</th>
+            <th>绑定专属域名（未绑定走默认主域）</th>
+            <th>专属产品路由策略（优先于模板）</th>
+            <th>组内成员商户</th>
+            <th>状态</th>
+            <th class="text-right">操作</th>
+          </tr>
+        </thead>
+        <tbody id="groups-tbody"></tbody>
+      </table>
+      <div style="padding:11px 16px;border-top:1px solid var(--e-border);background:#fafbfd;display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#64748b;">
+        <span id="table-summary">共 3 个商户组</span>
+        <span style="font-size:11.5px;color:#94a3b8;">路由裁决顺序：商户组专属产品路由（跨多组按 P 优先级） &gt; 兜底策略模板</span>
+      </div>
+    </div>
+  </div>
+
+  <script src="./merchants-data.js"></script>
+  <script>
+    const RISK_META = {
+      LOW: { label: '低风险放量', cls: 'badge-ok' },
+      NORMAL: { label: '标准风控', cls: 'badge-indigo' },
+      STRICT: { label: '观察严控', cls: 'badge-warn' },
+    };
+
+    let GROUPS = JSON.parse(JSON.stringify(window.TRADEGO_MERCHANT_GROUPS));
+    let MERCHANTS = JSON.parse(JSON.stringify(window.TRADEGO_MERCHANTS));
+
+    function loadSessionOverrides() {
+      try {
+        const sg = JSON.parse(sessionStorage.getItem('tradego_custom_groups') || 'null');
+        if (Array.isArray(sg)) GROUPS = sg;
+      } catch {}
+      try {
+        const sm = JSON.parse(sessionStorage.getItem('tradego_custom_merchants') || '[]');
+        sm.forEach((cm) => {
+          const idx = MERCHANTS.findIndex((x) => x.id === cm.id);
+          if (idx >= 0) MERCHANTS[idx] = cm; else MERCHANTS.unshift(cm);
+        });
+      } catch {}
+      // 同步会话中的成员绑定映射
+      try {
+        const gm = JSON.parse(sessionStorage.getItem('tradego_merchant_group_map') || 'null');
+        if (gm && typeof gm === 'object') {
+          MERCHANTS.forEach((m) => {
+            if (Array.isArray(gm[m.id])) m.group_ids = gm[m.id];
+          });
+        }
+      } catch {}
+    }
+
+    function persistGroups() {
+      try { sessionStorage.setItem('tradego_custom_groups', JSON.stringify(GROUPS)); } catch {}
+    }
+
+    function notifyHost(message) {
+      if (window.parent !== window) window.parent.postMessage({ type: 'admin:toast', message }, '*');
+      else alert(message);
+    }
+
+    function openDomainsPage() {
+      if (window.parent !== window) window.parent.postMessage({ type: 'admin:open-menu', key: 'domains' }, '*');
+      else location.href = './domains.html';
+    }
+
+    function openGroupEdit(id) {
+      const isNew = !id;
+      const g = isNew ? null : GROUPS.find((x) => x.id === id);
+      const tabId = isNew ? 'group:NEW' : `group:${g.id}`;
+      const title = isNew ? '+ 新增商户组' : `配置: ${g.group_name}`;
+      const url = `./admin-pages/merchant-group-edit.html${isNew ? '' : `?id=${g.id}`}`;
+      if (window.parent !== window) {
+        window.parent.postMessage({ type: 'admin:open-tab', id: tabId, title, url, menu: 'groups' }, '*');
+      } else {
+        location.href = `./merchant-group-edit.html${isNew ? '' : `?id=${g.id}`}`;
+      }
+    }
+
+    function openGroupMembers(id) {
+      const g = GROUPS.find((x) => x.id === id);
+      if (!g) return;
+      const tabId = `group-members:${g.id}`;
+      const title = `成员: ${g.group_name}`;
+      const url = `./admin-pages/merchant-group-members.html?id=${g.id}`;
+      if (window.parent !== window) {
+        window.parent.postMessage({ type: 'admin:open-tab', id: tabId, title, url, menu: 'groups' }, '*');
+      } else {
+        location.href = `./merchant-group-members.html?id=${g.id}`;
+      }
+    }
+
+    function openMerchantDetail(mid) {
+      const m = MERCHANTS.find((x) => x.id === mid);
+      if (!m) return;
+      const url = `./admin-pages/merchant-detail.html?id=${m.id}`;
+      if (window.parent !== window) {
+        window.parent.postMessage({ type: 'admin:open-tab', id: `merchant:${m.merchant_no}`, title: `商户: ${m.merchant_no}`, url, menu: 'merchants' }, '*');
+      } else {
+        location.href = `./merchant-detail.html?id=${m.id}`;
+      }
+    }
+
+    function resetFilters() {
+      document.getElementById('f-kw').value = '';
+      document.getElementById('f-status').value = '0';
+      document.getElementById('f-risk').value = '';
+      renderTable();
+    }
+
+    function getGroupMembers(gid) {
+      return MERCHANTS.filter((m) => Array.isArray(m.group_ids) && m.group_ids.includes(gid));
+    }
+
+    function hasCustomDomain(g) {
+      return Boolean(g.login_domain || g.gateway_domain || (g.checkout_domains && g.checkout_domains.length) || g.callback_domain);
+    }
+
+    function renderKpis() {
+      const enabled = GROUPS.filter((g) => g.status === 1).length;
+      document.getElementById('kpi-total').textContent = String(GROUPS.length);
+      document.getElementById('kpi-st-split').textContent = `${enabled} 启用 · ${GROUPS.length - enabled} 停用`;
+      document.getElementById('kpi-dom-bound').textContent = String(GROUPS.filter(hasCustomDomain).length);
+
+      const inAny = MERCHANTS.filter((m) => (m.group_ids || []).length > 0).length;
+      const multiCnt = MERCHANTS.filter((m) => (m.group_ids || []).length > 1).length;
+      document.getElementById('kpi-members').textContent = String(inAny);
+      document.getElementById('kpi-multi-hint').innerHTML = `<span>其中 ${multiCnt} 户同时归属多个分组</span>`;
+
+      const totalRoutes = GROUPS.reduce((s, g) => s + ((g.product_routes || []).filter((r) => r.enabled).length), 0);
+      const groupsWithRoutes = GROUPS.filter((g) => (g.product_routes || []).some((r) => r.enabled)).length;
+      document.getElementById('kpi-routes-cnt').textContent = String(totalRoutes);
+      document.getElementById('kpi-routes-sub').innerHTML = `<span>覆盖 ${groupsWithRoutes} 个商户组 · 优先于策略模板</span>`;
+    }
+
+    function toggleGroupStatus(id, checked) {
+      const g = GROUPS.find((x) => x.id === id);
+      if (!g) return;
+      g.status = checked ? 1 : 2;
+      persistGroups();
+      if (window.parent !== window) {
+        window.parent.postMessage({ type: 'admin:group-saved', groups: GROUPS }, '*');
+      }
+      renderKpis();
+      renderTable();
+      notifyHost(`已${checked ? '启用' : '停用'}商户组：${g.group_name}`);
+    }
+
+    function deleteGroup(id) {
+      const g = GROUPS.find((x) => x.id === id);
+      if (!g) return;
+      const members = getGroupMembers(id);
+      if (members.length > 0) {
+        notifyHost(`「${g.group_name}」仍有 ${members.length} 个绑定商户，请先点击「成员」解绑后再删除`);
+        return;
+      }
+      GROUPS = GROUPS.filter((x) => x.id !== id);
+      persistGroups();
+      if (window.parent !== window) {
+        window.parent.postMessage({ type: 'admin:group-saved', groups: GROUPS }, '*');
+      }
+      renderKpis();
+      renderTable();
+      notifyHost(`已删除商户组：${g.group_name}`);
+    }
+
+    function renderDomainSummary(g) {
+      const chkList = Array.isArray(g.checkout_domains) ? g.checkout_domains : [];
+      const row = (tagCls, tagLbl, val) => `
+        <div class="dom-row">
+          <span class="dom-tag ${tagCls}">${tagLbl}</span>
+          ${val ? `<span class="mono" style="color:#0f172a;font-weight:500;word-break:break-all;">${val}</span>` : `<span class="dom-def">跟随平台默认主域</span>`}
+        </div>
+      `;
+      return `
+        <div class="dom-list">
+          ${row('dt-login', '登录', g.login_domain)}
+          ${row('dt-gw', '网关', g.gateway_domain)}
+          ${row('dt-chk', '收银台', chkList.length ? chkList.join(' / ') : '')}
+          ${row('dt-cb', '回调', g.callback_domain)}
+        </div>
+      `;
+    }
+
+    const DISPATCH_SHORT = {
+      WEIGHT: '加权', FAILOVER: '主备', ROUND_ROBIN: '轮询', SUCCESS_RATE: '成功率',
+      LOWEST_COST: '最低成本', LOWEST_LATENCY: '最低延迟', CONSEC_FAIL_SWITCH: '连败切', BALANCE_FIRST: '余额优先',
+    };
+
+    function renderRoutesSummary(g, rk) {
+      const renderBlock = (bizType, title, badgeCls, fallback) => {
+        const routes = (g.product_routes || []).filter((r) => r.enabled && r.biz_type === bizType);
+        const itemsHtml = routes.length
+          ? routes.map((r) => {
+              const tSummary = (r.targets || []).map((t) => `${t.label.split(' (')[0]}(${t.weight})`).join(r.dispatch_mode === 'FAILOVER' || r.dispatch_mode === 'CONSEC_FAIL_SWITCH' ? ' → ' : ' / ');
+              const amtTag = (r.min_amount || r.max_amount) ? `<span class="mono" style="font-size:10px;color:#4f46e5;">[${r.min_amount || '0'}~${r.max_amount || '∞'}]</span>` : '';
+              const mLbl = DISPATCH_SHORT[r.dispatch_mode] || '';
+              return `
+                <div class="pr-item">
+                  <div class="pr-item-top">
+                    <span class="${badgeCls}">${title}</span>
+                    <strong class="mono" style="color:#0f172a;">${r.method_code}</strong>
+                    <span class="mono" style="font-size:10.5px;color:#64748b;">${r.currency}</span>
+                    ${amtTag}
+                    ${mLbl ? `<span class="badge badge-slate" style="font-size:9.5px;padding:0 5px;">${mLbl}</span>` : ''}
+                  </div>
+                  <div class="pr-targets">${tSummary || '-'}</div>
+                </div>
+              `;
+            }).join('')
+          : `<div style="font-size:11px;color:#94a3b8;">未配专属${title}路由 · 兜底：${fallback}</div>`;
+        const fbNote = routes.length ? `<div style="font-size:10.5px;color:#94a3b8;">${title}兜底：${fallback}</div>` : '';
+        return `${itemsHtml}${fbNote}`;
+      };
+
+      const inFb = g.payin_policy || g.route_policy || '按币种默认代收模板';
+      const outFb = g.payout_policy || '按币种默认代付模板';
+      return `
+        <div class="pr-list">
+          ${renderBlock(1, '代收', 'pr-biz-in', inFb)}
+          <div style="border-top:1px dashed #e6e8f4;margin:2px 0;"></div>
+          ${renderBlock(2, '代付', 'pr-biz-out', outFb)}
+          <div style="margin-top:2px;"><span class="badge ${rk.cls}" style="font-size:10px;padding:1px 6px;">${rk.label}</span></div>
+        </div>
+      `;
+    }
+
+    function renderTable() {
+      const kw = (document.getElementById('f-kw').value || '').trim().toLowerCase();
+      const stF = Number(document.getElementById('f-status').value);
+      const rkF = document.getElementById('f-risk').value;
+
+      const list = [...GROUPS]
+        .sort((a, b) => (b.priority || 0) - (a.priority || 0))
+        .filter((g) => {
+          if (stF && g.status !== stF) return false;
+          if (rkF && g.risk_level !== rkF) return false;
+          if (kw) {
+            const rTxt = (g.product_routes || []).map((r) => `${r.method_code} ${r.currency} ${(r.targets || []).map((t) => t.label).join(' ')}`).join(' ');
+            const hay = `${g.group_name} ${g.desc} ${g.payin_policy || ''} ${g.payout_policy || ''} ${rTxt} ${g.login_domain} ${g.gateway_domain} ${(g.checkout_domains || []).join(' ')} ${g.callback_domain}`.toLowerCase();
+            if (!hay.includes(kw)) return false;
+          }
+          return true;
+        });
+
+      const tbody = document.getElementById('groups-tbody');
+      if (!list.length) {
+        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:34px;color:#94a3b8;">当前筛选条件下暂无商户组</td></tr>`;
+        document.getElementById('table-summary').textContent = `当前匹配 0 / ${GROUPS.length} 个商户组`;
+        return;
+      }
+
+      tbody.innerHTML = list.map((g) => {
+        const rk = RISK_META[g.risk_level] || RISK_META.NORMAL;
+        const members = getGroupMembers(g.id);
+        const chips = members.slice(0, 3).map((m) => `
+          <span class="m-chip mono" onclick="openMerchantDetail(${m.id})" title="${m.merchant_name}（点击打开商户全景页）">${m.merchant_no}</span>
+        `).join('') + (members.length > 3 ? `<span class="m-chip">+${members.length - 3}</span>` : '');
+
+        return `
+          <tr>
+            <td style="min-width:195px;">
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <strong style="font-size:13.5px;color:#0f172a;">${g.group_name}</strong>
+                <span class="prio-pill mono" title="数值越高优先级越高">P${g.priority || 50}</span>
+              </div>
+              <div style="font-size:11.5px;color:#64748b;margin-top:5px;max-width:250px;">${g.desc || '-'}</div>
+              <div class="mono" style="font-size:10.5px;color:#94a3b8;margin-top:4px;">更新：${g.updated_at || '-'}</div>
+            </td>
+            <td>${renderDomainSummary(g)}</td>
+            <td>${renderRoutesSummary(g, rk)}</td>
+            <td style="min-width:155px;">
+              <div style="font-size:12px;color:#334155;">已绑定 <strong class="mono" style="color:#4f46e5;">${members.length}</strong> 个主体</div>
+              <div class="member-chips">${chips || '<span style="font-size:11px;color:#cbd5e1;">暂未绑定商户</span>'}</div>
+            </td>
+            <td>
+              <label class="switch">
+                <input type="checkbox" ${g.status === 1 ? 'checked' : ''} onchange="toggleGroupStatus(${g.id}, this.checked)" />
+                <span class="switch-track"></span>
+              </label>
+              <div style="font-size:11px;color:${g.status === 1 ? '#047857' : '#94a3b8'};margin-top:4px;">${g.status === 1 ? '启用中' : '已停用'}</div>
+            </td>
+            <td class="text-right" style="white-space:nowrap;">
+              <div style="display:inline-flex;gap:6px;">
+                <button type="button" class="btn btn-soft btn-sm" onclick="openGroupEdit(${g.id})">配置</button>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="openGroupMembers(${g.id})">成员 (${members.length})</button>
+                <button type="button" class="btn btn-secondary btn-sm" style="color:#be123c;" onclick="deleteGroup(${g.id})">删除</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      document.getElementById('table-summary').textContent = `当前匹配 ${list.length} / ${GROUPS.length} 个商户组`;
+    }
+
+    // 监听来自商户组编辑页、商户新建/保存页的实时广播
+    window.addEventListener('message', (e) => {
+      if (!e.data || typeof e.data !== 'object') return;
+      if (e.data.type === 'admin:group-saved') {
+        if (Array.isArray(e.data.groups)) GROUPS = e.data.groups;
+        if (e.data.merchantGroupMap) {
+          MERCHANTS.forEach((m) => {
+            if (Array.isArray(e.data.merchantGroupMap[m.id])) m.group_ids = e.data.merchantGroupMap[m.id];
+          });
+        }
+        renderKpis();
+        renderTable();
+      } else if (e.data.type === 'admin:merchant-saved' && e.data.merchant) {
+        const idx = MERCHANTS.findIndex((m) => m.id === e.data.merchant.id);
+        if (idx >= 0) MERCHANTS[idx] = { ...MERCHANTS[idx], ...e.data.merchant };
+        renderKpis();
+        renderTable();
+      } else if (e.data.type === 'admin:merchant-created' && e.data.merchant) {
+        if (!MERCHANTS.some((m) => m.id === e.data.merchant.id)) MERCHANTS.unshift(e.data.merchant);
+        renderKpis();
+        renderTable();
+      }
+    });
+
+    loadSessionOverrides();
+    renderKpis();
+    renderTable();
+  </script>
+</body>
+</html>

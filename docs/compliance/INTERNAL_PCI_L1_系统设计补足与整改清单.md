@@ -75,6 +75,8 @@
 ### [P0-5] `portal` 无状态 JWT 改造与账号安全基线对齐 PCI Req 8
 - **现状核查**：
   - [app/portal/auth/jwt.go](../../app/portal/auth/jwt.go) 当前为纯无状态 HS256 JWT，默认有效期 `2 小时`，最小密钥仅校验 `16 字节`，缺少会话撤销与空闲超时能力；
+  - [app/merchant/rpc/internal/logic/upsert_merchant_user_logic.go](../../app/merchant/rpc/internal/logic/upsert_merchant_user_logic.go)（第 62/126 行）当前密码最小长度仅校验 `8 位`（未校验字母+数字组合）；
+  - [app/merchant/rpc/internal/logic/authenticate_merchant_user_logic.go](../../app/merchant/rpc/internal/logic/authenticate_merchant_user_logic.go)（第 97 行）当前仅在 `GaEnabled == 1` 时校验 TOTP，生产环境未强制开启 MFA；
   - 需核对 `portal` 与 `platform_admin` 参数是否满足 PCI DSS v4.0.1 Req 8 硬指标：
     - **Req 8.3.6（v4.0.1 强制）**：密码长度 **≥ 12 位**（含数字 + 字母）；
     - **Req 8.3.4**：连续登录失败 **≤ 10 次**自动锁定，锁定时长 **≥ 30 分钟**或须人工解锁；
@@ -89,6 +91,13 @@
 ---
 
 ## 3. 前端与支付页合规补足项（前端研发负责人）
+
+### [P0-UI] `ui-design` 原型设计稿 PCI 合规同步修正项（2026-12-10 复查新增）
+- **现状核查**：对照 PCI DSS v4.0.1 红线复查现有 `ui-design/` 原型，存在 4 处需与生产规范对齐的冲突点：
+  1. **[UI-1] 支付页自建卡号表单**：[ui-design/checkout.html](../../ui-design/checkout.html) 银行卡 Tab 当前为明文卡号/有效期/CVC 输入表单；正式落地与设计稿须改为「订单摘要 + 跳转至第三方 PCI L1 PSP Hosted Checkout（或官方隔离 iframe）」，严守零 PAN 表单红线；
+  2. **[UI-2] IM 群双向审批页面**：[ui-design/admin-pages/im-governance.html](../../ui-design/admin-pages/im-governance.html) 及 [ui-design/admin.html](../../ui-design/admin.html) 保留了 Telegram/Lark 双向审批治理入口，需按 P0-0 从生产后台菜单移除或仅保留单向监控告警通知群；
+  3. **[UI-3] 节假日公网同步入口**：[ui-design/admin-pages/holiday-calendar.html](../../ui-design/admin-pages/holiday-calendar.html) 含 Nager.Date 同步入口，需按 P0-1 改为「年度离线 JSON 文件导入」；
+  4. **[UI-4] 卡画像 8+4 展示样本**：[ui-design/admin-pages/risk-data.js](../../ui-design/admin-pages/risk-data.js) 与 [ui-design/admin-pages/risk-lists.html](../../ui-design/admin-pages/risk-lists.html) 含 8 位 BIN `45320188` + 末 4 位 `3310` 组合，需按 P0-4B 统一改为 6 位 BIN + 末 4 位。
 
 ### [P1-1] 完善 `web/checkout` 托管跳转页并落实 Req 6.4.3 & Req 11.6.1
 - **现状核查**：当前 [web/checkout/src/App.tsx](../../web/checkout/src/App.tsx) 仅为静态占位页，尚未完成真实支付会话引导、CSP 策略及 SRI 构建流水线。

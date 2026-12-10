@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>商户余额日终快照</title>
+  <link rel="stylesheet" href="../tokens.css" />
+  <style>
+    body { padding: 24px 28px 80px; background: var(--e-canvas); }
+    .page-header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 18px; }
+    .page-header h1 { margin: 4px 0 4px; font-size: 20px; font-weight: 700; color: #0f172a; }
+    .page-header p { margin: 0; font-size: 12.5px; color: #64748b; }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-bottom: 16px; }
+    .kpi-card { padding: 16px 19px; display: flex; flex-direction: column; gap: 6px; }
+    .kpi-head { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: #64748b; font-weight: 500; }
+    .kpi-val { font-size: 22px; font-weight: 700; color: #0f172a; }
+    .kpi-foot { padding-top: 8px; border-top: 1px solid #f2f3f8; font-size: 11.5px; color: #64748b; display: flex; justify-content: space-between; align-items: center; }
+
+    .filter-card { padding: 13px 16px; margin-bottom: 14px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+    .filter-left { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: 1; }
+    .filter-card .input, .filter-card .select { height: 34px; font-size: 12.5px; }
+    .sub-id { font-size: 11px; color: #64748b; margin-top: 2px; }
+    .pool-mini { display: grid; grid-template-columns: repeat(2, auto); gap: 2px 10px; font-size: 11px; color: #475569; }
+
+    .modal-backdrop { display: none; position: fixed; inset: 0; z-index: 75; background: rgba(15,23,42,.42); backdrop-filter: blur(3px); align-items: center; justify-content: center; padding: 20px; }
+    .modal-backdrop.open { display: flex; }
+    .modal-box { width: min(720px, 96vw); max-height: 90vh; background: #fff; border-radius: 16px; border: 1px solid var(--e-border); box-shadow: 0 20px 50px rgba(15,23,42,.22); display: flex; flex-direction: column; overflow: hidden; }
+    .modal-head { padding: 15px 20px; border-bottom: 1px solid var(--e-border); display: flex; justify-content: space-between; align-items: center; }
+    .modal-body { padding: 16px 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+    .modal-foot { padding: 12px 20px; border-top: 1px solid var(--e-border); background: #fafbfd; display: flex; justify-content: flex-end; gap: 8px; }
+    .bridge-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .bridge-item { padding: 9px 12px; border-radius: 10px; background: #fafbfd; border: 1px solid var(--e-border); display: flex; justify-content: space-between; font-size: 12.5px; }
+    .icon-btn { width: 30px; height: 30px; border-radius: 8px; border: none; background: transparent; cursor: pointer; }
+    @media (max-width: 680px) { .bridge-grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="watermark-overlay"></div>
+  <div style="position:relative;z-index:1;">
+    <div class="page-header">
+      <div>
+        <span class="badge badge-indigo badge-dot">EOD SIX-POOL SNAPSHOT · t_stats_merchant_balance_daily</span>
+        <h1>商户余额日终快照与试算平衡</h1>
+        <p>每日日切自动固化商户六大资金池期末快照，并逐账户核验「期初总余额 + 当日全口径净变动 = 期末前五池之和」，发现差额立即红牌告警。</p>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="openMenu('ledger')">📒 资金流水与总账</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="openMenu('report-exports')">📦 异步导出中心</button>
+      </div>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="card kpi-card">
+        <div class="kpi-head"><span>快照账户总数</span><span class="badge badge-indigo">按商户×币种</span></div>
+        <div class="kpi-val mono" id="kpi-total">0</div>
+        <div class="kpi-foot"><span>严格分币种独立日切</span><span>前 5 池合计不含预支负债</span></div>
+      </div>
+      <div class="card kpi-card">
+        <div class="kpi-head"><span>日终试算平衡</span><span class="badge badge-ok badge-dot">Balanced</span></div>
+        <div class="kpi-val mono" style="color:#047857;" id="kpi-bal-ok">0</div>
+        <div class="kpi-foot"><span>diff_amount === 0.00</span><span>账实完全一致</span></div>
+      </div>
+      <div class="card kpi-card">
+        <div class="kpi-head"><span>试算不平告警</span><span class="badge badge-err badge-dot">Alert</span></div>
+        <div class="kpi-val mono" style="color:#be123c;" id="kpi-bal-err">0</div>
+        <div class="kpi-foot"><span>需排查漏记分录或补单</span><a href="javascript:void(0)" onclick="document.getElementById('f-bal').value='0';render()" style="color:#be123c;font-weight:600;">仅看不平项 →</a></div>
+      </div>
+      <div class="card kpi-card">
+        <div class="kpi-head"><span>存在预支敞口账户</span><span class="badge badge-warn">Advance</span></div>
+        <div class="kpi-val mono" style="color:#b45309;" id="kpi-adv">0</div>
+        <div class="kpi-foot"><span>closing_advance &gt; 0</span><span>结算优先自动回冲</span></div>
+      </div>
+    </div>
+
+    <div class="card filter-card">
+      <div class="filter-left">
+        <select id="f-date" class="select" style="width:140px;" onchange="render()">
+          <option value="">日切日期：全部</option>
+          <option value="2026-12-10">2026-12-10</option>
+          <option value="2026-12-09">2026-12-09</option>
+        </select>
+        <select id="f-merchant" class="select" style="width:180px;" onchange="render()">
+          <option value="">商户：全部</option>
+          <option value="M1090">M1090 · 1090_rapidcama</option>
+          <option value="M1098">M1098 · NovaPay Latam</option>
+          <option value="M1104">M1104 · EuroCraft GmbH</option>
+        </select>
+        <select id="f-ccy" class="select" style="width:120px;" onchange="render()">
+          <option value="">币种：全部</option>
+          <option value="USD">USD</option><option value="BRL">BRL</option>
+          <option value="MXN">MXN</option><option value="EUR">EUR</option>
+        </select>
+        <select id="f-bal" class="select" style="width:145px;" onchange="render()">
+          <option value="">试算状态：全部</option>
+          <option value="1">✓ 试算平衡</option>
+          <option value="0">✕ 不平告警</option>
+        </select>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="resetFilters()">重置</button>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button type="button" class="btn btn-primary btn-sm" onclick="triggerAsyncExport()">📦 创建异步导出</button>
+        <button type="button" class="btn btn-soft btn-sm" onclick="exportCsv()">⬇ 导出 CSV</button>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>日切日期 / 商户 / 币种</th>
+            <th>期初总余额</th>
+            <th>当日净入（代收/内充/换汇入）</th>
+            <th>当日净出（代付/提现/售后）</th>
+            <th>期末六大资金池分布</th>
+            <th>期末总余额（前5池）</th>
+            <th>试算平衡核验</th>
+            <th style="text-align:right;">操作</th>
+          </tr>
+        </thead>
+        <tbody id="bal-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- 资金桥接与试算平衡核验弹窗 -->
+  <div id="bridge-modal" class="modal-backdrop" onclick="if(event.target===this) closeBridge()">
+    <div class="modal-box">
+      <div class="modal-head">
+        <strong id="bm-title" style="font-size:15px;">日终资金桥接与试算平衡核验</strong>
+        <button type="button" class="icon-btn" onclick="closeBridge()">✕</button>
+      </div>
+      <div class="modal-body" id="bm-body"></div>
+      <div class="modal-foot" id="bm-foot"></div>
+    </div>
+  </div>
+
+  <script src="./reports-data.js"></script>
+  <script>
+    const rs = window.tradegoReportStore;
+    let DATA = rs.load('tradego_report_balance_daily', window.TRADEGO_REPORT_BALANCE_DAILY);
+
+    function toast(message) { if (window.parent !== window) window.parent.postMessage({ type: 'admin:toast', message }, '*'); else alert(message); }
+    function openMenu(key) { if (window.parent !== window) window.parent.postMessage({ type: 'admin:open-menu', key }, '*'); else location.href = `./${key === 'ledger' ? 'ledger-entries' : key}.html`; }
+
+    function resetFilters() {
+      ['f-date', 'f-merchant', 'f-ccy', 'f-bal'].forEach((id) => { document.getElementById(id).value = ''; });
+      render();
+    }
+
+    function getFiltered() {
+      const dt = document.getElementById('f-date').value;
+      const m = document.getElementById('f-merchant').value;
+      const c = document.getElementById('f-ccy').value;
+      const b = document.getElementById('f-bal').value;
+      return DATA.filter((r) => (!dt || r.stat_date === dt) && (!m || r.merchant_no === m) && (!c || r.currency === c) && (b === '' || String(r.is_balanced) === b));
+    }
+
+    function render() {
+      document.getElementById('kpi-total').textContent = DATA.length;
+      document.getElementById('kpi-bal-ok').textContent = DATA.filter((r) => r.is_balanced === 1).length;
+      document.getElementById('kpi-bal-err').textContent = DATA.filter((r) => r.is_balanced === 0).length;
+      document.getElementById('kpi-adv').textContent = DATA.filter((r) => Number(r.closing_advance_balance) > 0).length;
+
+      const list = getFiltered();
+      const tbody = document.getElementById('bal-tbody');
+      if (!list.length) {
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#94a3b8;padding:30px;">暂无匹配的日终快照</td></tr>';
+        return;
+      }
+      tbody.innerHTML = list.map((r, idx) => {
+        const totalIn = Number(r.payin_net_in_amount) + Number(r.deposit_amount) + Number(r.fx_in_amount) + Number(r.comm_in_amount);
+        const totalOut = Number(r.payout_deduct_amount) + Number(r.withdraw_amount) + Number(r.fx_out_amount) + Number(r.refund_deduct_amount) + Number(r.dispute_deduct_amount);
+        return `
+          <tr>
+            <td>
+              <strong class="mono">${rs.esc(r.stat_date)}</strong> <span class="badge badge-indigo mono">${rs.esc(r.currency)}</span>
+              <div class="sub-id"><strong>${rs.esc(r.merchant_no)}</strong> · ${rs.esc(r.merchant_name)}</div>
+            </td>
+            <td class="mono" style="font-weight:600;">${rs.fmtNum(r.opening_total_balance)}</td>
+            <td class="mono" style="color:#047857;font-weight:600;">+${rs.fmtNum(totalIn)}<div class="sub-id">代收 ${rs.fmtNum(r.payin_net_in_amount)}</div></td>
+            <td class="mono" style="color:#be123c;font-weight:600;">-${rs.fmtNum(totalOut)}<div class="sub-id">代付 ${rs.fmtNum(r.payout_deduct_amount)} · 提现 ${rs.fmtNum(r.withdraw_amount)}</div></td>
+            <td>
+              <div class="pool-mini mono">
+                <span>可用: <strong>${rs.fmtNum(r.closing_available_balance)}</strong></span>
+                <span>在途: ${rs.fmtNum(r.closing_pending_balance)}</span>
+                <span>冻结: ${rs.fmtNum(r.closing_frozen_balance)}</span>
+                <span>滚保: ${rs.fmtNum(r.closing_rolling_reserve)}</span>
+                <span>定保: ${rs.fmtNum(r.closing_fixed_reserve)}</span>
+                <span style="color:${Number(r.closing_advance_balance) > 0 ? '#b45309' : '#64748b'};">预支: ${rs.fmtNum(r.closing_advance_balance)}</span>
+              </div>
+            </td>
+            <td class="mono" style="font-weight:700;font-size:13px;">${rs.fmtNum(r.closing_total_balance)}</td>
+            <td>
+              ${r.is_balanced ? '<span class="badge badge-ok badge-dot">✓ 平衡 (0.00)</span>' : `<span class="badge badge-err badge-dot">✕ 不平 ${rs.esc(r.diff_amount)}</span>`}
+            </td>
+            <td style="text-align:right;white-space:nowrap;">
+              <button type="button" class="btn btn-soft btn-sm" onclick="openBridge(${DATA.indexOf(r)})">桥接核验</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function openBridge(idx) {
+      const r = DATA[idx];
+      if (!r) return;
+      document.getElementById('bm-title').textContent = `日终资金桥接核验 · ${r.stat_date} · ${r.merchant_no} (${r.currency})`;
+      const expected = Number(r.opening_total_balance) + Number(r.payin_net_in_amount) + Number(r.deposit_amount) + Number(r.fx_in_amount) + Number(r.comm_in_amount) + Number(r.adjust_net_amount)
+                     - Number(r.payout_deduct_amount) - Number(r.withdraw_amount) - Number(r.fx_out_amount) - Number(r.refund_deduct_amount) - Number(r.dispute_deduct_amount);
+      document.getElementById('bm-body').innerHTML = `
+        <div style="padding:12px 14px;border-radius:12px;background:${r.is_balanced ? '#ecfdf5' : '#fff1f2'};border:1px solid ${r.is_balanced ? '#a7f3d0' : '#fecdd3'};color:${r.is_balanced ? '#065f46' : '#be123c'};font-size:12.5px;">
+          <strong>${r.is_balanced ? '✓ 试算完全平衡' : `✕ 试算存在差额 ${r.diff_amount} ${r.currency}`}</strong>
+          <div class="mono" style="margin-top:4px;">公式推算期末：<strong>${rs.fmtNum(expected)}</strong> ｜ 实际前5池汇总：<strong>${rs.fmtNum(r.closing_total_balance)}</strong> ｜ 差额：<strong>${rs.esc(r.diff_amount)}</strong></div>
+        </div>
+        <div class="bridge-grid mono">
+          <div class="bridge-item"><span>期初总余额</span><strong>${rs.fmtNum(r.opening_total_balance)}</strong></div>
+          <div class="bridge-item"><span>(+) 代收净入账</span><strong style="color:#047857;">+${rs.fmtNum(r.payin_net_in_amount)}</strong></div>
+          <div class="bridge-item"><span>(+) 商户内充入账</span><strong style="color:#047857;">+${rs.fmtNum(r.deposit_amount)}</strong></div>
+          <div class="bridge-item"><span>(+) 换汇兑入 / 返佣</span><strong style="color:#047857;">+${rs.fmtNum(Number(r.fx_in_amount) + Number(r.comm_in_amount))}</strong></div>
+          <div class="bridge-item"><span>(±) 人工调账净额</span><strong>${rs.fmtNum(r.adjust_net_amount)}</strong></div>
+          <div class="bridge-item"><span>(-) 代付净扣减</span><strong style="color:#be123c;">-${rs.fmtNum(r.payout_deduct_amount)}</strong></div>
+          <div class="bridge-item"><span>(-) 提现出金额</span><strong style="color:#be123c;">-${rs.fmtNum(r.withdraw_amount)}</strong></div>
+          <div class="bridge-item"><span>(-) 退款 + 拒付扣减</span><strong style="color:#be123c;">-${rs.fmtNum(Number(r.refund_deduct_amount) + Number(r.dispute_deduct_amount))}</strong></div>
+        </div>
+        <div style="font-size:12px;color:#475569;">当日平台换汇/提现加点汇差收益（仅供参考不计入商户余额）：<strong class="mono">${rs.fmtNum(r.fx_spread_income)} ${rs.esc(r.currency)}</strong></div>
+      `;
+      document.getElementById('bm-foot').innerHTML = `
+        ${!r.is_balanced ? `<button type="button" class="btn btn-primary btn-sm" onclick="recalcBalance(${idx})">↻ 触发隔日重算平账</button>` : ''}
+        <button type="button" class="btn btn-soft btn-sm" onclick="openMenu('ledger')">📒 穿透查资金流水</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="closeBridge()">关闭</button>
+      `;
+      document.getElementById('bridge-modal').classList.add('open');
+    }
+    function closeBridge() { document.getElementById('bridge-modal').classList.remove('open'); }
+
+    function recalcBalance(idx) {
+      const r = DATA[idx];
+      if (!r) return;
+      r.dispute_deduct_amount = (Number(r.dispute_deduct_amount) + 15).toFixed(2);
+      r.is_balanced = 1;
+      r.diff_amount = '0.00';
+      rs.save('tradego_report_balance_daily', DATA);
+      render();
+      openBridge(idx);
+      toast(`已补入遗漏的 15.00 ${r.currency} 预拒付处理费分录，日终试算恢复平衡`);
+    }
+
+    function triggerAsyncExport() {
+      const list = getFiltered();
+      const no = rs.createExportTask('MERCHANT_BALANCE_DAILY', '商户六池日终余额快照', {
+        stat_date: document.getElementById('f-date').value || 'ALL',
+        merchant: document.getElementById('f-merchant').value || 'ALL',
+        currency: document.getElementById('f-ccy').value || 'ALL',
+      }, list.length, 'xlsx');
+      toast(`已创建异步导出任务 ${no}，请前往「📦 异步导出中心」下载`);
+    }
+
+    function exportCsv() {
+      const list = getFiltered();
+      const head = ['日期', '商户号', '币种', '期初总余额', '代收净入', '代付扣减', '提现出金', '内充', '期末可用', '期末在途', '期末冻结', '期末滚保', '期末定保', '期末预支', '期末总余额', '试算平衡', '差额'];
+      const rows = list.map((r) => [
+        r.stat_date, r.merchant_no, r.currency, r.opening_total_balance, r.payin_net_in_amount, r.payout_deduct_amount, r.withdraw_amount, r.deposit_amount,
+        r.closing_available_balance, r.closing_pending_balance, r.closing_frozen_balance, r.closing_rolling_reserve, r.closing_fixed_reserve, r.closing_advance_balance,
+        r.closing_total_balance, r.is_balanced ? '平衡' : '不平', r.diff_amount,
+      ]);
+      const csv = '\uFEFF' + [head, ...rows].map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+      a.download = `report_balance_daily_${Date.now()}.csv`;
+      a.click();
+      toast(`已导出 ${list.length} 条日终余额快照 CSV`);
+    }
+
+    render();
+  </script>
+</body>
+</html>

@@ -1,0 +1,557 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>正式拒付管理</title>
+  <link rel="stylesheet" href="../tokens.css" />
+  <style>
+    body { padding: 24px 28px 80px; background: var(--e-canvas); }
+    .page-header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 18px; }
+    .page-header h1 { margin: 4px 0 4px; font-size: 20px; font-weight: 700; color: #0f172a; }
+    .page-header p { margin: 0; font-size: 12.5px; color: #64748b; }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(205px, 1fr)); gap: 14px; margin-bottom: 16px; }
+    .kpi-card { padding: 16px 19px; display: flex; flex-direction: column; gap: 6px; }
+    .kpi-head { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: #64748b; font-weight: 500; }
+    .kpi-val { font-size: 23px; font-weight: 700; color: #0f172a; }
+    .kpi-foot { padding-top: 8px; border-top: 1px solid #f2f3f8; font-size: 11.5px; color: #64748b; display: flex; justify-content: space-between; align-items: center; }
+
+    .filter-card { padding: 13px 16px; margin-bottom: 14px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+    .filter-left { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: 1; }
+    .filter-card .input, .filter-card .select { height: 34px; font-size: 12.5px; }
+
+    .drawer-backdrop { display: none; position: fixed; inset: 0; z-index: 60; background: rgba(15,23,42,.36); backdrop-filter: blur(3px); justify-content: flex-end; }
+    .drawer-backdrop.open { display: flex; }
+    .drawer-panel { width: min(640px, 96vw); height: 100vh; background: #fff; box-shadow: -12px 0 36px rgba(15,23,42,.16); display: flex; flex-direction: column; }
+    .drawer-head { padding: 18px 22px; border-bottom: 1px solid var(--e-border); display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+    .drawer-body { padding: 18px 22px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 14px; }
+    .drawer-foot { padding: 14px 22px; border-top: 1px solid var(--e-border); background: #fafbfd; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+
+    .kv-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .kv-box { padding: 10px 12px; border-radius: 10px; background: #fafbfd; border: 1px solid var(--e-border); }
+    .kv-box .k { font-size: 11px; color: #94a3b8; }
+    .kv-box .v { font-size: 12.5px; font-weight: 600; color: #0f172a; margin-top: 3px; word-break: break-all; }
+    .timeline { display: flex; flex-direction: column; gap: 10px; border-left: 2px solid #fecdd3; padding-left: 14px; margin-left: 6px; }
+    .tl-item { position: relative; }
+    .tl-item::before { content: ""; position: absolute; left: -20px; top: 4px; width: 10px; height: 10px; border-radius: 50%; background: #e11d48; border: 2px solid #fff; box-shadow: 0 0 0 2px #fecdd3; }
+    .field label { display: block; font-size: 12px; font-weight: 500; color: #475569; margin-bottom: 5px; }
+    .field .input { width: 100%; }
+    .icon-btn { width: 30px; height: 30px; border-radius: 8px; border: none; background: transparent; cursor: pointer; }
+    .modal-backdrop { display: none; position: fixed; inset: 0; z-index: 75; background: rgba(15,23,42,.42); backdrop-filter: blur(3px); align-items: center; justify-content: center; padding: 20px; }
+    .modal-backdrop.open { display: flex; }
+    .modal-box { width: min(860px, 96vw); max-height: 92vh; background: #fff; border-radius: 16px; border: 1px solid var(--e-border); box-shadow: 0 20px 50px rgba(15,23,42,.22); display: flex; flex-direction: column; overflow: hidden; }
+    .modal-head { padding: 15px 20px; border-bottom: 1px solid var(--e-border); display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+    .modal-body { padding: 16px 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+    .modal-foot { padding: 12px 20px; border-top: 1px solid var(--e-border); background: #fafbfd; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .upload-zone { padding: 12px 14px; border: 1.5px dashed #fecdd3; border-radius: 12px; background: #fff1f2; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+    @media (max-width: 680px) { .kv-grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="watermark-overlay"></div>
+  <div style="position:relative;z-index:1;">
+    <div class="page-header">
+      <div>
+        <span class="badge badge-err badge-dot">CHARGEBACK MANAGEMENT · trade_payin.t_payin_dispute</span>
+        <h1>正式拒付管理（Chargeback）</h1>
+        <p>管理国际卡组织正式拒付案件、举证抗辩（Representment）截止 SLA、本金与处理费分离扣款；支持「退款转争议」防重扣本金及胜诉反向退还凭证。</p>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="openMenu('payin')">💳 代收订单</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="openMenu('payin-pre-disputes')">⚠️ 预拒付管理</button>
+        <button type="button" class="btn btn-soft btn-sm" onclick="exportCsv()">⬇ 导出拒付报表</button>
+      </div>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="card kpi-card">
+        <div class="kpi-head"><span>待处理 / 举证抗辩中</span><span class="badge badge-warn badge-dot">进行中</span></div>
+        <div class="kpi-val mono" style="color:#b45309;" id="kpi-open">0</div>
+        <div class="kpi-foot"><span>关注举证截止时间 SLA</span><a href="javascript:void(0)" onclick="document.getElementById('f-status').value='OPEN';renderTable()" style="color:#b45309;font-weight:600;">仅看进行中 →</a></div>
+      </div>
+      <div class="card kpi-card">
+        <div class="kpi-head"><span>退款转争议提醒</span><span class="badge badge-indigo badge-dot">防重扣本金</span></div>
+        <div class="kpi-val mono" style="color:#4f46e5;" id="kpi-after-ref">0</div>
+        <div class="kpi-foot"><span>已全额退款本金扣 0</span><a href="javascript:void(0)" onclick="document.getElementById('f-after-ref').value='1';renderTable()" style="color:#4f46e5;font-weight:600;">仅看退款转争议 →</a></div>
+      </div>
+      <div class="card kpi-card">
+        <div class="kpi-head"><span>抗辩胜诉（已反向退还）</span><span class="badge badge-ok badge-dot">Won</span></div>
+        <div class="kpi-val mono" style="color:#047857;" id="kpi-won">0</div>
+        <div class="kpi-foot"><span>生成反向凭证不删原流水</span><span>剔除拒付率</span></div>
+      </div>
+      <div class="card kpi-card">
+        <div class="kpi-head"><span>败诉 / 商户接受不抗辩</span><span class="badge badge-err badge-dot">Lost</span></div>
+        <div class="kpi-val mono" style="color:#be123c;" id="kpi-lost">0</div>
+        <div class="kpi-foot"><span>正式计入商户拒付率</span><a href="javascript:void(0)" onclick="document.getElementById('f-status').value='4';renderTable()" style="color:#be123c;font-weight:600;">仅看败诉 →</a></div>
+      </div>
+    </div>
+
+    <div class="card filter-card">
+      <div class="filter-left">
+        <input id="f-kw" class="input" style="width:250px;" placeholder="搜索拒付单号 / 原单号 / 上游案件号 / Reason Code..." oninput="renderTable()" />
+        <select id="f-merchant" class="select" style="width:200px;" onchange="renderTable()"></select>
+        <select id="f-status" class="select" style="width:165px;" onchange="renderTable()">
+          <option value="">案件状态：全部</option>
+          <option value="OPEN">待处理 + 举证中</option>
+          <option value="1">1 · 待处理</option>
+          <option value="2">2 · 举证抗辩中</option>
+          <option value="3">3 · 抗辩胜诉</option>
+          <option value="4">4 · 抗辩败诉</option>
+          <option value="5">5 · 商户接受不抗辩</option>
+        </select>
+        <select id="f-after-ref" class="select" style="width:170px;" onchange="renderTable()">
+          <option value="">退款转争议：全部</option>
+          <option value="1">仅看退款转争议</option>
+        </select>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="resetFilters()">重置</button>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button type="button" class="btn btn-primary btn-sm" onclick="openImportModal()">📥 批量导入拒付</button>
+      </div>
+    </div>
+
+    <div class="card table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>拒付单号 / 卡组 / Reason Code</th>
+            <th>商户与原代收单号</th>
+            <th>争议金额与应扣拆分（本金 + 处理费）</th>
+            <th>举证状态与截止时间</th>
+            <th>案件状态 / 扣款与反向凭证</th>
+            <th class="text-right">操作</th>
+          </tr>
+        </thead>
+        <tbody id="cb-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- 拒付抗辩详情抽屉 -->
+  <div id="cb-drawer" class="drawer-backdrop" onclick="if(event.target===this) closeDrawer()">
+    <div class="drawer-panel">
+      <div class="drawer-head">
+        <div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <strong id="cd-no" class="mono" style="font-size:15.5px;color:#be123c;"></strong>
+            <span id="cd-status" class="badge badge-warn badge-dot"></span>
+          </div>
+          <div id="cd-sub" style="font-size:11.5px;color:#64748b;margin-top:3px;"></div>
+        </div>
+        <button type="button" class="icon-btn" onclick="closeDrawer()">✕</button>
+      </div>
+      <div id="cd-body" class="drawer-body"></div>
+      <div id="cd-foot" class="drawer-foot"></div>
+    </div>
+  </div>
+
+  <!-- 批量导入正式拒付案件弹窗 -->
+  <div id="import-modal" class="modal-backdrop" onclick="if(event.target===this) closeImportModal()">
+    <div class="modal-box">
+      <div class="modal-head">
+        <div>
+          <strong style="font-size:15.5px;color:#0f172a;">📥 批量导入正式拒付案件（Chargeback CSV）</strong>
+          <div style="font-size:11.5px;color:#64748b;margin-top:2px;">支持上游收单行/卡组日终拒付报表批量导入；自动识别「退款转争议」订单并扣减已退本金防止重复扣款</div>
+        </div>
+        <button type="button" class="icon-btn" onclick="closeImportModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="upload-zone">
+          <input id="imp-file" type="file" accept=".csv,.txt" style="font-size:12px;" onchange="onImportFile(this)" />
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="fillImportSample()">✨ 填充示例数据</button>
+            <button type="button" class="btn btn-soft btn-sm" onclick="downloadImportTemplate()">⬇ 下载 CSV 模板</button>
+          </div>
+        </div>
+        <div class="field">
+          <label>导入数据（列序：上游案件号, 原平台单号/上游单号, 卡组, 通道编码, 争议金额, 拒付处理费, ReasonCode, 拒付原因说明, 举证截止时间）</label>
+          <textarea id="imp-text" class="input mono" rows="4" style="height:auto;padding:9px 11px;font-size:12px;line-height:1.5;" placeholder="可上传收单行导出的拒付 CSV 文件，或直接从 Excel 复制粘贴多行数据..." oninput="parseImportPreview()"></textarea>
+        </div>
+        <div id="imp-summary" style="font-size:12.5px;color:#475569;">请上传 CSV 或点击「填充示例数据」预览校验与本金防重扣计算结果</div>
+        <div class="table-wrap" style="max-height:230px;overflow-y:auto;">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>行号</th>
+                <th>上游案件号 / Reason</th>
+                <th>匹配原单与商户</th>
+                <th>争议额 → 实扣本金 + 费</th>
+                <th>预校验状态</th>
+              </tr>
+            </thead>
+            <tbody id="imp-tbody"><tr><td colspan="5" style="text-align:center;color:#94a3b8;padding:18px;">暂无解析数据</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <span style="font-size:11.5px;color:#64748b;">导入后自动生成案件时间轴、记账扣款凭证，并同步更新原代收订单争议金额。</span>
+        <div style="display:flex;gap:8px;">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="closeImportModal()">取消</button>
+          <button type="button" class="btn btn-primary btn-sm" id="imp-submit-btn" disabled onclick="submitBatchImport()">确认导入</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="./merchants-data.js"></script>
+  <script src="./payin-data.js"></script>
+  <script src="./payin-batch-import.js"></script>
+  <script>
+    const DEDUCT_STATUS = window.TRADEGO_DEDUCT_STATUS;
+    const CB_STATUS = {
+      1: ['待处理', 'badge-warn'], 2: ['举证抗辩中', 'badge-indigo'], 3: ['抗辩胜诉', 'badge-ok'],
+      4: ['抗辩败诉', 'badge-err'], 5: ['商户接受不抗辩', 'badge-slate'], 6: ['已撤销', 'badge-slate'],
+    };
+    const EV_STATUS = { 0: '不支持/无需举证', 1: '待提交抗辩证据', 2: '已提交待裁决', 3: '已逾期' };
+
+    function loadStored(key, fallback) {
+      try { const s = JSON.parse(sessionStorage.getItem(key) || 'null'); if (Array.isArray(s)) return s; } catch {}
+      return JSON.parse(JSON.stringify(fallback || []));
+    }
+
+    let ORDERS = loadStored('tradego_payin_orders', window.TRADEGO_PAYIN_ORDERS);
+    let REFUNDS = loadStored('tradego_payin_refunds', window.TRADEGO_PAYIN_REFUNDS);
+    let DISPUTES = loadStored('tradego_payin_disputes', window.TRADEGO_PAYIN_DISPUTES);
+    function saveAll() {
+      try {
+        sessionStorage.setItem('tradego_payin_disputes', JSON.stringify(DISPUTES));
+        sessionStorage.setItem('tradego_payin_orders', JSON.stringify(ORDERS));
+      } catch {}
+    }
+    function parseAmt(v) { return Number(String(v ?? '0').replace(/,/g, '')) || 0; }
+    function fmtAmt(n) { return (Number(n) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+    function nowStr() { return new Date().toLocaleString('zh-CN', { hour12: false }); }
+    function toast(message) { if (window.parent !== window) window.parent.postMessage({ type: 'admin:toast', message }, '*'); else alert(message); }
+    function openMenu(key) { if (window.parent !== window) window.parent.postMessage({ type: 'admin:open-menu', key }, '*'); else location.href = `./${key === 'payin' ? 'payin-orders' : key}.html`; }
+
+    function populateMerchants() {
+      const ms = window.TRADEGO_MERCHANTS || [];
+      document.getElementById('f-merchant').innerHTML = `<option value="">商户：全部</option>` + ms.map((m) => `<option value="${m.merchant_no}">${m.merchant_no} · ${m.merchant_name}</option>`).join('');
+    }
+
+    function resetFilters() {
+      document.getElementById('f-kw').value = '';
+      document.getElementById('f-merchant').value = '';
+      document.getElementById('f-status').value = '';
+      document.getElementById('f-after-ref').value = '';
+      renderTable();
+    }
+
+    function getFiltered() {
+      const kw = (document.getElementById('f-kw').value || '').trim().toLowerCase();
+      const mNo = document.getElementById('f-merchant').value;
+      const st = document.getElementById('f-status').value;
+      const ar = document.getElementById('f-after-ref').value;
+      return DISPUTES.filter((d) => {
+        if (mNo && d.merchant_no !== mNo) return false;
+        if (st === 'OPEN' && d.status !== 1 && d.status !== 2) return false;
+        if (st && st !== 'OPEN' && String(d.status) !== st) return false;
+        if (ar === '1' && !d.is_after_refund) return false;
+        if (kw && !`${d.dispute_no} ${d.order_no} ${d.upstream_case_no} ${d.merchant_no} ${d.reason_code} ${d.reason_desc}`.toLowerCase().includes(kw)) return false;
+        return true;
+      });
+    }
+
+    function renderTable() {
+      const list = getFiltered();
+      document.getElementById('kpi-open').textContent = String(DISPUTES.filter((d) => d.status === 1 || d.status === 2).length);
+      document.getElementById('kpi-after-ref').textContent = String(DISPUTES.filter((d) => d.is_after_refund).length);
+      document.getElementById('kpi-won').textContent = String(DISPUTES.filter((d) => d.status === 3).length);
+      document.getElementById('kpi-lost').textContent = String(DISPUTES.filter((d) => d.status === 4 || d.status === 5).length);
+
+      document.getElementById('cb-tbody').innerHTML = list.length ? list.map((d) => {
+        const [stLbl, stCls] = CB_STATUS[d.status] || ['未知', 'badge-slate'];
+        const dm = DEDUCT_STATUS[d.deduct_status] || DEDUCT_STATUS[0];
+        return `
+          <tr style="cursor:pointer;" onclick="openDrawer('${d.dispute_no}')">
+            <td class="mono">
+              <strong style="color:#be123c;">${d.dispute_no}</strong>
+              <div style="margin-top:3px;display:flex;gap:5px;flex-wrap:wrap;">
+                <span class="badge badge-indigo" style="font-size:10px;padding:1px 6px;">${d.card_scheme}</span>
+                <span class="badge badge-err" style="font-size:10px;padding:1px 6px;">${d.reason_code}</span>
+                ${d.is_after_refund ? '<span class="badge badge-warn" style="font-size:10px;padding:1px 6px;">退款转争议</span>' : ''}
+              </div>
+              <div style="font-size:10.5px;color:#94a3b8;margin-top:2px;">上游: ${d.upstream_case_no}</div>
+            </td>
+            <td>
+              <div style="font-weight:600;"><span class="mono" style="color:#4f46e5;">${d.merchant_no}</span> · ${d.merchant_name}</div>
+              <div class="mono" style="font-size:11px;color:#64748b;margin-top:2px;">原单: ${d.order_no}</div>
+              ${d.source_pre_dispute_no ? `<div class="mono" style="font-size:10.5px;color:#b45309;">来源预拒付: ${d.source_pre_dispute_no}</div>` : ''}
+            </td>
+            <td class="mono">
+              <div style="font-size:13.5px;font-weight:700;">争议 ${fmtAmt(parseAmt(d.dispute_amount))} ${d.currency}</div>
+              <div style="font-size:11px;color:#64748b;">扣本金 ${fmtAmt(parseAmt(d.dispute_principal_deduct))} + 处理费 ${fmtAmt(parseAmt(d.dispute_fee))}</div>
+              <div style="font-size:11px;color:#be123c;font-weight:600;">应扣总计 ${fmtAmt(parseAmt(d.merchant_deduct_amount))} ${d.currency}</div>
+            </td>
+            <td style="font-size:11.5px;">
+              <div style="font-weight:600;color:${d.evidence_status === 1 ? '#b45309' : '#334155'};">${EV_STATUS[d.evidence_status] || '-'}</div>
+              <div class="mono" style="font-size:11px;color:#64748b;margin-top:2px;">截止: ${d.evidence_due_at || '-'}</div>
+              <div style="font-size:10.5px;color:#94a3b8;">附件 ${(d.evidence_files || []).length} 份</div>
+            </td>
+            <td>
+              <div><span class="badge ${stCls} badge-dot">${stLbl}</span></div>
+              <div style="margin-top:4px;"><span class="badge ${dm.cls}" style="font-size:10px;padding:1px 6px;">扣款: ${dm.label}</span></div>
+              ${d.reverse_journal_no ? `<div class="mono" style="font-size:10.5px;color:#047857;margin-top:2px;">反向退还 ${d.reverse_journal_no}</div>` : ''}
+              ${d.pending_deduct_no ? `<div class="mono" style="font-size:10.5px;color:#be123c;margin-top:2px;">待补扣 ${d.pending_deduct_no}</div>` : ''}
+            </td>
+            <td class="text-right" onclick="event.stopPropagation()">
+              <button type="button" class="btn btn-secondary btn-sm" onclick="openDrawer('${d.dispute_no}')">抗辩与详情</button>
+            </td>
+          </tr>
+        `;
+      }).join('') : '<tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:28px;">暂无正式拒付案件</td></tr>';
+    }
+
+    function openDrawer(cbNo) {
+      const d = DISPUTES.find((x) => x.dispute_no === cbNo);
+      if (!d) return;
+      const [stLbl, stCls] = CB_STATUS[d.status] || ['未知', 'badge-slate'];
+      document.getElementById('cd-no').textContent = `${d.dispute_no} · ${d.reason_code}`;
+      document.getElementById('cd-status').className = `badge ${stCls} badge-dot`;
+      document.getElementById('cd-status').textContent = stLbl;
+      document.getElementById('cd-sub').textContent = `${d.merchant_no} · ${d.merchant_name} · 原单 ${d.order_no} · 通知于 ${d.notified_at}`;
+
+      document.getElementById('cd-body').innerHTML = `
+        ${d.is_after_refund ? `<div style="padding:10px 13px;border-radius:10px;background:#eef0ff;border:1px solid #c7ceff;color:#3730a3;font-size:12px;"><strong>⚠️ 退款转争议保护已生效：</strong>原单此前已通过 <span class="mono">${d.related_refund_no}</span> 成功退款 ${fmtAmt(parseAmt(d.refunded_amount_snapshot))} ${d.currency}，本案拒付本金扣款自动置为 <strong>0.00</strong>，防止重复扣减商户本金。</div>` : ''}
+        <div class="kv-grid">
+          <div class="kv-box"><div class="k">争议金额</div><div class="v mono">${fmtAmt(parseAmt(d.dispute_amount))} ${d.currency}</div></div>
+          <div class="kv-box"><div class="k">本金扣款 / 处理费</div><div class="v mono">${fmtAmt(parseAmt(d.dispute_principal_deduct))} / ${fmtAmt(parseAmt(d.dispute_fee))}</div></div>
+          <div class="kv-box"><div class="k">上游成本 / 拒付率计入</div><div class="v mono">${fmtAmt(parseAmt(d.channel_cost_fee))} · ${d.count_in_cb_rate ? '计入 CB Rate' : '不计入'}</div></div>
+          <div class="kv-box"><div class="k">扣款凭证号</div><div class="v mono">${d.ledger_journal_no || (d.pending_deduct_no ? `待补扣 ${d.pending_deduct_no}` : '-')}</div></div>
+          <div class="kv-box"><div class="k">胜诉反向退还凭证</div><div class="v mono" style="color:#047857;">${d.reverse_journal_no || '-'}</div></div>
+          <div class="kv-box"><div class="k">举证截止时间</div><div class="v mono">${d.evidence_due_at || '-'}</div></div>
+        </div>
+        <div style="padding:10px 12px;border-radius:10px;background:#fafbfd;border:1px solid var(--e-border);font-size:12px;color:#334155;">
+          <strong>拒付原因说明：</strong>${d.reason_desc}
+        </div>
+        ${d.status === 1 || d.status === 2 ? `
+          <div style="padding:12px 14px;border-radius:12px;background:#f8f9fe;border:1px solid #dfe3ff;display:flex;flex-direction:column;gap:10px;">
+            <strong style="font-size:12.5px;color:#0f172a;">📎 提交抗辩证据（Representment）</strong>
+            <div class="field"><label>抗辩证据文件名（逗号分隔，如 3DS日志 / 签收单 / ARN退款凭证）</label><input id="ev-files-inp" class="input mono" value="${(d.evidence_files || []).join(', ')}" placeholder="例如 3ds_cavv.json, delivery_receipt.pdf" /></div>
+            <div class="field"><label>抗辩说明</label><input id="ev-note-inp" class="input" placeholder="如：提供 3DSv2 认证日志、IP 归属与用户签收凭证" /></div>
+            <div><button type="button" class="btn btn-primary btn-sm" onclick="submitEvidence('${d.dispute_no}')">📤 提交抗辩证据至上游</button></div>
+          </div>
+        ` : ''}
+        <div>
+          <div style="font-size:13px;font-weight:700;color:#0f172a;margin-bottom:10px;">📜 案件操作时间轴（t_payin_case_timeline）</div>
+          <div class="timeline">
+            ${(d.timeline || []).map((tl) => `
+              <div class="tl-item">
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;">
+                  <strong class="mono">${tl.action}</strong>
+                  <span class="badge badge-slate" style="font-size:10px;padding:1px 6px;">${tl.source}</span>
+                  <span class="mono" style="font-size:11px;color:#94a3b8;margin-left:auto;">${tl.time}</span>
+                </div>
+                <div style="font-size:11.5px;color:#475569;margin-top:3px;">${tl.detail}</div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+
+      const footBtns = [];
+      if (d.status === 1 || d.status === 2) {
+        footBtns.push(`<button type="button" class="btn btn-soft btn-sm" onclick="resolveDispute('${d.dispute_no}', 3)">🏆 标记胜诉并反向退还本金</button>`);
+        footBtns.push(`<button type="button" class="btn btn-danger btn-sm" onclick="resolveDispute('${d.dispute_no}', 4)">✕ 标记败诉</button>`);
+        footBtns.push(`<button type="button" class="btn btn-secondary btn-sm" onclick="resolveDispute('${d.dispute_no}', 5)">接受不抗辩</button>`);
+      }
+      document.getElementById('cd-foot').innerHTML = `
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">${footBtns.join('')}</div>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="closeDrawer()">关闭</button>
+      `;
+      document.getElementById('cb-drawer').classList.add('open');
+    }
+
+    function closeDrawer() { document.getElementById('cb-drawer').classList.remove('open'); }
+
+    function submitEvidence(cbNo) {
+      const d = DISPUTES.find((x) => x.dispute_no === cbNo);
+      if (!d) return;
+      const files = (document.getElementById('ev-files-inp').value || '').split(',').map((s) => s.trim()).filter(Boolean);
+      const note = document.getElementById('ev-note-inp').value.trim() || '运营人工提交全套抗辩材料';
+      d.evidence_files = files.length ? files : ['representment_bundle.pdf'];
+      d.evidence_status = 2;
+      d.status = 2;
+      d.timeline.push({ time: nowStr(), action: 'SUBMIT_EVIDENCE', source: '运营人工', detail: `上传 ${d.evidence_files.join(', ')}；${note}` });
+      saveAll(); renderTable(); openDrawer(cbNo);
+      toast(`已向 ${d.channel_code} 提交 ${cbNo} 抗辩证据`);
+    }
+
+    function resolveDispute(cbNo, nextSt) {
+      const d = DISPUTES.find((x) => x.dispute_no === cbNo);
+      if (!d) return;
+      d.status = nextSt;
+      if (nextSt === 3) {
+        d.deduct_status = 6;
+        d.count_in_cb_rate = 0;
+        d.reverse_journal_no = 'LD261210' + Math.floor(10000 + Math.random() * 90000);
+        d.timeline.push({ time: nowStr(), action: 'STATUS_CHANGE', source: '上游通知', detail: `发卡行裁决胜诉！已生成反向退还凭证 ${d.reverse_journal_no}（退还本金 ${fmtAmt(parseAmt(d.dispute_principal_deduct))} ${d.currency}，不删原流水）` });
+        toast(`🏆 拒付 ${cbNo} 抗辩胜诉，已生成反向退还凭证 ${d.reverse_journal_no}`);
+      } else {
+        d.timeline.push({ time: nowStr(), action: 'STATUS_CHANGE', source: '运营人工', detail: nextSt === 4 ? '发卡行裁决败诉，案件完结并计入正式拒付率' : '商户确认接受拒付不抗辩，案件完结' });
+        toast(`拒付 ${cbNo} 状态已更新为「${CB_STATUS[nextSt][0]}」`);
+      }
+      saveAll(); renderTable(); openDrawer(cbNo);
+    }
+
+    function exportCsv() {
+      const list = getFiltered();
+      const head = ['拒付单号', '原单号', '商户号', '卡组', 'ReasonCode', '币种', '争议额', '扣本金', '处理费', '状态'];
+      const rows = list.map((d) => [d.dispute_no, d.order_no, d.merchant_no, d.card_scheme, d.reason_code, d.currency, d.dispute_amount, d.dispute_principal_deduct, d.dispute_fee, (CB_STATUS[d.status] || [])[0] || d.status]);
+      const csv = [head, ...rows].map((row) => row.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' }));
+      a.download = `payin-disputes-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      toast(`已导出 ${list.length} 条正式拒付报表 CSV`);
+    }
+
+    let importParsedRows = [];
+
+    function openImportModal() {
+      document.getElementById('imp-file').value = '';
+      document.getElementById('imp-text').value = '';
+      importParsedRows = [];
+      parseImportPreview();
+      document.getElementById('import-modal').classList.add('open');
+    }
+    function closeImportModal() {
+      document.getElementById('import-modal').classList.remove('open');
+    }
+    function downloadImportTemplate() {
+      const headers = ['上游案件号(必填)', '原平台单号或上游单号(必填)', '卡组(VISA/MASTERCARD)', '通道编码', '争议金额', '拒付处理费', 'ReasonCode', '拒付原因说明', '举证截止时间'];
+      const sample = [
+        ['CB_UP_20261210_801', 'PI261210008912', 'VISA', 'PAYPLUS_BR', '1250.00', '25.00', '10.4', 'Other Fraud - Card-Absent Environment', '2026-12-20 23:59'],
+        ['CB_UP_20261210_802', 'PI261210008905', 'VISA', 'STRIPE_EU', '480.00', '25.00', '13.1', 'Merchandise/Services Not Received（原单已部分退款120，自动抵扣防重扣）', '2026-12-22 23:59'],
+      ];
+      window.tradegoBatchImport.downloadTemplate('payin-disputes-import-template.csv', headers, sample);
+      toast('已下载正式拒付批量导入 CSV 模板');
+    }
+    function fillImportSample() {
+      document.getElementById('imp-text').value = [
+        '上游案件号,原平台单号或上游单号,卡组,通道编码,争议金额,拒付处理费,ReasonCode,拒付原因说明,举证截止时间',
+        'CB_UP_20261210_801,PI261210008912,VISA,PAYPLUS_BR,1250.00,25.00,10.4,Other Fraud - Card-Absent Environment,2026-12-20 23:59',
+        'CB_UP_20261210_802,PI261210008905,VISA,STRIPE_EU,480.00,25.00,13.1,Merchandise Not Received（原单已部分退款 120 EUR，自动减扣防重扣）,2026-12-22 23:59',
+        'CB_UP_20261210_803,PI_NOT_EXISTS_99,MASTERCARD,STRIPE_EU,99.00,25.00,4837,不存在的订单测试（应被校验拦截）,2026-12-22 23:59',
+      ].join('\n');
+      parseImportPreview();
+    }
+    function onImportFile(input) {
+      const f = input.files && input.files[0];
+      if (!f) return;
+      window.tradegoBatchImport.readFile(f, (text) => {
+        document.getElementById('imp-text').value = text;
+        parseImportPreview();
+      });
+    }
+    function parseImportPreview() {
+      const bi = window.tradegoBatchImport;
+      const raw = document.getElementById('imp-text').value;
+      const grid = bi.parseTable(raw);
+      const dataRows = grid.length && bi.looksLikeHeader(grid[0]) ? grid.slice(1) : grid;
+
+      const seenCases = new Set(DISPUTES.map((d) => d.upstream_case_no).filter(Boolean));
+      importParsedRows = dataRows.map((cols, idx) => {
+        const lineNo = idx + 1;
+        const caseNo = (cols[0] || '').trim();
+        const orderKey = (cols[1] || '').trim();
+        const scheme = ((cols[2] || 'VISA').trim()).toUpperCase();
+        const channel = (cols[3] || '').trim();
+        const amt = Number(cols[4] || 0);
+        const fee = Number(cols[5] || 25);
+        const reasonCode = (cols[6] || '10.4').trim();
+        const reasonDesc = (cols[7] || '').trim() || '批量导入正式拒付案件';
+        const dueAt = (cols[8] || '').trim() || '2026-12-22 23:59';
+
+        const errs = [];
+        if (!caseNo) errs.push('缺少上游案件号');
+        else if (seenCases.has(caseNo)) errs.push(`上游案件号重复 (${caseNo})`);
+        const o = orderKey ? ORDERS.find((x) => x.order_no === orderKey || x.channel_order_no === orderKey) : null;
+        if (!orderKey) errs.push('缺少原单号');
+        else if (!o) errs.push(`未找到原单 ${orderKey}`);
+        if (!(amt > 0)) errs.push('争议金额须 > 0');
+        if (fee < 0 || Number.isNaN(fee)) errs.push('处理费非法');
+        if (o && amt > parseAmt(o.actual_paid_amount) + 0.0001) {
+          errs.push(`争议额超过实付额 (${fmtAmt(parseAmt(o.actual_paid_amount))})`);
+        }
+        if (!errs.length && caseNo) seenCases.add(caseNo);
+
+        // 自动检测退款转争议防重扣本金逻辑
+        const refundedSnap = o ? parseAmt(o.refunded_amount) : 0;
+        const isAfterRefund = refundedSnap > 0 ? 1 : 0;
+        const principalDeduct = o ? Math.max(0, amt - refundedSnap) : amt;
+        const relatedRf = o ? (REFUNDS.find((r) => r.order_no === o.order_no && r.status === 3)?.refund_no || '') : '';
+
+        return {
+          lineNo, caseNo, orderKey, order: o || null, scheme,
+          channel: (o ? o.channel_code : channel) || 'STRIPE_EU',
+          amt, fee, reasonCode, reasonDesc, dueAt,
+          refundedSnap, isAfterRefund, principalDeduct, relatedRf,
+          ok: errs.length === 0, errs,
+        };
+      });
+
+      const okCnt = importParsedRows.filter((r) => r.ok).length;
+      const arCnt = importParsedRows.filter((r) => r.ok && r.isAfterRefund).length;
+      const errCnt = importParsedRows.length - okCnt;
+      document.getElementById('imp-summary').innerHTML = importParsedRows.length
+        ? `共解析 <strong>${importParsedRows.length}</strong> 行 ｜ <span style="color:#047857;font-weight:700;">✓ 可导入 ${okCnt} 行</span>（含 <span style="color:#4f46e5;font-weight:700;">退款转争议保护 ${arCnt} 行</span>） ｜ <span style="color:#be123c;font-weight:700;">✕ 失败 ${errCnt} 行</span>`
+        : '请上传 CSV 或点击「填充示例数据」预览校验与本金防重扣计算结果';
+
+      const tbody = document.getElementById('imp-tbody');
+      tbody.innerHTML = importParsedRows.length ? importParsedRows.map((r) => `
+        <tr>
+          <td class="mono">#${r.lineNo}</td>
+          <td class="mono"><strong>${bi.esc(r.caseNo || '(空)')}</strong><div style="font-size:11px;color:#be123c;">${bi.esc(r.scheme)} · ${bi.esc(r.reasonCode)}</div></td>
+          <td>${r.order ? `<strong class="mono" style="color:#4f46e5;">${bi.esc(r.order.order_no)}</strong><div style="font-size:11px;color:#64748b;">${bi.esc(r.order.merchant_no)} · ${bi.esc(r.order.merchant_name)}</div>` : `<span class="mono" style="color:#be123c;">${bi.esc(r.orderKey || '(空)')}</span>`}</td>
+          <td class="mono">
+            <div>争议 ${fmtAmt(r.amt)} ${r.order ? bi.esc(r.order.currency) : ''}</div>
+            <div style="font-size:11px;color:#475569;">扣本金 ${fmtAmt(r.principalDeduct)} + 费 ${fmtAmt(r.fee)}</div>
+            ${r.isAfterRefund ? `<span class="badge badge-indigo" style="font-size:10px;margin-top:2px;">已退 ${fmtAmt(r.refundedSnap)} 防重扣</span>` : ''}
+          </td>
+          <td>${r.ok ? '<span class="badge badge-ok">✓ 校验通过</span>' : `<span class="badge badge-err">✕ ${bi.esc(r.errs.join('；'))}</span>`}</td>
+        </tr>
+      `).join('') : '<tr><td colspan="5" style="text-align:center;color:#94a3b8;padding:18px;">暂无解析数据</td></tr>';
+
+      const btn = document.getElementById('imp-submit-btn');
+      btn.disabled = okCnt === 0;
+      btn.textContent = okCnt ? `确认导入正式拒付 (${okCnt} 笔)` : '暂无可导入记录';
+    }
+    function submitBatchImport() {
+      const valid = importParsedRows.filter((r) => r.ok);
+      if (!valid.length) return;
+      const now = nowStr();
+      valid.forEach((r, idx) => {
+        const o = r.order;
+        const cbNo = 'CB261210' + String(Math.floor(1000 + Math.random() * 8999) + idx);
+        const jno = 'LD261210' + Math.floor(10000 + Math.random() * 89999);
+        DISPUTES.unshift({
+          dispute_no: cbNo, channel_code: r.channel, upstream_case_no: r.caseNo, match_status: 1,
+          order_no: o.order_no, merchant_id: o.merchant_id, merchant_no: o.merchant_no, merchant_name: o.merchant_name,
+          merchant_order_no: o.merchant_order_no, member_id: o.member_id || '-', card_scheme: r.scheme,
+          method_code: o.method_code, currency: o.currency, order_amount: o.amount,
+          dispute_amount: r.amt.toFixed(2), reason_code: r.reasonCode, reason_desc: r.reasonDesc,
+          notified_at: now, source_pre_dispute_no: '',
+          is_after_refund: r.isAfterRefund, related_refund_no: r.relatedRf, refunded_amount_snapshot: r.refundedSnap.toFixed(2),
+          support_evidence: 1, evidence_due_at: r.dueAt, evidence_status: 1, evidence_files: [],
+          dispute_principal_deduct: r.principalDeduct.toFixed(2), dispute_fee: r.fee.toFixed(2),
+          channel_cost_fee: '18.00', merchant_deduct_amount: (r.principalDeduct + r.fee).toFixed(2),
+          deduct_status: 3, ledger_journal_no: jno, reverse_journal_no: '', pending_deduct_no: '',
+          status: 1, count_in_cb_rate: 1,
+          timeline: [{ time: now, action: 'BATCH_IMPORT', source: '批量导入', detail: `批量导入正式拒付案件（上游 ${r.caseNo}），实扣本金 ${fmtAmt(r.principalDeduct)} + 处理费 ${fmtAmt(r.fee)} ${o.currency}（凭证 ${jno}）` }],
+        });
+        o.disputed_amount = (parseAmt(o.disputed_amount) + r.amt).toFixed(2);
+      });
+      saveAll();
+      closeImportModal();
+      renderTable();
+      const skipCnt = importParsedRows.length - valid.length;
+      toast(`批量导入正式拒付完成：成功导入 ${valid.length} 笔${skipCnt ? `，跳过失败 ${skipCnt} 笔` : ''}`);
+    }
+
+    populateMerchants();
+    renderTable();
+  </script>
+</body>
+</html>

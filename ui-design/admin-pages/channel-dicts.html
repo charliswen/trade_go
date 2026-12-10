@@ -1,0 +1,1130 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>通道字典与运维配置</title>
+  <link rel="stylesheet" href="../tokens.css" />
+  <style>
+    body { padding: 24px 28px 80px; background: var(--e-canvas); }
+    .page-header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 18px; }
+    .page-header h1 { margin: 4px 0 4px; font-size: 20px; font-weight: 700; color: #0f172a; }
+    .page-header p { margin: 0; font-size: 12.5px; color: #64748b; }
+
+    .mod-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+    .mod-tab { display: inline-flex; align-items: center; gap: 7px; padding: 8px 15px; border-radius: 12px; border: 1px solid var(--e-border); background: #fff; color: #475569; font-size: 13px; font-weight: 600; cursor: pointer; transition: all .15s; }
+    .mod-tab.active { background: #eef0ff; border-color: #6366f1; color: #4f46e5; box-shadow: 0 3px 10px rgba(99,102,241,.13); }
+    .pane { display: none; }
+    .pane.active { display: block; }
+
+    .notice-bar { padding: 11px 15px; border-radius: 12px; margin-bottom: 14px; font-size: 12.5px; line-height: 1.55; display: flex; align-items: flex-start; gap: 10px; }
+    .notice-bar.warn { background: #fffbeb; border: 1px solid #fde68a; color: #92400e; }
+    .notice-bar.info { background: #eef2ff; border: 1px solid #c7d2fe; color: #3730a3; }
+
+    .filter-card { padding: 13px 16px; margin-bottom: 14px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+    .filter-left { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: 1; }
+    .filter-card .input, .filter-card .select { height: 34px; font-size: 12.5px; }
+    .sub-id { font-size: 11px; color: #64748b; margin-top: 2px; }
+
+    .toggle-pill { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 600; border: 1px solid transparent; cursor: pointer; background: #f1f5f9; color: #475569; }
+    .toggle-pill.on { background: #ecfdf5; border-color: #a7f3d0; color: #047857; }
+    .toggle-pill.danger { background: #fff1f2; border-color: #fecdd3; color: #be123c; }
+    .toggle-pill.indigo { background: #eef0ff; border-color: #c7ceff; color: #4f46e5; }
+
+    .two-col { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; margin-bottom: 16px; }
+    .sec-card { padding: 16px 18px; }
+    .sec-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 10px; flex-wrap: wrap; }
+    .sec-head h3 { margin: 0; font-size: 14.5px; color: #0f172a; }
+    .sec-head span { font-size: 11.5px; color: #64748b; }
+
+    .modal-backdrop { display: none; position: fixed; inset: 0; z-index: 70; background: rgba(15,23,42,.38); backdrop-filter: blur(3px); align-items: center; justify-content: center; padding: 18px; }
+    .modal-backdrop.open { display: flex; }
+    .modal-card { width: min(560px, 100%); background: #fff; border-radius: 16px; box-shadow: 0 24px 60px rgba(15,23,42,.22); overflow: hidden; }
+    .modal-head { padding: 16px 20px; border-bottom: 1px solid var(--e-border); display: flex; justify-content: space-between; align-items: center; }
+    .modal-head h3 { margin: 0; font-size: 15.5px; color: #0f172a; }
+    .modal-body { padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; max-height: 74vh; overflow-y: auto; }
+    .modal-foot { padding: 13px 20px; border-top: 1px solid var(--e-border); background: #fafbfd; display: flex; justify-content: flex-end; gap: 8px; }
+    .form-grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    .field label { display: block; font-size: 12px; font-weight: 600; color: #334155; margin-bottom: 5px; }
+    .field .input, .field .select { width: 100%; height: 36px; font-size: 12.5px; }
+    .icon-btn { width: 30px; height: 30px; border-radius: 8px; border: none; background: transparent; cursor: pointer; color: #64748b; }
+    .icon-btn:hover { background: #f1f5f9; color: #0f172a; }
+
+    @media (max-width: 960px) { .two-col { grid-template-columns: 1fr; } }
+    @media (max-width: 640px) { .form-grid-2 { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="watermark-overlay"></div>
+  <div style="position:relative;z-index:1;">
+    <div class="page-header">
+      <div>
+        <span class="badge badge-indigo badge-dot">CHANNEL DICTIONARIES &amp; OPS · trade_channel</span>
+        <h1>通道字典与运维配置</h1>
+        <p>集中维护上游错误码标准化与终态判定、各国银行编码映射、分时段维护/切量计划、固定公网出口代理池及币种/支付方式/卡 BIN 基础字典。</p>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="openMenu('channel-logs')">📡 上游交互报文日志</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="openMenu('routing')">🧭 智能路由策略</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="openMenu('channels')">🔌 通道列表</button>
+      </div>
+    </div>
+
+    <div class="mod-tabs" role="tablist">
+      <button type="button" class="mod-tab active" data-tab="errors" onclick="switchTab('errors')">⚠️ 错误码标准化 (<span id="cnt-errors">0</span>)</button>
+      <button type="button" class="mod-tab" data-tab="banks" onclick="switchTab('banks')">🏦 银行编码映射 (<span id="cnt-banks">0</span>)</button>
+      <button type="button" class="mod-tab" data-tab="schedules" onclick="switchTab('schedules')">⏰ 分时段维护与切量 (<span id="cnt-schedules">0</span>)</button>
+      <button type="button" class="mod-tab" data-tab="proxies" onclick="switchTab('proxies')">🌐 出口代理池 (<span id="cnt-proxies">0</span>)</button>
+      <button type="button" class="mod-tab" data-tab="dicts" onclick="switchTab('dicts')">💱 币种 / 支付方式 / 卡 BIN</button>
+    </div>
+
+    <!-- 1. 错误码标准化映射 -->
+    <section id="pane-errors" class="pane active">
+      <div class="notice-bar warn">
+        <span>🛡️</span>
+        <div>
+          <strong>资金安全红线（<code>t_channel_error_mapping</code>）：</strong>
+          当 <code>is_final_fail = 0</code>（状态未知，如超时/网络中断）时，系统<strong>严禁直接解冻或退回代付资金</strong>，必须挂起并由查单任务或人工向银行/上游核实；仅当命中明确终态失败（<code>is_final_fail = 1</code>）方可自动退回。开启 <code>allow_failover</code> 后，代收下单遇到该上游故障码可自动级联切换备用通道。
+        </div>
+      </div>
+
+      <div class="card filter-card">
+        <div class="filter-left">
+          <input id="err-q" class="input" style="width:240px;" placeholder="搜索原始码 / 标准码 / 备注..." oninput="renderErrors()" />
+          <select id="err-ch" class="select" style="width:145px;" onchange="renderErrors()">
+            <option value="">通道：全部</option>
+            <option value="PAYPLUS_BR">PAYPLUS_BR</option>
+            <option value="STRIPE_EU">STRIPE_EU</option>
+            <option value="HAIPAY_MX">HAIPAY_MX</option>
+            <option value="AIRWALLEX_US">AIRWALLEX_US</option>
+          </select>
+          <select id="err-biz" class="select" style="width:120px;" onchange="renderErrors()">
+            <option value="">业务：全部</option>
+            <option value="1">1 · 代收</option>
+            <option value="2">2 · 代付</option>
+          </select>
+          <select id="err-final" class="select" style="width:170px;" onchange="renderErrors()">
+            <option value="">终态判定：全部</option>
+            <option value="1">1 · 明确终态失败</option>
+            <option value="0">0 · 状态未知须查单</option>
+          </select>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" onclick="openModal('modal-error')">+ 新增错误码映射</button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>通道 / 业务</th>
+              <th>上游原始码 (raw_code)</th>
+              <th>平台标准码 (std_code)</th>
+              <th>归类</th>
+              <th>终态判定 (is_final_fail)</th>
+              <th>级联切备 (allow_failover)</th>
+              <th>风控与处理说明</th>
+              <th style="text-align:right;">操作</th>
+            </tr>
+          </thead>
+          <tbody id="err-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 2. 银行编码映射 -->
+    <section id="pane-banks" class="pane">
+      <div class="card filter-card">
+        <div class="filter-left">
+          <input id="bank-q" class="input" style="width:250px;" placeholder="搜索银行名称 / 标准编码 / SWIFT / 上游银行码..." oninput="renderBanks()" />
+          <select id="bank-country" class="select" style="width:130px;" onchange="renderBanks()">
+            <option value="">国家：全部</option>
+            <option value="BR">BR · 巴西</option>
+            <option value="MX">MX · 墨西哥</option>
+            <option value="DE">DE · 德国</option>
+            <option value="US">US · 美国</option>
+          </select>
+          <select id="bank-ch" class="select" style="width:145px;" onchange="renderBanks()">
+            <option value="">通道：全部</option>
+            <option value="PAYPLUS_BR">PAYPLUS_BR</option>
+            <option value="HAIPAY_MX">HAIPAY_MX</option>
+            <option value="STRIPE_EU">STRIPE_EU</option>
+            <option value="AIRWALLEX_US">AIRWALLEX_US</option>
+          </select>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" onclick="openModal('modal-bank')">+ 新增银行映射</button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>国家</th>
+              <th>平台标准银行编码 / 名称</th>
+              <th>SWIFT / BIC</th>
+              <th>目标通道</th>
+              <th>上游银行编码</th>
+              <th>支持业务</th>
+              <th>状态</th>
+              <th style="text-align:right;">操作</th>
+            </tr>
+          </thead>
+          <tbody id="bank-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 3. 分时段维护与切量计划 -->
+    <section id="pane-schedules" class="pane">
+      <div class="notice-bar info">
+        <span>⏱️</span>
+        <div>
+          <strong>时间口径说明（<code>t_channel_schedule</code>）：</strong>
+          所有维护窗口与切量时段均统一以<strong>服务器时间</strong>为准，无需单独配置时区；支持按「通道 / MID / 产品 / 路由规则」维度设置每日、每周或一次性窗口。
+        </div>
+      </div>
+
+      <div class="card filter-card">
+        <div class="filter-left">
+          <input id="sch-q" class="input" style="width:240px;" placeholder="搜索计划名称 / 编码 / 作用对象..." oninput="renderSchedules()" />
+          <select id="sch-action" class="select" style="width:165px;" onchange="renderSchedules()">
+            <option value="">动作：全部</option>
+            <option value="1">1 · 窗口内停用跳过</option>
+            <option value="2">2 · 窗口内降权切流</option>
+            <option value="3">3 · 仅窗口内生效</option>
+          </select>
+          <select id="sch-type" class="select" style="width:140px;" onchange="renderSchedules()">
+            <option value="">周期：全部</option>
+            <option value="1">1 · 每日循环</option>
+            <option value="2">2 · 每周指定日</option>
+            <option value="3">3 · 一次性窗口</option>
+          </select>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" onclick="openModal('modal-schedule')">+ 新增维护/切量计划</button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>计划名称 / 编码</th>
+              <th>作用范围与对象</th>
+              <th>策略动作</th>
+              <th>周期与时段（服务器时间）</th>
+              <th>状态</th>
+              <th>说明</th>
+              <th style="text-align:right;">操作</th>
+            </tr>
+          </thead>
+          <tbody id="sch-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 4. 出口代理池 -->
+    <section id="pane-proxies" class="pane">
+      <div class="notice-bar info">
+        <span>🔐</span>
+        <div>
+          <strong>网络出口安全（<code>t_channel_proxy_pool</code>）：</strong>
+          通道外呼代理的认证凭据采用 KMS / AES-GCM 密文存储（<code>auth_ciphertext</code>），管理后台永不明文回显。请将下方<strong>固定公网出口 IP</strong>报备至对应上游通道回调/API 白名单。
+        </div>
+      </div>
+
+      <div class="card filter-card">
+        <div class="filter-left">
+          <input id="px-q" class="input" style="width:240px;" placeholder="搜索代理节点名 / 内网端点 / 公网出口 IP..." oninput="renderProxies()" />
+          <select id="px-type" class="select" style="width:140px;" onchange="renderProxies()">
+            <option value="">协议：全部</option>
+            <option value="socks5">SOCKS5</option>
+            <option value="https">HTTPS</option>
+            <option value="http">HTTP</option>
+          </select>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" onclick="openModal('modal-proxy')">+ 新增代理节点</button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>节点名称</th>
+              <th>协议 / 内网端点</th>
+              <th>认证凭据</th>
+              <th>固定公网出口 IP（报备加白）</th>
+              <th>最近探活</th>
+              <th>状态</th>
+              <th>用途说明</th>
+              <th style="text-align:right;">操作</th>
+            </tr>
+          </thead>
+          <tbody id="px-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 5. 币种 / 支付方式 / 卡 BIN -->
+    <section id="pane-dicts" class="pane">
+      <div class="two-col">
+        <div class="card sec-card">
+          <div class="sec-head">
+            <div>
+              <h3>💱 ISO 4217 币种字典 (<code>t_currency</code>)</h3>
+              <span>最小货币单位精度 <code>minor_unit</code> 决定金额放大倍数（如 JPY=0，USD=2，KWD=3）</span>
+            </div>
+          </div>
+          <div class="table-wrap" style="box-shadow:none;border:1px solid var(--e-border);">
+            <table>
+              <thead>
+                <tr><th>币种 / 数字码</th><th>名称 / 符号</th><th>小数精度</th><th>状态</th></tr>
+              </thead>
+              <tbody id="cur-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card sec-card">
+          <div class="sec-head">
+            <div>
+              <h3>💳 标准支付方式字典 (<code>t_payment_method</code>)</h3>
+              <span>统一收单侧支付方式编码，解耦各上游通道差异</span>
+            </div>
+          </div>
+          <div class="table-wrap" style="box-shadow:none;border:1px solid var(--e-border);">
+            <table>
+              <thead>
+                <tr><th>方式编码 / 名称</th><th>分类</th><th>支持方向</th><th>状态</th></tr>
+              </thead>
+              <tbody id="pm-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="card sec-card">
+        <div class="sec-head">
+          <div>
+            <h3>🪪 国际卡 BIN 库 (<code>t_card_bin</code>)</h3>
+            <span>支持 6 位 / 8 位 BIN 识别发卡行、卡种与商用卡属性，用于卡组织智能路由与风控规则</span>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <input id="bin-q" class="input" style="width:230px;height:34px;font-size:12.5px;" placeholder="搜索 BIN / 发卡行 / 卡组织 / 国家..." oninput="renderBins()" />
+            <button type="button" class="btn btn-primary btn-sm" onclick="openModal('modal-bin')">+ 新增卡 BIN</button>
+          </div>
+        </div>
+        <div class="table-wrap" style="box-shadow:none;border:1px solid var(--e-border);">
+          <table>
+            <thead>
+              <tr>
+                <th>BIN 前缀 / 长度</th>
+                <th>卡组织</th>
+                <th>卡类型 / 等级</th>
+                <th>发卡行名称</th>
+                <th>发卡国 / 币种</th>
+                <th>商用卡</th>
+                <th>状态</th>
+              </tr>
+            </thead>
+            <tbody id="bin-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- 弹窗 1：新增错误码映射 -->
+  <div id="modal-error" class="modal-backdrop" onclick="if(event.target===this)closeModal('modal-error')">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>新增上游错误码标准化映射</h3>
+        <button type="button" class="icon-btn" onclick="closeModal('modal-error')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-grid-2">
+          <div class="field">
+            <label>所属通道</label>
+            <select id="m-err-ch" class="select">
+              <option value="PAYPLUS_BR">PAYPLUS_BR</option>
+              <option value="STRIPE_EU">STRIPE_EU</option>
+              <option value="HAIPAY_MX">HAIPAY_MX</option>
+              <option value="AIRWALLEX_US">AIRWALLEX_US</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>业务方向</label>
+            <select id="m-err-biz" class="select">
+              <option value="1">1 · 代收 (PayIn)</option>
+              <option value="2">2 · 代付 (PayOut)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>上游原始错误码 (raw_code)</label>
+            <input id="m-err-raw" class="input mono" placeholder="如 PIX_LIMIT_EXCEEDED" />
+          </div>
+          <div class="field">
+            <label>平台标准码 (std_code)</label>
+            <input id="m-err-std" class="input mono" placeholder="如 AMOUNT_LIMIT_EXCEEDED" />
+          </div>
+          <div class="field">
+            <label>错误分类</label>
+            <select id="m-err-cat" class="select">
+              <option value="1">1 · 用户/账户原因</option>
+              <option value="2">2 · 平台参数/系统</option>
+              <option value="3">3 · 上游通道故障</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>终态失败判定 (is_final_fail)</label>
+            <select id="m-err-final" class="select">
+              <option value="0">0 · 状态未知（须查单，严禁直接退代付资金）</option>
+              <option value="1">1 · 明确终态失败（允许安全退回）</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label>是否允许代收路由级联切备 (allow_failover)</label>
+          <select id="m-err-fo" class="select">
+            <option value="0">0 · 不切备（如持卡人余额不足）</option>
+            <option value="1">1 · 允许自动切备用通道</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>风控与处理说明</label>
+          <input id="m-err-remark" class="input" placeholder="说明触发原因与资金/路由处理策略" />
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="closeModal('modal-error')">取消</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="saveErrorMap()">保存映射</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 弹窗 2：新增银行编码映射 -->
+  <div id="modal-bank" class="modal-backdrop" onclick="if(event.target===this)closeModal('modal-bank')">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>新增银行编码映射</h3>
+        <button type="button" class="icon-btn" onclick="closeModal('modal-bank')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-grid-2">
+          <div class="field">
+            <label>国家代码</label>
+            <select id="m-bk-country" class="select">
+              <option value="BR">BR · 巴西</option>
+              <option value="MX">MX · 墨西哥</option>
+              <option value="DE">DE · 德国</option>
+              <option value="US">US · 美国</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>目标通道</label>
+            <select id="m-bk-ch" class="select">
+              <option value="PAYPLUS_BR">PAYPLUS_BR</option>
+              <option value="HAIPAY_MX">HAIPAY_MX</option>
+              <option value="STRIPE_EU">STRIPE_EU</option>
+              <option value="AIRWALLEX_US">AIRWALLEX_US</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>平台标准银行编码</label>
+            <input id="m-bk-code" class="input mono" placeholder="如 BR_BRADESCO" />
+          </div>
+          <div class="field">
+            <label>上游通道银行码</label>
+            <input id="m-bk-chcode" class="input mono" placeholder="如 237" />
+          </div>
+          <div class="field">
+            <label>银行全称</label>
+            <input id="m-bk-name" class="input" placeholder="如 Banco Bradesco S.A." />
+          </div>
+          <div class="field">
+            <label>简称 / SWIFT BIC</label>
+            <input id="m-bk-swift" class="input mono" placeholder="如 BBDEBRSP" />
+          </div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="closeModal('modal-bank')">取消</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="saveBank()">保存银行映射</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 弹窗 3：新增维护/切量计划 -->
+  <div id="modal-schedule" class="modal-backdrop" onclick="if(event.target===this)closeModal('modal-schedule')">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>新增分时段维护 / 切量计划</h3>
+        <button type="button" class="icon-btn" onclick="closeModal('modal-schedule')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-grid-2">
+          <div class="field">
+            <label>计划名称</label>
+            <input id="m-sc-name" class="input" placeholder="如 巴西银行周末维护窗口" />
+          </div>
+          <div class="field">
+            <label>作用对象</label>
+            <input id="m-sc-scope" class="input mono" placeholder="如 通道: PAYPLUS_BR" />
+          </div>
+          <div class="field">
+            <label>策略动作</label>
+            <select id="m-sc-action" class="select">
+              <option value="1">1 · 窗口内停用跳过</option>
+              <option value="2">2 · 窗口内降权切流</option>
+              <option value="3">3 · 仅窗口内生效</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>周期类型</label>
+            <select id="m-sc-type" class="select">
+              <option value="1">1 · 每日循环</option>
+              <option value="2">2 · 每周指定日</option>
+              <option value="3">3 · 一次性窗口</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>开始时间（服务器时间）</label>
+            <input id="m-sc-start" class="input mono" placeholder="如 01:00 或 2026-12-15 01:00" />
+          </div>
+          <div class="field">
+            <label>结束时间（服务器时间）</label>
+            <input id="m-sc-end" class="input mono" placeholder="如 03:00 或 2026-12-15 03:00" />
+          </div>
+        </div>
+        <div class="field">
+          <label>降权目标权重（仅动作=降权时填写）</label>
+          <input id="m-sc-weight" type="number" class="input mono" value="0" min="0" max="100" />
+        </div>
+        <div class="field">
+          <label>备注说明</label>
+          <input id="m-sc-remark" class="input" placeholder="如 避开上游清算切日窗口" />
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="closeModal('modal-schedule')">取消</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="saveSchedule()">保存计划</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 弹窗 4：新增出口代理节点 -->
+  <div id="modal-proxy" class="modal-backdrop" onclick="if(event.target===this)closeModal('modal-proxy')">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>新增出口代理节点</h3>
+        <button type="button" class="icon-btn" onclick="closeModal('modal-proxy')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-grid-2">
+          <div class="field">
+            <label>代理节点名称</label>
+            <input id="m-px-name" class="input mono" placeholder="如 egress-br-saopaulo" />
+          </div>
+          <div class="field">
+            <label>代理协议</label>
+            <select id="m-px-type" class="select">
+              <option value="socks5">SOCKS5</option>
+              <option value="https">HTTPS</option>
+              <option value="http">HTTP</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>内网代理端点 (host:port)</label>
+            <input id="m-px-ep" class="input mono" placeholder="如 10.88.40.12:1080" />
+          </div>
+          <div class="field">
+            <label>固定公网出口 IP（供上游加白）</label>
+            <input id="m-px-ip" class="input mono" placeholder="如 52.67.118.29" />
+          </div>
+        </div>
+        <div class="field">
+          <label>认证用户名/密码（提交后 KMS 加密落库，永不回显）</label>
+          <input id="m-px-auth" type="password" class="input" placeholder="可选，留空表示内网免密" />
+        </div>
+        <div class="field">
+          <label>用途说明</label>
+          <input id="m-px-remark" class="input" placeholder="如 圣保罗专线，服务拉美本地支付上游" />
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="closeModal('modal-proxy')">取消</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="saveProxy()">加密保存节点</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 弹窗 5：新增卡 BIN -->
+  <div id="modal-bin" class="modal-backdrop" onclick="if(event.target===this)closeModal('modal-bin')">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>新增国际卡 BIN 记录</h3>
+        <button type="button" class="icon-btn" onclick="closeModal('modal-bin')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-grid-2">
+          <div class="field">
+            <label>BIN 前缀（6位或8位数字）</label>
+            <input id="m-bin-num" class="input mono" placeholder="如 411111 或 45320199" />
+          </div>
+          <div class="field">
+            <label>卡组织</label>
+            <select id="m-bin-scheme" class="select">
+              <option value="VISA">VISA</option>
+              <option value="MASTERCARD">MASTERCARD</option>
+              <option value="AMEX">AMEX</option>
+              <option value="JCB">JCB</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>卡类型</label>
+            <select id="m-bin-type" class="select">
+              <option value="CREDIT">CREDIT · 信用卡</option>
+              <option value="DEBIT">DEBIT · 借记卡</option>
+              <option value="PREPAID">PREPAID · 预付卡</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>卡等级</label>
+            <input id="m-bin-tier" class="input mono" value="CLASSIC" placeholder="PLATINUM / CORPORATE..." />
+          </div>
+          <div class="field">
+            <label>发卡行名称</label>
+            <input id="m-bin-issuer" class="input" placeholder="如 HSBC Bank plc" />
+          </div>
+          <div class="field">
+            <label>发卡国家 / 币种</label>
+            <input id="m-bin-geo" class="input mono" value="GB/GBP" placeholder="如 US/USD" />
+          </div>
+        </div>
+        <div class="field">
+          <label>是否商用/企业卡 (is_commercial)</label>
+          <select id="m-bin-comm" class="select">
+            <option value="0">0 · 个人消费卡</option>
+            <option value="1">1 · 企业商用卡（高 Interchange 费率）</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="closeModal('modal-bin')">取消</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="saveBin()">保存 BIN</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast">✓ <span id="toast-msg"></span></div>
+
+  <script src="./channel-ops-data.js"></script>
+  <script>
+    const store = window.tradegoChannelOpsStore;
+    const esc = store.esc;
+
+    const KEYS = {
+      errors: 'tg_ch_errors_v1',
+      banks: 'tg_ch_banks_v1',
+      schedules: 'tg_ch_schedules_v1',
+      proxies: 'tg_ch_proxies_v1',
+      currencies: 'tg_ch_currencies_v1',
+      methods: 'tg_ch_methods_v1',
+      bins: 'tg_ch_bins_v1',
+    };
+
+    let errors = store.load(KEYS.errors, window.TRADEGO_CHANNEL_ERROR_MAPS);
+    let banks = store.load(KEYS.banks, window.TRADEGO_CHANNEL_BANKS);
+    let schedules = store.load(KEYS.schedules, window.TRADEGO_CHANNEL_SCHEDULES);
+    let proxies = store.load(KEYS.proxies, window.TRADEGO_CHANNEL_PROXIES);
+    let currencies = store.load(KEYS.currencies, window.TRADEGO_CURRENCIES);
+    let methods = store.load(KEYS.methods, window.TRADEGO_PAYMENT_METHODS);
+    let bins = store.load(KEYS.bins, window.TRADEGO_CARD_BINS);
+    const proxyPingMap = { 1: '28 ms · 正常', 2: '41 ms · 正常', 3: '待命未探测' };
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = msg;
+      t.classList.add('show');
+      clearTimeout(window.__tt);
+      window.__tt = setTimeout(() => t.classList.remove('show'), 2600);
+    }
+
+    function openMenu(menuId) {
+      try { window.parent.postMessage({ type: 'tradego-open-menu', menu: menuId }, '*'); } catch (_) {}
+    }
+
+    function switchTab(tab) {
+      document.querySelectorAll('.mod-tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+      document.querySelectorAll('.pane').forEach((p) => p.classList.toggle('active', p.id === 'pane-' + tab));
+    }
+
+    function openModal(id) { document.getElementById(id).classList.add('open'); }
+    function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+    function updateCounts() {
+      document.getElementById('cnt-errors').textContent = errors.length;
+      document.getElementById('cnt-banks').textContent = banks.length;
+      document.getElementById('cnt-schedules').textContent = schedules.length;
+      document.getElementById('cnt-proxies').textContent = proxies.length;
+    }
+
+    // ---- 1. 错误码标准化 ----
+    const CAT_MAP = { 1: '用户/账户', 2: '平台/参数', 3: '上游故障' };
+
+    function renderErrors() {
+      const q = document.getElementById('err-q').value.trim().toLowerCase();
+      const ch = document.getElementById('err-ch').value;
+      const biz = document.getElementById('err-biz').value;
+      const fin = document.getElementById('err-final').value;
+
+      const list = errors.filter((r) => {
+        if (ch && r.channel_code !== ch) return false;
+        if (biz && String(r.biz_type) !== biz) return false;
+        if (fin !== '' && String(r.is_final_fail) !== fin) return false;
+        if (q && ![r.raw_code, r.std_code, r.remark, r.channel_code].join(' ').toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      const tbody = document.getElementById('err-tbody');
+      if (!list.length) {
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:30px;color:#94a3b8;">暂无匹配的错误码映射记录</td></tr>';
+        return;
+      }
+      tbody.innerHTML = list.map((r) => `
+        <tr>
+          <td>
+            <div style="font-weight:700;color:#0f172a;">${esc(r.channel_code)}</div>
+            <div class="sub-id"><span class="badge ${r.biz_type === 2 ? 'badge-warn' : 'badge-indigo'}" style="font-size:10.5px;">${r.biz_type === 2 ? '代付 PayOut' : '代收 PayIn'}</span></div>
+          </td>
+          <td class="mono" style="font-weight:600;color:#334155;">${esc(r.raw_code)}</td>
+          <td class="mono" style="font-weight:700;color:#4f46e5;">${esc(r.std_code)}</td>
+          <td><span class="badge badge-slate">${CAT_MAP[r.error_category] || '其他'}</span></td>
+          <td>
+            <button type="button" class="toggle-pill ${r.is_final_fail ? 'on' : 'danger'}" onclick="toggleErrorFinal(${r.id})" title="点击切换终态判定">
+              ${r.is_final_fail ? '✓ 1 · 明确终态失败' : '⚠️ 0 · 状态未知须查单'}
+            </button>
+          </td>
+          <td>
+            <button type="button" class="toggle-pill ${r.allow_failover ? 'indigo' : ''}" onclick="toggleErrorFailover(${r.id})">
+              ${r.allow_failover ? '⇄ 允许级联切备' : '— 不切备'}
+            </button>
+          </td>
+          <td style="max-width:260px;font-size:12px;color:#475569;">${esc(r.remark)}</td>
+          <td style="text-align:right;"><button type="button" class="btn btn-secondary btn-sm" onclick="deleteErrorMap(${r.id})">删除</button></td>
+        </tr>
+      `).join('');
+    }
+
+    function toggleErrorFinal(id) {
+      const r = errors.find((x) => x.id === id);
+      if (!r) return;
+      r.is_final_fail = r.is_final_fail ? 0 : 1;
+      store.save(KEYS.errors, errors);
+      renderErrors();
+      showToast(r.is_final_fail ? `已将 ${r.raw_code} 标为明确终态失败` : `已将 ${r.raw_code} 标为状态未知（禁止自动退代付资金）`);
+    }
+
+    function toggleErrorFailover(id) {
+      const r = errors.find((x) => x.id === id);
+      if (!r) return;
+      r.allow_failover = r.allow_failover ? 0 : 1;
+      store.save(KEYS.errors, errors);
+      renderErrors();
+      showToast(`已更新 ${r.raw_code} 级联切备策略`);
+    }
+
+    function deleteErrorMap(id) {
+      errors = errors.filter((x) => x.id !== id);
+      store.save(KEYS.errors, errors);
+      updateCounts();
+      renderErrors();
+      showToast('已删除错误码映射');
+    }
+
+    function saveErrorMap() {
+      const raw = document.getElementById('m-err-raw').value.trim();
+      const std = document.getElementById('m-err-std').value.trim();
+      if (!raw || !std) { showToast('请填写上游原始码与平台标准码'); return; }
+      errors.unshift({
+        id: Date.now(),
+        channel_code: document.getElementById('m-err-ch').value,
+        biz_type: Number(document.getElementById('m-err-biz').value),
+        raw_code: raw,
+        std_code: std,
+        error_category: Number(document.getElementById('m-err-cat').value),
+        is_final_fail: Number(document.getElementById('m-err-final').value),
+        allow_failover: Number(document.getElementById('m-err-fo').value),
+        remark: document.getElementById('m-err-remark').value.trim() || '运营手动维护映射',
+      });
+      store.save(KEYS.errors, errors);
+      closeModal('modal-error');
+      document.getElementById('m-err-raw').value = '';
+      document.getElementById('m-err-std').value = '';
+      document.getElementById('m-err-remark').value = '';
+      updateCounts();
+      renderErrors();
+      showToast('已新增错误码映射并同步热更缓存');
+    }
+
+    // ---- 2. 银行编码映射 ----
+    function renderBanks() {
+      const q = document.getElementById('bank-q').value.trim().toLowerCase();
+      const country = document.getElementById('bank-country').value;
+      const ch = document.getElementById('bank-ch').value;
+
+      const list = banks.filter((b) => {
+        if (country && b.country_code !== country) return false;
+        if (ch && b.channel_code !== ch) return false;
+        if (q && ![b.bank_code, b.bank_name, b.bank_short_name, b.swift_bic, b.channel_bank_code].join(' ').toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      const tbody = document.getElementById('bank-tbody');
+      if (!list.length) {
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:30px;color:#94a3b8;">暂无匹配的银行映射</td></tr>';
+        return;
+      }
+      tbody.innerHTML = list.map((b) => `
+        <tr>
+          <td><span class="badge badge-indigo mono">${esc(b.country_code)}</span></td>
+          <td>
+            <div style="font-weight:700;color:#0f172a;">${esc(b.bank_short_name)} · <span class="mono" style="font-size:12px;color:#4f46e5;">${esc(b.bank_code)}</span></div>
+            <div class="sub-id">${esc(b.bank_name)}</div>
+          </td>
+          <td class="mono" style="font-size:12px;">${esc(b.swift_bic || '-')}</td>
+          <td style="font-weight:600;">${esc(b.channel_code)}</td>
+          <td class="mono" style="font-weight:700;color:#0f172a;">${esc(b.channel_bank_code)}</td>
+          <td>
+            ${b.support_payin ? '<span class="badge badge-indigo" style="font-size:10.5px;">代收</span>' : ''}
+            ${b.support_payout ? '<span class="badge badge-ok" style="font-size:10.5px;">代付</span>' : ''}
+          </td>
+          <td>
+            <button type="button" class="toggle-pill ${b.status === 1 ? 'on' : ''}" onclick="toggleBank(${b.id})">
+              ${b.status === 1 ? '● 启用' : '○ 停用'}
+            </button>
+          </td>
+          <td style="text-align:right;"><button type="button" class="btn btn-secondary btn-sm" onclick="deleteBank(${b.id})">删除</button></td>
+        </tr>
+      `).join('');
+    }
+
+    function toggleBank(id) {
+      const b = banks.find((x) => x.id === id);
+      if (!b) return;
+      b.status = b.status === 1 ? 2 : 1;
+      store.save(KEYS.banks, banks);
+      renderBanks();
+      showToast(`银行 ${b.bank_code} 状态已更新`);
+    }
+
+    function deleteBank(id) {
+      banks = banks.filter((x) => x.id !== id);
+      store.save(KEYS.banks, banks);
+      updateCounts();
+      renderBanks();
+      showToast('已删除银行映射');
+    }
+
+    function saveBank() {
+      const code = document.getElementById('m-bk-code').value.trim();
+      const chCode = document.getElementById('m-bk-chcode').value.trim();
+      const name = document.getElementById('m-bk-name').value.trim();
+      if (!code || !chCode || !name) { showToast('请填写标准银行编码、上游银行码与银行全称'); return; }
+      banks.unshift({
+        id: Date.now(),
+        country_code: document.getElementById('m-bk-country').value,
+        bank_code: code,
+        bank_name: name,
+        bank_short_name: code.split('_').pop(),
+        swift_bic: document.getElementById('m-bk-swift').value.trim(),
+        channel_code: document.getElementById('m-bk-ch').value,
+        channel_bank_code: chCode,
+        support_payin: 1,
+        support_payout: 1,
+        status: 1,
+      });
+      store.save(KEYS.banks, banks);
+      closeModal('modal-bank');
+      ['m-bk-code', 'm-bk-chcode', 'm-bk-name', 'm-bk-swift'].forEach((i) => { document.getElementById(i).value = ''; });
+      updateCounts();
+      renderBanks();
+      showToast('已新增银行编码映射');
+    }
+
+    // ---- 3. 分时段维护与切量 ----
+    const SCH_ACTION = {
+      1: { label: '窗口内停用跳过', cls: 'badge-err' },
+      2: { label: '窗口内降权切流', cls: 'badge-warn' },
+      3: { label: '仅窗口内生效', cls: 'badge-indigo' },
+    };
+    const SCH_TYPE = { 1: '每日循环', 2: '每周指定日', 3: '一次性窗口' };
+
+    function renderSchedules() {
+      const q = document.getElementById('sch-q').value.trim().toLowerCase();
+      const act = document.getElementById('sch-action').value;
+      const typ = document.getElementById('sch-type').value;
+
+      const list = schedules.filter((s) => {
+        if (act && String(s.action_type) !== act) return false;
+        if (typ && String(s.schedule_type) !== typ) return false;
+        if (q && ![s.schedule_code, s.schedule_name, s.scope_label, s.remark].join(' ').toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      const tbody = document.getElementById('sch-tbody');
+      if (!list.length) {
+        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:30px;color:#94a3b8;">暂无匹配的维护/切量计划</td></tr>';
+        return;
+      }
+      tbody.innerHTML = list.map((s) => {
+        const am = SCH_ACTION[s.action_type] || SCH_ACTION[1];
+        const wk = s.weekdays ? `（周 ${s.weekdays}）` : '';
+        return `
+          <tr>
+            <td>
+              <div style="font-weight:700;color:#0f172a;">${esc(s.schedule_name)}</div>
+              <div class="sub-id mono">${esc(s.schedule_code)}</div>
+            </td>
+            <td><span class="badge badge-slate mono">${esc(s.scope_label)}</span></td>
+            <td>
+              <span class="badge ${am.cls}">${am.label}</span>
+              ${s.action_type === 2 ? `<div class="sub-id mono">目标权重 → ${s.target_weight}</div>` : ''}
+            </td>
+            <td>
+              <div style="font-weight:600;color:#0f172a;">${SCH_TYPE[s.schedule_type] || ''}${esc(wk)}</div>
+              <div class="sub-id mono">${esc(s.start_time)} ~ ${esc(s.end_time)}</div>
+            </td>
+            <td>
+              <button type="button" class="toggle-pill ${s.status === 1 ? 'on' : ''}" onclick="toggleSchedule('${esc(s.schedule_code)}')">
+                ${s.status === 1 ? '● 生效中' : '○ 已停用'}
+              </button>
+            </td>
+            <td style="max-width:230px;font-size:12px;color:#475569;">${esc(s.remark)}</td>
+            <td style="text-align:right;"><button type="button" class="btn btn-secondary btn-sm" onclick="deleteSchedule('${esc(s.schedule_code)}')">删除</button></td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function toggleSchedule(code) {
+      const s = schedules.find((x) => x.schedule_code === code);
+      if (!s) return;
+      s.status = s.status === 1 ? 2 : 1;
+      store.save(KEYS.schedules, schedules);
+      renderSchedules();
+      showToast(`计划 ${code} 状态已更新`);
+    }
+
+    function deleteSchedule(code) {
+      schedules = schedules.filter((x) => x.schedule_code !== code);
+      store.save(KEYS.schedules, schedules);
+      updateCounts();
+      renderSchedules();
+      showToast('已删除维护/切量计划');
+    }
+
+    function saveSchedule() {
+      const name = document.getElementById('m-sc-name').value.trim();
+      const scope = document.getElementById('m-sc-scope').value.trim();
+      const st = document.getElementById('m-sc-start').value.trim();
+      const et = document.getElementById('m-sc-end').value.trim();
+      if (!name || !scope || !st || !et) { showToast('请完整填写计划名称、作用对象与起止时间'); return; }
+      schedules.unshift({
+        schedule_code: 'SCH_' + String(Date.now()).slice(-6),
+        schedule_name: name,
+        scope_type: 1,
+        scope_label: scope,
+        action_type: Number(document.getElementById('m-sc-action').value),
+        target_weight: Number(document.getElementById('m-sc-weight').value || 0),
+        schedule_type: Number(document.getElementById('m-sc-type').value),
+        weekdays: Number(document.getElementById('m-sc-type').value) === 2 ? '6,7' : '',
+        start_time: st,
+        end_time: et,
+        status: 1,
+        remark: document.getElementById('m-sc-remark').value.trim() || '服务器时间生效',
+      });
+      store.save(KEYS.schedules, schedules);
+      closeModal('modal-schedule');
+      ['m-sc-name', 'm-sc-scope', 'm-sc-start', 'm-sc-end', 'm-sc-remark'].forEach((i) => { document.getElementById(i).value = ''; });
+      updateCounts();
+      renderSchedules();
+      showToast('已新增分时段维护/切量计划');
+    }
+
+    // ---- 4. 出口代理池 ----
+    function renderProxies() {
+      const q = document.getElementById('px-q').value.trim().toLowerCase();
+      const typ = document.getElementById('px-type').value;
+
+      const list = proxies.filter((p) => {
+        if (typ && p.proxy_type !== typ) return false;
+        if (q && ![p.proxy_name, p.endpoint, p.egress_ip, p.remark].join(' ').toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      const tbody = document.getElementById('px-tbody');
+      if (!list.length) {
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:30px;color:#94a3b8;">暂无匹配的出口代理节点</td></tr>';
+        return;
+      }
+      tbody.innerHTML = list.map((p) => `
+        <tr>
+          <td style="font-weight:700;color:#0f172a;" class="mono">${esc(p.proxy_name)}</td>
+          <td>
+            <span class="badge badge-indigo mono">${esc(p.proxy_type.toUpperCase())}</span>
+            <div class="sub-id mono">${esc(p.endpoint)}</div>
+          </td>
+          <td><span class="badge badge-slate">🔒 KMS 密文存储</span></td>
+          <td class="mono" style="font-weight:700;color:#047857;">${esc(p.egress_ip)}</td>
+          <td class="mono" style="font-size:12px;color:#475569;">${esc(proxyPingMap[p.id] || '未探测')}</td>
+          <td>
+            <button type="button" class="toggle-pill ${p.status === 1 ? 'on' : ''}" onclick="toggleProxy(${p.id})">
+              ${p.status === 1 ? '● 启用' : '○ 停用'}
+            </button>
+          </td>
+          <td style="max-width:220px;font-size:12px;color:#475569;">${esc(p.remark)}</td>
+          <td style="text-align:right;white-space:nowrap;">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="pingProxy(${p.id})">⚡ 连通性测试</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function toggleProxy(id) {
+      const p = proxies.find((x) => x.id === id);
+      if (!p) return;
+      p.status = p.status === 1 ? 2 : 1;
+      store.save(KEYS.proxies, proxies);
+      renderProxies();
+      showToast(`代理节点 ${p.proxy_name} 已${p.status === 1 ? '启用' : '停用'}`);
+    }
+
+    function pingProxy(id) {
+      const p = proxies.find((x) => x.id === id);
+      if (!p) return;
+      const ms = 18 + Math.floor(Math.random() * 45);
+      proxyPingMap[id] = `${ms} ms · 出口 ${p.egress_ip} 正常`;
+      renderProxies();
+      showToast(`节点 ${p.proxy_name} 连通正常（RTT ${ms}ms，出口 IP ${p.egress_ip}）`);
+    }
+
+    function saveProxy() {
+      const name = document.getElementById('m-px-name').value.trim();
+      const ep = document.getElementById('m-px-ep').value.trim();
+      const ip = document.getElementById('m-px-ip').value.trim();
+      if (!name || !ep || !ip) { showToast('请填写节点名称、内网端点与固定出口 IP'); return; }
+      const id = Date.now();
+      proxies.unshift({
+        id,
+        proxy_name: name,
+        proxy_type: document.getElementById('m-px-type').value,
+        endpoint: ep,
+        egress_ip: ip,
+        status: 1,
+        remark: document.getElementById('m-px-remark').value.trim() || '新建通道出口节点',
+      });
+      proxyPingMap[id] = '待探测';
+      store.save(KEYS.proxies, proxies);
+      closeModal('modal-proxy');
+      ['m-px-name', 'm-px-ep', 'm-px-ip', 'm-px-auth', 'm-px-remark'].forEach((i) => { document.getElementById(i).value = ''; });
+      updateCounts();
+      renderProxies();
+      showToast('代理节点已保存（认证凭据已完成 KMS 加密）');
+    }
+
+    // ---- 5. 币种 / 支付方式 / 卡 BIN ----
+    function renderCurrencies() {
+      document.getElementById('cur-tbody').innerHTML = currencies.map((c) => `
+        <tr>
+          <td><strong class="mono">${esc(c.code)}</strong> <span class="sub-id mono">(${esc(c.numeric_code)})</span></td>
+          <td>${esc(c.name)} <strong style="color:#4f46e5;">${esc(c.symbol)}</strong></td>
+          <td class="mono"><span class="badge ${c.minor_unit !== 2 ? 'badge-warn' : 'badge-slate'}">${c.minor_unit} 位小数</span></td>
+          <td><span class="badge badge-ok">启用</span></td>
+        </tr>
+      `).join('');
+    }
+
+    function renderMethods() {
+      document.getElementById('pm-tbody').innerHTML = methods.map((m, idx) => `
+        <tr>
+          <td><strong class="mono">${esc(m.code)}</strong><div class="sub-id">${esc(m.name)}</div></td>
+          <td style="font-size:12px;color:#475569;">${esc(m.category)}</td>
+          <td>
+            ${m.support_payin ? '<span class="badge badge-indigo" style="font-size:10.5px;">代收</span>' : ''}
+            ${m.support_payout ? '<span class="badge badge-ok" style="font-size:10.5px;">代付</span>' : ''}
+          </td>
+          <td>
+            <button type="button" class="toggle-pill ${m.status === 1 ? 'on' : ''}" onclick="toggleMethod(${idx})">
+              ${m.status === 1 ? '● 启用' : '○ 停用'}
+            </button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function toggleMethod(idx) {
+      methods[idx].status = methods[idx].status === 1 ? 2 : 1;
+      store.save(KEYS.methods, methods);
+      renderMethods();
+      showToast(`支付方式 ${methods[idx].code} 状态已更新`);
+    }
+
+    function renderBins() {
+      const q = document.getElementById('bin-q').value.trim().toLowerCase();
+      const list = bins.filter((b) => !q || [b.bin, b.card_scheme, b.card_type, b.card_tier, b.issuer_name, b.issuer_country, b.currency].join(' ').toLowerCase().includes(q));
+      const tbody = document.getElementById('bin-tbody');
+      if (!list.length) {
+        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:26px;color:#94a3b8;">未匹配到卡 BIN 记录</td></tr>';
+        return;
+      }
+      tbody.innerHTML = list.map((b) => `
+        <tr>
+          <td class="mono" style="font-weight:700;color:#4f46e5;">${esc(b.bin)} <span class="sub-id">(${b.bin_len}位)</span></td>
+          <td><span class="badge badge-indigo mono">${esc(b.card_scheme)}</span></td>
+          <td class="mono">${esc(b.card_type)} · ${esc(b.card_tier)}</td>
+          <td style="font-weight:600;color:#0f172a;">${esc(b.issuer_name)}</td>
+          <td class="mono">${esc(b.issuer_country)} / ${esc(b.currency)}</td>
+          <td>${b.is_commercial ? '<span class="badge badge-warn">商用卡</span>' : '<span class="badge badge-slate">个人卡</span>'}</td>
+          <td><span class="badge badge-ok">生效</span></td>
+        </tr>
+      `).join('');
+    }
+
+    function saveBin() {
+      const num = document.getElementById('m-bin-num').value.trim().replace(/\D/g, '');
+      const issuer = document.getElementById('m-bin-issuer').value.trim();
+      if ((num.length !== 6 && num.length !== 8) || !issuer) {
+        showToast('请输入 6 位或 8 位数字 BIN 与发卡行名称');
+        return;
+      }
+      const geo = (document.getElementById('m-bin-geo').value.trim() || 'US/USD').split('/');
+      bins.unshift({
+        bin: num,
+        bin_len: num.length,
+        card_scheme: document.getElementById('m-bin-scheme').value,
+        card_type: document.getElementById('m-bin-type').value,
+        card_tier: document.getElementById('m-bin-tier').value.trim() || 'CLASSIC',
+        issuer_name: issuer,
+        issuer_country: (geo[0] || 'US').toUpperCase(),
+        currency: (geo[1] || 'USD').toUpperCase(),
+        is_commercial: Number(document.getElementById('m-bin-comm').value),
+        status: 1,
+      });
+      store.save(KEYS.bins, bins);
+      closeModal('modal-bin');
+      document.getElementById('m-bin-num').value = '';
+      document.getElementById('m-bin-issuer').value = '';
+      renderBins();
+      showToast(`已新增 ${num.length} 位卡 BIN ${num}`);
+    }
+
+    // 初始化渲染
+    updateCounts();
+    renderErrors();
+    renderBanks();
+    renderSchedules();
+    renderProxies();
+    renderCurrencies();
+    renderMethods();
+    renderBins();
+  </script>
+</body>
+</html>

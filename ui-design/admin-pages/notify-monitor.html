@@ -1,0 +1,464 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>回调队列与容灾探活</title>
+  <link rel="stylesheet" href="../tokens.css" />
+  <style>
+    body { padding: 24px 28px 80px; background: var(--e-canvas); }
+    .page-header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 18px; }
+    .page-header h1 { margin: 4px 0 4px; font-size: 20px; font-weight: 700; color: #0f172a; }
+    .page-header p { margin: 0; font-size: 12.5px; color: #64748b; }
+
+    .mod-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+    .mod-tab { display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: 12px; border: 1px solid var(--e-border); background: #fff; color: #475569; font-size: 13px; font-weight: 600; cursor: pointer; }
+    .mod-tab.active { background: #eef0ff; border-color: #6366f1; color: #4f46e5; box-shadow: 0 3px 10px rgba(99,102,241,.13); }
+    .pane { display: none; }
+    .pane.active { display: block; }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(205px, 1fr)); gap: 14px; margin-bottom: 16px; }
+    .kpi-card { padding: 16px 19px; display: flex; flex-direction: column; gap: 6px; }
+    .kpi-head { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: #64748b; font-weight: 500; }
+    .kpi-val { font-size: 22px; font-weight: 700; color: #0f172a; }
+    .kpi-foot { padding-top: 8px; border-top: 1px solid #f2f3f8; font-size: 11.5px; color: #64748b; display: flex; justify-content: space-between; align-items: center; }
+
+    .filter-card { padding: 13px 16px; margin-bottom: 14px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+    .filter-left { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: 1; }
+    .filter-card .input, .filter-card .select { height: 34px; font-size: 12.5px; }
+    .sub-id { font-size: 11px; color: #64748b; margin-top: 2px; word-break: break-all; }
+    .order-link { color: #4f46e5; font-weight: 700; cursor: pointer; }
+    .order-link:hover { text-decoration: underline; }
+
+    .mock-form { padding: 16px 18px; margin-bottom: 16px; background: #fffbeb; border: 1px solid #fde68a; }
+    .mock-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 10px; }
+    .field label { display: block; font-size: 12px; font-weight: 600; color: #334155; margin-bottom: 5px; }
+    .field .input, .field .select { width: 100%; height: 34px; font-size: 12.5px; }
+
+    .svc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+    .svc-card { padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
+    .svc-head { display: flex; justify-content: space-between; align-items: center; }
+    .svc-meta { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding-top: 10px; border-top: 1px solid #f1f2f8; font-size: 11.5px; color: #64748b; }
+    .svc-meta strong { display: block; font-size: 14px; color: #0f172a; margin-top: 2px; }
+
+    .drawer-backdrop { display: none; position: fixed; inset: 0; z-index: 60; background: rgba(15,23,42,.36); backdrop-filter: blur(3px); justify-content: flex-end; }
+    .drawer-backdrop.open { display: flex; }
+    .drawer-panel { width: min(680px, 96vw); height: 100vh; background: #fff; box-shadow: -12px 0 36px rgba(15,23,42,.16); display: flex; flex-direction: column; }
+    .drawer-head { padding: 18px 22px; border-bottom: 1px solid var(--e-border); display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+    .drawer-body { padding: 18px 22px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 14px; }
+    .drawer-foot { padding: 13px 22px; border-top: 1px solid var(--e-border); background: #fafbfd; display: flex; justify-content: space-between; align-items: center; }
+    .code-box { padding: 11px 13px; border-radius: 10px; background: #0f172a; color: #e2e8f0; font-size: 11.5px; line-height: 1.55; overflow-x: auto; white-space: pre-wrap; word-break: break-all; }
+    .icon-btn { width: 30px; height: 30px; border-radius: 8px; border: none; background: transparent; cursor: pointer; }
+    @media (max-width: 820px) { .mock-grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="watermark-overlay"></div>
+  <div style="position:relative;z-index:1;">
+    <div class="page-header">
+      <div>
+        <span class="badge badge-indigo badge-dot">WEBHOOK &amp; RESILIENCE · trade_notify &amp; /readyz</span>
+        <h1>回调队列与容灾探活</h1>
+        <p>统一监控商户正式 Webhook 指数退避重试队列、死信人工补发（绝不反改订单与资金）、授权测试模拟回调（带防 SSRF 与 X-Mock-Callback 隔离）及 9 项微服务容灾探活。</p>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="openMenu('im-governance')">🤖 IM 群机器人治理</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="openMenu('domains')">🌐 域名管理</button>
+      </div>
+    </div>
+
+    <div class="mod-tabs" role="tablist">
+      <button type="button" class="mod-tab active" data-tab="tasks" onclick="switchTab('tasks')">📨 正式 Webhook 队列 (<span id="cnt-tasks">0</span>)</button>
+      <button type="button" class="mod-tab" data-tab="mock" onclick="switchTab('mock')">🧪 授权测试模拟回调 (<span id="cnt-mock">0</span>)</button>
+      <button type="button" class="mod-tab" data-tab="health" onclick="switchTab('health')">🩺 9 微服务 /readyz 与 Outbox</button>
+    </div>
+
+    <!-- 1. 正式 Webhook 队列 -->
+    <section id="pane-tasks" class="pane active">
+      <div class="kpi-grid">
+        <div class="card kpi-card">
+          <div class="kpi-head"><span>通知任务总数</span><span class="badge badge-indigo">幂等建单</span></div>
+          <div class="kpi-val mono" id="kpi-total">0</div>
+          <div class="kpi-foot"><span>15s→30s→1m→5m→2h 退避</span><span>严禁反改账务</span></div>
+        </div>
+        <div class="card kpi-card">
+          <div class="kpi-head"><span>投递成功 (Status 3)</span><span class="badge badge-ok badge-dot">Delivered</span></div>
+          <div class="kpi-val mono" style="color:#047857;" id="kpi-ok">0</div>
+          <div class="kpi-foot"><span>HTTP 200 且返回 SUCCESS</span><span>自动闭环</span></div>
+        </div>
+        <div class="card kpi-card">
+          <div class="kpi-head"><span>等待阶梯重试 (Status 4)</span><span class="badge badge-warn badge-dot">Retrying</span></div>
+          <div class="kpi-val mono" style="color:#b45309;" id="kpi-retry">0</div>
+          <div class="kpi-foot"><span>自动按退避策略重投</span><a href="javascript:void(0)" onclick="document.getElementById('f-status').value='4';renderTasks()" style="color:#b45309;font-weight:600;">仅看重试 →</a></div>
+        </div>
+        <div class="card kpi-card">
+          <div class="kpi-head"><span>死信告警 (Status 5)</span><span class="badge badge-err badge-dot">Dead Letter</span></div>
+          <div class="kpi-val mono" style="color:#be123c;" id="kpi-dead">0</div>
+          <div class="kpi-foot"><span>超 8 次自动重试需人工补发</span><a href="javascript:void(0)" onclick="document.getElementById('f-status').value='5';renderTasks()" style="color:#be123c;font-weight:600;">仅看死信 →</a></div>
+        </div>
+      </div>
+
+      <div class="card filter-card">
+        <div class="filter-left">
+          <input id="f-q" class="input" style="width:250px;" placeholder="搜索通知单号 / 平台单号 / 商户单号 / URL..." oninput="renderTasks()" />
+          <select id="f-biz" class="select" style="width:140px;" onchange="renderTasks()">
+            <option value="">业务：全部</option>
+            <option value="1">1 · 代收</option>
+            <option value="2">2 · 代付</option>
+            <option value="3">3 · 退款</option>
+            <option value="4">4 · 预拒付</option>
+            <option value="5">5 · 正式拒付</option>
+            <option value="6">6 · 提现</option>
+          </select>
+          <select id="f-status" class="select" style="width:155px;" onchange="renderTasks()">
+            <option value="">状态：全部</option>
+            <option value="3">3 · 投递成功</option>
+            <option value="4">4 · 等待重试</option>
+            <option value="5">5 · 死信失败</option>
+            <option value="6">6 · 已人工关闭</option>
+          </select>
+        </div>
+        <span style="font-size:12px;color:#64748b;">人工补发仅重投标准化签名通知，绝不修改业务订单状态与资金。</span>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>通知单号 / 事件类型</th>
+              <th>商户 / 业务单号</th>
+              <th>目标回调 URL 与算法</th>
+              <th>重试次数 / 下次投递</th>
+              <th>最近 HTTP 响应 / 错误</th>
+              <th>状态</th>
+              <th style="text-align:right;">操作</th>
+            </tr>
+          </thead>
+          <tbody id="tasks-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 2. 授权测试模拟回调 -->
+    <section id="pane-mock" class="pane">
+      <div class="card mock-form">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+          <div>
+            <strong style="font-size:14px;color:#92400e;">🧪 发起授权测试模拟回调（严格隔离真实订单与资金）</strong>
+            <div style="font-size:12px;color:#b45309;margin-top:2px;">自动注入请求头 <code>X-Mock-Callback: true</code> 与防 SSRF 校验（禁止内网/本地地址），全量写入审计表 <code>t_notify_mock_log</code>。</div>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" onclick="sendMockCallback()">⚡ 发送模拟回调</button>
+        </div>
+        <div class="mock-grid">
+          <div class="field">
+            <label>目标商户</label>
+            <select id="m-mch" class="select" onchange="onMockMerchantChange()">
+              <option value="M1090|1090_rapidcama|https://sandbox.rapidcama.com/webhooks/payin">M1090 · 1090_rapidcama</option>
+              <option value="M1098|NovaPay Latam Retail|https://staging.novapay.mx/cb/payout">M1098 · NovaPay Latam Retail</option>
+              <option value="M1104|EuroCraft Direct GmbH|https://sandbox.eurocraft.de/hooks">M1104 · EuroCraft Direct GmbH</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>模拟业务类型</label>
+            <select id="m-biz" class="select">
+              <option value="1">1 · 代收 (PayIn)</option>
+              <option value="2">2 · 代付 (PayOut)</option>
+              <option value="3">3 · 退款 (Refund)</option>
+              <option value="4">4 · 拒付 (Dispute)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>模拟状态</label>
+            <select id="m-st" class="select">
+              <option value="SUCCESS">SUCCESS</option>
+              <option value="FAILED">FAILED</option>
+              <option value="PARTIAL_SUCCESS">PARTIAL_SUCCESS</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>模拟测试单号</label>
+            <input id="m-order" class="input mono" value="MOCK_TEST_20261210_99" />
+          </div>
+          <div class="field">
+            <label>目标回调地址（须命中 HTTPS 白名单，防 SSRF）*</label>
+            <input id="m-url" class="input mono" value="https://sandbox.rapidcama.com/webhooks/payin" />
+          </div>
+          <div class="field">
+            <label>联调测试说明 *</label>
+            <input id="m-reason" class="input" value="协助商户技术联调验签与回调解析" />
+          </div>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>模拟单号 / 业务类型</th>
+              <th>商户 / 测试单号</th>
+              <th>模拟状态 / 目标地址</th>
+              <th>HTTP 响应与耗时</th>
+              <th>发起方与联调说明</th>
+              <th>发起时间</th>
+            </tr>
+          </thead>
+          <tbody id="mock-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 3. 9 微服务 /readyz 与 Outbox 容灾探活 -->
+    <section id="pane-health" class="pane">
+      <div class="card filter-card">
+        <div class="filter-left">
+          <span style="font-size:12.5px;color:#334155;">实时汇聚全部 9 项 go-zero 微服务 <code>/livez</code>、<code>/readyz</code> 健康状态与各库 <code>t_outbox_event</code> 堆积/死信指标。</span>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" onclick="probeAllServices()">↻ 一键全量探活</button>
+      </div>
+      <div id="svc-grid" class="svc-grid"></div>
+    </section>
+  </div>
+
+  <!-- 回调详情与逐次尝试抽屉 -->
+  <div id="detail-drawer" class="drawer-backdrop" onclick="if(event.target===this) closeDrawer()">
+    <div class="drawer-panel">
+      <div class="drawer-head">
+        <div>
+          <strong class="mono" style="font-size:15.5px;" id="d-no">-</strong>
+          <div style="font-size:12px;color:#64748b;margin-top:3px;" id="d-sub">-</div>
+        </div>
+        <button type="button" class="icon-btn" onclick="closeDrawer()">✕</button>
+      </div>
+      <div class="drawer-body" id="d-body"></div>
+      <div class="drawer-foot" id="d-foot"></div>
+    </div>
+  </div>
+
+  <script src="./ops-notify-im-data.js"></script>
+  <script>
+    const os = window.tradegoOpsStore;
+    let TASKS = os.load('tradego_notify_tasks', window.TRADEGO_NOTIFY_TASKS);
+    let MOCKS = os.load('tradego_notify_mocks', window.TRADEGO_NOTIFY_MOCK_LOGS);
+    let SVCS = os.load('tradego_service_health', window.TRADEGO_SERVICE_HEALTH);
+    let currentNotifyNo = '';
+
+    const BIZ = { 1: '代收', 2: '代付', 3: '退款', 4: '预拒付', 5: '正式拒付', 6: '提现' };
+    const ST = { 1: ['待发送', 'badge-slate'], 2: ['发送中', 'badge-indigo'], 3: ['投递成功', 'badge-ok'], 4: ['等待重试', 'badge-warn'], 5: ['死信失败', 'badge-err'], 6: ['已人工关闭', 'badge-slate'] };
+
+    function toast(message) { if (window.parent !== window) window.parent.postMessage({ type: 'admin:toast', message }, '*'); else alert(message); }
+    function openMenu(key) { if (window.parent !== window) window.parent.postMessage({ type: 'admin:open-menu', key }, '*'); else location.href = `./${key}.html`; }
+    function saveAll() {
+      os.save('tradego_notify_tasks', TASKS);
+      os.save('tradego_notify_mocks', MOCKS);
+      os.save('tradego_service_health', SVCS);
+    }
+    function switchTab(tab) {
+      document.querySelectorAll('.mod-tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+      document.querySelectorAll('.pane').forEach((p) => p.classList.toggle('active', p.id === 'pane-' + tab));
+    }
+
+    function renderTasks() {
+      document.getElementById('cnt-tasks').textContent = TASKS.length;
+      document.getElementById('cnt-mock').textContent = MOCKS.length;
+      document.getElementById('kpi-total').textContent = TASKS.length;
+      document.getElementById('kpi-ok').textContent = TASKS.filter((t) => t.status === 3).length;
+      document.getElementById('kpi-retry').textContent = TASKS.filter((t) => t.status === 4).length;
+      document.getElementById('kpi-dead').textContent = TASKS.filter((t) => t.status === 5).length;
+
+      const q = document.getElementById('f-q').value.trim().toLowerCase();
+      const bz = document.getElementById('f-biz').value;
+      const st = document.getElementById('f-status').value;
+      const list = TASKS.filter((t) => {
+        if (bz && String(t.biz_type) !== bz) return false;
+        if (st && String(t.status) !== st) return false;
+        if (q && ![t.notify_no, t.order_no, t.merchant_order_no, t.merchant_no, t.notify_url, t.event_type].join(' ').toLowerCase().includes(q)) return false;
+        return true;
+      });
+      document.getElementById('tasks-tbody').innerHTML = list.map((t) => {
+        const sm = ST[t.status] || ['未知', 'badge-slate'];
+        return `
+          <tr>
+            <td class="mono">
+              <span class="order-link" onclick="openDrawer('${os.esc(t.notify_no)}')">${os.esc(t.notify_no)}</span>
+              <div class="sub-id"><span class="badge badge-indigo" style="font-size:10px;">${os.esc(t.event_type)}</span></div>
+            </td>
+            <td>
+              <strong>${os.esc(t.merchant_no)}</strong> · <span class="badge badge-slate" style="font-size:10px;">${BIZ[t.biz_type] || ''}</span>
+              <div class="sub-id mono">平台: ${os.esc(t.order_no)}</div>
+              <div class="sub-id mono">商户: ${os.esc(t.merchant_order_no)}</div>
+            </td>
+            <td style="max-width:230px;" class="mono">
+              <div style="font-size:11.5px;word-break:break-all;">${os.esc(t.notify_url)}</div>
+              <div class="sub-id">签名: ${os.esc(t.sign_type)}</div>
+            </td>
+            <td class="mono" style="font-size:12px;">
+              自动 ${t.retry_count}/${t.max_retry_count} · 人工 ${t.manual_resend_count}
+              ${t.next_retry_at ? `<div class="sub-id" style="color:#b45309;">下次: ${os.esc(t.next_retry_at)}</div>` : ''}
+            </td>
+            <td style="max-width:210px;">
+              <span class="badge ${t.last_http_status === 200 ? 'badge-ok' : 'badge-err'} mono">HTTP ${t.last_http_status}</span>
+              <div class="sub-id mono">${os.esc(t.last_error || t.last_response_body)}</div>
+            </td>
+            <td><span class="badge ${sm[1]} badge-dot">${sm[0]}</span></td>
+            <td style="text-align:right;white-space:nowrap;">
+              <button type="button" class="btn btn-soft btn-sm" onclick="openDrawer('${os.esc(t.notify_no)}')">详情</button>
+              ${t.status !== 6 ? `<button type="button" class="btn btn-primary btn-sm" onclick="manualResend('${os.esc(t.notify_no)}')">📨 补发</button>` : ''}
+            </td>
+          </tr>
+        `;
+      }).join('') || '<tr><td colspan="7" style="text-align:center;color:#94a3b8;padding:24px;">暂无匹配的回调任务</td></tr>';
+    }
+
+    function openDrawer(no) {
+      const t = TASKS.find((x) => x.notify_no === no);
+      if (!t) return;
+      currentNotifyNo = no;
+      document.getElementById('d-no').textContent = `${t.notify_no} · ${t.event_type}`;
+      document.getElementById('d-sub').textContent = `${t.merchant_no} · 订单 ${t.order_no} · Trace ${t.trace_id}`;
+      document.getElementById('d-body').innerHTML = `
+        <div>
+          <div style="font-size:12px;font-weight:700;margin-bottom:6px;">标准化签名通知报文（${os.esc(t.sign_type)}）</div>
+          <div class="code-box mono">${os.esc(t.payload_json)}</div>
+        </div>
+        <div>
+          <div style="font-size:12px;font-weight:700;margin-bottom:8px;">逐次投递尝试日志 (t_notify_webhook_log)</div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>次序</th><th>触发方式</th><th>HTTP / 耗时</th><th>响应或错误</th><th>时间</th></tr></thead>
+              <tbody>
+                ${(t.logs || []).map((l) => `
+                  <tr>
+                    <td class="mono">#${l.attempt_no}</td>
+                    <td>${os.esc(l.trigger)}</td>
+                    <td class="mono"><span class="badge ${l.ok ? 'badge-ok' : 'badge-err'}">${l.http_status}</span> ${l.cost_ms}ms</td>
+                    <td class="mono" style="font-size:11px;">${os.esc(l.err || l.resp)}</td>
+                    <td class="mono" style="font-size:11px;color:#64748b;">${os.esc(l.time)}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+      document.getElementById('d-foot').innerHTML = `
+        <div style="display:flex;gap:8px;">
+          <button type="button" class="btn btn-primary btn-sm" onclick="manualResend('${os.esc(t.notify_no)}')">📨 人工补发通知</button>
+          ${t.status === 5 ? `<button type="button" class="btn btn-secondary btn-sm" onclick="closeDeadTask('${os.esc(t.notify_no)}')">关闭死信单</button>` : ''}
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="closeDrawer()">关闭</button>
+      `;
+      document.getElementById('detail-drawer').classList.add('open');
+    }
+    function closeDrawer() { document.getElementById('detail-drawer').classList.remove('open'); currentNotifyNo = ''; }
+
+    function manualResend(no) {
+      const t = TASKS.find((x) => x.notify_no === no);
+      if (!t) return;
+      const now = os.nowStr();
+      t.manual_resend_count += 1;
+      t.status = 3;
+      t.last_http_status = 200;
+      t.last_response_body = 'SUCCESS';
+      t.last_error = '';
+      t.next_retry_at = '';
+      t.succeeded_at = now;
+      t.logs = t.logs || [];
+      t.logs.push({ attempt_no: t.logs.length + 1, trigger: '运营人工补发', http_status: 200, cost_ms: 136, ok: 1, resp: 'SUCCESS', err: '', time: now });
+      saveAll(); renderTasks();
+      if (currentNotifyNo === no) openDrawer(no);
+      toast(`已人工补发 ${no}，商户返回 HTTP 200 SUCCESS（未改动任何订单/账务状态）`);
+    }
+
+    function closeDeadTask(no) {
+      const t = TASKS.find((x) => x.notify_no === no);
+      if (!t) return;
+      t.status = 6;
+      saveAll(); renderTasks(); closeDrawer();
+      toast(`死信通知任务 ${no} 已人工关闭`);
+    }
+
+    function onMockMerchantChange() {
+      const parts = document.getElementById('m-mch').value.split('|');
+      document.getElementById('m-url').value = parts[2] || '';
+    }
+
+    function renderMocks() {
+      document.getElementById('cnt-mock').textContent = MOCKS.length;
+      document.getElementById('mock-tbody').innerHTML = MOCKS.map((m) => `
+        <tr>
+          <td class="mono"><strong style="color:#b45309;">${os.esc(m.mock_no)}</strong><div class="sub-id"><span class="badge badge-warn" style="font-size:10px;">X-Mock-Callback: true</span> ${BIZ[m.biz_type] || ''}</div></td>
+          <td><strong>${os.esc(m.merchant_no)}</strong><div class="sub-id mono">${os.esc(m.mock_order_no)}</div></td>
+          <td class="mono"><span class="badge badge-indigo">${os.esc(m.mock_status)}</span><div class="sub-id">${os.esc(m.target_url)}</div></td>
+          <td class="mono"><span class="badge ${m.is_success ? 'badge-ok' : 'badge-err'}">HTTP ${m.http_status}</span> ${m.cost_ms}ms<div class="sub-id">${os.esc(m.error_msg || m.response_body)}</div></td>
+          <td><div style="font-size:12px;font-weight:600;">${os.esc(m.operator)}</div><div class="sub-id">${os.esc(m.reason)}</div></td>
+          <td class="mono" style="font-size:11.5px;color:#64748b;">${os.esc(m.created_at)}</td>
+        </tr>
+      `).join('');
+    }
+
+    function sendMockCallback() {
+      const [mNo, mName] = document.getElementById('m-mch').value.split('|');
+      const url = document.getElementById('m-url').value.trim();
+      const reason = document.getElementById('m-reason').value.trim();
+      // 防 SSRF 校验：必须为 HTTPS 且严禁本地/内网保留网段
+      if (!/^https:\/\//i.test(url) || /(localhost|127\.0\.0\.1|10\.\d+\.|192\.168\.|169\.254\.)/i.test(url)) {
+        toast('防 SSRF 拦截：模拟回调目标必须为公网 HTTPS 授权白名单地址！');
+        return;
+      }
+      if (!reason) { toast('请填写联调测试说明'); return; }
+      const no = 'MK261210' + String(Math.floor(1000 + Math.random() * 8999));
+      MOCKS.unshift({
+        mock_no: no, merchant_no: mNo, merchant_name: mName, biz_type: Number(document.getElementById('m-biz').value),
+        mock_order_no: document.getElementById('m-order').value.trim() || ('MOCK_' + Date.now()),
+        mock_status: document.getElementById('m-st').value, target_url: url,
+        http_status: 200, response_body: '{"mock_ack":"SUCCESS"}', is_success: 1, error_msg: '',
+        cost_ms: Math.floor(95 + Math.random() * 140), operator: 'ops_superadmin', operator_source: 1,
+        reason, created_at: os.nowStr(),
+      });
+      saveAll(); renderMocks();
+      toast(`模拟回调 ${no} 已发送（X-Mock-Callback: true），返回 HTTP 200`);
+    }
+
+    function renderHealth() {
+      document.getElementById('svc-grid').innerHTML = SVCS.map((s) => `
+        <div class="card svc-card">
+          <div class="svc-head">
+            <div>
+              <strong class="mono" style="font-size:14.5px;color:#0f172a;">${os.esc(s.name)}</strong>
+              <span class="badge badge-slate mono" style="margin-left:6px;font-size:10px;">:${s.port} · ${os.esc(s.version)}</span>
+              <div class="sub-id">${os.esc(s.label)}</div>
+            </div>
+            <span class="badge ${s.status === 'UP' ? 'badge-ok' : 'badge-warn'} badge-dot">/readyz ${os.esc(s.status)}</span>
+          </div>
+          <div class="svc-meta mono">
+            <div>P95 延迟<strong>${s.p95_ms} ms</strong></div>
+            <div>Outbox 待投<strong>${s.outbox_pending}</strong></div>
+            <div>Outbox 死信<strong style="color:${s.outbox_dead > 0 ? '#be123c' : '#047857'};">${s.outbox_dead}</strong></div>
+          </div>
+          ${s.outbox_dead > 0 ? `<button type="button" class="btn btn-primary btn-sm" onclick="redriveOutbox('${os.esc(s.name)}')">↻ 重推 Outbox 死信事件</button>` : ''}
+        </div>
+      `).join('');
+    }
+
+    function redriveOutbox(name) {
+      const s = SVCS.find((x) => x.name === name);
+      if (!s) return;
+      s.outbox_dead = 0;
+      s.outbox_pending = 0;
+      s.status = 'UP';
+      saveAll(); renderHealth();
+      toast(`已重推 ${name} 的 Outbox 死信队列，服务健康恢复 UP`);
+    }
+
+    function probeAllServices() {
+      SVCS.forEach((s) => { s.p95_ms = Math.max(15, s.p95_ms + Math.floor(Math.random() * 11 - 5)); });
+      saveAll(); renderHealth();
+      toast('已完成全部 9 项微服务 /livez 与 /readyz 探活校验');
+    }
+
+    renderTasks();
+    renderMocks();
+    renderHealth();
+  </script>
+</body>
+</html>

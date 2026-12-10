@@ -1,0 +1,602 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>代收订单</title>
+  <link rel="stylesheet" href="../tokens.css" />
+  <style>
+    body { padding: 24px 28px 80px; background: var(--e-canvas); }
+    .page-header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 18px; }
+    .page-header h1 { margin: 4px 0 4px; font-size: 20px; font-weight: 700; color: #0f172a; }
+    .page-header p { margin: 0; font-size: 12.5px; color: #64748b; }
+
+    .mod-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+    .mod-tab {
+      display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: 12px;
+      border: 1px solid var(--e-border); background: #fff; color: #475569; font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    .mod-tab.active { background: #eef0ff; border-color: #6366f1; color: #4f46e5; box-shadow: 0 3px 10px rgba(99,102,241,.13); }
+    .pane { display: none; }
+    .pane.active { display: block; }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(205px, 1fr)); gap: 14px; margin-bottom: 16px; }
+    .kpi-card { padding: 16px 19px; display: flex; flex-direction: column; gap: 6px; }
+    .kpi-head { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: #64748b; font-weight: 500; }
+    .kpi-val { font-size: 23px; font-weight: 700; color: #0f172a; }
+    .kpi-foot { padding-top: 8px; border-top: 1px solid #f2f3f8; font-size: 11.5px; color: #64748b; display: flex; justify-content: space-between; align-items: center; }
+
+    .filter-card { padding: 13px 16px; margin-bottom: 14px; display: flex; flex-direction: column; gap: 10px; }
+    .filter-grid { display: grid; grid-template-columns: 1.7fr 1.1fr 0.9fr 0.85fr 1fr 1fr auto; gap: 8px; align-items: center; }
+    .filter-card .input, .filter-card .select { width: 100%; height: 34px; font-size: 12.5px; }
+    .filter-time-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding-top: 10px; border-top: 1px solid #f1f2f8; }
+    .time-quick { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .tq-btn { border: 1px solid var(--e-border); background: #fff; color: #475569; padding: 4px 10px; border-radius: 8px; font-size: 11.5px; font-weight: 500; cursor: pointer; }
+    .tq-btn.active { background: var(--e-soft-bg); border-color: #a5b4fc; color: var(--e-primary-ink); font-weight: 600; }
+    .time-range-inputs { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 7px; font-size: 12px; color: #64748b; }
+    .filter-card .time-range-inputs .input { width: 190px; height: 32px; font-size: 12px; }
+
+    .order-link { color: #4f46e5; font-weight: 700; cursor: pointer; }
+    .order-link:hover { text-decoration: underline; }
+    .sub-id { font-size: 11px; color: #64748b; margin-top: 2px; }
+    .profit-pos { color: #047857; font-weight: 700; }
+
+    /* 详情抽屉 */
+    .drawer-backdrop {
+      display: none; position: fixed; inset: 0; z-index: 60;
+      background: rgba(15,23,42,.36); backdrop-filter: blur(3px); justify-content: flex-end;
+    }
+    .drawer-backdrop.open { display: flex; }
+    .drawer-panel { width: min(680px, 96vw); height: 100vh; background: #fff; box-shadow: -12px 0 36px rgba(15,23,42,.16); display: flex; flex-direction: column; }
+    .drawer-head { padding: 18px 22px; border-bottom: 1px solid var(--e-border); display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+    .drawer-body { padding: 18px 22px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 16px; }
+    .drawer-foot { padding: 13px 22px; border-top: 1px solid var(--e-border); background: #fafbfd; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+
+    .kv-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .kv-box { padding: 10px 12px; border-radius: 10px; background: #fafbfd; border: 1px solid var(--e-border); }
+    .kv-box .k { font-size: 11px; color: #94a3b8; }
+    .kv-box .v { font-size: 12.5px; font-weight: 600; color: #0f172a; margin-top: 3px; word-break: break-all; }
+
+    .profit-strip {
+      display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px;
+      padding: 12px 14px; border-radius: 12px; background: #f7f8ff; border: 1px solid #dfe3ff;
+    }
+    .profit-cell { display: flex; flex-direction: column; gap: 2px; }
+    .profit-cell span { font-size: 11px; color: #64748b; }
+    .profit-cell strong { font-size: 13px; color: #0f172a; }
+
+    .timeline { display: flex; flex-direction: column; gap: 10px; border-left: 2px solid #dfe3ff; padding-left: 14px; margin-left: 6px; }
+    .tl-item { position: relative; }
+    .tl-item::before { content: ""; position: absolute; left: -20px; top: 4px; width: 10px; height: 10px; border-radius: 50%; background: #6366f1; border: 2px solid #fff; box-shadow: 0 0 0 2px #dfe3ff; }
+    .icon-btn { width: 30px; height: 30px; border-radius: 8px; border: none; background: transparent; cursor: pointer; }
+
+    @media (max-width: 1180px) { .filter-grid { grid-template-columns: repeat(3, 1fr); } }
+    @media (max-width: 680px) { .filter-grid, .kv-grid, .profit-strip { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="watermark-overlay"></div>
+  <div style="position:relative;z-index:1;">
+    <div class="page-header">
+      <div>
+        <span class="badge badge-indigo badge-dot">PAYIN ORDERS · trade_payin.t_payin_order</span>
+        <h1>代收订单</h1>
+        <p>实时检索全平台代收交易、三方单号与费用毛利拆解；支持手动查单同步、补发回调、预授权请款/撤销、沙盒模拟回调及直达退款/拒付售后处理。</p>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="openSubMenu('payin-refunds')">↩️ 退款管理</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="openSubMenu('payin-pre-disputes')">⚠️ 预拒付</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="openSubMenu('payin-disputes')">⚖️ 正式拒付</button>
+        <button type="button" class="btn btn-soft btn-sm" onclick="exportCsv()">⬇ 导出 CSV</button>
+      </div>
+    </div>
+
+    <div class="mod-tabs" role="tablist">
+      <button type="button" class="mod-tab active" data-tab="orders" onclick="switchTab('orders')">💳 代收主订单 (<span id="cnt-orders">0</span>)</button>
+      <button type="button" class="mod-tab" data-tab="fails" onclick="switchTab('fails')">🚨 拉单失败排查 (<span id="cnt-fails">0</span>)</button>
+    </div>
+
+    <!-- 1. 代收主订单 -->
+    <section id="pane-orders" class="pane active">
+      <div class="kpi-grid">
+        <div class="card kpi-card">
+          <div class="kpi-head"><span>代收总订单</span><span class="badge badge-indigo">全币种</span></div>
+          <div class="kpi-val mono" id="kpi-total">0</div>
+          <div class="kpi-foot"><span id="kpi-ok-rate">支付成功率 0%</span><span>含直扣与预授权</span></div>
+        </div>
+        <div class="card kpi-card">
+          <div class="kpi-head"><span>交易成功单数</span><span class="badge badge-ok badge-dot">已入账</span></div>
+          <div class="kpi-val mono" style="color:#047857;" id="kpi-ok">0</div>
+          <div class="kpi-foot"><span>自动生成六池分录</span><a href="javascript:void(0)" onclick="document.getElementById('f-status').value='4';renderOrders()" style="color:#047857;font-weight:600;">仅看成功 →</a></div>
+        </div>
+        <div class="card kpi-card">
+          <div class="kpi-head"><span>支付中 / 预授权待请款</span><span class="badge badge-warn badge-dot">待跟进</span></div>
+          <div class="kpi-val mono" style="color:#b45309;" id="kpi-pending">0</div>
+          <div class="kpi-foot"><span>支持查单同步或请款</span><a href="javascript:void(0)" onclick="document.getElementById('f-status').value='PENDING';renderOrders()" style="color:#b45309;font-weight:600;">仅看待处理 →</a></div>
+        </div>
+        <div class="card kpi-card">
+          <div class="kpi-head"><span>回调失败待补发</span><span class="badge badge-err badge-dot">Notify Fail</span></div>
+          <div class="kpi-val mono" style="color:#be123c;" id="kpi-notify-fail">0</div>
+          <div class="kpi-foot"><span>阶梯重试 / 人工一键补发</span><a href="javascript:void(0)" onclick="document.getElementById('f-notify').value='3';renderOrders()" style="color:#be123c;font-weight:600;">仅看失败 →</a></div>
+        </div>
+      </div>
+
+      <div class="card filter-card">
+        <div class="filter-grid">
+          <input id="f-kw" class="input" placeholder="搜索平台单号 / 商户单号 / 上游单号 / 会员ID / 付款人..." oninput="renderOrders()" />
+          <select id="f-merchant" class="select" onchange="renderOrders()"></select>
+          <select id="f-method" class="select mono" onchange="renderOrders()">
+            <option value="">支付方式：全部</option>
+            <option value="PIX">PIX</option>
+            <option value="SPEI">SPEI</option>
+            <option value="CARD_VISA">CARD_VISA</option>
+          </select>
+          <select id="f-ccy" class="select mono" onchange="renderOrders()">
+            <option value="">币种：全部</option>
+            <option value="BRL">BRL</option>
+            <option value="USD">USD</option>
+            <option value="MXN">MXN</option>
+            <option value="EUR">EUR</option>
+          </select>
+          <select id="f-status" class="select" onchange="renderOrders()">
+            <option value="">订单状态：全部</option>
+            <option value="PENDING">支付中 / 预授权待请款</option>
+            <option value="4">4 · 交易成功</option>
+            <option value="2">2 · 支付中/待3DS</option>
+            <option value="3">3 · 预授权待请款</option>
+            <option value="5">5 · 交易失败</option>
+            <option value="7">7 · 风控拒绝</option>
+          </select>
+          <select id="f-notify" class="select" onchange="renderOrders()">
+            <option value="">回调状态：全部</option>
+            <option value="2">通知成功</option>
+            <option value="3">通知失败</option>
+            <option value="0">未通知</option>
+          </select>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="resetOrderFilters()">重置</button>
+        </div>
+        <div class="filter-time-row">
+          <div class="time-quick">
+            <span style="font-size:12px;color:#64748b;font-weight:500;">下单时间（服务器时间）：</span>
+            <button type="button" class="tq-btn active" data-range="ALL" onclick="applyQuickRange('ALL')">全部</button>
+            <button type="button" class="tq-btn" data-range="TODAY" onclick="applyQuickRange('TODAY')">今天</button>
+            <button type="button" class="tq-btn" data-range="7D" onclick="applyQuickRange('7D')">近 7 天</button>
+          </div>
+          <div class="time-range-inputs">
+            <span>起</span><input id="f-t-start" class="input mono" type="datetime-local" onchange="onCustomTime()" />
+            <span>至</span><input id="f-t-end" class="input mono" type="datetime-local" onchange="onCustomTime()" />
+          </div>
+        </div>
+      </div>
+
+      <div class="card table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>平台单号 / 商户单号 / 上游单号</th>
+              <th>商户与产品 / 通道</th>
+              <th>交易金额与毛利</th>
+              <th>订单状态 / 回调状态</th>
+              <th>售后标记（退款 / 拒付）</th>
+              <th class="text-right">操作</th>
+            </tr>
+          </thead>
+          <tbody id="orders-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 2. 拉单失败排查 -->
+    <section id="pane-fails" class="pane">
+      <div class="card filter-card">
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+          <input id="ff-kw" class="input" style="width:260px;" placeholder="搜索失败编号 / 商户单号 / 错误码 / 原因..." oninput="renderFails()" />
+          <select id="ff-stage" class="select" style="width:185px;" onchange="renderFails()">
+            <option value="0">失败阶段：全部</option>
+            <option value="2">2 · 参数校验</option>
+            <option value="3">3 · 商户权限/配置</option>
+            <option value="4">4 · 风控拦截</option>
+            <option value="5">5 · 渠道路由</option>
+            <option value="6">6 · 上游请求</option>
+          </select>
+          <select id="ff-handle" class="select" style="width:155px;" onchange="renderFails()">
+            <option value="">跟进状态：全部</option>
+            <option value="0">待跟进</option>
+            <option value="1">处理中</option>
+            <option value="2">已解决</option>
+          </select>
+        </div>
+      </div>
+      <div class="card table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>失败编号 / 时间</th>
+              <th>商户与请求金额</th>
+              <th>失败阶段与错误码</th>
+              <th>失败原因</th>
+              <th>运营跟进状态</th>
+              <th class="text-right">操作</th>
+            </tr>
+          </thead>
+          <tbody id="fails-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <!-- 订单详情与操作抽屉 -->
+  <div id="order-drawer" class="drawer-backdrop" onclick="if(event.target===this) closeDrawer()">
+    <div class="drawer-panel">
+      <div class="drawer-head">
+        <div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <strong id="od-no" class="mono" style="font-size:15.5px;color:#4f46e5;"></strong>
+            <span id="od-status" class="badge badge-ok badge-dot"></span>
+            <span id="od-mode" class="badge badge-slate"></span>
+          </div>
+          <div id="od-sub" style="font-size:11.5px;color:#64748b;margin-top:3px;"></div>
+        </div>
+        <button type="button" class="icon-btn" onclick="closeDrawer()">✕</button>
+      </div>
+      <div id="od-body" class="drawer-body"></div>
+      <div id="od-foot" class="drawer-foot"></div>
+    </div>
+  </div>
+
+  <script src="./merchants-data.js"></script>
+  <script src="./payin-data.js"></script>
+  <script>
+    const PAYIN_STATUS = window.TRADEGO_PAYIN_STATUS;
+    const NOTIFY_STATUS = window.TRADEGO_NOTIFY_STATUS;
+    const FAIL_STAGES = window.TRADEGO_FAIL_STAGES;
+
+    function loadStored(key, fallback) {
+      try {
+        const s = JSON.parse(sessionStorage.getItem(key) || 'null');
+        if (Array.isArray(s)) return s;
+      } catch {}
+      return JSON.parse(JSON.stringify(fallback || []));
+    }
+
+    let ORDERS = loadStored('tradego_payin_orders', window.TRADEGO_PAYIN_ORDERS);
+    let FAILS = loadStored('tradego_payin_create_fails', window.TRADEGO_PAYIN_CREATE_FAILS);
+    let activeOrderNo = '';
+
+    function saveOrders() {
+      try {
+        sessionStorage.setItem('tradego_payin_orders', JSON.stringify(ORDERS));
+        sessionStorage.setItem('tradego_payin_create_fails', JSON.stringify(FAILS));
+      } catch {}
+    }
+
+    function parseAmt(v) { return Number(String(v ?? '0').replace(/,/g, '')) || 0; }
+    function fmtAmt(n) { return (Number(n) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+    function nowStr() { return new Date().toLocaleString('zh-CN', { hour12: false }); }
+
+    function toast(message) {
+      if (window.parent !== window) window.parent.postMessage({ type: 'admin:toast', message }, '*');
+      else alert(message);
+    }
+
+    function openSubMenu(menuKey, extraQs = '') {
+      if (window.parent !== window) {
+        if (!extraQs) window.parent.postMessage({ type: 'admin:open-menu', key: menuKey }, '*');
+        else {
+          const titles = { 'payin-refunds': '退款管理', 'payin-pre-disputes': '预拒付管理', 'payin-disputes': '正式拒付管理' };
+          window.parent.postMessage({ type: 'admin:open-tab', id: `${menuKey}:${extraQs}`, title: titles[menuKey] || menuKey, url: `./admin-pages/${menuKey}.html?${extraQs}`, menu: menuKey }, '*');
+        }
+      } else {
+        location.href = `./${menuKey}.html${extraQs ? '?' + extraQs : ''}`;
+      }
+    }
+
+    function switchTab(t) {
+      document.querySelectorAll('.mod-tab').forEach((b) => b.classList.toggle('active', b.getAttribute('data-tab') === t));
+      document.querySelectorAll('.pane').forEach((p) => p.classList.toggle('active', p.id === 'pane-' + t));
+    }
+
+    function populateMerchants() {
+      const ms = window.TRADEGO_MERCHANTS || [];
+      document.getElementById('f-merchant').innerHTML =
+        `<option value="">商户：全部</option>` +
+        ms.map((m) => `<option value="${m.merchant_no}">${m.merchant_no} · ${m.merchant_name}</option>`).join('');
+    }
+
+    function parseTs(s) {
+      if (!s) return null;
+      const d = new Date(s.replace(' ', 'T'));
+      return Number.isNaN(d.getTime()) ? null : d.getTime();
+    }
+
+    function applyQuickRange(range) {
+      document.querySelectorAll('.tq-btn').forEach((b) => b.classList.toggle('active', b.getAttribute('data-range') === range));
+      const sEl = document.getElementById('f-t-start');
+      const eEl = document.getElementById('f-t-end');
+      if (range === 'ALL') { sEl.value = ''; eEl.value = ''; }
+      else {
+        const end = new Date('2026-12-10T23:59:00');
+        const start = new Date('2026-12-10T00:00:00');
+        if (range === '7D') start.setDate(start.getDate() - 7);
+        const pad = (n) => String(n).padStart(2, '0');
+        const fmt = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+        sEl.value = fmt(start); eEl.value = fmt(end);
+      }
+      renderOrders();
+    }
+
+    function onCustomTime() {
+      document.querySelectorAll('.tq-btn').forEach((b) => b.classList.remove('active'));
+      renderOrders();
+    }
+
+    function resetOrderFilters() {
+      document.getElementById('f-kw').value = '';
+      document.getElementById('f-merchant').value = '';
+      document.getElementById('f-method').value = '';
+      document.getElementById('f-ccy').value = '';
+      document.getElementById('f-status').value = '';
+      document.getElementById('f-notify').value = '';
+      applyQuickRange('ALL');
+    }
+
+    function getFilteredOrders() {
+      const kw = (document.getElementById('f-kw').value || '').trim().toLowerCase();
+      const mNo = document.getElementById('f-merchant').value;
+      const method = document.getElementById('f-method').value;
+      const ccy = document.getElementById('f-ccy').value;
+      const st = document.getElementById('f-status').value;
+      const nf = document.getElementById('f-notify').value;
+      const tsS = parseTs(document.getElementById('f-t-start').value);
+      const tsE = parseTs(document.getElementById('f-t-end').value);
+
+      return ORDERS.filter((o) => {
+        if (mNo && o.merchant_no !== mNo) return false;
+        if (method && o.method_code !== method) return false;
+        if (ccy && o.currency !== ccy) return false;
+        if (st === 'PENDING' && o.status !== 2 && o.status !== 3) return false;
+        if (st && st !== 'PENDING' && String(o.status) !== st) return false;
+        if (nf !== '' && String(o.notify_status) !== nf) return false;
+        const ts = parseTs(o.created_at);
+        if (tsS && ts && ts < tsS) return false;
+        if (tsE && ts && ts > tsE + 59999) return false;
+        if (kw && !`${o.order_no} ${o.merchant_order_no} ${o.channel_order_no} ${o.merchant_no} ${o.merchant_name} ${o.member_id} ${o.payer_name} ${o.account_code}`.toLowerCase().includes(kw)) return false;
+        return true;
+      });
+    }
+
+    function renderOrders() {
+      const list = getFilteredOrders();
+      const total = ORDERS.length;
+      const okCnt = ORDERS.filter((o) => o.status === 4).length;
+      const pendCnt = ORDERS.filter((o) => o.status === 2 || o.status === 3).length;
+      const nfFail = ORDERS.filter((o) => o.notify_status === 3).length;
+
+      document.getElementById('cnt-orders').textContent = String(total);
+      document.getElementById('cnt-fails').textContent = String(FAILS.length);
+      document.getElementById('kpi-total').textContent = String(total);
+      document.getElementById('kpi-ok').textContent = String(okCnt);
+      document.getElementById('kpi-ok-rate').textContent = `支付成功率 ${total ? ((okCnt / total) * 100).toFixed(1) : '0.0'}%`;
+      document.getElementById('kpi-pending').textContent = String(pendCnt);
+      document.getElementById('kpi-notify-fail').textContent = String(nfFail);
+
+      const tbody = document.getElementById('orders-tbody');
+      tbody.innerHTML = list.length ? list.map((o) => {
+        const st = PAYIN_STATUS[o.status] || { label: '未知', cls: 'badge-slate' };
+        const nf = NOTIFY_STATUS[o.notify_status] || NOTIFY_STATUS[0];
+        const refAmt = parseAmt(o.refunded_amount);
+        const dispAmt = parseAmt(o.disputed_amount);
+        return `
+          <tr style="cursor:pointer;" onclick="openOrderDrawer('${o.order_no}')">
+            <td class="mono">
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <span class="order-link">${o.order_no}</span>
+                ${o.trade_mode === 2 ? '<span class="badge badge-indigo" style="font-size:9.5px;padding:1px 5px;">预授权</span>' : ''}
+                ${o.channel_code === 'SANDBOX' ? '<span class="badge badge-warn" style="font-size:9.5px;padding:1px 5px;">沙盒</span>' : ''}
+              </div>
+              <div class="sub-id">商: ${o.merchant_order_no}</div>
+              <div class="sub-id">上: ${o.channel_order_no || '-'} · ${o.created_at}</div>
+            </td>
+            <td>
+              <div style="font-weight:600;color:#0f172a;"><span class="mono" style="color:#4f46e5;">${o.merchant_no}</span> · ${o.merchant_name}</div>
+              <div style="margin-top:3px;display:flex;gap:5px;flex-wrap:wrap;align-items:center;">
+                <span class="badge badge-indigo mono" style="font-size:10px;padding:1px 6px;">${o.method_code}</span>
+                <span class="mono" style="font-size:11px;color:#64748b;">${o.account_code || '未路由'}</span>
+                ${o.app_id ? `<span class="mono" style="font-size:10.5px;color:#94a3b8;">${o.app_id}</span>` : ''}
+              </div>
+            </td>
+            <td class="mono">
+              <div style="font-size:13.5px;font-weight:700;color:#0f172a;">${fmtAmt(parseAmt(o.amount))} ${o.currency}</div>
+              <div style="font-size:11px;color:#64748b;margin-top:2px;">收 ${fmtAmt(parseAmt(o.merchant_fee))} / 本 ${fmtAmt(parseAmt(o.channel_cost_fee))}</div>
+              <div style="font-size:11px;" class="profit-pos">净利 +${fmtAmt(parseAmt(o.platform_profit))} ${o.currency}</div>
+            </td>
+            <td>
+              <div><span class="badge ${st.cls} badge-dot">${st.label}</span></div>
+              <div style="margin-top:4px;"><span class="badge ${nf.cls}" style="font-size:10px;padding:1px 6px;">回调: ${nf.label}</span></div>
+            </td>
+            <td class="mono" style="font-size:11.5px;">
+              ${refAmt > 0 ? `<div style="color:#b45309;font-weight:600;">已退 ${fmtAmt(refAmt)} ${o.currency}</div>` : ''}
+              ${dispAmt > 0 ? `<div style="color:#be123c;font-weight:700;">拒付 ${fmtAmt(dispAmt)} ${o.currency}</div>` : ''}
+              ${refAmt <= 0 && dispAmt <= 0 ? '<span style="color:#cbd5e1;">无售后争议</span>' : ''}
+            </td>
+            <td class="text-right" style="white-space:nowrap;" onclick="event.stopPropagation()">
+              <button type="button" class="btn btn-secondary btn-sm" onclick="openOrderDrawer('${o.order_no}')">详情与操作</button>
+            </td>
+          </tr>
+        `;
+      }).join('') : '<tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:28px;">暂无匹配的代收订单</td></tr>';
+    }
+
+    function openOrderDrawer(orderNo) {
+      const o = ORDERS.find((x) => x.order_no === orderNo);
+      if (!o) return;
+      activeOrderNo = orderNo;
+      const st = PAYIN_STATUS[o.status] || { label: '未知', cls: 'badge-slate' };
+      document.getElementById('od-no').textContent = o.order_no;
+      document.getElementById('od-status').className = `badge ${st.cls} badge-dot`;
+      document.getElementById('od-status').textContent = st.label;
+      document.getElementById('od-mode').textContent = o.trade_mode === 2 ? 'AUTH_ONLY 预授权' : 'SALE 直接扣款';
+      document.getElementById('od-sub').textContent = `${o.merchant_no} · ${o.merchant_name} · ${o.app_id || 'app_id=0'} · 创建于 ${o.created_at}`;
+
+      const remainRefund = Math.max(0, parseAmt(o.actual_paid_amount) - parseAmt(o.refunded_amount));
+
+      document.getElementById('od-body').innerHTML = `
+        <div class="profit-strip mono">
+          <div class="profit-cell"><span>交易金额</span><strong>${fmtAmt(parseAmt(o.amount))} ${o.currency}</strong></div>
+          <div class="profit-cell"><span>商户手续费</span><strong>${fmtAmt(parseAmt(o.merchant_fee))}</strong></div>
+          <div class="profit-cell"><span>上游成本</span><strong>${fmtAmt(parseAmt(o.channel_cost_fee))}</strong></div>
+          <div class="profit-cell"><span>代理分润</span><strong>${fmtAmt(parseAmt(o.agent_commission))}</strong></div>
+          <div class="profit-cell"><span>平台净利润</span><strong class="profit-pos">+${fmtAmt(parseAmt(o.platform_profit))}</strong></div>
+        </div>
+
+        <div class="kv-grid">
+          <div class="kv-box"><div class="k">商户订单号</div><div class="v mono">${o.merchant_order_no}</div></div>
+          <div class="kv-box"><div class="k">上游通道单号</div><div class="v mono">${o.channel_order_no || '-'}</div></div>
+          <div class="kv-box"><div class="k">命中通道 / MID</div><div class="v mono">${o.channel_code || '-'} / ${o.account_code || '-'}</div></div>
+          <div class="kv-box"><div class="k">付款人 / 会员 ID</div><div class="v">${o.payer_name || '-'} (${o.member_id || '-'})</div></div>
+          <div class="kv-box"><div class="k">来源 IP / 风控分</div><div class="v mono">${o.client_ip || '-'} · Score ${o.risk_score}</div></div>
+          <div class="kv-box"><div class="k">收费规则快照</div><div class="v mono">${o.fee_rule_snapshot || '-'}</div></div>
+          <div class="kv-box"><div class="k">商户结算净额</div><div class="v mono">${fmtAmt(parseAmt(o.settle_amount))} ${o.settle_currency || o.currency}</div></div>
+          <div class="kv-box"><div class="k">已退 / 剩余可退</div><div class="v mono">${fmtAmt(parseAmt(o.refunded_amount))} / ${fmtAmt(remainRefund)} ${o.currency}</div></div>
+          <div class="kv-box"><div class="k">支付完成时间</div><div class="v mono">${o.paid_at || '未完成'}</div></div>
+        </div>
+
+        ${o.fail_reason ? `<div style="padding:10px 13px;border-radius:10px;background:#fff1f2;border:1px solid #fecdd3;color:#be123c;font-size:12px;"><strong>失败 / 拦截原因：</strong>${o.fail_reason}</div>` : ''}
+
+        <div>
+          <div style="font-size:13px;font-weight:700;color:#0f172a;margin-bottom:10px;">📜 订单状态轨迹与上下游交互日志（t_payin_order_log）</div>
+          <div class="timeline">
+            ${(o.logs || []).map((lg) => `
+              <div class="tl-item">
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;">
+                  <strong style="color:#0f172a;">${lg.event}</strong>
+                  <span class="badge badge-indigo" style="font-size:10px;padding:1px 6px;">${lg.actor}</span>
+                  <span class="mono" style="font-size:11px;color:#64748b;">${lg.from} → ${lg.to}</span>
+                  <span class="mono" style="font-size:11px;color:#94a3b8;margin-left:auto;">${lg.time}</span>
+                </div>
+                <div style="font-size:11.5px;color:#475569;margin-top:3px;">${lg.remark}</div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+
+      const actionBtns = [];
+      if (o.channel_code === 'SANDBOX' && o.status === 2) {
+        actionBtns.push(`<button type="button" class="btn btn-primary btn-sm" onclick="simulateSandbox('${o.order_no}', 4)">🧪 沙盒模拟成功</button>`);
+        actionBtns.push(`<button type="button" class="btn btn-danger btn-sm" onclick="simulateSandbox('${o.order_no}', 5)">🧪 沙盒模拟失败</button>`);
+      }
+      if (o.status === 2 && o.channel_code !== 'SANDBOX') {
+        actionBtns.push(`<button type="button" class="btn btn-soft btn-sm" onclick="syncUpstream('${o.order_no}')">🔄 查单同步状态</button>`);
+      }
+      if (o.status === 3) {
+        actionBtns.push(`<button type="button" class="btn btn-primary btn-sm" onclick="captureAuth('${o.order_no}', true)">✓ 预授权请款</button>`);
+        actionBtns.push(`<button type="button" class="btn btn-danger btn-sm" onclick="captureAuth('${o.order_no}', false)">✕ 撤销预授权</button>`);
+      }
+      if (o.status === 4 && remainRefund > 0) {
+        actionBtns.push(`<button type="button" class="btn btn-soft btn-sm" onclick="openSubMenu('payin-refunds', 'create_order=${encodeURIComponent(o.order_no)}')">↩️ 发起退款</button>`);
+      }
+      if (o.status === 4 || o.status === 5) {
+        actionBtns.push(`<button type="button" class="btn btn-secondary btn-sm" onclick="resendNotify('${o.order_no}')">📨 补发商户回调</button>`);
+      }
+
+      document.getElementById('od-foot').innerHTML = `
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">${actionBtns.join('')}</div>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="closeDrawer()">关闭</button>
+      `;
+      document.getElementById('order-drawer').classList.add('open');
+    }
+
+    function closeDrawer() { document.getElementById('order-drawer').classList.remove('open'); }
+
+    function simulateSandbox(orderNo, nextStatus) {
+      const o = ORDERS.find((x) => x.order_no === orderNo);
+      if (!o) return;
+      o.status = nextStatus;
+      o.notify_status = 2;
+      if (nextStatus === 4) { o.actual_paid_amount = o.amount; o.paid_at = nowStr(); o.ledger_status = 1; }
+      else { o.fail_reason = '沙盒手动模拟支付失败'; }
+      o.logs.push({ time: nowStr(), event: '沙盒模拟回调', from: '支付中', to: PAYIN_STATUS[nextStatus].label, actor: '运营人员', trace: 'tr_sb_' + Date.now(), remark: `运营后台手动触发沙盒${nextStatus === 4 ? '成功' : '失败'}回调并通知商户` });
+      saveOrders(); renderOrders(); openOrderDrawer(orderNo);
+      toast(`沙盒订单 ${orderNo} 已模拟${nextStatus === 4 ? '支付成功' : '支付失败'}并回写回调`);
+    }
+
+    function syncUpstream(orderNo) {
+      const o = ORDERS.find((x) => x.order_no === orderNo);
+      if (!o) return;
+      o.logs.push({ time: nowStr(), event: '运营手动同步状态', from: PAYIN_STATUS[o.status].label, to: PAYIN_STATUS[o.status].label, actor: '运营人员', trace: 'tr_sync_' + Date.now(), remark: `主动调用上游 ${o.channel_code} QueryPayIn，当前仍为${PAYIN_STATUS[o.status].label}` });
+      saveOrders(); openOrderDrawer(orderNo);
+      toast(`已同步上游 ${o.channel_code} 最新状态`);
+    }
+
+    function captureAuth(orderNo, isCapture) {
+      const o = ORDERS.find((x) => x.order_no === orderNo);
+      if (!o) return;
+      o.status = isCapture ? 4 : 8;
+      if (isCapture) { o.paid_at = nowStr(); o.ledger_status = 1; }
+      o.logs.push({ time: nowStr(), event: isCapture ? '预授权请款' : '预授权撤销', from: '预授权待请款', to: PAYIN_STATUS[o.status].label, actor: '运营人员', trace: 'tr_auth_' + Date.now(), remark: isCapture ? '已完成全额请款扣款并入账待结算池' : '已撤销预授权，释放持卡人冻结额度' });
+      saveOrders(); renderOrders(); openOrderDrawer(orderNo);
+      toast(isCapture ? `订单 ${orderNo} 请款成功` : `订单 ${orderNo} 已撤销预授权`);
+    }
+
+    function resendNotify(orderNo) {
+      const o = ORDERS.find((x) => x.order_no === orderNo);
+      if (!o) return;
+      o.notify_status = 2;
+      o.logs.push({ time: nowStr(), event: '补发商户回调', from: PAYIN_STATUS[o.status].label, to: PAYIN_STATUS[o.status].label, actor: '运营人员', trace: 'tr_nf_' + Date.now(), remark: '人工补发异步通知成功，商户网关返回 HTTP 200' });
+      saveOrders(); renderOrders(); openOrderDrawer(orderNo);
+      toast(`已成功补发 ${orderNo} 商户异步回调`);
+    }
+
+    function renderFails() {
+      const kw = (document.getElementById('ff-kw').value || '').trim().toLowerCase();
+      const stage = Number(document.getElementById('ff-stage').value);
+      const h = document.getElementById('ff-handle').value;
+      const list = FAILS.filter((f) => {
+        if (stage && f.fail_stage !== stage) return false;
+        if (h !== '' && String(f.handle_status) !== h) return false;
+        if (kw && !`${f.fail_no} ${f.merchant_no} ${f.merchant_order_no} ${f.std_error_code} ${f.fail_reason}`.toLowerCase().includes(kw)) return false;
+        return true;
+      });
+      const HM = { 0: ['待跟进', 'badge-warn'], 1: ['处理中', 'badge-indigo'], 2: ['已解决', 'badge-ok'] };
+      document.getElementById('fails-tbody').innerHTML = list.length ? list.map((f) => {
+        const [hl, hc] = HM[f.handle_status] || HM[0];
+        return `
+          <tr>
+            <td class="mono"><strong style="color:#be123c;">${f.fail_no}</strong><div style="font-size:11px;color:#94a3b8;margin-top:2px;">${f.created_at}</div></td>
+            <td><div style="font-weight:600;"><span class="mono" style="color:#4f46e5;">${f.merchant_no}</span> · ${f.merchant_name}</div><div class="mono" style="font-size:11.5px;color:#64748b;margin-top:2px;">${f.merchant_order_no} · ${fmtAmt(parseAmt(f.amount))} ${f.currency} (${f.method_code})</div></td>
+            <td><span class="badge badge-warn">${FAIL_STAGES[f.fail_stage] || f.fail_stage}</span><div class="mono" style="font-size:11px;color:#be123c;margin-top:3px;">${f.std_error_code}</div></td>
+            <td style="max-width:300px;font-size:12px;color:#334155;">${f.fail_reason}</td>
+            <td><span class="badge ${hc} badge-dot">${hl}</span></td>
+            <td class="text-right"><button type="button" class="btn btn-secondary btn-sm" onclick="cycleFailHandle('${f.fail_no}')">${f.handle_status === 2 ? '重开' : '推进状态'}</button></td>
+          </tr>
+        `;
+      }).join('') : '<tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:28px;">暂无拉单失败记录</td></tr>';
+    }
+
+    function cycleFailHandle(no) {
+      const f = FAILS.find((x) => x.fail_no === no);
+      if (!f) return;
+      f.handle_status = (f.handle_status + 1) % 3;
+      saveOrders(); renderFails();
+      toast(`失败记录 ${no} 跟进状态已更新`);
+    }
+
+    function exportCsv() {
+      const list = getFilteredOrders();
+      const head = ['平台单号', '商户单号', '上游单号', '商户号', '支付方式', '币种', '金额', '商户费', '通道成本', '净利', '状态', '下单时间'];
+      const rows = list.map((o) => [o.order_no, o.merchant_order_no, o.channel_order_no, o.merchant_no, o.method_code, o.currency, o.amount, o.merchant_fee, o.channel_cost_fee, o.platform_profit, (PAYIN_STATUS[o.status] || {}).label || o.status, o.created_at]);
+      const csv = [head, ...rows].map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' }));
+      a.download = `payin-orders-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      toast(`已导出 ${list.length} 条代收订单 CSV`);
+    }
+
+    populateMerchants();
+    renderOrders();
+    renderFails();
+  </script>
+</body>
+</html>

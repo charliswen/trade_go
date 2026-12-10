@@ -124,6 +124,7 @@
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:8px;">
         <button class="btn btn-secondary btn-sm" onclick="openGroupsTab()">📁 商户组管理 (<span id="group-cnt">3</span>)</button>
+        <button class="btn btn-secondary btn-sm" onclick="openFundsTab()">💰 资金调拨</button>
         <button class="btn btn-secondary btn-sm" onclick="notifyHost('已刷新商户档案与实时余额')">↻ 刷新</button>
         <button class="btn btn-primary btn-sm" onclick="openCreateMerchantTab()">+ 新增商户 / 代理</button>
       </div>
@@ -597,6 +598,15 @@
         window.parent.postMessage({ type: 'admin:open-menu', key: 'groups' }, '*');
       } else {
         location.href = './merchant-groups.html';
+      }
+    }
+
+    // 跳转至独立「商户资金调拨」标签页
+    function openFundsTab() {
+      if (window.parent !== window) {
+        window.parent.postMessage({ type: 'admin:open-menu', key: 'merchant-funds' }, '*');
+      } else {
+        location.href = './merchant-funds.html';
       }
     }
 

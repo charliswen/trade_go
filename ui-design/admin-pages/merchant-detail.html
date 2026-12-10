@@ -200,6 +200,7 @@
         </div>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="openMerchantFundsPage()">💰 资金调拨</button>
         <button type="button" class="btn btn-soft btn-sm" onclick="openTradeConfigPage()">💳 收付配置与密钥</button>
       </div>
     </div>
@@ -324,6 +325,7 @@
         <div class="section-head">
           <div><h3>商户门户账号与 TOTP 双重认证</h3><p>支持重置登录密码（强制首次改密）、解绑丢失的谷歌验证器 MFA 及管理子账号状态</p></div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="openMerchantLogPage('login')">🔐 查看登录日志</button>
             <button type="button" class="btn btn-soft btn-sm" onclick="addPortalUser()">+ 新增门户子账号</button>
             <button type="button" class="btn btn-primary btn-sm" onclick="saveUsersTab()">💾 保存账号与白名单</button>
           </div>
@@ -358,11 +360,20 @@
 
     <!-- 5. 审计日志 -->
     <section id="pane-logs" class="pane">
-      <div class="card table-wrap">
-        <table class="data-table">
-          <thead><tr><th>操作时间</th><th>操作人</th><th>变更动作</th><th>详情说明</th><th>来源 IP</th></tr></thead>
-          <tbody id="m-logs-tbody"></tbody>
-        </table>
+      <div class="card section-card">
+        <div class="section-head">
+          <div><h3>平台运营审计变更记录</h3><p>记录后台运营对该商户的档案、状态与费率调整；商户自助门户行为请前往独立登录/操作日志查询</p></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="openMerchantLogPage('login')">🔐 商户登录日志</button>
+            <button type="button" class="btn btn-soft btn-sm" onclick="openMerchantLogPage('operate')">📋 商户操作日志</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>操作时间</th><th>操作人</th><th>变更动作</th><th>详情说明</th><th>来源 IP</th></tr></thead>
+            <tbody id="m-logs-tbody"></tbody>
+          </table>
+        </div>
       </div>
     </section>
   </div>
@@ -495,6 +506,31 @@
         window.parent.postMessage({ type: 'admin:open-tab', id: tabId, title, url, menu: 'merchants' }, '*');
       } else {
         location.href = `./merchant-trade-config.html?id=${m.id}${appQs}`;
+      }
+    }
+    function openMerchantFundsPage() {
+      const url = `./admin-pages/merchant-funds.html?merchant=${encodeURIComponent(m.merchant_no)}`;
+      if (window.parent !== window) {
+        window.parent.postMessage({ type: 'admin:open-tab', id: `merchant-funds:${m.merchant_no}`, title: `资金调拨: ${m.merchant_no}`, url, menu: 'merchant-funds' }, '*');
+      } else {
+        location.href = `./merchant-funds.html?merchant=${encodeURIComponent(m.merchant_no)}`;
+      }
+    }
+    function openMerchantLogPage(kind) {
+      const isOp = kind === 'operate';
+      const menu = isOp ? 'merchant-operate-logs' : 'merchant-login-logs';
+      const file = isOp ? 'merchant-operate-logs.html' : 'merchant-login-logs.html';
+      const url = `./admin-pages/${file}?merchant=${encodeURIComponent(m.merchant_no)}`;
+      if (window.parent !== window) {
+        window.parent.postMessage({
+          type: 'admin:open-tab',
+          id: `${menu}:${m.merchant_no}`,
+          title: `${isOp ? '操作日志' : '登录日志'}: ${m.merchant_no}`,
+          url,
+          menu,
+        }, '*');
+      } else {
+        location.href = `./${file}?merchant=${encodeURIComponent(m.merchant_no)}`;
       }
     }
     function showCredModal(title, rows) {
@@ -985,6 +1021,9 @@
         if (Array.isArray(e.data.groups)) GROUPS = e.data.groups;
         if (e.data.merchantGroupMap && Array.isArray(e.data.merchantGroupMap[m.id])) m.group_ids = e.data.merchantGroupMap[m.id];
         renderDetailGroups();
+      } else if (e.data.type === 'admin:merchant-saved' && e.data.merchant && e.data.merchant.id === m.id && Array.isArray(e.data.merchant.balances)) {
+        m.balances = e.data.merchant.balances;
+        renderHeaderAndBalances();
       }
     });
 

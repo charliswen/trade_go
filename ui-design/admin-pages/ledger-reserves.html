@@ -1,0 +1,573 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>保证金记录</title>
+  <link rel="stylesheet" href="../tokens.css" />
+  <style>
+    body { padding: 24px 28px 80px; background: var(--e-canvas); }
+    .page-header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 18px; }
+    .page-header h1 { margin: 4px 0 4px; font-size: 20px; font-weight: 700; color: #0f172a; }
+    .page-header p { margin: 0; font-size: 12.5px; color: #64748b; }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(205px, 1fr)); gap: 14px; margin-bottom: 16px; }
+    .kpi-card { padding: 16px 19px; display: flex; flex-direction: column; gap: 6px; }
+    .kpi-head { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: #64748b; font-weight: 500; }
+    .kpi-val { font-size: 23px; font-weight: 700; color: #0f172a; }
+    .kpi-foot { padding-top: 8px; border-top: 1px solid #f2f3f8; font-size: 11.5px; color: #64748b; display: flex; justify-content: space-between; align-items: center; }
+
+    .filter-card { padding: 13px 16px; margin-bottom: 14px; display: flex; flex-direction: column; gap: 10px; }
+    .filter-grid { display: grid; grid-template-columns: 1.5fr 1fr 0.8fr 0.95fr 1fr 0.9fr auto; gap: 8px; align-items: center; }
+    .filter-card .input, .filter-card .select { width: 100%; height: 34px; font-size: 12.5px; }
+    .filter-time-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding-top: 10px; border-top: 1px solid #f1f2f8; }
+    .time-quick { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .tq-btn { border: 1px solid var(--e-border); background: #fff; color: #475569; padding: 4px 10px; border-radius: 8px; font-size: 11.5px; font-weight: 500; cursor: pointer; }
+    .tq-btn.active { background: var(--e-soft-bg); border-color: #a5b4fc; color: var(--e-primary-ink); font-weight: 600; }
+    .time-range-inputs { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 7px; font-size: 12px; color: #64748b; }
+    .filter-card .time-range-inputs .input { width: 185px; height: 32px; font-size: 12px; }
+
+    .order-link { color: #4f46e5; font-weight: 700; cursor: pointer; }
+    .order-link:hover { text-decoration: underline; }
+    .sub-id { font-size: 11px; color: #64748b; margin-top: 2px; }
+
+    .drawer-backdrop {
+      display: none; position: fixed; inset: 0; z-index: 60;
+      background: rgba(15,23,42,.36); backdrop-filter: blur(3px); justify-content: flex-end;
+    }
+    .drawer-backdrop.open { display: flex; }
+    .drawer-panel { width: min(620px, 96vw); height: 100vh; background: #fff; box-shadow: -12px 0 36px rgba(15,23,42,.16); display: flex; flex-direction: column; }
+    .drawer-head { padding: 18px 22px; border-bottom: 1px solid var(--e-border); display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+    .drawer-body { padding: 18px 22px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 14px; }
+    .drawer-foot { padding: 13px 22px; border-top: 1px solid var(--e-border); background: #fafbfd; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .kv-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .kv-box { padding: 10px 12px; border-radius: 10px; background: #fafbfd; border: 1px solid var(--e-border); }
+    .kv-box .k { font-size: 11px; color: #94a3b8; }
+    .kv-box .v { font-size: 12.5px; font-weight: 600; color: #0f172a; margin-top: 3px; word-break: break-all; }
+
+    .modal-backdrop {
+      display: none; position: fixed; inset: 0; z-index: 75;
+      background: rgba(15,23,42,.42); backdrop-filter: blur(3px); align-items: center; justify-content: center; padding: 20px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box { width: min(520px, 96vw); background: #fff; border-radius: 16px; border: 1px solid var(--e-border); box-shadow: 0 20px 50px rgba(15,23,42,.22); overflow: hidden; }
+    .modal-head { padding: 15px 20px; border-bottom: 1px solid var(--e-border); display: flex; justify-content: space-between; align-items: center; }
+    .modal-body { padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; }
+    .modal-foot { padding: 12px 20px; border-top: 1px solid var(--e-border); background: #fafbfd; display: flex; justify-content: flex-end; gap: 8px; }
+    .form-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .field label { display: block; font-size: 12px; font-weight: 600; color: #334155; margin-bottom: 5px; }
+    .field .input, .field .select { width: 100%; height: 34px; font-size: 12.5px; }
+    .icon-btn { width: 30px; height: 30px; border-radius: 8px; border: none; background: transparent; cursor: pointer; }
+
+    @media (max-width: 1180px) { .filter-grid { grid-template-columns: repeat(3, 1fr); } }
+    @media (max-width: 680px) { .filter-grid, .kv-grid, .form-grid-2 { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="watermark-overlay"></div>
+  <div style="position:relative;z-index:1;">
+    <div class="page-header">
+      <div>
+        <span class="badge badge-warn badge-dot">RESERVE RECORDS · trade_ledger.t_ledger_reserve_record</span>
+        <h1>保证金记录</h1>
+        <p>独立追踪商户滚动保证金（Rolling Reserve）与人工定额保证金（Fixed Reserve）的计提、到期释放、暂停释放及拒付违约抵扣全生命周期记录。</p>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="openMenu('ledger')">📒 资金流水与总账</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="openMenu('ledger-freezes')">🔒 冻结/解冻记录</button>
+      </div>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="card kpi-card">
+        <div class="kpi-head"><span>保证金总记录</span><span class="badge badge-indigo">滚动 + 定额</span></div>
+        <div class="kpi-val mono" id="kpi-total">0</div>
+        <div class="kpi-foot"><span id="kpi-type-split">滚动 0 / 定额 0</span><span>按币种独立锁定</span></div>
+      </div>
+      <div class="card kpi-card">
+        <div class="kpi-head"><span>锁定中 / 部分释放</span><span class="badge badge-warn badge-dot">Active Lock</span></div>
+        <div class="kpi-val mono" style="color:#b45309;" id="kpi-active">0</div>
+        <div class="kpi-foot"><span>留存池在保笔数</span><a href="javascript:void(0)" onclick="document.getElementById('f-status').value='1';render()" style="color:#b45309;font-weight:600;">仅看锁定中 →</a></div>
+      </div>
+      <div class="card kpi-card">
+        <div class="kpi-head"><span>已到期可释放</span><span class="badge badge-ok badge-dot">Matured</span></div>
+        <div class="kpi-val mono" style="color:#047857;" id="kpi-matured">0</div>
+        <div class="kpi-foot"><span>滚动留存期已届满</span><a href="javascript:void(0)" onclick="setQuickTime('matured')" style="color:#047857;font-weight:600;">筛选到期项 →</a></div>
+      </div>
+      <div class="card kpi-card">
+        <div class="kpi-head"><span>已释放 / 已抵损完结</span><span class="badge badge-slate">Settled</span></div>
+        <div class="kpi-val mono" id="kpi-closed">0</div>
+        <div class="kpi-foot"><span>释放操作自动入总账凭证</span><span>支持审计追溯</span></div>
+      </div>
+    </div>
+
+    <div class="card filter-card">
+      <div class="filter-grid">
+        <input id="f-q" class="input" placeholder="搜索保证金编号 / 关联业务单号 / 商户 / 凭证号 / 备注..." oninput="render()" />
+        <select id="f-merchant" class="select" onchange="render()">
+          <option value="">全部商户</option>
+          <option value="1090">M1090 · 1090_rapidcama</option>
+          <option value="1098">M1098 · NovaPay Latam</option>
+          <option value="1104">M1104 · EuroCraft GmbH</option>
+          <option value="1109">M1109 · NovaEdge Digital</option>
+        </select>
+        <select id="f-ccy" class="select" onchange="render()">
+          <option value="">全部币种</option>
+          <option value="USD">USD</option><option value="BRL">BRL</option>
+          <option value="MXN">MXN</option><option value="EUR">EUR</option>
+        </select>
+        <select id="f-type" class="select" onchange="render()">
+          <option value="">保证金类型</option>
+          <option value="1">1 · 滚动保证金</option>
+          <option value="2">2 · 人工定额保证金</option>
+        </select>
+        <select id="f-source" class="select" onchange="render()">
+          <option value="">全部资金来源</option>
+          <option value="1">1 · 交易自动计提</option>
+          <option value="2">2 · 可用余额人工转入</option>
+          <option value="3">3 · 线下打款存入</option>
+          <option value="4">4 · 结算缺口自动补足</option>
+        </select>
+        <select id="f-status" class="select" onchange="render()">
+          <option value="">全部状态</option>
+          <option value="1">1 · 锁定中</option>
+          <option value="2">2 · 部分释放</option>
+          <option value="3">3 · 已全部释放</option>
+          <option value="4">4 · 已扣抵完结</option>
+          <option value="5">5 · 暂停释放</option>
+        </select>
+        <div style="display:flex;gap:6px;white-space:nowrap;">
+          <button type="button" class="btn btn-primary btn-sm" onclick="openCreateModal()">+ 新增定额保证金</button>
+          <button type="button" class="btn btn-soft btn-sm" onclick="exportCsv()">⬇ CSV</button>
+        </div>
+      </div>
+      <div class="filter-time-row">
+        <div class="time-quick">
+          <span style="font-size:12px;color:#64748b;font-weight:500;">到期筛选（服务器时间）：</span>
+          <button type="button" class="tq-btn active" data-range="all" onclick="setQuickTime('all')">全部</button>
+          <button type="button" class="tq-btn" data-range="matured" onclick="setQuickTime('matured')">已到期可释放</button>
+          <button type="button" class="tq-btn" data-range="upcoming" onclick="setQuickTime('upcoming')">未到期锁定</button>
+          <button type="button" class="btn btn-secondary btn-sm" style="margin-left:6px;" onclick="resetFilters()">重置筛选</button>
+        </div>
+        <div class="time-range-inputs">
+          <span>计划释放时间：</span>
+          <input id="f-start" type="datetime-local" class="input" onchange="onCustomTime()" />
+          <span>至</span>
+          <input id="f-end" type="datetime-local" class="input" onchange="onCustomTime()" />
+        </div>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>保证金编号 / 关联单号</th>
+            <th>商户</th>
+            <th>保证金类型 / 资金来源</th>
+            <th>初始 / 已释放 / 抵损 / 剩余</th>
+            <th>计划到期释放时间</th>
+            <th>状态 / 计提与释放凭证</th>
+            <th>备注</th>
+            <th style="text-align:right;">操作</th>
+          </tr>
+        </thead>
+        <tbody id="reserves-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- 保证金详情抽屉 -->
+  <div id="detail-drawer" class="drawer-backdrop" onclick="if(event.target===this)closeDrawer()">
+    <div class="drawer-panel">
+      <div class="drawer-head">
+        <div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <strong class="mono" style="font-size:16px;" id="d-no">-</strong>
+            <span id="d-type"></span>
+            <span id="d-status"></span>
+          </div>
+          <div style="font-size:12px;color:#64748b;margin-top:4px;" id="d-sub">-</div>
+        </div>
+        <button type="button" class="icon-btn" onclick="closeDrawer()">✕</button>
+      </div>
+      <div class="drawer-body" id="d-body"></div>
+      <div class="drawer-foot" id="d-foot"></div>
+    </div>
+  </div>
+
+  <!-- 释放保证金弹窗（支持部分/全部释放） -->
+  <div id="release-modal" class="modal-backdrop" onclick="if(event.target===this)closeReleaseModal()">
+    <div class="modal-box">
+      <div class="modal-head">
+        <strong style="font-size:15px;">🔓 释放保证金至商户可用余额</strong>
+        <button type="button" class="icon-btn" onclick="closeReleaseModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="rel-summary" style="padding:11px 14px;border-radius:10px;background:#f8f9ff;border:1px solid #dfe3ff;font-size:12.5px;color:#334155;"></div>
+        <div class="field">
+          <label>本次释放金额（支持部分释放，不得超过当前剩余锁定额）*</label>
+          <input id="rel-amount" type="number" step="0.01" class="input mono" />
+        </div>
+        <div class="field">
+          <label>释放说明 / 审批备注</label>
+          <input id="rel-note" class="input" placeholder="如 滚动留存期满无拒付风险，审批释放回可用余额" />
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="closeReleaseModal()">取消</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="submitRelease()">确认释放并记复式总账</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 新增人工定额保证金弹窗 -->
+  <div id="create-modal" class="modal-backdrop" onclick="if(event.target===this)closeCreateModal()">
+    <div class="modal-box">
+      <div class="modal-head">
+        <strong style="font-size:15px;">+ 新增人工定额保证金锁定</strong>
+        <button type="button" class="icon-btn" onclick="closeCreateModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-grid-2">
+          <div class="field">
+            <label>商户</label>
+            <select id="c-merchant" class="select">
+              <option value="1090|M1090|1090_rapidcama">M1090 · 1090_rapidcama</option>
+              <option value="1098|M1098|NovaPay Latam Retail">M1098 · NovaPay Latam Retail</option>
+              <option value="1104|M1104|EuroCraft Direct GmbH">M1104 · EuroCraft Direct GmbH</option>
+              <option value="1109|M1109|NovaEdge Digital Ltd">M1109 · NovaEdge Digital Ltd</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>币种</label>
+            <select id="c-ccy" class="select">
+              <option value="USD">USD</option><option value="BRL">BRL</option>
+              <option value="MXN">MXN</option><option value="EUR">EUR</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>资金来源 (source_type)</label>
+            <select id="c-source" class="select">
+              <option value="2">2 · 可用余额人工转入</option>
+              <option value="3">3 · 线下打款存入</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>锁定定额金额 *</label>
+            <input id="c-amount" type="number" step="0.01" class="input mono" value="5000" />
+          </div>
+        </div>
+        <div class="field">
+          <label>锁定原因 / 备注</label>
+          <input id="c-remark" class="input" placeholder="如 商户提高日限额，按风控要求补充人工定额保证金" />
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="closeCreateModal()">取消</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="submitCreate()">确认锁定并写入总账</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./payout-ledger-data.js"></script>
+  <script>
+    const store = window.tradegoPayoutLedgerStore;
+    let reserves = store.load('tradego_ledger_reserves', window.TRADEGO_LEDGER_RESERVES);
+    let quickRange = 'all';
+    let currentNo = '';
+    let releasingNo = '';
+
+    const SOURCE_TYPE = { 1: '交易自动计提', 2: '可用余额人工转入', 3: '线下打款存入', 4: '结算缺口自动补足' };
+    const RESERVE_STATUS = {
+      1: ['锁定中', 'badge-warn'],
+      2: ['部分释放', 'badge-indigo'],
+      3: ['已全部释放', 'badge-ok'],
+      4: ['已扣抵完结', 'badge-slate'],
+      5: ['暂停释放', 'badge-err'],
+    };
+    const TODAY_END = '2026-12-10 23:59:59';
+
+    function esc(s) {
+      return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+    function toast(message) {
+      if (window.parent !== window) window.parent.postMessage({ type: 'admin:toast', message }, '*');
+      else alert(message);
+    }
+    function openMenu(key) {
+      if (window.parent !== window) window.parent.postMessage({ type: 'admin:open-menu', key }, '*');
+      else location.href = `./${key === 'ledger' ? 'ledger-entries' : key}.html`;
+    }
+    function save() { store.save('tradego_ledger_reserves', reserves); }
+
+    function isMatured(r) {
+      return r.reserve_type === 1 && Number(r.remain_amount) > 0 && r.status !== 5 && r.release_at && r.release_at <= TODAY_END;
+    }
+
+    function setQuickTime(r) {
+      quickRange = r;
+      document.querySelectorAll('.tq-btn').forEach((b) => b.classList.toggle('active', b.dataset.range === r));
+      document.getElementById('f-start').value = '';
+      document.getElementById('f-end').value = '';
+      render();
+    }
+    function onCustomTime() {
+      quickRange = 'custom';
+      document.querySelectorAll('.tq-btn').forEach((b) => b.classList.remove('active'));
+      render();
+    }
+    function resetFilters() {
+      ['f-q', 'f-merchant', 'f-ccy', 'f-type', 'f-source', 'f-status', 'f-start', 'f-end'].forEach((id) => {
+        document.getElementById(id).value = '';
+      });
+      setQuickTime('all');
+    }
+
+    function getFiltered() {
+      const q = document.getElementById('f-q').value.trim().toLowerCase();
+      const mid = document.getElementById('f-merchant').value;
+      const ccy = document.getElementById('f-ccy').value;
+      const tp = document.getElementById('f-type').value;
+      const src = document.getElementById('f-source').value;
+      const st = document.getElementById('f-status').value;
+      const sv = document.getElementById('f-start').value;
+      const ev = document.getElementById('f-end').value;
+
+      return reserves.filter((r) => {
+        if (mid && String(r.merchant_id) !== mid) return false;
+        if (ccy && r.currency !== ccy) return false;
+        if (tp && String(r.reserve_type) !== tp) return false;
+        if (src && String(r.source_type) !== src) return false;
+        if (st && String(r.status) !== st) return false;
+        if (q) {
+          const hay = [r.reserve_no, r.biz_no, r.merchant_no, r.merchant_name, r.hold_journal_no, r.release_journal_no || '', r.remark].join(' ').toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        if (quickRange === 'matured' && !isMatured(r)) return false;
+        if (quickRange === 'upcoming' && !(Number(r.remain_amount) > 0 && !isMatured(r))) return false;
+        if (quickRange === 'custom') {
+          if (!r.release_at) return false;
+          if (sv && r.release_at < sv.replace('T', ' ')) return false;
+          if (ev && r.release_at > ev.replace('T', ' ') + ':59') return false;
+        }
+        return true;
+      });
+    }
+
+    function render() {
+      const rollCnt = reserves.filter((r) => r.reserve_type === 1).length;
+      const fixCnt = reserves.filter((r) => r.reserve_type === 2).length;
+      document.getElementById('kpi-total').textContent = reserves.length;
+      document.getElementById('kpi-type-split').textContent = `滚动 ${rollCnt} / 定额 ${fixCnt}`;
+      document.getElementById('kpi-active').textContent = reserves.filter((r) => r.status === 1 || r.status === 2).length;
+      document.getElementById('kpi-matured').textContent = reserves.filter(isMatured).length;
+      document.getElementById('kpi-closed').textContent = reserves.filter((r) => r.status === 3 || r.status === 4).length;
+
+      const rows = getFiltered();
+      const tbody = document.getElementById('reserves-tbody');
+      if (!rows.length) {
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#94a3b8;padding:30px;">暂无匹配的保证金记录</td></tr>';
+        return;
+      }
+      tbody.innerHTML = rows.map((r) => {
+        const st = RESERVE_STATUS[r.status] || ['未知', 'badge-slate'];
+        const matured = isMatured(r);
+        return `
+          <tr>
+            <td>
+              <span class="order-link mono" onclick="openDrawer('${esc(r.reserve_no)}')">${esc(r.reserve_no)}</span>
+              <div class="sub-id mono">关联：${esc(r.biz_no || '—')}</div>
+            </td>
+            <td><strong>${esc(r.merchant_no)}</strong><div class="sub-id">${esc(r.merchant_name)}</div></td>
+            <td>
+              <span class="badge ${r.reserve_type === 1 ? 'badge-warn' : 'badge-indigo'}">${r.reserve_type === 1 ? '滚动保证金' : '人工定额保证金'}</span>
+              <div class="sub-id">${esc(SOURCE_TYPE[r.source_type] || '—')}</div>
+            </td>
+            <td class="mono" style="font-size:12px;">
+              <div>初始 <strong>${store.fmtNum(r.amount)} ${esc(r.currency)}</strong></div>
+              <div class="sub-id">已释 ${store.fmtNum(r.released_amount)} / 抵损 ${store.fmtNum(r.deducted_amount)} / <strong style="color:#b45309;">余 ${store.fmtNum(r.remain_amount)}</strong></div>
+            </td>
+            <td class="mono" style="font-size:12px;">
+              ${r.release_at ? esc(r.release_at) : '<span style="color:#64748b;">长期定额锁定</span>'}
+              ${matured ? '<div><span class="badge badge-ok" style="margin-top:3px;font-size:10px;">已到期可释放</span></div>' : ''}
+            </td>
+            <td>
+              <span class="badge ${st[1]} badge-dot">${st[0]}</span>
+              <div class="sub-id mono">锁：${esc(r.hold_journal_no || '—')}</div>
+              ${r.release_journal_no ? `<div class="sub-id mono" style="color:#4f46e5;">释：${esc(r.release_journal_no)}</div>` : ''}
+            </td>
+            <td style="max-width:210px;font-size:12px;color:#475569;">${esc(r.remark)}</td>
+            <td style="text-align:right;white-space:nowrap;">
+              <button type="button" class="btn btn-soft btn-sm" onclick="openDrawer('${esc(r.reserve_no)}')">详情</button>
+              ${Number(r.remain_amount) > 0 && r.status !== 5 ? `<button type="button" class="btn btn-primary btn-sm" onclick="openReleaseModal('${esc(r.reserve_no)}')">释放</button>` : ''}
+              ${Number(r.remain_amount) > 0 ? `<button type="button" class="btn btn-secondary btn-sm" onclick="togglePause('${esc(r.reserve_no)}')">${r.status === 5 ? '恢复' : '暂停'}</button>` : ''}
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function openDrawer(no) {
+      const r = reserves.find((x) => x.reserve_no === no);
+      if (!r) return;
+      currentNo = no;
+      const st = RESERVE_STATUS[r.status] || ['未知', 'badge-slate'];
+      document.getElementById('d-no').textContent = r.reserve_no;
+      document.getElementById('d-type').innerHTML = `<span class="badge ${r.reserve_type === 1 ? 'badge-warn' : 'badge-indigo'}">${r.reserve_type === 1 ? '滚动保证金' : '人工定额保证金'}</span>`;
+      document.getElementById('d-status').innerHTML = `<span class="badge ${st[1]} badge-dot">${st[0]}</span>`;
+      document.getElementById('d-sub').textContent = `${r.merchant_no} · ${r.merchant_name} · 来源：${SOURCE_TYPE[r.source_type] || '-'}`;
+
+      document.getElementById('d-body').innerHTML = `
+        <div class="kv-grid">
+          <div class="kv-box"><div class="k">初始锁定金额</div><div class="v mono">${store.fmtNum(r.amount)} ${esc(r.currency)}</div></div>
+          <div class="kv-box"><div class="k">累计已释放</div><div class="v mono" style="color:#047857;">${store.fmtNum(r.released_amount)} ${esc(r.currency)}</div></div>
+          <div class="kv-box"><div class="k">累计抵扣违约损失</div><div class="v mono" style="color:#be123c;">${store.fmtNum(r.deducted_amount)} ${esc(r.currency)}</div></div>
+          <div class="kv-box"><div class="k">当前剩余锁定</div><div class="v mono" style="color:#b45309;">${store.fmtNum(r.remain_amount)} ${esc(r.currency)}</div></div>
+          <div class="kv-box"><div class="k">关联业务单号</div><div class="v mono">${esc(r.biz_no || '—')}</div></div>
+          <div class="kv-box"><div class="k">计划释放时间</div><div class="v mono">${esc(r.release_at || '定额长期锁定')}</div></div>
+          <div class="kv-box"><div class="k">锁定记账凭证</div><div class="v mono">${esc(r.hold_journal_no || '—')}</div></div>
+          <div class="kv-box"><div class="k">最近释放凭证</div><div class="v mono">${esc(r.release_journal_no || '—')}</div></div>
+          <div class="kv-box"><div class="k">资金来源</div><div class="v">${esc(SOURCE_TYPE[r.source_type] || '—')}</div></div>
+        </div>
+        <div class="kv-box"><div class="k">说明与备注</div><div class="v" style="font-weight:500;">${esc(r.remark || '—')}</div></div>
+      `;
+
+      document.getElementById('d-foot').innerHTML = `
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          ${Number(r.remain_amount) > 0 && r.status !== 5 ? `<button type="button" class="btn btn-primary btn-sm" onclick="openReleaseModal('${esc(r.reserve_no)}')">🔓 释放至可用池</button>` : ''}
+          ${Number(r.remain_amount) > 0 ? `<button type="button" class="btn btn-secondary btn-sm" onclick="togglePause('${esc(r.reserve_no)}')">${r.status === 5 ? '▶ 恢复释放' : '⏸ 暂停释放'}</button>` : ''}
+          <button type="button" class="btn btn-soft btn-sm" onclick="openMenu('ledger')">📒 查看总账凭证</button>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="closeDrawer()">关闭</button>
+      `;
+      document.getElementById('detail-drawer').classList.add('open');
+    }
+    function closeDrawer() {
+      document.getElementById('detail-drawer').classList.remove('open');
+      currentNo = '';
+    }
+
+    function openReleaseModal(no) {
+      const r = reserves.find((x) => x.reserve_no === no);
+      if (!r || Number(r.remain_amount) <= 0) return;
+      releasingNo = no;
+      document.getElementById('rel-summary').innerHTML = `
+        <strong>${esc(r.reserve_no)}</strong> · ${esc(r.merchant_no)} (${esc(r.merchant_name)})<br/>
+        当前剩余锁定：<strong class="mono" style="color:#b45309;">${store.fmtNum(r.remain_amount)} ${esc(r.currency)}</strong>（${r.reserve_type === 1 ? '滚动保证金池' : '定额保证金池'} → 可用余额池）
+      `;
+      document.getElementById('rel-amount').value = Number(r.remain_amount).toFixed(2);
+      document.getElementById('rel-note').value = '审批释放保证金退回商户可用池';
+      document.getElementById('release-modal').classList.add('open');
+    }
+    function closeReleaseModal() {
+      document.getElementById('release-modal').classList.remove('open');
+      releasingNo = '';
+    }
+
+    function submitRelease() {
+      const r = reserves.find((x) => x.reserve_no === releasingNo);
+      if (!r) return;
+      const amt = Number(document.getElementById('rel-amount').value || 0);
+      const remain = Number(r.remain_amount);
+      if (amt <= 0 || amt > remain + 0.0001) {
+        toast(`释放金额必须大于 0 且不超过剩余锁定额 ${store.fmtNum(remain)} ${r.currency}`);
+        return;
+      }
+      const now = store.nowStr();
+      const jno = store.genJournalNo();
+      const bizType = r.reserve_type === 1 ? 'ROLLING_RELEASE' : 'FIXED_RELEASE';
+      const poolType = r.reserve_type === 1 ? 4 : 5;
+      const note = document.getElementById('rel-note').value.trim() || '释放保证金回可用池';
+      const nextRemain = Math.max(0, remain - amt);
+
+      r.released_amount = (Number(r.released_amount) + amt).toFixed(2);
+      r.remain_amount = nextRemain.toFixed(2);
+      r.release_journal_no = jno;
+      r.status = nextRemain <= 0.001 ? 3 : 2;
+      r.remark = `${note} (${now}, ${jno})`;
+
+      store.appendJournal(
+        { journal_no: jno, biz_type: bizType, biz_no: r.reserve_no, sub_seq: Math.floor(Math.random() * 90 + 1), merchant_id: r.merchant_id, merchant_no: r.merchant_no, merchant_name: r.merchant_name, currency: r.currency, total_amount: amt.toFixed(2), status: 1, reversed_journal_no: '', operator: 'ops_superadmin', remark: `${r.reserve_no} ${note}`, posted_at: now },
+        [
+          { entry_no: 'LE' + Date.now() + '1', journal_no: jno, owner_type: 1, owner_id: r.merchant_id, owner_label: `${r.merchant_no} · ${r.merchant_name}`, currency: r.currency, pool_type: poolType, direction: 2, biz_type: bizType, biz_no: r.reserve_no, amount: amt.toFixed(2), balance_before: remain.toFixed(2), balance_after: nextRemain.toFixed(2), remark: '扣减保证金池', created_at: now },
+          { entry_no: 'LE' + Date.now() + '2', journal_no: jno, owner_type: 1, owner_id: r.merchant_id, owner_label: `${r.merchant_no} · ${r.merchant_name}`, currency: r.currency, pool_type: 1, direction: 1, biz_type: bizType, biz_no: r.reserve_no, amount: amt.toFixed(2), balance_before: '184250.80', balance_after: (184250.8 + amt).toFixed(2), remark: '保证金释放转入商户可用池', created_at: now },
+        ]
+      );
+      save();
+      closeReleaseModal();
+      render();
+      if (currentNo === r.reserve_no) openDrawer(r.reserve_no);
+      toast(`保证金 ${r.reserve_no} 已释放 ${store.fmtNum(amt)} ${r.currency} 至可用池 (${jno})`);
+    }
+
+    function togglePause(no) {
+      const r = reserves.find((x) => x.reserve_no === no);
+      if (!r || Number(r.remain_amount) <= 0) return;
+      if (r.status === 5) {
+        r.status = Number(r.released_amount) > 0 ? 2 : 1;
+        r.remark = '风控已解除暂停，恢复正常到期释放';
+      } else {
+        r.status = 5;
+        r.remark = '风控人工暂停释放，待争议风险排查完毕';
+      }
+      save();
+      render();
+      if (currentNo === no) openDrawer(no);
+      toast(`保证金 ${no} 已${r.status === 5 ? '暂停释放' : '恢复释放'}`);
+    }
+
+    function openCreateModal() { document.getElementById('create-modal').classList.add('open'); }
+    function closeCreateModal() { document.getElementById('create-modal').classList.remove('open'); }
+
+    function submitCreate() {
+      const [mid, mno, mname] = document.getElementById('c-merchant').value.split('|');
+      const ccy = document.getElementById('c-ccy').value;
+      const src = Number(document.getElementById('c-source').value);
+      const amt = Number(document.getElementById('c-amount').value || 0);
+      if (amt <= 0) { toast('请输入有效的锁定金额'); return; }
+      const now = store.nowStr();
+      const rsNo = 'RS261210' + String(Math.floor(1000 + Math.random() * 8999));
+      const jno = store.genJournalNo();
+      const remark = document.getElementById('c-remark').value.trim() || '运营人工锁定定额保证金';
+      reserves.unshift({
+        reserve_no: rsNo, merchant_id: Number(mid), merchant_no: mno, merchant_name: mname,
+        currency: ccy, reserve_type: 2, source_type: src, biz_no: 'ADJ' + rsNo.slice(2),
+        amount: amt.toFixed(2), released_amount: '0.00', deducted_amount: '0.00', remain_amount: amt.toFixed(2),
+        release_at: '', status: 1, hold_journal_no: jno, release_journal_no: '', remark,
+      });
+      store.appendJournal(
+        { journal_no: jno, biz_type: 'FIXED_HOLD', biz_no: rsNo, sub_seq: 0, merchant_id: Number(mid), merchant_no: mno, merchant_name: mname, currency: ccy, total_amount: amt.toFixed(2), status: 1, reversed_journal_no: '', operator: 'ops_superadmin', remark: `新增人工定额保证金 ${rsNo}：${remark}`, posted_at: now },
+        [
+          { entry_no: 'LE' + Date.now() + '1', journal_no: jno, owner_type: src === 2 ? 1 : 3, owner_id: src === 2 ? Number(mid) : 0, owner_label: src === 2 ? `${mno} · ${mname}` : 'PLATFORM · 平台保证金收款户', currency: ccy, pool_type: 1, direction: 2, biz_type: 'FIXED_HOLD', biz_no: rsNo, amount: amt.toFixed(2), balance_before: '184250.80', balance_after: (184250.8 - amt).toFixed(2), remark: src === 2 ? '从商户可用余额划转' : '线下打款存入保证金', created_at: now },
+          { entry_no: 'LE' + Date.now() + '2', journal_no: jno, owner_type: 1, owner_id: Number(mid), owner_label: `${mno} · ${mname}`, currency: ccy, pool_type: 5, direction: 1, biz_type: 'FIXED_HOLD', biz_no: rsNo, amount: amt.toFixed(2), balance_before: '5000.00', balance_after: (5000 + amt).toFixed(2), remark: '入人工定额保证金池', created_at: now },
+        ]
+      );
+      save();
+      closeCreateModal();
+      render();
+      toast(`已新增人工定额保证金 ${rsNo} (${store.fmtNum(amt)} ${ccy})，凭证 ${jno}`);
+    }
+
+    function exportCsv() {
+      const rows = getFiltered();
+      const head = ['保证金编号', '商户号', '商户名', '类型', '来源', '币种', '初始金额', '已释放', '已抵损', '剩余锁定', '计划释放时间', '状态', '锁定凭证', '释放凭证', '备注'];
+      const data = rows.map((r) => [
+        r.reserve_no, r.merchant_no, r.merchant_name,
+        r.reserve_type === 1 ? '滚动保证金' : '人工定额保证金',
+        SOURCE_TYPE[r.source_type] || '', r.currency, r.amount, r.released_amount, r.deducted_amount, r.remain_amount,
+        r.release_at || '长期定额', (RESERVE_STATUS[r.status] || [])[0] || r.status,
+        r.hold_journal_no, r.release_journal_no || '', r.remark,
+      ]);
+      const csv = '\uFEFF' + [head, ...data].map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+      a.download = `ledger_reserves_${Date.now()}.csv`;
+      a.click();
+      toast(`已导出 ${rows.length} 条保证金记录 CSV`);
+    }
+
+    render();
+  </script>
+</body>
+</html>

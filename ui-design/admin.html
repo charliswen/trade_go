@@ -110,6 +110,14 @@
           <span class="nav-btn-left"><span>💰</span><span class="hide-collapsed">成本变更记录</span></span>
           <span class="done-dot hide-collapsed" title="已精修"></span>
         </button>
+        <button class="nav-btn" data-menu="channel-logs" onclick="openMenuTab('channel-logs')">
+          <span class="nav-btn-left"><span>📡</span><span class="hide-collapsed">上游交互报文日志</span></span>
+          <span class="done-dot hide-collapsed" title="已精修"></span>
+        </button>
+        <button class="nav-btn" data-menu="channel-dicts" onclick="openMenuTab('channel-dicts')">
+          <span class="nav-btn-left"><span>📚</span><span class="hide-collapsed">通道字典与运维配置</span></span>
+          <span class="done-dot hide-collapsed" title="已精修"></span>
+        </button>
 
         <div class="nav-cat hide-collapsed">商户管理</div>
         <button class="nav-btn" data-menu="merchants" onclick="openMenuTab('merchants')">
@@ -120,16 +128,111 @@
           <span class="nav-btn-left"><span>📁</span><span class="hide-collapsed">商户组管理</span></span>
           <span class="done-dot hide-collapsed" title="已精修"></span>
         </button>
+        <button class="nav-btn" data-menu="merchant-templates-batch" onclick="openMenuTab('merchant-templates-batch')">
+          <span class="nav-btn-left"><span>🧩</span><span class="hide-collapsed">配置模板与批量修改</span></span>
+          <span class="done-dot hide-collapsed" title="已精修"></span>
+        </button>
+        <button class="nav-btn" data-menu="merchant-funds" onclick="openMenuTab('merchant-funds')">
+          <span class="nav-btn-left"><span>💰</span><span class="hide-collapsed">资金调拨（内充/调账）</span></span>
+          <span class="done-dot hide-collapsed" title="已精修"></span>
+        </button>
+        <button class="nav-btn" data-menu="merchant-login-logs" onclick="openMenuTab('merchant-login-logs')">
+          <span class="nav-btn-left"><span>🔐</span><span class="hide-collapsed">商户登录日志</span></span>
+          <span class="done-dot hide-collapsed" title="已精修"></span>
+        </button>
+        <button class="nav-btn" data-menu="merchant-operate-logs" onclick="openMenuTab('merchant-operate-logs')">
+          <span class="nav-btn-left"><span>📋</span><span class="hide-collapsed">商户操作日志</span></span>
+          <span class="done-dot hide-collapsed" title="已精修"></span>
+        </button>
 
         <div class="nav-cat hide-collapsed">交易与清算</div>
         <button class="nav-btn" data-menu="payin" onclick="openMenuTab('payin')">
-          <span class="nav-btn-left"><span>💳</span><span class="hide-collapsed">代收 / 退款与拒付</span></span>
+          <span class="nav-btn-left"><span>💳</span><span class="hide-collapsed">代收订单</span></span>
+          <span class="done-dot hide-collapsed" title="已精修"></span>
+        </button>
+        <button class="nav-btn" data-menu="payin-refunds" onclick="openMenuTab('payin-refunds')">
+          <span class="nav-btn-left"><span>↩️</span><span class="hide-collapsed">退款管理</span></span>
+          <span class="done-dot hide-collapsed" title="已精修"></span>
+        </button>
+        <button class="nav-btn" data-menu="payin-pre-disputes" onclick="openMenuTab('payin-pre-disputes')">
+          <span class="nav-btn-left"><span>⚠️</span><span class="hide-collapsed">预拒付管理</span></span>
+          <span class="done-dot hide-collapsed" title="已精修"></span>
+        </button>
+        <button class="nav-btn" data-menu="payin-disputes" onclick="openMenuTab('payin-disputes')">
+          <span class="nav-btn-left"><span>⚖️</span><span class="hide-collapsed">正式拒付管理</span></span>
+          <span class="done-dot hide-collapsed" title="已精修"></span>
         </button>
         <button class="nav-btn" data-menu="payout" onclick="openMenuTab('payout')">
-          <span class="nav-btn-left"><span>💸</span><span class="hide-collapsed">代付审核与冲正</span></span>
+          <span class="nav-btn-left"><span>💸</span><span class="hide-collapsed">代付订单与审单</span></span>
+          <span class="done-dot hide-collapsed" title="已精修"></span>
+        </button>
+        <button class="nav-btn" data-menu="payout-batches" onclick="openMenuTab('payout-batches')">
+          <span class="nav-btn-left"><span>📦</span><span class="hide-collapsed">批量代付批次</span></span>
+          <span class="done-dot hide-collapsed" title="已精修"></span>
+        </button>
+        <button class="nav-btn" data-menu="withdraw-orders" onclick="openMenuTab('withdraw-orders')">
+          <span class="nav-btn-left"><span>🏦</span><span class="hide-collapsed">提现管理</span></span>
+          <span class="done-dot hide-collapsed" title="已精修"></span>
         </button>
         <button class="nav-btn" data-menu="ledger" onclick="openMenuTab('ledger')">
-          <span class="nav-btn-left"><span>📒</span><span class="hide-collapsed">六池总账与对账</span></span>
+          <span class="nav-btn-left"><span>📒</span><span class="hide-collapsed">资金流水与总账</span></span>
+          <span class="done-dot hide-collapsed" title="已精修"></span>
+        </button>
+        <button class="nav-btn" data-menu="ledger-reserves" onclick="openMenuTab('ledger-reserves')">
+          <span class="nav-btn-left"><span>🛡️</span><span class="hide-collapsed">保证金记录</span></span>
+          <span class="done-dot hide-collapsed" title="已精修"></span>
+        </button>
+        <button class="nav-btn" data-menu="ledger-freezes" onclick="openMenuTab('ledger-freezes')">
+          <span class="nav-btn-left"><span>🔒</span><span class="hide-collapsed">冻结 / 解冻记录</span></span>
+          <span class="done-dot hide-collapsed" title="已精修"></span>
+        </button>
+        <button class="nav-btn" data-menu="ledger-reconcile" onclick="openMenuTab('ledger-reconcile')">
+          <span class="nav-btn-left"><span>🧮</span><span class="hide-collapsed">日终三方对账</span></span>
+          <span class="done-dot hide-collapsed" title="已精修"></span>
+        </button>
+        <button class="nav-btn" data-menu="commission-config" onclick="openMenuTab('commission-config')">
+          <span class="nav-btn-left"><span>📐</span><span class="hide-collapsed">返佣规则与方案</span></span>
+          <span class="done-dot hide-collapsed" title="已精修"></span>
+        </button>
+        <button class="nav-btn" data-menu="holiday-calendar" onclick="openMenuTab('holiday-calendar')">
+          <span class="nav-btn-left"><span>📅</span><span class="hide-collapsed">清结算节假日日历</span></span>
+          <span class="done-dot hide-collapsed" title="已精修"></span>
+        </button>
+
+        <div class="nav-cat hide-collapsed">统计与财务报表</div>
+        <button class="nav-btn" data-menu="report-trade-profit" onclick="openMenuTab('report-trade-profit')">
+          <span class="nav-btn-left"><span>📊</span><span class="hide-collapsed">交易与毛利报表</span></span>
+          <span class="done-dot hide-collapsed" title="已精修"></span>
+        </button>
+        <button class="nav-btn" data-menu="report-balance-daily" onclick="openMenuTab('report-balance-daily')">
+          <span class="nav-btn-left"><span>📑</span><span class="hide-collapsed">商户余额日终快照</span></span>
+          <span class="done-dot hide-collapsed" title="已精修"></span>
+        </button>
+        <button class="nav-btn" data-menu="report-agent-commission" onclick="openMenuTab('report-agent-commission')">
+          <span class="nav-btn-left"><span>🤝</span><span class="hide-collapsed">代理返佣报表</span></span>
+          <span class="done-dot hide-collapsed" title="已精修"></span>
+        </button>
+        <button class="nav-btn" data-menu="report-dispute-monthly" onclick="openMenuTab('report-dispute-monthly')">
+          <span class="nav-btn-left"><span>🛡️</span><span class="hide-collapsed">拒付率合规月报</span></span>
+          <span class="done-dot hide-collapsed" title="已精修"></span>
+        </button>
+        <button class="nav-btn" data-menu="report-exports" onclick="openMenuTab('report-exports')">
+          <span class="nav-btn-left"><span>📦</span><span class="hide-collapsed">异步导出中心</span></span>
+          <span class="done-dot hide-collapsed" title="已精修"></span>
+        </button>
+
+        <div class="nav-cat hide-collapsed">风控与预警</div>
+        <button class="nav-btn" data-menu="risk-rules" onclick="openMenuTab('risk-rules')">
+          <span class="nav-btn-left"><span>🛡️</span><span class="hide-collapsed">事前风控规则与策略</span></span>
+          <span class="done-dot hide-collapsed" title="已精修"></span>
+        </button>
+        <button class="nav-btn" data-menu="risk-lists" onclick="openMenuTab('risk-lists')">
+          <span class="nav-btn-left"><span>🚫</span><span class="hide-collapsed">黑白灰名单与卡画像</span></span>
+          <span class="done-dot hide-collapsed" title="已精修"></span>
+        </button>
+        <button class="nav-btn" data-menu="risk-alerts" onclick="openMenuTab('risk-alerts')">
+          <span class="nav-btn-left"><span>🚨</span><span class="hide-collapsed">评估流水与运营预警</span></span>
+          <span class="done-dot hide-collapsed" title="已精修"></span>
         </button>
 
         <div class="nav-cat hide-collapsed">稳定性与运维</div>
@@ -138,7 +241,12 @@
           <span class="done-dot hide-collapsed" title="已精修"></span>
         </button>
         <button class="nav-btn" data-menu="monitor" onclick="openMenuTab('monitor')">
-          <span class="nav-btn-left"><span>🛡️</span><span class="hide-collapsed">回调队列与容灾探活</span></span>
+          <span class="nav-btn-left"><span>🔔</span><span class="hide-collapsed">回调队列与容灾探活</span></span>
+          <span class="done-dot hide-collapsed" title="已精修"></span>
+        </button>
+        <button class="nav-btn" data-menu="im-governance" onclick="openMenuTab('im-governance')">
+          <span class="nav-btn-left"><span>🤖</span><span class="hide-collapsed">IM 群机器人治理</span></span>
+          <span class="done-dot hide-collapsed" title="已精修"></span>
         </button>
       </nav>
     </aside>
@@ -195,16 +303,41 @@
       merchants:     { id: 'merchants',    title: '商户列表',       url: './admin-pages/merchants.html',           menu: 'merchants',    pinned: false },
       'merchant-trade': { id: 'merchant-trade:M1090', title: '收付配置: M1090', url: './admin-pages/merchant-trade-config.html?id=1090', menu: 'merchants', pinned: false },
       groups:        { id: 'groups',       title: '商户组管理',     url: './admin-pages/merchant-groups.html',     menu: 'groups',       pinned: false },
+      'merchant-templates-batch': { id: 'merchant-templates-batch', title: '配置模板与批量修改', url: './admin-pages/merchant-templates-batch.html', menu: 'merchant-templates-batch', pinned: false },
       'group-trade':  { id: 'group-trade:1',  title: '收付配置: 拉美 VIP 大客组', url: './admin-pages/merchant-group-trade-config.html?id=1', menu: 'groups', pinned: false },
+      'merchant-funds':        { id: 'merchant-funds',        title: '商户资金调拨', url: './admin-pages/merchant-funds.html',        menu: 'merchant-funds',        pinned: false },
+      'merchant-login-logs':   { id: 'merchant-login-logs',   title: '商户登录日志', url: './admin-pages/merchant-login-logs.html',   menu: 'merchant-login-logs',   pinned: false },
+      'merchant-operate-logs': { id: 'merchant-operate-logs', title: '商户操作日志', url: './admin-pages/merchant-operate-logs.html', menu: 'merchant-operate-logs', pinned: false },
       routing:           { id: 'routing',         title: '智能路由策略',   url: './admin-pages/routing.html',         menu: 'routing',         pinned: false },
       'circuit-breaker': { id: 'circuit-breaker', title: '通道熔断监控',   url: './admin-pages/circuit-breaker.html', menu: 'circuit-breaker', pinned: false },
       'routing-events':    { id: 'routing-events',    title: '熔断与切换日志', url: './admin-pages/routing-events.html',    menu: 'routing-events',    pinned: false },
-      'channel-cost-logs': { id: 'channel-cost-logs', title: '成本变更记录',   url: './admin-pages/channel-cost-logs.html', menu: 'channel-cost-logs', pinned: false },
-      payin:     { id: 'payin',     title: '代收 / 退款与拒付', url: './admin-pages/module-preview.html?m=payin',     menu: 'payin',     pinned: false },
-      payout:    { id: 'payout',    title: '代付审核与冲正',   url: './admin-pages/module-preview.html?m=payout',    menu: 'payout',    pinned: false },
-      ledger:    { id: 'ledger',    title: '六池总账与对账',   url: './admin-pages/module-preview.html?m=ledger',    menu: 'ledger',    pinned: false },
+      'channel-cost-logs': { id: 'channel-cost-logs', title: '成本变更记录',       url: './admin-pages/channel-cost-logs.html', menu: 'channel-cost-logs', pinned: false },
+      'channel-logs':      { id: 'channel-logs',      title: '上游交互报文日志',   url: './admin-pages/channel-logs.html',      menu: 'channel-logs',      pinned: false },
+      'channel-dicts':     { id: 'channel-dicts',     title: '通道字典与运维配置', url: './admin-pages/channel-dicts.html',     menu: 'channel-dicts',     pinned: false },
+      payin:                { id: 'payin',              title: '代收订单',           url: './admin-pages/payin-orders.html',       menu: 'payin',              pinned: false },
+      'payin-refunds':      { id: 'payin-refunds',      title: '退款管理',           url: './admin-pages/payin-refunds.html',      menu: 'payin-refunds',      pinned: false },
+      'payin-pre-disputes': { id: 'payin-pre-disputes', title: '预拒付管理',         url: './admin-pages/payin-pre-disputes.html', menu: 'payin-pre-disputes', pinned: false },
+      'payin-disputes':     { id: 'payin-disputes',     title: '正式拒付管理',       url: './admin-pages/payin-disputes.html',     menu: 'payin-disputes',     pinned: false },
+      payout:               { id: 'payout',             title: '代付订单与审单',     url: './admin-pages/payout-orders.html',      menu: 'payout',             pinned: false },
+      'payout-batches':     { id: 'payout-batches',     title: '批量代付批次',       url: './admin-pages/payout-batches.html',     menu: 'payout-batches',     pinned: false },
+      'withdraw-orders':    { id: 'withdraw-orders',    title: '提现管理',           url: './admin-pages/withdraw-orders.html',    menu: 'withdraw-orders',    pinned: false },
+      ledger:               { id: 'ledger',             title: '资金流水与总账',     url: './admin-pages/ledger-entries.html',     menu: 'ledger',             pinned: false },
+      'ledger-reserves':    { id: 'ledger-reserves',    title: '保证金记录',         url: './admin-pages/ledger-reserves.html',    menu: 'ledger-reserves',    pinned: false },
+      'ledger-freezes':         { id: 'ledger-freezes',         title: '冻结 / 解冻记录',  url: './admin-pages/ledger-freezes.html',          menu: 'ledger-freezes',         pinned: false },
+      'ledger-reconcile':       { id: 'ledger-reconcile',       title: '日终三方对账',     url: './admin-pages/ledger-reconcile.html',        menu: 'ledger-reconcile',       pinned: false },
+      'commission-config':      { id: 'commission-config',      title: '返佣规则与方案',   url: './admin-pages/commission-config.html',       menu: 'commission-config',      pinned: false },
+      'holiday-calendar':       { id: 'holiday-calendar',       title: '清结算节假日日历', url: './admin-pages/holiday-calendar.html',        menu: 'holiday-calendar',       pinned: false },
+      'report-trade-profit':    { id: 'report-trade-profit',    title: '交易与毛利报表',   url: './admin-pages/report-trade-profit.html',     menu: 'report-trade-profit',    pinned: false },
+      'report-balance-daily':   { id: 'report-balance-daily',   title: '商户余额日终快照', url: './admin-pages/report-balance-daily.html',    menu: 'report-balance-daily',   pinned: false },
+      'report-agent-commission':{ id: 'report-agent-commission',title: '代理返佣报表',     url: './admin-pages/report-agent-commission.html', menu: 'report-agent-commission',pinned: false },
+      'report-dispute-monthly': { id: 'report-dispute-monthly', title: '拒付率合规月报',   url: './admin-pages/report-dispute-monthly.html',  menu: 'report-dispute-monthly', pinned: false },
+      'report-exports':         { id: 'report-exports',         title: '异步导出中心',     url: './admin-pages/report-exports.html',          menu: 'report-exports',         pinned: false },
+      'risk-rules':     { id: 'risk-rules',    title: '事前风控规则与策略', url: './admin-pages/risk-rules.html',     menu: 'risk-rules',    pinned: false },
+      'risk-lists':     { id: 'risk-lists',    title: '黑白灰名单与卡画像', url: './admin-pages/risk-lists.html',     menu: 'risk-lists',    pinned: false },
+      'risk-alerts':    { id: 'risk-alerts',   title: '评估流水与运营预警', url: './admin-pages/risk-alerts.html',    menu: 'risk-alerts',   pinned: false },
       domains:   { id: 'domains',   title: '域名管理',         url: './admin-pages/domains.html',                    menu: 'domains',   pinned: false },
-      monitor:   { id: 'monitor',   title: '回调队列与容灾探活', url: './admin-pages/module-preview.html?m=monitor', menu: 'monitor',   pinned: false },
+      monitor:          { id: 'monitor',       title: '回调队列与容灾探活', url: './admin-pages/notify-monitor.html', menu: 'monitor',       pinned: false },
+      'im-governance':  { id: 'im-governance', title: 'IM 群机器人治理',    url: './admin-pages/im-governance.html',  menu: 'im-governance', pinned: false },
     };
 
     const tabs = []; // { id, title, url, menu, pinned, frameEl }
@@ -339,8 +472,8 @@
     window.addEventListener('message', (e) => {
       const data = e.data;
       if (!data || typeof data !== 'object') return;
-      if (data.type === 'admin:open-menu' && data.key) {
-        openMenuTab(data.key);
+      if ((data.type === 'admin:open-menu' && data.key) || (data.type === 'tradego-open-menu' && data.menu)) {
+        openMenuTab(data.key || data.menu);
       } else if (data.type === 'admin:open-tab' && data.id && data.url) {
         openOrFocusTab({
           id: data.id,

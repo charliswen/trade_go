@@ -1,0 +1,585 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>批量代付批次管理</title>
+  <link rel="stylesheet" href="../tokens.css" />
+  <style>
+    body { padding: 24px 28px 80px; background: var(--e-canvas); }
+    .page-header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 18px; }
+    .page-header h1 { margin: 4px 0 4px; font-size: 20px; font-weight: 700; color: #0f172a; }
+    .page-header p { margin: 0; font-size: 12.5px; color: #64748b; }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(205px, 1fr)); gap: 14px; margin-bottom: 16px; }
+    .kpi-card { padding: 16px 19px; display: flex; flex-direction: column; gap: 6px; }
+    .kpi-head { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: #64748b; font-weight: 500; }
+    .kpi-val { font-size: 22px; font-weight: 700; color: #0f172a; }
+    .kpi-foot { padding-top: 8px; border-top: 1px solid #f2f3f8; font-size: 11.5px; color: #64748b; display: flex; justify-content: space-between; }
+
+    .filter-card { padding: 13px 16px; margin-bottom: 14px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+    .filter-left { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: 1; }
+    .filter-card .input, .filter-card .select { height: 34px; font-size: 12.5px; }
+    .sub-id { font-size: 11px; color: #64748b; margin-top: 2px; word-break: break-all; }
+    .order-link { color: #4f46e5; font-weight: 700; cursor: pointer; }
+    .order-link:hover { text-decoration: underline; }
+
+    .prog-wrap { min-width: 170px; }
+    .prog-bar { height: 7px; border-radius: 999px; background: #eef1f6; overflow: hidden; display: flex; margin: 5px 0 4px; }
+    .prog-ok { background: #10b981; }
+    .prog-proc { background: #6366f1; }
+    .prog-fail { background: #ef4444; }
+    .prog-nums { display: flex; justify-content: space-between; font-size: 11px; color: #64748b; }
+
+    .drawer-backdrop { display: none; position: fixed; inset: 0; z-index: 65; background: rgba(15,23,42,.36); backdrop-filter: blur(3px); justify-content: flex-end; }
+    .drawer-backdrop.open { display: flex; }
+    .drawer-panel { width: min(820px, 96vw); height: 100vh; background: #fff; box-shadow: -12px 0 36px rgba(15,23,42,.16); display: flex; flex-direction: column; }
+    .drawer-head { padding: 18px 22px; border-bottom: 1px solid var(--e-border); display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+    .drawer-body { padding: 18px 22px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 14px; }
+    .drawer-foot { padding: 13px 22px; border-top: 1px solid var(--e-border); background: #fafbfd; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+    .sum-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    .sum-cell { padding: 10px 12px; border-radius: 10px; background: #f8fafc; border: 1px solid #eef1f6; }
+    .sum-cell .k { font-size: 11px; color: #64748b; }
+    .sum-cell .v { font-size: 14px; font-weight: 700; color: #0f172a; margin-top: 3px; }
+
+    .pill-row { display: flex; gap: 6px; flex-wrap: wrap; }
+    .pill-btn { padding: 5px 11px; border-radius: 999px; border: 1px solid var(--e-border); background: #fff; color: #475569; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .pill-btn.active { background: #eef0ff; border-color: #6366f1; color: #4f46e5; }
+
+    .modal-backdrop { display: none; position: fixed; inset: 0; z-index: 70; background: rgba(15,23,42,.38); backdrop-filter: blur(3px); align-items: center; justify-content: center; padding: 18px; }
+    .modal-backdrop.open { display: flex; }
+    .modal-card { width: min(640px, 100%); background: #fff; border-radius: 16px; box-shadow: 0 24px 60px rgba(15,23,42,.22); overflow: hidden; }
+    .modal-head { padding: 16px 20px; border-bottom: 1px solid var(--e-border); display: flex; justify-content: space-between; align-items: center; }
+    .modal-head h3 { margin: 0; font-size: 15.5px; color: #0f172a; }
+    .modal-body { padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; max-height: 76vh; overflow-y: auto; }
+    .modal-foot { padding: 13px 20px; border-top: 1px solid var(--e-border); background: #fafbfd; display: flex; justify-content: flex-end; gap: 8px; }
+
+    .form-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .field label { display: block; font-size: 12px; font-weight: 600; color: #334155; margin-bottom: 5px; }
+    .field .input, .field .select { width: 100%; height: 35px; font-size: 12.5px; }
+    .csv-area { width: 100%; min-height: 125px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--e-border); font-size: 12px; line-height: 1.55; resize: vertical; }
+    .warn-box { padding: 10px 13px; border-radius: 10px; background: #fffbeb; border: 1px solid #fde68a; color: #92400e; font-size: 12px; line-height: 1.5; }
+    .icon-btn { width: 30px; height: 30px; border-radius: 8px; border: none; background: transparent; cursor: pointer; color: #64748b; }
+    .icon-btn:hover { background: #f1f5f9; color: #0f172a; }
+
+    @media (max-width: 720px) { .sum-grid, .form-grid-3 { grid-template-columns: repeat(2, 1fr); } }
+  </style>
+</head>
+<body>
+  <div class="watermark-overlay"></div>
+  <div style="position:relative;z-index:1;">
+    <div class="page-header">
+      <div>
+        <span class="badge badge-indigo badge-dot">BATCH PAYOUT · t_payout_batch</span>
+        <h1>批量代付批次管理</h1>
+        <p>统一管理商户通过 Excel/CSV 上传的批量代付批次，支持导入前校验、大额批次二次复核放行/整批驳回、逐笔出款进度追踪及失败自动退回闭环。</p>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="openMenu('payout')">💸 代付订单与审单</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="openMenu('ledger-freezes')">🔒 冻结 / 解冻记录</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="openMenu('withdraw-orders')">🏦 提现管理</button>
+      </div>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="card kpi-card">
+        <div class="kpi-head"><span>批量代付总批次数</span><span class="badge badge-indigo">PB 批次主表</span></div>
+        <div class="kpi-val mono" id="kpi-total">0</div>
+        <div class="kpi-foot"><span>逐笔关联 t_payout_order</span><span>一笔一冻一解</span></div>
+      </div>
+      <div class="card kpi-card">
+        <div class="kpi-head"><span>待复核确认 (Status 2)</span><span class="badge badge-warn badge-dot">Pending Confirm</span></div>
+        <div class="kpi-val mono" style="color:#b45309;" id="kpi-confirm">0</div>
+        <div class="kpi-foot"><span>命中大额阈值或突发挂起</span><a href="javascript:void(0)" onclick="document.getElementById('f-status').value='2';renderTable()" style="color:#b45309;font-weight:600;">仅看待确认 →</a></div>
+      </div>
+      <div class="card kpi-card">
+        <div class="kpi-head"><span>通道处理中 (Status 3)</span><span class="badge badge-indigo badge-dot">Processing</span></div>
+        <div class="kpi-val mono" style="color:#4f46e5;" id="kpi-proc">0</div>
+        <div class="kpi-foot"><span>已下发路由排队出款</span><a href="javascript:void(0)" onclick="document.getElementById('f-status').value='3';renderTable()" style="color:#4f46e5;font-weight:600;">仅看处理中 →</a></div>
+      </div>
+      <div class="card kpi-card">
+        <div class="kpi-head"><span>累计子单成功 / 失败笔数</span><span class="badge badge-ok">Sub-Orders</span></div>
+        <div class="kpi-val mono" style="color:#047857;" id="kpi-sub">0 / 0</div>
+        <div class="kpi-foot"><span>明确终态失败自动退回余额</span><span>禁止误退在途资金</span></div>
+      </div>
+    </div>
+
+    <div class="card filter-card">
+      <div class="filter-left">
+        <input id="f-q" class="input" style="width:260px;" placeholder="搜索批次号 / 商户号 / 文件名 / 发起人..." oninput="renderTable()" />
+        <select id="f-cur" class="select" style="width:125px;" onchange="renderTable()">
+          <option value="">币种：全部</option>
+          <option value="BRL">BRL</option>
+          <option value="MXN">MXN</option>
+          <option value="USD">USD</option>
+          <option value="EUR">EUR</option>
+        </select>
+        <select id="f-status" class="select" style="width:155px;" onchange="renderTable()">
+          <option value="">状态：全部</option>
+          <option value="1">1 · 校验中</option>
+          <option value="2">2 · 待确认</option>
+          <option value="3">3 · 处理中</option>
+          <option value="4">4 · 已完成</option>
+          <option value="5">5 · 已驳回 / 失败</option>
+        </select>
+      </div>
+      <button type="button" class="btn btn-primary btn-sm" onclick="openModal('modal-import')">📤 模拟导入批量代付</button>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>批次号 / 源文件 Key</th>
+            <th>商户 / 发起人</th>
+            <th>币种 / 方式 / 申请总额</th>
+            <th>出款进度与成功金额</th>
+            <th>批次状态</th>
+            <th>创建 / 更新时间</th>
+            <th style="text-align:right;">操作</th>
+          </tr>
+        </thead>
+        <tbody id="batch-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- 批次明细与审核抽屉 -->
+  <div id="drawer" class="drawer-backdrop" onclick="if(event.target===this)closeDrawer()">
+    <div class="drawer-panel">
+      <div class="drawer-head">
+        <div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span class="badge badge-indigo">批量代付批次</span>
+            <strong style="font-size:16px;color:#0f172a;" class="mono" id="d-batch-no">-</strong>
+            <span id="d-status-tag"></span>
+          </div>
+          <div class="sub-id mono" id="d-file-key">-</div>
+        </div>
+        <button type="button" class="icon-btn" onclick="closeDrawer()">✕</button>
+      </div>
+      <div class="drawer-body" id="drawer-body"></div>
+      <div class="drawer-foot" id="drawer-foot"></div>
+    </div>
+  </div>
+
+  <!-- 弹窗：模拟导入批量代付文件 -->
+  <div id="modal-import" class="modal-backdrop" onclick="if(event.target===this)closeModal('modal-import')">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>模拟导入商户批量代付文件 (CSV)</h3>
+        <button type="button" class="icon-btn" onclick="closeModal('modal-import')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="warn-box">
+          <strong>导入前规则校验：</strong>逐行校验必填字段、金额 &gt; 0 及批次内商户单号唯一性；若存在单笔金额 &gt; 25,000 将自动进入「<strong>2 · 待确认</strong>」队列冻结资金，等待运营复核放行。
+        </div>
+        <div class="form-grid-3">
+          <div class="field">
+            <label>目标商户</label>
+            <select id="imp-mch" class="select">
+              <option value="1090|M1090|1090_rapidcama">M1090 · 1090_rapidcama</option>
+              <option value="1098|M1098|NovaPay Latam Retail">M1098 · NovaPay Latam Retail</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>代付币种</label>
+            <select id="imp-cur" class="select">
+              <option value="BRL">BRL</option>
+              <option value="MXN">MXN</option>
+              <option value="USD">USD</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>代付方式</label>
+            <select id="imp-method" class="select">
+              <option value="PIX">PIX</option>
+              <option value="SPEI">SPEI</option>
+              <option value="BANK_TRANSFER">BANK_TRANSFER</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">
+            <label style="margin:0;">代付明细 CSV（格式：商户单号,收款人姓名,收款账号,金额）</label>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="fillSampleCsv()">填入 3 条示例数据</button>
+          </div>
+          <textarea id="imp-csv" class="csv-area mono" placeholder="MORD_001,Lucas Oliveira,382.***.***-90,12000&#10;MORD_002,Beatriz Lima,bia***@pix.br,28500"></textarea>
+        </div>
+        <div id="imp-err" style="display:none;color:#be123c;font-size:12px;font-weight:600;"></div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="closeModal('modal-import')">取消</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="submitImportBatch()">预校验并创建批次</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast">✓ <span id="toast-msg"></span></div>
+
+  <script src="./merchant-batch-data.js"></script>
+  <script>
+    const store = window.tradegoMerchantBatchStore;
+    const esc = store.esc;
+    const fmtAmt = store.fmtAmt;
+    const KEY_PB = 'tg_payout_batches_v1';
+
+    let batches = store.load(KEY_PB, window.TRADEGO_PAYOUT_BATCHES);
+    let currentDrawerId = null;
+    let subFilter = 'all';
+
+    const BATCH_STATUS = {
+      1: { label: '校验中', cls: 'badge-slate' },
+      2: { label: '待确认', cls: 'badge-warn' },
+      3: { label: '处理中', cls: 'badge-indigo' },
+      4: { label: '已完成', cls: 'badge-ok' },
+      5: { label: '已驳回 / 失败', cls: 'badge-err' },
+    };
+
+    const SUB_STATUS = {
+      1: { label: '待二次确认', cls: 'badge-warn' },
+      3: { label: '出款处理中', cls: 'badge-indigo' },
+      4: { label: '全额成功', cls: 'badge-ok' },
+      6: { label: '全额失败', cls: 'badge-err' },
+      7: { label: '已驳回取消', cls: 'badge-slate' },
+    };
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = msg;
+      t.classList.add('show');
+      clearTimeout(window.__tt);
+      window.__tt = setTimeout(() => t.classList.remove('show'), 2600);
+    }
+
+    function openMenu(menuId) {
+      try { window.parent.postMessage({ type: 'tradego-open-menu', menu: menuId }, '*'); } catch (_) {}
+    }
+
+    function openModal(id) {
+      document.getElementById('imp-err').style.display = 'none';
+      document.getElementById(id).classList.add('open');
+    }
+    function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+    function closeDrawer() { document.getElementById('drawer').classList.remove('open'); }
+
+    function renderKpi() {
+      const confirmCnt = batches.filter((x) => x.status === 2).length;
+      const procCnt = batches.filter((x) => x.status === 3).length;
+      const okSub = batches.reduce((s, x) => s + (x.success_count || 0), 0);
+      const failSub = batches.reduce((s, x) => s + (x.failed_count || 0), 0);
+      document.getElementById('kpi-total').textContent = batches.length;
+      document.getElementById('kpi-confirm').textContent = confirmCnt;
+      document.getElementById('kpi-proc').textContent = procCnt;
+      document.getElementById('kpi-sub').textContent = `${okSub} / ${failSub}`;
+    }
+
+    function renderProgress(b) {
+      const tot = Math.max(1, b.total_count);
+      const pOk = Math.round((b.success_count / tot) * 100);
+      const pProc = Math.round(((b.processing_count || 0) / tot) * 100);
+      const pFail = Math.round((b.failed_count / tot) * 100);
+      return `
+        <div class="prog-wrap">
+          <div style="font-size:12px;font-weight:700;color:#047857;" class="mono">成功 ${fmtAmt(b.success_amount)} ${esc(b.currency)}</div>
+          <div class="prog-bar">
+            <span class="prog-ok" style="width:${pOk}%;"></span>
+            <span class="prog-proc" style="width:${pProc}%;"></span>
+            <span class="prog-fail" style="width:${pFail}%;"></span>
+          </div>
+          <div class="prog-nums mono">
+            <span>总 ${b.total_count} 笔</span>
+            <span>成 ${b.success_count} · 中 ${b.processing_count || 0} · 败 ${b.failed_count}</span>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderTable() {
+      renderKpi();
+      const q = document.getElementById('f-q').value.trim().toLowerCase();
+      const cur = document.getElementById('f-cur').value;
+      const st = document.getElementById('f-status').value;
+
+      const list = batches.filter((b) => {
+        if (cur && b.currency !== cur) return false;
+        if (st && String(b.status) !== st) return false;
+        if (q && ![b.batch_no, b.merchant_no, b.merchant_name, b.file_key, b.operator, b.remark].join(' ').toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      const tbody = document.getElementById('batch-tbody');
+      if (!list.length) {
+        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:34px;color:#94a3b8;">没有匹配的批量代付批次</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = list.map((b) => {
+        const sm = BATCH_STATUS[b.status] || BATCH_STATUS[1];
+        return `
+          <tr>
+            <td>
+              <a class="order-link mono" onclick="openBatchDrawer(${b.id})">${esc(b.batch_no)}</a>
+              <div class="sub-id mono">📄 ${esc(b.file_key)}</div>
+            </td>
+            <td>
+              <div style="font-weight:700;color:#0f172a;">${esc(b.merchant_no)} · ${esc(b.merchant_name)}</div>
+              <div class="sub-id">发起人：${esc(b.operator)}</div>
+            </td>
+            <td>
+              <div class="mono" style="font-weight:700;color:#0f172a;">${fmtAmt(b.total_amount)} ${esc(b.currency)}</div>
+              <div class="sub-id"><span class="badge badge-slate" style="font-size:10.5px;">${esc(b.method_code)}</span> · ${b.total_count} 笔</div>
+            </td>
+            <td>${renderProgress(b)}</td>
+            <td>
+              <span class="badge ${sm.cls}">${sm.label}</span>
+              <div class="sub-id" style="max-width:210px;">${esc(b.remark)}</div>
+            </td>
+            <td>
+              <div class="mono" style="font-size:11.5px;">建：${esc(b.created_at)}</div>
+              <div class="sub-id mono">更：${esc(b.updated_at)}</div>
+            </td>
+            <td style="text-align:right;white-space:nowrap;">
+              <button type="button" class="btn btn-secondary btn-sm" onclick="openBatchDrawer(${b.id})">${b.status === 2 ? '复核放行' : '查看明细'}</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function openBatchDrawer(id) {
+      currentDrawerId = id;
+      subFilter = 'all';
+      renderDrawer();
+      document.getElementById('drawer').classList.add('open');
+    }
+
+    function setSubFilter(val) {
+      subFilter = val;
+      renderDrawer();
+    }
+
+    function renderDrawer() {
+      const b = batches.find((x) => x.id === currentDrawerId);
+      if (!b) return;
+      const sm = BATCH_STATUS[b.status] || BATCH_STATUS[1];
+      document.getElementById('d-batch-no').textContent = b.batch_no;
+      document.getElementById('d-status-tag').innerHTML = `<span class="badge ${sm.cls}">${sm.label}</span>`;
+      document.getElementById('d-file-key').textContent = `商户 ${b.merchant_no} (${b.merchant_name}) · 源文件: ${b.file_key}`;
+
+      const items = (b.items || []).filter((it) => subFilter === 'all' || String(it.status) === subFilter);
+      const rowsHtml = items.length
+        ? items.map((it) => {
+            const ism = SUB_STATUS[it.status] || SUB_STATUS[3];
+            return `
+              <tr>
+                <td>
+                  <div class="mono" style="font-weight:700;color:#4f46e5;">${esc(it.order_no)}</div>
+                  <div class="sub-id mono">${esc(it.merchant_order_no)}</div>
+                </td>
+                <td>
+                  <div style="font-weight:600;color:#0f172a;">${esc(it.payee_name)}</div>
+                  <div class="sub-id mono">${esc(it.payee_account)}</div>
+                </td>
+                <td class="mono" style="font-weight:700;">${fmtAmt(it.apply_amount)} ${esc(b.currency)}</td>
+                <td class="mono" style="color:#64748b;">${fmtAmt(it.fee)}</td>
+                <td><span class="badge ${ism.cls}">${ism.label}</span></td>
+                <td style="font-size:11.5px;color:#64748b;max-width:190px;">${esc(it.fail_reason || '—')}</td>
+              </tr>
+            `;
+          }).join('')
+        : '<tr><td colspan="6" style="text-align:center;padding:22px;color:#94a3b8;">该状态下暂无子订单</td></tr>';
+
+      document.getElementById('drawer-body').innerHTML = `
+        <div class="sum-grid">
+          <div class="sum-cell"><div class="k">总笔数 / 申请总额</div><div class="v mono">${b.total_count} 笔 · ${fmtAmt(b.total_amount)}</div></div>
+          <div class="sum-cell"><div class="k">已成功笔数 / 金额</div><div class="v mono" style="color:#047857;">${b.success_count} 笔 · ${fmtAmt(b.success_amount)}</div></div>
+          <div class="sum-cell"><div class="k">处理中 / 失败笔数</div><div class="v mono">${b.processing_count || 0} / <span style="color:#be123c;">${b.failed_count}</span></div></div>
+          <div class="sum-cell"><div class="k">币种 / 方式</div><div class="v mono">${esc(b.currency)} · ${esc(b.method_code)}</div></div>
+        </div>
+
+        <div class="warn-box">
+          <strong>批次说明：</strong>${esc(b.remark)}
+        </div>
+
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+          <div class="pill-row">
+            <button type="button" class="pill-btn ${subFilter === 'all' ? 'active' : ''}" onclick="setSubFilter('all')">全部 (${b.items.length})</button>
+            <button type="button" class="pill-btn ${subFilter === '1' ? 'active' : ''}" onclick="setSubFilter('1')">待确认</button>
+            <button type="button" class="pill-btn ${subFilter === '3' ? 'active' : ''}" onclick="setSubFilter('3')">处理中</button>
+            <button type="button" class="pill-btn ${subFilter === '4' ? 'active' : ''}" onclick="setSubFilter('4')">已成功</button>
+            <button type="button" class="pill-btn ${subFilter === '6' ? 'active' : ''}" onclick="setSubFilter('6')">已失败</button>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="showToast('已触发预签名下载原上传文件：' + '${esc(b.file_key)}')">⬇ 下载原导入文件</button>
+        </div>
+
+        <div class="table-wrap" style="box-shadow:none;border:1px solid var(--e-border);">
+          <table>
+            <thead>
+              <tr><th>平台单号 / 商户单号</th><th>收款人 / 账号</th><th>申请金额</th><th>手续费</th><th>状态</th><th>备注 / 原因</th></tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        </div>
+      `;
+
+      let footRight = `<button type="button" class="btn btn-primary btn-sm" onclick="closeDrawer()">关闭</button>`;
+      if (b.status === 2) {
+        footRight = `
+          <button type="button" class="btn btn-secondary btn-sm" style="color:#be123c;border-color:#fecdd3;" onclick="rejectPayoutBatch(${b.id})">✕ 驳回整批并解冻资金</button>
+          <button type="button" class="btn btn-primary btn-sm" onclick="approvePayoutBatch(${b.id})">✓ 复核放行下发出款</button>
+        `;
+      } else if (b.status === 3) {
+        footRight = `
+          <button type="button" class="btn btn-secondary btn-sm" onclick="simulateCompleteBatch(${b.id})">⚡ 模拟上游全部回调成功</button>
+          <button type="button" class="btn btn-primary btn-sm" onclick="closeDrawer()">关闭</button>
+        `;
+      }
+
+      document.getElementById('drawer-foot').innerHTML = `
+        <button type="button" class="btn btn-secondary btn-sm" onclick="openMenu('payout')">↗ 在代付订单页查看全量明细</button>
+        <div style="display:flex;gap:8px;">${footRight}</div>
+      `;
+    }
+
+    function approvePayoutBatch(id) {
+      const b = batches.find((x) => x.id === id);
+      if (!b || b.status !== 2) return;
+      b.status = 3;
+      b.processing_count = b.items.length;
+      b.updated_at = '2026-12-10 21:10:05';
+      b.remark = '运营已复核通过，整批子单已下发路由排队出款';
+      b.items.forEach((it) => { it.status = 3; it.fail_reason = '已放行，等待上游通道返回结果'; });
+      store.save(KEY_PB, batches);
+      renderTable();
+      renderDrawer();
+      showToast(`批次 ${b.batch_no} 已放行下发至出款队列`);
+    }
+
+    function rejectPayoutBatch(id) {
+      const b = batches.find((x) => x.id === id);
+      if (!b || b.status !== 2) return;
+      b.status = 5;
+      b.failed_count = b.items.length;
+      b.processing_count = 0;
+      b.updated_at = '2026-12-10 21:10:18';
+      b.remark = '运营驳回整批：已释放全部冻结资金回商户可用余额';
+      b.items.forEach((it) => { it.status = 7; it.fail_reason = '批次被运营驳回，冻结资金已原路释放'; });
+      store.save(KEY_PB, batches);
+      renderTable();
+      renderDrawer();
+      showToast(`批次 ${b.batch_no} 已驳回并解冻商户资金`);
+    }
+
+    function simulateCompleteBatch(id) {
+      const b = batches.find((x) => x.id === id);
+      if (!b || b.status !== 3) return;
+      b.items.forEach((it) => {
+        if (it.status === 3) {
+          it.status = 4;
+          it.fail_reason = '';
+        }
+      });
+      b.success_count = b.items.filter((x) => x.status === 4).length;
+      b.success_amount = b.items.filter((x) => x.status === 4).reduce((s, x) => s + x.apply_amount, 0);
+      b.failed_count = b.items.filter((x) => x.status === 6).length;
+      b.processing_count = 0;
+      b.status = 4;
+      b.updated_at = '2026-12-10 21:10:35';
+      b.remark = `批次已终态完成：${b.success_count} 笔成功出款，账务已确认扣减`;
+      store.save(KEY_PB, batches);
+      renderTable();
+      renderDrawer();
+      showToast(`批次 ${b.batch_no} 已全部完成并记账`);
+    }
+
+    function fillSampleCsv() {
+      document.getElementById('imp-csv').value = [
+        'MORD_B101,Lucas Oliveira,382.***.***-90 (PIX CPF),12000',
+        'MORD_B102,Beatriz Lima,bia***@pix.br,28500',
+        'MORD_B103,Gabriel Souza,+5511991***884,9500',
+      ].join('\n');
+      document.getElementById('imp-err').style.display = 'none';
+    }
+
+    function submitImportBatch() {
+      const raw = document.getElementById('imp-csv').value.trim();
+      const errEl = document.getElementById('imp-err');
+      errEl.style.display = 'none';
+      if (!raw) { errEl.textContent = '请先粘贴 CSV 明细或点击填入示例数据'; errEl.style.display = 'block'; return; }
+
+      const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      const seen = new Set();
+      const parsed = [];
+      for (let i = 0; i < lines.length; i++) {
+        const cols = lines[i].split(',').map((c) => c.trim());
+        if (cols.length < 4) { errEl.textContent = `第 ${i + 1} 行列数不足（需 4 列：商户单号,收款人,收款账号,金额）`; errEl.style.display = 'block'; return; }
+        const [mno, name, acct, amtStr] = cols;
+        const amt = Number(amtStr);
+        if (!mno || !name || !acct || !Number.isFinite(amt) || amt <= 0) {
+          errEl.textContent = `第 ${i + 1} 行数据非法，请检查单号与金额`;
+          errEl.style.display = 'block';
+          return;
+        }
+        if (seen.has(mno)) {
+          errEl.textContent = `第 ${i + 1} 行商户单号 ${mno} 批次内重复，已拦截`;
+          errEl.style.display = 'block';
+          return;
+        }
+        seen.add(mno);
+        parsed.push({ mno, name, acct, amt });
+      }
+
+      const [mid, mNo, mName] = document.getElementById('imp-mch').value.split('|');
+      const cur = document.getElementById('imp-cur').value;
+      const method = document.getElementById('imp-method').value;
+      const needConfirm = parsed.some((p) => p.amt > 25000);
+      const batchNo = 'PB261210' + String(Date.now()).slice(-4);
+      const totAmt = parsed.reduce((s, x) => s + x.amt, 0);
+      const items = parsed.map((p, idx) => ({
+        order_no: 'PO261210' + String(Date.now()).slice(-4) + idx,
+        merchant_order_no: p.mno,
+        payee_name: p.name,
+        payee_account: p.acct,
+        apply_amount: p.amt,
+        fee: Number((p.amt * 0.008 + 1.5).toFixed(2)),
+        status: needConfirm ? 1 : 3,
+        fail_reason: p.amt > 25000 ? '超单笔二次确认阈值 25,000' : (needConfirm ? '随批次等待确认' : '已下发通道排队'),
+      }));
+
+      batches.unshift({
+        id: Date.now(),
+        batch_no: batchNo,
+        merchant_id: Number(mid),
+        merchant_no: mNo,
+        merchant_name: mName,
+        currency: cur,
+        method_code: method,
+        total_count: items.length,
+        total_amount: totAmt,
+        success_count: 0,
+        success_amount: 0,
+        failed_count: 0,
+        processing_count: needConfirm ? 0 : items.length,
+        status: needConfirm ? 2 : 3,
+        file_key: `payout-batch/${mNo}/20261210/${batchNo.toLowerCase()}.csv`,
+        operator: 'ops_import_demo',
+        remark: needConfirm ? '存在单笔超 25,000 大额订单，已挂起等待运营二次确认' : '预校验全部通过，已直接进入出款队列',
+        created_at: '2026-12-10 21:11:00',
+        updated_at: '2026-12-10 21:11:00',
+        items,
+      });
+
+      store.save(KEY_PB, batches);
+      closeModal('modal-import');
+      document.getElementById('imp-csv').value = '';
+      renderTable();
+      showToast(`批次 ${batchNo} 创建成功（共 ${items.length} 笔，状态：${needConfirm ? '待确认' : '处理中'}）`);
+    }
+
+    // 初始化渲染
+    renderTable();
+  </script>
+</body>
+</html>

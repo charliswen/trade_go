@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>清结算节假日日历</title>
+  <link rel="stylesheet" href="../tokens.css" />
+  <style>
+    body { padding: 24px 28px 80px; background: var(--e-canvas); }
+    .page-header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 18px; }
+    .page-header h1 { margin: 4px 0 4px; font-size: 20px; font-weight: 700; color: #0f172a; }
+    .page-header p { margin: 0; font-size: 12.5px; color: #64748b; }
+
+    .sim-card { padding: 15px 18px; margin-bottom: 16px; background: #f8f9ff; border: 1px solid #dfe3ff; }
+    .sim-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 8px; }
+    .sim-row .input, .sim-row .select { height: 34px; font-size: 12.5px; }
+    .sim-result { margin-top: 10px; padding: 10px 13px; border-radius: 10px; background: #fff; border: 1px solid #c7ceff; font-size: 12.5px; color: #1e293b; }
+
+    .filter-card { padding: 13px 16px; margin-bottom: 14px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+    .filter-left { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: 1; }
+    .filter-card .select, .filter-card .input { height: 34px; font-size: 12.5px; }
+
+    .modal-backdrop { display: none; position: fixed; inset: 0; z-index: 75; background: rgba(15,23,42,.42); backdrop-filter: blur(3px); align-items: center; justify-content: center; padding: 20px; }
+    .modal-backdrop.open { display: flex; }
+    .modal-box { width: min(500px, 96vw); background: #fff; border-radius: 16px; border: 1px solid var(--e-border); box-shadow: 0 20px 50px rgba(15,23,42,.22); overflow: hidden; }
+    .modal-head { padding: 15px 20px; border-bottom: 1px solid var(--e-border); display: flex; justify-content: space-between; align-items: center; }
+    .modal-body { padding: 16px 20px; display: flex; flex-direction: column; gap: 12px; }
+    .modal-foot { padding: 12px 20px; border-top: 1px solid var(--e-border); background: #fafbfd; display: flex; justify-content: flex-end; gap: 8px; }
+    .form-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .field label { display: block; font-size: 12px; font-weight: 600; color: #334155; margin-bottom: 5px; }
+    .field .input, .field .select { width: 100%; height: 34px; font-size: 12.5px; }
+    .icon-btn { width: 30px; height: 30px; border-radius: 8px; border: none; background: transparent; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div class="watermark-overlay"></div>
+  <div style="position:relative;z-index:1;">
+    <div class="page-header">
+      <div>
+        <span class="badge badge-indigo badge-dot">SETTLEMENT CALENDAR · trade_ledger.t_holiday_calendar</span>
+        <h1>清结算节假日日历</h1>
+        <p>维护各国家/地区及国际通用银行休市与调休工作日，联动商户 T+N 工作日自动结算与代理/介绍人定时返佣顺延规则。</p>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="openMenu('commission-config')">🤝 返佣规则与方案</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="openMenu('ledger')">📒 资金流水与在途结算</button>
+      </div>
+    </div>
+
+    <!-- T+N 结算顺延试算工具 -->
+    <div class="card sim-card">
+      <strong style="font-size:13.5px;color:#3730a3;">🧮 T+N 工作日顺延试算器（实时读取下方日历）</strong>
+      <div class="sim-row">
+        <span style="font-size:12px;color:#475569;">交易日期：</span>
+        <input id="sim-date" type="date" class="input mono" value="2026-12-24" style="width:155px;" onchange="calcSettleSim()" />
+        <span style="font-size:12px;color:#475569;">适用日历：</span>
+        <select id="sim-country" class="select" style="width:180px;" onchange="calcSettleSim()">
+          <option value="US">US · 美国 (含通用)</option>
+          <option value="DE">DE · 德国 TARGET2 (含通用)</option>
+          <option value="BR">BR · 巴西 (含通用)</option>
+          <option value="MX">MX · 墨西哥 (含通用)</option>
+          <option value="CN">CN · 中国 (含调休)</option>
+          <option value="">通用国际结算日历</option>
+        </select>
+        <span style="font-size:12px;color:#475569;">结算周期：</span>
+        <select id="sim-tn" class="select" style="width:110px;" onchange="calcSettleSim()">
+          <option value="1">T+1</option>
+          <option value="2" selected>T+2</option>
+          <option value="3">T+3</option>
+        </select>
+      </div>
+      <div id="sim-result" class="sim-result"></div>
+    </div>
+
+    <div class="card filter-card">
+      <div class="filter-left">
+        <input id="f-q" class="input" style="width:210px;" placeholder="搜索节假日名称或日期..." oninput="render()" />
+        <select id="f-country" class="select" style="width:185px;" onchange="render()">
+          <option value="ALL">国家/日历：全部</option>
+          <option value="">通用国际结算日历</option>
+          <option value="US">US · 美国</option>
+          <option value="BR">BR · 巴西</option>
+          <option value="DE">DE · 德国 (SEPA)</option>
+          <option value="MX">MX · 墨西哥</option>
+          <option value="CN">CN · 中国</option>
+          <option value="SG">SG · 新加坡</option>
+          <option value="HK">HK · 中国香港</option>
+        </select>
+        <select id="f-type" class="select" style="width:165px;" onchange="render()">
+          <option value="">类型：全部</option>
+          <option value="1">1 · 法定节假日 / 休市</option>
+          <option value="2">2 · 调休工作日</option>
+        </select>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="importPreset2027()">✨ 导入 2027 通用休市预设</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="openAddModal()">+ 新增节假日 / 调休</button>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>日期 (calendar_date)</th>
+            <th>星期</th>
+            <th>国家 / 地区日历</th>
+            <th>类型 (day_type)</th>
+            <th>节假日 / 调休名称</th>
+            <th style="text-align:right;">操作</th>
+          </tr>
+        </thead>
+        <tbody id="hol-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- 新增节假日弹窗 -->
+  <div id="add-modal" class="modal-backdrop" onclick="if(event.target===this) closeAddModal()">
+    <div class="modal-box">
+      <div class="modal-head">
+        <strong style="font-size:15px;">+ 新增清结算节假日 / 调休工作日</strong>
+        <button type="button" class="icon-btn" onclick="closeAddModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-grid-2">
+          <div class="field">
+            <label>国家 / 地区日历</label>
+            <select id="a-country" class="select">
+              <option value="">通用国际结算日历（空）</option>
+              <option value="US">US · 美国</option>
+              <option value="BR">BR · 巴西</option>
+              <option value="DE">DE · 德国 (SEPA)</option>
+              <option value="MX">MX · 墨西哥</option>
+              <option value="CN">CN · 中国</option>
+              <option value="SG">SG · 新加坡</option>
+              <option value="HK">HK · 中国香港</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>日期 *</label>
+            <input id="a-date" type="date" class="input mono" value="2027-01-18" />
+          </div>
+        </div>
+        <div class="field">
+          <label>日期类型 *</label>
+          <select id="a-type" class="select">
+            <option value="1">1 · 法定节假日 / 银行休市（跳过结算）</option>
+            <option value="2">2 · 调休工作日（周末照常结算）</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>节假日 / 调休名称 *</label>
+          <input id="a-name" class="input" placeholder="如 Martin Luther King Jr. Day (Fedwire 休市)" />
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="closeAddModal()">取消</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="submitAdd()">保存日历项</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./finance-config-data.js"></script>
+  <script>
+    const fsStore = window.tradegoFinanceCfgStore;
+    let DAYS = fsStore.load('tradego_holiday_calendar', window.TRADEGO_HOLIDAY_CALENDAR);
+    const WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+    const C_LABEL = { '': '🌐 通用国际结算日历', US: 'US · 美国', BR: 'BR · 巴西', DE: 'DE · 德国', MX: 'MX · 墨西哥', CN: 'CN · 中国', SG: 'SG · 新加坡', HK: 'HK · 香港' };
+
+    function toast(message) { if (window.parent !== window) window.parent.postMessage({ type: 'admin:toast', message }, '*'); else alert(message); }
+    function openMenu(key) { if (window.parent !== window) window.parent.postMessage({ type: 'admin:open-menu', key }, '*'); else location.href = `./${key === 'ledger' ? 'ledger-entries' : key}.html`; }
+    function save() { fsStore.save('tradego_holiday_calendar', DAYS); }
+
+    function isHolidayFor(dateStr, country) {
+      const exact = DAYS.find((d) => d.calendar_date === dateStr && d.country_code === country);
+      if (exact) return exact.day_type === 1 ? { skip: true, reason: exact.name } : { skip: false, reason: exact.name + '（调休）' };
+      const globalDay = country ? DAYS.find((d) => d.calendar_date === dateStr && d.country_code === '') : null;
+      if (globalDay) return globalDay.day_type === 1 ? { skip: true, reason: globalDay.name } : { skip: false, reason: globalDay.name };
+      const dow = new Date(dateStr + 'T00:00:00').getDay();
+      if (dow === 0 || dow === 6) return { skip: true, reason: WEEK[dow] + '周末休市' };
+      return { skip: false, reason: '' };
+    }
+
+    function calcSettleSim() {
+      const baseStr = document.getElementById('sim-date').value;
+      const country = document.getElementById('sim-country').value;
+      const tn = Number(document.getElementById('sim-tn').value || 1);
+      if (!baseStr) return;
+      const cur = new Date(baseStr + 'T00:00:00');
+      let remain = tn;
+      const skipped = [];
+      let safety = 0;
+      while (remain > 0 && safety < 30) {
+        safety++;
+        cur.setDate(cur.getDate() + 1);
+        const ds = `${cur.getFullYear()}-${String(cur.getMonth() + 1).padStart(2, '0')}-${String(cur.getDate()).padStart(2, '0')}`;
+        const chk = isHolidayFor(ds, country);
+        if (chk.skip) skipped.push(`${ds} (${chk.reason})`);
+        else remain--;
+      }
+      const resDate = `${cur.getFullYear()}-${String(cur.getMonth() + 1).padStart(2, '0')}-${String(cur.getDate()).padStart(2, '0')}`;
+      document.getElementById('sim-result').innerHTML = `
+        预计实际结算日：<strong class="mono" style="color:#047857;font-size:14px;">${resDate} (${WEEK[cur.getDay()]})</strong>
+        ${skipped.length ? `<div style="margin-top:4px;font-size:11.5px;color:#b45309;">顺延跳过：${skipped.map(fsStore.esc).join(' → ')}</div>` : '<div style="margin-top:4px;font-size:11.5px;color:#64748b;">期间无休市日，按正常工作日结算。</div>'}
+      `;
+    }
+
+    function render() {
+      const q = document.getElementById('f-q').value.trim().toLowerCase();
+      const c = document.getElementById('f-country').value;
+      const tp = document.getElementById('f-type').value;
+      const list = DAYS
+        .filter((d) => {
+          if (c !== 'ALL' && d.country_code !== c) return false;
+          if (tp && String(d.day_type) !== tp) return false;
+          if (q && !(d.calendar_date + ' ' + d.name + ' ' + d.country_code).toLowerCase().includes(q)) return false;
+          return true;
+        })
+        .sort((a, b) => a.calendar_date.localeCompare(b.calendar_date));
+
+      document.getElementById('hol-tbody').innerHTML = list.map((d) => {
+        const dow = WEEK[new Date(d.calendar_date + 'T00:00:00').getDay()] || '';
+        return `
+          <tr>
+            <td class="mono" style="font-weight:700;">${fsStore.esc(d.calendar_date)}</td>
+            <td>${dow}</td>
+            <td><span class="badge ${d.country_code ? 'badge-indigo' : 'badge-slate'}">${fsStore.esc(C_LABEL[d.country_code] || d.country_code)}</span></td>
+            <td><span class="badge ${d.day_type === 1 ? 'badge-err' : 'badge-ok'} badge-dot">${d.day_type === 1 ? '法定节假日 / 休市' : '调休工作日'}</span></td>
+            <td style="font-weight:600;color:#0f172a;">${fsStore.esc(d.name)}</td>
+            <td style="text-align:right;"><button type="button" class="btn btn-secondary btn-sm" onclick="removeDay(${d.id})">删除</button></td>
+          </tr>
+        `;
+      }).join('') || '<tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:24px;">暂无匹配的日历项</td></tr>';
+      calcSettleSim();
+    }
+
+    function removeDay(id) {
+      DAYS = DAYS.filter((x) => x.id !== id);
+      save(); render();
+      toast('已删除该节假日配置');
+    }
+
+    function importPreset2027() {
+      const presets = [
+        { country_code: 'US', calendar_date: '2027-01-18', day_type: 1, name: 'Martin Luther King Jr. Day (US 休市)' },
+        { country_code: 'US', calendar_date: '2027-07-05', day_type: 1, name: 'Independence Day Observed (US 休市)' },
+        { country_code: 'DE', calendar_date: '2027-03-26', day_type: 1, name: 'Good Friday (TARGET2 SEPA 休市)' },
+        { country_code: 'BR', calendar_date: '2027-02-09', day_type: 1, name: 'Carnaval (巴西银行休市)' },
+      ];
+      let added = 0;
+      presets.forEach((p, idx) => {
+        if (!DAYS.some((d) => d.country_code === p.country_code && d.calendar_date === p.calendar_date)) {
+          DAYS.push({ id: Date.now() + idx, ...p });
+          added++;
+        }
+      });
+      save(); render();
+      toast(added ? `已导入 ${added} 条 2027 国际银行休市预设` : '2027 预设节假日均已存在，无需重复导入');
+    }
+
+    function openAddModal() { document.getElementById('add-modal').classList.add('open'); }
+    function closeAddModal() { document.getElementById('add-modal').classList.remove('open'); }
+    function submitAdd() {
+      const cc = document.getElementById('a-country').value;
+      const dt = document.getElementById('a-date').value;
+      const tp = Number(document.getElementById('a-type').value);
+      const name = document.getElementById('a-name').value.trim();
+      if (!dt || !name) { toast('请填写日期与节假日名称'); return; }
+      if (DAYS.some((d) => d.country_code === cc && d.calendar_date === dt)) {
+        toast('该国家/地区在此日期已有配置（uk_country_date 唯一约束）');
+        return;
+      }
+      DAYS.push({ id: Date.now(), country_code: cc, calendar_date: dt, day_type: tp, name });
+      save(); closeAddModal(); render();
+      toast(`已新增日历项：${dt} ${name}`);
+    }
+
+    render();
+  </script>
+</body>
+</html>

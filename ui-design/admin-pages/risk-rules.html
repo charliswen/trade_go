@@ -1,0 +1,666 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>事前风控规则与策略</title>
+  <link rel="stylesheet" href="../tokens.css" />
+  <style>
+    body { padding: 24px 28px 80px; background: var(--e-canvas); }
+    .page-header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 18px; }
+    .page-header h1 { margin: 4px 0 4px; font-size: 20px; font-weight: 700; color: #0f172a; }
+    .page-header p { margin: 0; font-size: 12.5px; color: #64748b; }
+
+    .mod-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+    .mod-tab { display: inline-flex; align-items: center; gap: 7px; padding: 8px 15px; border-radius: 12px; border: 1px solid var(--e-border); background: #fff; color: #475569; font-size: 13px; font-weight: 600; cursor: pointer; transition: all .15s; }
+    .mod-tab.active { background: #eef0ff; border-color: #6366f1; color: #4f46e5; box-shadow: 0 3px 10px rgba(99,102,241,.13); }
+    .pane { display: none; }
+    .pane.active { display: block; }
+
+    .filter-card { padding: 13px 16px; margin-bottom: 14px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+    .filter-left { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: 1; }
+    .filter-card .input, .filter-card .select { height: 34px; font-size: 12.5px; }
+    .sub-id { font-size: 11px; color: #64748b; margin-top: 2px; }
+
+    .policy-list { display: flex; flex-direction: column; gap: 14px; }
+    .policy-card { padding: 18px 20px; }
+    .policy-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+    .score-bar { display: flex; height: 26px; border-radius: 9px; overflow: hidden; font-size: 11px; font-weight: 700; color: #fff; }
+    .sb-low { background: #10b981; display: flex; align-items: center; justify-content: center; }
+    .sb-med { background: #f59e0b; display: flex; align-items: center; justify-content: center; }
+    .sb-high { background: #f97316; display: flex; align-items: center; justify-content: center; }
+    .sb-crit { background: #ef4444; display: flex; align-items: center; justify-content: center; }
+    .policy-meta { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid #f1f2f8; font-size: 12px; }
+    .policy-meta .k { font-size: 11px; color: #64748b; }
+    .policy-meta .v { font-weight: 600; color: #0f172a; margin-top: 2px; }
+
+    .toggle-pill { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 600; border: 1px solid transparent; cursor: pointer; background: #f1f5f9; color: #475569; }
+    .toggle-pill.on { background: #ecfdf5; border-color: #a7f3d0; color: #047857; }
+    .toggle-pill.shadow { background: #fffbeb; border-color: #fde68a; color: #b45309; }
+
+    .expr-code { display: inline-block; max-width: 260px; padding: 4px 8px; border-radius: 7px; background: #f8fafc; border: 1px solid #e2e8f0; font-size: 11px; color: #334155; word-break: break-all; }
+
+    .drawer-backdrop { display: none; position: fixed; inset: 0; z-index: 65; background: rgba(15,23,42,.36); backdrop-filter: blur(3px); justify-content: flex-end; }
+    .drawer-backdrop.open { display: flex; }
+    .drawer-panel { width: min(600px, 95vw); height: 100vh; background: #fff; box-shadow: -12px 0 36px rgba(15,23,42,.16); display: flex; flex-direction: column; }
+    .drawer-head { padding: 18px 22px; border-bottom: 1px solid var(--e-border); display: flex; justify-content: space-between; align-items: center; }
+    .drawer-body { padding: 18px 22px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 12px; }
+
+    .modal-backdrop { display: none; position: fixed; inset: 0; z-index: 70; background: rgba(15,23,42,.38); backdrop-filter: blur(3px); align-items: center; justify-content: center; padding: 18px; }
+    .modal-backdrop.open { display: flex; }
+    .modal-card { width: min(580px, 100%); background: #fff; border-radius: 16px; box-shadow: 0 24px 60px rgba(15,23,42,.22); overflow: hidden; }
+    .modal-head { padding: 16px 20px; border-bottom: 1px solid var(--e-border); display: flex; justify-content: space-between; align-items: center; }
+    .modal-head h3 { margin: 0; font-size: 15.5px; color: #0f172a; }
+    .modal-body { padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; max-height: 75vh; overflow-y: auto; }
+    .modal-foot { padding: 13px 20px; border-top: 1px solid var(--e-border); background: #fafbfd; display: flex; justify-content: flex-end; gap: 8px; }
+    .form-grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    .field label { display: block; font-size: 12px; font-weight: 600; color: #334155; margin-bottom: 5px; }
+    .field .input, .field .select { width: 100%; height: 35px; font-size: 12.5px; }
+    .icon-btn { width: 30px; height: 30px; border-radius: 8px; border: none; background: transparent; cursor: pointer; color: #64748b; }
+    .icon-btn:hover { background: #f1f5f9; color: #0f172a; }
+
+    @media (max-width: 780px) { .policy-meta, .form-grid-2 { grid-template-columns: 1fr 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="watermark-overlay"></div>
+  <div style="position:relative;z-index:1;">
+    <div class="page-header">
+      <div>
+        <span class="badge badge-indigo badge-dot">PRE-TRADE RISK ENGINE · trade_risk</span>
+        <h1>事前风控规则与策略</h1>
+        <p>管理全局与商户级 0~99 四档评分阈值、事前评分与影子灰度规则、滑动窗口频次限流/3DS SCA 豁免策略以及第三方风控服务商降级兜底策略。</p>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="openMenu('risk-lists')">🚫 黑白灰名单与卡画像</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="openMenu('risk-alerts')">🚨 评估流水与运营预警</button>
+      </div>
+    </div>
+
+    <div class="mod-tabs" role="tablist">
+      <button type="button" class="mod-tab active" data-tab="policies" onclick="switchTab('policies')">⚖️ 评分阈值与商户策略 (<span id="cnt-pol">0</span>)</button>
+      <button type="button" class="mod-tab" data-tab="rules" onclick="switchTab('rules')">📐 规则引擎与影子灰度 (<span id="cnt-rule">0</span>)</button>
+      <button type="button" class="mod-tab" data-tab="velocity" onclick="switchTab('velocity')">⚡ 频次限流与 3DS/SCA (<span id="cnt-vel">0</span>)</button>
+      <button type="button" class="mod-tab" data-tab="providers" onclick="switchTab('providers')">🛰️ 第三方风控与降级 (<span id="cnt-prov">0</span>)</button>
+    </div>
+
+    <!-- 1. 评分阈值与商户策略 -->
+    <section id="pane-policies" class="pane active">
+      <div class="card filter-card">
+        <div class="filter-left">
+          <select id="pol-biz" class="select" style="width:140px;" onchange="renderPolicies()">
+            <option value="">业务：全部</option>
+            <option value="1">1 · 代收 (PayIn)</option>
+            <option value="2">2 · 代付 (PayOut)</option>
+          </select>
+          <span style="font-size:12px;color:#64748b;">未单独配置的商户自动继承全局默认策略（<code>merchant_id=0</code>）；综合评分实时裁剪在 0~99 区间。</span>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" onclick="openModal('modal-policy')">+ 新增商户覆盖策略</button>
+      </div>
+      <div id="pol-list" class="policy-list"></div>
+    </section>
+
+    <!-- 2. 规则引擎与影子灰度 -->
+    <section id="pane-rules" class="pane">
+      <div class="card filter-card">
+        <div class="filter-left">
+          <input id="r-q" class="input" style="width:230px;" placeholder="搜索规则编码 / 名称 / 表达式..." oninput="renderRules()" />
+          <select id="r-biz" class="select" style="width:125px;" onchange="renderRules()">
+            <option value="">业务：全部</option>
+            <option value="1">1 · 代收</option>
+            <option value="2">2 · 代付</option>
+          </select>
+          <select id="r-shadow" class="select" style="width:155px;" onchange="renderRules()">
+            <option value="">运行态：全部</option>
+            <option value="0">0 · 正式生效</option>
+            <option value="1">1 · 影子灰度验证</option>
+          </select>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" onclick="openModal('modal-rule')">+ 新增风控规则</button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>规则名称 / 编码 / 版本</th>
+              <th>业务 / 维度 / 范围</th>
+              <th>条件表达式 (DSL)</th>
+              <th>分值 / 决策动作</th>
+              <th>灰度模式 (Shadow)</th>
+              <th>状态</th>
+              <th style="text-align:right;">操作</th>
+            </tr>
+          </thead>
+          <tbody id="rule-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 3. 频次限流与 3DS/SCA -->
+    <section id="pane-velocity" class="pane">
+      <div class="card filter-card">
+        <div class="filter-left">
+          <input id="v-q" class="input" style="width:230px;" placeholder="搜索规则名称 / 维度键 / 国家..." oninput="renderVelocity()" />
+          <select id="v-cat" class="select" style="width:185px;" onchange="renderVelocity()">
+            <option value="">类别：全部</option>
+            <option value="1">1 · 频次/额度限流</option>
+            <option value="2">2 · 3DS/SCA 触发与豁免</option>
+          </select>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" onclick="openModal('modal-vel')">+ 新增频次 / 3DS 规则</button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>规则名称 / 编码</th>
+              <th>类别 / 适用范围</th>
+              <th>统计维度 / 滑动窗口</th>
+              <th>阈值（笔数 / 失败 / 金额）</th>
+              <th>触发动作</th>
+              <th>状态</th>
+            </tr>
+          </thead>
+          <tbody id="vel-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 4. 第三方风控与降级 -->
+    <section id="pane-providers" class="pane">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>服务商 / 编码</th>
+              <th>服务类型 / Endpoint</th>
+              <th>鉴权凭据</th>
+              <th>超时 / 重试</th>
+              <th>异常降级策略</th>
+              <th>评分权重</th>
+              <th>状态</th>
+              <th style="text-align:right;">操作</th>
+            </tr>
+          </thead>
+          <tbody id="prov-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <!-- 规则版本历史抽屉 -->
+  <div id="drawer" class="drawer-backdrop" onclick="if(event.target===this)closeDrawer()">
+    <div class="drawer-panel">
+      <div class="drawer-head">
+        <div>
+          <strong style="font-size:15.5px;color:#0f172a;" id="d-title">规则版本历史</strong>
+          <div class="sub-id mono" id="d-sub">-</div>
+        </div>
+        <button type="button" class="icon-btn" onclick="closeDrawer()">✕</button>
+      </div>
+      <div class="drawer-body" id="drawer-body"></div>
+    </div>
+  </div>
+
+  <!-- 弹窗：新增商户覆盖策略 -->
+  <div id="modal-policy" class="modal-backdrop" onclick="if(event.target===this)closeModal('modal-policy')">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>新增商户级风控评分阈值策略</h3>
+        <button type="button" class="icon-btn" onclick="closeModal('modal-policy')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-grid-2">
+          <div class="field">
+            <label>目标商户</label>
+            <select id="mp-mch" class="select">
+              <option value="1090|M1090 · 1090_rapidcama">M1090 · 1090_rapidcama</option>
+              <option value="1098|M1098 · NovaPay Latam Retail">M1098 · NovaPay Latam Retail</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>业务方向</label>
+            <select id="mp-biz" class="select">
+              <option value="1">1 · 代收 (PayIn)</option>
+              <option value="2">2 · 代付 (PayOut)</option>
+            </select>
+          </div>
+          <div class="field"><label>低风险上限 (放行)</label><input id="mp-low" type="number" class="input mono" value="35" /></div>
+          <div class="field"><label>中风险上限 (强3DS)</label><input id="mp-med" type="number" class="input mono" value="55" /></div>
+          <div class="field"><label>高风险上限 (复核，超出拦截)</label><input id="mp-high" type="number" class="input mono" value="75" /></div>
+          <div class="field">
+            <label>收到正式拒付自动拉黑</label>
+            <select id="mp-autoblock" class="select">
+              <option value="1">1 · 开启（自动拉黑卡指纹/设备/IP）</option>
+              <option value="0">0 · 关闭</option>
+            </select>
+          </div>
+        </div>
+        <div class="field"><label>策略说明</label><input id="mp-remark" class="input" placeholder="简述风控收紧或放宽原因" /></div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="closeModal('modal-policy')">取消</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="savePolicy()">保存策略</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 弹窗：新增风控规则 -->
+  <div id="modal-rule" class="modal-backdrop" onclick="if(event.target===this)closeModal('modal-rule')">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>新增事前风控评分 / 决策规则</h3>
+        <button type="button" class="icon-btn" onclick="closeModal('modal-rule')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-grid-2">
+          <div class="field"><label>规则名称</label><input id="mr-name" class="input" placeholder="如 高危地区夜间大额卡单加分" /></div>
+          <div class="field">
+            <label>业务方向</label>
+            <select id="mr-biz" class="select"><option value="1">1 · 代收</option><option value="2">2 · 代付</option></select>
+          </div>
+          <div class="field">
+            <label>风控维度</label>
+            <select id="mr-dim" class="select">
+              <option value="1">1 · IP 情报</option>
+              <option value="2">2 · 设备指纹</option>
+              <option value="3">3 · 卡指纹/历史拒付</option>
+              <option value="4">4 · 邮箱/持卡人</option>
+              <option value="5">5 · 金额/地理</option>
+              <option value="6">6 · 代付收款人</option>
+            </select>
+          </div>
+          <div class="field"><label>命中加减分 (-99 ~ +99)</label><input id="mr-score" type="number" class="input mono" value="30" /></div>
+          <div class="field">
+            <label>直接决策动作</label>
+            <select id="mr-act" class="select">
+              <option value="0">0 · 仅计分</option>
+              <option value="2">2 · 强制 3DS</option>
+              <option value="3">3 · 人工复核</option>
+              <option value="4">4 · 直接拦截</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>上线模式（推荐先灰度）</label>
+            <select id="mr-shadow" class="select">
+              <option value="1">1 · 影子灰度模式（仅打分留痕不拦单）</option>
+              <option value="0">0 · 立即正式生效</option>
+            </select>
+          </div>
+        </div>
+        <div class="field"><label>条件表达式 (DSL)</label><input id="mr-expr" class="input mono" placeholder="如 order.amount_usd >= 2000 && ip.country != card.issuer_country" /></div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="closeModal('modal-rule')">取消</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="saveRule()">保存并发布 v1</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 弹窗：新增频次/3DS 规则 -->
+  <div id="modal-vel" class="modal-backdrop" onclick="if(event.target===this)closeModal('modal-vel')">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>新增频次限流 / 3DS SCA 规则</h3>
+        <button type="button" class="icon-btn" onclick="closeModal('modal-vel')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-grid-2">
+          <div class="field"><label>规则名称</label><input id="mv-name" class="input" placeholder="如 同设备 5 分钟连续失败 5 次拦截" /></div>
+          <div class="field">
+            <label>规则类别</label>
+            <select id="mv-cat" class="select"><option value="1">1 · 频次/额度限流</option><option value="2">2 · 3DS/SCA 策略</option></select>
+          </div>
+          <div class="field">
+            <label>统计维度键</label>
+            <select id="mv-dim" class="select">
+              <option value="card_fp">card_fp · 卡指纹</option>
+              <option value="ip">ip · 终端 IP</option>
+              <option value="device_id">device_id · 设备指纹</option>
+              <option value="payout_account">payout_account · 代付账号</option>
+            </select>
+          </div>
+          <div class="field"><label>滑动窗口（秒）</label><input id="mv-win" type="number" class="input mono" value="300" /></div>
+          <div class="field"><label>最大笔数 / 最大失败笔数</label><input id="mv-cnt" type="number" class="input mono" value="5" /></div>
+          <div class="field">
+            <label>触发动作</label>
+            <select id="mv-act" class="select">
+              <option value="4">4 · 直接拦截</option>
+              <option value="2">2 · 强制 3DS Challenge</option>
+              <option value="3">3 · 豁免 3DS (TRA)</option>
+              <option value="1">1 · 加分继续 (+25)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="closeModal('modal-vel')">取消</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="saveVel()">保存规则</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast">✓ <span id="toast-msg"></span></div>
+
+  <script src="./risk-data.js"></script>
+  <script>
+    const store = window.tradegoRiskStore;
+    const esc = store.esc;
+    const K = { pol: 'tg_rk_pol_v1', rule: 'tg_rk_rule_v1', vel: 'tg_rk_vel_v1', prov: 'tg_rk_prov_v1' };
+
+    let policies = store.load(K.pol, window.TRADEGO_RISK_POLICIES);
+    let rules = store.load(K.rule, window.TRADEGO_RISK_RULES);
+    let velocity = store.load(K.vel, window.TRADEGO_RISK_VELOCITY);
+    let providers = store.load(K.prov, window.TRADEGO_RISK_PROVIDERS);
+
+    const ACT_MAP = { 0: '仅计分', 1: '放行', 2: '强制 3DS', 3: '人工复核', 4: '直接拦截', 5: '人工复核' };
+    const VEL_ACT = { 1: '加分继续', 2: '强制 3DS Challenge', 3: '豁免 3DS (TRA)', 4: '直接拦截', 5: '人工复核' };
+    const DIM_MAP = { 1: 'IP', 2: '设备指纹', 3: '卡指纹/拒付', 4: '邮箱/持卡人', 5: '金额/地理', 6: '代付收款人', 7: '复合' };
+    const FB_MAP = { 0: '沿用服务商默认', 1: '降级放行 (Allow)', 2: '降级拒绝 (Reject)', 3: '转人工复核', 4: '仅依赖内部规则评分' };
+    const PTYPE_MAP = { 1: '综合欺诈评分', 2: 'IP/代理情报', 3: '设备指纹', 4: '邮箱/身份核验' };
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = msg;
+      t.classList.add('show');
+      clearTimeout(window.__tt);
+      window.__tt = setTimeout(() => t.classList.remove('show'), 2600);
+    }
+
+    function openMenu(m) { try { window.parent.postMessage({ type: 'tradego-open-menu', menu: m }, '*'); } catch (_) {} }
+    function switchTab(tab) {
+      document.querySelectorAll('.mod-tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+      document.querySelectorAll('.pane').forEach((p) => p.classList.toggle('active', p.id === 'pane-' + tab));
+    }
+    function openModal(id) { document.getElementById(id).classList.add('open'); }
+    function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+    function closeDrawer() { document.getElementById('drawer').classList.remove('open'); }
+
+    function updateCounts() {
+      document.getElementById('cnt-pol').textContent = policies.length;
+      document.getElementById('cnt-rule').textContent = rules.length;
+      document.getElementById('cnt-vel').textContent = velocity.length;
+      document.getElementById('cnt-prov').textContent = providers.length;
+    }
+
+    function renderPolicies() {
+      const biz = document.getElementById('pol-biz').value;
+      const list = policies.filter((p) => !biz || String(p.biz_type) === biz);
+      document.getElementById('pol-list').innerHTML = list.map((p) => {
+        const w1 = p.low_max_score;
+        const w2 = Math.max(5, p.medium_max_score - p.low_max_score);
+        const w3 = Math.max(5, p.high_max_score - p.medium_max_score);
+        const w4 = Math.max(5, 100 - p.high_max_score);
+        return `
+          <div class="card policy-card">
+            <div class="policy-head">
+              <div>
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <strong style="font-size:15px;color:#0f172a;">${esc(p.merchant_label)}</strong>
+                  <span class="badge ${p.biz_type === 2 ? 'badge-warn' : 'badge-indigo'}">${p.biz_type === 2 ? '代付 PayOut' : '代收 PayIn'}</span>
+                  <span class="badge ${p.status === 1 ? 'badge-ok' : 'badge-slate'}">${p.status === 1 ? '启用中' : '已停用'}</span>
+                </div>
+                <div class="sub-id">${esc(p.remark)}</div>
+              </div>
+              <button type="button" class="toggle-pill ${p.auto_block_on_dispute ? 'on' : ''}" onclick="toggleAutoBlock(${p.id})">
+                ${p.auto_block_on_dispute ? '🛡️ 拒付自动拉黑：开启' : '○ 拒付自动拉黑：关闭'}
+              </button>
+            </div>
+            <div class="score-bar mono">
+              <div class="sb-low" style="width:${w1}%;">0-${p.low_max_score} 放行</div>
+              <div class="sb-med" style="width:${w2}%;">${p.low_max_score + 1}-${p.medium_max_score} ${ACT_MAP[p.medium_action]}</div>
+              <div class="sb-high" style="width:${w3}%;">${p.medium_max_score + 1}-${p.high_max_score} ${ACT_MAP[p.high_action]}</div>
+              <div class="sb-crit" style="width:${w4}%;">${p.high_max_score + 1}-99 ${ACT_MAP[p.critical_action]}</div>
+            </div>
+            <div class="policy-meta">
+              <div><div class="k">事前风控总开关</div><div class="v">${p.risk_enabled ? '✓ 开启' : '✕ 关闭'}</div></div>
+              <div><div class="k">第三方风控外呼</div><div class="v mono">${p.third_party_enabled ? '开启 · ' + esc(p.provider_code || '默认') : '仅内部规则'}</div></div>
+              <div><div class="k">外部超时降级策略</div><div class="v">${FB_MAP[p.fallback_action_override] || '-'}</div></div>
+              <div><div class="k">拒付联防联动</div><div class="v">${p.auto_block_on_dispute ? '自动入黑卡指纹/设备/IP' : '人工审定入黑'}</div></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function toggleAutoBlock(id) {
+      const p = policies.find((x) => x.id === id);
+      if (!p) return;
+      p.auto_block_on_dispute = p.auto_block_on_dispute ? 0 : 1;
+      store.save(K.pol, policies);
+      renderPolicies();
+      showToast('已更新拒付自动拉黑联动开关');
+    }
+
+    function savePolicy() {
+      const [mid, label] = document.getElementById('mp-mch').value.split('|');
+      const low = Number(document.getElementById('mp-low').value || 35);
+      const med = Number(document.getElementById('mp-med').value || 55);
+      const high = Number(document.getElementById('mp-high').value || 75);
+      if (!(low < med && med < high && high < 99)) { showToast('分数段必须满足 低 < 中 < 高 < 99'); return; }
+      policies.unshift({
+        id: Date.now(), merchant_id: Number(mid), merchant_label: label,
+        biz_type: Number(document.getElementById('mp-biz').value),
+        risk_enabled: 1, third_party_enabled: 1, provider_code: 'ipqs', fallback_action_override: 4,
+        low_max_score: low, medium_max_score: med, high_max_score: high,
+        medium_action: 2, high_action: 3, critical_action: 4,
+        auto_block_on_dispute: Number(document.getElementById('mp-autoblock').value),
+        status: 1, remark: document.getElementById('mp-remark').value.trim() || '商户独立风控评分策略',
+      });
+      store.save(K.pol, policies);
+      closeModal('modal-policy');
+      updateCounts();
+      renderPolicies();
+      showToast('已新增商户覆盖风控策略');
+    }
+
+    function renderRules() {
+      const q = document.getElementById('r-q').value.trim().toLowerCase();
+      const biz = document.getElementById('r-biz').value;
+      const sh = document.getElementById('r-shadow').value;
+      const list = rules.filter((r) => {
+        if (biz && String(r.biz_type) !== biz) return false;
+        if (sh !== '' && String(r.shadow_mode) !== sh) return false;
+        if (q && ![r.rule_code, r.rule_name, r.condition_expr, r.remark].join(' ').toLowerCase().includes(q)) return false;
+        return true;
+      });
+      document.getElementById('rule-tbody').innerHTML = list.map((r) => `
+        <tr>
+          <td>
+            <div style="font-weight:700;color:#0f172a;">${esc(r.rule_name)}</div>
+            <div class="sub-id mono">${esc(r.rule_code)} · <span class="badge badge-slate" style="font-size:10px;">v${r.version}</span></div>
+          </td>
+          <td>
+            <span class="badge ${r.biz_type === 2 ? 'badge-warn' : 'badge-indigo'}">${r.biz_type === 2 ? '代付' : '代收'}</span>
+            <span class="badge badge-slate" style="margin-left:3px;">${DIM_MAP[r.dimension] || '其他'}</span>
+            <div class="sub-id">${esc(r.scope_label)}</div>
+          </td>
+          <td><code class="expr-code mono">${esc(r.condition_expr)}</code></td>
+          <td>
+            <div class="mono" style="font-weight:700;color:${r.score_delta >= 0 ? '#be123c' : '#047857'};">${r.score_delta >= 0 ? '+' : ''}${r.score_delta} 分</div>
+            <div class="sub-id">${ACT_MAP[r.action] || '仅计分'}</div>
+          </td>
+          <td>
+            <button type="button" class="toggle-pill ${r.shadow_mode ? 'shadow' : 'on'}" onclick="toggleShadow(${r.id})">
+              ${r.shadow_mode ? '👁️ 影子灰度（不拦单）' : '✓ 正式生效'}
+            </button>
+          </td>
+          <td>
+            <button type="button" class="toggle-pill ${r.status === 1 ? 'on' : ''}" onclick="toggleRuleStatus(${r.id})">
+              ${r.status === 1 ? '● 启用' : '○ 停用'}
+            </button>
+          </td>
+          <td style="text-align:right;white-space:nowrap;">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="openVersionDrawer(${r.id})">版本快照</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function toggleShadow(id) {
+      const r = rules.find((x) => x.id === id);
+      if (!r) return;
+      r.shadow_mode = r.shadow_mode ? 0 : 1;
+      r.version += 1;
+      r.versions.unshift({ version: r.version, change_reason: r.shadow_mode ? '切回影子灰度模式' : '灰度转正式生效', operator: 'risk_current', created_at: '2026-12-10 21:14:00' });
+      store.save(K.rule, rules);
+      renderRules();
+      showToast(`规则 ${r.rule_code} 已切换为${r.shadow_mode ? '影子模式' : '正式生效'} (v${r.version})`);
+    }
+
+    function toggleRuleStatus(id) {
+      const r = rules.find((x) => x.id === id);
+      if (!r) return;
+      r.status = r.status === 1 ? 2 : 1;
+      store.save(K.rule, rules);
+      renderRules();
+      showToast(`规则 ${r.rule_code} 已${r.status === 1 ? '启用' : '停用'}`);
+    }
+
+    function openVersionDrawer(id) {
+      const r = rules.find((x) => x.id === id);
+      if (!r) return;
+      document.getElementById('d-title').textContent = `历史版本快照 · ${r.rule_name}`;
+      document.getElementById('d-sub').textContent = `${r.rule_code} · 当前版本 v${r.version}`;
+      document.getElementById('drawer-body').innerHTML = (r.versions || []).map((v) => `
+        <div class="card" style="padding:13px 15px;box-shadow:none;border:1px solid var(--e-border);">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span class="badge badge-indigo mono">v${v.version}</span>
+            <span class="sub-id mono">${esc(v.operator)} · ${esc(v.created_at)}</span>
+          </div>
+          <div style="margin-top:8px;font-size:12.5px;color:#334155;">${esc(v.change_reason)}</div>
+        </div>
+      `).join('');
+      document.getElementById('drawer').classList.add('open');
+    }
+
+    function saveRule() {
+      const name = document.getElementById('mr-name').value.trim();
+      const expr = document.getElementById('mr-expr').value.trim();
+      if (!name || !expr) { showToast('请填写规则名称与 DSL 条件表达式'); return; }
+      rules.unshift({
+        id: Date.now(), rule_code: 'RK_' + String(Date.now()).slice(-6), rule_name: name,
+        biz_type: Number(document.getElementById('mr-biz').value),
+        dimension: Number(document.getElementById('mr-dim').value),
+        scope_type: 1, scope_label: '全局生效', condition_expr: expr,
+        score_delta: Number(document.getElementById('mr-score').value || 0),
+        action: Number(document.getElementById('mr-act').value),
+        shadow_mode: Number(document.getElementById('mr-shadow').value),
+        priority: 50, version: 1, status: 1, remark: '运营新建规则',
+        versions: [{ version: 1, change_reason: '新建规则上线', operator: 'risk_current', created_at: '2026-12-10 21:14:30' }],
+      });
+      store.save(K.rule, rules);
+      closeModal('modal-rule');
+      document.getElementById('mr-name').value = '';
+      document.getElementById('mr-expr').value = '';
+      updateCounts();
+      renderRules();
+      showToast('已发布新风控规则 v1');
+    }
+
+    function renderVelocity() {
+      const q = document.getElementById('v-q').value.trim().toLowerCase();
+      const cat = document.getElementById('v-cat').value;
+      const list = velocity.filter((v) => {
+        if (cat && String(v.rule_category) !== cat) return false;
+        if (q && ![v.rule_code, v.rule_name, v.dimension_key, v.country_code, v.remark].join(' ').toLowerCase().includes(q)) return false;
+        return true;
+      });
+      document.getElementById('vel-tbody').innerHTML = list.map((v) => `
+        <tr>
+          <td>
+            <div style="font-weight:700;color:#0f172a;">${esc(v.rule_name)}</div>
+            <div class="sub-id mono">${esc(v.rule_code)}</div>
+          </td>
+          <td>
+            <span class="badge ${v.rule_category === 2 ? 'badge-indigo' : 'badge-warn'}">${v.rule_category === 2 ? '3DS / SCA' : '频次限流'}</span>
+            <div class="sub-id">${esc(v.merchant_label)} ${v.country_code ? '· ' + esc(v.country_code) : ''} ${v.currency ? '(' + esc(v.currency) + ')' : ''}</div>
+          </td>
+          <td class="mono">${esc(v.dimension_key)} · ${v.window_seconds}s</td>
+          <td class="mono" style="font-size:12px;">笔数:${v.max_count || '不限'} / 失败:${v.max_fail_count || '不限'} / 额:${v.max_amount || '不限'}</td>
+          <td><span class="badge badge-slate">${VEL_ACT[v.action] || '-'}</span></td>
+          <td>
+            <button type="button" class="toggle-pill ${v.status === 1 ? 'on' : ''}" onclick="toggleVel(${v.id})">
+              ${v.status === 1 ? '● 启用' : '○ 停用'}
+            </button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function toggleVel(id) {
+      const v = velocity.find((x) => x.id === id);
+      if (!v) return;
+      v.status = v.status === 1 ? 2 : 1;
+      store.save(K.vel, velocity);
+      renderVelocity();
+      showToast(`规则 ${v.rule_code} 状态已更新`);
+    }
+
+    function saveVel() {
+      const name = document.getElementById('mv-name').value.trim();
+      if (!name) { showToast('请填写规则名称'); return; }
+      velocity.unshift({
+        id: Date.now(), rule_code: 'VEL_' + String(Date.now()).slice(-6), rule_name: name,
+        biz_type: 1, rule_category: Number(document.getElementById('mv-cat').value),
+        merchant_label: '全局', country_code: '', currency: '',
+        dimension_key: document.getElementById('mv-dim').value,
+        window_seconds: Number(document.getElementById('mv-win').value || 300),
+        max_count: Number(document.getElementById('mv-cnt').value || 5),
+        max_fail_count: 0, max_amount: 0,
+        action: Number(document.getElementById('mv-act').value), score_delta: 25, priority: 30, status: 1, remark: '运营新增规则',
+      });
+      store.save(K.vel, velocity);
+      closeModal('modal-vel');
+      document.getElementById('mv-name').value = '';
+      updateCounts();
+      renderVelocity();
+      showToast('已新增频次 / 3DS 规则');
+    }
+
+    function renderProviders() {
+      document.getElementById('prov-tbody').innerHTML = providers.map((p) => `
+        <tr>
+          <td>
+            <div style="font-weight:700;color:#0f172a;">${esc(p.provider_name)}</div>
+            <div class="sub-id mono">${esc(p.provider_code)}</div>
+          </td>
+          <td>
+            <span class="badge badge-indigo">${PTYPE_MAP[p.provider_type] || '-'}</span>
+            <div class="sub-id mono">${esc(p.endpoint_url)}</div>
+          </td>
+          <td><span class="badge badge-slate">🔒 KMS 密文存储</span></td>
+          <td class="mono">${p.timeout_ms} ms / 重试 ${p.retry_count} 次</td>
+          <td><span class="badge badge-warn">${FB_MAP[p.fallback_action] || '-'}</span></td>
+          <td class="mono" style="font-weight:700;">${p.score_weight_pct}%</td>
+          <td>
+            <button type="button" class="toggle-pill ${p.status === 1 ? 'on' : ''}" onclick="toggleProv(${p.id})">
+              ${p.status === 1 ? '● 启用' : '○ 停用'}
+            </button>
+          </td>
+          <td style="text-align:right;white-space:nowrap;">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="showToast('${esc(p.provider_code)} 接口连通正常，当前 RTT 142ms (< ${p.timeout_ms}ms)')">⚡ 探活</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function toggleProv(id) {
+      const p = providers.find((x) => x.id === id);
+      if (!p) return;
+      p.status = p.status === 1 ? 2 : 1;
+      store.save(K.prov, providers);
+      renderProviders();
+      showToast(`第三方风控 ${p.provider_code} 已${p.status === 1 ? '启用' : '停用'}`);
+    }
+
+    updateCounts();
+    renderPolicies();
+    renderRules();
+    renderVelocity();
+    renderProviders();
+  </script>
+</body>
+</html>

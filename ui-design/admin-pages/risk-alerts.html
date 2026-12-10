@@ -1,0 +1,534 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>风控评估流水与运营预警</title>
+  <link rel="stylesheet" href="../tokens.css" />
+  <style>
+    body { padding: 24px 28px 80px; background: var(--e-canvas); }
+    .page-header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 18px; }
+    .page-header h1 { margin: 4px 0 4px; font-size: 20px; font-weight: 700; color: #0f172a; }
+    .page-header p { margin: 0; font-size: 12.5px; color: #64748b; }
+
+    .mod-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+    .mod-tab { display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: 12px; border: 1px solid var(--e-border); background: #fff; color: #475569; font-size: 13px; font-weight: 600; cursor: pointer; }
+    .mod-tab.active { background: #eef0ff; border-color: #6366f1; color: #4f46e5; box-shadow: 0 3px 10px rgba(99,102,241,.13); }
+    .pane { display: none; }
+    .pane.active { display: block; }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 16px; }
+    .kpi-card { padding: 16px 19px; display: flex; flex-direction: column; gap: 6px; }
+    .kpi-head { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: #64748b; font-weight: 500; }
+    .kpi-val { font-size: 22px; font-weight: 700; color: #0f172a; }
+    .kpi-foot { padding-top: 8px; border-top: 1px solid #f2f3f8; font-size: 11.5px; color: #64748b; display: flex; justify-content: space-between; }
+
+    .filter-card { padding: 13px 16px; margin-bottom: 14px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+    .filter-left { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: 1; }
+    .filter-card .input, .filter-card .select { height: 34px; font-size: 12.5px; }
+    .check-chip { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 11px; border-radius: 10px; border: 1px solid var(--e-border); background: #fff; font-size: 12.5px; color: #334155; cursor: pointer; }
+    .check-chip input { accent-color: #6366f1; }
+
+    .sub-id { font-size: 11px; color: #64748b; margin-top: 2px; word-break: break-all; }
+    .order-link { color: #4f46e5; font-weight: 700; cursor: pointer; }
+    .order-link:hover { text-decoration: underline; }
+
+    .toggle-pill { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 600; border: 1px solid transparent; cursor: pointer; background: #f1f5f9; color: #475569; }
+    .toggle-pill.on { background: #ecfdf5; border-color: #a7f3d0; color: #047857; }
+
+    .score-chip { display: inline-flex; align-items: center; justify-content: center; min-width: 36px; height: 24px; padding: 0 8px; border-radius: 8px; font-size: 12px; font-weight: 700; }
+    .sc-1 { background: #ecfdf5; color: #047857; }
+    .sc-2 { background: #fffbeb; color: #b45309; }
+    .sc-3 { background: #fff7ed; color: #c2410c; }
+    .sc-4 { background: #fff1f2; color: #be123c; }
+
+    .drawer-backdrop { display: none; position: fixed; inset: 0; z-index: 65; background: rgba(15,23,42,.36); backdrop-filter: blur(3px); justify-content: flex-end; }
+    .drawer-backdrop.open { display: flex; }
+    .drawer-panel { width: min(680px, 96vw); height: 100vh; background: #fff; box-shadow: -12px 0 36px rgba(15,23,42,.16); display: flex; flex-direction: column; }
+    .drawer-head { padding: 18px 22px; border-bottom: 1px solid var(--e-border); display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+    .drawer-body { padding: 18px 22px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 14px; }
+    .drawer-foot { padding: 13px 22px; border-top: 1px solid var(--e-border); background: #fafbfd; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    .code-box { padding: 11px 13px; border-radius: 10px; background: #0f172a; color: #e2e8f0; font-size: 11.5px; line-height: 1.55; overflow-x: auto; white-space: pre-wrap; word-break: break-all; margin: 0; }
+    .modal-backdrop { display: none; position: fixed; inset: 0; z-index: 70; background: rgba(15,23,42,.38); backdrop-filter: blur(3px); align-items: center; justify-content: center; padding: 18px; }
+    .modal-backdrop.open { display: flex; }
+    .modal-card { width: min(560px, 100%); background: #fff; border-radius: 16px; box-shadow: 0 24px 60px rgba(15,23,42,.22); overflow: hidden; }
+    .modal-head { padding: 16px 20px; border-bottom: 1px solid var(--e-border); display: flex; justify-content: space-between; align-items: center; }
+    .modal-head h3 { margin: 0; font-size: 15.5px; color: #0f172a; }
+    .modal-body { padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; max-height: 75vh; overflow-y: auto; }
+    .modal-foot { padding: 13px 20px; border-top: 1px solid var(--e-border); background: #fafbfd; display: flex; justify-content: flex-end; gap: 8px; }
+    .form-grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    .field label { display: block; font-size: 12px; font-weight: 600; color: #334155; margin-bottom: 5px; }
+    .field .input, .field .select { width: 100%; height: 35px; font-size: 12.5px; }
+    .icon-btn { width: 30px; height: 30px; border-radius: 8px; border: none; background: transparent; cursor: pointer; color: #64748b; }
+    .icon-btn:hover { background: #f1f5f9; color: #0f172a; }
+  </style>
+</head>
+<body>
+  <div class="watermark-overlay"></div>
+  <div style="position:relative;z-index:1;">
+    <div class="page-header">
+      <div>
+        <span class="badge badge-indigo badge-dot">RISK ALERTS &amp; EVAL LOGS · trade_risk</span>
+        <h1>风控评估流水与运营预警</h1>
+        <p>实时处置连续创建失败、上游拉单超时、拒付率红线与退款转争议等运营告警闭环，配置防风暴预警规则，并审计每笔交易的事前评分、降级与影子规则命中明细。</p>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="openMenu('risk-rules')">🛡️ 事前风控规则与策略</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="openMenu('risk-lists')">🚫 黑白灰名单与卡画像</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="openMenu('im-governance')">🤖 IM 群机器人治理</button>
+      </div>
+    </div>
+
+    <div class="mod-tabs" role="tablist">
+      <button type="button" class="mod-tab active" data-tab="events" onclick="switchTab('events')">🚨 运营预警事件处警 (<span id="cnt-ev">0</span>)</button>
+      <button type="button" class="mod-tab" data-tab="arules" onclick="switchTab('arules')">🔔 预警规则配置 (<span id="cnt-ar">0</span>)</button>
+      <button type="button" class="mod-tab" data-tab="evals" onclick="switchTab('evals')">🔎 事前风控评估流水 (<span id="cnt-eval">0</span>)</button>
+    </div>
+
+    <!-- 1. 运营预警事件处警 -->
+    <section id="pane-events" class="pane active">
+      <div class="kpi-grid">
+        <div class="card kpi-card">
+          <div class="kpi-head"><span>触发中待处警 (Status 1)</span><span class="badge badge-err badge-dot">Firing</span></div>
+          <div class="kpi-val mono" style="color:#be123c;" id="kpi-firing">0</div>
+          <div class="kpi-foot"><span>需值班运营立即接手</span><a href="javascript:void(0)" onclick="document.getElementById('ev-st').value='1';renderEvents()" style="color:#be123c;font-weight:600;">仅看触发中 →</a></div>
+        </div>
+        <div class="card kpi-card">
+          <div class="kpi-head"><span>已确认处警中 (Status 2)</span><span class="badge badge-warn badge-dot">Handling</span></div>
+          <div class="kpi-val mono" style="color:#b45309;" id="kpi-handling">0</div>
+          <div class="kpi-foot"><span>已分配责任人跟进中</span><span>跟踪闭环</span></div>
+        </div>
+        <div class="card kpi-card">
+          <div class="kpi-head"><span>已解决 / 恢复 (Status 3)</span><span class="badge badge-ok">Resolved</span></div>
+          <div class="kpi-val mono" style="color:#047857;" id="kpi-resolved">0</div>
+          <div class="kpi-foot"><span>完整留存处警结论与快照</span><span>可复盘</span></div>
+        </div>
+        <div class="card kpi-card">
+          <div class="kpi-head"><span>严重级别 CRITICAL</span><span class="badge badge-err">P0 / P1</span></div>
+          <div class="kpi-val mono" id="kpi-crit">0</div>
+          <div class="kpi-foot"><span>已同步推送 IM 告警群</span><span>带冷却期防风暴</span></div>
+        </div>
+      </div>
+
+      <div class="card filter-card">
+        <div class="filter-left">
+          <input id="ev-q" class="input" style="width:250px;" placeholder="搜索告警单号 / 标题 / 通道 / 商户..." oninput="renderEvents()" />
+          <select id="ev-scene" class="select" style="width:165px;" onchange="renderEvents()">
+            <option value="">场景：全部</option>
+            <option value="1">1 · 连续创建失败</option>
+            <option value="2">2 · 上游拉单超时</option>
+            <option value="4">4 · 拒付率红线</option>
+            <option value="5">5 · 退款转争议</option>
+          </select>
+          <select id="ev-st" class="select" style="width:150px;" onchange="renderEvents()">
+            <option value="">处警状态：全部</option>
+            <option value="1">1 · 触发中</option>
+            <option value="2">2 · 处理中</option>
+            <option value="3">3 · 已解决</option>
+            <option value="4">4 · 已忽略</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>告警单号 / 触发时间</th>
+              <th>级别 / 预警场景</th>
+              <th>告警标题与影响对象</th>
+              <th>处警状态</th>
+              <th>处警人 / 结论</th>
+              <th style="text-align:right;">操作</th>
+            </tr>
+          </thead>
+          <tbody id="ev-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 2. 预警规则配置 -->
+    <section id="pane-arules" class="pane">
+      <div class="card filter-card">
+        <div class="filter-left">
+          <input id="ar-q" class="input" style="width:240px;" placeholder="搜索规则编码 / 名称 / 通知群..." oninput="renderAlertRules()" />
+          <span style="font-size:12px;color:#64748b;">按同维度 <code>cooldown_seconds</code> 冷却静默抑制重复告警，最小样本量 <code>min_requests</code> 防低流量误报。</span>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" onclick="openModal('modal-arule')">+ 新增预警规则</button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>规则名称 / 编码</th>
+              <th>场景 / 级别</th>
+              <th>时间窗 / 最小样本</th>
+              <th>触发阈值（次数 / 比率 / 耗时）</th>
+              <th>冷却静默 / IM 通知群</th>
+              <th>状态</th>
+            </tr>
+          </thead>
+          <tbody id="ar-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 3. 事前风控评估流水 -->
+    <section id="pane-evals" class="pane">
+      <div class="card filter-card">
+        <div class="filter-left">
+          <input id="el-q" class="input" style="width:250px;" placeholder="搜索评估号 / 订单号 / 商户 / IP / 卡指纹..." oninput="renderEvals()" />
+          <select id="el-dec" class="select" style="width:145px;" onchange="renderEvals()">
+            <option value="">决策：全部</option>
+            <option value="1">1 · 放行</option>
+            <option value="2">2 · 强制 3DS</option>
+            <option value="3">3 · 人工复核</option>
+            <option value="4">4 · 拦截</option>
+          </select>
+          <label class="check-chip"><input type="checkbox" id="el-deg" onchange="renderEvals()" />仅看第三方降级</label>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>评估流水号 / 时间</th>
+              <th>订单 / 商户 / 金额</th>
+              <th>终端 IP / 卡指纹</th>
+              <th>内部评分 / 第三方评分</th>
+              <th>综合评分 / 最终决策</th>
+              <th>评估耗时</th>
+              <th style="text-align:right;">操作</th>
+            </tr>
+          </thead>
+          <tbody id="el-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <!-- 通用抽屉（告警处警 / 评估明细） -->
+  <div id="drawer" class="drawer-backdrop" onclick="if(event.target===this)closeDrawer()">
+    <div class="drawer-panel">
+      <div class="drawer-head">
+        <div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span class="badge badge-indigo" id="d-badge">详情</span>
+            <strong style="font-size:16px;color:#0f172a;" class="mono" id="d-title">-</strong>
+            <span id="d-tag"></span>
+          </div>
+          <div class="sub-id mono" id="d-sub">-</div>
+        </div>
+        <button type="button" class="icon-btn" onclick="closeDrawer()">✕</button>
+      </div>
+      <div class="drawer-body" id="drawer-body"></div>
+      <div class="drawer-foot" id="drawer-foot"></div>
+    </div>
+  </div>
+
+  <!-- 弹窗：新增预警规则 -->
+  <div id="modal-arule" class="modal-backdrop" onclick="if(event.target===this)closeModal('modal-arule')">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>新增运营监控预警规则</h3>
+        <button type="button" class="icon-btn" onclick="closeModal('modal-arule')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-grid-2">
+          <div class="field"><label>规则名称</label><input id="ma-name" class="input" placeholder="如 代付卡单超 30 分钟预警" /></div>
+          <div class="field">
+            <label>预警场景</label>
+            <select id="ma-scene" class="select">
+              <option value="1">1 · 连续创建失败</option>
+              <option value="2">2 · 上游拉单超时</option>
+              <option value="3">3 · 订单卡单超时</option>
+              <option value="4">4 · 拒付率红线</option>
+              <option value="5">5 · 退款转争议</option>
+              <option value="6">6 · 通道自动熔断</option>
+            </select>
+          </div>
+          <div class="field"><label>统计窗口（分钟）</label><input id="ma-win" type="number" class="input mono" value="10" /></div>
+          <div class="field"><label>最小样本量</label><input id="ma-min" type="number" class="input mono" value="10" /></div>
+          <div class="field"><label>比率阈值（填 0.9 即 0.9%）</label><input id="ma-rate" type="number" step="0.1" class="input mono" value="30" /></div>
+          <div class="field"><label>冷却静默时长（秒）</label><input id="ma-cool" type="number" class="input mono" value="300" /></div>
+        </div>
+        <div class="field"><label>目标 IM 通知群编码</label><input id="ma-grp" class="input mono" value="OPS_TECH_ALERT" /></div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="closeModal('modal-arule')">取消</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="saveAlertRule()">保存规则</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast">✓ <span id="toast-msg"></span></div>
+
+  <script src="./risk-data.js"></script>
+  <script>
+    const store = window.tradegoRiskStore;
+    const esc = store.esc;
+    const fmtAmt = store.fmtAmt;
+    const K_EV = 'tg_rk_events_v1';
+    const K_AR = 'tg_rk_arules_v1';
+
+    let events = store.load(K_EV, window.TRADEGO_RISK_ALERT_EVENTS);
+    let arules = store.load(K_AR, window.TRADEGO_RISK_ALERT_RULES);
+    const evals = window.TRADEGO_RISK_EVAL_LOGS;
+
+    const SCENE_MAP = { 1: '连续创建失败', 2: '上游拉单超时', 3: '订单卡单超时', 4: '拒付率红线', 5: '退款转争议', 6: '通道自动熔断' };
+    const SEV_META = { 1: { label: 'INFO', cls: 'badge-slate' }, 2: { label: 'WARN', cls: 'badge-warn' }, 3: { label: 'CRITICAL', cls: 'badge-err' } };
+    const EV_STATUS = { 1: { label: '触发中', cls: 'badge-err' }, 2: { label: '处警中', cls: 'badge-warn' }, 3: { label: '已解决', cls: 'badge-ok' }, 4: { label: '已忽略', cls: 'badge-slate' } };
+    const DEC_META = { 1: { label: '放行', cls: 'badge-ok' }, 2: { label: '强制 3DS', cls: 'badge-warn' }, 3: { label: '人工复核', cls: 'badge-indigo' }, 4: { label: '直接拦截', cls: 'badge-err' } };
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = msg;
+      t.classList.add('show');
+      clearTimeout(window.__tt);
+      window.__tt = setTimeout(() => t.classList.remove('show'), 2600);
+    }
+
+    function openMenu(m) { try { window.parent.postMessage({ type: 'tradego-open-menu', menu: m }, '*'); } catch (_) {} }
+    function switchTab(tab) {
+      document.querySelectorAll('.mod-tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+      document.querySelectorAll('.pane').forEach((p) => p.classList.toggle('active', p.id === 'pane-' + tab));
+    }
+    function openModal(id) { document.getElementById(id).classList.add('open'); }
+    function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+    function closeDrawer() { document.getElementById('drawer').classList.remove('open'); }
+
+    function prettyJson(raw) {
+      try { return JSON.stringify(JSON.parse(raw), null, 2); } catch (_) { return raw || '-'; }
+    }
+
+    // ---- 1. 预警事件 ----
+    function renderEvents() {
+      document.getElementById('cnt-ev').textContent = events.length;
+      document.getElementById('kpi-firing').textContent = events.filter((e) => e.status === 1).length;
+      document.getElementById('kpi-handling').textContent = events.filter((e) => e.status === 2).length;
+      document.getElementById('kpi-resolved').textContent = events.filter((e) => e.status === 3).length;
+      document.getElementById('kpi-crit').textContent = events.filter((e) => e.severity === 3).length;
+
+      const q = document.getElementById('ev-q').value.trim().toLowerCase();
+      const sc = document.getElementById('ev-scene').value;
+      const st = document.getElementById('ev-st').value;
+      const list = events.filter((e) => {
+        if (sc && String(e.alert_scene) !== sc) return false;
+        if (st && String(e.status) !== st) return false;
+        if (q && ![e.alert_no, e.title, e.channel_code, e.merchant_label, e.rule_code].join(' ').toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      document.getElementById('ev-tbody').innerHTML = list.map((e) => {
+        const sv = SEV_META[e.severity] || SEV_META[2];
+        const sm = EV_STATUS[e.status] || EV_STATUS[1];
+        return `
+          <tr>
+            <td>
+              <a class="order-link mono" onclick="openAlertDrawer(${e.id})">${esc(e.alert_no)}</a>
+              <div class="sub-id mono">${esc(e.triggered_at)}</div>
+            </td>
+            <td>
+              <span class="badge ${sv.cls}">${sv.label}</span>
+              <div class="sub-id">${SCENE_MAP[e.alert_scene] || '-'}</div>
+            </td>
+            <td style="max-width:300px;">
+              <div style="font-weight:700;color:#0f172a;">${esc(e.title)}</div>
+              <div class="sub-id mono">${esc(e.channel_code || '全通道')} · ${esc(e.merchant_label)}</div>
+            </td>
+            <td><span class="badge ${sm.cls}">${sm.label}</span></td>
+            <td style="max-width:210px;">
+              <div style="font-size:12px;font-weight:600;">${esc(e.handler || '待接手')}</div>
+              <div class="sub-id">${esc(e.handle_remark || '—')}</div>
+            </td>
+            <td style="text-align:right;white-space:nowrap;">
+              <button type="button" class="btn btn-secondary btn-sm" onclick="openAlertDrawer(${e.id})">${e.status <= 2 ? '处警闭环' : '查看快照'}</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function openAlertDrawer(id) {
+      const e = events.find((x) => x.id === id);
+      if (!e) return;
+      const sv = SEV_META[e.severity] || SEV_META[2];
+      const sm = EV_STATUS[e.status] || EV_STATUS[1];
+      document.getElementById('d-badge').textContent = `预警事件 · ${sv.label}`;
+      document.getElementById('d-title').textContent = e.alert_no;
+      document.getElementById('d-tag').innerHTML = `<span class="badge ${sm.cls}">${sm.label}</span>`;
+      document.getElementById('d-sub').textContent = `命中规则 ${e.rule_code} · 去重指纹 ${e.dedup_key}`;
+
+      document.getElementById('drawer-body').innerHTML = `
+        <div style="padding:12px 14px;border-radius:12px;background:#fff1f2;border:1px solid #fecdd3;color:#9f1239;font-size:13px;font-weight:600;">
+          ${esc(e.title)}
+        </div>
+        <div>
+          <strong style="font-size:12.5px;color:#334155;">触发指标快照与样本单号 (metric_snapshot)</strong>
+          <pre class="code-box mono" style="margin-top:6px;">${esc(prettyJson(e.metric_snapshot))}</pre>
+        </div>
+        <div class="field">
+          <label>处警结论 / 处理措施备注</label>
+          <input id="d-ev-remark" class="input" value="${esc(e.handle_remark || '')}" placeholder="记录根因定位、切流/拉黑动作或商户沟通结论" />
+        </div>
+      `;
+
+      let foot = `<span class="sub-id">触发于 ${esc(e.triggered_at)}</span><div style="display:flex;gap:8px;">`;
+      if (e.status === 1) {
+        foot += `<button type="button" class="btn btn-secondary btn-sm" onclick="updateEventStatus(${e.id}, 2)">✋ 确认接手处理</button>`;
+      }
+      if (e.status <= 2) {
+        foot += `<button type="button" class="btn btn-secondary btn-sm" onclick="updateEventStatus(${e.id}, 4)">忽略</button>`;
+        foot += `<button type="button" class="btn btn-primary btn-sm" onclick="updateEventStatus(${e.id}, 3)">✓ 标记已解决</button>`;
+      } else {
+        foot += `<button type="button" class="btn btn-primary btn-sm" onclick="closeDrawer()">关闭</button>`;
+      }
+      foot += '</div>';
+      document.getElementById('drawer-foot').innerHTML = foot;
+      document.getElementById('drawer').classList.add('open');
+    }
+
+    function updateEventStatus(id, nextSt) {
+      const e = events.find((x) => x.id === id);
+      if (!e) return;
+      const remark = document.getElementById('d-ev-remark').value.trim();
+      e.status = nextSt;
+      e.handler = 'ops_current';
+      if (remark) e.handle_remark = remark;
+      if (nextSt === 3 || nextSt === 4) e.handled_at = '2026-12-10 21:18:00';
+      store.save(K_EV, events);
+      renderEvents();
+      openAlertDrawer(id);
+      showToast(`告警 ${e.alert_no} 状态已更新为：${EV_STATUS[nextSt].label}`);
+    }
+
+    // ---- 2. 预警规则 ----
+    function renderAlertRules() {
+      document.getElementById('cnt-ar').textContent = arules.length;
+      const q = document.getElementById('ar-q').value.trim().toLowerCase();
+      const list = arules.filter((r) => !q || [r.rule_code, r.rule_name, r.notify_group_code, r.remark].join(' ').toLowerCase().includes(q));
+      document.getElementById('ar-tbody').innerHTML = list.map((r) => {
+        const sv = SEV_META[r.severity] || SEV_META[2];
+        return `
+          <tr>
+            <td>
+              <div style="font-weight:700;color:#0f172a;">${esc(r.rule_name)}</div>
+              <div class="sub-id mono">${esc(r.rule_code)}</div>
+            </td>
+            <td><span class="badge ${sv.cls}">${sv.label}</span> <span class="sub-id" style="margin-left:4px;">${SCENE_MAP[r.alert_scene] || '-'}</span></td>
+            <td class="mono">${r.window_minutes} min / 样本≥${r.min_requests}</td>
+            <td class="mono" style="font-size:12px;">次≥${r.threshold_count || '-'} · 率≥${r.threshold_rate_pct ? r.threshold_rate_pct + '%' : '-'} · 耗时≥${r.threshold_ms ? r.threshold_ms + 'ms' : '-'}</td>
+            <td class="mono">${r.cooldown_seconds}s · <span class="badge badge-indigo">${esc(r.notify_group_code)}</span></td>
+            <td>
+              <button type="button" class="toggle-pill ${r.status === 1 ? 'on' : ''}" onclick="toggleARule(${r.id})">
+                ${r.status === 1 ? '● 启用' : '○ 停用'}
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function toggleARule(id) {
+      const r = arules.find((x) => x.id === id);
+      if (!r) return;
+      r.status = r.status === 1 ? 2 : 1;
+      store.save(K_AR, arules);
+      renderAlertRules();
+      showToast(`预警规则 ${r.rule_code} 状态已更新`);
+    }
+
+    function saveAlertRule() {
+      const name = document.getElementById('ma-name').value.trim();
+      if (!name) { showToast('请填写规则名称'); return; }
+      arules.unshift({
+        id: Date.now(), rule_code: 'ALERT_' + String(Date.now()).slice(-6), rule_name: name,
+        alert_scene: Number(document.getElementById('ma-scene').value), biz_type: 0,
+        window_minutes: Number(document.getElementById('ma-win').value || 10),
+        min_requests: Number(document.getElementById('ma-min').value || 10),
+        threshold_count: 3, threshold_rate_pct: Number(document.getElementById('ma-rate').value || 0),
+        threshold_ms: 0, severity: 3, cooldown_seconds: Number(document.getElementById('ma-cool').value || 300),
+        notify_group_code: document.getElementById('ma-grp').value.trim() || 'OPS_TECH_ALERT', status: 1, remark: '运营新建预警规则',
+      });
+      store.save(K_AR, arules);
+      closeModal('modal-arule');
+      document.getElementById('ma-name').value = '';
+      renderAlertRules();
+      showToast('已新增运营预警规则');
+    }
+
+    // ---- 3. 评估流水 ----
+    function renderEvals() {
+      document.getElementById('cnt-eval').textContent = evals.length;
+      const q = document.getElementById('el-q').value.trim().toLowerCase();
+      const dec = document.getElementById('el-dec').value;
+      const onlyDeg = document.getElementById('el-deg').checked;
+      const list = evals.filter((r) => {
+        if (dec && String(r.decision) !== dec) return false;
+        if (onlyDeg && !r.is_degraded) return false;
+        if (q && ![r.eval_no, r.order_no, r.merchant_no, r.client_ip, r.card_fingerprint].join(' ').toLowerCase().includes(q)) return false;
+        return true;
+      });
+      document.getElementById('el-tbody').innerHTML = list.map((r) => {
+        const dm = DEC_META[r.decision] || DEC_META[1];
+        return `
+          <tr>
+            <td>
+              <a class="order-link mono" onclick="openEvalDrawer(${r.id})">${esc(r.eval_no)}</a>
+              <div class="sub-id mono">${esc(r.created_at)}</div>
+            </td>
+            <td>
+              <div class="mono" style="font-weight:700;">${esc(r.order_no)}</div>
+              <div class="sub-id mono">${esc(r.merchant_no)} · ${fmtAmt(r.amount)} ${esc(r.currency)} (${esc(r.method_code)})</div>
+            </td>
+            <td>
+              <div class="mono" style="font-size:12px;">${esc(r.client_ip)}</div>
+              <div class="sub-id mono">${esc(r.card_fingerprint || '非卡交易')}</div>
+            </td>
+            <td class="mono" style="font-size:12px;">
+              <div>内部: <strong>${r.internal_score}</strong></div>
+              <div class="sub-id">三方(${esc(r.third_party_code || '无')}): ${r.third_party_score >= 0 ? r.third_party_score : '未返回'} ${r.is_degraded ? '<span class="badge badge-err" style="font-size:10px;">已降级</span>' : ''}</div>
+            </td>
+            <td>
+              <span class="score-chip sc-${r.risk_level} mono">${r.final_score}</span>
+              <span class="badge ${dm.cls}" style="margin-left:5px;">${dm.label}</span>
+            </td>
+            <td class="mono">${r.cost_ms} ms</td>
+            <td style="text-align:right;"><button type="button" class="btn btn-secondary btn-sm" onclick="openEvalDrawer(${r.id})">命中因子</button></td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function openEvalDrawer(id) {
+      const r = evals.find((x) => x.id === id);
+      if (!r) return;
+      const dm = DEC_META[r.decision] || DEC_META[1];
+      document.getElementById('d-badge').textContent = '事前风控评估流水';
+      document.getElementById('d-title').textContent = r.eval_no;
+      document.getElementById('d-tag').innerHTML = `<span class="badge ${dm.cls}">${dm.label} · 综合 ${r.final_score} 分</span>`;
+      document.getElementById('d-sub').textContent = `订单 ${r.order_no} · TraceID ${r.trace_id} · 耗时 ${r.cost_ms}ms`;
+
+      document.getElementById('drawer-body').innerHTML = `
+        ${r.is_degraded ? `<div style="padding:10px 13px;border-radius:10px;background:#fffbeb;border:1px solid #fde68a;color:#92400e;font-size:12px;"><strong>⚠️ 触发第三方风控降级：</strong>${esc(r.degrade_reason)}（已按降级策略安全回退至内部评分）</div>` : ''}
+        <div>
+          <strong style="font-size:12.5px;color:#334155;">命中规则与影子规则明细 (hit_rules_json)</strong>
+          <pre class="code-box mono" style="margin-top:6px;">${esc(prettyJson(r.hit_rules_json))}</pre>
+        </div>
+      `;
+      document.getElementById('drawer-foot').innerHTML = `
+        <span class="sub-id">评估时间：${esc(r.created_at)}</span>
+        <button type="button" class="btn btn-primary btn-sm" onclick="closeDrawer()">关闭</button>
+      `;
+      document.getElementById('drawer').classList.add('open');
+    }
+
+    renderEvents();
+    renderAlertRules();
+    renderEvals();
+  </script>
+</body>
+</html>

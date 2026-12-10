@@ -1,0 +1,660 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>提现管理</title>
+  <link rel="stylesheet" href="../tokens.css" />
+  <style>
+    body { padding: 24px 28px 80px; background: var(--e-canvas); }
+    .page-header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 18px; }
+    .page-header h1 { margin: 4px 0 4px; font-size: 20px; font-weight: 700; color: #0f172a; }
+    .page-header p { margin: 0; font-size: 12.5px; color: #64748b; }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(205px, 1fr)); gap: 14px; margin-bottom: 16px; }
+    .kpi-card { padding: 16px 19px; display: flex; flex-direction: column; gap: 6px; }
+    .kpi-head { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: #64748b; font-weight: 500; }
+    .kpi-val { font-size: 23px; font-weight: 700; color: #0f172a; }
+    .kpi-foot { padding-top: 8px; border-top: 1px solid #f2f3f8; font-size: 11.5px; color: #64748b; display: flex; justify-content: space-between; align-items: center; }
+
+    .filter-card { padding: 13px 16px; margin-bottom: 14px; display: flex; flex-direction: column; gap: 10px; }
+    .filter-grid { display: grid; grid-template-columns: 1.6fr 1fr 0.85fr 0.85fr 1fr 0.9fr auto; gap: 8px; align-items: center; }
+    .filter-card .input, .filter-card .select { width: 100%; height: 34px; font-size: 12.5px; }
+    .filter-time-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding-top: 10px; border-top: 1px solid #f1f2f8; }
+    .time-quick { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .tq-btn { border: 1px solid var(--e-border); background: #fff; color: #475569; padding: 4px 10px; border-radius: 8px; font-size: 11.5px; font-weight: 500; cursor: pointer; }
+    .tq-btn.active { background: var(--e-soft-bg); border-color: #a5b4fc; color: var(--e-primary-ink); font-weight: 600; }
+    .time-range-inputs { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 7px; font-size: 12px; color: #64748b; }
+    .filter-card .time-range-inputs .input { width: 185px; height: 32px; font-size: 12px; }
+
+    .order-link { color: #4f46e5; font-weight: 700; cursor: pointer; }
+    .order-link:hover { text-decoration: underline; }
+    .sub-id { font-size: 11px; color: #64748b; margin-top: 2px; word-break: break-all; }
+
+    .drawer-backdrop {
+      display: none; position: fixed; inset: 0; z-index: 60;
+      background: rgba(15,23,42,.36); backdrop-filter: blur(3px); justify-content: flex-end;
+    }
+    .drawer-backdrop.open { display: flex; }
+    .drawer-panel { width: min(640px, 96vw); height: 100vh; background: #fff; box-shadow: -12px 0 36px rgba(15,23,42,.16); display: flex; flex-direction: column; }
+    .drawer-head { padding: 18px 22px; border-bottom: 1px solid var(--e-border); display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+    .drawer-body { padding: 18px 22px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 15px; }
+    .drawer-foot { padding: 13px 22px; border-top: 1px solid var(--e-border); background: #fafbfd; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+
+    .kv-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .kv-box { padding: 10px 12px; border-radius: 10px; background: #fafbfd; border: 1px solid var(--e-border); }
+    .kv-box .k { font-size: 11px; color: #94a3b8; }
+    .kv-box .v { font-size: 12.5px; font-weight: 600; color: #0f172a; margin-top: 3px; word-break: break-all; }
+
+    .modal-backdrop {
+      display: none; position: fixed; inset: 0; z-index: 75;
+      background: rgba(15,23,42,.42); backdrop-filter: blur(3px); align-items: center; justify-content: center; padding: 20px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box { width: min(560px, 96vw); background: #fff; border-radius: 16px; border: 1px solid var(--e-border); box-shadow: 0 20px 50px rgba(15,23,42,.22); overflow: hidden; }
+    .modal-head { padding: 15px 20px; border-bottom: 1px solid var(--e-border); display: flex; justify-content: space-between; align-items: center; }
+    .modal-body { padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; }
+    .modal-foot { padding: 12px 20px; border-top: 1px solid var(--e-border); background: #fafbfd; display: flex; justify-content: flex-end; gap: 8px; }
+    .form-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .field label { display: block; font-size: 12px; font-weight: 600; color: #334155; margin-bottom: 5px; }
+    .field .input, .field .select { width: 100%; height: 34px; font-size: 12.5px; }
+    .icon-btn { width: 30px; height: 30px; border-radius: 8px; border: none; background: transparent; cursor: pointer; }
+
+    @media (max-width: 1180px) { .filter-grid { grid-template-columns: repeat(3, 1fr); } }
+    @media (max-width: 680px) { .filter-grid, .kv-grid, .form-grid-2 { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="watermark-overlay"></div>
+  <div style="position:relative;z-index:1;">
+    <div class="page-header">
+      <div>
+        <span class="badge badge-indigo badge-dot">WITHDRAW MANAGEMENT · trade_ledger.t_ledger_withdraw_order</span>
+        <h1>提现管理</h1>
+        <p>独立处理商户可用余额出金提现（USDT TRC20/ERC20 与法币电汇）；强制两段式双人复核（运营初审定汇率 → 财务打款录 TxHash/凭证核销冻结池），并高亮首次小额测试提现。</p>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="openMenu('merchant-funds')">💰 资金调拨（内充/调账）</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="openMenu('ledger')">📒 资金流水与总账</button>
+      </div>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="card kpi-card">
+        <div class="kpi-head"><span>提现总单数</span><span class="badge badge-indigo">全币种</span></div>
+        <div class="kpi-val mono" id="kpi-total">0</div>
+        <div class="kpi-foot"><span id="kpi-first-test">含首次小额测试 0 笔</span><span>可用余额预冻结</span></div>
+      </div>
+      <div class="card kpi-card">
+        <div class="kpi-head"><span>待运营/风控初审</span><span class="badge badge-warn badge-dot">Status 1</span></div>
+        <div class="kpi-val mono" style="color:#b45309;" id="kpi-review">0</div>
+        <div class="kpi-foot"><span>核验钱包白名单与汇率</span><a href="javascript:void(0)" onclick="document.getElementById('f-status').value='1';render()" style="color:#b45309;font-weight:600;">仅看待初审 →</a></div>
+      </div>
+      <div class="card kpi-card">
+        <div class="kpi-head"><span>已审待财务打款</span><span class="badge badge-indigo badge-dot">Status 2</span></div>
+        <div class="kpi-val mono" style="color:#4f46e5;" id="kpi-topay">0</div>
+        <div class="kpi-foot"><span>打款后回填 TxHash/回单</span><a href="javascript:void(0)" onclick="document.getElementById('f-status').value='2';render()" style="color:#4f46e5;font-weight:600;">仅看待打款 →</a></div>
+      </div>
+      <div class="card kpi-card">
+        <div class="kpi-head"><span>已完成打款</span><span class="badge badge-ok badge-dot">Status 3</span></div>
+        <div class="kpi-val mono" style="color:#047857;" id="kpi-done">0</div>
+        <div class="kpi-foot"><span>冻结池已核销入复式总账</span><a href="javascript:void(0)" onclick="document.getElementById('f-status').value='3';render()" style="color:#047857;font-weight:600;">仅看已完成 →</a></div>
+      </div>
+    </div>
+
+    <div class="card filter-card">
+      <div class="filter-grid">
+        <input id="f-q" class="input" placeholder="搜索提现单号 / 商户 / 钱包地址 / TxHash / 冻结单号..." oninput="render()" />
+        <select id="f-merchant" class="select" onchange="render()">
+          <option value="">全部商户</option>
+          <option value="1090">M1090 · 1090_rapidcama</option>
+          <option value="1098">M1098 · NovaPay Latam</option>
+          <option value="1104">M1104 · EuroCraft GmbH</option>
+          <option value="1109">M1109 · NovaEdge Digital</option>
+        </select>
+        <select id="f-ccy" class="select" onchange="render()">
+          <option value="">扣款币种</option>
+          <option value="USD">USD</option><option value="BRL">BRL</option>
+          <option value="MXN">MXN</option><option value="EUR">EUR</option>
+        </select>
+        <select id="f-network" class="select" onchange="render()">
+          <option value="">收款网络</option>
+          <option value="TRC20">TRC20</option>
+          <option value="ERC20">ERC20</option>
+          <option value="SWIFT">SWIFT</option>
+        </select>
+        <select id="f-status" class="select" onchange="render()">
+          <option value="">全部状态</option>
+          <option value="1">1 · 待初审</option>
+          <option value="2">2 · 已审待打款</option>
+          <option value="3">3 · 已完成打款</option>
+          <option value="4">4 · 已拒绝并解冻</option>
+          <option value="5">5 · 已取消</option>
+        </select>
+        <select id="f-test" class="select" onchange="render()">
+          <option value="">全部类型</option>
+          <option value="1">仅首次小额测试</option>
+          <option value="0">常规正式提现</option>
+        </select>
+        <div style="display:flex;gap:6px;white-space:nowrap;">
+          <button type="button" class="btn btn-primary btn-sm" onclick="openCreateModal()">+ 代客提现</button>
+          <button type="button" class="btn btn-soft btn-sm" onclick="exportCsv()">⬇ CSV</button>
+        </div>
+      </div>
+      <div class="filter-time-row">
+        <div class="time-quick">
+          <span style="font-size:12px;color:#64748b;font-weight:500;">发起时间（服务器时间）：</span>
+          <button type="button" class="tq-btn active" data-range="all" onclick="setQuickTime('all')">全部</button>
+          <button type="button" class="tq-btn" data-range="today" onclick="setQuickTime('today')">今日</button>
+          <button type="button" class="tq-btn" data-range="7d" onclick="setQuickTime('7d')">近 7 天</button>
+          <button type="button" class="btn btn-secondary btn-sm" style="margin-left:6px;" onclick="resetFilters()">重置筛选</button>
+        </div>
+        <div class="time-range-inputs">
+          <input id="f-start" type="datetime-local" class="input" onchange="onCustomTime()" />
+          <span>至</span>
+          <input id="f-end" type="datetime-local" class="input" onchange="onCustomTime()" />
+        </div>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>提现单号 / 渠道</th>
+            <th>商户 / 发起人</th>
+            <th>扣款申请与手续费</th>
+            <th>汇率折算与实转金额</th>
+            <th>收款地址与网络</th>
+            <th>状态 / 冻结与凭证</th>
+            <th>发起时间</th>
+            <th style="text-align:right;">审核与打款操作</th>
+          </tr>
+        </thead>
+        <tbody id="wd-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- 提现详情抽屉 -->
+  <div id="detail-drawer" class="drawer-backdrop" onclick="if(event.target===this)closeDrawer()">
+    <div class="drawer-panel">
+      <div class="drawer-head">
+        <div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <strong class="mono" style="font-size:16px;" id="d-no">-</strong>
+            <span id="d-badge"></span>
+            <span id="d-test-badge"></span>
+          </div>
+          <div style="font-size:12px;color:#64748b;margin-top:4px;" id="d-sub">-</div>
+        </div>
+        <button type="button" class="icon-btn" onclick="closeDrawer()">✕</button>
+      </div>
+      <div class="drawer-body" id="d-body"></div>
+      <div class="drawer-foot" id="d-foot"></div>
+    </div>
+  </div>
+
+  <!-- 财务确认打款弹窗 -->
+  <div id="pay-modal" class="modal-backdrop" onclick="if(event.target===this)closePayModal()">
+    <div class="modal-box">
+      <div class="modal-head">
+        <strong style="font-size:15px;">💸 财务确认打款并核销冻结池</strong>
+        <button type="button" class="icon-btn" onclick="closePayModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="pay-summary" style="padding:11px 14px;border-radius:10px;background:#f8f9ff;border:1px solid #dfe3ff;font-size:12.5px;color:#334155;"></div>
+        <div class="field">
+          <label>链上交易 Hash 或银行电汇回单号 (tx_hash) *</label>
+          <input id="p-txhash" class="input mono" placeholder="如 0x8a91...4f2e 或 SWIFT-MT103-20261210" />
+        </div>
+        <div class="field">
+          <label>实际转账凭证文件名 / 对象存储 Key (transfer_voucher)</label>
+          <input id="p-voucher" class="input mono" placeholder="如 tronscan_tx_20261210.png" />
+        </div>
+        <div class="field">
+          <label>打款备注</label>
+          <input id="p-remark" class="input" placeholder="如 已由冷钱包 TRC20-02 出金并链上确认 19 blocks" />
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="closePayModal()">取消</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="submitPayConfirm()">确认已打款并入总账</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 代客发起提现弹窗 -->
+  <div id="create-modal" class="modal-backdrop" onclick="if(event.target===this)closeCreateModal()">
+    <div class="modal-box">
+      <div class="modal-head">
+        <strong style="font-size:15px;">+ 运营代客发起提现单</strong>
+        <button type="button" class="icon-btn" onclick="closeCreateModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-grid-2">
+          <div class="field">
+            <label>商户</label>
+            <select id="c-merchant" class="select">
+              <option value="1090|M1090|1090_rapidcama">M1090 · 1090_rapidcama</option>
+              <option value="1098|M1098|NovaPay Latam Retail">M1098 · NovaPay Latam Retail</option>
+              <option value="1104|M1104|EuroCraft Direct GmbH">M1104 · EuroCraft Direct GmbH</option>
+              <option value="1109|M1109|NovaEdge Digital Ltd">M1109 · NovaEdge Digital Ltd</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>扣款账户币种</label>
+            <select id="c-ccy" class="select" onchange="recalcCreate()">
+              <option value="USD">USD</option><option value="BRL">BRL</option>
+              <option value="MXN">MXN</option><option value="EUR">EUR</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>申请提现金额 *</label>
+            <input id="c-amount" type="number" step="0.01" class="input mono" value="10000" oninput="recalcCreate()" />
+          </div>
+          <div class="field">
+            <label>提现手续费</label>
+            <input id="c-fee" type="number" step="0.01" class="input mono" value="20" oninput="recalcCreate()" />
+          </div>
+          <div class="field">
+            <label>实际转出币种</label>
+            <select id="c-pccy" class="select" onchange="recalcCreate()">
+              <option value="USDT">USDT</option><option value="USD">USD</option><option value="EUR">EUR</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>确认兑换汇率 (fx_rate)</label>
+            <input id="c-rate" type="number" step="0.000001" class="input mono" value="0.999000" oninput="recalcCreate()" />
+          </div>
+          <div class="field">
+            <label>收款网络 / 渠道</label>
+            <select id="c-network" class="select">
+              <option value="TRC20">TRC20</option><option value="ERC20">ERC20</option><option value="SWIFT">SWIFT</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>预计实际转出金额</label>
+            <input id="c-payout" class="input mono" readonly style="background:#f8fafc;font-weight:700;color:#047857;" />
+          </div>
+        </div>
+        <div class="field">
+          <label>商户收款钱包地址 / 银行账号 *</label>
+          <input id="c-wallet" class="input mono" placeholder="输入 TRC20 / ERC20 地址或 IBAN / SWIFT 账号" value="TY9kP7mX2nQ8vL4rW6sD1cH5jF3bG9aE2K" />
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:#334155;">
+          <input id="c-first" type="checkbox" />
+          <label for="c-first" style="margin:0;cursor:pointer;">标记为「首次提现小额测试」单 (is_first_test = 1)</label>
+        </div>
+        <div class="field">
+          <label>备注</label>
+          <input id="c-remark" class="input" placeholder="如 商户 TG 群申请加急提现，待风控初审与财务打款" />
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="closeCreateModal()">取消</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="submitCreate()">提交提现单并冻结可用余额</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./payout-ledger-data.js"></script>
+  <script>
+    const store = window.tradegoPayoutLedgerStore;
+    let list = store.load('tradego_withdraw_orders', window.TRADEGO_WITHDRAW_ORDERS);
+    let quickRange = 'all';
+    let currentNo = '';
+    let payingNo = '';
+
+    function esc(s) {
+      return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+    function toast(message) {
+      if (window.parent !== window) window.parent.postMessage({ type: 'admin:toast', message }, '*');
+      else alert(message);
+    }
+    function openMenu(key) {
+      if (window.parent !== window) window.parent.postMessage({ type: 'admin:open-menu', key }, '*');
+      else location.href = `./${key === 'ledger' ? 'ledger-entries' : key}.html`;
+    }
+    function save() { store.save('tradego_withdraw_orders', list); }
+
+    function setQuickTime(r) {
+      quickRange = r;
+      document.querySelectorAll('.tq-btn').forEach((b) => b.classList.toggle('active', b.dataset.range === r));
+      document.getElementById('f-start').value = '';
+      document.getElementById('f-end').value = '';
+      render();
+    }
+    function onCustomTime() {
+      quickRange = 'custom';
+      document.querySelectorAll('.tq-btn').forEach((b) => b.classList.remove('active'));
+      render();
+    }
+    function resetFilters() {
+      ['f-q', 'f-merchant', 'f-ccy', 'f-network', 'f-status', 'f-test', 'f-start', 'f-end'].forEach((id) => {
+        document.getElementById(id).value = '';
+      });
+      setQuickTime('all');
+    }
+
+    function getFiltered() {
+      const q = document.getElementById('f-q').value.trim().toLowerCase();
+      const mid = document.getElementById('f-merchant').value;
+      const ccy = document.getElementById('f-ccy').value;
+      const net = document.getElementById('f-network').value;
+      const st = document.getElementById('f-status').value;
+      const ft = document.getElementById('f-test').value;
+      const sv = document.getElementById('f-start').value;
+      const ev = document.getElementById('f-end').value;
+
+      return list.filter((w) => {
+        if (mid && String(w.merchant_id) !== mid) return false;
+        if (ccy && w.currency !== ccy) return false;
+        if (net && w.wallet_network !== net) return false;
+        if (st && String(w.status) !== st) return false;
+        if (ft !== '' && String(w.is_first_test) !== ft) return false;
+        if (q) {
+          const hay = [w.withdraw_no, w.merchant_no, w.merchant_name, w.wallet_address, w.tx_hash, w.freeze_no, w.journal_no].join(' ').toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        if (quickRange === 'today' && !w.created_at.startsWith('2026-12-10')) return false;
+        if (quickRange === '7d' && w.created_at < '2026-12-04 00:00:00') return false;
+        if (quickRange === 'custom') {
+          if (sv && w.created_at < sv.replace('T', ' ')) return false;
+          if (ev && w.created_at > ev.replace('T', ' ') + ':59') return false;
+        }
+        return true;
+      });
+    }
+
+    function render() {
+      document.getElementById('kpi-total').textContent = list.length;
+      document.getElementById('kpi-first-test').textContent = `含首次小额测试 ${list.filter((w) => w.is_first_test).length} 笔`;
+      document.getElementById('kpi-review').textContent = list.filter((w) => w.status === 1).length;
+      document.getElementById('kpi-topay').textContent = list.filter((w) => w.status === 2).length;
+      document.getElementById('kpi-done').textContent = list.filter((w) => w.status === 3).length;
+
+      const rows = getFiltered();
+      const tbody = document.getElementById('wd-tbody');
+      if (!rows.length) {
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#94a3b8;padding:30px;">暂无匹配的提现记录</td></tr>';
+        return;
+      }
+      tbody.innerHTML = rows.map((w) => {
+        const st = window.TRADEGO_WITHDRAW_STATUS[w.status] || { label: String(w.status), cls: 'badge-slate' };
+        const src = window.TRADEGO_WITHDRAW_SOURCE[w.source_channel] || { label: '商户后台', cls: 'badge-slate' };
+        return `
+          <tr>
+            <td>
+              <span class="order-link mono" onclick="openDrawer('${esc(w.withdraw_no)}')">${esc(w.withdraw_no)}</span>
+              <div style="margin-top:4px;display:flex;gap:4px;flex-wrap:wrap;">
+                <span class="badge ${src.cls}" style="font-size:10px;">${src.label}</span>
+                ${w.is_first_test ? '<span class="badge badge-warn" style="font-size:10px;">首次测试</span>' : ''}
+              </div>
+            </td>
+            <td>
+              <div style="font-weight:600;color:#0f172a;">${esc(w.merchant_no)} · ${esc(w.merchant_name)}</div>
+              <div class="sub-id">发起：${esc(w.applicant)}</div>
+            </td>
+            <td>
+              <div class="mono" style="font-weight:700;">${store.fmtNum(w.apply_amount)} ${esc(w.currency)}</div>
+              <div class="sub-id mono">提现费：${store.fmtNum(w.fee_amount)} ${esc(w.currency)}</div>
+            </td>
+            <td>
+              <div class="mono" style="font-weight:700;color:#047857;">${store.fmtNum(w.payout_amount)} ${esc(w.payout_currency)}</div>
+              <div class="sub-id mono">汇率 ${esc(w.fx_rate)} (上浮 ${(Number(w.fx_markup_rate) * 100).toFixed(2)}%)</div>
+            </td>
+            <td style="max-width:220px;">
+              <span class="badge badge-indigo">${esc(w.wallet_network)}</span>
+              <div class="sub-id mono">${esc(w.wallet_address)}</div>
+            </td>
+            <td>
+              <span class="badge ${st.cls} badge-dot">${st.label}</span>
+              <div class="sub-id mono">冻结 ${esc(w.freeze_no || '—')}</div>
+              ${w.journal_no ? `<div class="sub-id mono" style="color:#4f46e5;">凭证 ${esc(w.journal_no)}</div>` : ''}
+            </td>
+            <td class="mono" style="font-size:11.5px;color:#475569;">
+              ${esc(w.created_at)}
+              ${w.completed_at ? `<div class="sub-id" style="color:#047857;">完结 ${esc(w.completed_at)}</div>` : ''}
+            </td>
+            <td style="text-align:right;white-space:nowrap;">
+              <button type="button" class="btn btn-soft btn-sm" onclick="openDrawer('${esc(w.withdraw_no)}')">详情</button>
+              ${w.status === 1 ? `
+                <button type="button" class="btn btn-primary btn-sm" onclick="approveReview('${esc(w.withdraw_no)}')">✓ 初审通过</button>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="rejectWithdraw('${esc(w.withdraw_no)}')">✕ 拒绝解冻</button>
+              ` : ''}
+              ${w.status === 2 ? `
+                <button type="button" class="btn btn-primary btn-sm" onclick="openPayModal('${esc(w.withdraw_no)}')">💸 确认打款</button>
+              ` : ''}
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function approveReview(no) {
+      const w = list.find((x) => x.withdraw_no === no);
+      if (!w || w.status !== 1) return;
+      const newRate = prompt(`确认 ${no} 最终成交汇率 (当前 ${w.fx_rate})，通过后将转入财务打款队列：`, w.fx_rate);
+      if (!newRate || isNaN(Number(newRate)) || Number(newRate) <= 0) return;
+      w.fx_rate = Number(newRate).toFixed(6);
+      w.payout_amount = ((Number(w.apply_amount) - Number(w.fee_amount)) * Number(w.fx_rate)).toFixed(2);
+      w.status = 2;
+      w.reviewer = 'ops_superadmin';
+      w.reviewed_at = store.nowStr();
+      save();
+      render();
+      if (currentNo === no) openDrawer(no);
+      toast(`提现单 ${no} 初审通过（实转 ${store.fmtNum(w.payout_amount)} ${w.payout_currency}），等待财务打款`);
+    }
+
+    function rejectWithdraw(no) {
+      const w = list.find((x) => x.withdraw_no === no);
+      if (!w || (w.status !== 1 && w.status !== 2)) return;
+      const reason = prompt('请输入拒绝原因（将自动全额解冻并退回商户可用余额）：', '收款钱包未通过白名单复核');
+      if (!reason) return;
+      const now = store.nowStr();
+      const jno = store.genJournalNo();
+      w.status = 4;
+      w.reject_reason = reason;
+      w.reviewer = w.reviewer || 'ops_superadmin';
+      w.reviewed_at = w.reviewed_at || now;
+      w.journal_no = jno;
+      store.appendJournal(
+        { journal_no: jno, biz_type: 'WITHDRAW_UNFREEZE', biz_no: w.withdraw_no, sub_seq: 0, merchant_id: w.merchant_id, merchant_no: w.merchant_no, merchant_name: w.merchant_name, currency: w.currency, total_amount: w.apply_amount, status: 1, reversed_journal_no: '', operator: 'ops_superadmin', remark: `提现拒绝解冻：${reason}`, posted_at: now },
+        [
+          { entry_no: 'LE' + Date.now() + '1', journal_no: jno, owner_type: 1, owner_id: w.merchant_id, owner_label: `${w.merchant_no} · ${w.merchant_name}`, currency: w.currency, pool_type: 3, direction: 2, biz_type: 'WITHDRAW_UNFREEZE', biz_no: w.withdraw_no, amount: w.apply_amount, balance_before: w.apply_amount, balance_after: '0.00', remark: '释放提现冻结池', created_at: now },
+          { entry_no: 'LE' + Date.now() + '2', journal_no: jno, owner_type: 1, owner_id: w.merchant_id, owner_label: `${w.merchant_no} · ${w.merchant_name}`, currency: w.currency, pool_type: 1, direction: 1, biz_type: 'WITHDRAW_UNFREEZE', biz_no: w.withdraw_no, amount: w.apply_amount, balance_before: '100000.00', balance_after: (100000 + Number(w.apply_amount)).toFixed(2), remark: '提现驳回退回可用余额', created_at: now },
+        ]
+      );
+      save();
+      render();
+      if (currentNo === no) openDrawer(no);
+      toast(`已拒绝提现单 ${no} 并全额解冻 ${store.fmtNum(w.apply_amount)} ${w.currency} (${jno})`);
+    }
+
+    function openPayModal(no) {
+      const w = list.find((x) => x.withdraw_no === no);
+      if (!w) return;
+      payingNo = no;
+      document.getElementById('pay-summary').innerHTML = `
+        <div><strong>${esc(w.withdraw_no)}</strong> · ${esc(w.merchant_no)} (${esc(w.merchant_name)})</div>
+        <div class="mono" style="margin-top:4px;">核销冻结：<strong>${store.fmtNum(w.apply_amount)} ${esc(w.currency)}</strong> → 实际打款：<strong style="color:#047857;">${store.fmtNum(w.payout_amount)} ${esc(w.payout_currency)}</strong> (${esc(w.wallet_network)})</div>
+        <div class="mono" style="margin-top:3px;font-size:11.5px;color:#475569;">收款地址：${esc(w.wallet_address)}</div>
+      `;
+      document.getElementById('p-txhash').value = w.wallet_network === 'SWIFT' ? `SWIFT_MT103_${Date.now()}` : `0x${Math.random().toString(16).slice(2, 18)}a9f4c2e1`;
+      document.getElementById('p-voucher').value = `voucher_${w.withdraw_no}.png`;
+      document.getElementById('p-remark').value = '财务复核已完成实际打款并核销冻结池';
+      document.getElementById('pay-modal').classList.add('open');
+    }
+    function closePayModal() {
+      document.getElementById('pay-modal').classList.remove('open');
+      payingNo = '';
+    }
+
+    function submitPayConfirm() {
+      const w = list.find((x) => x.withdraw_no === payingNo);
+      if (!w) return;
+      const tx = document.getElementById('p-txhash').value.trim();
+      if (!tx) { toast('请填写链上 TxHash 或银行回单号'); return; }
+      const now = store.nowStr();
+      const jno = store.genJournalNo();
+      w.status = 3;
+      w.tx_hash = tx;
+      w.transfer_voucher = document.getElementById('p-voucher').value.trim() || `voucher_${w.withdraw_no}.png`;
+      w.payer = 'fin_lead';
+      w.completed_at = now;
+      w.journal_no = jno;
+      if (document.getElementById('p-remark').value.trim()) w.remark = document.getElementById('p-remark').value.trim();
+
+      const netAmt = (Number(w.apply_amount) - Number(w.fee_amount)).toFixed(2);
+      store.appendJournal(
+        { journal_no: jno, biz_type: 'WITHDRAW_CONFIRM', biz_no: w.withdraw_no, sub_seq: 0, merchant_id: w.merchant_id, merchant_no: w.merchant_no, merchant_name: w.merchant_name, currency: w.currency, total_amount: w.apply_amount, status: 1, reversed_journal_no: '', operator: 'fin_lead', remark: `提现打款完成核销冻结池 (Tx: ${tx})`, posted_at: now },
+        [
+          { entry_no: 'LE' + Date.now() + '1', journal_no: jno, owner_type: 1, owner_id: w.merchant_id, owner_label: `${w.merchant_no} · ${w.merchant_name}`, currency: w.currency, pool_type: 3, direction: 2, biz_type: 'WITHDRAW_CONFIRM', biz_no: w.withdraw_no, amount: w.apply_amount, balance_before: w.apply_amount, balance_after: '0.00', remark: '提现完成扣减业务冻结池', created_at: now },
+          { entry_no: 'LE' + Date.now() + '2', journal_no: jno, owner_type: 3, owner_id: 0, owner_label: 'PLATFORM · 平台出金备付金户', currency: w.currency, pool_type: 1, direction: 1, biz_type: 'WITHDRAW_CONFIRM', biz_no: w.withdraw_no, amount: netAmt, balance_before: '1356200.00', balance_after: (1356200 + Number(netAmt)).toFixed(2), remark: '出金本金结转平台出金户', created_at: now },
+          { entry_no: 'LE' + Date.now() + '3', journal_no: jno, owner_type: 3, owner_id: 0, owner_label: 'PLATFORM · 平台手续费收入户', currency: w.currency, pool_type: 1, direction: 1, biz_type: 'WITHDRAW_CONFIRM', biz_no: w.withdraw_no, amount: w.fee_amount, balance_before: '94399.50', balance_after: (94399.5 + Number(w.fee_amount)).toFixed(2), remark: '提现手续费收入', created_at: now },
+        ]
+      );
+      save();
+      closePayModal();
+      render();
+      if (currentNo === w.withdraw_no) openDrawer(w.withdraw_no);
+      toast(`提现单 ${w.withdraw_no} 已打款完结，生成总账凭证 ${jno}`);
+    }
+
+    function openDrawer(no) {
+      const w = list.find((x) => x.withdraw_no === no);
+      if (!w) return;
+      currentNo = no;
+      const st = window.TRADEGO_WITHDRAW_STATUS[w.status] || { label: String(w.status), cls: 'badge-slate' };
+      document.getElementById('d-no').textContent = w.withdraw_no;
+      document.getElementById('d-badge').innerHTML = `<span class="badge ${st.cls} badge-dot">${st.label}</span>`;
+      document.getElementById('d-test-badge').innerHTML = w.is_first_test ? '<span class="badge badge-warn">首次小额测试</span>' : '';
+      document.getElementById('d-sub').textContent = `${w.merchant_no} · ${w.merchant_name} · 发起人 ${w.applicant}`;
+
+      document.getElementById('d-body').innerHTML = `
+        <div class="kv-grid">
+          <div class="kv-box"><div class="k">扣款申请金额</div><div class="v mono">${store.fmtNum(w.apply_amount)} ${esc(w.currency)}</div></div>
+          <div class="kv-box"><div class="k">提现手续费</div><div class="v mono">${store.fmtNum(w.fee_amount)} ${esc(w.currency)}</div></div>
+          <div class="kv-box"><div class="k">折算实转金额</div><div class="v mono" style="color:#047857;">${store.fmtNum(w.payout_amount)} ${esc(w.payout_currency)}</div></div>
+          <div class="kv-box"><div class="k">基准汇率 (base_fx)</div><div class="v mono">${esc(w.base_fx_rate)}</div></div>
+          <div class="kv-box"><div class="k">上浮比例 (markup)</div><div class="v mono">${(Number(w.fx_markup_rate) * 100).toFixed(2)}%</div></div>
+          <div class="kv-box"><div class="k">确认成交汇率</div><div class="v mono">${esc(w.fx_rate)}</div></div>
+        </div>
+        <div class="kv-box">
+          <div class="k">收款网络与目标钱包 / 银行账户</div>
+          <div class="v mono"><span class="badge badge-indigo" style="margin-right:6px;">${esc(w.wallet_network)}</span>${esc(w.wallet_address)}</div>
+        </div>
+        <div class="kv-grid">
+          <div class="kv-box"><div class="k">关联冻结单号</div><div class="v mono">${esc(w.freeze_no || '—')}</div></div>
+          <div class="kv-box"><div class="k">账务凭证号</div><div class="v mono">${esc(w.journal_no || '—')}</div></div>
+          <div class="kv-box"><div class="k">初审运营 / 时间</div><div class="v">${esc(w.reviewer || '待审')}<div class="sub-id mono">${esc(w.reviewed_at || '')}</div></div></div>
+          <div class="kv-box"><div class="k">打款财务 / 时间</div><div class="v">${esc(w.payer || '待打款')}<div class="sub-id mono">${esc(w.completed_at || '')}</div></div></div>
+          <div class="kv-box" style="grid-column:span 2;"><div class="k">链上 TxHash / 银行回单号</div><div class="v mono">${esc(w.tx_hash || '—')}</div></div>
+        </div>
+        ${w.transfer_voucher ? `<div class="kv-box"><div class="k">财务转账凭证文件</div><div class="v mono" style="color:#4f46e5;">📎 ${esc(w.transfer_voucher)}</div></div>` : ''}
+        ${w.reject_reason ? `<div style="padding:10px 14px;border-radius:10px;background:#fff1f2;border:1px solid #fecdd3;color:#be123c;font-size:12px;"><strong>拒绝原因：</strong>${esc(w.reject_reason)}</div>` : ''}
+        <div class="kv-box"><div class="k">备注说明</div><div class="v" style="font-weight:500;">${esc(w.remark || '—')}</div></div>
+      `;
+
+      document.getElementById('d-foot').innerHTML = `
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          ${w.status === 1 ? `
+            <button type="button" class="btn btn-primary btn-sm" onclick="approveReview('${esc(w.withdraw_no)}')">✓ 初审通过</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="rejectWithdraw('${esc(w.withdraw_no)}')">✕ 拒绝解冻</button>
+          ` : ''}
+          ${w.status === 2 ? `
+            <button type="button" class="btn btn-primary btn-sm" onclick="openPayModal('${esc(w.withdraw_no)}')">💸 财务确认打款</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="rejectWithdraw('${esc(w.withdraw_no)}')">✕ 驳回并解冻</button>
+          ` : ''}
+          ${w.journal_no ? `<button type="button" class="btn btn-soft btn-sm" onclick="openMenu('ledger')">📒 查看总账分录</button>` : ''}
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="closeDrawer()">关闭</button>
+      `;
+      document.getElementById('detail-drawer').classList.add('open');
+    }
+    function closeDrawer() {
+      document.getElementById('detail-drawer').classList.remove('open');
+      currentNo = '';
+    }
+
+    function openCreateModal() {
+      recalcCreate();
+      document.getElementById('create-modal').classList.add('open');
+    }
+    function closeCreateModal() {
+      document.getElementById('create-modal').classList.remove('open');
+    }
+    function recalcCreate() {
+      const amt = Number(document.getElementById('c-amount').value || 0);
+      const fee = Number(document.getElementById('c-fee').value || 0);
+      const rate = Number(document.getElementById('c-rate').value || 1);
+      const pccy = document.getElementById('c-pccy').value;
+      const out = Math.max(0, (amt - fee) * rate);
+      document.getElementById('c-payout').value = `${store.fmtNum(out)} ${pccy}`;
+    }
+
+    function submitCreate() {
+      const [mid, mno, mname] = document.getElementById('c-merchant').value.split('|');
+      const ccy = document.getElementById('c-ccy').value;
+      const amt = Number(document.getElementById('c-amount').value || 0);
+      const fee = Number(document.getElementById('c-fee').value || 0);
+      const pccy = document.getElementById('c-pccy').value;
+      const rate = Number(document.getElementById('c-rate').value || 1);
+      const net = document.getElementById('c-network').value;
+      const wallet = document.getElementById('c-wallet').value.trim();
+      if (amt <= 0 || amt <= fee || !wallet) {
+        toast('请填写有效的提现金额（需大于手续费）与收款地址');
+        return;
+      }
+      const now = store.nowStr();
+      const wdNo = 'WD261210' + String(Math.floor(1000 + Math.random() * 8999));
+      const fzNo = 'FZ261210' + String(Math.floor(1000 + Math.random() * 8999));
+      const jno = store.genJournalNo();
+      const payoutAmt = ((amt - fee) * rate).toFixed(2);
+      list.unshift({
+        withdraw_no: wdNo, merchant_id: Number(mid), merchant_no: mno, merchant_name: mname,
+        currency: ccy, apply_amount: amt.toFixed(2), fee_amount: fee.toFixed(2),
+        payout_currency: pccy, base_fx_rate: rate.toFixed(6), fx_markup_rate: '0.0000', fx_rate: rate.toFixed(6), payout_amount: payoutAmt,
+        wallet_address: wallet, wallet_network: net,
+        is_first_test: document.getElementById('c-first').checked ? 1 : 0,
+        source_channel: 2, status: 1, freeze_no: fzNo, journal_no: '', transfer_voucher: '', tx_hash: '', reject_reason: '',
+        applicant: 'ops_superadmin', reviewer: '', reviewed_at: '', payer: '', completed_at: '',
+        remark: document.getElementById('c-remark').value.trim() || '运营后台代客发起提现单',
+        created_at: now,
+      });
+      store.appendJournal(
+        { journal_no: jno, biz_type: 'WITHDRAW_FREEZE', biz_no: wdNo, sub_seq: 0, merchant_id: Number(mid), merchant_no: mno, merchant_name: mname, currency: ccy, total_amount: amt.toFixed(2), status: 1, reversed_journal_no: '', operator: 'ops_superadmin', remark: `代客发起提现冻结可用池 (${fzNo})`, posted_at: now },
+        [
+          { entry_no: 'LE' + Date.now() + '1', journal_no: jno, owner_type: 1, owner_id: Number(mid), owner_label: `${mno} · ${mname}`, currency: ccy, pool_type: 1, direction: 2, biz_type: 'WITHDRAW_FREEZE', biz_no: wdNo, amount: amt.toFixed(2), balance_before: '184250.80', balance_after: (184250.8 - amt).toFixed(2), remark: '提现扣减可用池', created_at: now },
+          { entry_no: 'LE' + Date.now() + '2', journal_no: jno, owner_type: 1, owner_id: Number(mid), owner_label: `${mno} · ${mname}`, currency: ccy, pool_type: 3, direction: 1, biz_type: 'WITHDRAW_FREEZE', biz_no: wdNo, amount: amt.toFixed(2), balance_before: '53200.00', balance_after: (53200 + amt).toFixed(2), remark: '转入业务冻结池待打款', created_at: now },
+        ]
+      );
+      save();
+      closeCreateModal();
+      render();
+      toast(`已创建提现单 ${wdNo} 并冻结 ${store.fmtNum(amt)} ${ccy} (${fzNo})`);
+    }
+
+    function exportCsv() {
+      const rows = getFiltered();
+      const head = ['提现单号', '商户号', '商户名', '扣款币种', '申请金额', '手续费', '转出币种', '成交汇率', '实转金额', '网络', '收款地址', '状态', 'TxHash', '发起时间'];
+      const data = rows.map((w) => [
+        w.withdraw_no, w.merchant_no, w.merchant_name, w.currency, w.apply_amount, w.fee_amount,
+        w.payout_currency, w.fx_rate, w.payout_amount, w.wallet_network, w.wallet_address,
+        (window.TRADEGO_WITHDRAW_STATUS[w.status] || {}).label || w.status, w.tx_hash, w.created_at,
+      ]);
+      const csv = '\uFEFF' + [head, ...data].map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+      a.download = `withdraw_orders_${Date.now()}.csv`;
+      a.click();
+      toast(`已导出 ${rows.length} 条提现记录 CSV`);
+    }
+
+    render();
+  </script>
+</body>
+</html>

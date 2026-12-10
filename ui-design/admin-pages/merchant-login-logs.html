@@ -1,0 +1,418 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>商户登录日志</title>
+  <link rel="stylesheet" href="../tokens.css" />
+  <style>
+    body { padding: 24px 28px 72px; background: var(--e-canvas); }
+    .page-header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 18px; }
+    .page-header h1 { margin: 4px 0 4px; font-size: 20px; font-weight: 700; color: #0f172a; }
+    .page-header p { margin: 0; font-size: 12.5px; color: #64748b; }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(205px, 1fr)); gap: 14px; margin-bottom: 16px; }
+    .kpi-card { padding: 17px 20px; display: flex; flex-direction: column; gap: 7px; }
+    .kpi-head { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: #64748b; font-weight: 500; }
+    .kpi-val { font-size: 24px; font-weight: 700; color: #0f172a; }
+    .kpi-foot { padding-top: 8px; border-top: 1px solid #f2f3f8; font-size: 11.5px; color: #64748b; display: flex; justify-content: space-between; align-items: center; }
+
+    .filter-card { padding: 13px 16px; margin-bottom: 14px; display: flex; flex-direction: column; gap: 10px; }
+    .filter-grid { display: grid; grid-template-columns: 1.8fr 1.3fr 1fr 1.2fr auto; gap: 10px; align-items: center; }
+    .filter-card .input, .filter-card .select { width: 100%; height: 34px; font-size: 12.5px; }
+
+    .filter-time-row {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+      padding-top: 10px; border-top: 1px solid #f1f2f8;
+    }
+    .time-quick { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .tq-btn {
+      border: 1px solid var(--e-border); background: #fff; color: #475569;
+      padding: 4px 10px; border-radius: 8px; font-size: 11.5px; font-weight: 500; cursor: pointer;
+    }
+    .tq-btn:hover { border-color: #c7ceff; color: #0f172a; }
+    .tq-btn.active { background: var(--e-soft-bg); border-color: #a5b4fc; color: var(--e-primary-ink); font-weight: 600; }
+    .time-range-inputs { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 7px; font-size: 12px; color: #64748b; }
+    .filter-card .time-range-inputs .input { width: 195px; height: 32px; font-size: 12px; }
+
+    .auth-pill { padding: 2px 7px; border-radius: 6px; font-size: 10.5px; font-weight: 600; display: inline-block; }
+    .auth-pwd { background: #eef0ff; color: #4f46e5; }
+    .auth-ga { background: #ecfdf5; color: #047857; }
+
+    .merchant-link { color: #4f46e5; font-weight: 700; cursor: pointer; text-decoration: none; }
+    .merchant-link:hover { text-decoration: underline; }
+
+    .json-pre {
+      margin: 0; padding: 12px 14px; border-radius: 10px; background: #0f172a; color: #e2e8f0;
+      font-size: 11.5px; line-height: 1.55; overflow-x: auto; max-height: 240px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    .detail-kv { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .detail-item { padding: 10px 12px; border-radius: 10px; background: #fafbfd; border: 1px solid var(--e-border); }
+    .detail-item .k { font-size: 11px; color: #94a3b8; }
+    .detail-item .v { font-size: 12.5px; font-weight: 600; color: #0f172a; margin-top: 3px; word-break: break-all; }
+    .icon-btn { width: 30px; height: 30px; border-radius: 8px; border: none; background: transparent; cursor: pointer; }
+
+    @media (max-width: 1120px) { .filter-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 680px) { .filter-grid, .detail-kv { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="watermark-overlay"></div>
+  <div style="position:relative;z-index:1;">
+    <div class="page-header">
+      <div>
+        <span class="badge badge-indigo badge-dot">MERCHANT LOGIN AUDIT · t_log_merchant_login</span>
+        <h1>商户登录日志</h1>
+        <p>实时记录商户及代理门户账号的全部登录认证行为、登录域名、来源 IP 与归属地、白名单拦截及连续输错触发自动冻结事件（服务器时间）。</p>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="openMerchantsPage()">🏢 商户列表</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="openOperateLogsPage()">📋 商户操作日志</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="reloadLogs()">↻ 刷新</button>
+        <button type="button" class="btn btn-soft btn-sm" onclick="exportCsv()">⬇ 导出 CSV</button>
+      </div>
+    </div>
+
+    <!-- 4 项安全 KPI -->
+    <div class="kpi-grid">
+      <div class="card kpi-card">
+        <div class="kpi-head"><span>登录日志总数</span><span class="badge badge-indigo">门户审计</span></div>
+        <div class="kpi-val mono" id="kpi-total">0</div>
+        <div class="kpi-foot"><span id="kpi-merchant-cnt">涉及 0 个商户主体</span><span>脱敏落库留痕</span></div>
+      </div>
+      <div class="card kpi-card">
+        <div class="kpi-head"><span>认证成功</span><span class="badge badge-ok badge-dot">200 OK</span></div>
+        <div class="kpi-val mono" style="color:#047857;" id="kpi-ok">0</div>
+        <div class="kpi-foot"><span id="kpi-ok-rate">成功率 0%</span><a href="javascript:void(0)" onclick="quickCode('200')" style="color:#047857;font-weight:600;">仅看成功 →</a></div>
+      </div>
+      <div class="card kpi-card">
+        <div class="kpi-head"><span>登录失败 / 白名单拦截</span><span class="badge badge-warn badge-dot">异常关注</span></div>
+        <div class="kpi-val mono" style="color:#b45309;" id="kpi-fail">0</div>
+        <div class="kpi-foot"><span>密码错 / MFA 错 / 非白名单 IP</span><a href="javascript:void(0)" onclick="quickCode('FAIL')" style="color:#b45309;font-weight:600;">仅看异常 →</a></div>
+      </div>
+      <div class="card kpi-card">
+        <div class="kpi-head"><span>触发自动冻结</span><span class="badge badge-err badge-dot">40102 冻结</span></div>
+        <div class="kpi-val mono" style="color:#be123c;" id="kpi-freeze">0</div>
+        <div class="kpi-foot"><span>超限输错自动冻结账号</span><a href="javascript:void(0)" onclick="quickCode('40102')" style="color:#be123c;font-weight:600;">仅看冻结 →</a></div>
+      </div>
+    </div>
+
+    <!-- 多维筛选栏 + 时间筛选 -->
+    <div class="card filter-card">
+      <div class="filter-grid">
+        <input id="f-kw" class="input" placeholder="搜索商户号 / 用户名 / 登录 IP / 归属地 / 登录域名 / 响应消息..." oninput="renderTable()" />
+        <select id="f-merchant" class="select" onchange="renderTable()"></select>
+        <select id="f-auth" class="select" onchange="renderTable()">
+          <option value="">认证方式：全部</option>
+          <option value="password">password · 密码认证</option>
+          <option value="ga">ga · 谷歌验证器 MFA</option>
+        </select>
+        <select id="f-code" class="select" onchange="renderTable()">
+          <option value="">登录结果：全部</option>
+          <option value="200">200 · 登录成功</option>
+          <option value="FAIL">全部失败 / 拦截</option>
+          <option value="40101">40101 · 密码错误</option>
+          <option value="40102">40102 · 连续错误触发冻结</option>
+          <option value="40103">40103 · MFA 验证码错误</option>
+          <option value="40301">40301 · 非白名单 IP 拦截</option>
+        </select>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="resetFilters()">重置</button>
+      </div>
+      <div class="filter-time-row">
+        <div class="time-quick">
+          <span style="font-size:12px;color:#64748b;font-weight:500;">登录时间（服务器时间）：</span>
+          <button type="button" class="tq-btn active" data-range="ALL" onclick="applyQuickRange('ALL')">全部</button>
+          <button type="button" class="tq-btn" data-range="TODAY" onclick="applyQuickRange('TODAY')">今天</button>
+          <button type="button" class="tq-btn" data-range="7D" onclick="applyQuickRange('7D')">近 7 天</button>
+          <button type="button" class="tq-btn" data-range="30D" onclick="applyQuickRange('30D')">近 30 天</button>
+        </div>
+        <div class="time-range-inputs">
+          <span>起</span>
+          <input id="f-time-start" class="input mono" type="datetime-local" onchange="onCustomTimeChange()" />
+          <span>至</span>
+          <input id="f-time-end" class="input mono" type="datetime-local" onchange="onCustomTimeChange()" />
+        </div>
+      </div>
+    </div>
+
+    <!-- 登录日志主表 -->
+    <div class="card table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>登录时间（服务器时间）</th>
+            <th>商户主体与登录账号</th>
+            <th>认证方式与登录域名</th>
+            <th>来源 IP 与归属地</th>
+            <th>结果码与返回消息</th>
+            <th class="text-right">操作</th>
+          </tr>
+        </thead>
+        <tbody id="logs-tbody"></tbody>
+      </table>
+      <div style="padding:11px 16px;border-top:1px solid #f0f1f8;display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#64748b;">
+        <span id="table-summary">共 0 条记录</span>
+        <span style="font-size:11.5px;color:#94a3b8;">注：密码、MFA 令牌与敏感 Cookie 均已脱敏处理，仅保留设备指纹与风控溯源信息</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 登录详情弹窗 -->
+  <div id="detail-modal" class="overlay-backdrop" onclick="if(event.target===this) this.classList.remove('open')">
+    <div class="modal-panel" style="max-width:640px;">
+      <div style="padding:16px 20px;border-bottom:1px solid var(--e-border);display:flex;justify-content:space-between;align-items:center;">
+        <strong id="dm-title" style="font-size:15px;color:#0f172a;">登录日志详情</strong>
+        <button type="button" class="icon-btn" onclick="document.getElementById('detail-modal').classList.remove('open')">✕</button>
+      </div>
+      <div id="dm-body" style="padding:18px 20px;display:flex;flex-direction:column;gap:14px;"></div>
+      <div id="dm-foot" style="padding:12px 20px;border-top:1px solid var(--e-border);background:#fafbfd;display:flex;justify-content:space-between;align-items:center;gap:8px;"></div>
+    </div>
+  </div>
+
+  <script src="./merchants-data.js"></script>
+  <script>
+    const qs = new URLSearchParams(location.search);
+    const initMerchant = qs.get('merchant') || '';
+
+    const CODE_META = {
+      '200':   { label: '200 登录成功', cls: 'badge-ok' },
+      '40101': { label: '40101 密码错误', cls: 'badge-warn' },
+      '40102': { label: '40102 触发自动冻结', cls: 'badge-err' },
+      '40103': { label: '40103 MFA 失败', cls: 'badge-warn' },
+      '40301': { label: '40301 IP 白名单拦截', cls: 'badge-err' },
+    };
+
+    let LOGS = JSON.parse(JSON.stringify(window.TRADEGO_MERCHANT_LOGIN_LOGS || []));
+    let activeQuickRange = 'ALL';
+
+    function notifyHost(message) {
+      if (window.parent !== window) window.parent.postMessage({ type: 'admin:toast', message }, '*');
+      else alert(message);
+    }
+
+    function openMerchantsPage() {
+      if (window.parent !== window) window.parent.postMessage({ type: 'admin:open-menu', key: 'merchants' }, '*');
+      else location.href = './merchants.html';
+    }
+
+    function openOperateLogsPage() {
+      if (window.parent !== window) window.parent.postMessage({ type: 'admin:open-menu', key: 'merchant-operate-logs' }, '*');
+      else location.href = './merchant-operate-logs.html';
+    }
+
+    function openMerchantUsers(merchantId, merchantNo) {
+      if (!merchantId) { notifyHost('该记录为未知账号探测，未关联商户档案'); return; }
+      const url = `./admin-pages/merchant-detail.html?id=${merchantId}&tab=users`;
+      if (window.parent !== window) {
+        window.parent.postMessage({ type: 'admin:open-tab', id: `merchant:${merchantNo}`, title: `商户: ${merchantNo}`, url, menu: 'merchants' }, '*');
+      } else {
+        location.href = `./merchant-detail.html?id=${merchantId}&tab=users`;
+      }
+    }
+
+    function populateMerchantFilter() {
+      const sel = document.getElementById('f-merchant');
+      const ms = window.TRADEGO_MERCHANTS || [];
+      sel.innerHTML =
+        `<option value="">商户主体：全部</option>` +
+        ms.map((m) => `<option value="${m.merchant_no}">${m.merchant_no} · ${m.merchant_name}</option>`).join('') +
+        `<option value="-">未知账号探测（merchant_id=0）</option>`;
+      if (initMerchant) sel.value = initMerchant;
+    }
+
+    function parseServerTime(str) {
+      if (!str) return null;
+      const d = new Date(str.replace(' ', 'T'));
+      return Number.isNaN(d.getTime()) ? null : d.getTime();
+    }
+
+    function formatLocalInput(dt) {
+      const p = (n) => String(n).padStart(2, '0');
+      return `${dt.getFullYear()}-${p(dt.getMonth() + 1)}-${p(dt.getDate())}T${p(dt.getHours())}:${p(dt.getMinutes())}`;
+    }
+
+    function getAnchorNow() {
+      // 以当前演示数据最新一条时间作为基准，确保快捷筛选立即可见效果
+      const times = LOGS.map((l) => parseServerTime(l.created_at)).filter(Boolean);
+      return times.length ? new Date(Math.max(...times)) : new Date();
+    }
+
+    function applyQuickRange(range) {
+      activeQuickRange = range;
+      document.querySelectorAll('.tq-btn').forEach((b) => b.classList.toggle('active', b.getAttribute('data-range') === range));
+      const startEl = document.getElementById('f-time-start');
+      const endEl = document.getElementById('f-time-end');
+      if (range === 'ALL') {
+        startEl.value = '';
+        endEl.value = '';
+      } else {
+        const now = getAnchorNow();
+        const end = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59);
+        const start = new Date(now);
+        if (range === 'TODAY') start.setHours(0, 0, 0, 0);
+        else if (range === '7D') start.setDate(start.getDate() - 7);
+        else if (range === '30D') start.setDate(start.getDate() - 30);
+        startEl.value = formatLocalInput(start);
+        endEl.value = formatLocalInput(end);
+      }
+      renderTable();
+    }
+
+    function onCustomTimeChange() {
+      activeQuickRange = 'CUSTOM';
+      document.querySelectorAll('.tq-btn').forEach((b) => b.classList.remove('active'));
+      renderTable();
+    }
+
+    function quickCode(code) {
+      document.getElementById('f-code').value = code;
+      renderTable();
+    }
+
+    function resetFilters() {
+      document.getElementById('f-kw').value = '';
+      document.getElementById('f-merchant').value = '';
+      document.getElementById('f-auth').value = '';
+      document.getElementById('f-code').value = '';
+      applyQuickRange('ALL');
+    }
+
+    function getFilteredLogs() {
+      const kw = (document.getElementById('f-kw').value || '').trim().toLowerCase();
+      const mNo = document.getElementById('f-merchant').value;
+      const auth = document.getElementById('f-auth').value;
+      const code = document.getElementById('f-code').value;
+      const tStart = parseServerTime(document.getElementById('f-time-start').value);
+      const tEnd = parseServerTime(document.getElementById('f-time-end').value);
+
+      return LOGS.filter((l) => {
+        if (mNo && l.merchant_no !== mNo) return false;
+        if (auth && l.auth_type !== auth) return false;
+        if (code === 'FAIL' && l.code === '200') return false;
+        if (code && code !== 'FAIL' && l.code !== code) return false;
+        const ts = parseServerTime(l.created_at);
+        if (tStart && ts && ts < tStart) return false;
+        if (tEnd && ts && ts > tEnd + 59999) return false;
+        if (kw && !`${l.merchant_no} ${l.merchant_name} ${l.user_name} ${l.ip} ${l.location} ${l.domain} ${l.response} ${l.code}`.toLowerCase().includes(kw)) return false;
+        return true;
+      });
+    }
+
+    function renderTable() {
+      const list = getFilteredLogs();
+      const total = LOGS.length;
+      const okCnt = LOGS.filter((l) => l.code === '200').length;
+      const failCnt = LOGS.filter((l) => l.code !== '200').length;
+      const frzCnt = LOGS.filter((l) => l.code === '40102').length;
+      const mSet = new Set(LOGS.filter((l) => l.merchant_id > 0).map((l) => l.merchant_no));
+
+      document.getElementById('kpi-total').textContent = String(total);
+      document.getElementById('kpi-merchant-cnt').textContent = `涉及 ${mSet.size} 个商户主体`;
+      document.getElementById('kpi-ok').textContent = String(okCnt);
+      document.getElementById('kpi-ok-rate').textContent = `成功率 ${total ? ((okCnt / total) * 100).toFixed(1) : '0.0'}%`;
+      document.getElementById('kpi-fail').textContent = String(failCnt);
+      document.getElementById('kpi-freeze').textContent = String(frzCnt);
+
+      const tbody = document.getElementById('logs-tbody');
+      if (!list.length) {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:30px;">当前筛选条件下暂无商户登录日志</td></tr>';
+      } else {
+        tbody.innerHTML = list.map((l) => {
+          const cm = CODE_META[l.code] || { label: l.code, cls: 'badge-slate' };
+          const authCls = l.auth_type === 'ga' ? 'auth-ga' : 'auth-pwd';
+          const authLabel = l.auth_type === 'ga' ? 'ga · 谷歌验证' : 'password · 密码';
+          return `
+            <tr>
+              <td class="mono" style="white-space:nowrap;color:#475569;">
+                <div style="font-weight:600;color:#0f172a;">${l.created_at}</div>
+                <div style="font-size:10.5px;color:#94a3b8;">ID #${l.id}</div>
+              </td>
+              <td>
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                  ${l.merchant_id > 0
+                    ? `<a class="merchant-link mono" onclick="openMerchantUsers(${l.merchant_id}, '${l.merchant_no}')">${l.merchant_no}</a>`
+                    : `<span class="badge badge-err" style="font-size:10px;padding:1px 6px;">未知主体</span>`}
+                  <span style="font-weight:600;color:#0f172a;">${l.merchant_name}</span>
+                </div>
+                <div style="font-size:11.5px;color:#64748b;margin-top:2px;">登录账号：<strong class="mono" style="color:#334155;">${l.user_name}</strong></div>
+              </td>
+              <td>
+                <span class="auth-pill mono ${authCls}">${authLabel}</span>
+                <div class="mono" style="font-size:11.5px;color:#64748b;margin-top:3px;">${l.domain}</div>
+              </td>
+              <td>
+                <div class="mono" style="font-weight:600;color:#0f172a;">${l.ip}</div>
+                <div style="font-size:11.5px;color:#64748b;margin-top:2px;">📍 ${l.location || '-'}</div>
+              </td>
+              <td style="max-width:300px;">
+                <span class="badge ${cm.cls} badge-dot">${cm.label}</span>
+                <div style="font-size:11.5px;color:#475569;margin-top:4px;line-height:1.45;">${l.response}</div>
+              </td>
+              <td class="text-right" style="white-space:nowrap;">
+                <button type="button" class="btn btn-secondary btn-sm" onclick="openDetail(${l.id})">详情</button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+      document.getElementById('table-summary').textContent = `当前筛选匹配 ${list.length} / ${LOGS.length} 条登录记录`;
+    }
+
+    function openDetail(id) {
+      const l = LOGS.find((x) => x.id === id);
+      if (!l) return;
+      const cm = CODE_META[l.code] || { label: l.code, cls: 'badge-slate' };
+      document.getElementById('dm-title').textContent = `登录日志详情 · #${l.id}`;
+      document.getElementById('dm-body').innerHTML = `
+        <div class="detail-kv">
+          <div class="detail-item"><div class="k">商户主体</div><div class="v">${l.merchant_no} · ${l.merchant_name}</div></div>
+          <div class="detail-item"><div class="k">登录账号 / 用户 ID</div><div class="v mono">${l.user_name} (uid: ${l.merchant_user_id})</div></div>
+          <div class="detail-item"><div class="k">登录时间（服务器时间）</div><div class="v mono">${l.created_at}</div></div>
+          <div class="detail-item"><div class="k">认证结果</div><div class="v"><span class="badge ${cm.cls} badge-dot">${cm.label}</span></div></div>
+          <div class="detail-item"><div class="k">来源 IP / 归属地</div><div class="v mono">${l.ip} · ${l.location || '-'}</div></div>
+          <div class="detail-item"><div class="k">登录域名 / 认证方式</div><div class="v mono">${l.domain} (${l.auth_type})</div></div>
+        </div>
+        <div>
+          <div style="font-size:12px;font-weight:600;color:#475569;margin-bottom:6px;">登录返回消息（脱敏）</div>
+          <div style="padding:10px 12px;border-radius:10px;background:#f8f9fe;border:1px solid #e5e7f5;font-size:12.5px;color:#1e293b;">${l.response}</div>
+        </div>
+        <div>
+          <div style="font-size:12px;font-weight:600;color:#475569;margin-bottom:6px;">设备与请求头信息（headers 脱敏快照）</div>
+          <pre class="json-pre">${JSON.stringify(l.headers || {}, null, 2)}</pre>
+        </div>
+      `;
+      document.getElementById('dm-foot').innerHTML = `
+        <span style="font-size:11.5px;color:#64748b;">数据表：trade_merchant.t_log_merchant_login</span>
+        <div style="display:flex;gap:8px;">
+          ${l.merchant_id > 0 ? `<button type="button" class="btn btn-soft btn-sm" onclick="openMerchantUsers(${l.merchant_id}, '${l.merchant_no}')">👥 前往门户账号管理 →</button>` : ''}
+          <button type="button" class="btn btn-primary btn-sm" onclick="document.getElementById('detail-modal').classList.remove('open')">关闭</button>
+        </div>
+      `;
+      document.getElementById('detail-modal').classList.add('open');
+    }
+
+    function reloadLogs() {
+      LOGS = JSON.parse(JSON.stringify(window.TRADEGO_MERCHANT_LOGIN_LOGS || []));
+      renderTable();
+      notifyHost('已刷新商户登录日志');
+    }
+
+    function exportCsv() {
+      const list = getFilteredLogs();
+      const header = ['ID', '登录时间', '商户号', '商户名称', '登录账号', '认证方式', '登录域名', 'IP', '归属地', '结果码', '返回消息'];
+      const rows = list.map((l) => [l.id, l.created_at, l.merchant_no, l.merchant_name, l.user_name, l.auth_type, l.domain, l.ip, l.location, l.code, l.response]);
+      const csv = [header, ...rows].map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+      const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `merchant-login-logs-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      notifyHost(`已导出 ${list.length} 条商户登录日志 CSV`);
+    }
+
+    populateMerchantFilter();
+    renderTable();
+  </script>
+</body>
+</html>

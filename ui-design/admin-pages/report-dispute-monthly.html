@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>拒付率合规月报</title>
+  <link rel="stylesheet" href="../tokens.css" />
+  <style>
+    body { padding: 24px 28px 80px; background: var(--e-canvas); }
+    .page-header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 18px; }
+    .page-header h1 { margin: 4px 0 4px; font-size: 20px; font-weight: 700; color: #0f172a; }
+    .page-header p { margin: 0; font-size: 12.5px; color: #64748b; }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-bottom: 16px; }
+    .kpi-card { padding: 16px 19px; display: flex; flex-direction: column; gap: 6px; }
+    .kpi-head { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: #64748b; font-weight: 500; }
+    .kpi-val { font-size: 22px; font-weight: 700; color: #0f172a; }
+    .kpi-foot { padding-top: 8px; border-top: 1px solid #f2f3f8; font-size: 11.5px; color: #64748b; display: flex; justify-content: space-between; align-items: center; }
+
+    .filter-card { padding: 13px 16px; margin-bottom: 14px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+    .filter-left { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: 1; }
+    .filter-card .select { height: 34px; font-size: 12.5px; }
+    .sub-id { font-size: 11px; color: #64748b; margin-top: 2px; }
+    .meter-wrap { position: relative; width: 120px; height: 8px; border-radius: 99px; background: #e2e8f0; overflow: hidden; margin-top: 4px; }
+    .meter-fill { height: 100%; border-radius: 99px; }
+    .redline-legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; color: #475569; padding: 11px 16px; margin-bottom: 14px; align-items: center; }
+  </style>
+</head>
+<body>
+  <div class="watermark-overlay"></div>
+  <div style="position:relative;z-index:1;">
+    <div class="page-header">
+      <div>
+        <span class="badge badge-err badge-dot">DISPUTE COMPLIANCE · trade_analytics.t_stats_dispute_monthly</span>
+        <h1>拒付率合规月报（Visa / Mastercard 红线监控）</h1>
+        <p>按月度 × 商户 × 通道 MID × 卡组织维度追踪笔数/金额拒付率、Ethoca/Verifi RDR 预拒付拦截率、退款转争议笔数与未追回争议费，提前预警卡组织合规红线。</p>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="openMenu('payin-pre-disputes')">⚠️ 预拒付管理</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="openMenu('payin-disputes')">⚖️ 正式拒付管理</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="openMenu('report-exports')">📦 异步导出中心</button>
+      </div>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="card kpi-card">
+        <div class="kpi-head"><span>超卡组织红线 (≥ 1.00%)</span><span class="badge badge-err badge-dot">Critical</span></div>
+        <div class="kpi-val mono" style="color:#be123c;" id="kpi-red">0</div>
+        <div class="kpi-foot"><span>面临卡组织罚款/关停 MID</span><a href="javascript:void(0)" onclick="document.getElementById('f-risk').value='3';render()" style="color:#be123c;font-weight:600;">仅看超红线 →</a></div>
+      </div>
+      <div class="card kpi-card">
+        <div class="kpi-head"><span>关注 / 高危预警 (0.65%~0.99%)</span><span class="badge badge-warn badge-dot">Warning</span></div>
+        <div class="kpi-val mono" style="color:#b45309;" id="kpi-warn">0</div>
+        <div class="kpi-foot"><span>建议启用 RDR 自动退款止损</span><a href="javascript:void(0)" onclick="document.getElementById('f-risk').value='2';render()" style="color:#b45309;font-weight:600;">查看高危项 →</a></div>
+      </div>
+      <div class="card kpi-card">
+        <div class="kpi-head"><span>平均预拒付拦截率</span><span class="badge badge-ok badge-dot">RDR Deflect</span></div>
+        <div class="kpi-val mono" style="color:#047857;" id="kpi-deflect">0.00%</div>
+        <div class="kpi-foot"><span>pre / (pre + dispute)</span><span>有效压降正式 CB Rate</span></div>
+      </div>
+      <div class="card kpi-card">
+        <div class="kpi-head"><span>退款转争议累计笔数</span><span class="badge badge-indigo">After Refund</span></div>
+        <div class="kpi-val mono" style="color:#4f46e5;" id="kpi-r2d">0</div>
+        <div class="kpi-foot"><span id="kpi-unrec">未追回争议费 0.00</span><span>防重复扣本金</span></div>
+      </div>
+    </div>
+
+    <div class="card redline-legend">
+      <strong>卡组织合规红线阶梯：</strong>
+      <span class="badge badge-ok">0 · 正常 (&lt; 0.65%)</span>
+      <span class="badge badge-indigo">1 · 关注 (0.65% ~ 0.89%)</span>
+      <span class="badge badge-warn">2 · 高危 (0.90% ~ 0.99%)</span>
+      <span class="badge badge-err">3 · 超卡组织红线 (≥ 1.00%)</span>
+    </div>
+
+    <div class="card filter-card">
+      <div class="filter-left">
+        <select id="f-month" class="select" style="width:140px;" onchange="render()">
+          <option value="">月份：全部</option>
+          <option value="2026-12" selected>2026-12</option>
+          <option value="2026-11">2026-11</option>
+        </select>
+        <select id="f-merchant" class="select" style="width:185px;" onchange="render()">
+          <option value="">商户：全部</option>
+          <option value="M1109">M1109 · NovaEdge Digital</option>
+          <option value="M1104">M1104 · EuroCraft GmbH</option>
+          <option value="M1090">M1090 · 1090_rapidcama</option>
+        </select>
+        <select id="f-brand" class="select" style="width:145px;" onchange="render()">
+          <option value="">卡组织：全部</option>
+          <option value="VISA">VISA</option>
+          <option value="MASTERCARD">MASTERCARD</option>
+          <option value="ALL">ALL（含本地方式）</option>
+        </select>
+        <select id="f-risk" class="select" style="width:170px;" onchange="render()">
+          <option value="">红线状态：全部</option>
+          <option value="3">3 · 超红线 (≥1.00%)</option>
+          <option value="2">2 · 高危 (≥0.90%)</option>
+          <option value="1">1 · 关注 (≥0.65%)</option>
+          <option value="0">0 · 正常</option>
+        </select>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="resetFilters()">重置</button>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button type="button" class="btn btn-primary btn-sm" onclick="triggerAsyncExport()">📦 创建异步导出</button>
+        <button type="button" class="btn btn-soft btn-sm" onclick="exportCsv()">⬇ 导出 CSV</button>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>月份 / 商户 / MID / 卡组</th>
+            <th>当月成功交易（分母）</th>
+            <th>退款与预拒付拦截</th>
+            <th>正式拒付（分子）与胜负</th>
+            <th>笔数 / 金额拒付率</th>
+            <th>退款转争议 / 未追回费</th>
+            <th>合规红线状态</th>
+          </tr>
+        </thead>
+        <tbody id="disp-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script src="./reports-data.js"></script>
+  <script>
+    const rs = window.tradegoReportStore;
+    const DATA = window.TRADEGO_REPORT_DISPUTE_MONTHLY;
+    const RISK_META = {
+      0: ['正常', 'badge-ok', '#10b981'],
+      1: ['关注 ≥0.65%', 'badge-indigo', '#6366f1'],
+      2: ['高危 ≥0.90%', 'badge-warn', '#f59e0b'],
+      3: ['超红线 ≥1.00%', 'badge-err', '#e11d48'],
+    };
+
+    function toast(message) { if (window.parent !== window) window.parent.postMessage({ type: 'admin:toast', message }, '*'); else alert(message); }
+    function openMenu(key) { if (window.parent !== window) window.parent.postMessage({ type: 'admin:open-menu', key }, '*'); else location.href = `./${key}.html`; }
+
+    function resetFilters() {
+      document.getElementById('f-month').value = '';
+      document.getElementById('f-merchant').value = '';
+      document.getElementById('f-brand').value = '';
+      document.getElementById('f-risk').value = '';
+      render();
+    }
+
+    function getFiltered() {
+      const mo = document.getElementById('f-month').value;
+      const m = document.getElementById('f-merchant').value;
+      const b = document.getElementById('f-brand').value;
+      const rk = document.getElementById('f-risk').value;
+      return DATA.filter((r) => (!mo || r.stat_month === mo) && (!m || r.merchant_no === m) && (!b || r.card_brand === b) && (rk === '' || String(r.risk_flag) === rk));
+    }
+
+    function render() {
+      const list = getFiltered();
+      document.getElementById('kpi-red').textContent = list.filter((r) => r.risk_flag === 3).length;
+      document.getElementById('kpi-warn').textContent = list.filter((r) => r.risk_flag === 1 || r.risk_flag === 2).length;
+      const totPre = list.reduce((s, r) => s + r.pre_dispute_count, 0);
+      const totDisp = list.reduce((s, r) => s + r.dispute_count, 0);
+      const deflect = (totPre + totDisp) > 0 ? (totPre / (totPre + totDisp)) : 0;
+      document.getElementById('kpi-deflect').textContent = rs.fmtPct(deflect);
+      document.getElementById('kpi-r2d').textContent = list.reduce((s, r) => s + r.refund_to_dispute_count, 0);
+      const unrec = list.reduce((s, r) => s + Number(r.unrecovered_dispute_fee), 0);
+      document.getElementById('kpi-unrec').textContent = `未追回争议费 ${rs.fmtNum(unrec)}`;
+
+      const tbody = document.getElementById('disp-tbody');
+      if (!list.length) {
+        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#94a3b8;padding:30px;">暂无匹配的拒付合规月报</td></tr>';
+        return;
+      }
+      tbody.innerHTML = list.map((r) => {
+        const rm = RISK_META[r.risk_flag] || RISK_META[0];
+        const barW = Math.min(100, Math.round((r.dispute_rate_by_count / 0.015) * 100));
+        return `
+          <tr>
+            <td>
+              <strong class="mono">${rs.esc(r.stat_month)}</strong> · <strong>${rs.esc(r.merchant_no)}</strong>
+              <div class="sub-id">${rs.esc(r.merchant_name)}</div>
+              <div style="margin-top:3px;display:flex;gap:4px;flex-wrap:wrap;">
+                <span class="badge badge-indigo mono" style="font-size:10px;">${rs.esc(r.card_brand)}</span>
+                <span class="badge badge-slate mono" style="font-size:10px;">${rs.esc(r.account_code)}</span>
+              </div>
+            </td>
+            <td class="mono">
+              <strong>${r.payin_success_count.toLocaleString()} 笔</strong>
+              <div class="sub-id">${rs.fmtNum(r.payin_success_amount)} ${rs.esc(r.currency)}</div>
+            </td>
+            <td class="mono" style="font-size:12px;">
+              <div>退款 ${r.refund_count} 笔 (${rs.fmtNum(r.refund_amount)})</div>
+              <div class="sub-id" style="color:#047857;">预拒付拦截 ${r.pre_dispute_count} 笔 · 拦截率 <strong>${rs.fmtPct(r.pre_dispute_deflect_rate)}</strong></div>
+            </td>
+            <td class="mono" style="font-size:12px;">
+              <strong style="color:#be123c;">${r.dispute_count} 笔 (${rs.fmtNum(r.dispute_amount)} ${rs.esc(r.currency)})</strong>
+              <div class="sub-id">胜诉 ${r.dispute_won_count} / 败诉放弃 ${r.dispute_lost_count}</div>
+            </td>
+            <td class="mono">
+              <div style="font-weight:700;color:${rm[2]};">笔数 ${rs.fmtPct(r.dispute_rate_by_count)}</div>
+              <div class="sub-id">金额 ${rs.fmtPct(r.dispute_rate_by_amount)}</div>
+              <div class="meter-wrap"><div class="meter-fill" style="width:${barW}%;background:${rm[2]};"></div></div>
+            </td>
+            <td class="mono" style="font-size:12px;">
+              <div>退款转争议：<strong>${r.refund_to_dispute_count} 笔</strong></div>
+              <div class="sub-id" style="color:${Number(r.unrecovered_dispute_fee) > 0 ? '#be123c' : '#64748b'};">未追回费：${rs.fmtNum(r.unrecovered_dispute_fee)} ${rs.esc(r.currency)}</div>
+            </td>
+            <td><span class="badge ${rm[1]} badge-dot">${rm[0]}</span></td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function triggerAsyncExport() {
+      const list = getFiltered();
+      const no = rs.createExportTask('DISPUTE_MONTHLY', '月度拒付率合规报表', {
+        stat_month: document.getElementById('f-month').value || 'ALL',
+        merchant: document.getElementById('f-merchant').value || 'ALL',
+        card_brand: document.getElementById('f-brand').value || 'ALL',
+      }, list.length, 'xlsx');
+      toast(`已创建异步导出任务 ${no}，可前往「📦 异步导出中心」下载`);
+    }
+
+    function exportCsv() {
+      const list = getFiltered();
+      const head = ['月份', '商户号', 'MID', '卡组', '币种', '成功笔数', '成功金额', '预拒付拦截数', '正式拒付数', '笔数拒付率', '金额拒付率', '预拒付拦截率', '退款转争议数', '红线状态'];
+      const rows = list.map((r) => [
+        r.stat_month, r.merchant_no, r.account_code, r.card_brand, r.currency, r.payin_success_count, r.payin_success_amount,
+        r.pre_dispute_count, r.dispute_count, rs.fmtPct(r.dispute_rate_by_count), rs.fmtPct(r.dispute_rate_by_amount),
+        rs.fmtPct(r.pre_dispute_deflect_rate), r.refund_to_dispute_count, (RISK_META[r.risk_flag] || [])[0] || r.risk_flag,
+      ]);
+      const csv = '\uFEFF' + [head, ...rows].map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+      a.download = `report_dispute_monthly_${Date.now()}.csv`;
+      a.click();
+      toast(`已导出 ${list.length} 条拒付合规月报 CSV`);
+    }
+
+    render();
+  </script>
+</body>
+</html>

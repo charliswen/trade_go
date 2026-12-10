@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>日终三方对账与差错</title>
+  <link rel="stylesheet" href="../tokens.css" />
+  <style>
+    body { padding: 24px 28px 80px; background: var(--e-canvas); }
+    .page-header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 18px; }
+    .page-header h1 { margin: 4px 0 4px; font-size: 20px; font-weight: 700; color: #0f172a; }
+    .page-header p { margin: 0; font-size: 12.5px; color: #64748b; }
+
+    .mod-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+    .mod-tab { display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: 12px; border: 1px solid var(--e-border); background: #fff; color: #475569; font-size: 13px; font-weight: 600; cursor: pointer; }
+    .mod-tab.active { background: #eef0ff; border-color: #6366f1; color: #4f46e5; box-shadow: 0 3px 10px rgba(99,102,241,.13); }
+    .pane { display: none; }
+    .pane.active { display: block; }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(205px, 1fr)); gap: 14px; margin-bottom: 16px; }
+    .kpi-card { padding: 16px 19px; display: flex; flex-direction: column; gap: 6px; }
+    .kpi-head { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: #64748b; font-weight: 500; }
+    .kpi-val { font-size: 22px; font-weight: 700; color: #0f172a; }
+    .kpi-foot { padding-top: 8px; border-top: 1px solid #f2f3f8; font-size: 11.5px; color: #64748b; display: flex; justify-content: space-between; align-items: center; }
+
+    .filter-card { padding: 13px 16px; margin-bottom: 14px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+    .filter-left { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: 1; }
+    .filter-card .input, .filter-card .select { height: 34px; font-size: 12.5px; }
+    .sub-id { font-size: 11px; color: #64748b; margin-top: 2px; }
+
+    .modal-backdrop { display: none; position: fixed; inset: 0; z-index: 75; background: rgba(15,23,42,.42); backdrop-filter: blur(3px); align-items: center; justify-content: center; padding: 20px; }
+    .modal-backdrop.open { display: flex; }
+    .modal-box { width: min(560px, 96vw); background: #fff; border-radius: 16px; border: 1px solid var(--e-border); box-shadow: 0 20px 50px rgba(15,23,42,.22); overflow: hidden; }
+    .modal-head { padding: 15px 20px; border-bottom: 1px solid var(--e-border); display: flex; justify-content: space-between; align-items: center; }
+    .modal-body { padding: 16px 20px; display: flex; flex-direction: column; gap: 12px; }
+    .modal-foot { padding: 12px 20px; border-top: 1px solid var(--e-border); background: #fafbfd; display: flex; justify-content: flex-end; gap: 8px; }
+    .form-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .field label { display: block; font-size: 12px; font-weight: 600; color: #334155; margin-bottom: 5px; }
+    .field .input, .field .select { width: 100%; height: 34px; font-size: 12.5px; }
+    .icon-btn { width: 30px; height: 30px; border-radius: 8px; border: none; background: transparent; cursor: pointer; }
+    @media (max-width: 680px) { .form-grid-2 { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="watermark-overlay"></div>
+  <div style="position:relative;z-index:1;">
+    <div class="page-header">
+      <div>
+        <span class="badge badge-indigo badge-dot">THREE-WAY RECONCILIATION · t_ledger_reconcile_batch &amp; diff</span>
+        <h1>日终三方对账与差错处理</h1>
+        <p>每日自动或手动上传上游通道账单，与「本地业务订单 + 总账复式分录」执行三方勾稽；精准定位掉单、金额差、手续费差与账务漏记，闭环发起补单或差错调账平账。</p>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="openMenu('ledger')">📒 资金流水与总账</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="openMenu('report-balance-daily')">📑 余额日终快照</button>
+      </div>
+    </div>
+
+    <div class="mod-tabs" role="tablist">
+      <button type="button" class="mod-tab active" data-tab="batches" onclick="switchTab('batches')">📋 日终对账批次 (<span id="cnt-batches">0</span>)</button>
+      <button type="button" class="mod-tab" data-tab="diffs" onclick="switchTab('diffs')">🚨 对账差错闭环 (<span id="cnt-diffs">0</span>)</button>
+    </div>
+
+    <!-- 1. 对账批次 -->
+    <section id="pane-batches" class="pane active">
+      <div class="kpi-grid">
+        <div class="card kpi-card">
+          <div class="kpi-head"><span>对账批次总数</span><span class="badge badge-indigo">三方勾稽</span></div>
+          <div class="kpi-val mono" id="kpi-b-total">0</div>
+          <div class="kpi-foot"><span>上游账单 × 本地单 × 总账</span><span>按通道×账期×币种</span></div>
+        </div>
+        <div class="card kpi-card">
+          <div class="kpi-head"><span>平账 / 差异已处理</span><span class="badge badge-ok badge-dot">Matched</span></div>
+          <div class="kpi-val mono" style="color:#047857;" id="kpi-b-ok">0</div>
+          <div class="kpi-foot"><span>账实完全一致</span><span>可归档关账</span></div>
+        </div>
+        <div class="card kpi-card">
+          <div class="kpi-head"><span>存在未处理差异</span><span class="badge badge-warn badge-dot">Has Diff</span></div>
+          <div class="kpi-val mono" style="color:#b45309;" id="kpi-b-diff">0</div>
+          <div class="kpi-foot"><span id="kpi-open-diffs">待处理差错 0 笔</span><a href="javascript:void(0)" onclick="switchTab('diffs')" style="color:#b45309;font-weight:600;">去处理差错 →</a></div>
+        </div>
+        <div class="card kpi-card">
+          <div class="kpi-head"><span>拉单/执行失败</span><span class="badge badge-err badge-dot">Failed</span></div>
+          <div class="kpi-val mono" style="color:#be123c;" id="kpi-b-fail">0</div>
+          <div class="kpi-foot"><span>SFTP/API 超时可重试</span><span>或手工上传账单</span></div>
+        </div>
+      </div>
+
+      <div class="card filter-card">
+        <div class="filter-left">
+          <select id="b-channel" class="select" style="width:155px;" onchange="renderBatches()">
+            <option value="">通道：全部</option>
+            <option value="PAYPLUS_BR">PAYPLUS_BR</option>
+            <option value="STRIPE_EU">STRIPE_EU</option>
+            <option value="HAIPAY_MX">HAIPAY_MX</option>
+            <option value="AIRWALLEX_US">AIRWALLEX_US</option>
+          </select>
+          <select id="b-biz" class="select" style="width:125px;" onchange="renderBatches()">
+            <option value="">业务：全部</option>
+            <option value="PAYIN">PAYIN 代收</option>
+            <option value="PAYOUT">PAYOUT 代付</option>
+            <option value="REFUND">REFUND 退款</option>
+            <option value="DISPUTE">DISPUTE 拒付</option>
+          </select>
+          <select id="b-status" class="select" style="width:155px;" onchange="renderBatches()">
+            <option value="">状态：全部</option>
+            <option value="2">2 · 平账</option>
+            <option value="3">3 · 有差异</option>
+            <option value="4">4 · 差异已处理</option>
+            <option value="5">5 · 执行失败</option>
+          </select>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" onclick="openUploadModal()">+ 发起手工对账 / 上传账单</button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>批次号 / 账期</th>
+              <th>通道 / 业务 / 币种</th>
+              <th>本地成功（笔数 / 金额）</th>
+              <th>通道账单（笔数 / 金额 / 费用）</th>
+              <th>差异数 / 状态</th>
+              <th>原始账单 / 异常说明</th>
+              <th style="text-align:right;">操作</th>
+            </tr>
+          </thead>
+          <tbody id="batches-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 2. 对账差错明细 -->
+    <section id="pane-diffs" class="pane">
+      <div class="card filter-card">
+        <div class="filter-left">
+          <input id="d-batch" class="input mono" style="width:170px;" placeholder="按批次号筛选..." oninput="renderDiffs()" />
+          <select id="d-type" class="select" style="width:190px;" onchange="renderDiffs()">
+            <option value="">差异类型：全部</option>
+            <option value="1">1 · 渠道多单 / 本地掉单</option>
+            <option value="2">2 · 本地多单</option>
+            <option value="3">3 · 状态不一致</option>
+            <option value="4">4 · 金额不一致</option>
+            <option value="5">5 · 手续费不一致</option>
+            <option value="6">6 · 本地账务漏记</option>
+          </select>
+          <select id="d-handle" class="select" style="width:155px;" onchange="renderDiffs()">
+            <option value="">处理状态：全部</option>
+            <option value="1">1 · 待处理</option>
+            <option value="2">2 · 补单/调账中</option>
+            <option value="3">3 · 已平账</option>
+            <option value="4">4 · 挂账忽略</option>
+          </select>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="resetDiffFilters()">重置</button>
+        </div>
+        <span style="font-size:12px;color:#64748b;">全部差错平账或挂账后，所属批次状态自动流转为「差异已处理」。</span>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>差错单号 / 批次</th>
+              <th>通道 / 业务 / 单号</th>
+              <th>差异类型</th>
+              <th>本地 vs 通道（金额 / 状态）</th>
+              <th>处理状态 / 关联调账单</th>
+              <th>差错原因与处警备注</th>
+              <th style="text-align:right;">闭环操作</th>
+            </tr>
+          </thead>
+          <tbody id="diffs-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <!-- 手工对账 / 上传账单弹窗 -->
+  <div id="upload-modal" class="modal-backdrop" onclick="if(event.target===this) closeUploadModal()">
+    <div class="modal-box">
+      <div class="modal-head">
+        <strong style="font-size:15px;">+ 发起手工对账 / 上传上游通道账单</strong>
+        <button type="button" class="icon-btn" onclick="closeUploadModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-grid-2">
+          <div class="field">
+            <label>上游通道 *</label>
+            <select id="u-ch" class="select">
+              <option value="PAYPLUS_BR">PAYPLUS_BR</option>
+              <option value="STRIPE_EU">STRIPE_EU</option>
+              <option value="HAIPAY_MX">HAIPAY_MX</option>
+              <option value="AIRWALLEX_US">AIRWALLEX_US</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>对账账期 *</label>
+            <input id="u-date" type="date" class="input mono" value="2026-12-10" />
+          </div>
+          <div class="field">
+            <label>业务类型</label>
+            <select id="u-biz" class="select">
+              <option value="PAYIN">PAYIN 代收</option>
+              <option value="PAYOUT">PAYOUT 代付</option>
+              <option value="REFUND">REFUND 退款</option>
+              <option value="DISPUTE">DISPUTE 拒付</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>币种</label>
+            <select id="u-ccy" class="select">
+              <option value="BRL">BRL</option><option value="EUR">EUR</option>
+              <option value="MXN">MXN</option><option value="USD">USD</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label>上传上游原始对账文件（CSV / XLSX）</label>
+          <input id="u-file" type="file" accept=".csv,.xlsx,.txt" style="font-size:12px;" />
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="closeUploadModal()">取消</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="submitManualReconcile()">执行三方对账</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 差错闭环处理弹窗 -->
+  <div id="handle-modal" class="modal-backdrop" onclick="if(event.target===this) closeHandleModal()">
+    <div class="modal-box">
+      <div class="modal-head">
+        <strong style="font-size:15px;" id="hm-title">对账差错平账处理</strong>
+        <button type="button" class="icon-btn" onclick="closeHandleModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="hm-summary" style="padding:11px 14px;border-radius:10px;background:#f8f9ff;border:1px solid #dfe3ff;font-size:12.5px;color:#334155;"></div>
+        <div class="field">
+          <label>处理方式 *</label>
+          <select id="hm-mode" class="select">
+            <option value="3">发起补单 / 差错调账并标记「已平账」</option>
+            <option value="4">确认非资损差异，标记「挂账忽略」</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>财务处理结论与凭证备注 *</label>
+          <input id="hm-remark" class="input" placeholder="如 已核对上游回单并生成调账单补记成本/补单入账" />
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="closeHandleModal()">取消</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="submitHandleDiff()">确认提交闭环</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./finance-config-data.js"></script>
+  <script>
+    const fsStore = window.tradegoFinanceCfgStore;
+    let BATCHES = fsStore.load('tradego_reconcile_batches', window.TRADEGO_RECONCILE_BATCHES);
+    let DIFFS = fsStore.load('tradego_reconcile_diffs', window.TRADEGO_RECONCILE_DIFFS);
+    let handlingDiffNo = '';
+
+    const B_ST = { 1: ['对账中', 'badge-indigo'], 2: ['平账', 'badge-ok'], 3: ['有差异', 'badge-warn'], 4: ['差异已处理', 'badge-ok'], 5: ['执行失败', 'badge-err'] };
+    const D_TYPE = { 1: '渠道多单/本地掉单', 2: '本地多单', 3: '状态不一致', 4: '金额不一致', 5: '手续费不一致', 6: '本地账务漏记' };
+    const D_ST = { 1: ['待处理', 'badge-err'], 2: ['补单/调账中', 'badge-indigo'], 3: ['已平账', 'badge-ok'], 4: ['挂账忽略', 'badge-slate'] };
+
+    function toast(message) { if (window.parent !== window) window.parent.postMessage({ type: 'admin:toast', message }, '*'); else alert(message); }
+    function openMenu(key) { if (window.parent !== window) window.parent.postMessage({ type: 'admin:open-menu', key }, '*'); else location.href = `./${key === 'ledger' ? 'ledger-entries' : key}.html`; }
+    function saveAll() {
+      fsStore.save('tradego_reconcile_batches', BATCHES);
+      fsStore.save('tradego_reconcile_diffs', DIFFS);
+    }
+    function switchTab(tab) {
+      document.querySelectorAll('.mod-tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+      document.querySelectorAll('.pane').forEach((p) => p.classList.toggle('active', p.id === 'pane-' + tab));
+    }
+
+    function updateCounters() {
+      const openDiffs = DIFFS.filter((d) => d.handle_status === 1 || d.handle_status === 2).length;
+      document.getElementById('cnt-batches').textContent = BATCHES.length;
+      document.getElementById('cnt-diffs').textContent = openDiffs;
+      document.getElementById('kpi-b-total').textContent = BATCHES.length;
+      document.getElementById('kpi-b-ok').textContent = BATCHES.filter((b) => b.status === 2 || b.status === 4).length;
+      document.getElementById('kpi-b-diff').textContent = BATCHES.filter((b) => b.status === 3).length;
+      document.getElementById('kpi-open-diffs').textContent = `待处理差错 ${openDiffs} 笔`;
+      document.getElementById('kpi-b-fail').textContent = BATCHES.filter((b) => b.status === 5).length;
+    }
+
+    function renderBatches() {
+      updateCounters();
+      const ch = document.getElementById('b-channel').value;
+      const biz = document.getElementById('b-biz').value;
+      const st = document.getElementById('b-status').value;
+      const list = BATCHES.filter((b) => (!ch || b.channel_code === ch) && (!biz || b.biz_type === biz) && (!st || String(b.status) === st));
+      document.getElementById('batches-tbody').innerHTML = list.map((b) => {
+        const sm = B_ST[b.status] || ['未知', 'badge-slate'];
+        return `
+          <tr>
+            <td class="mono"><strong>${fsStore.esc(b.batch_no)}</strong><div class="sub-id">账期 ${fsStore.esc(b.reconcile_date)}</div></td>
+            <td>
+              <strong class="mono">${fsStore.esc(b.channel_code)}</strong>
+              <div style="margin-top:3px;display:flex;gap:4px;">
+                <span class="badge badge-indigo" style="font-size:10px;">${fsStore.esc(b.biz_type)}</span>
+                <span class="badge badge-slate mono" style="font-size:10px;">${fsStore.esc(b.currency)}</span>
+              </div>
+            </td>
+            <td class="mono">${b.local_count} 笔<div class="sub-id">${fsStore.fmtNum(b.local_amount)} ${fsStore.esc(b.currency)}</div></td>
+            <td class="mono">${b.channel_count} 笔 · ${fsStore.fmtNum(b.channel_amount)}<div class="sub-id">通道费 ${fsStore.fmtNum(b.channel_fee_amount)}</div></td>
+            <td>
+              <span class="badge ${sm[1]} badge-dot">${sm[0]}</span>
+              <div class="sub-id mono">差异 ${b.diff_count} 笔</div>
+            </td>
+            <td style="max-width:240px;">
+              ${b.bill_file_key ? `<div class="mono" style="font-size:11px;color:#4f46e5;">📎 ${fsStore.esc(b.bill_file_key)}</div>` : ''}
+              ${b.error_msg ? `<div style="font-size:11.5px;color:#be123c;">⚠ ${fsStore.esc(b.error_msg)}</div>` : ''}
+            </td>
+            <td style="text-align:right;white-space:nowrap;">
+              ${b.diff_count > 0 ? `<button type="button" class="btn btn-soft btn-sm" onclick="jumpToBatchDiffs('${fsStore.esc(b.batch_no)}')">查看差错</button>` : ''}
+              ${b.status === 5 ? `<button type="button" class="btn btn-primary btn-sm" onclick="retryBatch('${fsStore.esc(b.batch_no)}')">↻ 重新对账</button>` : ''}
+            </td>
+          </tr>
+        `;
+      }).join('') || '<tr><td colspan="7" style="text-align:center;color:#94a3b8;padding:24px;">暂无对账批次</td></tr>';
+    }
+
+    function jumpToBatchDiffs(batchNo) {
+      document.getElementById('d-batch').value = batchNo;
+      switchTab('diffs');
+      renderDiffs();
+    }
+    function resetDiffFilters() {
+      document.getElementById('d-batch').value = '';
+      document.getElementById('d-type').value = '';
+      document.getElementById('d-handle').value = '';
+      renderDiffs();
+    }
+
+    function renderDiffs() {
+      updateCounters();
+      const bq = document.getElementById('d-batch').value.trim().toLowerCase();
+      const dt = document.getElementById('d-type').value;
+      const hs = document.getElementById('d-handle').value;
+      const list = DIFFS.filter((d) => (!bq || d.batch_no.toLowerCase().includes(bq)) && (!dt || String(d.diff_type) === dt) && (!hs || String(d.handle_status) === hs));
+      document.getElementById('diffs-tbody').innerHTML = list.map((d) => {
+        const hm = D_ST[d.handle_status] || ['未知', 'badge-slate'];
+        return `
+          <tr>
+            <td class="mono"><strong>${fsStore.esc(d.diff_no)}</strong><div class="sub-id">批次 ${fsStore.esc(d.batch_no)}</div></td>
+            <td class="mono">
+              <strong>${fsStore.esc(d.channel_code)}</strong> <span class="badge badge-indigo" style="font-size:10px;">${fsStore.esc(d.biz_type)}</span>
+              <div class="sub-id">本地: ${fsStore.esc(d.order_no)}</div>
+              <div class="sub-id">上游: ${fsStore.esc(d.channel_order_no)}</div>
+            </td>
+            <td><span class="badge badge-warn">${fsStore.esc(D_TYPE[d.diff_type] || d.diff_type)}</span></td>
+            <td class="mono" style="font-size:11.5px;">
+              <div>本地: ${fsStore.fmtNum(d.local_amount)} (${fsStore.esc(d.local_status)})</div>
+              <div style="color:#be123c;font-weight:700;">通道: ${fsStore.fmtNum(d.channel_amount)} (${fsStore.esc(d.channel_status)})</div>
+            </td>
+            <td>
+              <span class="badge ${hm[1]} badge-dot">${hm[0]}</span>
+              ${d.adjust_no ? `<div class="sub-id mono" style="color:#4f46e5;">调账单 ${fsStore.esc(d.adjust_no)}</div>` : ''}
+            </td>
+            <td style="max-width:240px;font-size:12px;color:#475569;">${fsStore.esc(d.remark)}</td>
+            <td style="text-align:right;white-space:nowrap;">
+              ${d.handle_status === 1 || d.handle_status === 2
+                ? `<button type="button" class="btn btn-primary btn-sm" onclick="openHandleModal('${fsStore.esc(d.diff_no)}')">补单 / 调账平账</button>`
+                : `<span style="font-size:12px;color:#94a3b8;">已闭环 (${fsStore.esc(d.handler || 'fin_lead')})</span>`}
+            </td>
+          </tr>
+        `;
+      }).join('') || '<tr><td colspan="7" style="text-align:center;color:#94a3b8;padding:24px;">暂无对账差错明细</td></tr>';
+    }
+
+    function retryBatch(batchNo) {
+      const b = BATCHES.find((x) => x.batch_no === batchNo);
+      if (!b) return;
+      b.status = 2;
+      b.channel_count = b.local_count;
+      b.channel_amount = b.local_amount;
+      b.channel_fee_amount = '4185.00';
+      b.bill_file_key = `bills/${b.channel_code.toLowerCase()}/${b.reconcile_date.replace(/-/g, '')}_${b.biz_type.toLowerCase()}.csv`;
+      b.error_msg = '';
+      saveAll();
+      renderBatches();
+      toast(`批次 ${batchNo} 已重新拉取账单完成三方勾稽：完全平账！`);
+    }
+
+    function openUploadModal() { document.getElementById('upload-modal').classList.add('open'); }
+    function closeUploadModal() { document.getElementById('upload-modal').classList.remove('open'); }
+    function submitManualReconcile() {
+      const ch = document.getElementById('u-ch').value;
+      const dt = document.getElementById('u-date').value || '2026-12-10';
+      const biz = document.getElementById('u-biz').value;
+      const ccy = document.getElementById('u-ccy').value;
+      const f = document.getElementById('u-file').files && document.getElementById('u-file').files[0];
+      const no = 'RC261210' + String(Math.floor(100 + Math.random() * 899));
+      BATCHES.unshift({
+        batch_no: no, channel_code: ch, reconcile_date: dt, biz_type: biz, currency: ccy,
+        local_count: 210, local_amount: '125400.00', channel_count: 210, channel_amount: '125400.00', channel_fee_amount: '1620.00',
+        diff_count: 0, status: 2, bill_file_key: `bills/manual/${f ? f.name : no + '.csv'}`, error_msg: '', created_at: fsStore.nowStr(),
+      });
+      saveAll();
+      closeUploadModal();
+      renderBatches();
+      toast(`手工对账批次 ${no} 执行完毕：210 笔三方完全平账`);
+    }
+
+    function openHandleModal(diffNo) {
+      const d = DIFFS.find((x) => x.diff_no === diffNo);
+      if (!d) return;
+      handlingDiffNo = diffNo;
+      document.getElementById('hm-title').textContent = `对账差错平账 · ${d.diff_no}`;
+      document.getElementById('hm-summary').innerHTML = `
+        <strong>${fsStore.esc(D_TYPE[d.diff_type] || d.diff_type)}</strong> · 批次 ${fsStore.esc(d.batch_no)}<br/>
+        本地：<span class="mono">${fsStore.fmtNum(d.local_amount)} (${fsStore.esc(d.local_status)})</span> ｜ 通道：<span class="mono" style="color:#be123c;">${fsStore.fmtNum(d.channel_amount)} (${fsStore.esc(d.channel_status)})</span>
+      `;
+      document.getElementById('hm-remark').value = '财务复核上游原始回单无误，已生成差错调账单平账';
+      document.getElementById('handle-modal').classList.add('open');
+    }
+    function closeHandleModal() {
+      document.getElementById('handle-modal').classList.remove('open');
+      handlingDiffNo = '';
+    }
+    function submitHandleDiff() {
+      const d = DIFFS.find((x) => x.diff_no === handlingDiffNo);
+      if (!d) return;
+      const mode = Number(document.getElementById('hm-mode').value);
+      const remark = document.getElementById('hm-remark').value.trim();
+      if (!remark) { toast('请填写财务处理结论'); return; }
+      d.handle_status = mode;
+      d.handler = 'fin_lead';
+      d.handled_at = fsStore.nowStr();
+      d.remark = remark;
+      if (mode === 3) d.adjust_no = 'AD261210' + String(Math.floor(1000 + Math.random() * 8999));
+
+      // 若所属批次全部差错均已处理，则自动升级父批次为「4:差异已处理」
+      const parentBatch = BATCHES.find((b) => b.batch_no === d.batch_no);
+      if (parentBatch) {
+        const remainOpen = DIFFS.filter((x) => x.batch_no === d.batch_no && (x.handle_status === 1 || x.handle_status === 2)).length;
+        if (remainOpen === 0 && parentBatch.status === 3) parentBatch.status = 4;
+      }
+      saveAll();
+      closeHandleModal();
+      renderBatches();
+      renderDiffs();
+      toast(`差错单 ${d.diff_no} 已${mode === 3 ? '生成调账单 ' + d.adjust_no + ' 并平账' : '标记挂账忽略'}`);
+    }
+
+    renderBatches();
+    renderDiffs();
+  </script>
+</body>
+</html>

@@ -1,0 +1,857 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>商户配置模板与批量修改</title>
+  <link rel="stylesheet" href="../tokens.css" />
+  <style>
+    body { padding: 24px 28px 80px; background: var(--e-canvas); }
+    .page-header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 18px; }
+    .page-header h1 { margin: 4px 0 4px; font-size: 20px; font-weight: 700; color: #0f172a; }
+    .page-header p { margin: 0; font-size: 12.5px; color: #64748b; }
+
+    .mod-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+    .mod-tab { display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: 12px; border: 1px solid var(--e-border); background: #fff; color: #475569; font-size: 13px; font-weight: 600; cursor: pointer; transition: all .15s; }
+    .mod-tab.active { background: #eef0ff; border-color: #6366f1; color: #4f46e5; box-shadow: 0 3px 10px rgba(99,102,241,.13); }
+    .pane { display: none; }
+    .pane.active { display: block; }
+
+    .notice-bar { padding: 11px 15px; border-radius: 12px; margin-bottom: 14px; font-size: 12.5px; line-height: 1.55; display: flex; align-items: flex-start; gap: 10px; }
+    .notice-bar.warn { background: #fffbeb; border: 1px solid #fde68a; color: #92400e; }
+    .notice-bar.info { background: #eef2ff; border: 1px solid #c7d2fe; color: #3730a3; }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 16px; }
+    .kpi-card { padding: 16px 19px; display: flex; flex-direction: column; gap: 6px; }
+    .kpi-head { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: #64748b; font-weight: 500; }
+    .kpi-val { font-size: 22px; font-weight: 700; color: #0f172a; }
+    .kpi-foot { padding-top: 8px; border-top: 1px solid #f2f3f8; font-size: 11.5px; color: #64748b; display: flex; justify-content: space-between; }
+
+    .filter-card { padding: 13px 16px; margin-bottom: 14px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+    .filter-left { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: 1; }
+    .filter-card .input, .filter-card .select { height: 34px; font-size: 12.5px; }
+    .sub-id { font-size: 11px; color: #64748b; margin-top: 2px; }
+    .order-link { color: #4f46e5; font-weight: 700; cursor: pointer; }
+    .order-link:hover { text-decoration: underline; }
+
+    .tpl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 16px; }
+    .tpl-card { padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; }
+    .tpl-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+    .tpl-title { font-size: 15px; font-weight: 700; color: #0f172a; margin: 0 0 3px; }
+    .tpl-desc { font-size: 12.5px; color: #64748b; line-height: 1.5; margin: 0; }
+    .tpl-meta { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; padding: 10px 12px; border-radius: 10px; background: #f8fafc; border: 1px solid #eef1f6; font-size: 12px; }
+    .tpl-meta .k { color: #64748b; font-size: 11px; }
+    .tpl-meta .v { color: #0f172a; font-weight: 600; margin-top: 2px; }
+    .tpl-foot { padding-top: 10px; border-top: 1px solid #f1f2f8; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+
+    .btn-disabled { opacity: .48; cursor: not-allowed; }
+    .diff-box { font-size: 11px; line-height: 1.45; padding: 6px 8px; border-radius: 8px; word-break: break-all; }
+    .diff-before { background: #fff1f2; color: #9f1239; border: 1px solid #fecdd3; }
+    .diff-after { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; margin-top: 4px; }
+
+    .drawer-backdrop { display: none; position: fixed; inset: 0; z-index: 65; background: rgba(15,23,42,.36); backdrop-filter: blur(3px); justify-content: flex-end; }
+    .drawer-backdrop.open { display: flex; }
+    .drawer-panel { width: min(760px, 96vw); height: 100vh; background: #fff; box-shadow: -12px 0 36px rgba(15,23,42,.16); display: flex; flex-direction: column; }
+    .drawer-head { padding: 18px 22px; border-bottom: 1px solid var(--e-border); display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+    .drawer-body { padding: 18px 22px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 14px; }
+    .drawer-foot { padding: 13px 22px; border-top: 1px solid var(--e-border); background: #fafbfd; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+    .modal-backdrop { display: none; position: fixed; inset: 0; z-index: 70; background: rgba(15,23,42,.38); backdrop-filter: blur(3px); align-items: center; justify-content: center; padding: 18px; }
+    .modal-backdrop.open { display: flex; }
+    .modal-card { width: min(640px, 100%); background: #fff; border-radius: 16px; box-shadow: 0 24px 60px rgba(15,23,42,.22); overflow: hidden; }
+    .modal-head { padding: 16px 20px; border-bottom: 1px solid var(--e-border); display: flex; justify-content: space-between; align-items: center; }
+    .modal-head h3 { margin: 0; font-size: 15.5px; color: #0f172a; }
+    .modal-body { padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; max-height: 76vh; overflow-y: auto; }
+    .modal-foot { padding: 13px 20px; border-top: 1px solid var(--e-border); background: #fafbfd; display: flex; justify-content: flex-end; gap: 8px; }
+
+    .form-grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    .field label { display: block; font-size: 12px; font-weight: 600; color: #334155; margin-bottom: 5px; }
+    .field .input, .field .select { width: 100%; height: 36px; font-size: 12.5px; }
+    .check-group { display: flex; flex-wrap: wrap; gap: 8px; }
+    .check-pill { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 10px; border: 1px solid var(--e-border); background: #f8fafc; font-size: 12.5px; cursor: pointer; }
+    .check-pill input { accent-color: #6366f1; }
+
+    .code-box { padding: 11px 13px; border-radius: 10px; background: #0f172a; color: #e2e8f0; font-size: 11.5px; line-height: 1.55; overflow-x: auto; white-space: pre-wrap; word-break: break-all; margin: 0; }
+    .icon-btn { width: 30px; height: 30px; border-radius: 8px; border: none; background: transparent; cursor: pointer; color: #64748b; }
+    .icon-btn:hover { background: #f1f5f9; color: #0f172a; }
+
+    @media (max-width: 680px) { .form-grid-2, .tpl-grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="watermark-overlay"></div>
+  <div style="position:relative;z-index:1;">
+    <div class="page-header">
+      <div>
+        <span class="badge badge-indigo badge-dot">TEMPLATES &amp; BATCH TASKS · trade_merchant</span>
+        <h1>商户配置模板与批量修改</h1>
+        <p>统一管理新开户复用模板（带版本号递增与引用保护），以及多商户费率/支付方式/结算保证金的审批制批量变更任务与逐户前后快照审计。</p>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="openMenu('merchants')">🏢 商户列表</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="openMenu('groups')">📁 商户组管理</button>
+      </div>
+    </div>
+
+    <div class="mod-tabs" role="tablist">
+      <button type="button" class="mod-tab active" data-tab="templates" onclick="switchTab('templates')">📑 商户配置模板 (<span id="cnt-tpl">0</span>)</button>
+      <button type="button" class="mod-tab" data-tab="batch" onclick="switchTab('batch')">⚡ 批量修改商户配置任务 (<span id="cnt-batch">0</span>)</button>
+    </div>
+
+    <!-- Tab 1: 商户配置模板 -->
+    <section id="pane-templates" class="pane active">
+      <div class="notice-bar info">
+        <span>📌</span>
+        <div>
+          <strong>模板版本与引用保护（<code>t_merchant_config_template</code>）：</strong>
+          每次保存修改模板自动递增 <code>version</code>，仅影响后续新引用商户，不回溯篡改存量商户配置；已被引用（<code>used_count &gt; 0</code>）的模板<strong>禁止物理删除</strong>，仅允许停用或克隆新模板。
+        </div>
+      </div>
+
+      <div class="card filter-card">
+        <div class="filter-left">
+          <input id="tpl-q" class="input" style="width:260px;" placeholder="搜索模板编号 / 名称 / 币种 / 商户组..." oninput="renderTemplates()" />
+          <select id="tpl-status" class="select" style="width:135px;" onchange="renderTemplates()">
+            <option value="">状态：全部</option>
+            <option value="1">1 · 启用中</option>
+            <option value="2">2 · 已停用</option>
+          </select>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" onclick="openTemplateModal(null)">+ 新建配置模板</button>
+      </div>
+
+      <div id="tpl-grid" class="tpl-grid"></div>
+    </section>
+
+    <!-- Tab 2: 批量修改商户配置任务 -->
+    <section id="pane-batch" class="pane">
+      <div class="notice-bar warn">
+        <span>🛡️</span>
+        <div>
+          <strong>批量变更隔离与审批红线（<code>t_merchant_batch_task</code> / <code>t_merchant_batch_task_item</code>）：</strong>
+          <strong>代收（<code>biz_type=1</code>）与代付（<code>biz_type=2</code>）严禁混改</strong>；提交批次后须经第二人审批通过方可执行，执行过程对每家商户留存 <code>before_config</code> / <code>after_config</code> 快照，未开通对应业务的商户自动标记为「跳过（Status 4）」且不影响同批其余商户。
+        </div>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="card kpi-card">
+          <div class="kpi-head"><span>批量变更任务总数</span><span class="badge badge-indigo">幂等批次号</span></div>
+          <div class="kpi-val mono" id="kpi-b-total">0</div>
+          <div class="kpi-foot"><span>逐户留存 Before/After 快照</span><span>可追溯审计</span></div>
+        </div>
+        <div class="card kpi-card">
+          <div class="kpi-head"><span>待复核审批 (Status 1)</span><span class="badge badge-warn badge-dot">Pending Review</span></div>
+          <div class="kpi-val mono" style="color:#b45309;" id="kpi-b-pending">0</div>
+          <div class="kpi-foot"><span>需运营/风控双人复核放行</span><a href="javascript:void(0)" onclick="document.getElementById('b-status').value='1';renderBatches()" style="color:#b45309;font-weight:600;">仅看待审 →</a></div>
+        </div>
+        <div class="card kpi-card">
+          <div class="kpi-head"><span>累计成功变更商户次</span><span class="badge badge-ok">Executed</span></div>
+          <div class="kpi-val mono" style="color:#047857;" id="kpi-b-ok">0</div>
+          <div class="kpi-foot"><span>审批后自动触发缓存热更</span><span>零停机生效</span></div>
+        </div>
+        <div class="card kpi-card">
+          <div class="kpi-head"><span>自动安全跳过商户次</span><span class="badge badge-slate">Auto-Skip</span></div>
+          <div class="kpi-val mono" style="color:#475569;" id="kpi-b-skip">0</div>
+          <div class="kpi-foot"><span>未开通目标业务/币种自动跳过</span><span>避免脏数据</span></div>
+        </div>
+      </div>
+
+      <div class="card filter-card">
+        <div class="filter-left">
+          <input id="b-q" class="input" style="width:250px;" placeholder="搜索批次号 / 原因 / 操作人 / 审批人..." oninput="renderBatches()" />
+          <select id="b-biz" class="select" style="width:130px;" onchange="renderBatches()">
+            <option value="">业务：全部</option>
+            <option value="1">1 · 仅代收</option>
+            <option value="2">2 · 仅代付</option>
+          </select>
+          <select id="b-status" class="select" style="width:155px;" onchange="renderBatches()">
+            <option value="">状态：全部</option>
+            <option value="1">1 · 待审批</option>
+            <option value="3">3 · 全部成功</option>
+            <option value="4">4 · 部分成功</option>
+            <option value="6">6 · 已驳回</option>
+          </select>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" onclick="openModal('modal-batch')">+ 发起批量修改任务</button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>批次编号 / 发起时间</th>
+              <th>业务方向 / 币种</th>
+              <th>勾选变更字段与方式操作</th>
+              <th>选中 / 成功 / 跳过 / 失败</th>
+              <th>变更原因</th>
+              <th>操作人 / 审批人</th>
+              <th>状态</th>
+              <th style="text-align:right;">操作</th>
+            </tr>
+          </thead>
+          <tbody id="batch-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <!-- 抽屉：模板配置 JSON / 批量任务详情与快照对比 -->
+  <div id="drawer" class="drawer-backdrop" onclick="if(event.target===this)closeDrawer()">
+    <div class="drawer-panel">
+      <div class="drawer-head">
+        <div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span class="badge badge-indigo" id="d-badge">详情</span>
+            <strong style="font-size:16px;color:#0f172a;" class="mono" id="d-title">-</strong>
+            <span id="d-status-tag"></span>
+          </div>
+          <div class="sub-id" id="d-sub">-</div>
+        </div>
+        <button type="button" class="icon-btn" onclick="closeDrawer()">✕</button>
+      </div>
+      <div class="drawer-body" id="drawer-body"></div>
+      <div class="drawer-foot" id="drawer-foot"></div>
+    </div>
+  </div>
+
+  <!-- 弹窗：新建 / 编辑配置模板 -->
+  <div id="modal-tpl" class="modal-backdrop" onclick="if(event.target===this)closeModal('modal-tpl')">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="m-tpl-title">新建商户配置模板</h3>
+        <button type="button" class="icon-btn" onclick="closeModal('modal-tpl')">✕</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="m-tpl-id" />
+        <div class="form-grid-2">
+          <div class="field">
+            <label>模板名称</label>
+            <input id="m-tpl-name" class="input" placeholder="如 墨西哥 SPEI 标准商户模板" />
+          </div>
+          <div class="field">
+            <label>适用行业 (business_type)</label>
+            <select id="m-tpl-biztype" class="select">
+              <option value="ECOMMERCE">ECOMMERCE · 跨境电商</option>
+              <option value="GAME">GAME · 游戏出海</option>
+              <option value="LIVE">LIVE · 社交直播</option>
+              <option value="LOAN">LOAN · 金融借贷</option>
+              <option value="TEST">TEST · 观察测试</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>主币种与默认结算周期</label>
+            <select id="m-tpl-cur" class="select">
+              <option value="BRL|D0">BRL · 巴西雷亚尔 (D0)</option>
+              <option value="USD|T+2">USD · 美元 (T+2)</option>
+              <option value="EUR|T+1">EUR · 欧元 (T+1)</option>
+              <option value="MXN|D0">MXN · 墨西哥比索 (D0)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>默认绑定商户组</label>
+            <select id="m-tpl-group" class="select">
+              <option value="拉美 VIP 大客组">拉美 VIP 大客组</option>
+              <option value="欧美卡收单标准组">欧美卡收单标准组</option>
+              <option value="新入驻观察组">新入驻观察组</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>默认代收比例费率（填 3.2 即 3.2%）</label>
+            <input id="m-tpl-rate" type="number" step="0.01" class="input mono" value="3.2" />
+          </div>
+          <div class="field">
+            <label>滚动保证金比例（填 10 即 10%）/ 留存天数</label>
+            <div style="display:flex;gap:6px;">
+              <input id="m-tpl-res-rate" type="number" step="0.5" class="input mono" value="10" placeholder="比例%" />
+              <input id="m-tpl-res-days" type="number" class="input mono" value="180" placeholder="天数" />
+            </div>
+          </div>
+        </div>
+        <div class="field">
+          <label>模板用途说明</label>
+          <input id="m-tpl-desc" class="input" placeholder="简述适用区域、业务场景及默认路由策略" />
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="closeModal('modal-tpl')">取消</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="saveTemplate()">保存模板</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 弹窗：发起批量修改商户配置任务 -->
+  <div id="modal-batch" class="modal-backdrop" onclick="if(event.target===this)closeModal('modal-batch')">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>发起批量修改商户配置任务</h3>
+        <button type="button" class="icon-btn" onclick="closeModal('modal-batch')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="notice-bar warn" style="margin-bottom:0;">
+          <span>⚠️</span>
+          <span>代收与代付必须分批提交，严禁混改；提交后进入「待审批」状态，经第二人复核后按商户逐笔执行并记录前后配置快照。</span>
+        </div>
+        <div class="form-grid-2">
+          <div class="field">
+            <label>业务方向（严禁混改）</label>
+            <select id="mb-biz" class="select" onchange="onBatchBizChange()">
+              <option value="1">1 · 仅修改代收 (PayIn)</option>
+              <option value="2">2 · 仅修改代付 (PayOut)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>目标币种</label>
+            <select id="mb-cur" class="select">
+              <option value="BRL">BRL · 巴西雷亚尔</option>
+              <option value="USD">USD · 美元</option>
+              <option value="EUR">EUR · 欧元</option>
+              <option value="MXN">MXN · 墨西哥比索</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>选择目标商户（多选）</label>
+          <div class="check-group">
+            <label class="check-pill"><input type="checkbox" name="mb-mch" value="1090|M1090|1090_rapidcama|1" checked /> M1090 · 1090_rapidcama</label>
+            <label class="check-pill"><input type="checkbox" name="mb-mch" value="1098|M1098|NovaPay Latam Retail|1" checked /> M1098 · NovaPay Latam Retail</label>
+            <label class="check-pill"><input type="checkbox" name="mb-mch" value="1104|M1104|EuroCraft Direct GmbH|0" /> M1104 · EuroCraft Direct GmbH（未开通BRL）</label>
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="field">
+            <label>新比例费率（填 2.5 即 2.5%，留空不改）</label>
+            <input id="mb-rate" type="number" step="0.01" class="input mono" value="2.5" />
+          </div>
+          <div class="field">
+            <label>新单笔固定费（留空不改）</label>
+            <input id="mb-fixed" type="number" step="0.01" class="input mono" value="0.5" />
+          </div>
+          <div class="field">
+            <label>支付方式批量操作 (method_op_type)</label>
+            <select id="mb-mop" class="select">
+              <option value="0">0 · 不修改支付方式</option>
+              <option value="1">1 · 批量增加支付方式</option>
+              <option value="2">2 · 批量移除支付方式</option>
+              <option value="3">3 · 整体替换支付方式</option>
+            </select>
+          </div>
+          <div class="field">
+            <label id="mb-extra-label">目标支付方式（如 PIX / SPEI）</label>
+            <input id="mb-extra" class="input mono" value="PIX" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label>变更原因（必填，写入审计与审批单）</label>
+          <input id="mb-reason" class="input" placeholder="如 统一调整拉美大促费率或切换新收单方式" />
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="closeModal('modal-batch')">取消</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="submitBatchTask()">提交待审批任务</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast">✓ <span id="toast-msg"></span></div>
+
+  <script src="./merchant-batch-data.js"></script>
+  <script>
+    const store = window.tradegoMerchantBatchStore;
+    const esc = store.esc;
+    const KEY_TPL = 'tg_mch_templates_v1';
+    const KEY_BATCH = 'tg_mch_batches_v1';
+
+    let templates = store.load(KEY_TPL, window.TRADEGO_MERCHANT_TEMPLATES);
+    let batches = store.load(KEY_BATCH, window.TRADEGO_MERCHANT_BATCH_TASKS);
+
+    const METHOD_OP_LABEL = { 0: '不改方式', 1: '增加方式', 2: '移除方式', 3: '替换方式' };
+    const BATCH_STATUS = {
+      1: { label: '待审批', cls: 'badge-warn' },
+      2: { label: '执行中', cls: 'badge-indigo' },
+      3: { label: '全部成功', cls: 'badge-ok' },
+      4: { label: '部分成功（含跳过）', cls: 'badge-indigo' },
+      5: { label: '全部失败', cls: 'badge-err' },
+      6: { label: '已驳回', cls: 'badge-err' },
+    };
+    const ITEM_STATUS = {
+      1: { label: '待执行', cls: 'badge-slate' },
+      2: { label: '已成功', cls: 'badge-ok' },
+      3: { label: '失败', cls: 'badge-err' },
+      4: { label: '已跳过', cls: 'badge-warn' },
+    };
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = msg;
+      t.classList.add('show');
+      clearTimeout(window.__tt);
+      window.__tt = setTimeout(() => t.classList.remove('show'), 2600);
+    }
+
+    function openMenu(menuId) {
+      try { window.parent.postMessage({ type: 'tradego-open-menu', menu: menuId }, '*'); } catch (_) {}
+    }
+
+    function switchTab(tab) {
+      document.querySelectorAll('.mod-tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+      document.querySelectorAll('.pane').forEach((p) => p.classList.toggle('active', p.id === 'pane-' + tab));
+    }
+
+    function openModal(id) { document.getElementById(id).classList.add('open'); }
+    function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+    function closeDrawer() { document.getElementById('drawer').classList.remove('open'); }
+
+    // ---- 1. 商户配置模板 ----
+    function renderTemplates() {
+      document.getElementById('cnt-tpl').textContent = templates.length;
+      const q = document.getElementById('tpl-q').value.trim().toLowerCase();
+      const st = document.getElementById('tpl-status').value;
+
+      const list = templates.filter((t) => {
+        if (st && String(t.status) !== st) return false;
+        if (q) {
+          const hay = [t.template_no, t.template_name, t.description, JSON.stringify(t.config_payload)].join(' ').toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      const grid = document.getElementById('tpl-grid');
+      if (!list.length) {
+        grid.innerHTML = '<div class="card" style="padding:36px;text-align:center;color:#94a3b8;grid-column:1/-1;">没有匹配的商户配置模板</div>';
+        return;
+      }
+
+      grid.innerHTML = list.map((t) => {
+        const cfg = t.config_payload || {};
+        const curs = (cfg.currencies || []).join(' / ') || '-';
+        const firstCur = (cfg.currencies || [])[0] || 'USD';
+        const setl = (cfg.settlement && cfg.settlement[firstCur]) || { cycle: 'T+1', rolling_rate_pct: 10, rolling_days: 180 };
+        const pIn = (cfg.payin_products || []).map((x) => `${x.method} ${x.rate_pct}%`).join(', ') || '未配置';
+        const locked = t.used_count > 0;
+        return `
+          <article class="card tpl-card">
+            <div class="tpl-head">
+              <div>
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px;">
+                  <span class="badge badge-indigo mono">${esc(t.template_no)}</span>
+                  <span class="badge badge-slate mono">v${t.version}</span>
+                  <span class="badge ${t.status === 1 ? 'badge-ok' : 'badge-slate'}">${t.status === 1 ? '启用' : '停用'}</span>
+                </div>
+                <h3 class="tpl-title">${esc(t.template_name)}</h3>
+                <p class="tpl-desc">${esc(t.description)}</p>
+              </div>
+            </div>
+
+            <div class="tpl-meta">
+              <div><div class="k">适用币种 / 商户组</div><div class="v">${esc(curs)} · ${esc(cfg.route_group || '-')}</div></div>
+              <div><div class="k">主币种结算与保证金</div><div class="v mono">${esc(firstCur)} ${esc(setl.cycle)} · ${setl.rolling_rate_pct}%/${setl.rolling_days}天</div></div>
+              <div><div class="k">默认代收产品</div><div class="v mono">${esc(pIn)}</div></div>
+              <div><div class="k">已被引用次数</div><div class="v" style="color:${locked ? '#4f46e5' : '#64748b'};">${t.used_count} 家商户 ${locked ? '🔒 禁止物理删除' : '可删除'}</div></div>
+            </div>
+
+            <div class="tpl-foot">
+              <span class="sub-id">最近更新：${esc(t.updated_by)} · ${esc(t.updated_at)}</span>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-secondary btn-sm" onclick="openTemplateJson(${t.id})">JSON</button>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="openTemplateModal(${t.id})">编辑(升版)</button>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="cloneTemplate(${t.id})">克隆</button>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="toggleTemplate(${t.id})">${t.status === 1 ? '停用' : '启用'}</button>
+                <button type="button" class="btn btn-secondary btn-sm ${locked ? 'btn-disabled' : ''}" onclick="deleteTemplate(${t.id})" title="${locked ? '已被引用，禁止物理删除' : '删除草稿模板'}">删除</button>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    function openTemplateJson(id) {
+      const t = templates.find((x) => x.id === id);
+      if (!t) return;
+      document.getElementById('d-badge').textContent = '配置模板 JSON';
+      document.getElementById('d-title').textContent = `${t.template_no} (v${t.version})`;
+      document.getElementById('d-status-tag').innerHTML = `<span class="badge ${t.status === 1 ? 'badge-ok' : 'badge-slate'}">${t.status === 1 ? '启用' : '停用'}</span>`;
+      document.getElementById('d-sub').textContent = `${t.template_name} · 已引用 ${t.used_count} 次`;
+      document.getElementById('drawer-body').innerHTML = `
+        <div class="notice-bar info" style="margin-bottom:0;">
+          <span>ℹ️</span>
+          <span>创建新商户选择本模板时，系统自动反序列化下方 <code>config_payload</code> 初始化基础档案、分币种结算保证金与默认收付产品。</span>
+        </div>
+        <pre class="code-box mono">${esc(JSON.stringify(t.config_payload, null, 2))}</pre>
+      `;
+      document.getElementById('drawer-foot').innerHTML = `
+        <span class="sub-id">最近更新：${esc(t.updated_by)} · ${esc(t.updated_at)}</span>
+        <button type="button" class="btn btn-primary btn-sm" onclick="closeDrawer()">关闭</button>
+      `;
+      document.getElementById('drawer').classList.add('open');
+    }
+
+    function openTemplateModal(id) {
+      const t = id ? templates.find((x) => x.id === id) : null;
+      document.getElementById('m-tpl-id').value = t ? t.id : '';
+      document.getElementById('m-tpl-title').textContent = t ? `编辑模板（保存将自动升级至 v${t.version + 1}）` : '新建商户配置模板';
+      if (t) {
+        const cfg = t.config_payload || {};
+        const firstCur = (cfg.currencies || ['BRL'])[0];
+        const setl = (cfg.settlement && cfg.settlement[firstCur]) || { cycle: 'D0', rolling_rate_pct: 10, rolling_days: 180 };
+        const p0 = (cfg.payin_products || [])[0] || { rate_pct: 3.2 };
+        document.getElementById('m-tpl-name').value = t.template_name;
+        document.getElementById('m-tpl-biztype').value = cfg.business_type || 'ECOMMERCE';
+        document.getElementById('m-tpl-group').value = cfg.route_group || '拉美 VIP 大客组';
+        document.getElementById('m-tpl-rate').value = p0.rate_pct;
+        document.getElementById('m-tpl-res-rate').value = setl.rolling_rate_pct;
+        document.getElementById('m-tpl-res-days').value = setl.rolling_days;
+        document.getElementById('m-tpl-desc').value = t.description;
+      } else {
+        document.getElementById('m-tpl-name').value = '';
+        document.getElementById('m-tpl-desc').value = '';
+      }
+      openModal('modal-tpl');
+    }
+
+    function saveTemplate() {
+      const idVal = document.getElementById('m-tpl-id').value;
+      const name = document.getElementById('m-tpl-name').value.trim();
+      if (!name) { showToast('请填写模板名称'); return; }
+      const [cur, cycle] = document.getElementById('m-tpl-cur').value.split('|');
+      const ratePct = Number(document.getElementById('m-tpl-rate').value || 3.0);
+      const resRate = Number(document.getElementById('m-tpl-res-rate').value || 10);
+      const resDays = Number(document.getElementById('m-tpl-res-days').value || 180);
+      const nowStr = '2026-12-10 21:08:00';
+
+      if (idVal) {
+        const t = templates.find((x) => String(x.id) === idVal);
+        if (t) {
+          t.template_name = name;
+          t.description = document.getElementById('m-tpl-desc').value.trim() || t.description;
+          t.version += 1;
+          t.updated_by = 'admin_current';
+          t.updated_at = nowStr;
+          t.config_payload.business_type = document.getElementById('m-tpl-biztype').value;
+          t.config_payload.route_group = document.getElementById('m-tpl-group').value;
+          t.config_payload.settlement[cur] = { cycle, rolling_rate_pct: resRate, rolling_days: resDays, rolling_cap: 50000, fixed_reserve: 0 };
+          if (t.config_payload.payin_products && t.config_payload.payin_products[0]) {
+            t.config_payload.payin_products[0].rate_pct = ratePct;
+          }
+          showToast(`模板 ${t.template_no} 已升级至 v${t.version}`);
+        }
+      } else {
+        templates.unshift({
+          id: Date.now(),
+          template_no: 'TPL_' + String(Date.now()).slice(-6),
+          template_name: name,
+          description: document.getElementById('m-tpl-desc').value.trim() || '新建标准商户模板',
+          version: 1,
+          used_count: 0,
+          status: 1,
+          updated_by: 'admin_current',
+          updated_at: nowStr,
+          config_payload: {
+            merchant_type: '普通商户',
+            business_type: document.getElementById('m-tpl-biztype').value,
+            currencies: [cur],
+            route_group: document.getElementById('m-tpl-group').value,
+            payin_enabled: 1,
+            payout_enabled: 1,
+            withdraw_enabled: 1,
+            settlement: { [cur]: { cycle, rolling_rate_pct: resRate, rolling_days: resDays, rolling_cap: 50000, fixed_reserve: 0 } },
+            payin_products: [{ method: cur === 'BRL' ? 'PIX' : cur === 'MXN' ? 'SPEI' : 'CARD_VISA', currency: cur, rate_pct: ratePct, fixed_fee: 0.5 }],
+            payout_products: [],
+          },
+        });
+        showToast('已新建配置模板 (v1)');
+      }
+      store.save(KEY_TPL, templates);
+      closeModal('modal-tpl');
+      renderTemplates();
+    }
+
+    function cloneTemplate(id) {
+      const t = templates.find((x) => x.id === id);
+      if (!t) return;
+      const copy = JSON.parse(JSON.stringify(t));
+      copy.id = Date.now();
+      copy.template_no = 'TPL_COPY_' + String(Date.now()).slice(-4);
+      copy.template_name = t.template_name + '（副本）';
+      copy.version = 1;
+      copy.used_count = 0;
+      copy.status = 2;
+      copy.updated_at = '2026-12-10 21:08:00';
+      templates.unshift(copy);
+      store.save(KEY_TPL, templates);
+      renderTemplates();
+      showToast('已克隆新草稿模板（引用次数归零）');
+    }
+
+    function toggleTemplate(id) {
+      const t = templates.find((x) => x.id === id);
+      if (!t) return;
+      t.status = t.status === 1 ? 2 : 1;
+      store.save(KEY_TPL, templates);
+      renderTemplates();
+      showToast(`模板 ${t.template_no} 已${t.status === 1 ? '启用' : '停用'}`);
+    }
+
+    function deleteTemplate(id) {
+      const t = templates.find((x) => x.id === id);
+      if (!t) return;
+      if (t.used_count > 0) {
+        showToast(`模板已被 ${t.used_count} 家商户引用，严禁物理删除，请改用停用`);
+        return;
+      }
+      templates = templates.filter((x) => x.id !== id);
+      store.save(KEY_TPL, templates);
+      renderTemplates();
+      showToast('已删除未引用的草稿模板');
+    }
+
+    // ---- 2. 批量修改商户配置任务 ----
+    function onBatchBizChange() {
+      const biz = document.getElementById('mb-biz').value;
+      document.getElementById('mb-extra-label').textContent = biz === '2' ? '目标代付方式（如 PIX / SPEI）' : '目标代收方式（如 PIX / CARD_VISA）';
+    }
+
+    function renderBatches() {
+      document.getElementById('cnt-batch').textContent = batches.length;
+      document.getElementById('kpi-b-total').textContent = batches.length;
+      document.getElementById('kpi-b-pending').textContent = batches.filter((x) => x.status === 1).length;
+      document.getElementById('kpi-b-ok').textContent = batches.reduce((s, x) => s + (x.success_count || 0), 0);
+      document.getElementById('kpi-b-skip').textContent = batches.reduce((s, x) => s + (x.skipped_count || 0), 0);
+
+      const q = document.getElementById('b-q').value.trim().toLowerCase();
+      const biz = document.getElementById('b-biz').value;
+      const st = document.getElementById('b-status').value;
+
+      const list = batches.filter((b) => {
+        if (biz && String(b.biz_type) !== biz) return false;
+        if (st && String(b.status) !== st) return false;
+        if (q && ![b.batch_no, b.reason, b.operator, b.reviewer, b.currency].join(' ').toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      const tbody = document.getElementById('batch-tbody');
+      if (!list.length) {
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:32px;color:#94a3b8;">暂无匹配的批量修改任务</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = list.map((b) => {
+        const sm = BATCH_STATUS[b.status] || BATCH_STATUS[1];
+        return `
+          <tr>
+            <td>
+              <a class="order-link mono" onclick="openBatchDrawer(${b.id})">${esc(b.batch_no)}</a>
+              <div class="sub-id mono">${esc(b.created_at)}</div>
+            </td>
+            <td>
+              <span class="badge ${b.biz_type === 2 ? 'badge-warn' : 'badge-indigo'}">${b.biz_type === 2 ? '💸 仅代付' : '💳 仅代收'}</span>
+              <span class="badge badge-slate mono" style="margin-left:4px;">${esc(b.currency)}</span>
+            </td>
+            <td>
+              <div class="mono" style="font-size:12px;font-weight:600;color:#0f172a;">${esc((b.change_fields || []).join(', '))}</div>
+              <div class="sub-id">方式操作：${esc(METHOD_OP_LABEL[b.method_op_type] || '不改')}</div>
+            </td>
+            <td class="mono" style="font-size:12px;">
+              <strong>${b.total_count}</strong> /
+              <span style="color:#047857;font-weight:700;">${b.success_count}</span> /
+              <span style="color:#b45309;">${b.skipped_count}</span> /
+              <span style="color:#be123c;">${b.failed_count}</span>
+            </td>
+            <td style="max-width:240px;font-size:12px;color:#475569;">${esc(b.reason)}</td>
+            <td>
+              <div style="font-size:12px;font-weight:600;">提：${esc(b.operator)}</div>
+              <div class="sub-id">审：${esc(b.reviewer || '待复核')}</div>
+            </td>
+            <td><span class="badge ${sm.cls}">${sm.label}</span></td>
+            <td style="text-align:right;white-space:nowrap;">
+              <button type="button" class="btn btn-secondary btn-sm" onclick="openBatchDrawer(${b.id})">${b.status === 1 ? '复核审批' : '查看快照'}</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function openBatchDrawer(id) {
+      const b = batches.find((x) => x.id === id);
+      if (!b) return;
+      const sm = BATCH_STATUS[b.status] || BATCH_STATUS[1];
+      document.getElementById('d-badge').textContent = b.biz_type === 2 ? '代付批量任务' : '代收批量任务';
+      document.getElementById('d-title').textContent = b.batch_no;
+      document.getElementById('d-status-tag').innerHTML = `<span class="badge ${sm.cls}">${sm.label}</span>`;
+      document.getElementById('d-sub').textContent = `发起人 ${b.operator} · 审批人 ${b.reviewer || '待审批'} · 币种 ${b.currency}`;
+
+      const rowsHtml = (b.items || []).map((it) => {
+        const ism = ITEM_STATUS[it.status] || ITEM_STATUS[1];
+        return `
+          <tr>
+            <td>
+              <strong class="mono">${esc(it.merchant_no)}</strong>
+              <div class="sub-id">${esc(it.merchant_name)}</div>
+            </td>
+            <td><span class="badge ${ism.cls}">${ism.label}</span></td>
+            <td>
+              <div class="diff-box diff-before mono">Before: ${esc(it.before_config || '-')}</div>
+              ${it.after_config ? `<div class="diff-box diff-after mono">After: ${esc(it.after_config)}</div>` : ''}
+            </td>
+            <td style="font-size:12px;color:#64748b;">${esc(it.fail_reason || (it.executed_at ? '执行于 ' + it.executed_at : '等待审批执行'))}</td>
+          </tr>
+        `;
+      }).join('');
+
+      document.getElementById('drawer-body').innerHTML = `
+        <div class="notice-bar info" style="margin-bottom:0;">
+          <span>📝</span>
+          <div><strong>变更原因：</strong>${esc(b.reason)}</div>
+        </div>
+        <div>
+          <strong style="font-size:12.5px;color:#334155;">统一目标配置载荷 (new_config_payload)</strong>
+          <pre class="code-box mono" style="margin-top:6px;">${esc(JSON.stringify(b.new_config_payload, null, 2))}</pre>
+        </div>
+        <div>
+          <strong style="font-size:12.5px;color:#334155;">逐户执行明细与前后快照 (t_merchant_batch_task_item)</strong>
+          <div class="table-wrap" style="margin-top:6px;box-shadow:none;border:1px solid var(--e-border);">
+            <table>
+              <thead><tr><th>商户</th><th>状态</th><th>Before → After 配置快照</th><th>备注 / 跳过原因</th></tr></thead>
+              <tbody>${rowsHtml}</tbody>
+            </table>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('drawer-foot').innerHTML = b.status === 1
+        ? `
+          <span class="sub-id">复核确认后将逐户写入配置并保留前后快照。</span>
+          <div style="display:flex;gap:8px;">
+            <button type="button" class="btn btn-secondary btn-sm" style="color:#be123c;border-color:#fecdd3;" onclick="rejectBatch(${b.id})">✕ 驳回批次</button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="approveBatch(${b.id})">✓ 审批通过并执行</button>
+          </div>
+        `
+        : `
+          <span class="sub-id">审批时间：${esc(b.reviewed_at || '-')} · 完成时间：${esc(b.finished_at || '-')}</span>
+          <button type="button" class="btn btn-primary btn-sm" onclick="closeDrawer()">关闭</button>
+        `;
+
+      document.getElementById('drawer').classList.add('open');
+    }
+
+    function approveBatch(id) {
+      const b = batches.find((x) => x.id === id);
+      if (!b || b.status !== 1) return;
+      const now = '2026-12-10 21:09:12';
+      let ok = 0;
+      let skip = 0;
+      b.items.forEach((it) => {
+        if (it.has_biz === false) {
+          it.status = 4;
+          it.after_config = '';
+          it.fail_reason = `商户未开通 ${b.currency} 对应业务，系统按红线自动跳过`;
+          it.executed_at = now;
+          skip += 1;
+        } else {
+          it.status = 2;
+          it.fail_reason = '';
+          it.executed_at = now;
+          ok += 1;
+        }
+      });
+      b.success_count = ok;
+      b.skipped_count = skip;
+      b.failed_count = 0;
+      b.status = skip > 0 ? 4 : 3;
+      b.reviewer = 'risk_lead_current';
+      b.reviewed_at = now;
+      b.finished_at = now;
+      store.save(KEY_BATCH, batches);
+      renderBatches();
+      openBatchDrawer(id);
+      showToast(`批次 ${b.batch_no} 已执行完成：成功 ${ok} 户，安全跳过 ${skip} 户`);
+    }
+
+    function rejectBatch(id) {
+      const b = batches.find((x) => x.id === id);
+      if (!b || b.status !== 1) return;
+      b.status = 6;
+      b.reviewer = 'risk_lead_current';
+      b.reviewed_at = '2026-12-10 21:09:30';
+      b.items.forEach((it) => { it.fail_reason = '批次已被审批人驳回，未执行修改'; });
+      store.save(KEY_BATCH, batches);
+      renderBatches();
+      openBatchDrawer(id);
+      showToast(`批次 ${b.batch_no} 已驳回`);
+    }
+
+    function submitBatchTask() {
+      const biz = Number(document.getElementById('mb-biz').value);
+      const cur = document.getElementById('mb-cur').value;
+      const rate = document.getElementById('mb-rate').value.trim();
+      const fixed = document.getElementById('mb-fixed').value.trim();
+      const mop = Number(document.getElementById('mb-mop').value);
+      const extra = document.getElementById('mb-extra').value.trim();
+      const reason = document.getElementById('mb-reason').value.trim();
+      const checked = [...document.querySelectorAll('input[name="mb-mch"]:checked')];
+      if (!checked.length) { showToast('请至少选择 1 家目标商户'); return; }
+      if (!reason) { showToast('请填写变更原因'); return; }
+
+      const fields = [];
+      if (rate !== '' || fixed !== '') fields.push('rate');
+      if (mop > 0) fields.push('payment_method');
+      if (!fields.length) fields.push('rate');
+
+      const payload = { currency: cur };
+      if (rate !== '') payload.rate_pct = Number(rate);
+      if (fixed !== '') payload.fixed_fee = Number(fixed);
+      if (mop > 0) { payload.method_op = METHOD_OP_LABEL[mop]; payload.methods = [extra || 'PIX']; }
+
+      const items = checked.map((el) => {
+        const [mid, mno, mname, hasBiz] = el.value.split('|');
+        const okBiz = hasBiz === '1';
+        return {
+          merchant_id: Number(mid),
+          merchant_no: mno,
+          merchant_name: mname,
+          has_biz: okBiz,
+          before_config: okBiz ? JSON.stringify({ currency: cur, rate_pct: 3.0, fixed_fee: 0.6 }) : JSON.stringify({ currency: cur, note: '未开通目标币种' }),
+          after_config: okBiz ? JSON.stringify(payload) : '',
+          status: 1,
+          fail_reason: '',
+          executed_at: '',
+        };
+      });
+
+      batches.unshift({
+        id: Date.now(),
+        batch_no: 'MBT261210' + String(Date.now()).slice(-4),
+        biz_type: biz,
+        currency: cur,
+        change_fields: fields,
+        method_op_type: mop,
+        new_config_payload: payload,
+        total_count: items.length,
+        success_count: 0,
+        failed_count: 0,
+        skipped_count: 0,
+        status: 1,
+        reason,
+        operator: 'ops_current',
+        reviewer: '',
+        reviewed_at: '',
+        finished_at: '',
+        created_at: '2026-12-10 21:08:45',
+        items,
+      });
+      store.save(KEY_BATCH, batches);
+      closeModal('modal-batch');
+      document.getElementById('mb-reason').value = '';
+      renderBatches();
+      showToast('已创建批量修改任务，等待复核审批');
+    }
+
+    // 初始化渲染
+    renderTemplates();
+    renderBatches();
+  </script>
+</body>
+</html>

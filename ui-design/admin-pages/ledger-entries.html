@@ -1,0 +1,639 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>资金流水与六池总账</title>
+  <link rel="stylesheet" href="../tokens.css" />
+  <style>
+    body { padding: 24px 28px 80px; background: var(--e-canvas); }
+    .page-header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 18px; }
+    .page-header h1 { margin: 4px 0 4px; font-size: 20px; font-weight: 700; color: #0f172a; }
+    .page-header p { margin: 0; font-size: 12.5px; color: #64748b; }
+
+    .mod-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+    .mod-tab {
+      display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: 12px;
+      border: 1px solid var(--e-border); background: #fff; color: #475569; font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    .mod-tab.active { background: #eef0ff; border-color: #6366f1; color: #4f46e5; box-shadow: 0 3px 10px rgba(99,102,241,.13); }
+    .pane { display: none; }
+    .pane.active { display: block; }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(205px, 1fr)); gap: 14px; margin-bottom: 16px; }
+    .kpi-card { padding: 16px 19px; display: flex; flex-direction: column; gap: 6px; }
+    .kpi-head { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: #64748b; font-weight: 500; }
+    .kpi-val { font-size: 23px; font-weight: 700; color: #0f172a; }
+    .kpi-foot { padding-top: 8px; border-top: 1px solid #f2f3f8; font-size: 11.5px; color: #64748b; display: flex; justify-content: space-between; align-items: center; }
+
+    .filter-card { padding: 13px 16px; margin-bottom: 14px; display: flex; flex-direction: column; gap: 10px; }
+    .filter-grid { display: grid; grid-template-columns: 1.6fr 0.85fr 0.85fr 0.95fr 0.85fr 1fr auto; gap: 8px; align-items: center; }
+    .filter-card .input, .filter-card .select { width: 100%; height: 34px; font-size: 12.5px; }
+    .filter-time-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding-top: 10px; border-top: 1px solid #f1f2f8; }
+    .time-quick { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .tq-btn { border: 1px solid var(--e-border); background: #fff; color: #475569; padding: 4px 10px; border-radius: 8px; font-size: 11.5px; font-weight: 500; cursor: pointer; }
+    .tq-btn.active { background: var(--e-soft-bg); border-color: #a5b4fc; color: var(--e-primary-ink); font-weight: 600; }
+    .time-range-inputs { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 7px; font-size: 12px; color: #64748b; }
+    .filter-card .time-range-inputs .input { width: 185px; height: 32px; font-size: 12px; }
+
+    .order-link { color: #4f46e5; font-weight: 700; cursor: pointer; }
+    .order-link:hover { text-decoration: underline; }
+    .sub-id { font-size: 11px; color: #64748b; margin-top: 2px; }
+    .dir-in { color: #047857; font-weight: 700; }
+    .dir-out { color: #be123c; font-weight: 700; }
+
+    .section-title { display: flex; justify-content: space-between; align-items: center; margin: 18px 0 10px; }
+    .section-title h2 { margin: 0; font-size: 15px; font-weight: 700; color: #0f172a; }
+
+    /* 凭证核验弹窗 */
+    .modal-backdrop {
+      display: none; position: fixed; inset: 0; z-index: 75;
+      background: rgba(15,23,42,.42); backdrop-filter: blur(3px); align-items: center; justify-content: center; padding: 20px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box { width: min(760px, 96vw); max-height: 90vh; background: #fff; border-radius: 16px; border: 1px solid var(--e-border); box-shadow: 0 20px 50px rgba(15,23,42,.22); display: flex; flex-direction: column; overflow: hidden; }
+    .modal-head { padding: 16px 20px; border-bottom: 1px solid var(--e-border); display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+    .modal-body { padding: 18px 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
+    .modal-foot { padding: 12px 20px; border-top: 1px solid var(--e-border); background: #fafbfd; display: flex; justify-content: space-between; align-items: center; }
+    .balance-banner { padding: 12px 14px; border-radius: 12px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; font-size: 12.5px; }
+    .icon-btn { width: 30px; height: 30px; border-radius: 8px; border: none; background: transparent; cursor: pointer; }
+
+    @media (max-width: 1180px) { .filter-grid { grid-template-columns: repeat(3, 1fr); } }
+    @media (max-width: 680px) { .filter-grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="watermark-overlay"></div>
+  <div style="position:relative;z-index:1;">
+    <div class="page-header">
+      <div>
+        <span class="badge badge-indigo badge-dot">DOUBLE-ENTRY LEDGER · trade_ledger</span>
+        <h1>资金流水与总账</h1>
+        <p>实时穿透查询六大资金池全部复式分录流水、借贷试算平衡凭证、T+N 在途待结算台账与余额不足待补扣队列；保证金记录与冻结/解冻记录已拆分至独立页面管理。</p>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="openMenu('ledger-reserves')">🛡️ 保证金记录</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="openMenu('ledger-freezes')">🔒 冻结/解冻记录</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="openMenu('withdraw-orders')">🏦 提现管理</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="reloadStore()">↻ 同步最新分录</button>
+      </div>
+    </div>
+
+    <div class="mod-tabs" role="tablist">
+      <button type="button" class="mod-tab active" data-tab="entries" onclick="switchTab('entries')">📒 复式分录流水 (<span id="cnt-entries">0</span>)</button>
+      <button type="button" class="mod-tab" data-tab="journals" onclick="switchTab('journals')">🧾 复式凭证核验 (<span id="cnt-journals">0</span>)</button>
+      <button type="button" class="mod-tab" data-tab="pending" onclick="switchTab('pending')">⏳ 在途待结算台账 (<span id="cnt-pending">0</span>)</button>
+      <button type="button" class="mod-tab" data-tab="deducts" onclick="switchTab('deducts')">💳 余额不足待补扣 (<span id="cnt-deducts">0</span>)</button>
+    </div>
+
+    <!-- 1. 复式分录流水 (t_ledger_entry) -->
+    <section id="pane-entries" class="pane active">
+      <div class="kpi-grid">
+        <div class="card kpi-card">
+          <div class="kpi-head"><span>复式分录总数</span><span class="badge badge-indigo">Immutable</span></div>
+          <div class="kpi-val mono" id="kpi-entries">0</div>
+          <div class="kpi-foot"><span>只增不改 · 冲正留痕</span><span>实时联动业务操作</span></div>
+        </div>
+        <div class="card kpi-card">
+          <div class="kpi-head"><span>复式凭证试算平衡</span><span class="badge badge-ok badge-dot">Balanced</span></div>
+          <div class="kpi-val mono" style="color:#047857;" id="kpi-balanced">0 / 0</div>
+          <div class="kpi-foot"><span>同凭证同币种 Σ增加 = Σ减少</span><a href="javascript:void(0)" onclick="switchTab('journals')" style="color:#047857;font-weight:600;">核验凭证 →</a></div>
+        </div>
+        <div class="card kpi-card">
+          <div class="kpi-head"><span>在途待结算笔数</span><span class="badge badge-indigo badge-dot">Pending Pool</span></div>
+          <div class="kpi-val mono" style="color:#4f46e5;" id="kpi-pending-cnt">0</div>
+          <div class="kpi-foot"><span>支持到期自动/手动转可用</span><a href="javascript:void(0)" onclick="switchTab('pending')" style="color:#4f46e5;font-weight:600;">查看在途 →</a></div>
+        </div>
+        <div class="card kpi-card">
+          <div class="kpi-head"><span>余额不足待补扣</span><span class="badge badge-warn badge-dot">Pending Deduct</span></div>
+          <div class="kpi-val mono" style="color:#b45309;" id="kpi-deduct-cnt">0</div>
+          <div class="kpi-foot"><span>退款/拒付欠费自动追缴</span><a href="javascript:void(0)" onclick="switchTab('deducts')" style="color:#b45309;font-weight:600;">查看队列 →</a></div>
+        </div>
+      </div>
+
+      <div class="card filter-card">
+        <div class="filter-grid">
+          <input id="f-q" class="input" placeholder="搜索分录号 / 凭证号 / 业务单号 / 商户或平台专户 / 摘要..." oninput="renderEntries()" />
+          <select id="f-owner" class="select" onchange="renderEntries()">
+            <option value="">全部主体</option>
+            <option value="1">1 · 商户</option>
+            <option value="2">2 · 代理</option>
+            <option value="3">3 · 平台专户</option>
+          </select>
+          <select id="f-ccy" class="select" onchange="renderEntries()">
+            <option value="">全部币种</option>
+            <option value="USD">USD</option><option value="BRL">BRL</option>
+            <option value="MXN">MXN</option><option value="EUR">EUR</option>
+          </select>
+          <select id="f-pool" class="select" onchange="renderEntries()">
+            <option value="">全部六池</option>
+            <option value="1">1 · 可用余额 (available)</option>
+            <option value="2">2 · 待结算在途 (pending)</option>
+            <option value="3">3 · 业务冻结 (frozen)</option>
+            <option value="4">4 · 滚动保证金 (rolling)</option>
+            <option value="5">5 · 定额保证金 (fixed)</option>
+            <option value="6">6 · 已预支金额 (advance)</option>
+          </select>
+          <select id="f-dir" class="select" onchange="renderEntries()">
+            <option value="">全部方向</option>
+            <option value="1">1 · 增加 (+)</option>
+            <option value="2">2 · 减少 (-)</option>
+          </select>
+          <select id="f-biz" class="select" onchange="renderEntries()">
+            <option value="">全部业务事件</option>
+            <option value="PAYIN_SETTLE">代收入账结算</option>
+            <option value="PAYOUT_CONFIRM">代付成功扣减</option>
+            <option value="PAYOUT_UNFREEZE">代付失败解冻</option>
+            <option value="PAYOUT_PARTIAL_REFUND">代付部分退回</option>
+            <option value="WITHDRAW_FREEZE">提现申请冻结</option>
+            <option value="WITHDRAW_CONFIRM">提现打款扣减</option>
+            <option value="WITHDRAW_UNFREEZE">提现拒绝解冻</option>
+            <option value="REFUND">代收退款扣回</option>
+            <option value="CHARGEBACK_WIN">拒付胜诉返还</option>
+            <option value="ROLLING_HOLD">滚动保证金计提</option>
+            <option value="ROLLING_RELEASE">滚动保证金释放</option>
+            <option value="DEPOSIT_CREDIT">商户内充入账</option>
+          </select>
+          <div style="display:flex;gap:6px;white-space:nowrap;">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="resetFilters()">重置</button>
+            <button type="button" class="btn btn-soft btn-sm" onclick="exportCsv()">⬇ CSV</button>
+          </div>
+        </div>
+        <div class="filter-time-row">
+          <div class="time-quick">
+            <span style="font-size:12px;color:#64748b;font-weight:500;">记账时间（服务器时间）：</span>
+            <button type="button" class="tq-btn active" data-range="all" onclick="setQuickTime('all')">全部</button>
+            <button type="button" class="tq-btn" data-range="today" onclick="setQuickTime('today')">今日</button>
+            <button type="button" class="tq-btn" data-range="7d" onclick="setQuickTime('7d')">近 7 天</button>
+          </div>
+          <div class="time-range-inputs">
+            <input id="f-start" type="datetime-local" class="input" onchange="onCustomTime()" />
+            <span>至</span>
+            <input id="f-end" type="datetime-local" class="input" onchange="onCustomTime()" />
+          </div>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>分录号 / 复式凭证号</th>
+              <th>主体账户</th>
+              <th>资金池</th>
+              <th>业务事件 / 关联单号</th>
+              <th>变动金额</th>
+              <th>变动前 → 变动后余额</th>
+              <th>摘要</th>
+              <th>记账时间</th>
+            </tr>
+          </thead>
+          <tbody id="entries-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 2. 复式凭证核验 (t_ledger_journal) -->
+    <section id="pane-journals" class="pane">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>凭证号 (journal_no)</th>
+              <th>业务类型 / 关联单号</th>
+              <th>关联商户</th>
+              <th>主币种与主发生额</th>
+              <th>分录数 / 借贷平衡核验</th>
+              <th>状态 / 冲正关联</th>
+              <th>操作方 / 记账时间</th>
+              <th style="text-align:right;">操作</th>
+            </tr>
+          </thead>
+          <tbody id="journals-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 3. 在途待结算台账 (t_ledger_pending_item) -->
+    <section id="pane-pending" class="pane">
+      <div class="card" style="padding:13px 16px;margin-bottom:14px;background:#f8f9ff;border-color:#dfe3ff;font-size:12.5px;color:#334155;">
+        <strong>T+N 结算与预支自动回冲机制：</strong>在途资金到期后，系统将从「待结算池 (pending)」划转至「可用池 (available)」；若该商户当前存在已预支敞口 (advance > 0)，结算资金将优先按规则自动回冲预支额。
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>在途编号 / 原订单号</th>
+              <th>商户</th>
+              <th>在途金额 / 已结</th>
+              <th>计划结算时间</th>
+              <th>入账 / 结算凭证</th>
+              <th>状态与说明</th>
+              <th style="text-align:right;">操作</th>
+            </tr>
+          </thead>
+          <tbody id="pending-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 4. 余额不足待补扣队列 (t_ledger_pending_deduct) -->
+    <section id="pane-deducts" class="pane">
+      <div class="card" style="padding:13px 16px;margin-bottom:14px;background:#fffbeb;border-color:#fde68a;font-size:12.5px;color:#92400e;">
+        <strong>欠费自动追缴队列：</strong>当退款、预拒付或正式拒付触发扣款但商户可用余额不足时，缺口金额进入待补扣队列，待后续代收入账、内充或人工触发时自动补扣。
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>待补扣单号 / 来源单号</th>
+              <th>商户</th>
+              <th>欠费来源</th>
+              <th>应补扣 / 已扣 / 待补扣</th>
+              <th>状态与最近失败原因</th>
+              <th style="text-align:right;">操作</th>
+            </tr>
+          </thead>
+          <tbody id="deduct-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <!-- 复式凭证分录详情与试算平衡弹窗 -->
+  <div id="journal-modal" class="modal-backdrop" onclick="if(event.target===this)closeJournalModal()">
+    <div class="modal-box">
+      <div class="modal-head">
+        <div>
+          <strong class="mono" style="font-size:16px;" id="jm-no">-</strong>
+          <div style="font-size:12px;color:#64748b;margin-top:3px;" id="jm-sub">-</div>
+        </div>
+        <button type="button" class="icon-btn" onclick="closeJournalModal()">✕</button>
+      </div>
+      <div class="modal-body" id="jm-body"></div>
+      <div class="modal-foot">
+        <span style="font-size:12px;color:#64748b;">复式记账强制不变量：同凭证同币种「增加方合计 = 减少方合计」，仅冲正不删原分录。</span>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="closeJournalModal()">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./payout-ledger-data.js"></script>
+  <script>
+    const store = window.tradegoPayoutLedgerStore;
+    let journals = store.load('tradego_ledger_journals', window.TRADEGO_LEDGER_JOURNALS);
+    let entries = store.load('tradego_ledger_entries', window.TRADEGO_LEDGER_ENTRIES);
+    let pendings = store.load('tradego_ledger_pendings', window.TRADEGO_LEDGER_PENDING_ITEMS);
+    let deducts = store.load('tradego_ledger_deducts', window.TRADEGO_LEDGER_PENDING_DEDUCTS);
+    let quickRange = 'all';
+
+    const PENDING_STATUS = { 1: ['待结算', 'badge-indigo'], 2: ['已结算', 'badge-ok'], 3: ['已冲销', 'badge-slate'], 4: ['暂停结算', 'badge-warn'] };
+    const DEDUCT_SOURCE = { 1: '退款本金', 2: '退款处理费', 3: '预拒付处理费', 4: '正式拒付本金', 5: '正式拒付处理费', 6: '退款转争议补扣费', 7: '其他补扣' };
+    const DEDUCT_STATUS = { 1: ['余额不足待扣', 'badge-err'], 2: ['扣款中', 'badge-indigo'], 3: ['部分已扣', 'badge-warn'], 4: ['已全部补扣', 'badge-ok'], 5: ['已核销', 'badge-slate'] };
+
+    function esc(s) {
+      return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+    function toast(message) {
+      if (window.parent !== window) window.parent.postMessage({ type: 'admin:toast', message }, '*');
+      else alert(message);
+    }
+    function openMenu(key) {
+      if (window.parent !== window) window.parent.postMessage({ type: 'admin:open-menu', key }, '*');
+      else location.href = `./${key}.html`;
+    }
+    function saveAll() {
+      store.save('tradego_ledger_journals', journals);
+      store.save('tradego_ledger_entries', entries);
+      store.save('tradego_ledger_pendings', pendings);
+      store.save('tradego_ledger_deducts', deducts);
+    }
+    function reloadStore() {
+      journals = store.load('tradego_ledger_journals', window.TRADEGO_LEDGER_JOURNALS);
+      entries = store.load('tradego_ledger_entries', window.TRADEGO_LEDGER_ENTRIES);
+      pendings = store.load('tradego_ledger_pendings', window.TRADEGO_LEDGER_PENDING_ITEMS);
+      deducts = store.load('tradego_ledger_deducts', window.TRADEGO_LEDGER_PENDING_DEDUCTS);
+      renderAll();
+      toast('已同步最新复式总账分录与在途状态');
+    }
+
+    function switchTab(tab) {
+      document.querySelectorAll('.mod-tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+      document.querySelectorAll('.pane').forEach((p) => p.classList.toggle('active', p.id === 'pane-' + tab));
+    }
+
+    function setQuickTime(r) {
+      quickRange = r;
+      document.querySelectorAll('.tq-btn').forEach((b) => b.classList.toggle('active', b.dataset.range === r));
+      document.getElementById('f-start').value = '';
+      document.getElementById('f-end').value = '';
+      renderEntries();
+    }
+    function onCustomTime() {
+      quickRange = 'custom';
+      document.querySelectorAll('.tq-btn').forEach((b) => b.classList.remove('active'));
+      renderEntries();
+    }
+    function resetFilters() {
+      ['f-q', 'f-owner', 'f-ccy', 'f-pool', 'f-dir', 'f-biz', 'f-start', 'f-end'].forEach((id) => {
+        document.getElementById(id).value = '';
+      });
+      setQuickTime('all');
+    }
+
+    function checkJournalBalanced(jno) {
+      const es = entries.filter((e) => e.journal_no === jno);
+      const sumIn = es.filter((e) => e.direction === 1).reduce((s, e) => s + Number(e.amount || 0), 0);
+      const sumOut = es.filter((e) => e.direction === 2).reduce((s, e) => s + Number(e.amount || 0), 0);
+      return { count: es.length, sumIn, sumOut, balanced: es.length >= 2 && Math.abs(sumIn - sumOut) < 0.005 };
+    }
+
+    function getFilteredEntries() {
+      const q = document.getElementById('f-q').value.trim().toLowerCase();
+      const own = document.getElementById('f-owner').value;
+      const ccy = document.getElementById('f-ccy').value;
+      const pool = document.getElementById('f-pool').value;
+      const dir = document.getElementById('f-dir').value;
+      const biz = document.getElementById('f-biz').value;
+      const sv = document.getElementById('f-start').value;
+      const ev = document.getElementById('f-end').value;
+
+      return entries.filter((e) => {
+        if (own && String(e.owner_type) !== own) return false;
+        if (ccy && e.currency !== ccy) return false;
+        if (pool && String(e.pool_type) !== pool) return false;
+        if (dir && String(e.direction) !== dir) return false;
+        if (biz && e.biz_type !== biz) return false;
+        if (q) {
+          const hay = [e.entry_no, e.journal_no, e.biz_no, e.owner_label, e.remark].join(' ').toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        if (quickRange === 'today' && !e.created_at.startsWith('2026-12-10')) return false;
+        if (quickRange === '7d' && e.created_at < '2026-12-04 00:00:00') return false;
+        if (quickRange === 'custom') {
+          if (sv && e.created_at < sv.replace('T', ' ')) return false;
+          if (ev && e.created_at > ev.replace('T', ' ') + ':59') return false;
+        }
+        return true;
+      });
+    }
+
+    function updateCounters() {
+      const balOk = journals.filter((j) => checkJournalBalanced(j.journal_no).balanced).length;
+      const pendOpen = pendings.filter((p) => p.status === 1 || p.status === 4).length;
+      const deductOpen = deducts.filter((d) => d.status === 1 || d.status === 3).length;
+      document.getElementById('cnt-entries').textContent = entries.length;
+      document.getElementById('cnt-journals').textContent = journals.length;
+      document.getElementById('cnt-pending').textContent = pendOpen;
+      document.getElementById('cnt-deducts').textContent = deductOpen;
+      document.getElementById('kpi-entries').textContent = entries.length;
+      document.getElementById('kpi-balanced').textContent = `${balOk} / ${journals.length}`;
+      document.getElementById('kpi-pending-cnt').textContent = pendOpen;
+      document.getElementById('kpi-deduct-cnt').textContent = deductOpen;
+    }
+
+    function renderEntries() {
+      updateCounters();
+      const rows = getFilteredEntries();
+      const tbody = document.getElementById('entries-tbody');
+      if (!rows.length) {
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#94a3b8;padding:30px;">暂无匹配的资金分录流水</td></tr>';
+        return;
+      }
+      tbody.innerHTML = rows.map((e) => {
+        const own = window.TRADEGO_OWNER_TYPE[e.owner_type] || { label: '-', cls: 'badge-slate' };
+        const pool = window.TRADEGO_LEDGER_POOL[e.pool_type] || { name: String(e.pool_type), cls: 'badge-slate' };
+        const bizLabel = window.TRADEGO_BIZ_TYPE_LABEL[e.biz_type] || e.biz_type;
+        const isIn = e.direction === 1;
+        return `
+          <tr>
+            <td>
+              <div class="mono" style="font-weight:600;font-size:12px;">${esc(e.entry_no)}</div>
+              <div class="sub-id">凭证：<span class="order-link mono" onclick="openJournalModal('${esc(e.journal_no)}')">${esc(e.journal_no)}</span></div>
+            </td>
+            <td>
+              <span class="badge ${own.cls}" style="font-size:10px;margin-right:4px;">${own.label}</span>
+              <span style="font-weight:600;color:#0f172a;font-size:12.5px;">${esc(e.owner_label)}</span>
+            </td>
+            <td><span class="badge ${pool.cls}">${pool.name}</span></td>
+            <td>
+              <div style="font-weight:600;font-size:12px;">${esc(bizLabel)}</div>
+              <div class="sub-id mono">${esc(e.biz_no)}</div>
+            </td>
+            <td class="mono ${isIn ? 'dir-in' : 'dir-out'}">${isIn ? '+' : '-'}${store.fmtNum(e.amount)} ${esc(e.currency)}</td>
+            <td class="mono" style="font-size:11.5px;color:#475569;">${store.fmtNum(e.balance_before)} → <strong>${store.fmtNum(e.balance_after)}</strong></td>
+            <td style="max-width:220px;font-size:12px;color:#475569;">${esc(e.remark)}</td>
+            <td class="mono" style="font-size:11.5px;color:#64748b;">${esc(e.created_at)}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderJournals() {
+      const tbody = document.getElementById('journals-tbody');
+      tbody.innerHTML = journals.map((j) => {
+        const chk = checkJournalBalanced(j.journal_no);
+        const bizLabel = window.TRADEGO_BIZ_TYPE_LABEL[j.biz_type] || j.biz_type;
+        return `
+          <tr>
+            <td><span class="order-link mono" onclick="openJournalModal('${esc(j.journal_no)}')">${esc(j.journal_no)}</span></td>
+            <td><div style="font-weight:600;">${esc(bizLabel)}</div><div class="sub-id mono">${esc(j.biz_no)}</div></td>
+            <td>${j.merchant_no ? `<strong>${esc(j.merchant_no)}</strong><div class="sub-id">${esc(j.merchant_name)}</div>` : '<span class="badge badge-slate">平台内部</span>'}</td>
+            <td class="mono" style="font-weight:700;">${store.fmtNum(j.total_amount)} ${esc(j.currency)}</td>
+            <td>
+              <span class="badge ${chk.balanced ? 'badge-ok' : 'badge-err'}">${chk.balanced ? '✓ 借贷试算平衡' : '✕ 试算不平'}</span>
+              <div class="sub-id mono">${chk.count} 条分录 · Σ+${store.fmtNum(chk.sumIn)} / Σ-${store.fmtNum(chk.sumOut)}</div>
+            </td>
+            <td>
+              <span class="badge ${j.status === 1 ? 'badge-ok' : 'badge-warn'}">${j.status === 1 ? '已入账' : '已冲正'}</span>
+              ${j.reversed_journal_no ? `<div class="sub-id mono">冲正原单 ${esc(j.reversed_journal_no)}</div>` : ''}
+            </td>
+            <td><div style="font-size:12px;">${esc(j.operator)}</div><div class="sub-id mono">${esc(j.posted_at)}</div></td>
+            <td style="text-align:right;"><button type="button" class="btn btn-soft btn-sm" onclick="openJournalModal('${esc(j.journal_no)}')">核验分录</button></td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderPendings() {
+      const tbody = document.getElementById('pending-tbody');
+      tbody.innerHTML = pendings.map((p) => {
+        const st = PENDING_STATUS[p.status] || ['未知', 'badge-slate'];
+        return `
+          <tr>
+            <td><strong class="mono">${esc(p.item_no)}</strong><div class="sub-id mono">原单 ${esc(p.biz_no)}</div></td>
+            <td><strong>${esc(p.merchant_no)}</strong><div class="sub-id">${esc(p.merchant_name)}</div></td>
+            <td class="mono"><strong>${store.fmtNum(p.amount)} ${esc(p.currency)}</strong><div class="sub-id">已结 ${store.fmtNum(p.settled_amount)}</div></td>
+            <td class="mono" style="font-size:12px;">${esc(p.settle_at)}${p.settled_at ? `<div class="sub-id" style="color:#047857;">实结 ${esc(p.settled_at)}</div>` : ''}</td>
+            <td class="mono" style="font-size:11.5px;">入：${esc(p.hold_journal_no)}${p.settle_journal_no ? `<div class="sub-id" style="color:#4f46e5;">结：${esc(p.settle_journal_no)}</div>` : ''}</td>
+            <td style="max-width:240px;"><span class="badge ${st[1]} badge-dot">${st[0]}</span><div class="sub-id">${esc(p.remark)}</div></td>
+            <td style="text-align:right;white-space:nowrap;">
+              ${p.status === 1 ? `
+                <button type="button" class="btn btn-primary btn-sm" onclick="settlePending('${esc(p.item_no)}')">立即结算</button>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="togglePausePending('${esc(p.item_no)}')">暂停结算</button>
+              ` : ''}
+              ${p.status === 4 ? `<button type="button" class="btn btn-secondary btn-sm" onclick="togglePausePending('${esc(p.item_no)}')">恢复结算</button>` : ''}
+              ${p.status === 2 ? '<span style="font-size:12px;color:#94a3b8;">已转可用</span>' : ''}
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderDeducts() {
+      document.getElementById('deduct-tbody').innerHTML = deducts.map((d) => {
+        const st = DEDUCT_STATUS[d.status] || ['未知', 'badge-slate'];
+        return `
+          <tr>
+            <td><strong class="mono">${esc(d.deduct_no)}</strong><div class="sub-id mono">${esc(d.biz_no)}</div></td>
+            <td><strong>${esc(d.merchant_no)}</strong><div class="sub-id">${esc(d.merchant_name)}</div></td>
+            <td><span class="badge badge-warn">${esc(DEDUCT_SOURCE[d.source_type] || d.source_type)}</span></td>
+            <td class="mono" style="font-size:12px;">应补 ${store.fmtNum(d.total_amount)} ${esc(d.currency)} · <strong style="color:#be123c;">待扣 ${store.fmtNum(d.remain_amount)}</strong></td>
+            <td style="max-width:260px;"><span class="badge ${st[1]} badge-dot">${st[0]}</span><div class="sub-id">${esc(d.last_fail_reason || '已完成自动补扣')}</div></td>
+            <td style="text-align:right;white-space:nowrap;">
+              ${Number(d.remain_amount) > 0 ? `<button type="button" class="btn btn-primary btn-sm" onclick="retryPendingDeduct('${esc(d.deduct_no)}')">立即触发补扣</button>` : '<span style="font-size:12px;color:#94a3b8;">已结清</span>'}
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // 交互业务动作
+    function settlePending(itemNo) {
+      const p = pendings.find((x) => x.item_no === itemNo);
+      if (!p || p.status !== 1) return;
+      const now = store.nowStr();
+      const jno = store.genJournalNo();
+      p.status = 2;
+      p.settled_amount = p.amount;
+      p.settled_at = now;
+      p.settle_journal_no = jno;
+      p.remark = '运营手动触发 T+N 在途结算转入可用余额';
+      store.appendJournal(
+        { journal_no: jno, biz_type: 'PAYIN_SETTLE', biz_no: p.biz_no, sub_seq: 1, merchant_id: p.merchant_id, merchant_no: p.merchant_no, merchant_name: p.merchant_name, currency: p.currency, total_amount: p.amount, status: 1, reversed_journal_no: '', operator: 'ops_superadmin', remark: `在途台账 ${p.item_no} 手动结算转可用池`, posted_at: now },
+        [
+          { entry_no: 'LE' + Date.now() + '1', journal_no: jno, owner_type: 1, owner_id: p.merchant_id, owner_label: `${p.merchant_no} · ${p.merchant_name}`, currency: p.currency, pool_type: 2, direction: 2, biz_type: 'PAYIN_SETTLE', biz_no: p.biz_no, amount: p.amount, balance_before: p.amount, balance_after: '0.00', remark: '扣减在途待结算池', created_at: now },
+          { entry_no: 'LE' + Date.now() + '2', journal_no: jno, owner_type: 1, owner_id: p.merchant_id, owner_label: `${p.merchant_no} · ${p.merchant_name}`, currency: p.currency, pool_type: 1, direction: 1, biz_type: 'PAYIN_SETTLE', biz_no: p.biz_no, amount: p.amount, balance_before: '62310.25', balance_after: (62310.25 + Number(p.amount)).toFixed(2), remark: '结算转入商户可用池', created_at: now },
+        ]
+      );
+      journals = store.load('tradego_ledger_journals', window.TRADEGO_LEDGER_JOURNALS);
+      entries = store.load('tradego_ledger_entries', window.TRADEGO_LEDGER_ENTRIES);
+      saveAll();
+      renderAll();
+      toast(`在途项 ${itemNo} 已结算 ${store.fmtNum(p.amount)} ${p.currency} 至可用池 (${jno})`);
+    }
+
+    function togglePausePending(itemNo) {
+      const p = pendings.find((x) => x.item_no === itemNo);
+      if (!p) return;
+      p.status = p.status === 4 ? 1 : 4;
+      p.remark = p.status === 4 ? '风控人工暂停结算，待核验通过后恢复' : '已恢复正常 T+N 结算排程';
+      saveAll();
+      renderAll();
+      toast(`在途项 ${itemNo} 已${p.status === 4 ? '暂停结算' : '恢复结算'}`);
+    }
+
+    function retryPendingDeduct(deductNo) {
+      const d = deducts.find((x) => x.deduct_no === deductNo);
+      if (!d || Number(d.remain_amount) <= 0) return;
+      const amt = d.remain_amount;
+      const now = store.nowStr();
+      const jno = store.genJournalNo();
+      d.deducted_amount = d.total_amount;
+      d.remain_amount = '0.00';
+      d.status = 4;
+      d.last_fail_reason = `已于 ${now} 人工触发补扣成功 (${jno})`;
+      store.appendJournal(
+        { journal_no: jno, biz_type: 'CHARGEBACK', biz_no: d.biz_no, sub_seq: 9, merchant_id: d.merchant_id, merchant_no: d.merchant_no, merchant_name: d.merchant_name, currency: d.currency, total_amount: amt, status: 1, reversed_journal_no: '', operator: 'ops_superadmin', remark: `待补扣队列 ${d.deduct_no} 补扣完成`, posted_at: now },
+        [
+          { entry_no: 'LE' + Date.now() + '1', journal_no: jno, owner_type: 1, owner_id: d.merchant_id, owner_label: `${d.merchant_no} · ${d.merchant_name}`, currency: d.currency, pool_type: 1, direction: 2, biz_type: 'CHARGEBACK', biz_no: d.biz_no, amount: amt, balance_before: '1200.00', balance_after: (1200 - Number(amt)).toFixed(2), remark: '补扣拒付处理费欠款', created_at: now },
+          { entry_no: 'LE' + Date.now() + '2', journal_no: jno, owner_type: 3, owner_id: 0, owner_label: 'PLATFORM · 平台手续费收入户', currency: d.currency, pool_type: 1, direction: 1, biz_type: 'CHARGEBACK', biz_no: d.biz_no, amount: amt, balance_before: '18421.50', balance_after: (18421.5 + Number(amt)).toFixed(2), remark: '回收拒付处理费收入', created_at: now },
+        ]
+      );
+      journals = store.load('tradego_ledger_journals', window.TRADEGO_LEDGER_JOURNALS);
+      entries = store.load('tradego_ledger_entries', window.TRADEGO_LEDGER_ENTRIES);
+      saveAll();
+      renderAll();
+      toast(`待补扣单 ${deductNo} 已完成补扣 ${store.fmtNum(amt)} ${d.currency} (${jno})`);
+    }
+
+    function openJournalModal(jno) {
+      const j = journals.find((x) => x.journal_no === jno);
+      const es = entries.filter((e) => e.journal_no === jno);
+      const chk = checkJournalBalanced(jno);
+      document.getElementById('jm-no').textContent = `复式凭证 ${jno}`;
+      document.getElementById('jm-sub').textContent = j
+        ? `${window.TRADEGO_BIZ_TYPE_LABEL[j.biz_type] || j.biz_type} · 关联业务单 ${j.biz_no} · ${j.posted_at}`
+        : `共 ${es.length} 条分录`;
+
+      document.getElementById('jm-body').innerHTML = `
+        <div class="balance-banner" style="background:${chk.balanced ? '#ecfdf5' : '#fff1f2'};border:1px solid ${chk.balanced ? '#a7f3d0' : '#fecdd3'};color:${chk.balanced ? '#065f46' : '#be123c'};">
+          <div><strong>${chk.balanced ? '✓ 复式借贷试算平衡' : '✕ 借贷试算不平'}</strong> · 共 ${chk.count} 条分录</div>
+          <div class="mono">增加方合计 <strong>+${store.fmtNum(chk.sumIn)}</strong> ｜ 减少方合计 <strong>-${store.fmtNum(chk.sumOut)}</strong></div>
+        </div>
+        ${j ? `<div style="font-size:12.5px;color:#334155;"><strong>凭证摘要：</strong>${esc(j.remark)} ${j.reversed_journal_no ? `<span class="badge badge-warn" style="margin-left:6px;">冲正原凭证 ${esc(j.reversed_journal_no)}</span>` : ''}</div>` : ''}
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>分录号</th>
+                <th>主体账户</th>
+                <th>资金池</th>
+                <th>方向与金额</th>
+                <th>变动前后余额</th>
+                <th>摘要</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${es.map((e) => {
+                const pool = window.TRADEGO_LEDGER_POOL[e.pool_type] || { name: '-', cls: 'badge-slate' };
+                const isIn = e.direction === 1;
+                return `
+                  <tr>
+                    <td class="mono" style="font-size:11.5px;">${esc(e.entry_no)}</td>
+                    <td style="font-weight:600;font-size:12px;">${esc(e.owner_label)}</td>
+                    <td><span class="badge ${pool.cls}">${pool.name}</span></td>
+                    <td class="mono ${isIn ? 'dir-in' : 'dir-out'}">${isIn ? '+' : '-'}${store.fmtNum(e.amount)} ${esc(e.currency)}</td>
+                    <td class="mono" style="font-size:11.5px;">${store.fmtNum(e.balance_before)} → ${store.fmtNum(e.balance_after)}</td>
+                    <td style="font-size:12px;color:#475569;">${esc(e.remark)}</td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+      document.getElementById('journal-modal').classList.add('open');
+    }
+    function closeJournalModal() {
+      document.getElementById('journal-modal').classList.remove('open');
+    }
+
+    function exportCsv() {
+      const rows = getFilteredEntries();
+      const head = ['分录号', '凭证号', '主体', '币种', '资金池', '方向', '金额', '变动前', '变动后', '业务类型', '业务单号', '摘要', '记账时间'];
+      const data = rows.map((e) => [
+        e.entry_no, e.journal_no, e.owner_label, e.currency,
+        (window.TRADEGO_LEDGER_POOL[e.pool_type] || {}).name || e.pool_type,
+        e.direction === 1 ? '增加' : '减少', e.amount, e.balance_before, e.balance_after,
+        e.biz_type, e.biz_no, e.remark, e.created_at,
+      ]);
+      const csv = '\uFEFF' + [head, ...data].map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+      a.download = `ledger_entries_${Date.now()}.csv`;
+      a.click();
+      toast(`已导出 ${rows.length} 条资金分录 CSV`);
+    }
+
+    function renderAll() {
+      renderEntries();
+      renderJournals();
+      renderPendings();
+      renderDeducts();
+    }
+
+    renderAll();
+  </script>
+</body>
+</html>

@@ -1,0 +1,401 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>交易与毛利报表</title>
+  <link rel="stylesheet" href="../tokens.css" />
+  <style>
+    body { padding: 24px 28px 80px; background: var(--e-canvas); }
+    .page-header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 18px; }
+    .page-header h1 { margin: 4px 0 4px; font-size: 20px; font-weight: 700; color: #0f172a; }
+    .page-header p { margin: 0; font-size: 12.5px; color: #64748b; }
+
+    .mod-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+    .mod-tab { display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: 12px; border: 1px solid var(--e-border); background: #fff; color: #475569; font-size: 13px; font-weight: 600; cursor: pointer; }
+    .mod-tab.active { background: #eef0ff; border-color: #6366f1; color: #4f46e5; box-shadow: 0 3px 10px rgba(99,102,241,.13); }
+    .pane { display: none; }
+    .pane.active { display: block; }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-bottom: 16px; }
+    .kpi-card { padding: 16px 19px; display: flex; flex-direction: column; gap: 6px; }
+    .kpi-head { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: #64748b; font-weight: 500; }
+    .kpi-val { font-size: 22px; font-weight: 700; color: #0f172a; }
+    .kpi-foot { padding-top: 8px; border-top: 1px solid #f2f3f8; font-size: 11.5px; color: #64748b; display: flex; justify-content: space-between; align-items: center; }
+
+    .filter-card { padding: 13px 16px; margin-bottom: 14px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+    .filter-left { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: 1; }
+    .filter-card .input, .filter-card .select { height: 34px; font-size: 12.5px; }
+
+    .chart-card { padding: 16px 18px; margin-bottom: 14px; }
+    .bar-row { display: grid; grid-template-columns: 160px 1fr 140px 95px; gap: 12px; align-items: center; padding: 7px 0; border-bottom: 1px solid #f2f3f8; font-size: 12.5px; }
+    .bar-row:last-child { border-bottom: none; }
+    .bar-track { height: 10px; border-radius: 999px; background: #f1f5f9; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #6366f1, #8b5cf6); }
+    .sub-id { font-size: 11px; color: #64748b; margin-top: 2px; }
+    .rate-bar { width: 76px; height: 6px; border-radius: 99px; background: #e2e8f0; overflow: hidden; display: inline-block; vertical-align: middle; margin-right: 6px; }
+    .rate-bar span { display: block; height: 100%; border-radius: 99px; }
+
+    @media (max-width: 780px) { .bar-row { grid-template-columns: 1fr; gap: 4px; } }
+  </style>
+</head>
+<body>
+  <div class="watermark-overlay"></div>
+  <div style="position:relative;z-index:1;">
+    <div class="page-header">
+      <div>
+        <span class="badge badge-indigo badge-dot">TRADE &amp; PROFIT ANALYTICS · trade_analytics</span>
+        <h1>交易与毛利报表</h1>
+        <p>多维度聚合日级全链路毛利（收入 − 通道成本 − 代理分润 + 上游返利 = 平台净毛利）与小时级通道耗时/超时/熔断质量趋势；原币种绝不跨币混加，跨币汇总统一折算 USD 参考口径。</p>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="openMenu('report-balance-daily')">📑 余额日终快照</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="openMenu('report-exports')">📦 异步导出中心</button>
+      </div>
+    </div>
+
+    <div class="mod-tabs" role="tablist">
+      <button type="button" class="mod-tab active" data-tab="daily" onclick="switchTab('daily')">📊 日级交易与毛利宽表 (t_stats_trade_daily)</button>
+      <button type="button" class="mod-tab" data-tab="hourly" onclick="switchTab('hourly')">⏱️ 小时级通道质量趋势 (t_stats_trade_hourly)</button>
+    </div>
+
+    <!-- 1. 日级毛利宽表 -->
+    <section id="pane-daily" class="pane active">
+      <div class="kpi-grid">
+        <div class="card kpi-card">
+          <div class="kpi-head"><span>成功交易额（USD 折算参考）</span><span class="badge badge-indigo">GMV Ref</span></div>
+          <div class="kpi-val mono" id="kpi-gmv">$0.00</div>
+          <div class="kpi-foot"><span id="kpi-orders">成功 0 / 总 0 笔</span><span>原币种分列不混加</span></div>
+        </div>
+        <div class="card kpi-card">
+          <div class="kpi-head"><span>平台净毛利（USD 折算参考）</span><span class="badge badge-ok badge-dot">Net Profit</span></div>
+          <div class="kpi-val mono" style="color:#047857;" id="kpi-profit">$0.00</div>
+          <div class="kpi-foot"><span id="kpi-margin">综合净毛利率 0.00%</span><span>含上游返利</span></div>
+        </div>
+        <div class="card kpi-card">
+          <div class="kpi-head"><span>综合交易成功率</span><span class="badge badge-ok">Conversion</span></div>
+          <div class="kpi-val mono" id="kpi-rate">0.00%</div>
+          <div class="kpi-foot"><span id="kpi-cfail">拉单失败 0 笔</span><span>不含创建前拦截</span></div>
+        </div>
+        <div class="card kpi-card">
+          <div class="kpi-head"><span>拉单平均 / P95 耗时</span><span class="badge badge-slate">Latency</span></div>
+          <div class="kpi-val mono" id="kpi-lat">0 / 0 ms</div>
+          <div class="kpi-foot"><span id="kpi-aftersale">退款 0 · 拒付 0 笔</span><span>通道性能监控</span></div>
+        </div>
+      </div>
+
+      <div class="card filter-card">
+        <div class="filter-left">
+          <select id="f-dim" class="select" style="width:150px;" onchange="renderDaily()">
+            <option value="detail">视角：全维明细</option>
+            <option value="merchant">聚合：按商户汇总</option>
+            <option value="channel">聚合：按通道汇总</option>
+            <option value="method">聚合：按支付方式</option>
+          </select>
+          <select id="f-biz" class="select" style="width:120px;" onchange="renderDaily()">
+            <option value="">业务：全部</option>
+            <option value="1">仅代收 (PayIn)</option>
+            <option value="2">仅代付 (PayOut)</option>
+          </select>
+          <select id="f-ccy" class="select" style="width:120px;" onchange="renderDaily()">
+            <option value="">币种：全部</option>
+            <option value="USD">USD</option><option value="BRL">BRL</option>
+            <option value="MXN">MXN</option><option value="EUR">EUR</option>
+          </select>
+          <select id="f-merchant" class="select" style="width:170px;" onchange="renderDaily()">
+            <option value="">商户：全部</option>
+            <option value="M1090">M1090 · 1090_rapidcama</option>
+            <option value="M1098">M1098 · NovaPay Latam</option>
+            <option value="M1104">M1104 · EuroCraft GmbH</option>
+            <option value="M1109">M1109 · NovaEdge Digital</option>
+          </select>
+          <select id="f-date" class="select" style="width:135px;" onchange="renderDaily()">
+            <option value="">日期：全部</option>
+            <option value="2026-12-10">2026-12-10</option>
+            <option value="2026-12-09">2026-12-09</option>
+          </select>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="resetDaily()">重置</button>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-primary btn-sm" onclick="triggerAsyncExport()">📦 创建异步导出任务</button>
+          <button type="button" class="btn btn-soft btn-sm" onclick="exportDailyCsv()">⬇ 立即导出 CSV</button>
+        </div>
+      </div>
+
+      <div class="card chart-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <strong style="font-size:13.5px;color:#0f172a;">各通道折算 USD 净毛利与成功率对比</strong>
+          <span style="font-size:11.5px;color:#64748b;">按当前筛选条件实时聚合</span>
+        </div>
+        <div id="channel-bars"></div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>统计维度 / 业务</th>
+              <th>币种 / 国家</th>
+              <th>订单量与成功率</th>
+              <th>成功交易额（原币 / USD参考）</th>
+              <th>全链路费用与毛利拆解（原币）</th>
+              <th>净毛利（USD参考）</th>
+              <th>耗时 / 重算版本</th>
+            </tr>
+          </thead>
+          <tbody id="daily-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 2. 小时级通道质量趋势 -->
+    <section id="pane-hourly" class="pane">
+      <div class="card filter-card">
+        <div class="filter-left">
+          <select id="h-channel" class="select" style="width:160px;" onchange="renderHourly()">
+            <option value="">通道：全部</option>
+            <option value="PAYPLUS_BR">PAYPLUS_BR</option>
+            <option value="STRIPE_EU">STRIPE_EU</option>
+            <option value="HAIPAY_MX">HAIPAY_MX</option>
+          </select>
+          <select id="h-biz" class="select" style="width:130px;" onchange="renderHourly()">
+            <option value="">业务：全部</option>
+            <option value="1">代收 (PayIn)</option>
+            <option value="2">代付 (PayOut)</option>
+          </select>
+          <select id="h-ccy" class="select" style="width:120px;" onchange="renderHourly()">
+            <option value="">币种：全部</option>
+            <option value="BRL">BRL</option><option value="EUR">EUR</option><option value="MXN">MXN</option>
+          </select>
+        </div>
+        <span style="font-size:12px;color:#64748b;">监控每小时拉单超时与自动熔断触发次数，便于运营及时调整通道权重。</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>整点时段（服务器时间）</th>
+              <th>业务 / 通道 / 方式</th>
+              <th>总单 / 成功 / 失败 / 处理中</th>
+              <th>小时成功率</th>
+              <th>成功金额（原币）</th>
+              <th>平均 / P95 耗时</th>
+              <th>超时 / 触发熔断</th>
+            </tr>
+          </thead>
+          <tbody id="hourly-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script src="./reports-data.js"></script>
+  <script>
+    const rs = window.tradegoReportStore;
+    const DAILY = window.TRADEGO_REPORT_TRADE_DAILY;
+    const HOURLY = window.TRADEGO_REPORT_TRADE_HOURLY;
+
+    function toast(message) { if (window.parent !== window) window.parent.postMessage({ type: 'admin:toast', message }, '*'); else alert(message); }
+    function openMenu(key) { if (window.parent !== window) window.parent.postMessage({ type: 'admin:open-menu', key }, '*'); else location.href = `./${key}.html`; }
+    function switchTab(tab) {
+      document.querySelectorAll('.mod-tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+      document.querySelectorAll('.pane').forEach((p) => p.classList.toggle('active', p.id === 'pane-' + tab));
+    }
+
+    function resetDaily() {
+      ['f-dim', 'f-biz', 'f-ccy', 'f-merchant', 'f-date'].forEach((id) => {
+        document.getElementById(id).value = id === 'f-dim' ? 'detail' : '';
+      });
+      renderDaily();
+    }
+
+    function getFilteredDaily() {
+      const biz = document.getElementById('f-biz').value;
+      const ccy = document.getElementById('f-ccy').value;
+      const mNo = document.getElementById('f-merchant').value;
+      const dt = document.getElementById('f-date').value;
+      return DAILY.filter((r) => {
+        if (biz && String(r.biz_type) !== biz) return false;
+        if (ccy && r.currency !== ccy) return false;
+        if (mNo && r.merchant_no !== mNo) return false;
+        if (dt && r.stat_date !== dt) return false;
+        return true;
+      });
+    }
+
+    function renderDaily() {
+      const rows = getFilteredDaily();
+      const dim = document.getElementById('f-dim').value;
+
+      const sumGmvUsd = rows.reduce((s, r) => s + Number(r.success_amount_usd), 0);
+      const sumProfitUsd = rows.reduce((s, r) => s + Number(r.final_profit_usd), 0);
+      const sumTotal = rows.reduce((s, r) => s + r.total_count, 0);
+      const sumSucc = rows.reduce((s, r) => s + r.success_count, 0);
+      const sumCFail = rows.reduce((s, r) => s + r.create_fail_count, 0);
+      const sumRef = rows.reduce((s, r) => s + r.refund_count, 0);
+      const sumCb = rows.reduce((s, r) => s + r.dispute_count, 0);
+      const avgLat = rows.length ? Math.round(rows.reduce((s, r) => s + r.avg_latency_ms, 0) / rows.length) : 0;
+      const maxP95 = rows.length ? Math.max(...rows.map((r) => r.p95_latency_ms)) : 0;
+
+      document.getElementById('kpi-gmv').textContent = '$' + rs.fmtNum(sumGmvUsd);
+      document.getElementById('kpi-orders').textContent = `成功 ${sumSucc.toLocaleString()} / 总 ${sumTotal.toLocaleString()} 笔`;
+      document.getElementById('kpi-profit').textContent = '$' + rs.fmtNum(sumProfitUsd);
+      document.getElementById('kpi-margin').textContent = `综合净毛利率 ${sumGmvUsd > 0 ? ((sumProfitUsd / sumGmvUsd) * 100).toFixed(2) : '0.00'}%`;
+      document.getElementById('kpi-rate').textContent = sumTotal > 0 ? ((sumSucc / sumTotal) * 100).toFixed(2) + '%' : '0.00%';
+      document.getElementById('kpi-cfail').textContent = `拉单失败 ${sumCFail} 笔`;
+      document.getElementById('kpi-lat').textContent = `${avgLat} / ${maxP95} ms`;
+      document.getElementById('kpi-aftersale').textContent = `退款 ${sumRef} · 拒付 ${sumCb} 笔`;
+
+      // 渲染通道毛利对比条
+      const byCh = {};
+      rows.forEach((r) => {
+        if (!byCh[r.channel_code]) byCh[r.channel_code] = { ch: r.channel_code, profitUsd: 0, total: 0, succ: 0 };
+        byCh[r.channel_code].profitUsd += Number(r.final_profit_usd);
+        byCh[r.channel_code].total += r.total_count;
+        byCh[r.channel_code].succ += r.success_count;
+      });
+      const chList = Object.values(byCh).sort((a, b) => b.profitUsd - a.profitUsd);
+      const maxP = Math.max(1, ...chList.map((c) => c.profitUsd));
+      document.getElementById('channel-bars').innerHTML = chList.length ? chList.map((c) => {
+        const pct = Math.max(4, Math.round((c.profitUsd / maxP) * 100));
+        const sr = c.total ? ((c.succ / c.total) * 100).toFixed(1) : '0.0';
+        return `
+          <div class="bar-row">
+            <strong class="mono">${rs.esc(c.ch)}</strong>
+            <div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>
+            <div class="mono" style="text-align:right;font-weight:700;color:#047857;">+$${rs.fmtNum(c.profitUsd)}</div>
+            <div class="mono" style="text-align:right;color:#475569;">成功率 ${sr}%</div>
+          </div>
+        `;
+      }).join('') : '<div style="color:#94a3b8;font-size:12px;">暂无数据</div>';
+
+      // 按视角聚合（聚合时严格保持按币种分组，杜绝跨币种原币相加）
+      let display = rows;
+      if (dim !== 'detail') {
+        const map = {};
+        rows.forEach((r) => {
+          const key = dim === 'merchant' ? `${r.merchant_no}|${r.currency}`
+                    : dim === 'channel' ? `${r.channel_code}|${r.currency}`
+                    : `${r.method_code}|${r.currency}`;
+          if (!map[key]) {
+            map[key] = {
+              ...r, stat_date: '多日汇总', total_count: 0, success_count: 0, fail_count: 0, create_fail_count: 0,
+              success_amount: 0, success_amount_usd: 0, merchant_income: 0, channel_cost: 0, agent_comm: 0, channel_rebate: 0,
+              final_profit: 0, final_profit_usd: 0, _cnt: 0, _latSum: 0,
+            };
+          }
+          const g = map[key];
+          g.total_count += r.total_count; g.success_count += r.success_count; g.fail_count += r.fail_count; g.create_fail_count += r.create_fail_count;
+          g.success_amount += Number(r.success_amount); g.success_amount_usd += Number(r.success_amount_usd);
+          g.merchant_income += Number(r.merchant_income); g.channel_cost += Number(r.channel_cost);
+          g.agent_comm += Number(r.agent_comm); g.channel_rebate += Number(r.channel_rebate);
+          g.final_profit += Number(r.final_profit); g.final_profit_usd += Number(r.final_profit_usd);
+          g._cnt += 1; g._latSum += r.avg_latency_ms; g.p95_latency_ms = Math.max(g.p95_latency_ms, r.p95_latency_ms);
+        });
+        display = Object.values(map).map((g) => ({ ...g, avg_latency_ms: Math.round(g._latSum / g._cnt) }));
+      }
+
+      const tbody = document.getElementById('daily-tbody');
+      if (!display.length) {
+        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#94a3b8;padding:30px;">暂无匹配的交易毛利数据</td></tr>';
+        return;
+      }
+      tbody.innerHTML = display.map((r) => {
+        const sr = r.total_count ? (r.success_count / r.total_count) * 100 : 0;
+        const srColor = sr >= 92 ? '#10b981' : sr >= 85 ? '#f59e0b' : '#ef4444';
+        const title = dim === 'merchant' ? `${r.merchant_no} · ${r.merchant_name}`
+                    : dim === 'channel' ? `${r.channel_code} (${r.account_code})`
+                    : dim === 'method' ? r.method_code
+                    : `${r.stat_date} · ${r.merchant_no}`;
+        const sub = dim === 'detail' ? `${r.channel_code} / ${r.method_code}` : `按${dim === 'merchant' ? '商户' : dim === 'channel' ? '通道' : '支付方式'}+币种聚合`;
+        return `
+          <tr>
+            <td>
+              <div style="font-weight:700;color:#0f172a;">${rs.esc(title)}</div>
+              <div class="sub-id">
+                ${dim === 'detail' ? `<span class="badge ${r.biz_type === 1 ? 'badge-indigo' : 'badge-warn'}" style="font-size:10px;margin-right:4px;">${r.biz_type === 1 ? '代收' : '代付'}</span>` : ''}
+                <span class="mono">${rs.esc(sub)}</span>
+              </div>
+            </td>
+            <td class="mono"><strong>${rs.esc(r.currency)}</strong><div class="sub-id">${rs.esc(r.country_code)} · 汇 ${rs.esc(r.usd_fx_rate)}</div></td>
+            <td class="mono" style="font-size:12px;">
+              <div><span class="rate-bar"><span style="width:${sr.toFixed(0)}%;background:${srColor};"></span></span><strong>${sr.toFixed(1)}%</strong></div>
+              <div class="sub-id">成 ${r.success_count} / 败 ${r.fail_count} / 建败 ${r.create_fail_count}</div>
+            </td>
+            <td class="mono">
+              <div style="font-weight:700;">${rs.fmtNum(r.success_amount)} ${rs.esc(r.currency)}</div>
+              <div class="sub-id">≈ $${rs.fmtNum(r.success_amount_usd)} USD</div>
+            </td>
+            <td class="mono" style="font-size:11.5px;">
+              <div>收 ${rs.fmtNum(r.merchant_income)} − 本 ${rs.fmtNum(r.channel_cost)}</div>
+              <div class="sub-id">− 佣 ${rs.fmtNum(r.agent_comm)} + 返 ${rs.fmtNum(r.channel_rebate)} = <strong style="color:#047857;">${rs.fmtNum(r.final_profit)}</strong></div>
+            </td>
+            <td class="mono" style="font-weight:700;color:#047857;font-size:13.5px;">+$${rs.fmtNum(r.final_profit_usd)}</td>
+            <td class="mono" style="font-size:11.5px;color:#475569;">${r.avg_latency_ms} / ${r.p95_latency_ms} ms<div class="sub-id">v${r.recalc_version}</div></td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderHourly() {
+      const ch = document.getElementById('h-channel').value;
+      const biz = document.getElementById('h-biz').value;
+      const ccy = document.getElementById('h-ccy').value;
+      const list = HOURLY.filter((r) => (!ch || r.channel_code === ch) && (!biz || String(r.biz_type) === biz) && (!ccy || r.currency === ccy));
+      document.getElementById('hourly-tbody').innerHTML = list.map((r) => {
+        const sr = r.total_count ? (r.success_count / r.total_count) * 100 : 0;
+        const srCls = sr >= 92 ? 'badge-ok' : sr >= 85 ? 'badge-warn' : 'badge-err';
+        return `
+          <tr>
+            <td class="mono" style="font-weight:700;">${rs.esc(r.stat_hour)}</td>
+            <td>
+              <span class="badge ${r.biz_type === 1 ? 'badge-indigo' : 'badge-warn'}" style="font-size:10px;">${r.biz_type === 1 ? '代收' : '代付'}</span>
+              <strong class="mono" style="margin-left:4px;">${rs.esc(r.channel_code)}</strong>
+              <span class="badge badge-slate" style="margin-left:4px;font-size:10px;">${rs.esc(r.method_code)}</span>
+            </td>
+            <td class="mono" style="font-size:12px;">总 ${r.total_count} · <span style="color:#047857;">成 ${r.success_count}</span> · <span style="color:#be123c;">败 ${r.fail_count}</span> · 途 ${r.pending_count}</td>
+            <td><span class="badge ${srCls} mono">${sr.toFixed(1)}%</span></td>
+            <td class="mono" style="font-weight:700;">${rs.fmtNum(r.success_amount)} ${rs.esc(r.currency)}</td>
+            <td class="mono" style="font-size:12px;color:${r.p95_latency_ms > 1000 ? '#be123c' : '#334155'};">${r.avg_latency_ms} / <strong>${r.p95_latency_ms} ms</strong></td>
+            <td class="mono">
+              超时 ${r.timeout_count}
+              ${r.circuit_open_count > 0 ? `<span class="badge badge-err" style="margin-left:6px;">触发熔断 ${r.circuit_open_count} 次</span>` : '<span class="badge badge-ok" style="margin-left:6px;">无熔断</span>'}
+            </td>
+          </tr>
+        `;
+      }).join('') || '<tr><td colspan="7" style="text-align:center;color:#94a3b8;padding:24px;">暂无小时级趋势记录</td></tr>';
+    }
+
+    function triggerAsyncExport() {
+      const rows = getFilteredDaily();
+      const filterObj = {
+        dim: document.getElementById('f-dim').value,
+        biz_type: document.getElementById('f-biz').value || 'ALL',
+        currency: document.getElementById('f-ccy').value || 'ALL',
+        merchant: document.getElementById('f-merchant').value || 'ALL',
+        stat_date: document.getElementById('f-date').value || 'ALL',
+      };
+      const no = rs.createExportTask('FINANCE_PROFIT_DAILY', '交易与全链路毛利日报', filterObj, rows.length, 'xlsx');
+      toast(`已提交异步导出任务 ${no}，可前往「📦 异步导出中心」下载`);
+    }
+
+    function exportDailyCsv() {
+      const rows = getFilteredDaily();
+      const head = ['日期', '业务', '商户号', '通道', '方式', '币种', '总单数', '成功单数', '成功额(原币)', '商户收入', '通道成本', '代理分润', '上游返利', '平台净毛利(原币)', '净毛利(USD参考)'];
+      const data = rows.map((r) => [
+        r.stat_date, r.biz_type === 1 ? '代收' : '代付', r.merchant_no, r.channel_code, r.method_code, r.currency,
+        r.total_count, r.success_count, r.success_amount, r.merchant_income, r.channel_cost, r.agent_comm, r.channel_rebate, r.final_profit, r.final_profit_usd,
+      ]);
+      const csv = '\uFEFF' + [head, ...data].map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+      a.download = `report_trade_profit_${Date.now()}.csv`;
+      a.click();
+      toast(`已导出 ${rows.length} 条交易毛利明细 CSV`);
+    }
+
+    renderDaily();
+    renderHourly();
+  </script>
+</body>
+</html>

@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>黑白灰名单与卡风险画像</title>
+  <link rel="stylesheet" href="../tokens.css" />
+  <style>
+    body { padding: 24px 28px 80px; background: var(--e-canvas); }
+    .page-header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 18px; }
+    .page-header h1 { margin: 4px 0 4px; font-size: 20px; font-weight: 700; color: #0f172a; }
+    .page-header p { margin: 0; font-size: 12.5px; color: #64748b; }
+
+    .mod-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+    .mod-tab { display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: 12px; border: 1px solid var(--e-border); background: #fff; color: #475569; font-size: 13px; font-weight: 600; cursor: pointer; }
+    .mod-tab.active { background: #eef0ff; border-color: #6366f1; color: #4f46e5; box-shadow: 0 3px 10px rgba(99,102,241,.13); }
+    .pane { display: none; }
+    .pane.active { display: block; }
+
+    .notice-bar { padding: 11px 15px; border-radius: 12px; margin-bottom: 14px; font-size: 12.5px; line-height: 1.55; display: flex; align-items: flex-start; gap: 10px; background: #fff1f2; border: 1px solid #fecdd3; color: #9f1239; }
+
+    .filter-card { padding: 13px 16px; margin-bottom: 14px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+    .filter-left { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: 1; }
+    .filter-card .input, .filter-card .select { height: 34px; font-size: 12.5px; }
+    .sub-id { font-size: 11px; color: #64748b; margin-top: 2px; word-break: break-all; }
+
+    .modal-backdrop { display: none; position: fixed; inset: 0; z-index: 70; background: rgba(15,23,42,.38); backdrop-filter: blur(3px); align-items: center; justify-content: center; padding: 18px; }
+    .modal-backdrop.open { display: flex; }
+    .modal-card { width: min(560px, 100%); background: #fff; border-radius: 16px; box-shadow: 0 24px 60px rgba(15,23,42,.22); overflow: hidden; }
+    .modal-head { padding: 16px 20px; border-bottom: 1px solid var(--e-border); display: flex; justify-content: space-between; align-items: center; }
+    .modal-head h3 { margin: 0; font-size: 15.5px; color: #0f172a; }
+    .modal-body { padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; max-height: 75vh; overflow-y: auto; }
+    .modal-foot { padding: 13px 20px; border-top: 1px solid var(--e-border); background: #fafbfd; display: flex; justify-content: flex-end; gap: 8px; }
+    .form-grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    .field label { display: block; font-size: 12px; font-weight: 600; color: #334155; margin-bottom: 5px; }
+    .field .input, .field .select { width: 100%; height: 35px; font-size: 12.5px; }
+    .icon-btn { width: 30px; height: 30px; border-radius: 8px; border: none; background: transparent; cursor: pointer; color: #64748b; }
+    .icon-btn:hover { background: #f1f5f9; color: #0f172a; }
+    @media (max-width: 640px) { .form-grid-2 { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="watermark-overlay"></div>
+  <div style="position:relative;z-index:1;">
+    <div class="page-header">
+      <div>
+        <span class="badge badge-indigo badge-dot">LISTS &amp; CARD PROFILES · t_risk_name_list / t_risk_card_profile</span>
+        <h1>黑白灰名单与卡风险画像</h1>
+        <p>统一管理 IP/设备/邮箱/合规卡指纹/代付收款账号等 10 类实体的黑名单拦截、白名单放行与灰名单加分，并追踪 PCI 合规卡指纹的历史拒付及退款转争议画像。</p>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="openMenu('risk-rules')">🛡️ 事前风控规则与策略</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="openMenu('risk-alerts')">🚨 评估流水与运营预警</button>
+      </div>
+    </div>
+
+    <div class="mod-tabs" role="tablist">
+      <button type="button" class="mod-tab active" data-tab="lists" onclick="switchTab('lists')">📋 统一黑白灰名单 (<span id="cnt-list">0</span>)</button>
+      <button type="button" class="mod-tab" data-tab="cards" onclick="switchTab('cards')">💳 PCI 合规卡风险画像 (<span id="cnt-card">0</span>)</button>
+    </div>
+
+    <!-- 1. 统一黑白灰名单 -->
+    <section id="pane-lists" class="pane active">
+      <div class="notice-bar">
+        <span>🔐</span>
+        <div>
+          <strong>PCI-DSS 数据合规红线：</strong>
+          系统严禁存储或录入任何 13~19 位明文银行卡号（PAN）及 CVV；卡维度拉黑仅允许使用上游 Token 或 KMS 加盐 HMAC 生成的不可逆 <code>card_fingerprint</code> 或 6/8 位卡 BIN。
+        </div>
+      </div>
+
+      <div class="card filter-card">
+        <div class="filter-left">
+          <input id="l-q" class="input" style="width:245px;" placeholder="搜索实体值 / 关联单号 / 原因..." oninput="renderLists()" />
+          <select id="l-type" class="select" style="width:130px;" onchange="renderLists()">
+            <option value="">名单：全部</option>
+            <option value="1">1 · 黑名单拦截</option>
+            <option value="2">2 · 白名单放行</option>
+            <option value="3">3 · 灰名单加分</option>
+          </select>
+          <select id="l-ent" class="select" style="width:155px;" onchange="renderLists()">
+            <option value="">实体类型：全部</option>
+            <option value="1">1 · IP / CIDR</option>
+            <option value="2">2 · 设备指纹</option>
+            <option value="3">3 · 邮箱 / 邮箱域</option>
+            <option value="4">4 · 合规卡指纹</option>
+            <option value="5">5 · 卡 BIN</option>
+            <option value="6">6 · 代付收款账号</option>
+            <option value="9">9 · 商户终端会员ID</option>
+          </select>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" onclick="openModal('modal-list')">+ 新增名单条目</button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>名单类型</th>
+              <th>实体类型 / 标准化实体值</th>
+              <th>适用业务与范围</th>
+              <th>来源 / 关联单号</th>
+              <th>入库原因</th>
+              <th>有效期</th>
+              <th style="text-align:right;">操作</th>
+            </tr>
+          </thead>
+          <tbody id="list-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 2. PCI 合规卡风险画像 -->
+    <section id="pane-cards" class="pane">
+      <div class="card filter-card">
+        <div class="filter-left">
+          <input id="c-q" class="input" style="width:250px;" placeholder="搜索卡指纹 / BIN / 后4位 / 发卡国..." oninput="renderCards()" />
+          <select id="c-lvl" class="select" style="width:145px;" onchange="renderCards()">
+            <option value="">风险等级：全部</option>
+            <option value="4">4 · 已拉黑</option>
+            <option value="3">3 · 高危</option>
+            <option value="2">2 · 关注</option>
+            <option value="1">1 · 正常</option>
+          </select>
+        </div>
+        <span style="font-size:12px;color:#64748b;">存在「退款转争议」的卡指纹默认标记高危，可一键加入全局黑名单联防。</span>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>卡指纹 / BIN · 后4位</th>
+              <th>卡组织 / 发卡国</th>
+              <th>历史交易（总 / 成 / 败）</th>
+              <th>退款 / 预拒付 / 正式拒付</th>
+              <th>退款转争议（高危）</th>
+              <th>累计拒付 (USD)</th>
+              <th>风险等级</th>
+              <th style="text-align:right;">操作</th>
+            </tr>
+          </thead>
+          <tbody id="card-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <!-- 弹窗：新增黑白灰名单 -->
+  <div id="modal-list" class="modal-backdrop" onclick="if(event.target===this)closeModal('modal-list')">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>新增风控黑白灰名单</h3>
+        <button type="button" class="icon-btn" onclick="closeModal('modal-list')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-grid-2">
+          <div class="field">
+            <label>名单类型</label>
+            <select id="ml-type" class="select">
+              <option value="1">1 · 黑名单（直接拦截）</option>
+              <option value="2">2 · 白名单（信任放行）</option>
+              <option value="3">3 · 灰名单（观察加分）</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>实体类型</label>
+            <select id="ml-ent" class="select">
+              <option value="1">1 · IP / CIDR</option>
+              <option value="2">2 · 设备指纹</option>
+              <option value="3">3 · 邮箱 / 邮箱域</option>
+              <option value="4">4 · 合规卡指纹 (HMAC)</option>
+              <option value="5">5 · 卡 BIN (6/8位)</option>
+              <option value="6">6 · 代付收款账号</option>
+              <option value="9">9 · 商户终端会员ID</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>适用业务</label>
+            <select id="ml-biz" class="select">
+              <option value="0">0 · 全业务（代收 + 代付）</option>
+              <option value="1">1 · 仅代收</option>
+              <option value="2">2 · 仅代付</option>
+            </select>
+          </div>
+          <div class="field"><label>灰名单加分（黑/白填 0）</label><input id="ml-score" type="number" class="input mono" value="0" /></div>
+        </div>
+        <div class="field">
+          <label>标准化实体值（严禁输入 13~19 位明文卡号 PAN）</label>
+          <input id="ml-val" class="input mono" placeholder="如 185.220.102.5 或 fp_hmac_xxxx 或 @disposable.net" />
+        </div>
+        <div class="field"><label>入库原因</label><input id="ml-reason" class="input" placeholder="简述风控依据或关联拒付/涉诈工单号" /></div>
+        <div id="ml-err" style="display:none;color:#be123c;font-size:12px;font-weight:600;"></div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="closeModal('modal-list')">取消</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="saveList()">保存并立即生效</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast">✓ <span id="toast-msg"></span></div>
+
+  <script src="./risk-data.js"></script>
+  <script>
+    const store = window.tradegoRiskStore;
+    const esc = store.esc;
+    const fmtAmt = store.fmtAmt;
+    const K_LIST = 'tg_rk_list_v1';
+    const K_CARD = 'tg_rk_card_v1';
+
+    let nameLists = store.load(K_LIST, window.TRADEGO_RISK_NAMELIST);
+    let cards = store.load(K_CARD, window.TRADEGO_RISK_CARD_PROFILES);
+
+    const LIST_META = {
+      1: { label: '黑名单拦截', cls: 'badge-err' },
+      2: { label: '白名单放行', cls: 'badge-ok' },
+      3: { label: '灰名单加分', cls: 'badge-warn' },
+    };
+    const ENT_MAP = { 1: 'IP/CIDR', 2: '设备指纹', 3: '邮箱/域', 4: '合规卡指纹', 5: '卡 BIN', 6: '代付账号', 7: '代付姓名', 8: '证件/手机', 9: '终端会员ID', 10: '国家/地区' };
+    const SRC_MAP = { 1: '运营人工', 2: '拒付自动拉黑', 3: '退款转争议拉黑', 4: '风控规则自动', 5: '第三方情报' };
+    const RISK_LVL = {
+      1: { label: '1 · 正常', cls: 'badge-ok' },
+      2: { label: '2 · 关注', cls: 'badge-indigo' },
+      3: { label: '3 · 高危', cls: 'badge-warn' },
+      4: { label: '4 · 已拉黑', cls: 'badge-err' },
+    };
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = msg;
+      t.classList.add('show');
+      clearTimeout(window.__tt);
+      window.__tt = setTimeout(() => t.classList.remove('show'), 2600);
+    }
+
+    function openMenu(m) { try { window.parent.postMessage({ type: 'tradego-open-menu', menu: m }, '*'); } catch (_) {} }
+    function switchTab(tab) {
+      document.querySelectorAll('.mod-tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+      document.querySelectorAll('.pane').forEach((p) => p.classList.toggle('active', p.id === 'pane-' + tab));
+    }
+    function openModal(id) { document.getElementById('ml-err').style.display = 'none'; document.getElementById(id).classList.add('open'); }
+    function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+    function renderLists() {
+      document.getElementById('cnt-list').textContent = nameLists.length;
+      const q = document.getElementById('l-q').value.trim().toLowerCase();
+      const lt = document.getElementById('l-type').value;
+      const et = document.getElementById('l-ent').value;
+      const list = nameLists.filter((r) => {
+        if (lt && String(r.list_type) !== lt) return false;
+        if (et && String(r.entity_type) !== et) return false;
+        if (q && ![r.entity_value, r.source_ref_no, r.reason, r.merchant_label].join(' ').toLowerCase().includes(q)) return false;
+        return true;
+      });
+      document.getElementById('list-tbody').innerHTML = list.map((r) => {
+        const lm = LIST_META[r.list_type] || LIST_META[1];
+        const bizStr = r.biz_type === 0 ? '全业务' : (r.biz_type === 1 ? '仅代收' : '仅代付');
+        return `
+          <tr>
+            <td>
+              <span class="badge ${lm.cls}">${lm.label}</span>
+              ${r.list_type === 3 ? `<div class="sub-id mono">+${r.score_delta} 分</div>` : ''}
+            </td>
+            <td>
+              <span class="badge badge-slate" style="font-size:10.5px;">${ENT_MAP[r.entity_type] || '其他'}</span>
+              <div class="mono" style="font-weight:700;color:#0f172a;margin-top:3px;">${esc(r.entity_value)}</div>
+            </td>
+            <td><div style="font-weight:600;">${bizStr}</div><div class="sub-id">${esc(r.merchant_label)}</div></td>
+            <td><div>${SRC_MAP[r.source_type] || '-'}</div><div class="sub-id mono">${esc(r.source_ref_no || '-')}</div></td>
+            <td style="max-width:240px;font-size:12px;color:#475569;">${esc(r.reason)}</td>
+            <td class="mono" style="font-size:12px;">${esc(r.expire_at)}</td>
+            <td style="text-align:right;"><button type="button" class="btn btn-secondary btn-sm" onclick="removeList(${r.id})">移除</button></td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function removeList(id) {
+      nameLists = nameLists.filter((x) => x.id !== id);
+      store.save(K_LIST, nameLists);
+      renderLists();
+      showToast('已软删除该名单条目并同步热更风控缓存');
+    }
+
+    function saveList() {
+      const val = document.getElementById('ml-val').value.trim();
+      const reason = document.getElementById('ml-reason').value.trim();
+      const errEl = document.getElementById('ml-err');
+      errEl.style.display = 'none';
+      if (!val || !reason) { errEl.textContent = '请填写标准化实体值与入库原因'; errEl.style.display = 'block'; return; }
+      // PCI 防呆校验：拦截 13~19 位纯数字明文银行卡号
+      const digitsOnly = val.replace(/[\s-]/g, '');
+      if (/^\d{13,19}$/.test(digitsOnly)) {
+        errEl.textContent = '⛔ PCI 合规拦截：严禁录入 13~19 位明文银行卡号（PAN），请使用卡指纹或 6/8 位卡 BIN！';
+        errEl.style.display = 'block';
+        return;
+      }
+      nameLists.unshift({
+        id: Date.now(),
+        list_type: Number(document.getElementById('ml-type').value),
+        entity_type: Number(document.getElementById('ml-ent').value),
+        entity_value: val,
+        biz_type: Number(document.getElementById('ml-biz').value),
+        merchant_label: '全局',
+        score_delta: Number(document.getElementById('ml-score').value || 0),
+        source_type: 1,
+        source_ref_no: 'MANUAL_' + String(Date.now()).slice(-5),
+        reason,
+        expire_at: '永久',
+        status: 1,
+        created_at: '2026-12-10 21:16:00',
+      });
+      store.save(K_LIST, nameLists);
+      closeModal('modal-list');
+      document.getElementById('ml-val').value = '';
+      document.getElementById('ml-reason').value = '';
+      renderLists();
+      showToast('已写入名单并热更事前风控引擎');
+    }
+
+    function renderCards() {
+      document.getElementById('cnt-card').textContent = cards.length;
+      const q = document.getElementById('c-q').value.trim().toLowerCase();
+      const lvl = document.getElementById('c-lvl').value;
+      const list = cards.filter((c) => {
+        if (lvl && String(c.risk_level) !== lvl) return false;
+        if (q && ![c.card_fingerprint, c.card_bin, c.card_last4, c.card_brand, c.issuer_country].join(' ').toLowerCase().includes(q)) return false;
+        return true;
+      });
+      document.getElementById('card-tbody').innerHTML = list.map((c) => {
+        const rm = RISK_LVL[c.risk_level] || RISK_LVL[1];
+        return `
+          <tr>
+            <td>
+              <div class="mono" style="font-weight:700;color:#4f46e5;">${esc(c.card_bin)}****${esc(c.card_last4)}</div>
+              <div class="sub-id mono">${esc(c.card_fingerprint)}</div>
+            </td>
+            <td><span class="badge badge-indigo mono">${esc(c.card_brand)}</span> <span class="mono" style="font-size:12px;margin-left:4px;">${esc(c.issuer_country)}</span></td>
+            <td class="mono">${c.total_tx_count} / <span style="color:#047857;">${c.success_tx_count}</span> / <span style="color:#be123c;">${c.fail_tx_count}</span></td>
+            <td class="mono">退 ${c.refund_count} · 预 ${c.pre_dispute_count} · 拒 <strong style="color:${c.dispute_count ? '#be123c' : '#64748b'};">${c.dispute_count}</strong></td>
+            <td>
+              ${c.refund_to_dispute_count > 0
+                ? `<span class="badge badge-err">⚠️ ${c.refund_to_dispute_count} 笔退款转争议</span>`
+                : '<span class="sub-id">0 笔</span>'}
+            </td>
+            <td class="mono" style="font-weight:700;color:${c.total_dispute_amount_usd > 0 ? '#be123c' : '#64748b'};">$${fmtAmt(c.total_dispute_amount_usd)}</td>
+            <td><span class="badge ${rm.cls}">${rm.label}</span></td>
+            <td style="text-align:right;white-space:nowrap;">
+              ${c.risk_level === 4
+                ? '<span class="sub-id">已在黑名单</span>'
+                : `<button type="button" class="btn btn-secondary btn-sm" style="color:#be123c;border-color:#fecdd3;" onclick="blockCard(${c.id})">🚫 拉黑指纹</button>`}
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function blockCard(id) {
+      const c = cards.find((x) => x.id === id);
+      if (!c) return;
+      c.risk_level = 4;
+      store.save(K_CARD, cards);
+      if (!nameLists.some((x) => x.entity_value === c.card_fingerprint && x.list_type === 1)) {
+        nameLists.unshift({
+          id: Date.now(), list_type: 1, entity_type: 4, entity_value: c.card_fingerprint,
+          biz_type: 1, merchant_label: '全局', score_delta: 0, source_type: 1,
+          source_ref_no: 'CARD_' + c.card_bin + '_' + c.card_last4,
+          reason: `运营从卡风险画像一键拉黑（BIN ${c.card_bin}****${c.card_last4}）`,
+          expire_at: '永久', status: 1, created_at: '2026-12-10 21:16:30',
+        });
+        store.save(K_LIST, nameLists);
+      }
+      renderLists();
+      renderCards();
+      showToast(`已将卡指纹 ${c.card_fingerprint} 加入全局黑名单`);
+    }
+
+    renderLists();
+    renderCards();
+  </script>
+</body>
+</html>

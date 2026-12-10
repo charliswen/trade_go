@@ -1,0 +1,589 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>冻结 / 解冻记录</title>
+  <link rel="stylesheet" href="../tokens.css" />
+  <style>
+    body { padding: 24px 28px 80px; background: var(--e-canvas); }
+    .page-header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 18px; }
+    .page-header h1 { margin: 4px 0 4px; font-size: 20px; font-weight: 700; color: #0f172a; }
+    .page-header p { margin: 0; font-size: 12.5px; color: #64748b; }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(205px, 1fr)); gap: 14px; margin-bottom: 16px; }
+    .kpi-card { padding: 16px 19px; display: flex; flex-direction: column; gap: 6px; }
+    .kpi-head { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: #64748b; font-weight: 500; }
+    .kpi-val { font-size: 23px; font-weight: 700; color: #0f172a; }
+    .kpi-foot { padding-top: 8px; border-top: 1px solid #f2f3f8; font-size: 11.5px; color: #64748b; display: flex; justify-content: space-between; align-items: center; }
+
+    .filter-card { padding: 13px 16px; margin-bottom: 14px; display: flex; flex-direction: column; gap: 10px; }
+    .filter-grid { display: grid; grid-template-columns: 1.6fr 1fr 0.85fr 1fr 1fr auto; gap: 8px; align-items: center; }
+    .filter-card .input, .filter-card .select { width: 100%; height: 34px; font-size: 12.5px; }
+    .filter-time-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding-top: 10px; border-top: 1px solid #f1f2f8; }
+    .time-quick { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .tq-btn { border: 1px solid var(--e-border); background: #fff; color: #475569; padding: 4px 10px; border-radius: 8px; font-size: 11.5px; font-weight: 500; cursor: pointer; }
+    .tq-btn.active { background: var(--e-soft-bg); border-color: #a5b4fc; color: var(--e-primary-ink); font-weight: 600; }
+    .time-range-inputs { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 7px; font-size: 12px; color: #64748b; }
+    .filter-card .time-range-inputs .input { width: 185px; height: 32px; font-size: 12px; }
+
+    .order-link { color: #4f46e5; font-weight: 700; cursor: pointer; }
+    .order-link:hover { text-decoration: underline; }
+    .sub-id { font-size: 11px; color: #64748b; margin-top: 2px; }
+
+    .drawer-backdrop {
+      display: none; position: fixed; inset: 0; z-index: 60;
+      background: rgba(15,23,42,.36); backdrop-filter: blur(3px); justify-content: flex-end;
+    }
+    .drawer-backdrop.open { display: flex; }
+    .drawer-panel { width: min(640px, 96vw); height: 100vh; background: #fff; box-shadow: -12px 0 36px rgba(15,23,42,.16); display: flex; flex-direction: column; }
+    .drawer-head { padding: 18px 22px; border-bottom: 1px solid var(--e-border); display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+    .drawer-body { padding: 18px 22px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 14px; }
+    .drawer-foot { padding: 13px 22px; border-top: 1px solid var(--e-border); background: #fafbfd; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .kv-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .kv-box { padding: 10px 12px; border-radius: 10px; background: #fafbfd; border: 1px solid var(--e-border); }
+    .kv-box .k { font-size: 11px; color: #94a3b8; }
+    .kv-box .v { font-size: 12.5px; font-weight: 600; color: #0f172a; margin-top: 3px; word-break: break-all; }
+
+    .timeline { display: flex; flex-direction: column; gap: 10px; border-left: 2px solid #dfe3ff; padding-left: 14px; margin-left: 6px; }
+    .tl-item { position: relative; }
+    .tl-item::before { content: ""; position: absolute; left: -20px; top: 4px; width: 10px; height: 10px; border-radius: 50%; background: #6366f1; border: 2px solid #fff; box-shadow: 0 0 0 2px #dfe3ff; }
+
+    .modal-backdrop {
+      display: none; position: fixed; inset: 0; z-index: 75;
+      background: rgba(15,23,42,.42); backdrop-filter: blur(3px); align-items: center; justify-content: center; padding: 20px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box { width: min(520px, 96vw); background: #fff; border-radius: 16px; border: 1px solid var(--e-border); box-shadow: 0 20px 50px rgba(15,23,42,.22); overflow: hidden; }
+    .modal-head { padding: 15px 20px; border-bottom: 1px solid var(--e-border); display: flex; justify-content: space-between; align-items: center; }
+    .modal-body { padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; }
+    .modal-foot { padding: 12px 20px; border-top: 1px solid var(--e-border); background: #fafbfd; display: flex; justify-content: flex-end; gap: 8px; }
+    .form-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .field label { display: block; font-size: 12px; font-weight: 600; color: #334155; margin-bottom: 5px; }
+    .field .input, .field .select { width: 100%; height: 34px; font-size: 12.5px; }
+    .icon-btn { width: 30px; height: 30px; border-radius: 8px; border: none; background: transparent; cursor: pointer; }
+
+    @media (max-width: 1180px) { .filter-grid { grid-template-columns: repeat(3, 1fr); } }
+    @media (max-width: 680px) { .filter-grid, .kv-grid, .form-grid-2 { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="watermark-overlay"></div>
+  <div style="position:relative;z-index:1;">
+    <div class="page-header">
+      <div>
+        <span class="badge badge-err badge-dot">FREEZE &amp; UNFREEZE · trade_ledger.t_ledger_freeze_record</span>
+        <h1>冻结 / 解冻记录</h1>
+        <p>独立管理代付冻结、提现冻结、拒付冻结、退款冻结及人工风控冻结台账；支持部分/全额解冻退回可用池或正式核销扣减，每次变动均生成可核验的复式凭证。</p>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="openMenu('ledger')">📒 资金流水与总账</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="openMenu('ledger-reserves')">🛡️ 保证金记录</button>
+      </div>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="card kpi-card">
+        <div class="kpi-head"><span>冻结总台账</span><span class="badge badge-indigo">全业务场景</span></div>
+        <div class="kpi-val mono" id="kpi-total">0</div>
+        <div class="kpi-foot"><span>代付 / 提现 / 拒付 / 风控</span><span>一单一冻结台账</span></div>
+      </div>
+      <div class="card kpi-card">
+        <div class="kpi-head"><span>冻结中 (Status 1)</span><span class="badge badge-err badge-dot">Frozen</span></div>
+        <div class="kpi-val mono" style="color:#be123c;" id="kpi-frozen">0</div>
+        <div class="kpi-foot"><span>全额处于业务冻结池</span><a href="javascript:void(0)" onclick="document.getElementById('f-status').value='1';render()" style="color:#be123c;font-weight:600;">仅看冻结中 →</a></div>
+      </div>
+      <div class="card kpi-card">
+        <div class="kpi-head"><span>部分解冻/扣减 (Status 2)</span><span class="badge badge-warn badge-dot">Partial</span></div>
+        <div class="kpi-val mono" style="color:#b45309;" id="kpi-partial">0</div>
+        <div class="kpi-foot"><span>仍有残留冻结额待处理</span><a href="javascript:void(0)" onclick="document.getElementById('f-status').value='2';render()" style="color:#b45309;font-weight:600;">仅看部分处理 →</a></div>
+      </div>
+      <div class="card kpi-card">
+        <div class="kpi-head"><span>已解冻 / 扣减完结</span><span class="badge badge-ok badge-dot">Cleared</span></div>
+        <div class="kpi-val mono" style="color:#047857;" id="kpi-done">0</div>
+        <div class="kpi-foot"><span>剩余冻结额已归零</span><span>关联复式凭证可追溯</span></div>
+      </div>
+    </div>
+
+    <div class="card filter-card">
+      <div class="filter-grid">
+        <input id="f-q" class="input" placeholder="搜索冻结单号 / 业务单号 / 商户 / 凭证号 / 原因..." oninput="render()" />
+        <select id="f-merchant" class="select" onchange="render()">
+          <option value="">全部商户</option>
+          <option value="1090">M1090 · 1090_rapidcama</option>
+          <option value="1098">M1098 · NovaPay Latam</option>
+          <option value="1104">M1104 · EuroCraft GmbH</option>
+          <option value="1109">M1109 · NovaEdge Digital</option>
+        </select>
+        <select id="f-ccy" class="select" onchange="render()">
+          <option value="">全部币种</option>
+          <option value="USD">USD</option><option value="BRL">BRL</option>
+          <option value="MXN">MXN</option><option value="EUR">EUR</option>
+        </select>
+        <select id="f-type" class="select" onchange="render()">
+          <option value="">全部冻结类型</option>
+          <option value="1">1 · 代付冻结（随代付单联动）</option>
+          <option value="5">5 · 提现冻结（随提现单联动）</option>
+          <option value="2">2 · 拒付冻结</option>
+          <option value="3">3 · 退款冻结</option>
+          <option value="4">4 · 风控/人工冻结</option>
+        </select>
+        <select id="f-status" class="select" onchange="render()">
+          <option value="">全部状态</option>
+          <option value="1">1 · 冻结中</option>
+          <option value="2">2 · 部分处理</option>
+          <option value="3">3 · 已全部解冻</option>
+          <option value="4">4 · 已全部扣减</option>
+          <option value="5">5 · 混合完结</option>
+        </select>
+        <div style="display:flex;gap:6px;white-space:nowrap;">
+          <button type="button" class="btn btn-primary btn-sm" onclick="openCreateModal()">+ 人工风控冻结</button>
+          <button type="button" class="btn btn-soft btn-sm" onclick="exportCsv()">⬇ CSV</button>
+        </div>
+      </div>
+      <div class="filter-time-row">
+        <div class="time-quick">
+          <span style="font-size:12px;color:#64748b;font-weight:500;">冻结时间（服务器时间）：</span>
+          <button type="button" class="tq-btn active" data-range="all" onclick="setQuickTime('all')">全部</button>
+          <button type="button" class="tq-btn" data-range="today" onclick="setQuickTime('today')">今日</button>
+          <button type="button" class="tq-btn" data-range="7d" onclick="setQuickTime('7d')">近 7 天</button>
+          <button type="button" class="btn btn-secondary btn-sm" style="margin-left:6px;" onclick="resetFilters()">重置筛选</button>
+        </div>
+        <div class="time-range-inputs">
+          <input id="f-start" type="datetime-local" class="input" onchange="onCustomTime()" />
+          <span>至</span>
+          <input id="f-end" type="datetime-local" class="input" onchange="onCustomTime()" />
+        </div>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>冻结单号 / 业务单号</th>
+            <th>商户</th>
+            <th>冻结类型</th>
+            <th>初始 / 已解冻 / 已扣 / 剩余</th>
+            <th>状态 / 初始凭证</th>
+            <th>冻结原因</th>
+            <th>冻结时间</th>
+            <th style="text-align:right;">解冻与扣减操作</th>
+          </tr>
+        </thead>
+        <tbody id="freezes-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- 冻结台账详情抽屉 -->
+  <div id="detail-drawer" class="drawer-backdrop" onclick="if(event.target===this)closeDrawer()">
+    <div class="drawer-panel">
+      <div class="drawer-head">
+        <div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <strong class="mono" style="font-size:16px;" id="d-no">-</strong>
+            <span id="d-type"></span>
+            <span id="d-status"></span>
+          </div>
+          <div style="font-size:12px;color:#64748b;margin-top:4px;" id="d-sub">-</div>
+        </div>
+        <button type="button" class="icon-btn" onclick="closeDrawer()">✕</button>
+      </div>
+      <div class="drawer-body" id="d-body"></div>
+      <div class="drawer-foot" id="d-foot"></div>
+    </div>
+  </div>
+
+  <!-- 解冻 / 正式扣减操作弹窗 -->
+  <div id="action-modal" class="modal-backdrop" onclick="if(event.target===this)closeActionModal()">
+    <div class="modal-box">
+      <div class="modal-head">
+        <strong style="font-size:15px;" id="am-title">解冻 / 扣减操作</strong>
+        <button type="button" class="icon-btn" onclick="closeActionModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="am-summary" style="padding:11px 14px;border-radius:10px;background:#f8f9ff;border:1px solid #dfe3ff;font-size:12.5px;color:#334155;"></div>
+        <div class="field">
+          <label id="am-amt-label">本次操作金额 *</label>
+          <input id="am-amount" type="number" step="0.01" class="input mono" />
+        </div>
+        <div class="field">
+          <label>操作原因 / 审计说明 *</label>
+          <input id="am-note" class="input" placeholder="如 核验交易安全，人工解冻退回商户可用余额" />
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="closeActionModal()">取消</button>
+        <button type="button" class="btn btn-primary btn-sm" id="am-submit-btn" onclick="submitAction()">确认执行</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 新增人工风控冻结弹窗 -->
+  <div id="create-modal" class="modal-backdrop" onclick="if(event.target===this)closeCreateModal()">
+    <div class="modal-box">
+      <div class="modal-head">
+        <strong style="font-size:15px;">+ 发起人工风控冻结</strong>
+        <button type="button" class="icon-btn" onclick="closeCreateModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-grid-2">
+          <div class="field">
+            <label>商户</label>
+            <select id="c-merchant" class="select">
+              <option value="1090|M1090|1090_rapidcama">M1090 · 1090_rapidcama</option>
+              <option value="1098|M1098|NovaPay Latam Retail">M1098 · NovaPay Latam Retail</option>
+              <option value="1104|M1104|EuroCraft Direct GmbH">M1104 · EuroCraft Direct GmbH</option>
+              <option value="1109|M1109|NovaEdge Digital Ltd">M1109 · NovaEdge Digital Ltd</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>币种</label>
+            <select id="c-ccy" class="select">
+              <option value="USD">USD</option><option value="BRL">BRL</option>
+              <option value="MXN">MXN</option><option value="EUR">EUR</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>冻结金额（从可用余额划入冻结池）*</label>
+            <input id="c-amount" type="number" step="0.01" class="input mono" value="2500" />
+          </div>
+          <div class="field">
+            <label>关联风控工单 / 业务单号</label>
+            <input id="c-biz" class="input mono" placeholder="如 RISK261210001" value="RISK261210008" />
+          </div>
+        </div>
+        <div class="field">
+          <label>冻结原因 *</label>
+          <input id="c-reason" class="input" placeholder="如 收到上游通道疑似欺诈协查，临时冻结涉案交易对应资金" />
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="closeCreateModal()">取消</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="submitCreate()">确认冻结并写入总账</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./payout-ledger-data.js"></script>
+  <script>
+    const store = window.tradegoPayoutLedgerStore;
+    let freezes = store.load('tradego_ledger_freezes', window.TRADEGO_LEDGER_FREEZES);
+    let quickRange = 'all';
+    let currentNo = '';
+    let actionState = { no: '', mode: 'unfreeze' };
+
+    const FREEZE_TYPE = { 1: '代付冻结', 2: '拒付冻结', 3: '退款冻结', 4: '风控/人工冻结', 5: '提现冻结' };
+    // 代付冻结与提现冻结严格随原业务单终态自动扣减或退回，禁止在此手工解冻以防资金资损
+    function isSystemTradeFreeze(f) {
+      if (!f) return false;
+      const biz = String(f.biz_no || '');
+      return f.freeze_type === 1 || f.freeze_type === 5 || biz.startsWith('PO') || biz.startsWith('WD');
+    }
+    const FREEZE_STATUS = {
+      1: ['冻结中', 'badge-err'],
+      2: ['部分处理', 'badge-warn'],
+      3: ['已全部解冻', 'badge-ok'],
+      4: ['已全部扣减', 'badge-slate'],
+      5: ['混合完结', 'badge-slate'],
+    };
+
+    function esc(s) {
+      return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+    function toast(message) {
+      if (window.parent !== window) window.parent.postMessage({ type: 'admin:toast', message }, '*');
+      else alert(message);
+    }
+    function openMenu(key) {
+      if (window.parent !== window) window.parent.postMessage({ type: 'admin:open-menu', key }, '*');
+      else {
+        const map = { ledger: 'ledger-entries', payout: 'payout-orders' };
+        location.href = `./${map[key] || key}.html`;
+      }
+    }
+    function save() { store.save('tradego_ledger_freezes', freezes); }
+
+    function setQuickTime(r) {
+      quickRange = r;
+      document.querySelectorAll('.tq-btn').forEach((b) => b.classList.toggle('active', b.dataset.range === r));
+      document.getElementById('f-start').value = '';
+      document.getElementById('f-end').value = '';
+      render();
+    }
+    function onCustomTime() {
+      quickRange = 'custom';
+      document.querySelectorAll('.tq-btn').forEach((b) => b.classList.remove('active'));
+      render();
+    }
+    function resetFilters() {
+      ['f-q', 'f-merchant', 'f-ccy', 'f-type', 'f-status', 'f-start', 'f-end'].forEach((id) => {
+        document.getElementById(id).value = '';
+      });
+      setQuickTime('all');
+    }
+
+    function getFiltered() {
+      const q = document.getElementById('f-q').value.trim().toLowerCase();
+      const mid = document.getElementById('f-merchant').value;
+      const ccy = document.getElementById('f-ccy').value;
+      const tp = document.getElementById('f-type').value;
+      const st = document.getElementById('f-status').value;
+      const sv = document.getElementById('f-start').value;
+      const ev = document.getElementById('f-end').value;
+
+      return freezes.filter((f) => {
+        if (mid && String(f.merchant_id) !== mid) return false;
+        if (ccy && f.currency !== ccy) return false;
+        if (tp && String(f.freeze_type) !== tp) return false;
+        if (st && String(f.status) !== st) return false;
+        if (q) {
+          const hay = [f.freeze_no, f.biz_no, f.merchant_no, f.merchant_name, f.freeze_journal_no, f.reason].join(' ').toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        if (quickRange === 'today' && !f.created_at.startsWith('2026-12-10')) return false;
+        if (quickRange === '7d' && f.created_at < '2026-12-04 00:00:00') return false;
+        if (quickRange === 'custom') {
+          if (sv && f.created_at < sv.replace('T', ' ')) return false;
+          if (ev && f.created_at > ev.replace('T', ' ') + ':59') return false;
+        }
+        return true;
+      });
+    }
+
+    function render() {
+      document.getElementById('kpi-total').textContent = freezes.length;
+      document.getElementById('kpi-frozen').textContent = freezes.filter((f) => f.status === 1).length;
+      document.getElementById('kpi-partial').textContent = freezes.filter((f) => f.status === 2).length;
+      document.getElementById('kpi-done').textContent = freezes.filter((f) => f.status >= 3).length;
+
+      const rows = getFiltered();
+      const tbody = document.getElementById('freezes-tbody');
+      if (!rows.length) {
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#94a3b8;padding:30px;">暂无匹配的冻结/解冻记录</td></tr>';
+        return;
+      }
+      tbody.innerHTML = rows.map((f) => {
+        const st = FREEZE_STATUS[f.status] || ['未知', 'badge-slate'];
+        return `
+          <tr>
+            <td>
+              <span class="order-link mono" onclick="openDrawer('${esc(f.freeze_no)}')">${esc(f.freeze_no)}</span>
+              <div class="sub-id mono">关联：${esc(f.biz_no)}</div>
+            </td>
+            <td><strong>${esc(f.merchant_no)}</strong><div class="sub-id">${esc(f.merchant_name)}</div></td>
+            <td><span class="badge badge-indigo">${esc(FREEZE_TYPE[f.freeze_type] || f.freeze_type)}</span></td>
+            <td class="mono" style="font-size:12px;">
+              <div>初始 <strong>${store.fmtNum(f.freeze_amount)} ${esc(f.currency)}</strong></div>
+              <div class="sub-id">已解 ${store.fmtNum(f.unfrozen_amount)} / 已扣 ${store.fmtNum(f.deducted_amount)} / <strong style="color:#be123c;">余 ${store.fmtNum(f.remain_amount)}</strong></div>
+            </td>
+            <td>
+              <span class="badge ${st[1]} badge-dot">${st[0]}</span>
+              <div class="sub-id mono">${esc(f.freeze_journal_no)}</div>
+            </td>
+            <td style="max-width:230px;font-size:12px;color:#475569;">${esc(f.reason)}</td>
+            <td class="mono" style="font-size:11.5px;color:#64748b;">${esc(f.created_at)}</td>
+            <td style="text-align:right;white-space:nowrap;">
+              <button type="button" class="btn btn-soft btn-sm" onclick="openDrawer('${esc(f.freeze_no)}')">详情</button>
+              ${Number(f.remain_amount) > 0 ? (isSystemTradeFreeze(f)
+                ? `<button type="button" class="btn btn-secondary btn-sm" onclick="openMenu('${(f.freeze_type === 5 || String(f.biz_no || '').startsWith('WD')) ? 'withdraw-orders' : 'payout'}')" title="代付/提现冻结随业务单自动联动，不支持人工解冻">${(f.freeze_type === 5 || String(f.biz_no || '').startsWith('WD')) ? '→ 提现单' : '→ 代付单'}</button>`
+                : `
+                <button type="button" class="btn btn-primary btn-sm" onclick="openActionModal('${esc(f.freeze_no)}','unfreeze')">解冻</button>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="openActionModal('${esc(f.freeze_no)}','deduct')">扣减</button>
+              `) : '<span style="font-size:12px;color:#94a3b8;margin-left:4px;">已清零</span>'}
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function openDrawer(no) {
+      const f = freezes.find((x) => x.freeze_no === no);
+      if (!f) return;
+      currentNo = no;
+      const st = FREEZE_STATUS[f.status] || ['未知', 'badge-slate'];
+      document.getElementById('d-no').textContent = f.freeze_no;
+      document.getElementById('d-type').innerHTML = `<span class="badge badge-indigo">${esc(FREEZE_TYPE[f.freeze_type] || f.freeze_type)}</span>`;
+      document.getElementById('d-status').innerHTML = `<span class="badge ${st[1]} badge-dot">${st[0]}</span>`;
+      document.getElementById('d-sub').textContent = `${f.merchant_no} · ${f.merchant_name} · 业务单 ${f.biz_no}`;
+
+      const events = f.events || [
+        { time: f.created_at, type: '初始冻结', amount: f.freeze_amount, journal_no: f.freeze_journal_no, actor: '系统/运营', note: f.reason },
+      ];
+      document.getElementById('d-body').innerHTML = `
+        <div class="kv-grid">
+          <div class="kv-box"><div class="k">初始冻结金额</div><div class="v mono">${store.fmtNum(f.freeze_amount)} ${esc(f.currency)}</div></div>
+          <div class="kv-box"><div class="k">累计已解冻退回</div><div class="v mono" style="color:#047857;">${store.fmtNum(f.unfrozen_amount)} ${esc(f.currency)}</div></div>
+          <div class="kv-box"><div class="k">累计已正式扣减</div><div class="v mono" style="color:#475569;">${store.fmtNum(f.deducted_amount)} ${esc(f.currency)}</div></div>
+          <div class="kv-box"><div class="k">当前剩余冻结</div><div class="v mono" style="color:#be123c;">${store.fmtNum(f.remain_amount)} ${esc(f.currency)}</div></div>
+          <div class="kv-box"><div class="k">关联业务单号</div><div class="v mono">${esc(f.biz_no)}</div></div>
+          <div class="kv-box"><div class="k">初始冻结凭证号</div><div class="v mono">${esc(f.freeze_journal_no)}</div></div>
+        </div>
+        <div class="kv-box"><div class="k">冻结原因</div><div class="v" style="font-weight:500;">${esc(f.reason)}</div></div>
+        <div>
+          <div style="font-size:12.5px;font-weight:700;color:#0f172a;margin-bottom:10px;">冻结 / 解冻 / 扣减变动轨迹</div>
+          <div class="timeline">
+            ${events.map((ev) => `
+              <div class="tl-item">
+                <div style="display:flex;justify-content:space-between;font-size:12px;">
+                  <strong>${esc(ev.type)} <span class="mono" style="color:#4f46e5;">${store.fmtNum(ev.amount)} ${esc(f.currency)}</span></strong>
+                  <span class="mono" style="color:#94a3b8;font-size:11px;">${esc(ev.time)}</span>
+                </div>
+                <div style="font-size:12px;color:#475569;margin-top:2px;">${esc(ev.note)}</div>
+                <div class="mono" style="font-size:10.5px;color:#94a3b8;margin-top:2px;">操作方：${esc(ev.actor)} · 凭证：${esc(ev.journal_no)}</div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+      const isSysTrade = isSystemTradeFreeze(f);
+      const isWithdraw = f.freeze_type === 5 || String(f.biz_no || '').startsWith('WD');
+      document.getElementById('d-foot').innerHTML = `
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          ${Number(f.remain_amount) > 0 ? (isSysTrade
+            ? `<span class="badge badge-slate">代付/提现冻结随业务单联动，不可人工解冻</span>
+               <button type="button" class="btn btn-secondary btn-sm" onclick="openMenu('${isWithdraw ? 'withdraw-orders' : 'payout'}')">${isWithdraw ? '🏦 前往提现管理' : '💸 前往代付订单'}</button>`
+            : `
+            <button type="button" class="btn btn-primary btn-sm" onclick="openActionModal('${esc(f.freeze_no)}','unfreeze')">🔓 解冻退回可用池</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="openActionModal('${esc(f.freeze_no)}','deduct')">✓ 正式核销扣减</button>
+          `) : ''}
+          <button type="button" class="btn btn-soft btn-sm" onclick="openMenu('ledger')">📒 查看总账分录</button>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="closeDrawer()">关闭</button>
+      `;
+      document.getElementById('detail-drawer').classList.add('open');
+    }
+    function closeDrawer() {
+      document.getElementById('detail-drawer').classList.remove('open');
+      currentNo = '';
+    }
+
+    function openActionModal(no, mode) {
+      const f = freezes.find((x) => x.freeze_no === no);
+      if (!f || Number(f.remain_amount) <= 0) return;
+      if (isSystemTradeFreeze(f)) {
+        toast('代付/提现系统冻结不可人工解冻，请前往对应代付单或提现单执行撤单/拒绝');
+        return;
+      }
+      actionState = { no, mode };
+      const isUnfreeze = mode === 'unfreeze';
+      document.getElementById('am-title').textContent = isUnfreeze ? '🔓 冻结资金解冻退回可用余额' : '✓ 冻结资金正式核销扣减';
+      document.getElementById('am-amt-label').textContent = isUnfreeze ? '本次解冻金额（支持部分解冻）*' : '本次扣减金额（支持部分扣减）*';
+      document.getElementById('am-submit-btn').textContent = isUnfreeze ? '确认解冻并记总账' : '确认扣减并记总账';
+      document.getElementById('am-summary').innerHTML = `
+        <strong>${esc(f.freeze_no)}</strong> · ${esc(f.merchant_no)} (${esc(f.merchant_name)})<br/>
+        当前剩余冻结额：<strong class="mono" style="color:#be123c;">${store.fmtNum(f.remain_amount)} ${esc(f.currency)}</strong>（${isUnfreeze ? '业务冻结池 → 商户可用余额池' : '业务冻结池 → 平台清算专户'}）
+      `;
+      document.getElementById('am-amount').value = Number(f.remain_amount).toFixed(2);
+      document.getElementById('am-note').value = isUnfreeze ? '核验通过，人工解冻退回商户可用池' : '业务终态确认，正式从冻结池核销扣减';
+      document.getElementById('action-modal').classList.add('open');
+    }
+    function closeActionModal() {
+      document.getElementById('action-modal').classList.remove('open');
+    }
+
+    function submitAction() {
+      const f = freezes.find((x) => x.freeze_no === actionState.no);
+      if (!f) return;
+      const amt = Number(document.getElementById('am-amount').value || 0);
+      const note = document.getElementById('am-note').value.trim();
+      const remain = Number(f.remain_amount);
+      if (amt <= 0 || amt > remain + 0.0001 || !note) {
+        toast(`请填写有效金额（≤ ${store.fmtNum(remain)} ${f.currency}）及操作原因`);
+        return;
+      }
+      const now = store.nowStr();
+      const jno = store.genJournalNo();
+      const isUnfreeze = actionState.mode === 'unfreeze';
+      const nextRemain = Math.max(0, remain - amt);
+      if (!Array.isArray(f.events)) {
+        f.events = [{ time: f.created_at, type: '初始冻结', amount: f.freeze_amount, journal_no: f.freeze_journal_no, actor: '系统/运营', note: f.reason }];
+      }
+
+      if (isUnfreeze) {
+        f.unfrozen_amount = (Number(f.unfrozen_amount) + amt).toFixed(2);
+      } else {
+        f.deducted_amount = (Number(f.deducted_amount) + amt).toFixed(2);
+      }
+      f.remain_amount = nextRemain.toFixed(2);
+      if (nextRemain > 0.001) {
+        f.status = 2;
+      } else if (Number(f.unfrozen_amount) > 0 && Number(f.deducted_amount) > 0) {
+        f.status = 5;
+      } else {
+        f.status = Number(f.unfrozen_amount) > 0 ? 3 : 4;
+      }
+      f.events.push({ time: now, type: isUnfreeze ? '人工解冻' : '正式扣减', amount: amt.toFixed(2), journal_no: jno, actor: 'ops_superadmin', note });
+
+      const bizType = isUnfreeze ? 'PAYOUT_UNFREEZE' : 'PAYOUT_CONFIRM';
+      store.appendJournal(
+        { journal_no: jno, biz_type: bizType, biz_no: f.freeze_no, sub_seq: f.events.length, merchant_id: f.merchant_id, merchant_no: f.merchant_no, merchant_name: f.merchant_name, currency: f.currency, total_amount: amt.toFixed(2), status: 1, reversed_journal_no: '', operator: 'ops_superadmin', remark: `${f.freeze_no} ${isUnfreeze ? '解冻' : '扣减'}：${note}`, posted_at: now },
+        [
+          { entry_no: 'LE' + Date.now() + '1', journal_no: jno, owner_type: 1, owner_id: f.merchant_id, owner_label: `${f.merchant_no} · ${f.merchant_name}`, currency: f.currency, pool_type: 3, direction: 2, biz_type: bizType, biz_no: f.freeze_no, amount: amt.toFixed(2), balance_before: remain.toFixed(2), balance_after: nextRemain.toFixed(2), remark: isUnfreeze ? '解冻释放冻结池' : '正式核销扣减冻结池', created_at: now },
+          isUnfreeze
+            ? { entry_no: 'LE' + Date.now() + '2', journal_no: jno, owner_type: 1, owner_id: f.merchant_id, owner_label: `${f.merchant_no} · ${f.merchant_name}`, currency: f.currency, pool_type: 1, direction: 1, biz_type: bizType, biz_no: f.freeze_no, amount: amt.toFixed(2), balance_before: '184250.80', balance_after: (184250.8 + amt).toFixed(2), remark: '解冻资金退回商户可用池', created_at: now }
+            : { entry_no: 'LE' + Date.now() + '2', journal_no: jno, owner_type: 3, owner_id: 0, owner_label: 'PLATFORM · 平台清算专户', currency: f.currency, pool_type: 1, direction: 1, biz_type: bizType, biz_no: f.freeze_no, amount: amt.toFixed(2), balance_before: '838900.00', balance_after: (838900 + amt).toFixed(2), remark: '冻结扣减结转平台清算户', created_at: now },
+        ]
+      );
+      save();
+      closeActionModal();
+      render();
+      if (currentNo === f.freeze_no) openDrawer(f.freeze_no);
+      toast(`冻结单 ${f.freeze_no} 已${isUnfreeze ? '解冻' : '扣减'} ${store.fmtNum(amt)} ${f.currency} (${jno})`);
+    }
+
+    function openCreateModal() { document.getElementById('create-modal').classList.add('open'); }
+    function closeCreateModal() { document.getElementById('create-modal').classList.remove('open'); }
+
+    function submitCreate() {
+      const [mid, mno, mname] = document.getElementById('c-merchant').value.split('|');
+      const ccy = document.getElementById('c-ccy').value;
+      const amt = Number(document.getElementById('c-amount').value || 0);
+      const biz = document.getElementById('c-biz').value.trim() || ('RISK' + Date.now());
+      const reason = document.getElementById('c-reason').value.trim();
+      if (amt <= 0 || !reason) { toast('请填写有效的冻结金额与冻结原因'); return; }
+      const now = store.nowStr();
+      const fzNo = 'FZ261210' + String(Math.floor(1000 + Math.random() * 8999));
+      const jno = store.genJournalNo();
+      freezes.unshift({
+        freeze_no: fzNo, merchant_id: Number(mid), merchant_no: mno, merchant_name: mname,
+        currency: ccy, freeze_type: 4, biz_no: biz,
+        freeze_amount: amt.toFixed(2), unfrozen_amount: '0.00', deducted_amount: '0.00', remain_amount: amt.toFixed(2),
+        status: 1, freeze_journal_no: jno, reason, created_at: now,
+        events: [{ time: now, type: '人工风控冻结', amount: amt.toFixed(2), journal_no: jno, actor: 'ops_superadmin', note: reason }],
+      });
+      store.appendJournal(
+        { journal_no: jno, biz_type: 'ADJUST', biz_no: fzNo, sub_seq: 0, merchant_id: Number(mid), merchant_no: mno, merchant_name: mname, currency: ccy, total_amount: amt.toFixed(2), status: 1, reversed_journal_no: '', operator: 'ops_superadmin', remark: `人工风控冻结 ${fzNo}：${reason}`, posted_at: now },
+        [
+          { entry_no: 'LE' + Date.now() + '1', journal_no: jno, owner_type: 1, owner_id: Number(mid), owner_label: `${mno} · ${mname}`, currency: ccy, pool_type: 1, direction: 2, biz_type: 'ADJUST', biz_no: fzNo, amount: amt.toFixed(2), balance_before: '184250.80', balance_after: (184250.8 - amt).toFixed(2), remark: '风控冻结扣减可用余额', created_at: now },
+          { entry_no: 'LE' + Date.now() + '2', journal_no: jno, owner_type: 1, owner_id: Number(mid), owner_label: `${mno} · ${mname}`, currency: ccy, pool_type: 3, direction: 1, biz_type: 'ADJUST', biz_no: fzNo, amount: amt.toFixed(2), balance_before: '53200.00', balance_after: (53200 + amt).toFixed(2), remark: '转入业务冻结池', created_at: now },
+        ]
+      );
+      save();
+      closeCreateModal();
+      render();
+      toast(`已创建人工风控冻结单 ${fzNo} (${store.fmtNum(amt)} ${ccy})，凭证 ${jno}`);
+    }
+
+    function exportCsv() {
+      const rows = getFiltered();
+      const head = ['冻结单号', '关联业务单号', '商户号', '商户名', '冻结类型', '币种', '初始冻结', '已解冻', '已扣减', '剩余冻结', '状态', '凭证号', '冻结原因', '冻结时间'];
+      const data = rows.map((f) => [
+        f.freeze_no, f.biz_no, f.merchant_no, f.merchant_name,
+        FREEZE_TYPE[f.freeze_type] || f.freeze_type, f.currency,
+        f.freeze_amount, f.unfrozen_amount, f.deducted_amount, f.remain_amount,
+        (FREEZE_STATUS[f.status] || [])[0] || f.status, f.freeze_journal_no, f.reason, f.created_at,
+      ]);
+      const csv = '\uFEFF' + [head, ...data].map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+      a.download = `ledger_freezes_${Date.now()}.csv`;
+      a.click();
+      toast(`已导出 ${rows.length} 条冻结/解冻记录 CSV`);
+    }
+
+    render();
+  </script>
+</body>
+</html>

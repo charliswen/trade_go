@@ -3,96 +3,703 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>运营总览</title>
+  <title>运营总览 · 当日交易实况</title>
   <link rel="stylesheet" href="../tokens.css" />
   <style>
-    body { padding: 24px 28px 64px; background: var(--e-canvas); }
-    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(215px, 1fr)); gap: 14px; margin-bottom: 18px; }
-    .kpi-card { padding: 18px 20px; display: flex; flex-direction: column; gap: 8px; }
-    .kpi-head { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: #64748b; font-weight: 500; }
-    .kpi-val { font-size: 24px; font-weight: 700; color: #0f172a; }
+    body { padding: 22px 26px 76px; background: var(--e-canvas); }
+
+    /* 顶部作战栏 */
+    .top-hero { padding: 22px 26px; margin-bottom: 16px; position: relative; overflow: hidden; }
+    .hero-row { position: relative; z-index: 1; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; }
+    .hero-title { margin: 8px 0 4px; font-size: 22px; font-weight: 700; color: #0f172a; }
+    .hero-sub { margin: 0; font-size: 12.5px; color: #64748b; }
+    .hero-right { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .live-pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 999px; background: rgba(255,255,255,.92); border: 1px solid #e2e8f0; font-size: 11.5px; color: #334155; font-weight: 600; }
+    .live-dot { width: 7px; height: 7px; border-radius: 50%; background: #10b981; box-shadow: 0 0 0 3px rgba(16,185,129,.22); }
+
+    /* 全币种今日速览 4 联卡 */
+    .cur-strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 16px; }
+    .cur-card { padding: 13px 15px; border-radius: 14px; background: #fff; border: 1.5px solid var(--e-border); cursor: pointer; transition: all .16s ease; }
+    .cur-card:hover { border-color: #a5b4fc; transform: translateY(-1px); }
+    .cur-card.active { background: #f6f7ff; border-color: #6366f1; box-shadow: 0 6px 18px rgba(99,102,241,.13); }
+    .cur-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .cur-code { font-size: 14px; font-weight: 700; color: #0f172a; display: flex; align-items: center; gap: 6px; }
+    .cur-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; font-size: 11.5px; color: #64748b; }
+    .cur-stats strong { display: block; font-size: 13.5px; color: #0f172a; margin-top: 2px; }
+
+    /* 待办告警快捷条 */
+    .todo-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 11px 15px; margin-bottom: 16px; background: #fff; border: 1px solid var(--e-border); border-radius: 14px; }
+    .todo-label { font-size: 12px; font-weight: 700; color: #334155; margin-right: 4px; }
+    .todo-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 999px; font-size: 12px; font-weight: 600; border: 1px solid transparent; cursor: pointer; transition: all .14s; }
+    .todo-chip.err { background: #fff1f2; border-color: #fecdd3; color: #be123c; }
+    .todo-chip.warn { background: #fffbeb; border-color: #fde68a; color: #b45309; }
+    .todo-chip.indigo { background: #eef0ff; border-color: #c7d2fe; color: #4f46e5; }
+    .todo-chip:hover { filter: brightness(.96); transform: translateY(-1px); }
+
+    /* 当日核心 KPI 6 卡 */
+    .kpi-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 16px; }
+    .kpi-card { padding: 16px 19px; display: flex; flex-direction: column; gap: 6px; cursor: pointer; transition: all .15s; }
+    .kpi-card:hover { border-color: #c7d2fe; box-shadow: var(--e-shadow-hover); }
+    .kpi-head { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: #64748b; font-weight: 600; }
+    .kpi-val { font-size: 22px; font-weight: 700; color: #0f172a; letter-spacing: -0.01em; }
+    .kpi-sub { font-size: 12px; color: #475569; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
     .kpi-foot { padding-top: 8px; border-top: 1px solid #f2f3f8; font-size: 11.5px; color: #64748b; display: flex; justify-content: space-between; align-items: center; }
+    .trend-up { color: #047857; font-weight: 700; }
+    .trend-down { color: #be123c; font-weight: 700; }
+
+    /* 主图与分栏布局 */
+    .grid-main { display: grid; grid-template-columns: 7fr 3.6fr; gap: 16px; margin-bottom: 16px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+    .panel { padding: 18px 20px; }
+    .panel-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+    .panel-head h2 { margin: 0; font-size: 15px; font-weight: 700; color: #0f172a; }
+    .panel-head p { margin: 2px 0 0; font-size: 12px; color: #64748b; }
+
+    .seg-tabs { display: inline-flex; background: #f1f5f9; padding: 3px; border-radius: 10px; gap: 2px; }
+    .seg-btn { border: none; background: transparent; padding: 4px 10px; border-radius: 7px; font-size: 11.5px; font-weight: 600; color: #475569; cursor: pointer; }
+    .seg-btn.active { background: #fff; color: #4f46e5; box-shadow: 0 2px 6px rgba(15,23,42,.08); }
+
+    /* 分时图表悬停提示 */
+    .chart-wrap { position: relative; }
+    .chart-tooltip { display: none; position: absolute; top: 6px; right: 8px; background: #0f172a; color: #f8fafc; padding: 8px 12px; border-radius: 10px; font-size: 11.5px; line-height: 1.55; box-shadow: 0 8px 20px rgba(15,23,42,.22); pointer-events: none; z-index: 5; }
+    .chart-legend { display: flex; gap: 14px; font-size: 11.5px; color: #64748b; margin-top: 8px; }
+    .leg-dot { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 5px; vertical-align: middle; }
+
+    /* 支付方式占比条 */
+    .pm-list { display: flex; flex-direction: column; gap: 13px; }
+    .pm-row-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 12.5px; margin-bottom: 5px; }
+    .pm-bar { height: 8px; border-radius: 999px; background: #eef1f6; overflow: hidden; }
+    .pm-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #6366f1, #8b5cf6); }
+    .pm-meta { display: flex; justify-content: space-between; font-size: 11px; color: #64748b; margin-top: 4px; }
+
+    /* 精简表格 */
+    .mini-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    .mini-table th { text-align: left; font-size: 11.5px; color: #64748b; font-weight: 600; padding: 8px 8px; border-bottom: 1px solid #eef1f6; }
+    .mini-table td { padding: 10px 8px; border-bottom: 1px solid #f4f5fa; vertical-align: middle; }
+    .mini-table tr:last-child td { border-bottom: none; }
+    .mini-table tbody tr:hover { background: #fafbff; }
+    .sub-txt { font-size: 11px; color: #64748b; margin-top: 2px; }
+
+    /* 实时交易动态流 */
+    .feed-list { display: flex; flex-direction: column; gap: 9px; }
+    .feed-item { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 11px; background: #fafbfd; border: 1px solid #f1f2f8; cursor: pointer; transition: all .14s; }
+    .feed-item:hover { border-color: #c7d2fe; background: #f6f7ff; }
+    .feed-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .feed-ico { width: 32px; height: 32px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 14px; flex-shrink: 0; }
+    .feed-title { font-size: 12.5px; font-weight: 600; color: #0f172a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
     .dash-flow { stroke-dasharray: 6 6; animation: dashFlow 1.8s linear infinite; }
     @keyframes dashFlow { to { stroke-dashoffset: -48; } }
+
+    @media (max-width: 1080px) {
+      .cur-strip { grid-template-columns: repeat(2, 1fr); }
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+      .grid-main, .grid-2 { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 640px) {
+      .cur-strip, .kpi-grid { grid-template-columns: 1fr; }
+    }
   </style>
 </head>
 <body>
   <div class="watermark-overlay"></div>
   <div style="position:relative;z-index:1;">
-    <div class="hero-periwinkle" style="padding:28px 32px;margin-bottom:20px;">
-      <div class="dot-matrix" style="position:absolute;top:18px;left:48%;width:90px;height:48px;opacity:.5;"></div>
-      <div style="position:relative;z-index:1;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:20px;">
+
+    <!-- 1. 顶部当日交易作战栏 -->
+    <div class="hero-periwinkle top-hero">
+      <div class="dot-matrix" style="position:absolute;top:16px;left:46%;width:92px;height:46px;opacity:.45;"></div>
+      <div class="hero-row">
         <div>
-          <span class="badge badge-indigo badge-dot">GLOBAL ACQUIRING ENGINE · LIVE CONSOLE</span>
-          <h1 style="margin:10px 0 6px;font-size:26px;color:#0f172a;">下午好，<span style="color:#5b5ce6;">ops_superadmin</span></h1>
-          <p style="margin:0;font-size:13px;color:#64748b;">实时掌控上游通道适配器、AES-256 加密 MID 凭据、六池资金清算与智能路由健康度。</p>
-          <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap;">
-            <button class="btn btn-primary btn-sm" onclick="openMenu('setup')">+ 新建上游通道 / 商户</button>
-            <button class="btn btn-secondary btn-sm" onclick="openMenu('channels')">查看通道列表</button>
-            <button class="btn btn-secondary btn-sm" onclick="openMenu('payout')">待审核代付 (3)</button>
+          <span class="badge badge-indigo badge-dot">TODAY LIVE OPERATIONS · 2026-12-10（服务器时间）</span>
+          <h1 class="hero-title">运营总览 · 当日交易实况</h1>
+          <p class="hero-sub">严格按独立币种统计今日代收、代付、毛利、支付方式与上游通道健康度，零跨币种混加，点击任意指标或待办直达业务工作台。</p>
+        </div>
+        <div class="hero-right">
+          <span class="live-pill"><span class="live-dot"></span><span>实时更新</span><span class="mono" id="last-refresh">21:16:08</span></span>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="simulateTick()">↻ 刷新当日数据</button>
+          <button type="button" class="btn btn-primary btn-sm" onclick="openMenu('report-trade-profit')">📊 完整交易与毛利报表</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. 全币种今日速览 4 联卡（点击切换下方全部维度币种视角） -->
+    <div class="cur-strip" id="cur-strip"></div>
+
+    <!-- 3. 运营待办与告警快捷入口条 -->
+    <div class="todo-strip">
+      <span class="todo-label">⚡ 今日待处理事项：</span>
+      <button type="button" class="todo-chip err" onclick="openMenu('risk-alerts')">🚨 触发中预警 <strong>1</strong></button>
+      <button type="button" class="todo-chip warn" onclick="openMenu('payout')">💸 待二次确认代付 <strong>3</strong></button>
+      <button type="button" class="todo-chip warn" onclick="openMenu('payout-batches')">📦 待确认批量代付 <strong>1</strong></button>
+      <button type="button" class="todo-chip err" onclick="openMenu('circuit-breaker')">⚡ 熔断/降级通道 <strong>1</strong></button>
+      <button type="button" class="todo-chip warn" onclick="openMenu('monitor')">📨 死信回调待补发 <strong>2</strong></button>
+      <button type="button" class="todo-chip indigo" onclick="openMenu('merchant-templates-batch')">🧩 待审批批量修改 <strong>1</strong></button>
+      <button type="button" class="todo-chip indigo" onclick="openMenu('withdraw-orders')">🏦 待审提现 <strong>2</strong></button>
+    </div>
+
+    <!-- 4. 当前选中币种：当日核心交易 6 维 KPI -->
+    <div class="kpi-grid" id="kpi-grid"></div>
+
+    <!-- 5. 今日分时交易趋势图 + 支付方式分布 -->
+    <div class="grid-main">
+      <div class="card panel">
+        <div class="panel-head">
+          <div>
+            <h2>今日分时交易趋势（00:00 ~ 21:00 · <span id="chart-cur-lbl" class="mono">BRL</span>）</h2>
+            <p>按服务器时间逐小时聚合代收成交额、代付出款额与实时支付成功率，悬停柱体查看该时段详情</p>
+          </div>
+          <div class="seg-tabs">
+            <button type="button" class="seg-btn active" data-mode="amount" onclick="setChartMode('amount')">收付金额柱图</button>
+            <button type="button" class="seg-btn" data-mode="rate" onclick="setChartMode('rate')">成功率走势</button>
           </div>
         </div>
-        <div style="background:rgba(255,255,255,0.92);border:1px solid #fff;border-radius:16px;padding:14px 20px;display:flex;gap:24px;box-shadow:0 4px 16px rgba(99,102,241,0.06);">
-          <div><div style="font-size:11px;color:#94a3b8;">今日总收单额</div><div class="mono" style="font-size:18px;font-weight:700;color:#0f172a;">$1,482,910.40</div></div>
-          <div style="border-left:1px solid #eceef5;padding-left:20px;"><div style="font-size:11px;color:#94a3b8;">全局支付成功率</div><div class="mono" style="font-size:18px;font-weight:700;color:#047857;">97.84%</div></div>
+        <div class="chart-wrap">
+          <div id="chart-tip" class="chart-tooltip mono"></div>
+          <svg id="hourly-svg" viewBox="0 0 760 230" style="width:100%;height:auto;display:block;"></svg>
         </div>
+        <div class="chart-legend" id="chart-legend"></div>
+      </div>
+
+      <div class="card panel">
+        <div class="panel-head">
+          <div>
+            <h2>今日支付方式占比 (<span id="pm-cur-lbl" class="mono">BRL</span>)</h2>
+            <p>按代收/代付成功交易额聚合，实时监测各方式成功率与均耗时</p>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="openMenu('payin')">明细 →</button>
+        </div>
+        <div id="pm-list" class="pm-list"></div>
       </div>
     </div>
 
-    <div class="kpi-grid">
-      <div class="card kpi-card">
-        <div class="kpi-head"><span>已注册通道适配器</span><span class="badge badge-indigo">Plugin</span></div>
-        <div class="kpi-val mono">3</div>
-        <div class="kpi-foot"><div style="display:flex;gap:5px;"><span class="badge badge-indigo">payplus</span><span class="badge badge-indigo">haipay</span></div><a href="javascript:void(0)" onclick="openMenu('adapters')" style="color:#5b5ce6;font-weight:600;">能力目录 →</a></div>
+    <!-- 6. 今日上游通道表现 + 今日 Top 活跃商户 -->
+    <div class="grid-2">
+      <div class="card panel">
+        <div class="panel-head">
+          <div>
+            <h2>今日上游通道表现 (<span id="ch-cur-lbl" class="mono">BRL</span>)</h2>
+            <p>实时追踪各通道当日成交额、成功率、上游 RTT 及熔断态</p>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="openMenu('channels')">通道管理 →</button>
+        </div>
+        <table class="mini-table">
+          <thead>
+            <tr>
+              <th>通道 / MID</th>
+              <th>今日收 / 付额</th>
+              <th>成功率</th>
+              <th>上游 RTT</th>
+              <th>状态</th>
+            </tr>
+          </thead>
+          <tbody id="ch-tbody"></tbody>
+        </table>
       </div>
-      <div class="card kpi-card">
-        <div class="kpi-head"><span>已配置上游通道</span><span class="badge badge-ok badge-dot">PROD 3</span></div>
-        <div class="kpi-val mono">4</div>
-        <div class="kpi-foot"><span>沙盒: 1 个</span><a href="javascript:void(0)" onclick="openMenu('channels')" style="color:#5b5ce6;font-weight:600;">管理通道 →</a></div>
-      </div>
-      <div class="card kpi-card">
-        <div class="kpi-head"><span>加密上游 MID 账号</span><span class="badge badge-indigo">AES-256</span></div>
-        <div class="kpi-val mono">5</div>
-        <div class="kpi-foot"><span>熔断降级: 1 户</span><a href="javascript:void(0)" onclick="openMenu('channels')" style="color:#5b5ce6;font-weight:600;">查看 MID →</a></div>
-      </div>
-      <div class="card kpi-card">
-        <div class="kpi-head"><span>待人工复核代付</span><span class="badge badge-warn badge-dot">风控拦截</span></div>
-        <div class="kpi-val mono">3</div>
-        <div class="kpi-foot"><span>大额超限待审批</span><a href="javascript:void(0)" onclick="openMenu('payout')" style="color:#5b5ce6;font-weight:600;">立即审批 →</a></div>
+
+      <div class="card panel">
+        <div class="panel-head">
+          <div>
+            <h2>今日 Top 活跃商户 (<span id="mch-cur-lbl" class="mono">BRL</span>)</h2>
+            <p>按今日总交易规模降序排列，含当日净贡献毛利</p>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="openMenu('merchants')">商户列表 →</button>
+        </div>
+        <table class="mini-table">
+          <thead>
+            <tr>
+              <th>商户名称 / 编号</th>
+              <th>今日代收额</th>
+              <th>今日代付额</th>
+              <th>成功率</th>
+              <th>贡献毛利</th>
+            </tr>
+          </thead>
+          <tbody id="mch-tbody"></tbody>
+        </table>
       </div>
     </div>
 
-    <div class="card" style="padding:22px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
-        <div>
-          <div style="font-size:15px;font-weight:600;">收单与代付智能路由拓扑</div>
-          <div style="font-size:12px;color:#64748b;margin-top:2px;">实时展示网关流量经权重、限额与熔断策略分发至上游通道 MID</div>
+    <!-- 7. 智能路由拓扑 + 最新实时动态流 -->
+    <div class="grid-2">
+      <div class="card panel">
+        <div class="panel-head">
+          <div>
+            <h2>智能路由实时拓扑</h2>
+            <p>网关流量经权重、单笔限额与熔断器实时分发至上游通道 MID</p>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="openMenu('routing')">路由策略 →</button>
         </div>
-        <span class="badge badge-indigo badge-dot">实时链路视图</span>
+        <div style="overflow-x:auto;">
+          <svg viewBox="0 0 680 210" style="width:100%;min-width:520px;max-height:225px;">
+            <path d="M174 70 C230 70,242 105,286 105" fill="none" stroke="#6366F1" stroke-opacity="0.65" stroke-width="1.8" class="dash-flow"/>
+            <path d="M174 140 C230 140,242 105,286 105" fill="none" stroke="#6366F1" stroke-opacity="0.65" stroke-width="1.8" class="dash-flow"/>
+            <path d="M394 105 C438 105,450 42,494 42" fill="none" stroke="#6366F1" stroke-opacity="0.65" stroke-width="1.8" class="dash-flow"/>
+            <path d="M394 105 C438 105,450 105,494 105" fill="none" stroke="#10B981" stroke-opacity="0.65" stroke-width="1.8" class="dash-flow"/>
+            <path d="M394 105 C438 105,450 168,494 168" fill="none" stroke="#F59E0B" stroke-opacity="0.65" stroke-width="1.6" stroke-dasharray="4 4"/>
+            <g transform="translate(8,46)"><rect width="166" height="48" rx="12" fill="#fff" stroke="#E5E8FF" stroke-width="1.3"/><circle cx="15" cy="24" r="3.5" fill="#6366F1"/><text x="26" y="21" fill="#1F2937" font-size="11.5" font-weight="600">代收网关 (PayIn)</text><text x="26" y="37" fill="#64748B" font-size="10.5">PIX / Card / SPEI</text></g>
+            <g transform="translate(8,116)"><rect width="166" height="48" rx="12" fill="#fff" stroke="#E5E8FF" stroke-width="1.3"/><circle cx="15" cy="24" r="3.5" fill="#10B981"/><text x="26" y="21" fill="#1F2937" font-size="11.5" font-weight="600">代付引擎 (PayOut)</text><text x="26" y="37" fill="#64748B" font-size="10.5">单笔 / 批量 / Claim</text></g>
+            <g transform="translate(340,105)"><circle r="52" fill="#F6F7FF" stroke="#6366F1" stroke-width="1.8"/><text x="0" y="-10" text-anchor="middle" fill="#5B5CE6" font-size="10" font-weight="700">SMART ROUTER</text><text x="0" y="9" text-anchor="middle" fill="#1F2937" font-size="12.5" font-weight="700">TradeGo 核心</text><text x="0" y="25" text-anchor="middle" fill="#059669" font-size="10.5">权重 · 限额 · 熔断</text></g>
+            <g transform="translate(494,20)"><rect width="178" height="44" rx="12" fill="#fff" stroke="#C7D2FE" stroke-width="1.3"/><text x="12" y="19" fill="#1F2937" font-size="11.5" font-weight="600">PAYPLUS_BR</text><text x="12" y="34" fill="#047857" font-size="10.5">● 正常 · 权重 70 · 186ms</text></g>
+            <g transform="translate(494,83)"><rect width="178" height="44" rx="12" fill="#fff" stroke="#A7F3D0" stroke-width="1.3"/><text x="12" y="19" fill="#1F2937" font-size="11.5" font-weight="600">HAIPAY_MX</text><text x="12" y="34" fill="#047857" font-size="10.5">● 正常 · 权重 60 · 212ms</text></g>
+            <g transform="translate(494,146)"><rect width="178" height="44" rx="12" fill="#FFFBEB" stroke="#FDE68A" stroke-width="1.3"/><text x="12" y="19" fill="#92400E" font-size="11.5" font-weight="600">STRIPE_EU</text><text x="12" y="34" fill="#B45309" font-size="10.5">⚡ 半开降级 · 切流 70%</text></g>
+          </svg>
+        </div>
       </div>
-      <div style="overflow-x:auto;">
-        <svg viewBox="0 0 720 220" style="width:100%;min-width:600px;max-height:260px;">
-          <path d="M188 74 C250 74,260 110,306 110" fill="none" stroke="#6366F1" stroke-opacity="0.65" stroke-width="1.8" class="dash-flow"/>
-          <path d="M188 146 C250 146,260 110,306 110" fill="none" stroke="#6366F1" stroke-opacity="0.65" stroke-width="1.8" class="dash-flow"/>
-          <path d="M414 110 C460 110,470 46,524 46" fill="none" stroke="#6366F1" stroke-opacity="0.65" stroke-width="1.8" class="dash-flow"/>
-          <path d="M414 110 C460 110,470 110,524 110" fill="none" stroke="#6366F1" stroke-opacity="0.65" stroke-width="1.8" class="dash-flow"/>
-          <path d="M414 110 C460 110,470 174,524 174" fill="none" stroke="#94A3B8" stroke-opacity="0.5" stroke-width="1.6"/>
-          <g transform="translate(10,50)"><rect width="178" height="48" rx="12" fill="#fff" stroke="#E5E8FF" stroke-width="1.3"/><circle cx="16" cy="24" r="3.5" fill="#6366F1"/><text x="28" y="21" fill="#1F2937" font-size="12" font-weight="600">代收网关 (PayIn)</text><text x="28" y="37" fill="#64748B" font-size="11">PIX / Card / SPEI</text></g>
-          <g transform="translate(10,122)"><rect width="178" height="48" rx="12" fill="#fff" stroke="#E5E8FF" stroke-width="1.3"/><circle cx="16" cy="24" r="3.5" fill="#6366F1"/><text x="28" y="21" fill="#1F2937" font-size="12" font-weight="600">代付引擎 (PayOut)</text><text x="28" y="37" fill="#64748B" font-size="11">PIX / Wire / Claim</text></g>
-          <g transform="translate(360,110)"><circle r="54" fill="#F6F7FF" stroke="#6366F1" stroke-width="1.8"/><text x="0" y="-10" text-anchor="middle" fill="#5B5CE6" font-size="10.5" font-weight="600">SMART ROUTER</text><text x="0" y="9" text-anchor="middle" fill="#1F2937" font-size="13" font-weight="700">TradeGo 核心</text><text x="0" y="26" text-anchor="middle" fill="#059669" font-size="11">权重 · 限额 · 熔断</text></g>
-          <g transform="translate(524,24)"><rect width="186" height="44" rx="12" fill="#fff" stroke="#C7D2FE" stroke-width="1.3"/><text x="14" y="19" fill="#1F2937" font-size="12" font-weight="600">PAYPLUS_BR_PROD</text><text x="14" y="34" fill="#64748B" font-size="11">payplus · 权重 70 · 正常</text></g>
-          <g transform="translate(524,88)"><rect width="186" height="44" rx="12" fill="#fff" stroke="#C7D2FE" stroke-width="1.3"/><text x="14" y="19" fill="#1F2937" font-size="12" font-weight="600">HAIPAY_LATAM_01</text><text x="14" y="34" fill="#64748B" font-size="11">haipay · 权重 30 · 正常</text></g>
-          <g transform="translate(524,152)"><rect width="186" height="44" rx="12" fill="#fff" stroke="#ECEEF5" stroke-width="1.3"/><text x="14" y="19" fill="#64748B" font-size="12" font-weight="600">ACQ_BACKUP_EU</text><text x="14" y="34" fill="#B45309" font-size="11">熔断降级中 · 半开探测</text></g>
-        </svg>
+
+      <div class="card panel">
+        <div class="panel-head">
+          <div>
+            <h2>最新实时交易与风控动态</h2>
+            <p>跨代收、代付、风控拦截与运营告警的秒级事件流</p>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="openMenu('channel-logs')">上游报文 →</button>
+        </div>
+        <div class="feed-list" id="feed-list"></div>
       </div>
     </div>
+
   </div>
+
+  <div id="toast" class="toast">✓ <span id="toast-msg"></span></div>
+
   <script>
+    // 当日分币种实时交易快照数据（2026-12-10，服务器时间）
+    const TODAY_DATA = {
+      BRL: {
+        name: '巴西雷亚尔', symbol: 'R$',
+        payin_amt: 3842650.00, payin_cnt: 4128, payin_total_req: 4215, payin_rate: 97.94, payin_yoy: '+14.8%', payin_create_fail: 19,
+        payout_amt: 1624800.00, payout_cnt: 742, payout_proc: 18, payout_rate: 98.81, payout_avg_s: '3.8s',
+        profit_amt: 68412.50, profit_margin: '1.25%', mch_fee: 119240.00, ch_cost: 41820.50, agent_comm: 11207.00, rebate: 2200.00,
+        refund_cnt: 11, refund_amt: 14280.00, dispute_cnt: 1, pre_dispute_cnt: 2, withdraw_pending: 1,
+        hours: [
+          { h: '00:00', inAmt: 112000, outAmt: 42000, rate: 98.1, cnt: 132 },
+          { h: '02:00', inAmt: 78000,  outAmt: 31000, rate: 97.4, cnt: 96 },
+          { h: '04:00', inAmt: 64000,  outAmt: 28000, rate: 97.9, cnt: 82 },
+          { h: '06:00', inAmt: 108000, outAmt: 52000, rate: 98.2, cnt: 129 },
+          { h: '08:00', inAmt: 215000, outAmt: 98000, rate: 98.4, cnt: 248 },
+          { h: '10:00', inAmt: 368000, outAmt: 164000, rate: 98.1, cnt: 412 },
+          { h: '12:00', inAmt: 442000, outAmt: 195000, rate: 97.7, cnt: 486 },
+          { h: '14:00', inAmt: 498000, outAmt: 218000, rate: 97.5, cnt: 534 },
+          { h: '16:00', inAmt: 562000, outAmt: 246000, rate: 98.0, cnt: 615 },
+          { h: '18:00', inAmt: 524000, outAmt: 228000, rate: 98.3, cnt: 572 },
+          { h: '20:00', inAmt: 486000, outAmt: 192000, rate: 98.2, cnt: 518 },
+          { h: '21:00', inAmt: 385650, outAmt: 130800, rate: 97.9, cnt: 304 },
+        ],
+        methods: [
+          { code: 'PIX', name: 'Brazil PIX Instant', amt: 4726450, pct: 86.4, cnt: 4386, rate: 98.32, rtt: '186ms' },
+          { code: 'BANK_TRANSFER', name: 'TED / Local Bank', amt: 528000, pct: 9.7, cnt: 342, rate: 96.40, rtt: '412ms' },
+          { code: 'CARD_VISA', name: 'Local Visa Card', amt: 213000, pct: 3.9, cnt: 142, rate: 94.15, rtt: '620ms' },
+        ],
+        channels: [
+          { name: 'PAYPLUS_BR', mid: 'MID_PP_BR_01', inAmt: 2910450, outAmt: 1380200, rate: 98.42, rtt: '186ms', status: 'normal' },
+          { name: 'HAIPAY_LATAM', mid: 'MID_HP_BR_02', inAmt: 932200, outAmt: 244600, rate: 96.71, rtt: '248ms', status: 'normal' },
+        ],
+        merchants: [
+          { no: 'M1090', name: '1090_rapidcama', inAmt: 2180400, outAmt: 1092500, rate: 98.45, profit: 39820.00 },
+          { no: 'M1098', name: 'NovaPay Latam Retail', inAmt: 1124850, outAmt: 412300, rate: 97.62, profit: 20410.50 },
+          { no: 'M1112', name: 'PlayFun Brazil Ltd', inAmt: 537400, outAmt: 120000, rate: 96.88, profit: 8182.00 },
+        ],
+      },
+      USD: {
+        name: '美元', symbol: '$',
+        payin_amt: 642890.00, payin_cnt: 1286, payin_total_req: 1334, payin_rate: 96.40, payin_yoy: '+9.2%', payin_create_fail: 14,
+        payout_amt: 288400.00, payout_cnt: 194, payout_proc: 6, payout_rate: 98.97, payout_avg_s: '6.4s',
+        profit_amt: 16240.80, profit_margin: '1.74%', mch_fee: 26840.00, ch_cost: 9120.20, agent_comm: 1980.00, rebate: 501.00,
+        refund_cnt: 6, refund_amt: 4820.00, dispute_cnt: 1, pre_dispute_cnt: 1, withdraw_pending: 1,
+        hours: [
+          { h: '00:00', inAmt: 24000, outAmt: 11000, rate: 96.8, cnt: 48 },
+          { h: '02:00', inAmt: 19000, outAmt: 8000,  rate: 96.1, cnt: 39 },
+          { h: '04:00', inAmt: 22000, outAmt: 9500,  rate: 96.5, cnt: 42 },
+          { h: '06:00', inAmt: 35000, outAmt: 16000, rate: 96.9, cnt: 68 },
+          { h: '08:00', inAmt: 54000, outAmt: 24000, rate: 97.0, cnt: 109 },
+          { h: '10:00', inAmt: 72000, outAmt: 31000, rate: 96.4, cnt: 145 },
+          { h: '12:00', inAmt: 86000, outAmt: 39000, rate: 96.2, cnt: 172 },
+          { h: '14:00', inAmt: 92000, outAmt: 42000, rate: 95.8, cnt: 184 },
+          { h: '16:00', inAmt: 84000, outAmt: 38000, rate: 96.3, cnt: 168 },
+          { h: '18:00', inAmt: 68000, outAmt: 31000, rate: 96.7, cnt: 136 },
+          { h: '20:00', inAmt: 52000, outAmt: 24900, rate: 96.5, cnt: 104 },
+          { h: '21:00', inAmt: 34890, outAmt: 14000, rate: 96.4, cnt: 71 },
+        ],
+        methods: [
+          { code: 'CARD_VISA', name: 'Visa International', amt: 482400, pct: 51.8, cnt: 864, rate: 96.60, rtt: '410ms' },
+          { code: 'BANK_TRANSFER', name: 'US Wire / ACH Payout', amt: 288400, pct: 31.0, cnt: 194, rate: 98.97, rtt: '520ms' },
+          { code: 'CARD_MC', name: 'Mastercard Intl', amt: 160490, pct: 17.2, cnt: 422, rate: 95.92, rtt: '445ms' },
+        ],
+        channels: [
+          { name: 'AIRWALLEX_US', mid: 'MID_AWX_US_01', inAmt: 428600, outAmt: 288400, rate: 97.25, rtt: '340ms', status: 'normal' },
+          { name: 'STRIPE_US', mid: 'MID_STR_US_02', inAmt: 214290, outAmt: 0, rate: 95.12, rtt: '465ms', status: 'normal' },
+        ],
+        merchants: [
+          { no: 'M1090', name: '1090_rapidcama', inAmt: 368400, outAmt: 182400, rate: 96.95, profit: 9412.00 },
+          { no: 'M1104', name: 'EuroCraft Direct GmbH', inAmt: 274490, outAmt: 106000, rate: 95.62, profit: 6828.80 },
+        ],
+      },
+      EUR: {
+        name: '欧元', symbol: '€',
+        payin_amt: 418520.00, payin_cnt: 912, payin_total_req: 966, payin_rate: 94.41, payin_yoy: '-2.1%', payin_create_fail: 22,
+        payout_amt: 142000.00, payout_cnt: 86, payout_proc: 4, payout_rate: 97.67, payout_avg_s: '5.1s',
+        profit_amt: 10820.40, profit_margin: '1.93%', mch_fee: 17420.00, ch_cost: 5890.60, agent_comm: 1020.00, rebate: 311.00,
+        refund_cnt: 5, refund_amt: 3140.00, dispute_cnt: 2, pre_dispute_cnt: 3, withdraw_pending: 0,
+        hours: [
+          { h: '00:00', inAmt: 14000, outAmt: 5000,  rate: 96.2, cnt: 32 },
+          { h: '02:00', inAmt: 11000, outAmt: 4000,  rate: 96.0, cnt: 24 },
+          { h: '04:00', inAmt: 13000, outAmt: 6000,  rate: 95.8, cnt: 29 },
+          { h: '06:00', inAmt: 24000, outAmt: 9000,  rate: 95.9, cnt: 52 },
+          { h: '08:00', inAmt: 39000, outAmt: 14000, rate: 96.1, cnt: 86 },
+          { h: '10:00', inAmt: 52000, outAmt: 19000, rate: 95.6, cnt: 112 },
+          { h: '12:00', inAmt: 61000, outAmt: 22000, rate: 95.1, cnt: 134 },
+          { h: '14:00', inAmt: 54000, outAmt: 18000, rate: 89.2, cnt: 118 },
+          { h: '16:00', inAmt: 58000, outAmt: 19000, rate: 93.8, cnt: 126 },
+          { h: '18:00', inAmt: 46000, outAmt: 14000, rate: 95.4, cnt: 98 },
+          { h: '20:00', inAmt: 29000, outAmt: 8000,  rate: 95.8, cnt: 63 },
+          { h: '21:00', inAmt: 17520, outAmt: 4000,  rate: 95.6, cnt: 38 },
+        ],
+        methods: [
+          { code: 'CARD_VISA', name: 'EU Visa 3DS', amt: 256400, pct: 45.7, cnt: 548, rate: 94.10, rtt: '680ms' },
+          { code: 'CARD_MC', name: 'EU Mastercard 3DS', amt: 162120, pct: 28.9, cnt: 364, rate: 94.88, rtt: '590ms' },
+          { code: 'SEPA', name: 'SEPA Instant Payout', amt: 142000, pct: 25.4, cnt: 86, rate: 97.67, rtt: '310ms' },
+        ],
+        channels: [
+          { name: 'STRIPE_EU', mid: 'MID_EU_CARD_03', inAmt: 298520, outAmt: 0, rate: 93.12, rtt: '1,240ms', status: 'half_open' },
+          { name: 'ACQ_EU_BACKUP', mid: 'MID_EU_BAK_01', inAmt: 120000, outAmt: 142000, rate: 97.45, rtt: '295ms', status: 'normal' },
+        ],
+        merchants: [
+          { no: 'M1104', name: 'EuroCraft Direct GmbH', inAmt: 296400, outAmt: 92000, rate: 93.92, profit: 7420.40 },
+          { no: 'M1090', name: '1090_rapidcama', inAmt: 122120, outAmt: 50000, rate: 95.48, profit: 3400.00 },
+        ],
+      },
+      MXN: {
+        name: '墨西哥比索', symbol: 'MX$',
+        payin_amt: 2964000.00, payin_cnt: 1640, payin_total_req: 1672, payin_rate: 98.09, payin_yoy: '+21.4%', payin_create_fail: 8,
+        payout_amt: 1185000.00, payout_cnt: 312, payout_proc: 9, payout_rate: 99.04, payout_avg_s: '4.1s',
+        profit_amt: 51920.00, profit_margin: '1.25%', mch_fee: 88240.00, ch_cost: 30120.00, agent_comm: 7200.00, rebate: 1000.00,
+        refund_cnt: 4, refund_amt: 18500.00, dispute_cnt: 0, pre_dispute_cnt: 0, withdraw_pending: 0,
+        hours: [
+          { h: '00:00', inAmt: 82000,  outAmt: 32000, rate: 98.2, cnt: 45 },
+          { h: '02:00', inAmt: 64000,  outAmt: 24000, rate: 98.0, cnt: 36 },
+          { h: '04:00', inAmt: 58000,  outAmt: 22000, rate: 98.1, cnt: 32 },
+          { h: '06:00', inAmt: 94000,  outAmt: 39000, rate: 98.3, cnt: 52 },
+          { h: '08:00', inAmt: 196000, outAmt: 78000, rate: 98.4, cnt: 108 },
+          { h: '10:00', inAmt: 312000, outAmt: 128000, rate: 98.2, cnt: 172 },
+          { h: '12:00', inAmt: 386000, outAmt: 158000, rate: 97.9, cnt: 212 },
+          { h: '14:00', inAmt: 428000, outAmt: 174000, rate: 98.0, cnt: 236 },
+          { h: '16:00', inAmt: 446000, outAmt: 182000, rate: 98.1, cnt: 248 },
+          { h: '18:00', inAmt: 398000, outAmt: 162000, rate: 98.2, cnt: 218 },
+          { h: '20:00', inAmt: 318000, outAmt: 124000, rate: 98.1, cnt: 176 },
+          { h: '21:00', inAmt: 182000, outAmt: 62000,  rate: 98.0, cnt: 105 },
+        ],
+        methods: [
+          { code: 'SPEI', name: 'Mexico SPEI Real-Time', amt: 3842000, pct: 92.6, cnt: 1812, rate: 98.42, rtt: '212ms' },
+          { code: 'BANK_TRANSFER', name: 'MX Local Bank', amt: 307000, pct: 7.4, cnt: 140, rate: 96.80, rtt: '360ms' },
+        ],
+        channels: [
+          { name: 'HAIPAY_MX', mid: 'MID_HP_MX_01', inAmt: 2964000, outAmt: 1185000, rate: 98.35, rtt: '212ms', status: 'normal' },
+        ],
+        merchants: [
+          { no: 'M1098', name: 'NovaPay Latam Retail', inAmt: 2214000, outAmt: 895000, rate: 98.26, profit: 39120.00 },
+          { no: 'M1090', name: '1090_rapidcama', inAmt: 750000, outAmt: 290000, rate: 97.81, profit: 12800.00 },
+        ],
+      },
+    };
+
+    const LIVE_FEED = [
+      { ico: '🚨', bg: '#fff1f2', title: 'M1104 当月拒付率升至 0.94%，触发严重预警 AL26121000901', meta: '21:14 · 风控预警', badge: 'CRITICAL', cls: 'badge-err', menu: 'risk-alerts' },
+      { ico: '📦', bg: '#fffbeb', title: '批量代付 PB2612100009（82,500 BRL / 5 笔）等待运营复核放行', meta: '21:05 · 批量代付', badge: '待确认', cls: 'badge-warn', menu: 'payout-batches' },
+      { ico: '🚫', bg: '#fff1f2', title: '事前风控拦截高危卡指纹订单 PI261210008915（860 EUR · 94分）', meta: '20:52 · 风控评估', badge: '已拦截', cls: 'badge-err', menu: 'risk-alerts' },
+      { ico: '💸', bg: '#ecfdf5', title: '代付单 PO261210004812（18,500 BRL · PIX）上游回执出款成功', meta: '20:47 · 代付清算', badge: '已出款', cls: 'badge-ok', menu: 'payout' },
+      { ico: '💳', bg: '#eef0ff', title: '代收单 PI261210008912（1,250 BRL · PIX）秒级回调入账', meta: '20:45 · 代收网关', badge: '已支付', cls: 'badge-indigo', menu: 'payin' },
+      { ico: '⚡', bg: '#fffbeb', title: 'STRIPE_EU 超时触发半开降级，路由已切流 70% 至备用通道', meta: '14:22 · 熔断监控', badge: '已切流', cls: 'badge-warn', menu: 'circuit-breaker' },
+    ];
+
+    let activeCur = 'BRL';
+    let chartMode = 'amount';
+
+    function fmtAmt(n) {
+      return Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+    function fmtShort(n) {
+      if (n >= 1000000) return (n / 1000000).toFixed(2) + 'M';
+      if (n >= 1000) return (n / 1000).toFixed(1) + 'K';
+      return String(n);
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = msg;
+      t.classList.add('show');
+      clearTimeout(window.__tt);
+      window.__tt = setTimeout(() => t.classList.remove('show'), 2400);
+    }
+
     function openMenu(key) {
       if (window.parent !== window) {
         window.parent.postMessage({ type: 'admin:open-menu', key }, '*');
       }
     }
+
+    function selectCurrency(cur) {
+      activeCur = cur;
+      renderAll();
+    }
+
+    function setChartMode(mode) {
+      chartMode = mode;
+      document.querySelectorAll('.seg-btn').forEach((b) => b.classList.toggle('active', b.dataset.mode === mode));
+      renderChart();
+    }
+
+    function renderCurStrip() {
+      const curs = ['BRL', 'USD', 'EUR', 'MXN'];
+      document.getElementById('cur-strip').innerHTML = curs.map((c) => {
+        const d = TODAY_DATA[c];
+        return `
+          <div class="cur-card ${c === activeCur ? 'active' : ''}" onclick="selectCurrency('${c}')">
+            <div class="cur-head">
+              <span class="cur-code"><span class="badge ${c === activeCur ? 'badge-indigo' : 'badge-slate'} mono">${c}</span><span>${d.name}</span></span>
+              <span class="mono" style="font-size:11.5px;font-weight:700;color:${d.payin_rate >= 96 ? '#047857' : '#b45309'};">${d.payin_rate.toFixed(2)}%</span>
+            </div>
+            <div class="cur-stats">
+              <div>今日代收<strong class="mono">${d.symbol}${fmtShort(d.payin_amt)}</strong></div>
+              <div>今日代付<strong class="mono">${d.symbol}${fmtShort(d.payout_amt)}</strong></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderKpis() {
+      const d = TODAY_DATA[activeCur];
+      const up = d.payin_yoy.startsWith('+');
+      document.getElementById('kpi-grid').innerHTML = `
+        <div class="card kpi-card" onclick="openMenu('payin')">
+          <div class="kpi-head"><span>今日代收成交额 (${activeCur})</span><span class="badge badge-indigo">PayIn</span></div>
+          <div class="kpi-val mono">${d.symbol}${fmtAmt(d.payin_amt)}</div>
+          <div class="kpi-sub"><span>成功 <strong class="mono">${d.payin_cnt.toLocaleString('en-US')}</strong> / ${d.payin_total_req.toLocaleString('en-US')} 笔</span><span class="${up ? 'trend-up' : 'trend-down'}">较昨日 ${d.payin_yoy}</span></div>
+          <div class="kpi-foot"><span>拉单失败 ${d.payin_create_fail} 笔</span><span style="color:#4f46e5;font-weight:600;">代收订单 →</span></div>
+        </div>
+
+        <div class="card kpi-card" onclick="openMenu('payin')">
+          <div class="kpi-head"><span>今日代收支付成功率</span><span class="badge ${d.payin_rate >= 96 ? 'badge-ok' : 'badge-warn'} badge-dot">${d.payin_rate >= 96 ? '健康' : '需关注'}</span></div>
+          <div class="kpi-val mono" style="color:${d.payin_rate >= 96 ? '#047857' : '#b45309'};">${d.payin_rate.toFixed(2)}%</div>
+          <div class="kpi-sub"><span>过滤商户侧非法参数后真实转化率</span></div>
+          <div class="kpi-foot"><span>目标健康线 ≥ 96.00%</span><span style="color:#4f46e5;font-weight:600;">失败排查 →</span></div>
+        </div>
+
+        <div class="card kpi-card" onclick="openMenu('payout')">
+          <div class="kpi-head"><span>今日代付出款额 (${activeCur})</span><span class="badge badge-ok">PayOut</span></div>
+          <div class="kpi-val mono">${d.symbol}${fmtAmt(d.payout_amt)}</div>
+          <div class="kpi-sub"><span>成功 <strong class="mono">${d.payout_cnt}</strong> 笔 · 出款处理中 <strong class="mono" style="color:#4f46e5;">${d.payout_proc}</strong> 笔</span></div>
+          <div class="kpi-foot"><span>一笔一冻 · 明确终态才退回</span><span style="color:#4f46e5;font-weight:600;">代付审单 →</span></div>
+        </div>
+
+        <div class="card kpi-card" onclick="openMenu('payout')">
+          <div class="kpi-head"><span>今日代付成功率与均耗时</span><span class="badge badge-ok badge-dot">Fast</span></div>
+          <div class="kpi-val mono" style="color:#047857;">${d.payout_rate.toFixed(2)}%</div>
+          <div class="kpi-sub"><span>平均端到端出款耗时 <strong class="mono">${d.payout_avg_s}</strong></span></div>
+          <div class="kpi-foot"><span>含单笔 API 与批量代付批次</span><span style="color:#4f46e5;font-weight:600;">批量批次 →</span></div>
+        </div>
+
+        <div class="card kpi-card" onclick="openMenu('report-trade-profit')">
+          <div class="kpi-head"><span>今日平台净毛利 (${activeCur})</span><span class="badge badge-indigo">Profit ${d.profit_margin}</span></div>
+          <div class="kpi-val mono" style="color:#4f46e5;">${d.symbol}${fmtAmt(d.profit_amt)}</div>
+          <div class="kpi-sub mono" style="font-size:11.5px;">费 ${fmtShort(d.mch_fee)} − 成本 ${fmtShort(d.ch_cost)} − 返佣 ${fmtShort(d.agent_comm)} + 返利 ${fmtShort(d.rebate)}</div>
+          <div class="kpi-foot"><span>实时快照汇总</span><span style="color:#4f46e5;font-weight:600;">毛利报表 →</span></div>
+        </div>
+
+        <div class="card kpi-card" onclick="openMenu('payin-disputes')">
+          <div class="kpi-head"><span>今日售后与风险事件</span><span class="badge ${d.dispute_cnt > 1 ? 'badge-err' : 'badge-warn'}">After-Sales</span></div>
+          <div class="kpi-val mono" style="font-size:19px;">退款 ${d.refund_cnt} · 拒付 ${d.dispute_cnt}</div>
+          <div class="kpi-sub"><span>退款额 <strong class="mono">${d.symbol}${fmtShort(d.refund_amt)}</strong> · 预拒付 <strong class="mono">${d.pre_dispute_cnt}</strong> · 待审提现 <strong class="mono">${d.withdraw_pending}</strong></span></div>
+          <div class="kpi-foot"><span>退款转争议自动防双扣</span><span style="color:#4f46e5;font-weight:600;">拒付管理 →</span></div>
+        </div>
+      `;
+    }
+
+    function renderChart() {
+      const d = TODAY_DATA[activeCur];
+      document.getElementById('chart-cur-lbl').textContent = activeCur;
+      const svg = document.getElementById('hourly-svg');
+      const tip = document.getElementById('chart-tip');
+      tip.style.display = 'none';
+
+      const padL = 52, padR = 16, padT = 18, padB = 30;
+      const W = 760, H = 230;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+      const step = plotW / d.hours.length;
+
+      let html = '';
+      if (chartMode === 'amount') {
+        const maxVal = Math.max(...d.hours.map((x) => Math.max(x.inAmt, x.outAmt))) * 1.15;
+        // 4 条横向网格线
+        for (let i = 0; i <= 3; i++) {
+          const y = padT + (plotH * i) / 3;
+          const v = maxVal * (1 - i / 3);
+          html += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#eef1f6" stroke-width="1"/>`;
+          html += `<text x="${padL - 8}" y="${y + 4}" text-anchor="end" fill="#94a3b8" font-size="10.5" class="mono">${fmtShort(v)}</text>`;
+        }
+        d.hours.forEach((pt, idx) => {
+          const cx = padL + idx * step + step / 2;
+          const hIn = Math.max(4, (pt.inAmt / maxVal) * plotH);
+          const hOut = Math.max(4, (pt.outAmt / maxVal) * plotH);
+          const bw = Math.min(18, step * 0.34);
+          html += `
+            <g class="h-bar" data-idx="${idx}" style="cursor:pointer;">
+              <rect x="${cx - bw - 2}" y="${padT + plotH - hIn}" width="${bw}" height="${hIn}" rx="4" fill="#6366f1"/>
+              <rect x="${cx + 2}" y="${padT + plotH - hOut}" width="${bw}" height="${hOut}" rx="4" fill="#10b981"/>
+              <rect x="${padL + idx * step}" y="${padT}" width="${step}" height="${plotH}" fill="transparent"/>
+              <text x="${cx}" y="${H - 10}" text-anchor="middle" fill="#64748b" font-size="10.5" class="mono">${pt.h}</text>
+            </g>
+          `;
+        });
+        document.getElementById('chart-legend').innerHTML = `
+          <span><i class="leg-dot" style="background:#6366f1;"></i>今日代收成交额 (${activeCur})</span>
+          <span><i class="leg-dot" style="background:#10b981;"></i>今日代付出款额 (${activeCur})</span>
+        `;
+      } else {
+        const minR = 85, maxR = 100;
+        for (let i = 0; i <= 3; i++) {
+          const y = padT + (plotH * i) / 3;
+          const v = maxR - ((maxR - minR) * i) / 3;
+          html += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#eef1f6" stroke-width="1"/>`;
+          html += `<text x="${padL - 8}" y="${y + 4}" text-anchor="end" fill="#94a3b8" font-size="10.5" class="mono">${v.toFixed(0)}%</text>`;
+        }
+        // 96% 健康预警虚线
+        const y96 = padT + ((maxR - 96) / (maxR - minR)) * plotH;
+        html += `<line x1="${padL}" y1="${y96}" x2="${W - padR}" y2="${y96}" stroke="#f59e0b" stroke-dasharray="4 4" stroke-width="1.2"/>`;
+
+        const pts = d.hours.map((pt, idx) => {
+          const x = padL + idx * step + step / 2;
+          const y = padT + ((maxR - Math.max(minR, pt.rate)) / (maxR - minR)) * plotH;
+          return { x, y, pt, idx };
+        });
+        const pathD = pts.map((p, i) => (i === 0 ? `M${p.x} ${p.y}` : `L${p.x} ${p.y}`)).join(' ');
+        html += `<path d="${pathD}" fill="none" stroke="#6366f1" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`;
+        pts.forEach((p) => {
+          html += `
+            <g class="h-bar" data-idx="${p.idx}" style="cursor:pointer;">
+              <circle cx="${p.x}" cy="${p.y}" r="4.5" fill="${p.pt.rate < 96 ? '#ef4444' : '#6366f1'}" stroke="#fff" stroke-width="1.6"/>
+              <rect x="${padL + p.idx * step}" y="${padT}" width="${step}" height="${plotH}" fill="transparent"/>
+              <text x="${p.x}" y="${H - 10}" text-anchor="middle" fill="#64748b" font-size="10.5" class="mono">${p.pt.h}</text>
+            </g>
+          `;
+        });
+        document.getElementById('chart-legend').innerHTML = `
+          <span><i class="leg-dot" style="background:#6366f1;"></i>逐小时代收支付成功率 (%)</span>
+          <span><i class="leg-dot" style="background:#f59e0b;"></i>96% 健康参考线</span>
+        `;
+      }
+
+      svg.innerHTML = html;
+      svg.querySelectorAll('.h-bar').forEach((g) => {
+        g.addEventListener('mouseenter', () => {
+          const pt = d.hours[Number(g.dataset.idx)];
+          tip.innerHTML = `<div><strong>${pt.h} 时段 (${activeCur})</strong></div><div>代收：${d.symbol}${fmtAmt(pt.inAmt)} (${pt.cnt} 笔)</div><div>代付：${d.symbol}${fmtAmt(pt.outAmt)}</div><div>成功率：${pt.rate.toFixed(1)}%</div>`;
+          tip.style.display = 'block';
+        });
+      });
+      svg.onmouseleave = () => { tip.style.display = 'none'; };
+    }
+
+    function renderMethods() {
+      const d = TODAY_DATA[activeCur];
+      document.getElementById('pm-cur-lbl').textContent = activeCur;
+      document.getElementById('pm-list').innerHTML = d.methods.map((m) => `
+        <div>
+          <div class="pm-row-head">
+            <span><strong class="mono" style="color:#0f172a;">${m.code}</strong> <span style="font-size:11.5px;color:#64748b;">${m.name}</span></span>
+            <strong class="mono" style="color:#4f46e5;">${d.symbol}${fmtShort(m.amt)} (${m.pct}%)</strong>
+          </div>
+          <div class="pm-bar"><div class="pm-fill" style="width:${m.pct}%;"></div></div>
+          <div class="pm-meta mono">
+            <span>${m.cnt.toLocaleString('en-US')} 笔 · 均耗时 ${m.rtt}</span>
+            <span style="color:${m.rate >= 96 ? '#047857' : '#b45309'};font-weight:700;">成功率 ${m.rate.toFixed(2)}%</span>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderChannelsAndMerchants() {
+      const d = TODAY_DATA[activeCur];
+      document.getElementById('ch-cur-lbl').textContent = activeCur;
+      document.getElementById('mch-cur-lbl').textContent = activeCur;
+
+      document.getElementById('ch-tbody').innerHTML = d.channels.map((ch) => `
+        <tr>
+          <td>
+            <div style="font-weight:700;color:#0f172a;">${ch.name}</div>
+            <div class="sub-txt mono">${ch.mid}</div>
+          </td>
+          <td class="mono">
+            <div>收 ${d.symbol}${fmtShort(ch.inAmt)}</div>
+            <div class="sub-txt">付 ${d.symbol}${fmtShort(ch.outAmt)}</div>
+          </td>
+          <td class="mono" style="font-weight:700;color:${ch.rate >= 96 ? '#047857' : '#b45309'};">${ch.rate.toFixed(2)}%</td>
+          <td class="mono">${ch.rtt}</td>
+          <td>${ch.status === 'normal'
+            ? '<span class="badge badge-ok badge-dot">健康</span>'
+            : '<span class="badge badge-warn badge-dot">半开降级</span>'}</td>
+        </tr>
+      `).join('');
+
+      document.getElementById('mch-tbody').innerHTML = d.merchants.map((m) => `
+        <tr>
+          <td>
+            <div style="font-weight:700;color:#0f172a;">${m.name}</div>
+            <div class="sub-txt mono">${m.no}</div>
+          </td>
+          <td class="mono" style="font-weight:600;">${d.symbol}${fmtShort(m.inAmt)}</td>
+          <td class="mono">${d.symbol}${fmtShort(m.outAmt)}</td>
+          <td class="mono" style="color:${m.rate >= 96 ? '#047857' : '#b45309'};font-weight:700;">${m.rate.toFixed(2)}%</td>
+          <td class="mono" style="font-weight:700;color:#4f46e5;">${d.symbol}${fmtAmt(m.profit)}</td>
+        </tr>
+      `).join('');
+    }
+
+    function renderFeed() {
+      document.getElementById('feed-list').innerHTML = LIVE_FEED.map((f) => `
+        <div class="feed-item" onclick="openMenu('${f.menu}')">
+          <div class="feed-left">
+            <div class="feed-ico" style="background:${f.bg};">${f.ico}</div>
+            <div style="min-width:0;">
+              <div class="feed-title">${f.title}</div>
+              <div class="sub-txt mono">${f.meta}</div>
+            </div>
+          </div>
+          <span class="badge ${f.cls}" style="flex-shrink:0;">${f.badge}</span>
+        </div>
+      `).join('');
+    }
+
+    function simulateTick() {
+      const d = TODAY_DATA[activeCur];
+      const deltaIn = Math.round(1200 + Math.random() * 4800);
+      const deltaOut = Math.round(600 + Math.random() * 2200);
+      d.payin_amt += deltaIn;
+      d.payin_cnt += 3;
+      d.payin_total_req += 3;
+      d.payout_amt += deltaOut;
+      d.payout_cnt += 1;
+      d.profit_amt += Number((deltaIn * 0.013).toFixed(2));
+      const lastH = d.hours[d.hours.length - 1];
+      lastH.inAmt += deltaIn;
+      lastH.outAmt += deltaOut;
+      lastH.cnt += 3;
+      document.getElementById('last-refresh').textContent = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+      renderAll();
+      showToast(`已拉取 ${activeCur} 最新当日交易快照 (+${d.symbol}${deltaIn.toLocaleString('en-US')})`);
+    }
+
+    function renderAll() {
+      renderCurStrip();
+      renderKpis();
+      renderChart();
+      renderMethods();
+      renderChannelsAndMerchants();
+    }
+
+    renderAll();
+    renderFeed();
   </script>
 </body>
 </html>

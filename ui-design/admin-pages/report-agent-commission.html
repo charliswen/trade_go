@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>代理返佣报表</title>
+  <link rel="stylesheet" href="../tokens.css" />
+  <style>
+    body { padding: 24px 28px 80px; background: var(--e-canvas); }
+    .page-header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 18px; }
+    .page-header h1 { margin: 4px 0 4px; font-size: 20px; font-weight: 700; color: #0f172a; }
+    .page-header p { margin: 0; font-size: 12.5px; color: #64748b; }
+
+    .mod-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+    .mod-tab { display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: 12px; border: 1px solid var(--e-border); background: #fff; color: #475569; font-size: 13px; font-weight: 600; cursor: pointer; }
+    .mod-tab.active { background: #eef0ff; border-color: #6366f1; color: #4f46e5; box-shadow: 0 3px 10px rgba(99,102,241,.13); }
+    .pane { display: none; }
+    .pane.active { display: block; }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-bottom: 16px; }
+    .kpi-card { padding: 16px 19px; display: flex; flex-direction: column; gap: 6px; }
+    .kpi-head { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: #64748b; font-weight: 500; }
+    .kpi-val { font-size: 22px; font-weight: 700; color: #0f172a; }
+    .kpi-foot { padding-top: 8px; border-top: 1px solid #f2f3f8; font-size: 11.5px; color: #64748b; display: flex; justify-content: space-between; align-items: center; }
+
+    .filter-card { padding: 13px 16px; margin-bottom: 14px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+    .filter-left { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: 1; }
+    .filter-card .select { height: 34px; font-size: 12.5px; }
+    .sub-id { font-size: 11px; color: #64748b; margin-top: 2px; }
+  </style>
+</head>
+<body>
+  <div class="watermark-overlay"></div>
+  <div style="position:relative;z-index:1;">
+    <div class="page-header">
+      <div>
+        <span class="badge badge-indigo badge-dot">AGENT COMMISSION · t_stats_agent_daily &amp; t_ledger_commission_statement</span>
+        <h1>代理返佣报表与周期结算</h1>
+        <p>实时汇总代理商与介绍人名下各下级商户的分润日报（支持底价差价模式与交易额抽佣模式），并按周/月生成含退款倒扣与起付门槛滚存的返佣结算单。</p>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="openMenu('report-trade-profit')">📊 交易与毛利报表</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="openMenu('report-exports')">📦 异步导出中心</button>
+      </div>
+    </div>
+
+    <div class="mod-tabs" role="tablist">
+      <button type="button" class="mod-tab active" data-tab="daily" onclick="switchTab('daily')">📈 代理分润日报 (<span id="cnt-daily">0</span>)</button>
+      <button type="button" class="mod-tab" data-tab="statements" onclick="switchTab('statements')">🧾 周期返佣结算单 (<span id="cnt-stmt">0</span>)</button>
+    </div>
+
+    <!-- 1. 代理分润日报 -->
+    <section id="pane-daily" class="pane active">
+      <div class="kpi-grid">
+        <div class="card kpi-card">
+          <div class="kpi-head"><span>累计应计分润（USD 折算参考）</span><span class="badge badge-ok">Comm Ref</span></div>
+          <div class="kpi-val mono" style="color:#047857;" id="kpi-comm-usd">$0.00</div>
+          <div class="kpi-foot"><span id="kpi-orders">计佣交易 0 笔</span><span>原币分列计提</span></div>
+        </div>
+        <div class="card kpi-card">
+          <div class="kpi-head"><span>待财务复核结算单</span><span class="badge badge-warn badge-dot">Pending Audit</span></div>
+          <div class="kpi-val mono" style="color:#b45309;" id="kpi-st-review">0</div>
+          <div class="kpi-foot"><span>审核后入托管余额或打款</span><a href="javascript:void(0)" onclick="switchTab('statements')" style="color:#b45309;font-weight:600;">去审核结算单 →</a></div>
+        </div>
+        <div class="card kpi-card">
+          <div class="kpi-head"><span>已审待打款结算单</span><span class="badge badge-indigo badge-dot">To Pay</span></div>
+          <div class="kpi-val mono" style="color:#4f46e5;" id="kpi-st-pay">0</div>
+          <div class="kpi-foot"><span>支持托管入账或 USDT 线下打款</span><a href="javascript:void(0)" onclick="switchTab('statements')" style="color:#4f46e5;font-weight:600;">查看打款项 →</a></div>
+        </div>
+        <div class="card kpi-card">
+          <div class="kpi-head"><span>未达门槛滚存下期</span><span class="badge badge-slate">Carry Over</span></div>
+          <div class="kpi-val mono" id="kpi-st-carry">0</div>
+          <div class="kpi-foot"><span>自动结转至下一结算周期</span><span>零坏账防超发</span></div>
+        </div>
+      </div>
+
+      <div class="card filter-card">
+        <div class="filter-left">
+          <select id="d-agent" class="select" style="width:210px;" onchange="renderDaily()">
+            <option value="">代理 / 介绍人：全部</option>
+            <option value="A2001">A2001 · LatamBridge Partners</option>
+            <option value="A2002">A2002 · EuroPay Referrals</option>
+          </select>
+          <select id="d-biz" class="select" style="width:125px;" onchange="renderDaily()">
+            <option value="">业务：全部</option>
+            <option value="1">代收 (PayIn)</option>
+            <option value="2">代付 (PayOut)</option>
+          </select>
+          <select id="d-ccy" class="select" style="width:120px;" onchange="renderDaily()">
+            <option value="">币种：全部</option>
+            <option value="USD">USD</option><option value="MXN">MXN</option><option value="EUR">EUR</option>
+          </select>
+          <select id="d-date" class="select" style="width:135px;" onchange="renderDaily()">
+            <option value="">日期：全部</option>
+            <option value="2026-12-10">2026-12-10</option>
+            <option value="2026-12-09">2026-12-09</option>
+          </select>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-primary btn-sm" onclick="triggerAsyncExport()">📦 创建异步导出</button>
+          <button type="button" class="btn btn-soft btn-sm" onclick="exportDailyCsv()">⬇ 导出 CSV</button>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>统计日期</th>
+              <th>代理 / 介绍人</th>
+              <th>贡献交易下级商户</th>
+              <th>业务 / 币种</th>
+              <th>计佣笔数与交易额（原币）</th>
+              <th>应计分润（原币）</th>
+              <th>折算 USD 参考</th>
+            </tr>
+          </thead>
+          <tbody id="daily-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 2. 周期返佣结算单 -->
+    <section id="pane-statements" class="pane">
+      <div class="card filter-card">
+        <div class="filter-left">
+          <select id="s-status" class="select" style="width:185px;" onchange="renderStatements()">
+            <option value="">结算状态：全部</option>
+            <option value="1">1 · 待财务复核</option>
+            <option value="2">2 · 已通过待打款</option>
+            <option value="3">3 · 已入余额/已打款完结</option>
+            <option value="4">4 · 未达门槛滚存下期</option>
+          </select>
+          <select id="s-mode" class="select" style="width:180px;" onchange="renderStatements()">
+            <option value="">发放方式：全部</option>
+            <option value="1">1 · 入托管可用余额</option>
+            <option value="2">2 · 财务线下/USDT 打款</option>
+          </select>
+        </div>
+        <span style="font-size:12px;color:#64748b;">公式：净应付额 = 上期滚存转入 + 本期正向计提 − 本期退款/拒付倒扣 ± 人工调整。</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>结算单号 / 账期</th>
+              <th>受益人（代理/介绍人）</th>
+              <th>计佣与倒扣笔数</th>
+              <th>净应付额拆解（原币）</th>
+              <th>发放方式与实付金额</th>
+              <th>状态 / 凭证号</th>
+              <th style="text-align:right;">财务操作</th>
+            </tr>
+          </thead>
+          <tbody id="stmt-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script src="./reports-data.js"></script>
+  <script>
+    const rs = window.tradegoReportStore;
+    const DAILY = window.TRADEGO_REPORT_AGENT_DAILY;
+    let STMTS = rs.load('tradego_commission_statements', window.TRADEGO_COMMISSION_STATEMENTS);
+
+    const CYCLE = { 2: '日结', 3: '周结', 4: '双周结', 5: '月结' };
+    const ST_META = {
+      1: ['待财务复核', 'badge-warn'],
+      2: ['已通过待打款', 'badge-indigo'],
+      3: ['已发放完结', 'badge-ok'],
+      4: ['未达门槛滚存下期', 'badge-slate'],
+      5: ['已驳回/作废', 'badge-err'],
+    };
+
+    function toast(message) { if (window.parent !== window) window.parent.postMessage({ type: 'admin:toast', message }, '*'); else alert(message); }
+    function openMenu(key) { if (window.parent !== window) window.parent.postMessage({ type: 'admin:open-menu', key }, '*'); else location.href = `./${key}.html`; }
+    function switchTab(tab) {
+      document.querySelectorAll('.mod-tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+      document.querySelectorAll('.pane').forEach((p) => p.classList.toggle('active', p.id === 'pane-' + tab));
+    }
+
+    function updateKpis(filteredDaily) {
+      document.getElementById('cnt-daily').textContent = DAILY.length;
+      document.getElementById('cnt-stmt').textContent = STMTS.length;
+      const sumUsd = filteredDaily.reduce((s, r) => s + Number(r.comm_amount_usd), 0);
+      const sumOrd = filteredDaily.reduce((s, r) => s + r.order_count, 0);
+      document.getElementById('kpi-comm-usd').textContent = '$' + rs.fmtNum(sumUsd);
+      document.getElementById('kpi-orders').textContent = `计佣交易 ${sumOrd.toLocaleString()} 笔`;
+      document.getElementById('kpi-st-review').textContent = STMTS.filter((s) => s.status === 1).length;
+      document.getElementById('kpi-st-pay').textContent = STMTS.filter((s) => s.status === 2).length;
+      document.getElementById('kpi-st-carry').textContent = STMTS.filter((s) => s.status === 4).length;
+    }
+
+    function getFilteredDaily() {
+      const ag = document.getElementById('d-agent').value;
+      const biz = document.getElementById('d-biz').value;
+      const ccy = document.getElementById('d-ccy').value;
+      const dt = document.getElementById('d-date').value;
+      return DAILY.filter((r) => (!ag || r.agent_no === ag) && (!biz || String(r.biz_type) === biz) && (!ccy || r.currency === ccy) && (!dt || r.stat_date === dt));
+    }
+
+    function renderDaily() {
+      const list = getFilteredDaily();
+      updateKpis(list);
+      document.getElementById('daily-tbody').innerHTML = list.map((r) => `
+        <tr>
+          <td class="mono" style="font-weight:700;">${rs.esc(r.stat_date)}</td>
+          <td><strong>${rs.esc(r.agent_no)}</strong><div class="sub-id">${rs.esc(r.agent_name)}</div></td>
+          <td><strong>${rs.esc(r.merchant_no)}</strong><div class="sub-id">${rs.esc(r.merchant_name)}</div></td>
+          <td><span class="badge ${r.biz_type === 1 ? 'badge-indigo' : 'badge-warn'}">${r.biz_type === 1 ? '代收' : '代付'}</span> <strong class="mono" style="margin-left:4px;">${rs.esc(r.currency)}</strong></td>
+          <td class="mono">${r.order_count} 笔 · <strong>${rs.fmtNum(r.success_amount)} ${rs.esc(r.currency)}</strong></td>
+          <td class="mono" style="font-weight:700;color:#047857;">+${rs.fmtNum(r.comm_amount)} ${rs.esc(r.currency)}</td>
+          <td class="mono" style="font-weight:700;">$${rs.fmtNum(r.comm_amount_usd)}<div class="sub-id">汇 ${rs.esc(r.usd_fx_rate)}</div></td>
+        </tr>
+      `).join('') || '<tr><td colspan="7" style="text-align:center;color:#94a3b8;padding:24px;">暂无分润日报记录</td></tr>';
+    }
+
+    function renderStatements() {
+      const stF = document.getElementById('s-status').value;
+      const mdF = document.getElementById('s-mode').value;
+      const list = STMTS.filter((s) => (!stF || String(s.status) === stF) && (!mdF || String(s.payout_mode) === mdF));
+      document.getElementById('stmt-tbody').innerHTML = list.map((s) => {
+        const sm = ST_META[s.status] || ['未知', 'badge-slate'];
+        return `
+          <tr>
+            <td>
+              <strong class="mono" style="color:#4f46e5;">${rs.esc(s.statement_no)}</strong>
+              <div class="sub-id"><span class="badge badge-slate" style="font-size:10px;">${CYCLE[s.settle_cycle] || ''}</span> <span class="mono">${rs.esc(s.period_key)}</span></div>
+            </td>
+            <td>
+              <span class="badge ${s.beneficiary_type === 1 ? 'badge-indigo' : 'badge-ok'}" style="font-size:10px;">${s.beneficiary_type === 1 ? '代理' : '介绍人'}</span>
+              <strong style="margin-left:4px;">${rs.esc(s.beneficiary_no)}</strong>
+              <div class="sub-id">${rs.esc(s.beneficiary_name)}</div>
+            </td>
+            <td class="mono" style="font-size:12px;">计佣 ${s.trade_count} 笔<div class="sub-id" style="color:#be123c;">倒扣 ${s.clawback_count} 笔</div></td>
+            <td class="mono" style="font-size:11.5px;">
+              <div>正 ${rs.fmtNum(s.gross_comm_amount)} − 扣 ${rs.fmtNum(s.clawback_amount)} + 滚入 ${rs.fmtNum(s.carry_over_in_amount)}</div>
+              <div class="sub-id">净应付 <strong style="color:#047857;">${rs.fmtNum(s.net_payable_amount)} ${rs.esc(s.currency)}</strong>（门槛 ${rs.fmtNum(s.min_payout_threshold)}）</div>
+            </td>
+            <td class="mono" style="font-size:12px;">
+              <span class="badge ${s.payout_mode === 1 ? 'badge-indigo' : 'badge-warn'}" style="font-size:10px;">${s.payout_mode === 1 ? '入托管余额' : '线下/USDT 打款'}</span>
+              <div class="sub-id">实发 <strong>${rs.fmtNum(s.payout_amount)} ${rs.esc(s.payout_currency)}</strong></div>
+            </td>
+            <td>
+              <span class="badge ${sm[1]} badge-dot">${sm[0]}</span>
+              ${s.journal_no ? `<div class="sub-id mono">凭证 ${rs.esc(s.journal_no)}</div>` : ''}
+              ${s.voucher_url ? `<div class="sub-id mono" style="color:#047857;">Tx ${rs.esc(s.voucher_url)}</div>` : ''}
+            </td>
+            <td style="text-align:right;white-space:nowrap;">
+              ${s.status === 1 ? `<button type="button" class="btn btn-primary btn-sm" onclick="approveStmt('${rs.esc(s.statement_no)}')">✓ 财务复核通过</button>` : ''}
+              ${s.status === 2 ? `<button type="button" class="btn btn-primary btn-sm" onclick="payStmt('${rs.esc(s.statement_no)}')">💸 确认发放入账</button>` : ''}
+              ${s.status >= 3 ? '<span style="font-size:12px;color:#94a3b8;">已完结</span>' : ''}
+            </td>
+          </tr>
+        `;
+      }).join('') || '<tr><td colspan="7" style="text-align:center;color:#94a3b8;padding:24px;">暂无返佣结算单</td></tr>';
+      updateKpis(getFilteredDaily());
+    }
+
+    function approveStmt(no) {
+      const s = STMTS.find((x) => x.statement_no === no);
+      if (!s || s.status !== 1) return;
+      s.status = 2;
+      s.reviewer = 'fin_lead';
+      rs.save('tradego_commission_statements', STMTS);
+      renderStatements();
+      toast(`返佣结算单 ${no} 财务复核通过，进入待发放队列`);
+    }
+
+    function payStmt(no) {
+      const s = STMTS.find((x) => x.statement_no === no);
+      if (!s || s.status !== 2) return;
+      if (s.payout_mode === 2) {
+        const tx = prompt('请输入 USDT 链上 TxHash 或银行打款回单号：', '0x9b4c...e28a (TRC20)');
+        if (!tx) return;
+        s.voucher_url = tx;
+      } else {
+        s.journal_no = 'LD261210' + Math.floor(10000 + Math.random() * 89999);
+      }
+      s.status = 3;
+      s.paid_by = 'fin_lead';
+      rs.save('tradego_commission_statements', STMTS);
+      renderStatements();
+      toast(`返佣结算单 ${no} 已发放完结（${s.payout_mode === 1 ? '已入托管余额 ' + s.journal_no : '打款回单 ' + s.voucher_url}）`);
+    }
+
+    function triggerAsyncExport() {
+      const list = getFilteredDaily();
+      const no = rs.createExportTask('AGENT_COMMISSION_DAILY', '代理商分润与返佣报表', {
+        agent: document.getElementById('d-agent').value || 'ALL',
+        currency: document.getElementById('d-ccy').value || 'ALL',
+      }, list.length, 'xlsx');
+      toast(`已创建异步导出任务 ${no}，可前往「📦 异步导出中心」查看`);
+    }
+
+    function exportDailyCsv() {
+      const list = getFilteredDaily();
+      const head = ['日期', '代理编号', '代理名称', '下级商户', '业务', '币种', '计佣笔数', '成功交易额', '分润金额', '折算USD'];
+      const rows = list.map((r) => [r.stat_date, r.agent_no, r.agent_name, r.merchant_no, r.biz_type === 1 ? '代收' : '代付', r.currency, r.order_count, r.success_amount, r.comm_amount, r.comm_amount_usd]);
+      const csv = '\uFEFF' + [head, ...rows].map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+      a.download = `report_agent_comm_${Date.now()}.csv`;
+      a.click();
+      toast(`已导出 ${list.length} 条代理分润日报 CSV`);
+    }
+
+    renderDaily();
+    renderStatements();
+  </script>
+</body>
+</html>

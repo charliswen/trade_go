@@ -1,0 +1,1549 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>商户资金调拨（内充 · 互转 · 调账 · 预支）</title>
+  <link rel="stylesheet" href="../tokens.css" />
+  <style>
+    body { padding: 24px 28px 80px; background: var(--e-canvas); }
+    .page-header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 18px; }
+    .page-header h1 { margin: 4px 0 4px; font-size: 20px; font-weight: 700; color: #0f172a; }
+    .page-header p { margin: 0; font-size: 12.5px; color: #64748b; }
+
+    /* 四大资金模块切换 Tab */
+    .mod-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+    .mod-tab {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 9px 16px; border-radius: 12px; border: 1px solid var(--e-border);
+      background: #fff; color: #475569; font-size: 13px; font-weight: 600;
+      cursor: pointer; transition: all .14s ease;
+    }
+    .mod-tab:hover { border-color: #c7ceff; color: #1e293b; }
+    .mod-tab.active { background: #eef0ff; border-color: #6366f1; color: #4f46e5; box-shadow: 0 3px 10px rgba(99,102,241,.13); }
+    .tab-badge { padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 700; background: #fff1f2; color: #be123c; }
+    .tab-badge.zero { background: #f1f5f9; color: #94a3b8; }
+
+    .pane { display: none; }
+    .pane.active { display: block; }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(205px, 1fr)); gap: 14px; margin-bottom: 16px; }
+    .kpi-card { padding: 16px 19px; display: flex; flex-direction: column; gap: 6px; }
+    .kpi-head { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: #64748b; font-weight: 500; }
+    .kpi-val { font-size: 23px; font-weight: 700; color: #0f172a; }
+    .kpi-foot { padding-top: 8px; border-top: 1px solid #f2f3f8; font-size: 11.5px; color: #64748b; display: flex; justify-content: space-between; align-items: center; }
+
+    .filter-bar {
+      padding: 13px 16px; margin-bottom: 14px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .filter-left { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: 1; }
+    .filter-bar .input, .filter-bar .select { height: 34px; font-size: 12.5px; }
+
+    .dir-inc { color: #047857; font-weight: 700; }
+    .dir-dec { color: #be123c; font-weight: 700; }
+    .amt-big { font-size: 13.5px; font-weight: 700; color: #0f172a; }
+    .merchant-link { color: #4f46e5; font-weight: 700; cursor: pointer; text-decoration: none; }
+    .merchant-link:hover { text-decoration: underline; }
+
+    /* 还款进度条 */
+    .prog-track { width: 120px; height: 6px; border-radius: 999px; background: #eef0f8; overflow: hidden; margin-top: 4px; }
+    .prog-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #6366f1, #10b981); }
+
+    /* 抽屉与表单 */
+    .drawer-backdrop {
+      display: none; position: fixed; inset: 0; z-index: 60;
+      background: rgba(15,23,42,.36); backdrop-filter: blur(3px);
+      justify-content: flex-end;
+    }
+    .drawer-backdrop.open { display: flex; }
+    .drawer-panel {
+      width: min(560px, 96vw); height: 100vh; background: #fff;
+      box-shadow: -12px 0 36px rgba(15,23,42,.16);
+      display: flex; flex-direction: column;
+    }
+    .drawer-head {
+      padding: 18px 22px; border-bottom: 1px solid var(--e-border);
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .drawer-body { padding: 18px 22px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 14px; }
+    .drawer-foot {
+      padding: 14px 22px; border-top: 1px solid var(--e-border); background: #fafbfd;
+      display: flex; justify-content: flex-end; gap: 8px;
+    }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    .field label { display: block; font-size: 12px; font-weight: 500; color: #475569; margin-bottom: 5px; }
+    .field .input, .field .select { width: 100%; }
+    .field-hint { font-size: 11px; color: #94a3b8; margin-top: 4px; }
+
+    .preview-box {
+      padding: 12px 14px; border-radius: 12px; background: #f7f8ff; border: 1px solid #dfe3ff;
+      font-size: 12px; color: #3730a3; display: flex; flex-direction: column; gap: 6px;
+    }
+    .preview-box.warn { background: #fffbeb; border-color: #fde68a; color: #92400e; }
+    .preview-box.ok { background: #ecfdf5; border-color: #a7f3d0; color: #065f46; }
+    .preview-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+
+    .mode-pills { display: inline-flex; padding: 3px; border-radius: 10px; background: #f4f6fb; border: 1px solid var(--e-border); gap: 4px; }
+    .mode-pill {
+      border: none; background: transparent; padding: 6px 13px; border-radius: 7px;
+      font-size: 12px; font-weight: 600; color: #64748b; cursor: pointer;
+    }
+    .mode-pill.active { background: #fff; color: #4f46e5; box-shadow: 0 2px 6px rgba(15,23,42,.06); }
+
+    .entry-table { width: 100%; border-collapse: collapse; font-size: 12px; border: 1px solid var(--e-border); border-radius: 10px; overflow: hidden; }
+    .entry-table th { background: #f8f9fe; color: #64748b; padding: 7px 10px; text-align: left; border-bottom: 1px solid var(--e-border); }
+    .entry-table td { padding: 7px 10px; border-bottom: 1px solid #f1f2f8; }
+    .entry-table tr:last-child td { border-bottom: none; }
+
+    .icon-btn { width: 30px; height: 30px; border-radius: 8px; border: none; background: transparent; cursor: pointer; }
+    @media (max-width: 680px) { .grid-2 { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="watermark-overlay"></div>
+  <div style="position:relative;z-index:1;">
+    <div class="page-header">
+      <div>
+        <span class="badge badge-indigo badge-dot">MERCHANT TREASURY &amp; LEDGER OPERATIONS · trade_ledger</span>
+        <h1>商户资金调拨（内充 · 互转 · 调账 · 预支）</h1>
+        <p>遵循双人复核（Maker-Checker）与复式记账凭证原则；审核通过后自动生成账务凭证并实时更新商户六池余额。</p>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="openMerchantsPage()">🏢 返回商户列表</button>
+      </div>
+    </div>
+
+    <!-- 四大业务模块 Tab -->
+    <div class="mod-tabs" role="tablist">
+      <button type="button" class="mod-tab active" data-tab="deposit" onclick="switchTab('deposit')">
+        <span>💵 商户内充</span>
+        <span id="badge-dep-pending" class="tab-badge">待审 0</span>
+      </button>
+      <button type="button" class="mod-tab" data-tab="transfer" onclick="switchTab('transfer')">
+        <span>⇄ 余额互转 / 换汇</span>
+        <span id="badge-tr-pending" class="tab-badge">待审 0</span>
+      </button>
+      <button type="button" class="mod-tab" data-tab="adjust" onclick="switchTab('adjust')">
+        <span>⚖️ 人工调账</span>
+        <span id="badge-adj-pending" class="tab-badge">待审 0</span>
+      </button>
+      <button type="button" class="mod-tab" data-tab="advance" onclick="switchTab('advance')">
+        <span>🏦 预支台账</span>
+        <span id="badge-adv-open" class="tab-badge">待还 0</span>
+      </button>
+    </div>
+
+    <!-- ==================== 1. 商户内充 ==================== -->
+    <section id="pane-deposit" class="pane active">
+      <div class="kpi-grid">
+        <div class="card kpi-card">
+          <div class="kpi-head"><span>待财务审核内充单</span><span class="badge badge-warn badge-dot">待复核</span></div>
+          <div class="kpi-val mono" style="color:#b45309;" id="dep-kpi-pending">0</div>
+          <div class="kpi-foot"><span>核验打款水单后入可用池</span><a href="javascript:void(0)" onclick="document.getElementById('dep-f-status').value='1';renderDeposit()" style="color:#b45309;font-weight:600;">仅看待审 →</a></div>
+        </div>
+        <div class="card kpi-card">
+          <div class="kpi-head"><span>已入账内充单数</span><span class="badge badge-ok badge-dot">已入账</span></div>
+          <div class="kpi-val mono" style="color:#047857;" id="dep-kpi-done">0</div>
+          <div class="kpi-foot"><span id="dep-kpi-sum">已入账笔数统计</span><span>自动生成 LD 凭证</span></div>
+        </div>
+        <div class="card kpi-card">
+          <div class="kpi-head"><span>群指令发起占比</span><span class="badge badge-indigo">TG / Lark</span></div>
+          <div class="kpi-val mono" id="dep-kpi-im">0</div>
+          <div class="kpi-foot"><span>带 ext_request_id 防重审批</span><span>同步归档</span></div>
+        </div>
+        <div class="card kpi-card">
+          <div class="kpi-head"><span>已驳回 / 取消</span><span class="badge badge-err">风控拦截</span></div>
+          <div class="kpi-val mono" style="color:#be123c;" id="dep-kpi-rej">0</div>
+          <div class="kpi-foot"><span>如非同名付款方退款</span><span>留存驳回原因</span></div>
+        </div>
+      </div>
+
+      <div class="card filter-bar">
+        <div class="filter-left">
+          <input id="dep-f-kw" class="input" style="width:240px;" placeholder="搜索内充单号 / 商户 / 凭证 / 备注..." oninput="renderDeposit()" />
+          <select id="dep-f-merchant" class="select" style="width:210px;" onchange="renderDeposit()"></select>
+          <select id="dep-f-status" class="select" style="width:150px;" onchange="renderDeposit()">
+            <option value="0">状态：全部</option>
+            <option value="1">待财务审核</option>
+            <option value="2">已入账</option>
+            <option value="3">已驳回</option>
+          </select>
+          <select id="dep-f-source" class="select" style="width:155px;" onchange="renderDeposit()">
+            <option value="0">来源：全部</option>
+            <option value="1">运营后台</option>
+            <option value="2">Telegram 群指令</option>
+            <option value="3">Lark 群指令</option>
+          </select>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="resetDepositFilters()">重置</button>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" onclick="openDepositDrawer()">+ 发起商户内充</button>
+      </div>
+
+      <div class="card table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>内充单号 / 时间</th>
+              <th>入账商户</th>
+              <th>转入原币种 → 目标入账金额</th>
+              <th>来源渠道与付款凭证</th>
+              <th>状态 / 审核与凭证号</th>
+              <th class="text-right">操作</th>
+            </tr>
+          </thead>
+          <tbody id="dep-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ==================== 2. 余额互转 / 换汇 ==================== -->
+    <section id="pane-transfer" class="pane">
+      <div class="kpi-grid">
+        <div class="card kpi-card">
+          <div class="kpi-head"><span>待复核互转 / 换汇单</span><span class="badge badge-warn badge-dot">待复核</span></div>
+          <div class="kpi-val mono" style="color:#b45309;" id="tr-kpi-pending">0</div>
+          <div class="kpi-foot"><span>原子双边动账，防超额转出</span><a href="javascript:void(0)" onclick="document.getElementById('tr-f-status').value='1';renderTransfer()" style="color:#b45309;font-weight:600;">仅看待审 →</a></div>
+        </div>
+        <div class="card kpi-card">
+          <div class="kpi-head"><span>跨商户同币种互转</span><span class="badge badge-indigo">关联划转</span></div>
+          <div class="kpi-val mono" id="tr-kpi-inter">0</div>
+          <div class="kpi-foot"><span>代理 ↔ 商户 / 同集团划转</span><span>1:1 零损耗</span></div>
+        </div>
+        <div class="card kpi-card">
+          <div class="kpi-head"><span>跨币种换汇单</span><span class="badge badge-ok">t_ledger_fx_order</span></div>
+          <div class="kpi-val mono" style="color:#047857;" id="tr-kpi-fx">0</div>
+          <div class="kpi-foot"><span>含基准汇率与平台加点</span><span>实时结算</span></div>
+        </div>
+        <div class="card kpi-card">
+          <div class="kpi-head"><span>已完成入账单数</span><span class="badge badge-ok badge-dot">复式平衡</span></div>
+          <div class="kpi-val mono" style="color:#047857;" id="tr-kpi-done">0</div>
+          <div class="kpi-foot"><span>双边分录自动配平</span><span>可查凭证</span></div>
+        </div>
+      </div>
+
+      <div class="card filter-bar">
+        <div class="filter-left">
+          <input id="tr-f-kw" class="input" style="width:240px;" placeholder="搜索单号 / 转出或转入商户 / 备注..." oninput="renderTransfer()" />
+          <select id="tr-f-mode" class="select" style="width:170px;" onchange="renderTransfer()">
+            <option value="">模式：全部</option>
+            <option value="INTER_MERCHANT">跨商户同币种互转</option>
+            <option value="FX_SWAP">同商户跨币种换汇</option>
+          </select>
+          <select id="tr-f-status" class="select" style="width:150px;" onchange="renderTransfer()">
+            <option value="0">状态：全部</option>
+            <option value="1">待审核</option>
+            <option value="2">已完成入账</option>
+            <option value="3">已驳回</option>
+          </select>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="resetTransferFilters()">重置</button>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" onclick="openTransferDrawer()">+ 发起余额互转 / 换汇</button>
+      </div>
+
+      <div class="card table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>互转单号 / 模式</th>
+              <th>转出账户（借方扣减）</th>
+              <th>转入账户（贷方增加）</th>
+              <th>汇率与点差收益</th>
+              <th>状态 / 审核与凭证</th>
+              <th class="text-right">操作</th>
+            </tr>
+          </thead>
+          <tbody id="tr-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ==================== 3. 人工调账 ==================== -->
+    <section id="pane-adjust" class="pane">
+      <div class="kpi-grid">
+        <div class="card kpi-card">
+          <div class="kpi-head"><span>待复核调账单</span><span class="badge badge-warn badge-dot">Maker-Checker</span></div>
+          <div class="kpi-val mono" style="color:#b45309;" id="adj-kpi-pending">0</div>
+          <div class="kpi-foot"><span>申请人与审核人强制分离</span><a href="javascript:void(0)" onclick="document.getElementById('adj-f-status').value='1';renderAdjust()" style="color:#b45309;font-weight:600;">仅看待审 →</a></div>
+        </div>
+        <div class="card kpi-card">
+          <div class="kpi-head"><span>调增入账笔数</span><span class="badge badge-ok">调增 (+)</span></div>
+          <div class="kpi-val mono" style="color:#047857;" id="adj-kpi-inc">0</div>
+          <div class="kpi-foot"><span>长款补账 / 定额保证金调增</span><span>全六池支持</span></div>
+        </div>
+        <div class="card kpi-card">
+          <div class="kpi-head"><span>调减入账笔数</span><span class="badge badge-err">调减 (-)</span></div>
+          <div class="kpi-val mono" style="color:#be123c;" id="adj-kpi-dec">0</div>
+          <div class="kpi-foot"><span>费用补扣 / 风险扣减</span><span>余额防负校验</span></div>
+        </div>
+        <div class="card kpi-card">
+          <div class="kpi-head"><span>已通过并入账</span><span class="badge badge-indigo">t_ledger_adjust_order</span></div>
+          <div class="kpi-val mono" id="adj-kpi-done">0</div>
+          <div class="kpi-foot"><span>同步写入分录流水</span><span>可追溯审计</span></div>
+        </div>
+      </div>
+
+      <div class="card filter-bar">
+        <div class="filter-left">
+          <input id="adj-f-kw" class="input" style="width:230px;" placeholder="搜索调账单号 / 商户 / 原因..." oninput="renderAdjust()" />
+          <select id="adj-f-merchant" class="select" style="width:200px;" onchange="renderAdjust()"></select>
+          <select id="adj-f-pool" class="select" style="width:155px;" onchange="renderAdjust()">
+            <option value="0">资金池：全部</option>
+            <option value="1">可用余额</option>
+            <option value="2">待结算在途</option>
+            <option value="3">业务冻结</option>
+            <option value="4">循环保证金</option>
+            <option value="5">固定保证金</option>
+            <option value="6">已预支金额</option>
+          </select>
+          <select id="adj-f-status" class="select" style="width:140px;" onchange="renderAdjust()">
+            <option value="0">状态：全部</option>
+            <option value="1">待审核</option>
+            <option value="2">已通过入账</option>
+            <option value="3">已驳回</option>
+            <option value="4">已撤回</option>
+          </select>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="resetAdjustFilters()">重置</button>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" onclick="openAdjustDrawer()">+ 发起人工调账</button>
+      </div>
+
+      <div class="card table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>调账单号 / 时间</th>
+              <th>商户主体</th>
+              <th>目标资金池与调整金额</th>
+              <th>调账类型与原因</th>
+              <th>状态 / 审核与凭证</th>
+              <th class="text-right">操作</th>
+            </tr>
+          </thead>
+          <tbody id="adj-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ==================== 4. 预支台账 ==================== -->
+    <section id="pane-advance" class="pane">
+      <div class="kpi-grid">
+        <div class="card kpi-card">
+          <div class="kpi-head"><span>未结清预支单</span><span class="badge badge-warn badge-dot">在途授信</span></div>
+          <div class="kpi-val mono" style="color:#b45309;" id="adv-kpi-open">0</div>
+          <div class="kpi-foot"><span>待归还 + 部分归还</span><a href="javascript:void(0)" onclick="document.getElementById('adv-f-status').value='OPEN';renderAdvance()" style="color:#b45309;font-weight:600;">仅看未结清 →</a></div>
+        </div>
+        <div class="card kpi-card">
+          <div class="kpi-head"><span>USD 尚待归还敞口</span><span class="badge badge-indigo mono">USD</span></div>
+          <div class="kpi-val mono" id="adv-kpi-usd">0.00</div>
+          <div class="kpi-foot"><span>计入商户已预支池</span><span>回款可抵扣</span></div>
+        </div>
+        <div class="card kpi-card">
+          <div class="kpi-head"><span>已逾期预支提醒</span><span class="badge badge-err badge-dot">风控预警</span></div>
+          <div class="kpi-val mono" style="color:#be123c;" id="adv-kpi-overdue">0</div>
+          <div class="kpi-foot"><span>超过约定归还截止时间</span><span>需及时催收/核销</span></div>
+        </div>
+        <div class="card kpi-card">
+          <div class="kpi-head"><span>已全部结清笔数</span><span class="badge badge-ok badge-dot">已结清</span></div>
+          <div class="kpi-val mono" style="color:#047857;" id="adv-kpi-done">0</div>
+          <div class="kpi-foot"><span>全额抵扣或打款归还</span><span>已释放敞口</span></div>
+        </div>
+      </div>
+
+      <div class="card filter-bar">
+        <div class="filter-left">
+          <input id="adv-f-kw" class="input" style="width:230px;" placeholder="搜索预支单号 / 商户 / 关联单号 / 备注..." oninput="renderAdvance()" />
+          <select id="adv-f-merchant" class="select" style="width:200px;" onchange="renderAdvance()"></select>
+          <select id="adv-f-type" class="select" style="width:160px;" onchange="renderAdvance()">
+            <option value="0">预支类型：全部</option>
+            <option value="1">人工预支发放</option>
+            <option value="2">代付自动透支</option>
+          </select>
+          <select id="adv-f-status" class="select" style="width:150px;" onchange="renderAdvance()">
+            <option value="">状态：全部</option>
+            <option value="OPEN">全部未结清</option>
+            <option value="1">待归还</option>
+            <option value="2">部分归还</option>
+            <option value="3">已结清</option>
+            <option value="4">已核销</option>
+          </select>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="resetAdvanceFilters()">重置</button>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" onclick="openAdvanceDrawer()">+ 发放人工预支</button>
+      </div>
+
+      <div class="card table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>预支单号 / 类型</th>
+              <th>商户主体</th>
+              <th>本金与服务费</th>
+              <th>归还进度与待还剩余</th>
+              <th>到期时间与状态</th>
+              <th class="text-right">操作</th>
+            </tr>
+          </thead>
+          <tbody id="adv-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <!-- 通用右侧新建抽屉（内充 / 互转 / 调账 / 发放预支） -->
+  <div id="op-drawer" class="drawer-backdrop" onclick="if(event.target===this) closeDrawer()">
+    <div class="drawer-panel">
+      <div class="drawer-head">
+        <div>
+          <strong id="dw-title" style="font-size:15.5px;color:#0f172a;">新建资金调拨单</strong>
+          <div id="dw-sub" style="font-size:11.5px;color:#64748b;margin-top:2px;"></div>
+        </div>
+        <button type="button" class="icon-btn" onclick="closeDrawer()">✕</button>
+      </div>
+      <div id="dw-body" class="drawer-body"></div>
+      <div id="dw-foot" class="drawer-foot"></div>
+    </div>
+  </div>
+
+  <!-- 通用详情 / 复式分录 / 归还登记弹窗 -->
+  <div id="info-modal" class="overlay-backdrop" onclick="if(event.target===this) this.classList.remove('open')">
+    <div class="modal-panel" style="max-width:600px;">
+      <div style="padding:16px 20px;border-bottom:1px solid var(--e-border);display:flex;justify-content:space-between;align-items:center;">
+        <strong id="im-title" style="font-size:15px;color:#0f172a;">单据详情</strong>
+        <button type="button" class="icon-btn" onclick="document.getElementById('info-modal').classList.remove('open')">✕</button>
+      </div>
+      <div id="im-body" style="padding:18px 20px;display:flex;flex-direction:column;gap:12px;max-height:72vh;overflow-y:auto;"></div>
+      <div id="im-foot" style="padding:12px 20px;border-top:1px solid var(--e-border);background:#fafbfd;display:flex;justify-content:flex-end;gap:8px;"></div>
+    </div>
+  </div>
+
+  <script src="./merchants-data.js"></script>
+  <script src="./ledger-funds-data.js"></script>
+  <script>
+    const qs = new URLSearchParams(location.search);
+    const initTab = qs.get('tab') || 'deposit';
+    const initMerchantNo = qs.get('merchant') || '';
+
+    const POOL_META = window.TRADEGO_POOL_META;
+    const ADJUST_TYPES = window.TRADEGO_ADJUST_TYPES;
+    const SOURCE_CHANNELS = window.TRADEGO_SOURCE_CHANNELS;
+    const FX_RATES = window.TRADEGO_FX_RATES || {};
+
+    function loadMerchants() {
+      let list = JSON.parse(JSON.stringify(window.TRADEGO_MERCHANTS || []));
+      try {
+        const custom = JSON.parse(sessionStorage.getItem('tradego_custom_merchants') || '[]');
+        custom.forEach((cm) => { if (!list.some((x) => x.id === cm.id)) list.unshift(cm); });
+        const ov = JSON.parse(sessionStorage.getItem('tradego_merchant_overrides') || '{}');
+        list = list.map((m) => (ov[m.id] ? { ...m, ...ov[m.id] } : m));
+      } catch {}
+      return list;
+    }
+
+    function loadList(storageKey, fallback) {
+      try {
+        const s = JSON.parse(sessionStorage.getItem(storageKey) || 'null');
+        if (Array.isArray(s)) return s;
+      } catch {}
+      return JSON.parse(JSON.stringify(fallback || []));
+    }
+
+    let MERCHANTS = loadMerchants();
+    let DEPOSITS = loadList('tradego_deposit_orders', window.TRADEGO_DEPOSIT_ORDERS);
+    let TRANSFERS = loadList('tradego_transfer_orders', window.TRADEGO_TRANSFER_ORDERS);
+    let ADJUSTS = loadList('tradego_adjust_orders', window.TRADEGO_ADJUST_ORDERS);
+    let ADVANCES = loadList('tradego_advance_records', window.TRADEGO_ADVANCE_RECORDS);
+    let activeTab = ['deposit', 'transfer', 'adjust', 'advance'].includes(initTab) ? initTab : 'deposit';
+    let drawerTransferMode = 'INTER_MERCHANT';
+
+    function saveAllLists() {
+      try {
+        sessionStorage.setItem('tradego_deposit_orders', JSON.stringify(DEPOSITS));
+        sessionStorage.setItem('tradego_transfer_orders', JSON.stringify(TRANSFERS));
+        sessionStorage.setItem('tradego_adjust_orders', JSON.stringify(ADJUSTS));
+        sessionStorage.setItem('tradego_advance_records', JSON.stringify(ADVANCES));
+      } catch {}
+    }
+
+    function parseAmt(v) { return Number(String(v ?? '0').replace(/,/g, '')) || 0; }
+    function fmtAmt(n) { return (Number(n) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+    function nowStr() { return new Date().toLocaleString('zh-CN', { hour12: false }); }
+    function genNo(prefix) { return prefix + '261210' + String(Math.floor(1000 + Math.random() * 9000)); }
+
+    function toast(message) {
+      if (window.parent !== window) window.parent.postMessage({ type: 'admin:toast', message }, '*');
+      else alert(message);
+    }
+
+    function openMerchantsPage() {
+      if (window.parent !== window) window.parent.postMessage({ type: 'admin:open-menu', key: 'merchants' }, '*');
+      else location.href = './merchants.html';
+    }
+
+    function openMerchantDetail(merchantId, merchantNo) {
+      const url = `./admin-pages/merchant-detail.html?id=${merchantId}`;
+      if (window.parent !== window) {
+        window.parent.postMessage({ type: 'admin:open-tab', id: `merchant:${merchantNo}`, title: `商户: ${merchantNo}`, url, menu: 'merchants' }, '*');
+      } else {
+        location.href = `./merchant-detail.html?id=${merchantId}`;
+      }
+    }
+
+    function getMerchant(id) { return MERCHANTS.find((m) => m.id === Number(id)) || MERCHANTS[0]; }
+
+    function getPoolBalance(merchantId, ccy, poolKey) {
+      const m = getMerchant(merchantId);
+      if (!m) return 0;
+      const b = (m.balances || []).find((x) => x.currency === ccy);
+      return b ? parseAmt(b[poolKey]) : 0;
+    }
+
+    // 实时变动商户指定币种的某个资金池余额，并持久化同步到商户列表与详情页
+    function applyPoolDelta(merchantId, ccy, poolKey, delta, logAction, logDetail) {
+      const m = MERCHANTS.find((x) => x.id === Number(merchantId));
+      if (!m) return false;
+      if (!Array.isArray(m.balances)) m.balances = [];
+      let b = m.balances.find((x) => x.currency === ccy);
+      if (!b) {
+        b = { currency: ccy, available: '0.00', advance: '0.00', pending: '0.00', frozen: '0.00', rolling: '0.00', fixed: '0.00' };
+        m.balances.push(b);
+      }
+      const before = parseAmt(b[poolKey]);
+      const after = Math.max(0, before + delta);
+      b[poolKey] = fmtAmt(after);
+
+      try {
+        const ovKey = 'tradego_merchant_overrides';
+        const overrides = JSON.parse(sessionStorage.getItem(ovKey) || '{}');
+        overrides[m.id] = { ...(overrides[m.id] || {}), balances: m.balances };
+        sessionStorage.setItem(ovKey, JSON.stringify(overrides));
+      } catch {}
+
+      if (window.parent !== window) {
+        window.parent.postMessage({ type: 'admin:merchant-saved', merchant: { id: m.id, balances: m.balances } }, '*');
+        if (logAction) {
+          window.parent.postMessage({
+            type: 'admin:merchant-log-added',
+            log: { time: nowStr(), merchant_no: m.merchant_no, operator: 'fin_lead', action: logAction, detail: logDetail, ip: '10.24.0.18' },
+          }, '*');
+        }
+      }
+      return { before, after };
+    }
+
+    function switchTab(t) {
+      activeTab = t;
+      document.querySelectorAll('.mod-tab').forEach((b) => b.classList.toggle('active', b.getAttribute('data-tab') === t));
+      document.querySelectorAll('.pane').forEach((p) => p.classList.toggle('active', p.id === 'pane-' + t));
+    }
+
+    function closeDrawer() { document.getElementById('op-drawer').classList.remove('open'); }
+
+    function updateTabBadges() {
+      const depP = DEPOSITS.filter((x) => x.status === 1).length;
+      const trP = TRANSFERS.filter((x) => x.status === 1).length;
+      const adjP = ADJUSTS.filter((x) => x.status === 1).length;
+      const advO = ADVANCES.filter((x) => x.status === 1 || x.status === 2).length;
+
+      const setB = (id, text, n) => {
+        const el = document.getElementById(id);
+        el.textContent = text;
+        el.className = 'tab-badge' + (n === 0 ? ' zero' : '');
+      };
+      setB('badge-dep-pending', `待审 ${depP}`, depP);
+      setB('badge-tr-pending', `待审 ${trP}`, trP);
+      setB('badge-adj-pending', `待审 ${adjP}`, adjP);
+      setB('badge-adv-open', `待还 ${advO}`, advO);
+    }
+
+    function populateMerchantFilters() {
+      const opts = `<option value="">商户：全部</option>` + MERCHANTS.map((m) => `<option value="${m.merchant_no}">${m.merchant_no} · ${m.merchant_name}</option>`).join('');
+      ['dep-f-merchant', 'adj-f-merchant', 'adv-f-merchant'].forEach((id) => {
+        const el = document.getElementById(id);
+        el.innerHTML = opts;
+        if (initMerchantNo) el.value = initMerchantNo;
+      });
+    }
+
+    // ==================== 1. 商户内充渲染与操作 ====================
+    function resetDepositFilters() {
+      document.getElementById('dep-f-kw').value = '';
+      document.getElementById('dep-f-merchant').value = '';
+      document.getElementById('dep-f-status').value = '0';
+      document.getElementById('dep-f-source').value = '0';
+      renderDeposit();
+    }
+
+    function renderDeposit() {
+      const kw = (document.getElementById('dep-f-kw').value || '').trim().toLowerCase();
+      const mNo = document.getElementById('dep-f-merchant').value;
+      const st = Number(document.getElementById('dep-f-status').value);
+      const src = Number(document.getElementById('dep-f-source').value);
+
+      document.getElementById('dep-kpi-pending').textContent = String(DEPOSITS.filter((x) => x.status === 1).length);
+      document.getElementById('dep-kpi-done').textContent = String(DEPOSITS.filter((x) => x.status === 2).length);
+      document.getElementById('dep-kpi-im').textContent = String(DEPOSITS.filter((x) => x.source_channel === 2 || x.source_channel === 3).length);
+      document.getElementById('dep-kpi-rej').textContent = String(DEPOSITS.filter((x) => x.status === 3 || x.status === 4).length);
+
+      const list = DEPOSITS.filter((d) => {
+        if (mNo && d.merchant_no !== mNo) return false;
+        if (st && d.status !== st) return false;
+        if (src && d.source_channel !== src) return false;
+        if (kw && !`${d.deposit_no} ${d.merchant_no} ${d.merchant_name} ${d.origin_currency} ${d.target_currency} ${d.merchant_voucher} ${d.remark}`.toLowerCase().includes(kw)) return false;
+        return true;
+      });
+
+      const ST = { 1: ['待财务审核', 'badge-warn'], 2: ['已入账', 'badge-ok'], 3: ['已驳回', 'badge-err'], 4: ['已取消', 'badge-slate'] };
+      document.getElementById('dep-tbody').innerHTML = list.length ? list.map((d) => {
+        const [stLbl, stCls] = ST[d.status] || ['未知', 'badge-slate'];
+        const sc = SOURCE_CHANNELS[d.source_channel] || SOURCE_CHANNELS[1];
+        return `
+          <tr>
+            <td class="mono">
+              <strong style="color:#4f46e5;">${d.deposit_no}</strong>
+              <div style="font-size:11px;color:#94a3b8;margin-top:2px;">${d.created_at}</div>
+            </td>
+            <td>
+              <a class="merchant-link mono" onclick="openMerchantDetail(${d.merchant_id}, '${d.merchant_no}')">${d.merchant_no}</a>
+              <div style="font-size:12px;font-weight:600;color:#0f172a;">${d.merchant_name}</div>
+            </td>
+            <td class="mono">
+              <div style="font-size:11.5px;color:#64748b;">打款 ${fmtAmt(parseAmt(d.origin_amount))} ${d.origin_currency} × 汇率 ${d.fx_rate}</div>
+              <div class="dir-inc" style="font-size:13.5px;margin-top:2px;">+${fmtAmt(parseAmt(d.credit_amount))} ${d.target_currency}</div>
+            </td>
+            <td>
+              <span class="badge ${sc.cls}" style="font-size:10.5px;padding:1px 7px;">${sc.label}</span>
+              <div style="font-size:11.5px;color:#475569;margin-top:3px;">📎 ${d.merchant_voucher || '未附水单'}</div>
+              <div style="font-size:11px;color:#94a3b8;max-width:240px;">${d.remark || '-'}</div>
+            </td>
+            <td>
+              <span class="badge ${stCls} badge-dot">${stLbl}</span>
+              <div class="mono" style="font-size:11px;color:#64748b;margin-top:3px;">${d.journal_no ? `凭证 ${d.journal_no}` : `发起人 ${d.applicant}`}</div>
+              ${d.reject_reason ? `<div style="font-size:11px;color:#be123c;margin-top:2px;">${d.reject_reason}</div>` : ''}
+            </td>
+            <td class="text-right" style="white-space:nowrap;">
+              <div style="display:inline-flex;gap:6px;">
+                ${d.status === 1 ? `
+                  <button type="button" class="btn btn-primary btn-sm" onclick="approveDeposit('${d.deposit_no}')">✓ 确认入账</button>
+                  <button type="button" class="btn btn-danger btn-sm" onclick="rejectDeposit('${d.deposit_no}')">驳回</button>
+                ` : ''}
+                <button type="button" class="btn btn-secondary btn-sm" onclick="viewDepositDetail('${d.deposit_no}')">详情</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('') : '<tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:28px;">暂无匹配的商户内充单</td></tr>';
+      updateTabBadges();
+    }
+
+    function openDepositDrawer() {
+      document.getElementById('dw-title').textContent = '💵 发起商户内充单';
+      document.getElementById('dw-sub').textContent = '提交后进入待财务审核状态，核验到账水单后入可用余额池';
+      document.getElementById('dw-body').innerHTML = `
+        <div class="field">
+          <label>目标入账商户 *</label>
+          <select id="d-merchant" class="select" onchange="onDepMerchantChange()">
+            ${MERCHANTS.map((m) => `<option value="${m.id}">${m.merchant_no} · ${m.merchant_name}</option>`).join('')}
+          </select>
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label>打款原币种 *</label>
+            <select id="d-orig-ccy" class="select mono" onchange="calcDepositPreview()">
+              <option value="USDT">USDT</option><option value="USD">USD</option><option value="EUR">EUR</option><option value="BRL">BRL</option><option value="MXN">MXN</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>转入原始金额 *</label>
+            <input id="d-orig-amt" class="input mono" value="10000.00" oninput="calcDepositPreview()" />
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label>目标入账币种 *</label>
+            <select id="d-tgt-ccy" class="select mono" onchange="calcDepositPreview()"></select>
+          </div>
+          <div class="field">
+            <label>确认兑换汇率</label>
+            <input id="d-fx-rate" class="input mono" value="1.0000" oninput="calcDepositPreview(true)" />
+          </div>
+        </div>
+        <div id="d-preview" class="preview-box ok"></div>
+        <div class="grid-2">
+          <div class="field">
+            <label>发起渠道</label>
+            <select id="d-source" class="select">
+              <option value="1">运营后台</option><option value="2">Telegram 群指令</option><option value="3">Lark 群指令</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>商户付款凭证 / TxID</label>
+            <input id="d-voucher" class="input mono" placeholder="如 txid / SWIFT 水单编号" />
+          </div>
+        </div>
+        <div class="field">
+          <label>内充备注 *</label>
+          <input id="d-remark" class="input" placeholder="例如 补充 PIX 代付备付金" />
+        </div>
+      `;
+      document.getElementById('dw-foot').innerHTML = `
+        <button type="button" class="btn btn-secondary btn-sm" onclick="closeDrawer()">取消</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="submitDeposit()">提交财务审核</button>
+      `;
+      document.getElementById('op-drawer').classList.add('open');
+      onDepMerchantChange();
+    }
+
+    function onDepMerchantChange() {
+      const m = getMerchant(document.getElementById('d-merchant').value);
+      const ccys = (m && m.currencies && m.currencies.length) ? m.currencies : ['USD'];
+      document.getElementById('d-tgt-ccy').innerHTML = ccys.map((c) => `<option value="${c}">${c}</option>`).join('');
+      calcDepositPreview();
+    }
+
+    function calcDepositPreview(keepManualRate = false) {
+      const mId = document.getElementById('d-merchant').value;
+      const oc = document.getElementById('d-orig-ccy').value;
+      const tc = document.getElementById('d-tgt-ccy').value;
+      const amt = parseAmt(document.getElementById('d-orig-amt').value);
+      const rateEl = document.getElementById('d-fx-rate');
+      if (!keepManualRate) {
+        const autoRate = oc === tc ? 1 : (FX_RATES[`${oc}:${tc}`] || 1);
+        rateEl.value = autoRate.toFixed(4);
+      }
+      const rate = parseAmt(rateEl.value) || 1;
+      const credit = amt * rate;
+      const curBal = getPoolBalance(mId, tc, 'available');
+      document.getElementById('d-preview').innerHTML = `
+        <div class="preview-row"><span>预计入账金额（${tc} 可用池）：</span><strong class="mono" style="font-size:14px;">+${fmtAmt(credit)} ${tc}</strong></div>
+        <div class="preview-row"><span>当前可用余额 → 入账后预计：</span><span class="mono">${fmtAmt(curBal)} → <strong>${fmtAmt(curBal + credit)} ${tc}</strong></span></div>
+      `;
+    }
+
+    function submitDeposit() {
+      const m = getMerchant(document.getElementById('d-merchant').value);
+      const oc = document.getElementById('d-orig-ccy').value;
+      const tc = document.getElementById('d-tgt-ccy').value;
+      const oAmt = parseAmt(document.getElementById('d-orig-amt').value);
+      const rate = parseAmt(document.getElementById('d-fx-rate').value) || 1;
+      if (oAmt <= 0) { toast('请输入大于 0 的转入金额'); return; }
+      const credit = (oAmt * rate).toFixed(2);
+      const rec = {
+        deposit_no: genNo('DP'), merchant_id: m.id, merchant_no: m.merchant_no, merchant_name: m.merchant_name,
+        origin_currency: oc, origin_amount: oAmt.toFixed(2), target_currency: tc, fx_rate: rate.toFixed(4), credit_amount: credit,
+        merchant_voucher: document.getElementById('d-voucher').value.trim() || '后台手工录入凭证', platform_voucher: '',
+        status: 1, source_channel: Number(document.getElementById('d-source').value), ext_request_id: '', journal_no: '',
+        applicant: 'ops_superadmin', reviewer: '', reviewed_at: '', reject_reason: '',
+        remark: document.getElementById('d-remark').value.trim() || '商户线下内充', created_at: nowStr(),
+      };
+      DEPOSITS.unshift(rec);
+      saveAllLists();
+      closeDrawer();
+      renderDeposit();
+      toast(`已提交内充单 ${rec.deposit_no}，等待财务复核入账`);
+    }
+
+    function approveDeposit(no) {
+      const d = DEPOSITS.find((x) => x.deposit_no === no);
+      if (!d || d.status !== 1) return;
+      const jNo = genNo('LD');
+      d.status = 2;
+      d.reviewer = 'fin_lead';
+      d.reviewed_at = nowStr();
+      d.journal_no = jNo;
+      d.platform_voucher = `bank_confirm_${d.deposit_no}.pdf`;
+      const delta = parseAmt(d.credit_amount);
+      applyPoolDelta(d.merchant_id, d.target_currency, 'available', delta, '商户内充入账', `内充单 ${d.deposit_no} 复核通过，可用池 +${fmtAmt(delta)} ${d.target_currency}（凭证 ${jNo}）`);
+      saveAllLists();
+      renderDeposit();
+      toast(`✓ 内充单 ${d.deposit_no} 已入账 +${fmtAmt(delta)} ${d.target_currency}，已同步刷新商户余额`);
+    }
+
+    function rejectDeposit(no) {
+      const d = DEPOSITS.find((x) => x.deposit_no === no);
+      if (!d || d.status !== 1) return;
+      d.status = 3;
+      d.reviewer = 'fin_lead';
+      d.reviewed_at = nowStr();
+      d.reject_reason = '财务核验未见实际到账或付款方信息不符';
+      saveAllLists();
+      renderDeposit();
+      toast(`已驳回内充单 ${d.deposit_no}`);
+    }
+
+    function viewDepositDetail(no) {
+      const d = DEPOSITS.find((x) => x.deposit_no === no);
+      if (!d) return;
+      document.getElementById('im-title').textContent = `商户内充单详情 · ${d.deposit_no}`;
+      document.getElementById('im-body').innerHTML = `
+        <div class="preview-box">
+          <div class="preview-row"><span>商户主体</span><strong>${d.merchant_no} · ${d.merchant_name}</strong></div>
+          <div class="preview-row"><span>原始打款 → 确认入账</span><strong class="mono">${fmtAmt(parseAmt(d.origin_amount))} ${d.origin_currency} × ${d.fx_rate} → +${fmtAmt(parseAmt(d.credit_amount))} ${d.target_currency}</strong></div>
+          <div class="preview-row"><span>商户付款凭证</span><span class="mono">${d.merchant_voucher || '-'}</span></div>
+          <div class="preview-row"><span>平台到账凭证</span><span class="mono">${d.platform_voucher || '待财务上传'}</span></div>
+          <div class="preview-row"><span>入账账务凭证号</span><span class="mono">${d.journal_no || '未入账'}</span></div>
+          <div class="preview-row"><span>发起人 / 复核人</span><span>${d.applicant} / ${d.reviewer || '待审核'}</span></div>
+        </div>
+        ${d.journal_no ? `
+          <table class="entry-table">
+            <thead><tr><th>方向</th><th>科目 / 资金池</th><th>币种</th><th>金额</th></tr></thead>
+            <tbody>
+              <tr><td><span class="badge badge-indigo">借 DR</span></td><td>平台备付金银行户</td><td class="mono">${d.target_currency}</td><td class="mono">${fmtAmt(parseAmt(d.credit_amount))}</td></tr>
+              <tr><td><span class="badge badge-ok">贷 CR</span></td><td>${d.merchant_no} · 可用余额池</td><td class="mono">${d.target_currency}</td><td class="mono">+${fmtAmt(parseAmt(d.credit_amount))}</td></tr>
+            </tbody>
+          </table>
+        ` : ''}
+      `;
+      document.getElementById('im-foot').innerHTML = `<button type="button" class="btn btn-primary btn-sm" onclick="document.getElementById('info-modal').classList.remove('open')">关闭</button>`;
+      document.getElementById('info-modal').classList.add('open');
+    }
+
+    // ==================== 2. 余额互转 / 换汇 ====================
+    function resetTransferFilters() {
+      document.getElementById('tr-f-kw').value = '';
+      document.getElementById('tr-f-mode').value = '';
+      document.getElementById('tr-f-status').value = '0';
+      renderTransfer();
+    }
+
+    function renderTransfer() {
+      const kw = (document.getElementById('tr-f-kw').value || '').trim().toLowerCase();
+      const mode = document.getElementById('tr-f-mode').value;
+      const st = Number(document.getElementById('tr-f-status').value);
+
+      document.getElementById('tr-kpi-pending').textContent = String(TRANSFERS.filter((x) => x.status === 1).length);
+      document.getElementById('tr-kpi-inter').textContent = String(TRANSFERS.filter((x) => x.mode === 'INTER_MERCHANT').length);
+      document.getElementById('tr-kpi-fx').textContent = String(TRANSFERS.filter((x) => x.mode === 'FX_SWAP').length);
+      document.getElementById('tr-kpi-done').textContent = String(TRANSFERS.filter((x) => x.status === 2).length);
+
+      const list = TRANSFERS.filter((t) => {
+        if (mode && t.mode !== mode) return false;
+        if (st && t.status !== st) return false;
+        if (kw && !`${t.transfer_no} ${t.from_merchant_no} ${t.from_merchant_name} ${t.to_merchant_no} ${t.to_merchant_name} ${t.from_currency} ${t.to_currency} ${t.remark}`.toLowerCase().includes(kw)) return false;
+        return true;
+      });
+
+      const ST = { 1: ['待复核', 'badge-warn'], 2: ['已完成入账', 'badge-ok'], 3: ['已驳回', 'badge-err'] };
+      document.getElementById('tr-tbody').innerHTML = list.length ? list.map((t) => {
+        const [stLbl, stCls] = ST[t.status] || ['未知', 'badge-slate'];
+        const isFx = t.mode === 'FX_SWAP';
+        return `
+          <tr>
+            <td class="mono">
+              <strong style="color:#4f46e5;">${t.transfer_no}</strong>
+              <div style="margin-top:3px;"><span class="badge ${isFx ? 'badge-ok' : 'badge-indigo'}" style="font-size:10px;padding:1px 6px;">${isFx ? '跨币种换汇' : '跨商户互转'}</span></div>
+              <div style="font-size:10.5px;color:#94a3b8;margin-top:2px;">${t.created_at}</div>
+            </td>
+            <td>
+              <a class="merchant-link mono" onclick="openMerchantDetail(${t.from_merchant_id}, '${t.from_merchant_no}')">${t.from_merchant_no}</a>
+              <span style="font-size:12px;color:#334155;">${t.from_merchant_name}</span>
+              <div class="dir-dec mono" style="margin-top:3px;">-${fmtAmt(parseAmt(t.from_amount))} ${t.from_currency}</div>
+            </td>
+            <td>
+              <a class="merchant-link mono" onclick="openMerchantDetail(${t.to_merchant_id}, '${t.to_merchant_no}')">${t.to_merchant_no}</a>
+              <span style="font-size:12px;color:#334155;">${t.to_merchant_name}</span>
+              <div class="dir-inc mono" style="margin-top:3px;">+${fmtAmt(parseAmt(t.to_amount))} ${t.to_currency}</div>
+            </td>
+            <td class="mono" style="font-size:11.5px;">
+              ${isFx
+                ? `<div>成交汇率 <strong>${t.exec_rate}</strong></div><div style="color:#64748b;">基准 ${t.base_rate} · 加点 ${(Number(t.markup_rate) * 100).toFixed(2)}%</div><div style="color:#047857;">点差收益 ${fmtAmt(parseAmt(t.fx_spread_income))} ${t.to_currency}</div>`
+                : `<span style="color:#64748b;">同币种 1:1 划转</span>`}
+            </td>
+            <td>
+              <span class="badge ${stCls} badge-dot">${stLbl}</span>
+              <div class="mono" style="font-size:11px;color:#64748b;margin-top:3px;">${t.journal_no ? `凭证 ${t.journal_no}` : `发起人 ${t.applicant}`}</div>
+              <div style="font-size:11px;color:#94a3b8;max-width:210px;">${t.remark || '-'}</div>
+            </td>
+            <td class="text-right" style="white-space:nowrap;">
+              <div style="display:inline-flex;gap:6px;">
+                ${t.status === 1 ? `
+                  <button type="button" class="btn btn-primary btn-sm" onclick="approveTransfer('${t.transfer_no}')">✓ 复核入账</button>
+                  <button type="button" class="btn btn-danger btn-sm" onclick="rejectTransfer('${t.transfer_no}')">驳回</button>
+                ` : ''}
+                <button type="button" class="btn btn-secondary btn-sm" onclick="viewTransferDetail('${t.transfer_no}')">分录</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('') : '<tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:28px;">暂无匹配的互转 / 换汇记录</td></tr>';
+      updateTabBadges();
+    }
+
+    function openTransferDrawer() {
+      drawerTransferMode = 'INTER_MERCHANT';
+      document.getElementById('dw-title').textContent = '⇄ 发起余额互转 / 跨币种换汇';
+      document.getElementById('dw-sub').textContent = '支持跨商户同币种划转与同商户跨币种换汇（t_ledger_fx_order），复核后原子动账';
+      renderTransferDrawerBody();
+      document.getElementById('op-drawer').classList.add('open');
+    }
+
+    function setTransferMode(mode) {
+      drawerTransferMode = mode;
+      renderTransferDrawerBody();
+    }
+
+    function renderTransferDrawerBody() {
+      const isFx = drawerTransferMode === 'FX_SWAP';
+      const mOpts = MERCHANTS.map((m) => `<option value="${m.id}">${m.merchant_no} · ${m.merchant_name}</option>`).join('');
+      document.getElementById('dw-body').innerHTML = `
+        <div>
+          <div class="mode-pills">
+            <button type="button" class="mode-pill ${!isFx ? 'active' : ''}" onclick="setTransferMode('INTER_MERCHANT')">🏢 跨商户同币种互转</button>
+            <button type="button" class="mode-pill ${isFx ? 'active' : ''}" onclick="setTransferMode('FX_SWAP')">💱 同商户跨币种换汇</button>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label>${isFx ? '操作商户 *' : '转出商户（源账户）*'}</label>
+            <select id="t-from-m" class="select" onchange="onTransferMerchantChange()">${mOpts}</select>
+          </div>
+          ${!isFx ? `
+            <div class="field">
+              <label>转入商户（目标账户）*</label>
+              <select id="t-to-m" class="select" onchange="calcTransferPreview()">${mOpts}</select>
+            </div>
+          ` : `
+            <div class="field">
+              <label>平台加点比例（%，如 0.5 即 0.5%）</label>
+              <input id="t-markup" class="input mono" value="0.50" oninput="calcTransferPreview()" />
+            </div>
+          `}
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label>${isFx ? '卖出币种 *' : '划转币种 *'}</label>
+            <select id="t-from-ccy" class="select mono" onchange="calcTransferPreview()"></select>
+          </div>
+          ${isFx ? `
+            <div class="field">
+              <label>买入目标币种 *</label>
+              <select id="t-to-ccy" class="select mono" onchange="calcTransferPreview()"></select>
+            </div>
+          ` : `
+            <div class="field">
+              <label>划转金额 *</label>
+              <input id="t-amt" class="input mono" value="5000.00" oninput="calcTransferPreview()" />
+            </div>
+          `}
+        </div>
+        ${isFx ? `
+          <div class="grid-2">
+            <div class="field"><label>卖出金额 *</label><input id="t-amt" class="input mono" value="10000.00" oninput="calcTransferPreview()" /></div>
+            <div class="field"><label>市场基准汇率</label><input id="t-base-rate" class="input mono" value="5.8200" oninput="calcTransferPreview(true)" /></div>
+          </div>
+        ` : ''}
+        <div id="t-preview" class="preview-box"></div>
+        <div class="field"><label>互转 / 换汇备注 *</label><input id="t-remark" class="input" placeholder="请说明划转授权依据或换汇用途" /></div>
+      `;
+      document.getElementById('dw-foot').innerHTML = `
+        <button type="button" class="btn btn-secondary btn-sm" onclick="closeDrawer()">取消</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="submitTransfer()">提交双人复核</button>
+      `;
+      if (!isFx && MERCHANTS.length > 1) document.getElementById('t-to-m').value = String(MERCHANTS[1].id);
+      onTransferMerchantChange();
+    }
+
+    function onTransferMerchantChange() {
+      const m = getMerchant(document.getElementById('t-from-m').value);
+      const ccys = (m && m.currencies && m.currencies.length) ? m.currencies : ['USD'];
+      document.getElementById('t-from-ccy').innerHTML = ccys.map((c) => `<option value="${c}">${c}</option>`).join('');
+      const toCcyEl = document.getElementById('t-to-ccy');
+      if (toCcyEl) {
+        toCcyEl.innerHTML = ccys.map((c) => `<option value="${c}">${c}</option>`).join('');
+        if (ccys.length > 1) toCcyEl.value = ccys[1];
+      }
+      calcTransferPreview();
+    }
+
+    function calcTransferPreview(keepRate = false) {
+      const isFx = drawerTransferMode === 'FX_SWAP';
+      const fm = getMerchant(document.getElementById('t-from-m').value);
+      const fc = document.getElementById('t-from-ccy').value;
+      const amt = parseAmt(document.getElementById('t-amt').value);
+      const fromBal = getPoolBalance(fm.id, fc, 'available');
+      const box = document.getElementById('t-preview');
+
+      if (!isFx) {
+        const tm = getMerchant(document.getElementById('t-to-m').value);
+        const toBal = getPoolBalance(tm.id, fc, 'available');
+        const warn = amt > fromBal || fm.id === tm.id;
+        box.className = 'preview-box' + (warn ? ' warn' : ' ok');
+        box.innerHTML = `
+          <div class="preview-row"><span>${fm.merchant_no} (${fc} 可用)：</span><span class="mono">${fmtAmt(fromBal)} → <strong>${fmtAmt(fromBal - amt)}</strong></span></div>
+          <div class="preview-row"><span>${tm.merchant_no} (${fc} 可用)：</span><span class="mono">${fmtAmt(toBal)} → <strong>${fmtAmt(toBal + amt)}</strong></span></div>
+          ${fm.id === tm.id ? '<div style="color:#b45309;font-weight:600;">⚠️ 跨商户互转的源商户与目标商户不能相同</div>' : ''}
+          ${amt > fromBal ? '<div style="color:#be123c;font-weight:600;">⚠️ 源商户当前可用余额不足</div>' : ''}
+        `;
+      } else {
+        const tc = document.getElementById('t-to-ccy').value;
+        const rateEl = document.getElementById('t-base-rate');
+        if (!keepRate) rateEl.value = (fc === tc ? 1 : (FX_RATES[`${fc}:${tc}`] || 1)).toFixed(4);
+        const baseRate = parseAmt(rateEl.value) || 1;
+        const markupPct = Math.max(0, parseAmt(document.getElementById('t-markup').value));
+        const execRate = baseRate * (1 - markupPct / 100);
+        const toAmt = amt * execRate;
+        const spread = amt * baseRate - toAmt;
+        const toBal = getPoolBalance(fm.id, tc, 'available');
+        box.className = 'preview-box' + (amt > fromBal || fc === tc ? ' warn' : ' ok');
+        box.innerHTML = `
+          <div class="preview-row"><span>实际成交汇率（扣除 ${markupPct.toFixed(2)}% 点差）：</span><strong class="mono">1 ${fc} = ${execRate.toFixed(4)} ${tc}</strong></div>
+          <div class="preview-row"><span>预计买入到账 / 平台点差收益：</span><strong class="mono">+${fmtAmt(toAmt)} ${tc}（收益 ${fmtAmt(spread)} ${tc}）</strong></div>
+          <div class="preview-row"><span>${fc} 余额变化 / ${tc} 余额变化：</span><span class="mono">${fmtAmt(fromBal)}→${fmtAmt(fromBal - amt)} | ${fmtAmt(toBal)}→${fmtAmt(toBal + toAmt)}</span></div>
+          ${fc === tc ? '<div style="color:#b45309;font-weight:600;">⚠️ 换汇卖出币种与买入币种不能相同</div>' : ''}
+          ${amt > fromBal ? '<div style="color:#be123c;font-weight:600;">⚠️ 卖出币种当前可用余额不足</div>' : ''}
+        `;
+      }
+    }
+
+    function submitTransfer() {
+      const isFx = drawerTransferMode === 'FX_SWAP';
+      const fm = getMerchant(document.getElementById('t-from-m').value);
+      const fc = document.getElementById('t-from-ccy').value;
+      const amt = parseAmt(document.getElementById('t-amt').value);
+      if (amt <= 0) { toast('请输入大于 0 的划转金额'); return; }
+      if (amt > getPoolBalance(fm.id, fc, 'available')) { toast('源账户可用余额不足，无法发起'); return; }
+
+      let rec;
+      if (!isFx) {
+        const tm = getMerchant(document.getElementById('t-to-m').value);
+        if (fm.id === tm.id) { toast('跨商户互转不能选择同一商户'); return; }
+        rec = {
+          transfer_no: genNo('TR'), mode: 'INTER_MERCHANT',
+          from_merchant_id: fm.id, from_merchant_no: fm.merchant_no, from_merchant_name: fm.merchant_name, from_currency: fc, from_amount: amt.toFixed(2),
+          to_merchant_id: tm.id, to_merchant_no: tm.merchant_no, to_merchant_name: tm.merchant_name, to_currency: fc, to_amount: amt.toFixed(2),
+          base_rate: '1.0000', markup_rate: '0', exec_rate: '1.0000', fee_amount: '0.00', fx_spread_income: '0.00',
+          status: 1, journal_no: '', applicant: 'ops_superadmin', reviewer: '', reviewed_at: '',
+          remark: document.getElementById('t-remark').value.trim() || '商户间可用余额互转', created_at: nowStr(),
+        };
+      } else {
+        const tc = document.getElementById('t-to-ccy').value;
+        if (fc === tc) { toast('换汇卖出与买入币种不能相同'); return; }
+        const baseRate = parseAmt(document.getElementById('t-base-rate').value) || 1;
+        const markupPct = Math.max(0, parseAmt(document.getElementById('t-markup').value));
+        const execRate = baseRate * (1 - markupPct / 100);
+        const toAmt = amt * execRate;
+        const spread = amt * baseRate - toAmt;
+        rec = {
+          transfer_no: genNo('FX'), mode: 'FX_SWAP',
+          from_merchant_id: fm.id, from_merchant_no: fm.merchant_no, from_merchant_name: fm.merchant_name, from_currency: fc, from_amount: amt.toFixed(2),
+          to_merchant_id: fm.id, to_merchant_no: fm.merchant_no, to_merchant_name: fm.merchant_name, to_currency: tc, to_amount: toAmt.toFixed(2),
+          base_rate: baseRate.toFixed(4), markup_rate: (markupPct / 100).toFixed(4), exec_rate: execRate.toFixed(4), fee_amount: '0.00', fx_spread_income: spread.toFixed(2),
+          status: 1, journal_no: '', applicant: 'ops_superadmin', reviewer: '', reviewed_at: '',
+          remark: document.getElementById('t-remark').value.trim() || '商户多币种换汇互转', created_at: nowStr(),
+        };
+      }
+      TRANSFERS.unshift(rec);
+      saveAllLists();
+      closeDrawer();
+      renderTransfer();
+      toast(`已提交 ${rec.transfer_no}，等待财务复核入账`);
+    }
+
+    function approveTransfer(no) {
+      const t = TRANSFERS.find((x) => x.transfer_no === no);
+      if (!t || t.status !== 1) return;
+      const fAmt = parseAmt(t.from_amount);
+      if (fAmt > getPoolBalance(t.from_merchant_id, t.from_currency, 'available')) {
+        toast('复核拦截：转出账户当前可用余额不足');
+        return;
+      }
+      const jNo = genNo('LD');
+      t.status = 2;
+      t.reviewer = 'fin_lead';
+      t.reviewed_at = nowStr();
+      t.journal_no = jNo;
+      applyPoolDelta(t.from_merchant_id, t.from_currency, 'available', -fAmt, t.mode === 'FX_SWAP' ? '多币种换汇转出' : '余额互转转出', `单号 ${t.transfer_no} 扣减 ${fmtAmt(fAmt)} ${t.from_currency}（凭证 ${jNo}）`);
+      applyPoolDelta(t.to_merchant_id, t.to_currency, 'available', parseAmt(t.to_amount), t.mode === 'FX_SWAP' ? '多币种换汇转入' : '余额互转转入', `单号 ${t.transfer_no} 入账 +${fmtAmt(parseAmt(t.to_amount))} ${t.to_currency}（凭证 ${jNo}）`);
+      saveAllLists();
+      renderTransfer();
+      toast(`✓ ${t.transfer_no} 复核通过并完成双边动账，凭证号 ${jNo}`);
+    }
+
+    function rejectTransfer(no) {
+      const t = TRANSFERS.find((x) => x.transfer_no === no);
+      if (!t || t.status !== 1) return;
+      t.status = 3;
+      t.reviewer = 'fin_lead';
+      t.reviewed_at = nowStr();
+      saveAllLists();
+      renderTransfer();
+      toast(`已驳回互转单 ${t.transfer_no}`);
+    }
+
+    function viewTransferDetail(no) {
+      const t = TRANSFERS.find((x) => x.transfer_no === no);
+      if (!t) return;
+      document.getElementById('im-title').textContent = `复式记账分录 · ${t.transfer_no}`;
+      document.getElementById('im-body').innerHTML = `
+        <div class="preview-box">
+          <div class="preview-row"><span>单据模式 / 凭证号</span><strong class="mono">${t.mode === 'FX_SWAP' ? '跨币种换汇' : '跨商户同币种互转'} · ${t.journal_no || '待入账'}</strong></div>
+          <div class="preview-row"><span>备注</span><span>${t.remark || '-'}</span></div>
+        </div>
+        <table class="entry-table">
+          <thead><tr><th>方向</th><th>账户 / 资金池</th><th>币种</th><th>变动金额</th></tr></thead>
+          <tbody>
+            <tr><td><span class="badge badge-err">减少</span></td><td>${t.from_merchant_no} · 可用余额池</td><td class="mono">${t.from_currency}</td><td class="dir-dec mono">-${fmtAmt(parseAmt(t.from_amount))}</td></tr>
+            <tr><td><span class="badge badge-ok">增加</span></td><td>${t.to_merchant_no} · 可用余额池</td><td class="mono">${t.to_currency}</td><td class="dir-inc mono">+${fmtAmt(parseAmt(t.to_amount))}</td></tr>
+            ${t.mode === 'FX_SWAP' && parseAmt(t.fx_spread_income) > 0 ? `<tr><td><span class="badge badge-indigo">平台收益</span></td><td>平台汇兑点差收入户</td><td class="mono">${t.to_currency}</td><td class="mono" style="color:#4f46e5;font-weight:700;">+${fmtAmt(parseAmt(t.fx_spread_income))}</td></tr>` : ''}
+          </tbody>
+        </table>
+      `;
+      document.getElementById('im-foot').innerHTML = `<button type="button" class="btn btn-primary btn-sm" onclick="document.getElementById('info-modal').classList.remove('open')">关闭</button>`;
+      document.getElementById('info-modal').classList.add('open');
+    }
+
+    // ==================== 3. 人工调账 ====================
+    function resetAdjustFilters() {
+      document.getElementById('adj-f-kw').value = '';
+      document.getElementById('adj-f-merchant').value = '';
+      document.getElementById('adj-f-pool').value = '0';
+      document.getElementById('adj-f-status').value = '0';
+      renderAdjust();
+    }
+
+    function renderAdjust() {
+      const kw = (document.getElementById('adj-f-kw').value || '').trim().toLowerCase();
+      const mNo = document.getElementById('adj-f-merchant').value;
+      const pool = Number(document.getElementById('adj-f-pool').value);
+      const st = Number(document.getElementById('adj-f-status').value);
+
+      document.getElementById('adj-kpi-pending').textContent = String(ADJUSTS.filter((x) => x.status === 1).length);
+      document.getElementById('adj-kpi-inc').textContent = String(ADJUSTS.filter((x) => x.status === 2 && x.direction === 1).length);
+      document.getElementById('adj-kpi-dec').textContent = String(ADJUSTS.filter((x) => x.status === 2 && x.direction === 2).length);
+      document.getElementById('adj-kpi-done').textContent = String(ADJUSTS.filter((x) => x.status === 2).length);
+
+      const list = ADJUSTS.filter((a) => {
+        if (mNo && a.merchant_no !== mNo) return false;
+        if (pool && a.pool_type !== pool) return false;
+        if (st && a.status !== st) return false;
+        if (kw && !`${a.adjust_no} ${a.merchant_no} ${a.merchant_name} ${a.currency} ${a.reason}`.toLowerCase().includes(kw)) return false;
+        return true;
+      });
+
+      const ST = { 1: ['待审核', 'badge-warn'], 2: ['已通过入账', 'badge-ok'], 3: ['已驳回', 'badge-err'], 4: ['已撤回', 'badge-slate'] };
+      document.getElementById('adj-tbody').innerHTML = list.length ? list.map((a) => {
+        const [stLbl, stCls] = ST[a.status] || ['未知', 'badge-slate'];
+        const pm = POOL_META[a.pool_type] || POOL_META[1];
+        const inc = a.direction === 1;
+        return `
+          <tr>
+            <td class="mono">
+              <strong style="color:#4f46e5;">${a.adjust_no}</strong>
+              <div style="font-size:11px;color:#94a3b8;margin-top:2px;">${a.created_at}</div>
+            </td>
+            <td>
+              <a class="merchant-link mono" onclick="openMerchantDetail(${a.merchant_id}, '${a.merchant_no}')">${a.merchant_no}</a>
+              <div style="font-size:12px;font-weight:600;color:#0f172a;">${a.merchant_name}</div>
+            </td>
+            <td>
+              <span class="badge ${pm.cls}" style="font-size:10.5px;padding:1px 7px;">${pm.name}</span>
+              <div class="${inc ? 'dir-inc' : 'dir-dec'} mono" style="font-size:13.5px;margin-top:3px;">${inc ? '+' : '-'}${fmtAmt(parseAmt(a.amount))} ${a.currency}</div>
+            </td>
+            <td style="max-width:270px;">
+              <strong style="font-size:12px;color:#0f172a;">${ADJUST_TYPES[a.adjust_type] || '手工调账'}</strong>
+              <div style="font-size:11.5px;color:#64748b;margin-top:2px;line-height:1.45;">${a.reason}</div>
+            </td>
+            <td>
+              <span class="badge ${stCls} badge-dot">${stLbl}</span>
+              <div class="mono" style="font-size:11px;color:#64748b;margin-top:3px;">${a.journal_no ? `凭证 ${a.journal_no}` : `申请人 ${a.applicant}`}</div>
+            </td>
+            <td class="text-right" style="white-space:nowrap;">
+              <div style="display:inline-flex;gap:6px;">
+                ${a.status === 1 ? `
+                  <button type="button" class="btn btn-primary btn-sm" onclick="approveAdjust('${a.adjust_no}')">✓ 通过入账</button>
+                  <button type="button" class="btn btn-danger btn-sm" onclick="rejectAdjust('${a.adjust_no}')">驳回</button>
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="withdrawAdjust('${a.adjust_no}')">撤回</button>
+                ` : `<span style="font-size:11.5px;color:#94a3b8;">复核人：${a.reviewer || '-'}</span>`}
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('') : '<tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:28px;">暂无匹配的人工调账单</td></tr>';
+      updateTabBadges();
+    }
+
+    function openAdjustDrawer() {
+      document.getElementById('dw-title').textContent = '⚖️ 发起人工调账单';
+      document.getElementById('dw-sub').textContent = '支持六池任意资金池调增/调减，需经双人复核通过后生成账务凭证入账';
+      document.getElementById('dw-body').innerHTML = `
+        <div class="grid-2">
+          <div class="field">
+            <label>目标商户 *</label>
+            <select id="a-merchant" class="select" onchange="onAdjMerchantChange()">
+              ${MERCHANTS.map((m) => `<option value="${m.id}">${m.merchant_no} · ${m.merchant_name}</option>`).join('')}
+            </select>
+          </div>
+          <div class="field">
+            <label>币种 *</label>
+            <select id="a-ccy" class="select mono" onchange="calcAdjustPreview()"></select>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label>目标资金池 *</label>
+            <select id="a-pool" class="select" onchange="calcAdjustPreview()">
+              ${Object.entries(POOL_META).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join('')}
+            </select>
+          </div>
+          <div class="field">
+            <label>调整方向 *</label>
+            <select id="a-dir" class="select" onchange="calcAdjustPreview()">
+              <option value="1">调增 (+ 增加该池余额)</option>
+              <option value="2">调减 (- 扣减该池余额)</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label>调账类型 *</label>
+            <select id="a-type" class="select">
+              ${Object.entries(ADJUST_TYPES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}
+            </select>
+          </div>
+          <div class="field">
+            <label>调整金额（正数）*</label>
+            <input id="a-amt" class="input mono" value="1000.00" oninput="calcAdjustPreview()" />
+          </div>
+        </div>
+        <div id="a-preview" class="preview-box"></div>
+        <div class="field"><label>调账原因与凭证依据 *</label><input id="a-reason" class="input" placeholder="如：对账差错补账（附批次号）/ 定额保证金加收" /></div>
+      `;
+      document.getElementById('dw-foot').innerHTML = `
+        <button type="button" class="btn btn-secondary btn-sm" onclick="closeDrawer()">取消</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="submitAdjust()">提交审批</button>
+      `;
+      document.getElementById('op-drawer').classList.add('open');
+      onAdjMerchantChange();
+    }
+
+    function onAdjMerchantChange() {
+      const m = getMerchant(document.getElementById('a-merchant').value);
+      const ccys = (m && m.currencies && m.currencies.length) ? m.currencies : ['USD'];
+      document.getElementById('a-ccy').innerHTML = ccys.map((c) => `<option value="${c}">${c}</option>`).join('');
+      calcAdjustPreview();
+    }
+
+    function calcAdjustPreview() {
+      const mId = document.getElementById('a-merchant').value;
+      const ccy = document.getElementById('a-ccy').value;
+      const pType = Number(document.getElementById('a-pool').value);
+      const dir = Number(document.getElementById('a-dir').value);
+      const amt = parseAmt(document.getElementById('a-amt').value);
+      const pm = POOL_META[pType] || POOL_META[1];
+      const cur = getPoolBalance(mId, ccy, pm.key);
+      const after = dir === 1 ? cur + amt : cur - amt;
+      const box = document.getElementById('a-preview');
+      box.className = 'preview-box' + (after < 0 ? ' warn' : ' ok');
+      box.innerHTML = `
+        <div class="preview-row"><span>${pm.name}（${ccy}）变动预览：</span><strong class="mono">${fmtAmt(cur)} → ${fmtAmt(after)} ${ccy}</strong></div>
+        ${after < 0 ? '<div style="color:#be123c;font-weight:600;">⚠️ 调减后该资金池余额将为负数，审批时将被拦截</div>' : ''}
+      `;
+    }
+
+    function submitAdjust() {
+      const m = getMerchant(document.getElementById('a-merchant').value);
+      const ccy = document.getElementById('a-ccy').value;
+      const pType = Number(document.getElementById('a-pool').value);
+      const dir = Number(document.getElementById('a-dir').value);
+      const amt = parseAmt(document.getElementById('a-amt').value);
+      const reason = document.getElementById('a-reason').value.trim();
+      if (amt <= 0) { toast('请输入大于 0 的调账金额'); return; }
+      if (!reason) { toast('请填写调账原因与依据'); return; }
+      const rec = {
+        adjust_no: genNo('AD'), merchant_id: m.id, merchant_no: m.merchant_no, merchant_name: m.merchant_name,
+        currency: ccy, pool_type: pType, direction: dir, adjust_type: Number(document.getElementById('a-type').value),
+        amount: amt.toFixed(2), status: 1, source_channel: 1, journal_no: '', reason,
+        applicant: 'ops_superadmin', reviewer: '', reviewed_at: '', reject_reason: '', created_at: nowStr(),
+      };
+      ADJUSTS.unshift(rec);
+      saveAllLists();
+      closeDrawer();
+      renderAdjust();
+      toast(`已提交人工调账单 ${rec.adjust_no}，等待双人复核`);
+    }
+
+    function approveAdjust(no) {
+      const a = ADJUSTS.find((x) => x.adjust_no === no);
+      if (!a || a.status !== 1) return;
+      const pm = POOL_META[a.pool_type] || POOL_META[1];
+      const amt = parseAmt(a.amount);
+      if (a.direction === 2 && amt > getPoolBalance(a.merchant_id, a.currency, pm.key)) {
+        toast(`复核拦截：${a.merchant_no} ${a.currency}「${pm.name}」余额不足`);
+        return;
+      }
+      const jNo = genNo('LD');
+      a.status = 2;
+      a.reviewer = 'fin_lead';
+      a.reviewed_at = nowStr();
+      a.journal_no = jNo;
+      const delta = a.direction === 1 ? amt : -amt;
+      applyPoolDelta(a.merchant_id, a.currency, pm.key, delta, '人工调账入账', `调账单 ${a.adjust_no}：${pm.name} ${a.direction === 1 ? '+' : '-'}${fmtAmt(amt)} ${a.currency}（凭证 ${jNo}）`);
+      saveAllLists();
+      renderAdjust();
+      toast(`✓ 调账单 ${a.adjust_no} 已入账并更新商户「${pm.name}」，凭证 ${jNo}`);
+    }
+
+    function rejectAdjust(no) {
+      const a = ADJUSTS.find((x) => x.adjust_no === no);
+      if (!a || a.status !== 1) return;
+      a.status = 3; a.reviewer = 'fin_lead'; a.reviewed_at = nowStr();
+      saveAllLists(); renderAdjust(); toast(`已驳回调账单 ${a.adjust_no}`);
+    }
+
+    function withdrawAdjust(no) {
+      const a = ADJUSTS.find((x) => x.adjust_no === no);
+      if (!a || a.status !== 1) return;
+      a.status = 4;
+      saveAllLists(); renderAdjust(); toast(`已撤回调账单 ${a.adjust_no}`);
+    }
+
+    // ==================== 4. 预支台账 ====================
+    function resetAdvanceFilters() {
+      document.getElementById('adv-f-kw').value = '';
+      document.getElementById('adv-f-merchant').value = '';
+      document.getElementById('adv-f-type').value = '0';
+      document.getElementById('adv-f-status').value = '';
+      renderAdvance();
+    }
+
+    function isOverdue(rec) {
+      if (rec.status !== 1 && rec.status !== 2) return false;
+      if (!rec.due_at) return false;
+      const due = new Date(rec.due_at.replace(' ', 'T')).getTime();
+      const anchor = new Date('2026-12-10T16:30:00').getTime();
+      return !Number.isNaN(due) && due < anchor;
+    }
+
+    function renderAdvance() {
+      const kw = (document.getElementById('adv-f-kw').value || '').trim().toLowerCase();
+      const mNo = document.getElementById('adv-f-merchant').value;
+      const tp = Number(document.getElementById('adv-f-type').value);
+      const st = document.getElementById('adv-f-status').value;
+
+      const openList = ADVANCES.filter((x) => x.status === 1 || x.status === 2);
+      const usdRemain = openList.filter((x) => x.currency === 'USD').reduce((s, x) => s + parseAmt(x.remain_amount), 0);
+      document.getElementById('adv-kpi-open').textContent = String(openList.length);
+      document.getElementById('adv-kpi-usd').textContent = `${fmtAmt(usdRemain)} USD`;
+      document.getElementById('adv-kpi-overdue').textContent = String(openList.filter(isOverdue).length);
+      document.getElementById('adv-kpi-done').textContent = String(ADVANCES.filter((x) => x.status === 3).length);
+
+      const list = ADVANCES.filter((r) => {
+        if (mNo && r.merchant_no !== mNo) return false;
+        if (tp && r.advance_type !== tp) return false;
+        if (st === 'OPEN' && r.status !== 1 && r.status !== 2) return false;
+        if (st && st !== 'OPEN' && String(r.status) !== st) return false;
+        if (kw && !`${r.advance_no} ${r.merchant_no} ${r.merchant_name} ${r.biz_no} ${r.remark}`.toLowerCase().includes(kw)) return false;
+        return true;
+      });
+
+      const ST = { 1: ['待归还', 'badge-warn'], 2: ['部分归还', 'badge-indigo'], 3: ['已结清', 'badge-ok'], 4: ['已核销', 'badge-slate'] };
+      document.getElementById('adv-tbody').innerHTML = list.length ? list.map((r) => {
+        const [stLbl, stCls] = ST[r.status] || ['未知', 'badge-slate'];
+        const prin = parseAmt(r.principal_amount);
+        const rep = parseAmt(r.repaid_amount);
+        const rem = parseAmt(r.remain_amount);
+        const pct = prin > 0 ? Math.min(100, Math.round((rep / prin) * 100)) : 0;
+        const overdue = isOverdue(r);
+        return `
+          <tr>
+            <td class="mono">
+              <strong style="color:#4f46e5;">${r.advance_no}</strong>
+              <div style="margin-top:3px;"><span class="badge ${r.advance_type === 2 ? 'badge-warn' : 'badge-indigo'}" style="font-size:10px;padding:1px 6px;">${r.advance_type === 2 ? '代付自动透支' : '人工预支发放'}</span></div>
+              <div style="font-size:10.5px;color:#94a3b8;margin-top:2px;">${r.created_at}</div>
+            </td>
+            <td>
+              <a class="merchant-link mono" onclick="openMerchantDetail(${r.merchant_id}, '${r.merchant_no}')">${r.merchant_no}</a>
+              <div style="font-size:12px;font-weight:600;color:#0f172a;">${r.merchant_name}</div>
+              <div style="font-size:11px;color:#94a3b8;max-width:210px;">${r.remark || '-'}</div>
+            </td>
+            <td class="mono">
+              <div class="amt-big">${fmtAmt(prin)} ${r.currency}</div>
+              <div style="font-size:11px;color:#64748b;margin-top:2px;">息费 ${fmtAmt(parseAmt(r.fee_amount))} ${r.currency}</div>
+              <div style="font-size:10.5px;color:#94a3b8;">凭证 ${r.grant_journal_no}</div>
+            </td>
+            <td class="mono">
+              <div style="font-size:12px;">待还 <strong style="color:${rem > 0 ? '#b45309' : '#047857'};">${fmtAmt(rem)} ${r.currency}</strong></div>
+              <div style="font-size:11px;color:#64748b;">已还 ${fmtAmt(rep)} (${pct}%)</div>
+              <div class="prog-track"><div class="prog-fill" style="width:${pct}%;"></div></div>
+            </td>
+            <td>
+              <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+                <span class="badge ${stCls} badge-dot">${stLbl}</span>
+                ${overdue ? '<span class="badge badge-err" style="font-size:10px;padding:1px 6px;">已逾期</span>' : ''}
+              </div>
+              <div class="mono" style="font-size:11px;color:${overdue ? '#be123c' : '#64748b'};margin-top:3px;">截止：${r.due_at || '未设期限'}</div>
+              ${r.repaid_at ? `<div class="mono" style="font-size:10.5px;color:#047857;">结清：${r.repaid_at}</div>` : ''}
+            </td>
+            <td class="text-right" style="white-space:nowrap;">
+              <div style="display:inline-flex;gap:6px;">
+                ${r.status === 1 || r.status === 2 ? `
+                  <button type="button" class="btn btn-primary btn-sm" onclick="openRepayModal('${r.advance_no}')">💰 登记归还</button>
+                  <button type="button" class="btn btn-secondary btn-sm" style="color:#be123c;" onclick="writeOffAdvance('${r.advance_no}')">核销</button>
+                ` : `<span style="font-size:11.5px;color:#94a3b8;">已完结</span>`}
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('') : '<tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:28px;">暂无匹配的预支台账记录</td></tr>';
+      updateTabBadges();
+    }
+
+    function openAdvanceDrawer() {
+      document.getElementById('dw-title').textContent = '🏦 发放人工预支额度';
+      document.getElementById('dw-sub').textContent = '发放后商户「可用余额池」与「已预支池」将同步等额增加，并生成授信预支台账';
+      document.getElementById('dw-body').innerHTML = `
+        <div class="grid-2">
+          <div class="field">
+            <label>预支商户 *</label>
+            <select id="v-merchant" class="select" onchange="onAdvMerchantChange()">
+              ${MERCHANTS.map((m) => `<option value="${m.id}">${m.merchant_no} · ${m.merchant_name}</option>`).join('')}
+            </select>
+          </div>
+          <div class="field">
+            <label>预支币种 *</label>
+            <select id="v-ccy" class="select mono" onchange="calcAdvancePreview()"></select>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="field"><label>预支本金金额 *</label><input id="v-prin" class="input mono" value="15000.00" oninput="calcAdvancePreview()" /></div>
+          <div class="field"><label>预支服务费 / 息费（可选）</label><input id="v-fee" class="input mono" value="75.00" oninput="calcAdvancePreview()" /></div>
+        </div>
+        <div class="field"><label>约定归还截止时间（服务器时间）</label><input id="v-due" class="input mono" type="datetime-local" value="2026-12-20T23:59" /></div>
+        <div id="v-preview" class="preview-box ok"></div>
+        <div class="field"><label>授信审批备注 *</label><input id="v-remark" class="input" placeholder="例如 周末大促临时垫资，T+2 清算自动抵扣" /></div>
+      `;
+      document.getElementById('dw-foot').innerHTML = `
+        <button type="button" class="btn btn-secondary btn-sm" onclick="closeDrawer()">取消</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="submitAdvance()">确认发放并入账</button>
+      `;
+      document.getElementById('op-drawer').classList.add('open');
+      onAdvMerchantChange();
+    }
+
+    function onAdvMerchantChange() {
+      const m = getMerchant(document.getElementById('v-merchant').value);
+      const ccys = (m && m.currencies && m.currencies.length) ? m.currencies : ['USD'];
+      document.getElementById('v-ccy').innerHTML = ccys.map((c) => `<option value="${c}">${c}</option>`).join('');
+      calcAdvancePreview();
+    }
+
+    function calcAdvancePreview() {
+      const mId = document.getElementById('v-merchant').value;
+      const ccy = document.getElementById('v-ccy').value;
+      const prin = parseAmt(document.getElementById('v-prin').value);
+      const avail = getPoolBalance(mId, ccy, 'available');
+      const adv = getPoolBalance(mId, ccy, 'advance');
+      document.getElementById('v-preview').innerHTML = `
+        <div class="preview-row"><span>${ccy} 可用余额池变动：</span><strong class="mono">${fmtAmt(avail)} → ${fmtAmt(avail + prin)} ${ccy}</strong></div>
+        <div class="preview-row"><span>${ccy} 已预支金额池变动：</span><strong class="mono">${fmtAmt(adv)} → ${fmtAmt(adv + prin)} ${ccy}</strong></div>
+      `;
+    }
+
+    function submitAdvance() {
+      const m = getMerchant(document.getElementById('v-merchant').value);
+      const ccy = document.getElementById('v-ccy').value;
+      const prin = parseAmt(document.getElementById('v-prin').value);
+      const fee = parseAmt(document.getElementById('v-fee').value);
+      if (prin <= 0) { toast('请输入大于 0 的预支本金'); return; }
+      const jNo = genNo('LD');
+      const advNo = genNo('AV');
+      const dueRaw = document.getElementById('v-due').value;
+      const rec = {
+        advance_no: advNo, merchant_id: m.id, merchant_no: m.merchant_no, merchant_name: m.merchant_name,
+        currency: ccy, advance_type: 1, biz_no: genNo('AD'),
+        principal_amount: prin.toFixed(2), fee_amount: fee.toFixed(2), repaid_amount: '0.00', remain_amount: prin.toFixed(2),
+        due_at: dueRaw ? dueRaw.replace('T', ' ') : '', repaid_at: '', status: 1,
+        grant_journal_no: jNo, operator: 'fin_lead',
+        remark: document.getElementById('v-remark').value.trim() || '运营后台发放人工预支', created_at: nowStr(),
+      };
+      ADVANCES.unshift(rec);
+      applyPoolDelta(m.id, ccy, 'available', prin, '发放人工预支', `预支单 ${advNo} 发放 +${fmtAmt(prin)} ${ccy}（凭证 ${jNo}）`);
+      applyPoolDelta(m.id, ccy, 'advance', prin, '', '');
+      saveAllLists();
+      closeDrawer();
+      renderAdvance();
+      toast(`✓ 已发放预支单 ${advNo}（+${fmtAmt(prin)} ${ccy}），商户可用池与已预支池已同步更新`);
+    }
+
+    function openRepayModal(no) {
+      const r = ADVANCES.find((x) => x.advance_no === no);
+      if (!r) return;
+      const avail = getPoolBalance(r.merchant_id, r.currency, 'available');
+      document.getElementById('im-title').textContent = `💰 登记预支归还 · ${r.advance_no}`;
+      document.getElementById('im-body').innerHTML = `
+        <div class="preview-box">
+          <div class="preview-row"><span>商户与币种</span><strong>${r.merchant_no} · ${r.merchant_name} (${r.currency})</strong></div>
+          <div class="preview-row"><span>当前待归还金额</span><strong class="mono" style="color:#b45309;">${fmtAmt(parseAmt(r.remain_amount))} ${r.currency}</strong></div>
+          <div class="preview-row"><span>商户当前可用余额</span><strong class="mono">${fmtAmt(avail)} ${r.currency}</strong></div>
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label>本次归还金额（支持部分归还）*</label>
+            <input id="rp-amt" class="input mono" value="${parseAmt(r.remain_amount).toFixed(2)}" />
+          </div>
+          <div class="field">
+            <label>归还资金来源</label>
+            <select id="rp-src" class="select">
+              <option value="AVAILABLE">从商户可用余额池直接抵扣</option>
+              <option value="OFFLINE">线下银行打款归还（不扣可用池）</option>
+            </select>
+          </div>
+        </div>
+      `;
+      document.getElementById('im-foot').innerHTML = `
+        <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('info-modal').classList.remove('open')">取消</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="confirmRepay('${r.advance_no}')">✓ 确认归还入账</button>
+      `;
+      document.getElementById('info-modal').classList.add('open');
+    }
+
+    function confirmRepay(no) {
+      const r = ADVANCES.find((x) => x.advance_no === no);
+      if (!r) return;
+      const amt = parseAmt(document.getElementById('rp-amt').value);
+      const rem = parseAmt(r.remain_amount);
+      const src = document.getElementById('rp-src').value;
+      if (amt <= 0 || amt > rem + 0.001) { toast(`归还金额必须在 0 ~ ${fmtAmt(rem)} 之间`); return; }
+      if (src === 'AVAILABLE' && amt > getPoolBalance(r.merchant_id, r.currency, 'available')) {
+        toast('商户可用余额不足，可缩小归还金额或改选线下打款归还');
+        return;
+      }
+      const nextRep = parseAmt(r.repaid_amount) + amt;
+      const nextRem = Math.max(0, rem - amt);
+      r.repaid_amount = nextRep.toFixed(2);
+      r.remain_amount = nextRem.toFixed(2);
+      r.status = nextRem <= 0.001 ? 3 : 2;
+      if (r.status === 3) r.repaid_at = nowStr();
+
+      if (src === 'AVAILABLE') {
+        applyPoolDelta(r.merchant_id, r.currency, 'available', -amt, '预支归还抵扣', `预支单 ${r.advance_no} 从可用池抵扣归还 ${fmtAmt(amt)} ${r.currency}`);
+      }
+      applyPoolDelta(r.merchant_id, r.currency, 'advance', -amt, src === 'OFFLINE' ? '预支线下归还' : '', src === 'OFFLINE' ? `预支单 ${r.advance_no} 线下归还 ${fmtAmt(amt)} ${r.currency}` : '');
+      saveAllLists();
+      document.getElementById('info-modal').classList.remove('open');
+      renderAdvance();
+      toast(`✓ 预支单 ${r.advance_no} 已归还 ${fmtAmt(amt)} ${r.currency}（${r.status === 3 ? '已全部结清' : `剩余 ${fmtAmt(nextRem)}`}）`);
+    }
+
+    function writeOffAdvance(no) {
+      const r = ADVANCES.find((x) => x.advance_no === no);
+      if (!r || (r.status !== 1 && r.status !== 2)) return;
+      const rem = parseAmt(r.remain_amount);
+      r.status = 4;
+      r.remain_amount = '0.00';
+      applyPoolDelta(r.merchant_id, r.currency, 'advance', -rem, '预支呆账核销', `预支单 ${r.advance_no} 核销剩余敞口 ${fmtAmt(rem)} ${r.currency}`);
+      saveAllLists();
+      renderAdvance();
+      toast(`已核销预支单 ${r.advance_no} 剩余敞口 ${fmtAmt(rem)} ${r.currency}`);
+    }
+
+    populateMerchantFilters();
+    renderDeposit();
+    renderTransfer();
+    renderAdjust();
+    renderAdvance();
+    switchTab(activeTab);
+  </script>
+</body>
+</html>

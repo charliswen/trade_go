@@ -1,0 +1,579 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>代理与介绍人返佣配置</title>
+  <link rel="stylesheet" href="../tokens.css" />
+  <style>
+    body { padding: 24px 28px 80px; background: var(--e-canvas); }
+    .page-header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 18px; }
+    .page-header h1 { margin: 4px 0 4px; font-size: 20px; font-weight: 700; color: #0f172a; }
+    .page-header p { margin: 0; font-size: 12.5px; color: #64748b; }
+
+    .mod-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+    .mod-tab { display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: 12px; border: 1px solid var(--e-border); background: #fff; color: #475569; font-size: 13px; font-weight: 600; cursor: pointer; }
+    .mod-tab.active { background: #eef0ff; border-color: #6366f1; color: #4f46e5; box-shadow: 0 3px 10px rgba(99,102,241,.13); }
+    .pane { display: none; }
+    .pane.active { display: block; }
+
+    .filter-card { padding: 13px 16px; margin-bottom: 14px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+    .filter-left { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: 1; }
+    .filter-card .select, .filter-card .input { height: 34px; font-size: 12.5px; }
+    .sub-id { font-size: 11px; color: #64748b; margin-top: 2px; }
+
+    .modal-backdrop { display: none; position: fixed; inset: 0; z-index: 75; background: rgba(15,23,42,.42); backdrop-filter: blur(3px); align-items: center; justify-content: center; padding: 20px; }
+    .modal-backdrop.open { display: flex; }
+    .modal-box { width: min(620px, 96vw); max-height: 92vh; background: #fff; border-radius: 16px; border: 1px solid var(--e-border); box-shadow: 0 20px 50px rgba(15,23,42,.22); display: flex; flex-direction: column; overflow: hidden; }
+    .modal-head { padding: 15px 20px; border-bottom: 1px solid var(--e-border); display: flex; justify-content: space-between; align-items: center; }
+    .modal-body { padding: 16px 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+    .modal-foot { padding: 12px 20px; border-top: 1px solid var(--e-border); background: #fafbfd; display: flex; justify-content: flex-end; gap: 8px; }
+    .form-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .field label { display: block; font-size: 12px; font-weight: 600; color: #334155; margin-bottom: 5px; }
+    .field .input, .field .select { width: 100%; height: 34px; font-size: 12.5px; }
+    .preview-strip { padding: 11px 14px; border-radius: 10px; background: #f8f9ff; border: 1px solid #dfe3ff; font-size: 12px; color: #3730a3; }
+    .icon-btn { width: 30px; height: 30px; border-radius: 8px; border: none; background: transparent; cursor: pointer; }
+    @media (max-width: 680px) { .form-grid-2 { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="watermark-overlay"></div>
+  <div style="position:relative;z-index:1;">
+    <div class="page-header">
+      <div>
+        <span class="badge badge-indigo badge-dot">COMMISSION RULES &amp; PLANS · trade_ledger &amp; trade_merchant</span>
+        <h1>代理 / 介绍人返佣配置</h1>
+        <p>统一管理双模式返佣费率规则（底价差价 vs 交易额比例+固定额）、周/月定时出单与起付门槛滚存方案，以及商户与介绍人的有效期绑定关系。</p>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="openMenu('report-agent-commission')">🤝 返佣报表与结算单</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="openMenu('holiday-calendar')">📅 清结算节假日日历</button>
+      </div>
+    </div>
+
+    <div class="mod-tabs" role="tablist">
+      <button type="button" class="mod-tab active" data-tab="rules" onclick="switchTab('rules')">📐 返佣费率规则 (<span id="cnt-rules">0</span>)</button>
+      <button type="button" class="mod-tab" data-tab="plans" onclick="switchTab('plans')">⏰ 定时返佣结算方案 (<span id="cnt-plans">0</span>)</button>
+      <button type="button" class="mod-tab" data-tab="refs" onclick="switchTab('refs')">🔗 商户-介绍人绑定 (<span id="cnt-refs">0</span>)</button>
+    </div>
+
+    <!-- 1. 返佣费率规则 -->
+    <section id="pane-rules" class="pane active">
+      <div class="card filter-card">
+        <div class="filter-left">
+          <select id="r-ben" class="select" style="width:205px;" onchange="renderRules()">
+            <option value="">受益人：全部</option>
+            <option value="A2001">A2001 · LatamBridge (代理)</option>
+            <option value="A2002">A2002 · EuroPay (介绍人)</option>
+          </select>
+          <select id="r-biz" class="select" style="width:120px;" onchange="renderRules()">
+            <option value="">业务：全部</option>
+            <option value="1">代收 (PayIn)</option>
+            <option value="2">代付 (PayOut)</option>
+          </select>
+          <select id="r-mode" class="select" style="width:165px;" onchange="renderRules()">
+            <option value="">计佣模式：全部</option>
+            <option value="1">1 · 底价差价模式</option>
+            <option value="2">2 · 交易额比例+固定额</option>
+          </select>
+          <select id="r-ccy" class="select" style="width:115px;" onchange="renderRules()">
+            <option value="">币种：全部</option>
+            <option value="USD">USD</option><option value="BRL">BRL</option>
+            <option value="MXN">MXN</option><option value="EUR">EUR</option>
+          </select>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" onclick="openRuleModal()">+ 新增返佣规则</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>规则编码 / 优先级</th>
+              <th>受益人（代理/介绍人）</th>
+              <th>适用商户与业务范围</th>
+              <th>计佣模式与费率参数</th>
+              <th>保底 / 封顶与有效期</th>
+              <th>状态</th>
+              <th style="text-align:right;">操作</th>
+            </tr>
+          </thead>
+          <tbody id="rules-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 2. 定时返佣结算方案 -->
+    <section id="pane-plans" class="pane">
+      <div class="card filter-card">
+        <div class="filter-left">
+          <span style="font-size:12.5px;color:#475569;">按「受益人 × 计佣币种」配置定时出单周期、冷却宽限天数（规避秒退）、起付门槛滚存与退款/拒付倒扣策略。</span>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" onclick="openPlanModal()">+ 新增结算方案</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>方案编码 / 受益人</th>
+              <th>币种 / 结算周期</th>
+              <th>出单时间与节假日顺延</th>
+              <th>冷却期 / 起付门槛 / 倒扣</th>
+              <th>发放方式与收款账户</th>
+              <th>状态</th>
+              <th style="text-align:right;">操作</th>
+            </tr>
+          </thead>
+          <tbody id="plans-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 3. 商户-介绍人绑定 -->
+    <section id="pane-refs" class="pane">
+      <div class="card filter-card">
+        <div class="filter-left">
+          <span style="font-size:12.5px;color:#475569;">同一商户可同时绑定直属上级代理与多名介绍人；支持配置绑定生效/失效时间，到期后新订单自动停止计佣。</span>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" onclick="openRefModal()">+ 新增商户绑定</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>被介绍商户</th>
+              <th>代理 / 介绍人</th>
+              <th>参考合作模式</th>
+              <th>生效时间 ~ 失效时间</th>
+              <th>状态与合作备注</th>
+              <th style="text-align:right;">操作</th>
+            </tr>
+          </thead>
+          <tbody id="refs-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <!-- 新增返佣规则弹窗 -->
+  <div id="rule-modal" class="modal-backdrop" onclick="if(event.target===this) closeModal('rule-modal')">
+    <div class="modal-box">
+      <div class="modal-head">
+        <strong style="font-size:15px;">+ 新增代理/介绍人返佣费率规则</strong>
+        <button type="button" class="icon-btn" onclick="closeModal('rule-modal')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-grid-2">
+          <div class="field">
+            <label>受益人（代理/介绍人）*</label>
+            <select id="nr-ben" class="select">
+              <option value="1|A2001|LatamBridge Partners">[代理] A2001 · LatamBridge Partners</option>
+              <option value="2|A2002|EuroPay Referrals">[介绍人] A2002 · EuroPay Referrals</option>
+              <option value="2|A2003|APAC Growth Scout">[介绍人] A2003 · APAC Growth Scout</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>适用商户（通用或指定覆盖）</label>
+            <select id="nr-mch" class="select">
+              <option value="ALL|名下全部绑定商户通用">ALL · 名下全部绑定商户通用</option>
+              <option value="M1090|1090_rapidcama">M1090 · 1090_rapidcama</option>
+              <option value="M1098|NovaPay Latam Retail">M1098 · NovaPay Latam Retail</option>
+              <option value="M1104|EuroCraft Direct GmbH">M1104 · EuroCraft Direct GmbH</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>业务类型</label>
+            <select id="nr-biz" class="select"><option value="1">1 · 代收 (PayIn)</option><option value="2">2 · 代付 (PayOut)</option></select>
+          </div>
+          <div class="field">
+            <label>交易方式编码（空表示全部方式）</label>
+            <select id="nr-method" class="select">
+              <option value="">全部方式通用</option><option value="PIX">PIX</option><option value="SPEI">SPEI</option>
+              <option value="CARD_VISA">CARD_VISA</option><option value="SEPA">SEPA</option><option value="BANK_TRANSFER">BANK_TRANSFER</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>币种 *</label>
+            <select id="nr-ccy" class="select" onchange="updateRuleSim()">
+              <option value="USD">USD</option><option value="BRL">BRL</option><option value="MXN">MXN</option><option value="EUR">EUR</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>合作计佣模式 *</label>
+            <select id="nr-mode" class="select" onchange="toggleRuleModeFields()">
+              <option value="1">模式 1 · 底价差价（商户费 − 底价）</option>
+              <option value="2">模式 2 · 交易额固定比例 + 固定金额</option>
+            </select>
+          </div>
+          <div class="field" id="f-rate-wrap">
+            <label id="nr-rate-lbl">底价比例费率（%，如 1.9 表示 1.9%）</label>
+            <input id="nr-rate" type="number" step="0.01" class="input mono" value="1.90" oninput="updateRuleSim()" />
+          </div>
+          <div class="field">
+            <label id="nr-fixed-lbl">底价单笔固定费</label>
+            <input id="nr-fixed" type="number" step="0.01" class="input mono" value="1.00" oninput="updateRuleSim()" />
+          </div>
+          <div class="field">
+            <label>单笔佣金保底（0 不限）</label>
+            <input id="nr-min" type="number" step="0.01" class="input mono" value="0" oninput="updateRuleSim()" />
+          </div>
+          <div class="field">
+            <label>单笔佣金封顶（0 不限）</label>
+            <input id="nr-max" type="number" step="0.01" class="input mono" value="0" oninput="updateRuleSim()" />
+          </div>
+        </div>
+        <div id="nr-sim" class="preview-strip"></div>
+        <div class="field">
+          <label>备注</label>
+          <input id="nr-remark" class="input" placeholder="如 拉美大客专属返佣底价协议" />
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="closeModal('rule-modal')">取消</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="submitRule()">保存返佣规则</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 新增定时结算方案弹窗 -->
+  <div id="plan-modal" class="modal-backdrop" onclick="if(event.target===this) closeModal('plan-modal')">
+    <div class="modal-box">
+      <div class="modal-head">
+        <strong style="font-size:15px;">+ 新增定时返佣结算方案</strong>
+        <button type="button" class="icon-btn" onclick="closeModal('plan-modal')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-grid-2">
+          <div class="field">
+            <label>受益人 *</label>
+            <select id="np-ben" class="select">
+              <option value="1|A2001|LatamBridge Partners">[代理] A2001 · LatamBridge Partners</option>
+              <option value="2|A2002|EuroPay Referrals">[介绍人] A2002 · EuroPay Referrals</option>
+              <option value="2|A2003|APAC Growth Scout">[介绍人] A2003 · APAC Growth Scout</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>计佣币种 *</label>
+            <select id="np-ccy" class="select"><option value="BRL">BRL</option><option value="USD">USD</option><option value="MXN">MXN</option><option value="EUR">EUR</option></select>
+          </div>
+          <div class="field">
+            <label>结算周期</label>
+            <select id="np-cycle" class="select">
+              <option value="2">2 · 日结</option><option value="3" selected>3 · 周结</option>
+              <option value="4">4 · 双周结</option><option value="5">5 · 月结</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>执行日（周结1-7 / 月结1-28）</label>
+            <input id="np-day" type="number" class="input mono" value="1" />
+          </div>
+          <div class="field">
+            <label>冷却宽限天数 (grace_days)</label>
+            <input id="np-grace" type="number" class="input mono" value="7" />
+          </div>
+          <div class="field">
+            <label>最低起付门槛（未达滚存下期）</label>
+            <input id="np-min" type="number" step="0.01" class="input mono" value="200" />
+          </div>
+          <div class="field">
+            <label>发放方式</label>
+            <select id="np-mode" class="select">
+              <option value="1">1 · 入受益人托管可用余额</option>
+              <option value="2">2 · 财务审核线下 / USDT 打款</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>收款账户说明</label>
+            <input id="np-target" class="input" value="托管可用余额账户" />
+          </div>
+        </div>
+        <div style="display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:#334155;">
+          <label><input id="np-holiday" type="checkbox" checked /> 遇节假日顺延</label>
+          <label><input id="np-ref" type="checkbox" checked /> 退款倒扣佣金</label>
+          <label><input id="np-cb" type="checkbox" checked /> 拒付倒扣佣金</label>
+          <label><input id="np-auto" type="checkbox" /> 托管入账免审自动发放</label>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="closeModal('plan-modal')">取消</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="submitPlan()">保存结算方案</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 新增商户-介绍人绑定弹窗 -->
+  <div id="ref-modal" class="modal-backdrop" onclick="if(event.target===this) closeModal('ref-modal')">
+    <div class="modal-box">
+      <div class="modal-head">
+        <strong style="font-size:15px;">+ 新增商户与代理/介绍人绑定</strong>
+        <button type="button" class="icon-btn" onclick="closeModal('ref-modal')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-grid-2">
+          <div class="field">
+            <label>被介绍商户 *</label>
+            <select id="nref-mch" class="select">
+              <option value="M1090|1090_rapidcama">M1090 · 1090_rapidcama</option>
+              <option value="M1098|NovaPay Latam Retail">M1098 · NovaPay Latam Retail</option>
+              <option value="M1104|EuroCraft Direct GmbH">M1104 · EuroCraft Direct GmbH</option>
+              <option value="M1109|NovaEdge Digital Ltd">M1109 · NovaEdge Digital Ltd</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>代理 / 介绍人 *</label>
+            <select id="nref-ben" class="select">
+              <option value="A2002|EuroPay Referrals (介绍人)">A2002 · EuroPay Referrals (介绍人)</option>
+              <option value="A2003|APAC Growth Scout (介绍人)">A2003 · APAC Growth Scout (介绍人)</option>
+              <option value="A2001|LatamBridge Partners (一级代理)">A2001 · LatamBridge Partners (一级代理)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>生效日期</label>
+            <input id="nref-start" type="date" class="input mono" value="2026-12-10" />
+          </div>
+          <div class="field">
+            <label>失效日期（留空表示永久有效）</label>
+            <input id="nref-end" type="date" class="input mono" value="2027-12-10" />
+          </div>
+        </div>
+        <div class="field">
+          <label>合作说明</label>
+          <input id="nref-remark" class="input" placeholder="如 商务 BD 引荐，协议期 1 年，到期自动停止计佣" />
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="closeModal('ref-modal')">取消</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="submitRef()">确认绑定</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./finance-config-data.js"></script>
+  <script>
+    const fsStore = window.tradegoFinanceCfgStore;
+    let RULES = fsStore.load('tradego_commission_rules', window.TRADEGO_COMMISSION_RULES);
+    let PLANS = fsStore.load('tradego_commission_plans', window.TRADEGO_COMMISSION_PLANS);
+    let REFS = fsStore.load('tradego_merchant_referrers', window.TRADEGO_MERCHANT_REFERRERS);
+    const CYCLES = { 1: '实时 T+0', 2: '日结', 3: '周结', 4: '双周结', 5: '月结' };
+
+    function toast(message) { if (window.parent !== window) window.parent.postMessage({ type: 'admin:toast', message }, '*'); else alert(message); }
+    function openMenu(key) { if (window.parent !== window) window.parent.postMessage({ type: 'admin:open-menu', key }, '*'); else location.href = `./${key}.html`; }
+    function saveAll() {
+      fsStore.save('tradego_commission_rules', RULES);
+      fsStore.save('tradego_commission_plans', PLANS);
+      fsStore.save('tradego_merchant_referrers', REFS);
+    }
+    function switchTab(tab) {
+      document.querySelectorAll('.mod-tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+      document.querySelectorAll('.pane').forEach((p) => p.classList.toggle('active', p.id === 'pane-' + tab));
+    }
+    function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+    function renderRules() {
+      document.getElementById('cnt-rules').textContent = RULES.length;
+      const ben = document.getElementById('r-ben').value;
+      const biz = document.getElementById('r-biz').value;
+      const md = document.getElementById('r-mode').value;
+      const ccy = document.getElementById('r-ccy').value;
+      const list = RULES.filter((r) => (!ben || r.beneficiary_no === ben) && (!biz || String(r.biz_type) === biz) && (!md || String(r.calc_mode) === md) && (!ccy || r.currency === ccy));
+
+      document.getElementById('rules-tbody').innerHTML = list.map((r) => `
+        <tr>
+          <td class="mono"><strong style="color:#4f46e5;">${fsStore.esc(r.rule_code)}</strong><div class="sub-id">优先级 P${r.priority}</div></td>
+          <td>
+            <span class="badge ${r.beneficiary_type === 1 ? 'badge-indigo' : 'badge-ok'}" style="font-size:10px;">${r.beneficiary_type === 1 ? '代理' : '介绍人'}</span>
+            <strong style="margin-left:4px;">${fsStore.esc(r.beneficiary_no)}</strong>
+            <div class="sub-id">${fsStore.esc(r.beneficiary_name)}</div>
+          </td>
+          <td>
+            <div style="font-weight:600;">${fsStore.esc(r.merchant_no)} · ${fsStore.esc(r.merchant_name)}</div>
+            <div class="sub-id">
+              <span class="badge ${r.biz_type === 1 ? 'badge-indigo' : 'badge-warn'}" style="font-size:10px;">${r.biz_type === 1 ? '代收' : '代付'}</span>
+              <span class="mono" style="margin-left:4px;">${fsStore.esc(r.method_code || '全方式')} · ${fsStore.esc(r.currency)} ${r.country_code ? '(' + fsStore.esc(r.country_code) + ')' : ''}</span>
+            </div>
+          </td>
+          <td class="mono" style="font-size:12px;">
+            <span class="badge ${r.calc_mode === 1 ? 'badge-indigo' : 'badge-ok'}" style="font-size:10px;">${r.calc_mode === 1 ? '模式1: 底价差价' : '模式2: 交易额抽佣'}</span>
+            <div style="margin-top:4px;font-weight:700;">
+              ${r.calc_mode === 1
+                ? `底价 ${fsStore.esc(r.base_fee_rate_pct)}% + ${fsStore.fmtNum(r.base_fixed_fee)} ${fsStore.esc(r.currency)}`
+                : `抽佣 ${fsStore.esc(r.comm_rate_pct)}% + ${fsStore.fmtNum(r.comm_fixed_amount)} ${fsStore.esc(r.currency)}`}
+            </div>
+          </td>
+          <td class="mono" style="font-size:11.5px;">
+            <div>保底 ${fsStore.fmtNum(r.min_comm_amount)} / 封顶 ${Number(r.max_comm_amount) > 0 ? fsStore.fmtNum(r.max_comm_amount) : '不限'}</div>
+            <div class="sub-id">${fsStore.esc(r.effective_at || '立即')} ~ ${fsStore.esc(r.expire_at || '长期')}</div>
+          </td>
+          <td><span class="badge ${r.status === 1 ? 'badge-ok' : 'badge-slate'} badge-dot">${r.status === 1 ? '启用' : '停用'}</span></td>
+          <td style="text-align:right;white-space:nowrap;">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="toggleRule('${fsStore.esc(r.rule_code)}')">${r.status === 1 ? '停用' : '启用'}</button>
+          </td>
+        </tr>
+      `).join('') || '<tr><td colspan="7" style="text-align:center;color:#94a3b8;padding:24px;">暂无匹配的返佣规则</td></tr>';
+    }
+
+    function renderPlans() {
+      document.getElementById('cnt-plans').textContent = PLANS.length;
+      document.getElementById('plans-tbody').innerHTML = PLANS.map((p) => `
+        <tr>
+          <td>
+            <strong class="mono" style="color:#4f46e5;">${fsStore.esc(p.plan_code)}</strong>
+            <div class="sub-id"><span class="badge ${p.beneficiary_type === 1 ? 'badge-indigo' : 'badge-ok'}" style="font-size:10px;">${p.beneficiary_type === 1 ? '代理' : '介绍人'}</span> ${fsStore.esc(p.beneficiary_no)} · ${fsStore.esc(p.beneficiary_name)}</div>
+          </td>
+          <td class="mono"><strong>${fsStore.esc(p.currency)}</strong> · <span class="badge badge-indigo">${CYCLES[p.settle_cycle] || ''}</span></td>
+          <td class="mono" style="font-size:12px;">
+            <div>${p.settle_cycle === 3 ? '每周' + p.settle_day : p.settle_cycle === 5 ? '每月' + p.settle_day + '日' : '每日'} ${fsStore.esc(p.settle_time)}</div>
+            <div class="sub-id">${p.holiday_defer ? '✓ 节假日顺延' : '不顺延'}</div>
+          </td>
+          <td class="mono" style="font-size:11.5px;">
+            <div>冷却 ${p.grace_days} 天 · 门槛 ${fsStore.fmtNum(p.min_payout_amount)} ${fsStore.esc(p.currency)}</div>
+            <div class="sub-id">退款倒扣:${p.deduct_refund ? '开' : '关'} · 拒付倒扣:${p.deduct_dispute ? '开' : '关'}</div>
+          </td>
+          <td style="font-size:12px;">
+            <span class="badge ${p.payout_mode === 1 ? 'badge-ok' : 'badge-warn'}">${p.payout_mode === 1 ? '入托管可用余额' : '财务线下/USDT 打款'}</span>
+            ${p.auto_approve ? '<span class="badge badge-indigo" style="margin-left:4px;font-size:10px;">免审自动</span>' : ''}
+            <div class="sub-id mono">${fsStore.esc(p.payout_target_info)}</div>
+          </td>
+          <td><span class="badge ${p.status === 1 ? 'badge-ok' : 'badge-slate'} badge-dot">${p.status === 1 ? '启用' : '停用'}</span></td>
+          <td style="text-align:right;white-space:nowrap;">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="togglePlan('${fsStore.esc(p.plan_code)}')">${p.status === 1 ? '停用' : '启用'}</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function renderRefs() {
+      document.getElementById('cnt-refs').textContent = REFS.length;
+      document.getElementById('refs-tbody').innerHTML = REFS.map((r) => `
+        <tr>
+          <td><strong class="mono">${fsStore.esc(r.merchant_no)}</strong><div class="sub-id">${fsStore.esc(r.merchant_name)}</div></td>
+          <td><strong class="mono" style="color:#4f46e5;">${fsStore.esc(r.referrer_no)}</strong><div class="sub-id">${fsStore.esc(r.referrer_name)}</div></td>
+          <td><span class="badge ${r.coop_mode === 1 ? 'badge-indigo' : 'badge-ok'}">${r.coop_mode === 1 ? '底价差价为主' : '交易额固定抽佣'}</span></td>
+          <td class="mono" style="font-size:11.5px;">${fsStore.esc(r.effective_at || '立即')} ~ <br/>${fsStore.esc(r.expire_at || '永久有效')}</td>
+          <td style="max-width:240px;">
+            <span class="badge ${r.status === 1 ? 'badge-ok' : 'badge-slate'} badge-dot">${r.status === 1 ? '生效中' : '已停用/到期'}</span>
+            <div class="sub-id">${fsStore.esc(r.remark)}</div>
+          </td>
+          <td style="text-align:right;white-space:nowrap;">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="toggleRef(${r.id})">${r.status === 1 ? '停用解绑' : '重新启用'}</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function toggleRule(code) {
+      const r = RULES.find((x) => x.rule_code === code);
+      if (!r) return;
+      r.status = r.status === 1 ? 2 : 1;
+      saveAll(); renderRules();
+      toast(`返佣规则 ${code} 已${r.status === 1 ? '启用' : '停用'}`);
+    }
+    function togglePlan(code) {
+      const p = PLANS.find((x) => x.plan_code === code);
+      if (!p) return;
+      p.status = p.status === 1 ? 2 : 1;
+      saveAll(); renderPlans();
+      toast(`结算方案 ${code} 已${p.status === 1 ? '启用' : '停用'}`);
+    }
+    function toggleRef(id) {
+      const r = REFS.find((x) => x.id === id);
+      if (!r) return;
+      r.status = r.status === 1 ? 2 : 1;
+      saveAll(); renderRefs();
+      toast(`商户 ${r.merchant_no} 与 ${r.referrer_no} 绑定已${r.status === 1 ? '重新启用' : '停用'}`);
+    }
+
+    function openRuleModal() {
+      toggleRuleModeFields();
+      document.getElementById('rule-modal').classList.add('open');
+    }
+    function toggleRuleModeFields() {
+      const mode = Number(document.getElementById('nr-mode').value);
+      document.getElementById('nr-rate-lbl').textContent = mode === 1 ? '底价比例费率（%，如 1.9 表示 1.9%）' : '交易额抽佣比例（%，如 0.3 表示 0.3%）';
+      document.getElementById('nr-fixed-lbl').textContent = mode === 1 ? '底价单笔固定费' : '单笔固定佣金金额';
+      updateRuleSim();
+    }
+    function updateRuleSim() {
+      const mode = Number(document.getElementById('nr-mode').value);
+      const rate = Number(document.getElementById('nr-rate').value || 0);
+      const fixed = Number(document.getElementById('nr-fixed').value || 0);
+      const minC = Number(document.getElementById('nr-min').value || 0);
+      const maxC = Number(document.getElementById('nr-max').value || 0);
+      const ccy = document.getElementById('nr-ccy').value;
+      let comm = 0;
+      let desc = '';
+      if (mode === 1) {
+        const mchFee = 1000 * 0.03 + 2; // 假设商户 3% + 2
+        const baseFee = 1000 * (rate / 100) + fixed;
+        comm = Math.max(0, mchFee - baseFee);
+        desc = `试算示例（1,000 ${ccy} 交易，假设商户收费 3%+2 = ${fsStore.fmtNum(mchFee)}）：底价 ${fsStore.fmtNum(baseFee)} → 代理赚取差价`;
+      } else {
+        comm = 1000 * (rate / 100) + fixed;
+        desc = `试算示例（1,000 ${ccy} 交易）：1000 × ${rate}% + ${fixed} → 原始抽佣 ${fsStore.fmtNum(comm)}，经保底/封顶后`;
+      }
+      if (minC > 0 && comm < minC) comm = minC;
+      if (maxC > 0 && comm > maxC) comm = maxC;
+      document.getElementById('nr-sim').innerHTML = `${desc} <strong class="mono" style="color:#047857;">${fsStore.fmtNum(comm)} ${ccy}</strong>`;
+    }
+    function submitRule() {
+      const [bType, bNo, bName] = document.getElementById('nr-ben').value.split('|');
+      const [mNo, mName] = document.getElementById('nr-mch').value.split('|');
+      const biz = Number(document.getElementById('nr-biz').value);
+      const method = document.getElementById('nr-method').value;
+      const ccy = document.getElementById('nr-ccy').value;
+      const mode = Number(document.getElementById('nr-mode').value);
+      const rate = Number(document.getElementById('nr-rate').value || 0).toFixed(2);
+      const fixed = Number(document.getElementById('nr-fixed').value || 0).toFixed(2);
+      const code = `CR_${bNo}_${ccy}_${method || 'ALL'}_${Math.floor(10 + Math.random() * 89)}`;
+      RULES.unshift({
+        rule_code: code, beneficiary_type: Number(bType), beneficiary_no: bNo, beneficiary_name: bName,
+        merchant_no: mNo, merchant_name: mName, biz_type: biz, method_code: method, country_code: '', currency: ccy,
+        calc_mode: mode, base_fee_rate_pct: mode === 1 ? rate : '0.00', base_fixed_fee: mode === 1 ? fixed : '0.00',
+        comm_rate_pct: mode === 2 ? rate : '0.00', comm_fixed_amount: mode === 2 ? fixed : '0.00',
+        min_comm_amount: Number(document.getElementById('nr-min').value || 0).toFixed(2),
+        max_comm_amount: Number(document.getElementById('nr-max').value || 0).toFixed(2),
+        priority: mNo === 'ALL' ? 100 : 50, effective_at: '2026-12-10', expire_at: '',
+        status: 1, remark: document.getElementById('nr-remark').value.trim() || '新建返佣规则',
+      });
+      saveAll(); closeModal('rule-modal'); renderRules();
+      toast(`已新增返佣规则 ${code}`);
+    }
+
+    function openPlanModal() { document.getElementById('plan-modal').classList.add('open'); }
+    function submitPlan() {
+      const [bType, bNo, bName] = document.getElementById('np-ben').value.split('|');
+      const ccy = document.getElementById('np-ccy').value;
+      const code = `CP_${bNo}_${ccy}_${Math.floor(10 + Math.random() * 89)}`;
+      PLANS.unshift({
+        plan_code: code, beneficiary_type: Number(bType), beneficiary_no: bNo, beneficiary_name: bName, currency: ccy,
+        settle_cycle: Number(document.getElementById('np-cycle').value), settle_day: Number(document.getElementById('np-day').value || 1),
+        settle_time: '02:00', holiday_defer: document.getElementById('np-holiday').checked ? 1 : 0,
+        grace_days: Number(document.getElementById('np-grace').value || 0), min_payout_amount: Number(document.getElementById('np-min').value || 0).toFixed(2),
+        deduct_refund: document.getElementById('np-ref').checked ? 1 : 0, deduct_dispute: document.getElementById('np-cb').checked ? 1 : 0,
+        payout_mode: Number(document.getElementById('np-mode').value), auto_approve: document.getElementById('np-auto').checked ? 1 : 0,
+        payout_currency: ccy, payout_target_info: document.getElementById('np-target').value.trim(), status: 1, remark: '新增定时返佣结算方案',
+      });
+      saveAll(); closeModal('plan-modal'); renderPlans();
+      toast(`已新增定时返佣结算方案 ${code}`);
+    }
+
+    function openRefModal() { document.getElementById('ref-modal').classList.add('open'); }
+    function submitRef() {
+      const [mNo, mName] = document.getElementById('nref-mch').value.split('|');
+      const [rNo, rName] = document.getElementById('nref-ben').value.split('|');
+      const st = document.getElementById('nref-start').value;
+      const ed = document.getElementById('nref-end').value;
+      REFS.unshift({
+        id: Date.now(), merchant_no: mNo, merchant_name: mName, referrer_no: rNo, referrer_name: rName, coop_mode: 2,
+        effective_at: st ? st + ' 00:00:00' : '', expire_at: ed ? ed + ' 23:59:59' : '', status: 1,
+        remark: document.getElementById('nref-remark').value.trim() || '新增商户-介绍人绑定',
+      });
+      saveAll(); closeModal('ref-modal'); renderRefs();
+      toast(`已绑定商户 ${mNo} → ${rNo}`);
+    }
+
+    renderRules();
+    renderPlans();
+    renderRefs();
+  </script>
+</body>
+</html>

@@ -1,0 +1,254 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1140" viewBox="0 0 1600 1140">
+<defs>
+  <filter id="shadow" x="-5%" y="-5%" width="110%" height="115%">
+    <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0F172A" flood-opacity="0.06"/>
+  </filter>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563EB"/>
+  </marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+  </marker>
+  <marker id="arr-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+    <path d="M 0 1 L 10 5 L 0 9 z" fill="#DC2626"/>
+  </marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669"/>
+  </marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M 0 1 L 10 5 L 0 9 z" fill="#7C3AED"/>
+  </marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M 0 1 L 10 5 L 0 9 z" fill="#D97706"/>
+  </marker>
+  <marker id="arr-cyan" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M 0 1 L 10 5 L 0 9 z" fill="#0891B2"/>
+  </marker>
+</defs>
+<rect width="1600" height="1140" fill="#FFFFFF"/>
+<rect x="0" y="0" width="1600" height="74" fill="#0F172A"/>
+<text x="32" y="34" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="21" font-weight="700" fill="#FFFFFF">trade_go 持卡人数据流图 (Cardholder Data Flow Diagram — Req 1.2.4)</text>
+<text x="32" y="57" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="12.5" fill="#94A3B8">清晰隔离第三方 PCI L1 CDE 明文 PAN/SAD 路径 vs 平台内非敏感/截断/令牌化交易数据全生命周期流向</text>
+<rect x="1326" y="17" width="242" height="40" rx="6" fill="#1E293B" stroke="#334155" stroke-width="1"/>
+<text x="1447" y="35" text-anchor="middle" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="11.5" font-weight="700" fill="#38BDF8">PCI-DOC-ARCH-001 (DFD v1.0)</text>
+<text x="1447" y="50" text-anchor="middle" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.5" fill="#CBD5E1">PCI DSS v4.0.1 Level 1 | v1.0</text>
+<rect x="24" y="98" width="1552" height="206" rx="10" fill="#FEF2F2" stroke="#DC2626" stroke-width="1.8" stroke-dasharray="7,4"/>
+<rect x="34" y="86" width="685.4" height="24" rx="5" fill="#DC2626"/>
+<text x="46" y="102" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="12" font-weight="700" fill="#FFFFFF">明文持卡人数据 (CHD: PAN) 与敏感验证数据 (SAD: CVV/3DS 凭据) 绝对隔离区 — 零流经 trade_go AWS VPC</text>
+<rect x="1349.6" y="87" width="214.4" height="22" rx="11" fill="#0F172A"/>
+<text x="1456.8" y="102" text-anchor="middle" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.5" font-weight="600" fill="#F8FAFC">Zero PAN / Zero SAD in trade_go</text>
+<rect x="48" y="122" width="304" height="124" rx="7" fill="#FFFFFF" stroke="#FCA5A5" stroke-width="1.4" filter="url(#shadow)"/>
+<rect x="48" y="122" width="5" height="124" rx="2.5" fill="#DC2626"/>
+<text x="62" y="143" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="12.2" font-weight="700" fill="#991B1B">终端持卡人浏览器 (Cardholder)</text>
+<text x="62" y="160" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">• 通过商户重定向打开收银台跳转页</text>
+<text x="62" y="175.5" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">• 浏览器直接向 PCI L1 PSP 提交明文卡号</text>
+<text x="62" y="191.0" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">  (PAN)、有效期与 CVV/CVC</text>
+<text x="62" y="206.5" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">• 如触发 3DS 2.x，直连发卡行 ACS 校验</text>
+<text x="62" y="222.0" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">• 支付完成后回跳商户结果页</text>
+<rect x="526" y="122" width="336" height="124" rx="7" fill="#FFFBEB" stroke="#FCD34D" stroke-width="1.4" filter="url(#shadow)"/>
+<rect x="526" y="122" width="5" height="124" rx="2.5" fill="#D97706"/>
+<text x="540" y="143" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="12.2" font-weight="700" fill="#92400E">Zone 1: web/checkout 托管跳转页</text>
+<text x="540" y="160" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">• 托管于 AWS CloudFront + S3 私有桶 (OAC)</text>
+<text x="540" y="175.5" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">• 仅展示订单金额摘要并安全跳转 PSP 页面</text>
+<text x="540" y="191.0" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">• 不提供平台自建明文卡号表单输入框</text>
+<text x="540" y="206.5" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">• 强 CSP + SRI + 响应头/脚本防篡改监控</text>
+<text x="540" y="222.0" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">  (PCI DSS v4.0.1 Req 6.4.3 &amp; 11.6.1)</text>
+<rect x="1032" y="122" width="520" height="124" rx="7" fill="#FFFFFF" stroke="#EF4444" stroke-width="1.4" filter="url(#shadow)"/>
+<rect x="1032" y="122" width="5" height="124" rx="2.5" fill="#DC2626"/>
+<text x="1046" y="143" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="12.2" font-weight="700" fill="#991B1B">Zone 0: 第三方 PCI L1 认证 PSP CDE &amp; 3DS ACS</text>
+<rect x="1466.9" y="129" width="77.1" height="18" rx="4" fill="#FEE2E2"/>
+<text x="1505.4" y="141.5" text-anchor="middle" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="9.8" font-weight="600" fill="#991B1B">PCI L1 AOC</text>
+<text x="1046" y="160" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">• Hosted Checkout 托管收银台 + PCI L1 Token Vault + 3DS 2.x Server/ACS</text>
+<text x="1046" y="175.5" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">• 完成卡号加密、发卡行授权、CVV 校验 (授权后即焚) 及卡组织清算</text>
+<text x="1046" y="191.0" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">• 仅向 trade_go 回传：截断前6位 BIN + 末4位、card_fingerprint、</text>
+<text x="1046" y="206.5" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">  network_token、3DS 证据 (eci / cavv / ds_trans_id)、auth_code 与 ARN</text>
+<text x="1046" y="222.0" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">• 年度核验有效 PCI DSS L1 AOC 及责任共担矩阵 (Req 12.8.4 / 12.8.5)</text>
+<line x1="352" y1="184" x2="524" y2="184" stroke="#D97706" stroke-width="2.0" marker-end="url(#arr-amber)"/>
+<rect x="366.0" y="160.5" width="143.9" height="17" rx="3.5" fill="#FFFFFF" fill-opacity="0.96" stroke="#D97706" stroke-width="0.7"/>
+<text x="438.0" y="172.5" text-anchor="middle" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.2" font-weight="700" fill="#D97706">9. 访问跳转页 (TLS 1.3)</text>
+<polyline points="200,246 200,276 1120,276 1120,248" fill="none" stroke="#DC2626" stroke-width="3.2" marker-end="url(#arr-red)"/>
+<rect x="391.9" y="264.5" width="586.2" height="18" rx="3.5" fill="#FEF2F2" fill-opacity="0.97" stroke="#DC2626" stroke-width="0.7"/>
+<text x="685.0" y="277.0" text-anchor="middle" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.2" font-weight="700" fill="#DC2626">10-11. 明文 PAN / 有效期 / CVV / 3DS Challenge 直传第三方 PSP CDE (TLS 1.3，完全绕过 trade_go 后端)</text>
+<rect x="24" y="344" width="1536" height="488" rx="10" fill="#EFF6FF" stroke="#1D4ED8" stroke-width="1.8"/>
+<rect x="34" y="332" width="808.0" height="24" rx="5" fill="#1D4ED8"/>
+<text x="46" y="348" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="12" font-weight="700" fill="#FFFFFF">trade_go AWS VPC 内部交易处理流 (仅流转订单参数、截断 BIN+后4位、Fingerprint、Token 与 3DS 元数据 — 零 PAN / 零 SAD)</text>
+<rect x="1398.7" y="333" width="149.3" height="22" rx="11" fill="#0F172A"/>
+<text x="1473.4" y="348" text-anchor="middle" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.5" font-weight="600" fill="#F8FAFC">In-Scope Connected-to</text>
+<rect x="48" y="374" width="232" height="120" rx="7" fill="#FFFFFF" stroke="#93C5FD" stroke-width="1.4" filter="url(#shadow)"/>
+<rect x="48" y="374" width="5" height="120" rx="2.5" fill="#2563EB"/>
+<text x="62" y="395" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="12.2" font-weight="700" fill="#0F172A">接入商户系统</text>
+<rect x="196.5" y="381" width="75.5" height="18" rx="4" fill="#EFF6FF"/>
+<text x="234.2" y="393.5" text-anchor="middle" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="9.8" font-weight="600" fill="#1D4ED8">Step 1 / 17</text>
+<text x="62" y="412" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">• 发起代收下单 / 退款 / 请款</text>
+<text x="62" y="427.5" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">• 仅传商户单号、金额、币种</text>
+<text x="62" y="443.0" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">• 严禁透传明文 PAN/CVV</text>
+<text x="62" y="458.5" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">• 接收签名 Webhook 终态通知</text>
+<rect x="346" y="374" width="234" height="120" rx="7" fill="#FFFFFF" stroke="#93C5FD" stroke-width="1.4" filter="url(#shadow)"/>
+<rect x="346" y="374" width="5" height="120" rx="2.5" fill="#2563EB"/>
+<text x="360" y="395" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="12.2" font-weight="700" fill="#0F172A">gateway :18091</text>
+<rect x="523.9" y="381" width="48.1" height="18" rx="4" fill="#EFF6FF"/>
+<text x="547.9" y="393.5" text-anchor="middle" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="9.8" font-weight="600" fill="#1D4ED8">Step 2</text>
+<text x="360" y="412" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">• 公网 TLS 1.3 (AWS WAF+ALB)</text>
+<text x="360" y="427.5" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">• 代收独立公钥验签</text>
+<text x="360" y="443.0" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">• API IP 白名单 + 防重放</text>
+<text x="360" y="458.5" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">• 按商户令牌桶限流</text>
+<rect x="644" y="374" width="248" height="120" rx="7" fill="#FFFFFF" stroke="#93C5FD" stroke-width="1.4" filter="url(#shadow)"/>
+<rect x="644" y="374" width="5" height="120" rx="2.5" fill="#1D4ED8"/>
+<text x="658" y="395" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="12.2" font-weight="700" fill="#0F172A">payin-rpc :19004</text>
+<rect x="808.5" y="381" width="75.5" height="18" rx="4" fill="#EFF6FF"/>
+<text x="846.2" y="393.5" text-anchor="middle" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="9.8" font-weight="600" fill="#1D4ED8">Step 3 / 13</text>
+<text x="658" y="412" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">• 幂等落库 (INIT) + 利润快照</text>
+<text x="658" y="427.5" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">• 调 risk-rpc 0-99分事前风控</text>
+<text x="658" y="443.0" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">• 状态机 CAS 防并发乱序更新</text>
+<text x="658" y="458.5" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">• 写 t_payin_card_ext (脱敏)</text>
+<rect x="954" y="374" width="232" height="120" rx="7" fill="#FFFFFF" stroke="#FCD34D" stroke-width="1.4" filter="url(#shadow)"/>
+<rect x="954" y="374" width="5" height="120" rx="2.5" fill="#D97706"/>
+<text x="968" y="395" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="12.2" font-weight="700" fill="#0F172A">risk-rpc :19006</text>
+<rect x="1129.9" y="381" width="48.1" height="18" rx="4" fill="#EFF6FF"/>
+<text x="1153.9" y="393.5" text-anchor="middle" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="9.8" font-weight="600" fill="#1D4ED8">Step 4</text>
+<text x="968" y="412" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">• 0-99 分 4 档评分与规则版本</text>
+<text x="968" y="427.5" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">• 基于 card_fingerprint 画像</text>
+<text x="968" y="443.0" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">• 统一黑白灰名单 / 3DS 决策</text>
+<text x="968" y="458.5" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">• 零明文 PAN 存储与查询</text>
+<rect x="1248" y="374" width="290" height="120" rx="7" fill="#FFFFFF" stroke="#67E8F9" stroke-width="1.4" filter="url(#shadow)"/>
+<rect x="1248" y="374" width="5" height="120" rx="2.5" fill="#0E7490"/>
+<text x="1262" y="395" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="12.2" font-weight="700" fill="#0F172A">channel-rpc :19002</text>
+<rect x="1454.5" y="381" width="75.5" height="18" rx="4" fill="#EFF6FF"/>
+<text x="1492.2" y="393.5" text-anchor="middle" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="9.8" font-weight="600" fill="#1D4ED8">Step 5 / 12</text>
+<text x="1262" y="412" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">• 智能路由 / 熔断 / AEAD 内存解密 MID</text>
+<text x="1262" y="427.5" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">• 固定 EIP NAT 向 PSP 申请托管会话</text>
+<text x="1262" y="443.0" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">• ParseCallback 验签解包标准化结果</text>
+<text x="1262" y="458.5" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">• pkg/mask.SanitizeMap 强制脱敏</text>
+<rect x="1248" y="612" width="290" height="168" rx="7" fill="#FFFFFF" stroke="#67E8F9" stroke-width="1.4" filter="url(#shadow)"/>
+<rect x="1248" y="612" width="5" height="168" rx="2.5" fill="#0891B2"/>
+<text x="1262" y="633" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="12.2" font-weight="700" fill="#0F172A">webhook :18093</text>
+<rect x="1469.7" y="619" width="60.3" height="18" rx="4" fill="#EFF6FF"/>
+<text x="1499.9" y="631.5" text-anchor="middle" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="9.8" font-weight="600" fill="#1D4ED8">Step 11B</text>
+<text x="1262" y="650" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">• 接收 PSP 异步支付/退款/拒付回调</text>
+<text x="1262" y="665.5" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">• 公网 TLS 1.3 (AWS WAF + ALB)</text>
+<text x="1262" y="681.0" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">• 校验 callback_token + 上游 IP 白名单</text>
+<text x="1262" y="696.5" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">• 2MB 请求体限长防攻击</text>
+<text x="1262" y="712.0" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">• 严禁在边缘层直接修改订单或余额</text>
+<text x="1262" y="727.5" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">• 下游失败返 5xx 触发 PSP 退避重推</text>
+<rect x="884" y="612" width="314" height="168" rx="7" fill="#FFFFFF" stroke="#6EE7B7" stroke-width="1.4" filter="url(#shadow)"/>
+<rect x="884" y="612" width="5" height="168" rx="2.5" fill="#059669"/>
+<text x="898" y="633" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="12.2" font-weight="700" fill="#0F172A">RDS MySQL 8.0 + MSK</text>
+<rect x="1136.4" y="619" width="53.6" height="18" rx="4" fill="#EFF6FF"/>
+<text x="1163.2" y="631.5" text-anchor="middle" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="9.8" font-weight="600" fill="#1D4ED8">Step 14</text>
+<text x="898" y="650" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">• RDS (TLS + AES-256 静态加密, 8库账号):</text>
+<text x="898" y="665.5" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">  - trade_payin.t_payin_card_ext (BIN+后4)</text>
+<text x="898" y="681.0" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">  - trade_channel.t_channel_payin_log (脱敏)</text>
+<text x="898" y="696.5" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">  - trade_risk.t_risk_card_profile (仅指纹)</text>
+<text x="898" y="712.0" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">• Transactional Outbox + MSK (TLS+SASL):</text>
+<text x="898" y="727.5" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">  - trade.payin.succeeded / refund / dispute</text>
+<rect x="514" y="612" width="320" height="168" rx="7" fill="#FFFFFF" stroke="#6EE7B7" stroke-width="1.4" filter="url(#shadow)"/>
+<rect x="514" y="612" width="5" height="168" rx="2.5" fill="#047857"/>
+<text x="528" y="633" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="12.2" font-weight="700" fill="#0F172A">ledger-rpc :19003</text>
+<rect x="772.4" y="619" width="53.6" height="18" rx="4" fill="#EFF6FF"/>
+<text x="799.2" y="631.5" text-anchor="middle" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="9.8" font-weight="600" fill="#1D4ED8">Step 15</text>
+<text x="528" y="650" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">• 消费 Outbox/Kafka 事件幂等入账</text>
+<text x="528" y="665.5" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">• 复式记账凭证 + 分录 (uk_biz_seq)</text>
+<text x="528" y="681.0" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">• 扣除手续费 / 计提滚动上限保证金</text>
+<text x="528" y="696.5" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">• T+N 待结算入账 / 拒付冻结与返佣</text>
+<text x="528" y="712.0" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">• 全流程仅处理金额/单号，彻底无卡数据</text>
+<text x="528" y="727.5" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">• 优雅停机 60s 保障账务事务完整落盘</text>
+<rect x="48" y="612" width="416" height="168" rx="7" fill="#FFFFFF" stroke="#67E8F9" stroke-width="1.4" filter="url(#shadow)"/>
+<rect x="48" y="612" width="5" height="168" rx="2.5" fill="#0891B2"/>
+<text x="62" y="633" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="12.2" font-weight="700" fill="#0F172A">notify-rpc :19007</text>
+<rect x="402.4" y="619" width="53.6" height="18" rx="4" fill="#EFF6FF"/>
+<text x="429.2" y="631.5" text-anchor="middle" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="9.8" font-weight="600" fill="#1D4ED8">Step 16</text>
+<text x="62" y="650" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">• 消费 Kafka 终态事件异步入队 (不阻塞主链路)</text>
+<text x="62" y="665.5" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">• 仅回调订单号、状态、金额及脱敏卡摘要 (BIN+末4位)</text>
+<text x="62" y="681.0" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">• 平台 RSA2/Ed25519 私钥签名 (Vault 内存注入)</text>
+<text x="62" y="696.5" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">• 并发信号量 32 + DB CAS 抢占 + 指数退避重试 8 次</text>
+<text x="62" y="712.0" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">• 内置 pkg/httpx SSRF 拦截器：禁访私有段与 169.254.169.254</text>
+<line x1="280" y1="434" x2="344" y2="434" stroke="#2563EB" stroke-width="2.0" marker-end="url(#arr-blue)"/>
+<rect x="286.0" y="410.5" width="51.9" height="17" rx="3.5" fill="#FFFFFF" fill-opacity="0.96"/>
+<text x="312.0" y="422.5" text-anchor="middle" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.2" font-weight="700" fill="#2563EB">1. 下单</text>
+<line x1="580" y1="434" x2="642" y2="434" stroke="#2563EB" stroke-width="2.0" marker-end="url(#arr-blue)"/>
+<rect x="582.2" y="410.5" width="57.7" height="17" rx="3.5" fill="#FFFFFF" fill-opacity="0.96"/>
+<text x="611.0" y="422.5" text-anchor="middle" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.2" font-weight="700" fill="#2563EB">2. gRPC</text>
+<line x1="892" y1="434" x2="952" y2="434" stroke="#D97706" stroke-width="1.8" marker-end="url(#arr-amber)"/>
+<rect x="896.0" y="410.5" width="51.9" height="17" rx="3.5" fill="#FFFFFF" fill-opacity="0.96"/>
+<text x="922.0" y="422.5" text-anchor="middle" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.2" font-weight="700" fill="#D97706">3. 风控</text>
+<polyline points="790,494 790,520 1300,520 1300,496" fill="none" stroke="#0E7490" stroke-width="2.0" marker-end="url(#arr-cyan)"/>
+<rect x="957.2" y="508.5" width="185.5" height="18" rx="3.5" fill="#ECFEFF" fill-opacity="0.97" stroke="#0E7490" stroke-width="0.7"/>
+<text x="1050.0" y="521.0" text-anchor="middle" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.2" font-weight="700" fill="#0E7490">4. 请求创建托管支付会话 (无PAN)</text>
+<polyline points="675,494 675,520 200,520 200,496" fill="none" stroke="#2563EB" stroke-width="1.8" stroke-dasharray="5,4" marker-end="url(#arr-blue)"/>
+<rect x="342.1" y="508.5" width="185.7" height="18" rx="3.5" fill="#FFFFFF" fill-opacity="0.97" stroke="#2563EB" stroke-width="0.7"/>
+<text x="435.0" y="521.0" text-anchor="middle" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.2" font-weight="700" fill="#2563EB">6-7. 返回 Hosted Checkout URL</text>
+<line x1="120" y1="374" x2="120" y2="248" stroke="#2563EB" stroke-width="1.8" stroke-dasharray="5,4" marker-end="url(#arr-blue)"/>
+<rect x="83.6" y="310.5" width="72.8" height="17" rx="3.5" fill="#FFFFFF" fill-opacity="0.96" stroke="#2563EB" stroke-width="0.7"/>
+<text x="120.0" y="322.5" text-anchor="middle" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.2" font-weight="700" fill="#2563EB">8. 引导跳转</text>
+<polyline points="1345,494 1345,552 732,552 732,496" fill="none" stroke="#1D4ED8" stroke-width="1.9" marker-end="url(#arr-blue)"/>
+<rect x="861.8" y="540.5" width="356.5" height="18" rx="3.5" fill="#FFFFFF" fill-opacity="0.97" stroke="#1D4ED8" stroke-width="0.7"/>
+<text x="1040.0" y="553.0" text-anchor="middle" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.2" font-weight="700" fill="#1D4ED8">13. 回传标准化终态 + 脱敏卡元数据 (BIN+后4位/Fingerprint/3DS)</text>
+<polyline points="700,494 700,584 1040,584 1040,610" fill="none" stroke="#059669" stroke-width="2.0" stroke-dasharray="5,4" marker-end="url(#arr-green)"/>
+<rect x="758.5" y="572.5" width="223.1" height="18" rx="3.5" fill="#FFFFFF" fill-opacity="0.97" stroke="#059669" stroke-width="0.7"/>
+<text x="870.0" y="585.0" text-anchor="middle" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.2" font-weight="700" fill="#059669">14. 状态机 CAS 落库 + 同事务写 Outbox</text>
+<line x1="1335" y1="374" x2="1335" y2="248" stroke="#0E7490" stroke-width="2.2" marker-end="url(#arr-cyan)"/>
+<rect x="1141.5" y="310.5" width="287.0" height="17" rx="3.5" fill="#ECFEFF" fill-opacity="0.96" stroke="#0E7490" stroke-width="0.7"/>
+<text x="1285.0" y="322.5" text-anchor="middle" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.2" font-weight="700" fill="#0E7490">5/18. 创建会话/退款/请款 (固定EIP TLS1.3，无PAN)</text>
+<polyline points="1490,246 1490,290 1582,290 1582,696 1540,696" fill="none" stroke="#0891B2" stroke-width="2.2" marker-end="url(#arr-cyan)"/>
+<rect x="1440.8" y="572.5" width="118.4" height="18" rx="3.5" fill="#ECFEFF" fill-opacity="0.97" stroke="#0891B2" stroke-width="0.7"/>
+<text x="1500.0" y="585.0" text-anchor="middle" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.2" font-weight="700" fill="#0891B2">12. 异步回调 (脱敏)</text>
+<line x1="1410" y1="612" x2="1410" y2="496" stroke="#0891B2" stroke-width="2.0" marker-end="url(#arr-cyan)"/>
+<rect x="1367.3" y="540.5" width="85.4" height="17" rx="3.5" fill="#ECFEFF" fill-opacity="0.96" stroke="#0891B2" stroke-width="0.7"/>
+<text x="1410.0" y="552.5" text-anchor="middle" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.2" font-weight="700" fill="#0891B2">12B. 验签解包</text>
+<line x1="884" y1="696" x2="836" y2="696" stroke="#059669" stroke-width="2.0" stroke-dasharray="5,4" marker-end="url(#arr-green)"/>
+<rect x="826.7" y="672.5" width="66.6" height="17" rx="3.5" fill="#FFFFFF" fill-opacity="0.96"/>
+<text x="860.0" y="684.5" text-anchor="middle" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.2" font-weight="700" fill="#059669">15. Kafka</text>
+<polyline points="1040,780 1040,810 256,810 256,782" fill="none" stroke="#059669" stroke-width="1.9" stroke-dasharray="5,4" marker-end="url(#arr-green)"/>
+<rect x="534.6" y="798.5" width="226.7" height="18" rx="3.5" fill="#FFFFFF" fill-opacity="0.97" stroke="#059669" stroke-width="0.7"/>
+<text x="648.0" y="811.0" text-anchor="middle" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.2" font-weight="700" fill="#059669">16. Kafka 终态回调事件 (仅含脱敏卡摘要)</text>
+<line x1="110" y1="612" x2="110" y2="496" stroke="#0891B2" stroke-width="2.0" marker-end="url(#arr-cyan)"/>
+<rect x="48.9" y="548.5" width="122.1" height="17" rx="3.5" fill="#ECFEFF" fill-opacity="0.96" stroke="#0891B2" stroke-width="0.7"/>
+<text x="110.0" y="560.5" text-anchor="middle" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.2" font-weight="700" fill="#0891B2">17. 签名回调 TLS1.3</text>
+<rect x="24" y="860" width="1552" height="256" rx="10" fill="#F8FAFC" stroke="#475569" stroke-width="1.8"/>
+<rect x="34" y="848" width="468.9" height="24" rx="5" fill="#334155"/>
+<text x="46" y="864" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="12" font-weight="700" fill="#FFFFFF">PCI DSS v4.0.1 数据保护与审计留存合规基线 (Req 3 / Req 4 / Req 10)</text>
+<rect x="44" y="886" width="362" height="210" rx="7" fill="#FEF2F2" stroke="#FCA5A5" stroke-width="1.4" filter="url(#shadow)"/>
+<rect x="44" y="886" width="5" height="210" rx="2.5" fill="#DC2626"/>
+<text x="58" y="907" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="12.2" font-weight="700" fill="#991B1B">1. 严禁存储数据 (Zero Storage)</text>
+<text x="58" y="924" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">• 明文 PAN (Primary Account Number)：</text>
+<text x="58" y="939.5" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">  全系统零接收、零缓存、零落盘</text>
+<text x="58" y="955.0" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">• SAD (Sensitive Authentication Data)：</text>
+<text x="58" y="970.5" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">  CVV / CVC / CID / PIN / 全磁道数据</text>
+<text x="58" y="986.0" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">  数据库 Schema 无对应字段，授权前后绝对</text>
+<text x="58" y="1001.5" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">  不留存任何字节</text>
+<text x="58" y="1017.0" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">• 强制代码扫描 + pkg/mask 双重拦截</text>
+<text x="58" y="1032.5" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">• 合规验证：年度 PCI L1 QSA 数据库抽检</text>
+<rect x="426" y="886" width="366" height="210" rx="7" fill="#FFFFFF" stroke="#93C5FD" stroke-width="1.4" filter="url(#shadow)"/>
+<rect x="426" y="886" width="5" height="210" rx="2.5" fill="#1D4ED8"/>
+<text x="440" y="907" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="12.2" font-weight="700" fill="#0F172A">2. 允许留存的合规卡元数据</text>
+<text x="440" y="924" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">• 截断卡号：前 6 位 BIN + 末 4 位</text>
+<text x="440" y="939.5" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">  (严守 16 位卡 6+4 截断，杜绝 8+4 还原风险)</text>
+<text x="440" y="955.0" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">• 不可逆卡片指纹 (card_fingerprint) 与 Token</text>
+<text x="440" y="970.5" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">• 无 PAN 关联的持卡人姓名与卡片有效期</text>
+<text x="440" y="986.0" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">• 3DS 举证：eci / cavv / ds_trans_id / arn</text>
+<text x="440" y="1001.5" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">• 存储位置：RDS 开启原生 AES-256 静态加密</text>
+<text x="440" y="1017.0" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">• 后台查询导出仅连只读从库，绝不含 PAN/SAD</text>
+<text x="440" y="1032.5" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">• 超期加密归档 S3 并按留存策略安全销毁</text>
+<rect x="812" y="886" width="366" height="210" rx="7" fill="#FFFFFF" stroke="#C4B5FD" stroke-width="1.4" filter="url(#shadow)"/>
+<rect x="812" y="886" width="5" height="210" rx="2.5" fill="#7C3AED"/>
+<text x="826" y="907" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="12.2" font-weight="700" fill="#0F172A">3. 传输与高敏凭证加密 (Req 3.6.1.1)</text>
+<text x="826" y="924" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">• 公网传输：强制 TLS 1.3 (最低 TLS 1.2 AEAD)</text>
+<text x="826" y="939.5" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">  禁用 SSLv3 / TLS 1.0 / TLS 1.1 / 弱套件</text>
+<text x="826" y="955.0" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">• VPC 内网：gRPC mTLS + RDS/Redis/MSK TLS</text>
+<text x="826" y="970.5" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">• 上游 MID / 代理密码 / 2FA / 回调私钥：</text>
+<text x="826" y="986.0" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">  应用层 pkg/crypto.VersionedAEAD 加密</text>
+<text x="826" y="1001.5" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">  (AES-256-GCM + 随机 96-bit Nonce)</text>
+<text x="826" y="1017.0" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">• 自托管 HashiCorp Vault (3-of-5 门限) 托管</text>
+<text x="826" y="1032.5" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">• 支持多版本在线平滑重加密与年度强制轮换</text>
+<rect x="1198" y="886" width="358" height="210" rx="7" fill="#FFFFFF" stroke="#6EE7B7" stroke-width="1.4" filter="url(#shadow)"/>
+<rect x="1198" y="886" width="5" height="210" rx="2.5" fill="#059669"/>
+<text x="1212" y="907" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="12.2" font-weight="700" fill="#0F172A">4. 日志脱敏与防篡改审计 (Req 10)</text>
+<text x="1212" y="924" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">• 报文留痕 (t_channel_*_log) 与应用日志</text>
+<text x="1212" y="939.5" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">  写入前强制调用 pkg/mask.SanitizeMap</text>
+<text x="1212" y="955.0" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">• 敏感键自动脱敏为 [REDACTED]</text>
+<text x="1212" y="970.5" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">• 所有服务通过 Amazon Time Sync Service</text>
+<text x="1212" y="986.0" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">  (169.254.169.123) 统一同步 UTC 时钟</text>
+<text x="1212" y="1001.5" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">• 日志汇聚至 OpenSearch SIEM (热存&gt;=3月)</text>
+<text x="1212" y="1017.0" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">• 同步归档 S3 Object Lock WORM (&gt;=12月)</text>
+<text x="1212" y="1032.5" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'SF Pro Display', -apple-system, sans-serif" font-size="10.6" fill="#475569">• 全链路透传 X-Trace-Id 可追踪至每笔回调</text>
+</svg>

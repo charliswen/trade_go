@@ -58,19 +58,19 @@
     <div class="page-header">
       <div>
         <span class="badge badge-indigo badge-dot">WEBHOOK &amp; RESILIENCE · trade_notify &amp; /readyz</span>
-        <h1>回调队列与容灾探活</h1>
-        <p>统一监控商户正式 Webhook 指数退避重试队列、死信人工补发（绝不反改订单与资金）、授权测试模拟回调（带防 SSRF 与 X-Mock-Callback 隔离）及 9 项微服务容灾探活。</p>
+        <h1>回调队列与安全探活</h1>
+        <p>统一监控商户正式 Webhook 指数退避重试队列、死信人工补发（绝不反改订单与资金）、生产白名单回调连通性探测（防 SSRF）及 8 项核心服务 / 7 类 PCI 安全控制心跳（Req 10.7.1）。</p>
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:8px;">
-        <button type="button" class="btn btn-secondary btn-sm" onclick="openMenu('im-governance')">🤖 IM 群机器人治理</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="openMenu('risk-alerts')">🚨 风控与运营预警</button>
         <button type="button" class="btn btn-secondary btn-sm" onclick="openMenu('domains')">🌐 域名管理</button>
       </div>
     </div>
 
     <div class="mod-tabs" role="tablist">
       <button type="button" class="mod-tab active" data-tab="tasks" onclick="switchTab('tasks')">📨 正式 Webhook 队列 (<span id="cnt-tasks">0</span>)</button>
-      <button type="button" class="mod-tab" data-tab="mock" onclick="switchTab('mock')">🧪 授权测试模拟回调 (<span id="cnt-mock">0</span>)</button>
-      <button type="button" class="mod-tab" data-tab="health" onclick="switchTab('health')">🩺 9 微服务 /readyz 与 Outbox</button>
+      <button type="button" class="mod-tab" data-tab="mock" onclick="switchTab('mock')">🧪 白名单连通性探测 (<span id="cnt-mock">0</span>)</button>
+      <button type="button" class="mod-tab" data-tab="health" onclick="switchTab('health')">🩺 8 核心服务与 7 类安全控制心跳</button>
     </div>
 
     <!-- 1. 正式 Webhook 队列 -->
@@ -144,18 +144,18 @@
       <div class="card mock-form">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
           <div>
-            <strong style="font-size:14px;color:#92400e;">🧪 发起授权测试模拟回调（严格隔离真实订单与资金）</strong>
-            <div style="font-size:12px;color:#b45309;margin-top:2px;">自动注入请求头 <code>X-Mock-Callback: true</code> 与防 SSRF 校验（禁止内网/本地地址），全量写入审计表 <code>t_notify_mock_log</code>。</div>
+            <strong style="font-size:14px;color:#92400e;">🧪 生产白名单回调连通性探测（严格隔离沙盒与真实订单）</strong>
+            <div style="font-size:12px;color:#b45309;margin-top:2px;">仅允许向商户已报备生产 HTTPS 回调白名单发送只读验签探活（注入 <code>X-Webhook-Verify: true</code> + 防 SSRF 校验），沙盒模拟联调请前往独立非生产账号（Req 6.5.3）。</div>
           </div>
-          <button type="button" class="btn btn-primary btn-sm" onclick="sendMockCallback()">⚡ 发送模拟回调</button>
+          <button type="button" class="btn btn-primary btn-sm" onclick="sendMockCallback()">⚡ 发送连通性探测</button>
         </div>
         <div class="mock-grid">
           <div class="field">
             <label>目标商户</label>
             <select id="m-mch" class="select" onchange="onMockMerchantChange()">
-              <option value="M1090|1090_rapidcama|https://sandbox.rapidcama.com/webhooks/payin">M1090 · 1090_rapidcama</option>
-              <option value="M1098|NovaPay Latam Retail|https://staging.novapay.mx/cb/payout">M1098 · NovaPay Latam Retail</option>
-              <option value="M1104|EuroCraft Direct GmbH|https://sandbox.eurocraft.de/hooks">M1104 · EuroCraft Direct GmbH</option>
+              <option value="M1090|1090_rapidcama|https://api.rapidcama.com/webhooks/payin">M1090 · 1090_rapidcama</option>
+              <option value="M1098|NovaPay Latam Retail|https://pay.novapay.mx/cb/payout">M1098 · NovaPay Latam Retail</option>
+              <option value="M1104|EuroCraft Direct GmbH|https://api.eurocraft.de/hooks">M1104 · EuroCraft Direct GmbH</option>
             </select>
           </div>
           <div class="field">
@@ -180,8 +180,8 @@
             <input id="m-order" class="input mono" value="MOCK_TEST_20261210_99" />
           </div>
           <div class="field">
-            <label>目标回调地址（须命中 HTTPS 白名单，防 SSRF）*</label>
-            <input id="m-url" class="input mono" value="https://sandbox.rapidcama.com/webhooks/payin" />
+            <label>目标回调地址（须命中生产 HTTPS 白名单，防 SSRF）*</label>
+            <input id="m-url" class="input mono" value="https://api.rapidcama.com/webhooks/payin" />
           </div>
           <div class="field">
             <label>联调测试说明 *</label>
@@ -207,15 +207,27 @@
       </div>
     </section>
 
-    <!-- 3. 9 微服务 /readyz 与 Outbox 容灾探活 -->
+    <!-- 3. 8 核心服务 /readyz 与 7 类 PCI 安全控制心跳 -->
     <section id="pane-health" class="pane">
       <div class="card filter-card">
         <div class="filter-left">
-          <span style="font-size:12.5px;color:#334155;">实时汇聚全部 9 项 go-zero 微服务 <code>/livez</code>、<code>/readyz</code> 健康状态与各库 <code>t_outbox_event</code> 堆积/死信指标。</span>
+          <span style="font-size:12.5px;color:#334155;">实时汇聚生产集群全部 <strong>8 项核心服务</strong> <code>/livez</code> / <code>/readyz</code>（已移除 <code>im-rpc</code>）与 PCI DSS v4.0.1 Level 1 专属 <strong>7 类安全控制心跳（Req 10.7.1）</strong>。</span>
         </div>
         <button type="button" class="btn btn-primary btn-sm" onclick="probeAllServices()">↻ 一键全量探活</button>
       </div>
       <div id="svc-grid" class="svc-grid"></div>
+      <div class="card" style="padding:16px 18px;margin-top:16px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
+          <strong style="font-size:14px;color:#0f172a;">🛡️ Service Provider 专属 7 类关键安全控制故障监测（PCI Req 10.7.1 &amp; 10.7.2）</strong>
+          <span class="badge badge-ok badge-dot">7 / 7 全部在线 · 失效 5 分钟内 P0 告警</span>
+        </div>
+        <div class="table-wrap" style="box-shadow:none;border:1px solid var(--e-border);">
+          <table>
+            <thead><tr><th>编号</th><th>安全控制项</th><th>运行状态</th><th>最近心跳（UTC+8 服务器时间）</th><th>基线摘要</th></tr></thead>
+            <tbody id="sec-ctrl-tbody"></tbody>
+          </table>
+        </div>
+      </div>
     </section>
   </div>
 
@@ -438,6 +450,18 @@
           ${s.outbox_dead > 0 ? `<button type="button" class="btn btn-primary btn-sm" onclick="redriveOutbox('${os.esc(s.name)}')">↻ 重推 Outbox 死信事件</button>` : ''}
         </div>
       `).join('');
+      const scTbody = document.getElementById('sec-ctrl-tbody');
+      if (scTbody && Array.isArray(window.TRADEGO_SECURITY_CONTROLS)) {
+        scTbody.innerHTML = window.TRADEGO_SECURITY_CONTROLS.map((c) => `
+          <tr>
+            <td class="mono" style="font-weight:700;color:#4f46e5;">${os.esc(c.code)}</td>
+            <td style="font-weight:600;color:#0f172a;">${os.esc(c.name)}</td>
+            <td><span class="badge badge-ok badge-dot">${os.esc(c.status)}</span></td>
+            <td class="mono" style="font-size:12px;">${os.esc(c.heartbeat)}</td>
+            <td style="font-size:12px;color:#475569;">${os.esc(c.detail)}</td>
+          </tr>
+        `).join('');
+      }
     }
 
     function redriveOutbox(name) {
@@ -453,7 +477,7 @@
     function probeAllServices() {
       SVCS.forEach((s) => { s.p95_ms = Math.max(15, s.p95_ms + Math.floor(Math.random() * 11 - 5)); });
       saveAll(); renderHealth();
-      toast('已完成全部 9 项微服务 /livez 与 /readyz 探活校验');
+      toast('已完成全部 8 项核心服务 /livez /readyz 与 7 类安全控制心跳校验');
     }
 
     renderTasks();

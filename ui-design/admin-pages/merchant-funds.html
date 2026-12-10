@@ -149,9 +149,9 @@
           <div class="kpi-foot"><span id="dep-kpi-sum">已入账笔数统计</span><span>自动生成 LD 凭证</span></div>
         </div>
         <div class="card kpi-card">
-          <div class="kpi-head"><span>群指令发起占比</span><span class="badge badge-indigo">TG / Lark</span></div>
+          <div class="kpi-head"><span>财务工单发起单数</span><span class="badge badge-indigo">双人复核</span></div>
           <div class="kpi-val mono" id="dep-kpi-im">0</div>
-          <div class="kpi-foot"><span>带 ext_request_id 防重审批</span><span>同步归档</span></div>
+          <div class="kpi-foot"><span>全部收口运营后台 MFA 审批</span><span>防重审计留痕</span></div>
         </div>
         <div class="card kpi-card">
           <div class="kpi-head"><span>已驳回 / 取消</span><span class="badge badge-err">风控拦截</span></div>
@@ -172,9 +172,8 @@
           </select>
           <select id="dep-f-source" class="select" style="width:155px;" onchange="renderDeposit()">
             <option value="0">来源：全部</option>
-            <option value="1">运营后台</option>
-            <option value="2">Telegram 群指令</option>
-            <option value="3">Lark 群指令</option>
+            <option value="1">运营后台 (MFA)</option>
+            <option value="4">财务复核工单</option>
           </select>
           <button type="button" class="btn btn-secondary btn-sm" onclick="resetDepositFilters()">重置</button>
         </div>
@@ -583,7 +582,7 @@
 
       document.getElementById('dep-kpi-pending').textContent = String(DEPOSITS.filter((x) => x.status === 1).length);
       document.getElementById('dep-kpi-done').textContent = String(DEPOSITS.filter((x) => x.status === 2).length);
-      document.getElementById('dep-kpi-im').textContent = String(DEPOSITS.filter((x) => x.source_channel === 2 || x.source_channel === 3).length);
+      document.getElementById('dep-kpi-im').textContent = String(DEPOSITS.filter((x) => x.source_channel === 4).length);
       document.getElementById('dep-kpi-rej').textContent = String(DEPOSITS.filter((x) => x.status === 3 || x.status === 4).length);
 
       const list = DEPOSITS.filter((d) => {
@@ -674,7 +673,7 @@
           <div class="field">
             <label>发起渠道</label>
             <select id="d-source" class="select">
-              <option value="1">运营后台</option><option value="2">Telegram 群指令</option><option value="3">Lark 群指令</option>
+              <option value="1">运营后台 (MFA)</option><option value="4">财务复核工单</option>
             </select>
           </div>
           <div class="field">

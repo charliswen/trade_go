@@ -18,9 +18,8 @@ window.TRADEGO_ADJUST_TYPES = {
 };
 
 window.TRADEGO_SOURCE_CHANNELS = {
-  1: { label: '运营后台', cls: 'badge-indigo' },
-  2: { label: 'Telegram 群指令', cls: 'badge-ok' },
-  3: { label: 'Lark 群指令', cls: 'badge-warn' },
+  1: { label: '运营后台 (MFA)', cls: 'badge-indigo' },
+  4: { label: '财务复核工单', cls: 'badge-ok' },
 };
 
 // 参考基准汇率矩阵（用于内充与跨币种换汇自动试算）
@@ -40,7 +39,7 @@ window.TRADEGO_DEPOSIT_ORDERS = [
     origin_currency: 'USDT', origin_amount: '50000.00', target_currency: 'BRL', fx_rate: '5.8200', credit_amount: '291000.00',
     merchant_voucher: 'txid:0x9f2a...8c41 (TRC20 回执)', platform_voucher: '',
     status: 1, // 1:待财务审核 2:已入账 3:已驳回 4:已取消
-    source_channel: 2, ext_request_id: 'tg:-100219881:48219', journal_no: '',
+    source_channel: 4, ext_request_id: 'FIN_TICKET_261210_04', journal_no: '',
     applicant: 'ops_manager', reviewer: '', reviewed_at: '', reject_reason: '',
     remark: '大促代付备付金加急内充，商户已转 USDT 至平台归集地址',
     created_at: '2026-12-10 15:40:12',

@@ -226,7 +226,7 @@
         <span>🔐</span>
         <div>
           <strong>网络出口安全（<code>t_channel_proxy_pool</code>）：</strong>
-          通道外呼代理的认证凭据采用 KMS / AES-GCM 密文存储（<code>auth_ciphertext</code>），管理后台永不明文回显。请将下方<strong>固定公网出口 IP</strong>报备至对应上游通道回调/API 白名单。
+          通道外呼代理的认证凭据采用自托管 HashiCorp Vault / VersionedAEAD（AES-256-GCM）密文存储（<code>auth_ciphertext</code>），管理后台永不明文回显。请将下方<strong>固定公网出口 IP</strong>报备至对应上游通道回调/API 白名单。
         </div>
       </div>
 
@@ -540,7 +540,7 @@
           </div>
         </div>
         <div class="field">
-          <label>认证用户名/密码（提交后 KMS 加密落库，永不回显）</label>
+          <label>认证用户名/密码（提交后经 Vault / VersionedAEAD 加密落库，永不回显）</label>
           <input id="m-px-auth" type="password" class="input" placeholder="可选，留空表示内网免密" />
         </div>
         <div class="field">
@@ -972,7 +972,7 @@
             <span class="badge badge-indigo mono">${esc(p.proxy_type.toUpperCase())}</span>
             <div class="sub-id mono">${esc(p.endpoint)}</div>
           </td>
-          <td><span class="badge badge-slate">🔒 KMS 密文存储</span></td>
+          <td><span class="badge badge-slate">🔒 Vault / VersionedAEAD 密文</span></td>
           <td class="mono" style="font-weight:700;color:#047857;">${esc(p.egress_ip)}</td>
           <td class="mono" style="font-size:12px;color:#475569;">${esc(proxyPingMap[p.id] || '未探测')}</td>
           <td>
@@ -1027,7 +1027,7 @@
       ['m-px-name', 'm-px-ep', 'm-px-ip', 'm-px-auth', 'm-px-remark'].forEach((i) => { document.getElementById(i).value = ''; });
       updateCounts();
       renderProxies();
-      showToast('代理节点已保存（认证凭据已完成 KMS 加密）');
+      showToast('代理节点已保存（认证凭据已完成 Vault / VersionedAEAD 加密）');
     }
 
     // ---- 5. 币种 / 支付方式 / 卡 BIN ----

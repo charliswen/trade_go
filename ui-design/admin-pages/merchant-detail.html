@@ -323,7 +323,7 @@
     <section id="pane-users" class="pane">
       <div class="card section-card">
         <div class="section-head">
-          <div><h3>商户门户账号与 TOTP 双重认证</h3><p>支持重置登录密码（强制首次改密）、解绑丢失的谷歌验证器 MFA 及管理子账号状态</p></div>
+          <div><h3>商户门户账号与 TOTP 双重认证（PCI Req 8 基线）</h3><p>强制 ≥12 位含字母数字强密码、首次登录改密、生产强制 MFA，重置密码/解绑 MFA/冻结账号立即吊销全部在线会话（15 分钟空闲自动超时）</p></div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <button type="button" class="btn btn-secondary btn-sm" onclick="openMerchantLogPage('login')">🔐 查看登录日志</button>
             <button type="button" class="btn btn-soft btn-sm" onclick="addPortalUser()">+ 新增门户子账号</button>
@@ -864,28 +864,41 @@
           <td><span class="badge ${u.status === 1 ? 'badge-ok' : 'badge-slate'} badge-dot">${u.status === 1 ? '启用' : '停用'}</span></td>
           <td class="text-right">
             <div style="display:inline-flex;gap:6px;">
-              ${u.mfa_bound ? `<button class="btn btn-secondary btn-sm" onclick="m.users[${idx}].mfa_bound=false;renderUsers();toast('已解绑 ${u.user_name} 的谷歌验证器 MFA')">解绑 MFA</button>` : ''}
+              ${u.mfa_bound ? `<button class="btn btn-secondary btn-sm" onclick="m.users[${idx}].mfa_bound=false;renderUsers();toast('已解绑 ${u.user_name} 的 MFA，并强制吊销全部在线会话（下次登录须重绑）')">解绑 MFA</button>` : ''}
               <button class="btn btn-soft btn-sm" onclick="resetUserPwd(${idx})">重置密码</button>
+              <button class="btn btn-secondary btn-sm" onclick="toggleUserStatus(${idx})">${u.status === 1 ? '冻结账号' : '启用'}</button>
             </div>
           </td>
         </tr>
       `).join('');
     }
 
+    function genStrongPwd14() {
+      const part = (Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2)).slice(0, 10);
+      return 'Tg@9' + part.slice(0, 5).toUpperCase() + part.slice(5, 10).toLowerCase();
+    }
+
+    function toggleUserStatus(idx) {
+      const u = m.users[idx];
+      u.status = u.status === 1 ? 2 : 1;
+      renderUsers();
+      toast(u.status === 2 ? `已冻结 ${u.user_name}，并秒级吊销其全部门户在线会话（Req 8.2.6）` : `已恢复启用 ${u.user_name}`);
+    }
+
     function resetUserPwd(idx) {
       const u = m.users[idx];
       u.must_change_pwd = true;
       renderUsers();
-      const pwd = 'Tg@' + Math.random().toString(36).slice(2, 10).toUpperCase();
-      showCredModal(`✓ ${u.user_name} 密码已重置`, [['登录账号', u.user_name], ['新临时登录密码（首次登录需修改）', pwd]]);
+      const pwd = genStrongPwd14();
+      showCredModal(`✓ ${u.user_name} 密码已重置（旧会话已秒级吊销）`, [['登录账号', u.user_name], ['新 14 位强临时密码（Req 8.3.6，首次登录须改密）', pwd]]);
     }
 
     function addPortalUser() {
       const uname = `${m.merchant_no.toLowerCase()}_op${m.users.length + 1}`;
-      const pwd = 'Tg@' + Math.random().toString(36).slice(2, 10).toUpperCase();
+      const pwd = genStrongPwd14();
       m.users.push({ user_name: uname, role: '运营子账号', is_master: false, mfa_bound: false, must_change_pwd: true, status: 1, last_login: '从未登录' });
       renderUsers();
-      showCredModal('✓ 门户子账号已创建', [['商户号', m.merchant_no], ['子账号用户名', uname], ['初始登录密码', pwd]]);
+      showCredModal('✓ 门户子账号已创建（首次登录须改密并强制绑定 MFA）', [['商户号', m.merchant_no], ['子账号用户名', uname], ['14 位初始强密码（Req 8.3.6）', pwd]]);
     }
 
     function renderKyb() {

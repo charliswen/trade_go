@@ -1261,8 +1261,7 @@
                   <div class="field">
                     <label>所属环境</label>
                     <select class="select" onchange="updateBizKeyField('${biz}', ${kIdx}, 'env', Number(this.value), true)">
-                      <option value="2" ${k.env === 2 ? 'selected' : ''}>生产环境 (Production)</option>
-                      <option value="1" ${k.env === 1 ? 'selected' : ''}>沙盒环境 (Sandbox)</option>
+                      <option value="2" selected>生产环境 (Production · 沙盒位于独立非生产账号)</option>
                     </select>
                   </div>
                   <div class="field">
@@ -1276,7 +1275,7 @@
                 </div>
                 ${isHmac
                   ? `<div style="padding:10px 12px;border-radius:10px;background:#fff;border:1px dashed #cbd5e1;font-size:12px;color:#475569;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-                      <span>🔐 对称密钥已通过 KMS/AES-GCM 加密托管（不回显明文）</span>
+                      <span>🔐 对称密钥已通过自托管 HashiCorp Vault / VersionedAEAD 加密托管（不回显明文）</span>
                       <span class="mono" style="font-size:11px;color:#94a3b8;">更新于 ${k.updated_at || '-'}</span>
                     </div>`
                   : `<div class="field">

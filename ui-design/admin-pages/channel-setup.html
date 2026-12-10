@@ -159,10 +159,9 @@
           <div class="field"><label>通道编码 (channel_code) <span class="req">*</span></label><input id="ch-code" class="input mono" placeholder="如 PAYPLUS_BR_PROD" /></div>
           <div class="field"><label>通道名称 <span class="req">*</span></label><input id="ch-name" class="input" placeholder="如 PayPlus 巴西生产通道" /></div>
           <div class="field">
-            <label>运行环境</label>
+            <label>运行环境（PCI Req 6.5.3 生产独立隔离）</label>
             <select id="ch-env" class="select" onchange="onEnvChange()">
-              <option value="2">Production（生产环境）</option>
-              <option value="1">Sandbox（沙盒环境）</option>
+              <option value="2">Production（生产环境 · 沙盒请往独立非生产账号）</option>
             </select>
           </div>
           <div class="field"><label>API 网关基础地址 <span class="req">*</span></label><input id="ch-url" class="input mono" /></div>

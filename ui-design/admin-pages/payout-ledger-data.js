@@ -34,9 +34,7 @@ window.TRADEGO_CONFIRM_STATUS = {
 
 window.TRADEGO_CONFIRM_CHANNEL = {
   0: '未确认',
-  1: '运营后台',
-  2: 'Telegram 群审批',
-  3: 'Lark 群审批',
+  1: '运营后台 (MFA + 审计)',
 };
 
 window.TRADEGO_PARTIAL_STATUS = {
@@ -78,7 +76,6 @@ window.TRADEGO_WITHDRAW_SOURCE = {
   1: { label: '商户后台', cls: 'badge-indigo' },
   2: { label: '运营后台', cls: 'badge-slate' },
   3: { label: 'API 网关', cls: 'badge-ok' },
-  4: { label: 'Telegram / Lark 群', cls: 'badge-warn' },
 };
 
 window.TRADEGO_LEDGER_POOL = {
@@ -162,7 +159,7 @@ window.TRADEGO_PAYOUT_ORDERS = [
     receipt_file_key: '',
     remark: '单笔超 20,000 USD 阈值，已冻结资金并挂起等待二次确认', completed_at: '', created_at: '2026-12-10 16:32:18',
     logs: [
-      { time: '2026-12-10 16:32:18', event: '下单创建', from: '-', to: '待二次确认', actor: '商户后台', trace: 'tr_po_4809_1', remark: '命中单笔大额二次确认阈值 (>20,000 USD)，冻结 45,245.00 USD (FZ2612100072)，已推送 Telegram 审单群' },
+      { time: '2026-12-10 16:32:18', event: '下单创建', from: '-', to: '待二次确认', actor: '商户后台', trace: 'tr_po_4809_1', remark: '命中单笔大额二次确认阈值 (>20,000 USD)，冻结 45,245.00 USD (FZ2612100072)，已转入运营后台二次确认队列' },
     ],
   },
   {
@@ -296,7 +293,7 @@ window.TRADEGO_PAYOUT_CONFIRMS = [
   {
     confirm_no: 'CF2612100018', order_no: 'PO261210004809', merchant_id: 1090, merchant_no: 'M1090', merchant_name: '1090_rapidcama',
     currency: 'USD', amount: '45000.00', confirm_reason: 1,
-    allowed_approvers: 'ops_superadmin, @fin_director_tg, risk_lead',
+    allowed_approvers: 'ops_superadmin, fin_director, risk_lead',
     status: 1, remind_count: 1, last_reminded_at: '2026-12-10 16:42:18', expire_at: '2026-12-10 17:02:18',
     confirm_channel: 0, confirmed_by: '', confirmed_at: '', reject_reason: '',
     created_at: '2026-12-10 16:32:18',
@@ -304,7 +301,7 @@ window.TRADEGO_PAYOUT_CONFIRMS = [
   {
     confirm_no: 'CF2612100017', order_no: 'PO261210004806', merchant_id: 1098, merchant_no: 'M1098', merchant_name: 'NovaPay Latam Retail',
     currency: 'MXN', amount: '128000.00', confirm_reason: 2,
-    allowed_approvers: 'ops_superadmin, @ops_latam_tg',
+    allowed_approvers: 'ops_superadmin, ops_latam_lead',
     status: 1, remind_count: 2, last_reminded_at: '2026-12-10 16:38:40', expire_at: '2026-12-10 16:48:40',
     confirm_channel: 0, confirmed_by: '', confirmed_at: '', reject_reason: '',
     created_at: '2026-12-10 16:18:40',
@@ -312,9 +309,9 @@ window.TRADEGO_PAYOUT_CONFIRMS = [
   {
     confirm_no: 'CF2612100014', order_no: 'PO261210004812', merchant_id: 1090, merchant_no: 'M1090', merchant_name: '1090_rapidcama',
     currency: 'BRL', amount: '18500.00', confirm_reason: 3,
-    allowed_approvers: 'ops_superadmin, @fin_director_tg',
+    allowed_approvers: 'ops_superadmin, fin_director',
     status: 2, remind_count: 0, last_reminded_at: '', expire_at: '2026-12-10 17:17:05',
-    confirm_channel: 2, confirmed_by: '@fin_director_tg', confirmed_at: '2026-12-10 16:47:06', reject_reason: '',
+    confirm_channel: 1, confirmed_by: 'fin_director (MFA)', confirmed_at: '2026-12-10 16:47:06', reject_reason: '',
     created_at: '2026-12-10 16:47:05',
   },
 ];

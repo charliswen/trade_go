@@ -92,12 +92,12 @@
 
 ## 3. 前端与支付页合规补足项（前端研发负责人）
 
-### [P0-UI] `ui-design` 原型设计稿 PCI 合规同步修正项（2026-12-10 复查新增）
-- **现状核查**：对照 PCI DSS v4.0.1 红线复查现有 `ui-design/` 原型，存在 4 处需与生产规范对齐的冲突点：
-  1. **[UI-1] 支付页自建卡号表单**：[ui-design/checkout.html](../../ui-design/checkout.html) 银行卡 Tab 当前为明文卡号/有效期/CVC 输入表单；正式落地与设计稿须改为「订单摘要 + 跳转至第三方 PCI L1 PSP Hosted Checkout（或官方隔离 iframe）」，严守零 PAN 表单红线；
-  2. **[UI-2] IM 群双向审批页面**：[ui-design/admin-pages/im-governance.html](../../ui-design/admin-pages/im-governance.html) 及 [ui-design/admin.html](../../ui-design/admin.html) 保留了 Telegram/Lark 双向审批治理入口，需按 P0-0 从生产后台菜单移除或仅保留单向监控告警通知群；
-  3. **[UI-3] 节假日公网同步入口**：[ui-design/admin-pages/holiday-calendar.html](../../ui-design/admin-pages/holiday-calendar.html) 含 Nager.Date 同步入口，需按 P0-1 改为「年度离线 JSON 文件导入」；
-  4. **[UI-4] 卡画像 8+4 展示样本**：[ui-design/admin-pages/risk-data.js](../../ui-design/admin-pages/risk-data.js) 与 [ui-design/admin-pages/risk-lists.html](../../ui-design/admin-pages/risk-lists.html) 含 8 位 BIN `45320188` + 末 4 位 `3310` 组合，需按 P0-4B 统一改为 6 位 BIN + 末 4 位。
+### [P0-UI] `ui-design` 原型设计稿 PCI 合规同步修正项（2026-12-10 已全部修正闭环）
+- **整改结果**：对照 PCI DSS v4.0.1 红线复查并完成现有 `ui-design/` 原型全部同步修正：
+  1. **[UI-1 已闭环] 支付页零卡号表单**：[ui-design/checkout.html](../../ui-design/checkout.html) 银行卡 Tab 已移除自建明文 PAN/有效期/CVC 输入表单，改为「订单摘要 + PCI L1 PSP Hosted Checkout 托管跳转（含 CSP/SRI Req 6.4.3 说明）」；
+  2. **[UI-2 已闭环] 移除 IM 群双向审批**：已删除 `im-governance.html`，并从 `admin.html`、`ops-notify-im-data.js`、`notify-monitor.html`、`payout-orders.html`、`merchant-funds.html` 全量清除 Telegram/Lark 审批与群指令入口，同时在探活页补齐 7 类安全控制心跳（Req 10.7.1）；
+  3. **[UI-3 已闭环] 节假日离线导入与环境隔离**：[ui-design/admin-pages/holiday-calendar.html](../../ui-design/admin-pages/holiday-calendar.html) 已补齐「导入年度离线 JSON」入口；`channel-setup.html` / `merchant-trade-config.html` / `notify-monitor.html` 已锁定生产隔离并统一为 `HashiCorp Vault / VersionedAEAD` 文案；
+  4. **[UI-4 已闭环] 卡画像 6+4 截断与 Req 8 交互**：[ui-design/admin-pages/risk-data.js](../../ui-design/admin-pages/risk-data.js) 与 [ui-design/admin-pages/risk-lists.html](../../ui-design/admin-pages/risk-lists.html) 已强制截断为前 6 位 BIN + 末 4 位；`admin.html` / `merchant-create.html` / `merchant-detail.html` 已补齐 15 分钟空闲锁定倒计时、14 位强密码、强制 MFA 与会话即时吊销反馈。
 
 ### [P1-1] 完善 `web/checkout` 托管跳转页并落实 Req 6.4.3 & Req 11.6.1
 - **现状核查**：当前 [web/checkout/src/App.tsx](../../web/checkout/src/App.tsx) 仅为静态占位页，尚未完成真实支付会话引导、CSP 策略及 SRI 构建流水线。

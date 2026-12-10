@@ -165,7 +165,7 @@ window.TRADEGO_RISK_CARD_PROFILES = [
     total_dispute_amount_usd: 420.00, risk_level: 3, last_dispute_at: '2026-12-06 11:30:00', last_tx_at: '2026-12-10 14:15:20',
   },
   {
-    id: 3, card_fingerprint: 'fp_hmac_77c2019de81055a2', card_bin: '45320188', card_last4: '3310',
+    id: 3, card_fingerprint: 'fp_hmac_77c2019de81055a2', card_bin: '453201', card_last4: '3310',
     card_brand: 'VISA', issuer_country: 'DE', total_tx_count: 26, success_tx_count: 25, fail_tx_count: 1,
     refund_count: 0, pre_dispute_count: 0, dispute_count: 0, refund_to_dispute_count: 0, complaint_count: 0,
     total_dispute_amount_usd: 0.00, risk_level: 1, last_dispute_at: '', last_tx_at: '2026-12-10 16:40:12',

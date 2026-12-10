@@ -390,8 +390,8 @@
       <section class="card section-card">
         <div class="section-head">
           <div>
-            <h3>4. 初始化门户主账号与登录安全</h3>
-            <p>开户后自动签发默认门户主账号、初始登录密码与资金密码，首次登录强制改密</p>
+            <h3>4. 初始化门户主账号与登录安全（PCI Req 8 基线）</h3>
+            <p>自动签发 ≥14 位强随机登录密码与资金密码（Req 8.3.6），生产环境强制首次登录改密并绑定 TOTP MFA（Req 8.4.2）</p>
           </div>
         </div>
         <div class="grid-3">
@@ -404,10 +404,10 @@
             <input id="f-portal-ip" class="input mono" placeholder="多个 IP/CIDR 用逗号分隔，留空不限制" />
           </div>
           <div class="field">
-            <label>初始安全策略</label>
+            <label>初始安全策略（PCI 生产强制启用）</label>
             <div style="display:flex;align-items:center;gap:14px;height:36px;font-size:12.5px;color:#334155;">
-              <label style="display:inline-flex;align-items:center;gap:5px;margin:0;cursor:pointer;"><input id="f-force-pwd" type="checkbox" checked style="accent-color:#6366f1;" />首次登录强制改密</label>
-              <label style="display:inline-flex;align-items:center;gap:5px;margin:0;cursor:pointer;"><input id="f-force-mfa" type="checkbox" checked style="accent-color:#6366f1;" />引导绑定 MFA</label>
+              <label style="display:inline-flex;align-items:center;gap:5px;margin:0;opacity:.85;"><input id="f-force-pwd" type="checkbox" checked disabled style="accent-color:#6366f1;" />首次登录强制改密</label>
+              <label style="display:inline-flex;align-items:center;gap:5px;margin:0;opacity:.85;"><input id="f-force-mfa" type="checkbox" checked disabled style="accent-color:#6366f1;" />强制绑定 MFA（不可绕过）</label>
             </div>
           </div>
         </div>
@@ -839,8 +839,8 @@
       const agNo = merchantType === 1 ? '' : document.getElementById('f-agent').value;
       const agObj = (window.TRADEGO_MERCHANTS || []).find((a) => a.merchant_no === agNo);
       const initUser = document.getElementById('f-init-user').value.trim() || `${no.toLowerCase()}admin`;
-      const loginPwd = 'Tg@' + Math.random().toString(36).slice(2, 10).toUpperCase();
-      const fundPwd = 'Fn#' + Math.random().toString(36).slice(2, 10).toUpperCase();
+      const loginPwd = 'Tg@9' + (Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2)).slice(0, 10).toUpperCase();
+      const fundPwd = 'Fn#7' + (Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2)).slice(0, 10).toUpperCase();
 
       onSettleFieldInput();
       const cleanedSettlements = {};
@@ -899,8 +899,8 @@
       lastCredPairs = [
         ['商户编号', no],
         ['门户主账号', initUser],
-        ['初始登录密码（首次登录强制改密）', loginPwd],
-        ['初始资金密码', fundPwd],
+        ['14 位初始登录密码（Req 8.3.6，首次登录须改密）', loginPwd],
+        ['14 位初始资金密码', fundPwd],
       ];
 
       document.getElementById('succ-title').textContent = `${name} (${no}) 开户成功`;

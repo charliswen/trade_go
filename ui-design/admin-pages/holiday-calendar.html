@@ -93,6 +93,7 @@
         </select>
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="openOfflineJsonModal()">📤 导入年度离线 JSON</button>
         <button type="button" class="btn btn-secondary btn-sm" onclick="importPreset2027()">✨ 导入 2027 通用休市预设</button>
         <button type="button" class="btn btn-primary btn-sm" onclick="openAddModal()">+ 新增节假日 / 调休</button>
       </div>
@@ -257,6 +258,30 @@
       });
       save(); render();
       toast(added ? `已导入 ${added} 条 2027 国际银行休市预设` : '2027 预设节假日均已存在，无需重复导入');
+    }
+
+    function openOfflineJsonModal() {
+      const sample = JSON.stringify([
+        { country_code: 'BR', calendar_date: '2027-04-21', day_type: 1, name: 'Tiradentes (巴西法定假日)' },
+        { country_code: 'MX', calendar_date: '2027-09-16', day_type: 1, name: 'Dia de la Independencia (墨西哥独立日)' }
+      ], null, 2);
+      const raw = prompt('PCI P0-1 离线导入（ledger-rpc 零公网出站）：请粘贴年度节假日 JSON 数组', sample);
+      if (!raw) return;
+      try {
+        const arr = JSON.parse(raw);
+        if (!Array.isArray(arr)) throw new Error('JSON 根节点必须为数组');
+        let added = 0;
+        arr.forEach((p, idx) => {
+          if (p.calendar_date && p.name && !DAYS.some((d) => d.country_code === (p.country_code || '') && d.calendar_date === p.calendar_date)) {
+            DAYS.push({ id: Date.now() + idx, country_code: p.country_code || '', calendar_date: p.calendar_date, day_type: Number(p.day_type || 1), name: p.name });
+            added++;
+          }
+        });
+        save(); render();
+        toast(added ? `离线 JSON 导入成功：新增 ${added} 条节假日（零公网外呼）` : '未发现新增节假日（均已存在）');
+      } catch (e) {
+        toast('离线 JSON 格式解析失败：' + e.message);
+      }
     }
 
     function openAddModal() { document.getElementById('add-modal').classList.add('open'); }

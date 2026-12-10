@@ -218,7 +218,7 @@
     <section id="pane-confirms" class="pane">
       <div class="card" style="padding:14px 18px;margin-bottom:14px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;background:#fffbeb;border-color:#fde68a;">
         <div style="font-size:12.5px;color:#92400e;">
-          <strong>二次确认风控机制：</strong>触发单笔大额阈值或短时突发 (Burst) 的代付单会预先冻结商户资金并挂起；支持在运营后台或 Telegram/Lark 群审批放行，超时未审将自动取消并全额解冻。
+          <strong>二次确认风控机制（PCI 后台闭环）：</strong>触发单笔大额阈值或短时突发 (Burst) 的代付单会预先冻结商户资金并挂起；全部审批收口至具备企业 IP 白名单 + MFA + 不可篡改审计的运营后台，超时未审将自动取消并全额解冻。
         </div>
         <select id="cf-status" class="select" style="width:160px;height:32px;font-size:12px;" onchange="renderConfirms()">
           <option value="">全部审单状态</option>
@@ -689,7 +689,7 @@
       cf.last_reminded_at = store.nowStr();
       saveAll();
       renderConfirms();
-      toast(`已向 Telegram / Lark 审批人发送第 ${cf.remind_count} 次催办提醒`);
+      toast(`已向运营后台授权审批人发送第 ${cf.remind_count} 次催办提醒（单向站内/邮件通知，仅限后台 MFA 审批）`);
     }
 
     // 部分成功退回动作

@@ -631,7 +631,7 @@
             <span class="badge badge-indigo">${PTYPE_MAP[p.provider_type] || '-'}</span>
             <div class="sub-id mono">${esc(p.endpoint_url)}</div>
           </td>
-          <td><span class="badge badge-slate">🔒 KMS 密文存储</span></td>
+          <td><span class="badge badge-slate">🔒 Vault / VersionedAEAD 密文</span></td>
           <td class="mono">${p.timeout_ms} ms / 重试 ${p.retry_count} 次</td>
           <td><span class="badge badge-warn">${FB_MAP[p.fallback_action] || '-'}</span></td>
           <td class="mono" style="font-weight:700;">${p.score_weight_pct}%</td>

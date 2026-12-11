@@ -108,7 +108,8 @@ func TestPlatformClientSignedCallsAndCache(t *testing.T) {
 				}, nil
 			case platformclient.PathPermissionsSync:
 				var syncWire struct {
-					Items []platformclient.PermissionItem `json:"items"`
+					Items        []platformclient.PermissionItem `json:"items"`
+					PruneMissing bool                            `json:"prune_missing"`
 				}
 				dec := json.NewDecoder(bytes.NewReader(body))
 				dec.DisallowUnknownFields()
@@ -122,17 +123,16 @@ func TestPlatformClientSignedCallsAndCache(t *testing.T) {
 				syncCalls.Add(1)
 				return &http.Response{
 					StatusCode: http.StatusOK,
-					Body:       io.NopCloser(bytes.NewBufferString(`{"synced":1}`)),
+					Body:       io.NopCloser(bytes.NewBufferString(`{"synced":1,"pruned":0}`)),
 					Header:     make(http.Header),
 				}, nil
 			case platformclient.PathMenusSync:
 				var menuWire struct {
-					BizDomain string                    `json:"biz_domain"`
-					Items     []platformclient.MenuItem `json:"items"`
+					Groups []platformclient.MenuGroup `json:"groups"`
 				}
 				dec := json.NewDecoder(bytes.NewReader(body))
 				dec.DisallowUnknownFields()
-				if err := dec.Decode(&menuWire); err != nil || menuWire.BizDomain != "acquiring" || len(menuWire.Items) != 2 || menuWire.Items[1].Path != "/acquiring/channels" {
+				if err := dec.Decode(&menuWire); err != nil || len(menuWire.Groups) != 1 || menuWire.Groups[0].ID != "acquiring.channel" || len(menuWire.Groups[0].Items) != 1 || menuWire.Groups[0].Items[0].Path != "/ext/acquiring/channels" || menuWire.Groups[0].Items[0].Src != "/acquiring/channels" {
 					return &http.Response{
 						StatusCode: http.StatusBadRequest,
 						Body:       io.NopCloser(bytes.NewBufferString(`{"code":"INVALID_INPUT"}`)),
@@ -142,7 +142,7 @@ func TestPlatformClientSignedCallsAndCache(t *testing.T) {
 				menuSyncCalls.Add(1)
 				return &http.Response{
 					StatusCode: http.StatusOK,
-					Body:       io.NopCloser(bytes.NewBufferString(`{"synced":2}`)),
+					Body:       io.NopCloser(bytes.NewBufferString(`{"synced_groups":1,"synced_items":1}`)),
 					Header:     make(http.Header),
 				}, nil
 			default:
@@ -188,11 +188,18 @@ func TestPlatformClientSignedCallsAndCache(t *testing.T) {
 		t.Fatalf("expected 1 sync call, got %d", syncCalls.Load())
 	}
 
-	if err := client.SyncMenus(context.Background(), "menu-001", []platformclient.MenuItem{
-		{Code: "acquiring.menu.channel", Name: "渠道与路由", NodeType: platformclient.MenuNodeTypeGroup, Icon: "layers", Sort: 50, Visible: true},
-		{Code: "acquiring.menu.channel.list", ParentCode: "acquiring.menu.channel", Name: "通道列表", NodeType: platformclient.MenuNodeTypePage, Path: "/acquiring/channels", Icon: "layers", Permissions: []string{"acquiring.channel.view"}, Sort: 10, Visible: true},
-	}); err != nil {
-		t.Fatalf("SyncMenus failed: %v", err)
+	menuRes, err := client.SyncMenus(context.Background(), "menu-001", []platformclient.MenuGroup{
+		{
+			ID:        "acquiring.channel",
+			Label:     "渠道与路由",
+			SortOrder: 50,
+			Items: []platformclient.MenuItem{
+				{Path: "/ext/acquiring/channels", Label: "通道列表", Src: "/acquiring/channels", Permissions: []string{"acquiring.channel.view"}},
+			},
+		},
+	})
+	if err != nil || menuRes.SyncedGroups != 1 || menuRes.SyncedItems != 1 {
+		t.Fatalf("SyncMenus failed: res=%+v err=%v", menuRes, err)
 	}
 	if menuSyncCalls.Load() != 1 {
 		t.Fatalf("expected 1 menu sync call, got %d", menuSyncCalls.Load())
@@ -208,5 +215,88 @@ func TestPlatformClientSignedCallsAndCache(t *testing.T) {
 	}
 	if batchCalls.Load() != 1 {
 		t.Fatalf("expected cache hit (1 call), got %d", batchCalls.Load())
+	}
+}
+
+// TestSyncBootstrapRetryAndClientErrorFastFail 验证 SyncBootstrap 在遇到 503 时按退避自动重试并最终成功，
+// 而在遇到 403 命名空间越权等 4xx 错误时立即中止不重试。
+func TestSyncBootstrapRetryAndClientErrorFastFail(t *testing.T) {
+	secret := []byte("fedcba9876543210fedcba9876543210")
+
+	// 场景 1：首次返回 503，二次返回 200
+	var menuAttempts atomic.Int32
+	retryClient := platformclient.NewClient(platformclient.Config{
+		BaseURL:    "http://platform-admin-internal.local:18088",
+		Caller:     "acquiring",
+		KeyVersion: "v1",
+		SigningKey: secret,
+		HTTPClient: &http.Client{
+			Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+				if r.URL.Path == platformclient.PathMenusSync {
+					if menuAttempts.Add(1) == 1 {
+						return &http.Response{
+							StatusCode: http.StatusServiceUnavailable,
+							Body:       io.NopCloser(bytes.NewBufferString(`{"code":"DEPENDENCY_UNAVAILABLE"}`)),
+							Header:     make(http.Header),
+						}, nil
+					}
+					return &http.Response{
+						StatusCode: http.StatusOK,
+						Body:       io.NopCloser(bytes.NewBufferString(`{"synced_groups":1,"synced_items":1}`)),
+						Header:     make(http.Header),
+					}, nil
+				}
+				return &http.Response{
+					StatusCode: http.StatusOK,
+					Body:       io.NopCloser(bytes.NewBufferString(`{"synced":1,"pruned":0}`)),
+					Header:     make(http.Header),
+				}, nil
+			}),
+		},
+	})
+
+	if err := retryClient.SyncBootstrap(context.Background(), platformclient.BootstrapSyncOptions{
+		Permissions:    []platformclient.PermissionItem{{Code: "acquiring.channel.view", Name: "查看通道", Module: "渠道"}},
+		Menus:          []platformclient.MenuGroup{{ID: "acquiring.channel", Label: "渠道", Items: []platformclient.MenuItem{{Path: "/ext/acquiring/channels", Label: "通道", Src: "/acquiring/channels"}}}},
+		SyncMenus:      true,
+		InitialBackoff: time.Millisecond,
+		MaxBackoff:     5 * time.Millisecond,
+	}); err != nil {
+		t.Fatalf("SyncBootstrap expected retry success, got %v", err)
+	}
+	if menuAttempts.Load() != 2 {
+		t.Fatalf("expected 2 menu attempts after 503 retry, got %d", menuAttempts.Load())
+	}
+
+	// 场景 2：403 客户端错误必须立即中止，禁止重试
+	var forbiddenAttempts atomic.Int32
+	failFastClient := platformclient.NewClient(platformclient.Config{
+		BaseURL:    "http://platform-admin-internal.local:18088",
+		Caller:     "acquiring",
+		KeyVersion: "v1",
+		SigningKey: secret,
+		HTTPClient: &http.Client{
+			Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+				forbiddenAttempts.Add(1)
+				return &http.Response{
+					StatusCode: http.StatusForbidden,
+					Body:       io.NopCloser(bytes.NewBufferString(`{"code":"MENU_NAMESPACE_VIOLATION"}`)),
+					Header:     make(http.Header),
+				}, nil
+			}),
+		},
+	})
+
+	err := failFastClient.SyncBootstrap(context.Background(), platformclient.BootstrapSyncOptions{
+		Menus:          []platformclient.MenuGroup{{ID: "bad.group", Label: "越权分组", Items: []platformclient.MenuItem{{Path: "/ext/bad", Label: "越权", Src: "/bad"}}}},
+		SyncMenus:      true,
+		InitialBackoff: time.Millisecond,
+		MaxBackoff:     5 * time.Millisecond,
+	})
+	if err == nil || !platformclient.IsClientError(err) {
+		t.Fatalf("expected client error, got %v", err)
+	}
+	if forbiddenAttempts.Load() != 1 {
+		t.Fatalf("expected fast-fail without retry (1 attempt), got %d", forbiddenAttempts.Load())
 	}
 }

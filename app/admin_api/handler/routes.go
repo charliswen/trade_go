@@ -192,20 +192,15 @@ func meHandler(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// menusHandler 返回按当前管理员权限过滤后的收单侧边栏菜单列表，供联调校验或前端独立模式使用。
+// menusHandler 返回按当前管理员权限过滤后的收单侧边栏导航分组，供联调校验或前端独立模式使用。
 func menusHandler(w http.ResponseWriter, r *http.Request) {
 	ac, ok := adminauth.FromContext(r.Context())
 	if !ok {
 		errx.WriteError(w, r, errx.Unauthenticated("admin context missing"))
 		return
 	}
-	bizDomain := ac.BizDomain
-	if bizDomain == "" {
-		bizDomain = "acquiring"
-	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"biz_domain": bizDomain,
-		"items":      menu.FilterForUser(menu.Catalog, ac.IsSuper, ac.Permissions),
+		"groups": menu.FilterForUser(menu.Catalog, ac.IsSuper, ac.Permissions),
 	})
 }
 

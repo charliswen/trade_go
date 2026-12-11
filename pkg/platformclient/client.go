@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -76,24 +77,62 @@ type PermissionItem struct {
 	Module string `json:"module"` // 所属功能模块
 }
 
-// MenuNodeType 定义同步至 platform_admin 的菜单节点类型。
-const (
-	MenuNodeTypeGroup = "group" // 一级分组目录（不可点击跳转，仅聚合下级页面）
-	MenuNodeTypePage  = "page"  // 可点击跳转的子应用页面（对应 iframe 路由路径）
-)
+// PermissionSyncResult 对应 POST /internal/v1/permissions/sync 的响应结果。
+type PermissionSyncResult struct {
+	Synced int `json:"synced"` // 本次同步写入或更新的权限数量
+	Pruned int `json:"pruned"` // 开启 prune_missing 时清理的废弃权限数量
+}
 
-// MenuItem 对应 POST /internal/v1/menus/sync 的单条业务菜单节点定义。
-// 采用扁平数组 + ParentCode 表达树形层级，便于 platform_admin 按 (biz_domain, code) 幂等落库。
+// MenuGroup 对应 POST /internal/v1/menus/sync 的单个业务导航分组（严格匹配 platform_admin 6.5 节契约）。
+type MenuGroup struct {
+	ID        string     `json:"id"`                   // 分组唯一标识（等于 caller 或以 <caller>. 开头）
+	Label     string     `json:"label"`                // 分组展示名称（≤ 64 字符）
+	SortOrder int        `json:"sort_order,omitempty"` // 排序权重（-10000 ~ 10000，越小越靠前）
+	Items     []MenuItem `json:"items"`                // 分组下属菜单页面列表
+}
+
+// MenuItem 对应 POST /internal/v1/menus/sync 的单条业务导航菜单项。
 type MenuItem struct {
-	Code        string   `json:"code"`                  // 菜单唯一编码（如 acquiring.menu.channels）
-	ParentCode  string   `json:"parent_code,omitempty"` // 父级分组编码；顶级分组为空
-	Name        string   `json:"name"`                  // 菜单中文展示名
-	NodeType    string   `json:"node_type"`             // 节点类型：group 或 page
-	Path        string   `json:"path,omitempty"`        // 页面路由路径（以 /acquiring/ 开头；group 为空）
-	Icon        string   `json:"icon,omitempty"`        // 图标标识（Lucide 图标 kebab-case 名称）
-	Permissions []string `json:"permissions,omitempty"` // 可见所需权限码（满足任一或超管即可见；空表示登录后可见）
-	Sort        int      `json:"sort"`                  // 同级展示排序权重（升序）
-	Visible     bool     `json:"visible"`               // 是否在侧边栏展示
+	Path        string   `json:"path"`                  // 宿主侧路由（必须为 /ext/<caller> 或 /ext/<caller>/*）
+	Label       string   `json:"label"`                 // 菜单项展示名称（≤ 64 字符）
+	Src         string   `json:"src"`                   // 同源 iframe 加载路径（以单个 / 开头，如 /acquiring/channels）
+	Permissions []string `json:"permissions,omitempty"` // 可见所需权限码（满足任一或超管即可见；留空表示已登录即可见）
+}
+
+// MenuSyncResult 对应 POST /internal/v1/menus/sync 的响应结果。
+type MenuSyncResult struct {
+	SyncedGroups int `json:"synced_groups"` // 本次同步的菜单分组数
+	SyncedItems  int `json:"synced_items"`  // 本次同步的菜单项总数
+}
+
+// BootstrapSyncOptions 定义服务启动后台自动同步权限与菜单的参数。
+type BootstrapSyncOptions struct {
+	Permissions             []PermissionItem // 待同步权限码列表（为空则跳过权限同步）
+	PruneMissingPermissions bool             // 是否清理当前业务域下未上报的废弃权限码
+	Menus                   []MenuGroup      // 待同步导航菜单分组（SyncMenus 为 true 时上报）
+	SyncMenus               bool             // 是否执行菜单同步（显式开关允许上报空数组清空菜单）
+	InitialBackoff          time.Duration    // 失败重试初始退避时长（默认 1 秒）
+	MaxBackoff              time.Duration    // 失败重试最大退避时长（默认 30 秒）
+	RequestTimeout          time.Duration    // 单次同步请求超时（默认 10 秒）
+	OnRetry                 func(step string, attempt int, err error, nextWait time.Duration)
+}
+
+// HTTPStatusError 表示 platform_admin 内网接口返回了非 2xx HTTP 状态码，
+// 便于调用方区分 4xx 配置/命名空间错误（不重试）与 5xx 临时故障（退避重试）。
+type HTTPStatusError struct {
+	Path       string
+	StatusCode int
+	Body       string
+}
+
+func (e *HTTPStatusError) Error() string {
+	return fmt.Sprintf("platformclient: post %s returned HTTP %d: %s", e.Path, e.StatusCode, e.Body)
+}
+
+// IsClientError 判断错误是否为 4xx 客户端配置/参数/越权类错误。
+func IsClientError(err error) bool {
+	var statusErr *HTTPStatusError
+	return errors.As(err, &statusErr) && statusErr.StatusCode >= 400 && statusErr.StatusCode < 500
 }
 
 type cachedBrief struct {
@@ -289,20 +328,106 @@ func (c *Client) BatchGetAccountBriefs(ctx context.Context, ids []uint64) (map[u
 	return result, nil
 }
 
-// SyncPermissions 将当前业务域的完整权限码清单幂等同步至 platform_admin。
+// SyncPermissions 将当前业务域的完整权限码清单幂等同步至 platform_admin（不清理缺失权限）。
 func (c *Client) SyncPermissions(ctx context.Context, idempotencyKey string, items []PermissionItem) error {
-	return c.postJSON(ctx, PathPermissionsSync, idempotencyKey, map[string]any{
-		"items": items,
-	}, nil)
+	_, err := c.SyncPermissionsWithOptions(ctx, idempotencyKey, items, false)
+	return err
 }
 
-// SyncMenus 将当前业务域的完整菜单目录幂等同步至 platform_admin，
-// 宿主侧按 (biz_domain, code) 全量对齐（新增/更新/清理下线菜单）并结合权限码过滤展示。
-func (c *Client) SyncMenus(ctx context.Context, idempotencyKey string, items []MenuItem) error {
-	return c.postJSON(ctx, PathMenusSync, idempotencyKey, map[string]any{
-		"biz_domain": c.caller,
-		"items":      items,
-	}, nil)
+// SyncPermissionsWithOptions 将当前业务域的权限码清单幂等同步至 platform_admin，
+// 当 pruneMissing 为 true 时，平台将在事务内自动清理本业务域下未上报的废弃权限及其授权。
+func (c *Client) SyncPermissionsWithOptions(ctx context.Context, idempotencyKey string, items []PermissionItem, pruneMissing bool) (*PermissionSyncResult, error) {
+	payload := map[string]any{
+		"items": items,
+	}
+	if pruneMissing {
+		payload["prune_missing"] = true
+	}
+	var res PermissionSyncResult
+	if err := c.postJSON(ctx, PathPermissionsSync, idempotencyKey, payload, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+// SyncMenus 将当前业务域的导航菜单分组幂等同步至 platform_admin（POST /internal/v1/menus/sync）。
+// 传入空分组数组表示清空当前业务域在平台侧已注册的导航菜单。
+func (c *Client) SyncMenus(ctx context.Context, idempotencyKey string, groups []MenuGroup) (*MenuSyncResult, error) {
+	if groups == nil {
+		groups = []MenuGroup{}
+	}
+	var res MenuSyncResult
+	if err := c.postJSON(ctx, PathMenusSync, idempotencyKey, map[string]any{
+		"groups": groups,
+	}, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+// SyncBootstrap 在服务启动阶段带指数退避自动同步权限与业务导航菜单：
+// 遇到网络故障或 5xx 临时错误时持续退避重试，遇到 4xx 配置或命名空间越权错误时立即返回以便快速暴露。
+func (c *Client) SyncBootstrap(ctx context.Context, opts BootstrapSyncOptions) error {
+	initialBackoff := opts.InitialBackoff
+	if initialBackoff <= 0 {
+		initialBackoff = time.Second
+	}
+	maxBackoff := opts.MaxBackoff
+	if maxBackoff < initialBackoff {
+		maxBackoff = 30 * time.Second
+	}
+	reqTimeout := opts.RequestTimeout
+	if reqTimeout <= 0 {
+		reqTimeout = 10 * time.Second
+	}
+
+	retryLoop := func(step string, fn func(callCtx context.Context) error) error {
+		backoff := initialBackoff
+		for attempt := 1; ; attempt++ {
+			callCtx, cancel := context.WithTimeout(ctx, reqTimeout)
+			err := fn(callCtx)
+			cancel()
+			if err == nil {
+				return nil
+			}
+			// 4xx 属于确定性契约/命名空间错误，严禁静默无限重试
+			if IsClientError(err) || ctx.Err() != nil {
+				return err
+			}
+			if opts.OnRetry != nil {
+				opts.OnRetry(step, attempt, err, backoff)
+			}
+			timer := time.NewTimer(backoff)
+			select {
+			case <-ctx.Done():
+				timer.Stop()
+				return ctx.Err()
+			case <-timer.C:
+			}
+			backoff *= 2
+			if backoff > maxBackoff {
+				backoff = maxBackoff
+			}
+		}
+	}
+
+	if len(opts.Permissions) > 0 {
+		if err := retryLoop("permissions", func(callCtx context.Context) error {
+			_, err := c.SyncPermissionsWithOptions(callCtx, "", opts.Permissions, opts.PruneMissingPermissions)
+			return err
+		}); err != nil {
+			return err
+		}
+	}
+	if opts.SyncMenus {
+		if err := retryLoop("menus", func(callCtx context.Context) error {
+			_, err := c.SyncMenus(callCtx, "", opts.Menus)
+			return err
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // postJSON 封装签名、透传 TraceID、发送 POST JSON 请求与响应解码的通用逻辑。
@@ -343,7 +468,11 @@ func (c *Client) postJSON(ctx context.Context, path, idempotencyKey string, reqB
 		return fmt.Errorf("platformclient: read response: %w", err)
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return fmt.Errorf("platformclient: post %s returned HTTP %d: %s", path, resp.StatusCode, strings.TrimSpace(string(respBytes)))
+		return &HTTPStatusError{
+			Path:       path,
+			StatusCode: resp.StatusCode,
+			Body:       strings.TrimSpace(string(respBytes)),
+		}
 	}
 	if out != nil && len(respBytes) > 0 {
 		if err := json.Unmarshal(respBytes, out); err != nil {

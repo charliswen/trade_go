@@ -16,106 +16,121 @@ import (
 	"trade_go/pkg/platformclient"
 )
 
-// TestMenuCatalogIntegrity 校验收单菜单权威目录（menu.Catalog）满足全部不变量：
-// 通过 Validate 校验、所有权限码均已注册、包含 6 个一级分组与 22 个页面路由。
+// TestMenuCatalogIntegrity 校验收单菜单权威目录（menu.Catalog）满足 platform_admin 6.5 节全部契约：
+// 通过 Validate 校验、所有权限码均已注册、包含 6 个一级分组与 22 个页面项。
 func TestMenuCatalogIntegrity(t *testing.T) {
 	if err := menu.Validate(menu.Catalog); err != nil {
 		t.Fatalf("official menu catalog failed validation: %v", err)
 	}
-
-	var groups, pages int
-	for _, item := range menu.Catalog {
-		switch item.NodeType {
-		case platformclient.MenuNodeTypeGroup:
-			groups++
-		case platformclient.MenuNodeTypePage:
-			pages++
-		}
-	}
-	if groups != 6 || pages != 22 {
-		t.Fatalf("expected 6 groups and 22 pages, got %d groups and %d pages", groups, pages)
+	if len(menu.Catalog) != 6 || menu.CountItems(menu.Catalog) != 22 {
+		t.Fatalf("expected 6 groups and 22 items, got %d groups and %d items", len(menu.Catalog), menu.CountItems(menu.Catalog))
 	}
 }
 
-// TestMenuValidateFailFastGuards 验证菜单目录校验器能够拦截非法编码前缀、幽灵权限码、
-// 分组误填路径、页面缺失父分组或重复路径等高危误配。
+// TestMenuValidateFailFastGuards 验证菜单校验器能够拦截命名空间越权、宿主路径非法、
+// iframe 路径穿越/协议注入、重复路径与幽灵权限码等高危误配。
 func TestMenuValidateFailFastGuards(t *testing.T) {
+	validItem := platformclient.MenuItem{
+		Path:  "/ext/acquiring/test",
+		Label: "测试页",
+		Src:   "/acquiring/test",
+	}
+
 	cases := []struct {
-		name  string
-		items []platformclient.MenuItem
+		name   string
+		groups []platformclient.MenuGroup
 	}{
-		{name: "empty", items: nil},
+		{name: "empty", groups: nil},
 		{
-			name: "bad code prefix",
-			items: []platformclient.MenuItem{
-				{Code: "other.group", Name: "非法前缀", NodeType: platformclient.MenuNodeTypeGroup, Visible: true},
+			name: "bad group namespace",
+			groups: []platformclient.MenuGroup{
+				{ID: "billing.overview", Label: "越权分组", Items: []platformclient.MenuItem{validItem}},
 			},
 		},
 		{
-			name: "group with path",
-			items: []platformclient.MenuItem{
-				{Code: "acquiring.menu.g1", Name: "分组", NodeType: platformclient.MenuNodeTypeGroup, Path: "/acquiring/bad", Visible: true},
+			name: "empty group items",
+			groups: []platformclient.MenuGroup{
+				{ID: "acquiring.empty", Label: "空分组"},
 			},
 		},
 		{
-			name: "page unknown parent",
-			items: []platformclient.MenuItem{
-				{Code: "acquiring.menu.p1", ParentCode: "acquiring.menu.missing", Name: "页面", NodeType: platformclient.MenuNodeTypePage, Path: "/acquiring/p1", Visible: true},
+			name: "bad host path prefix",
+			groups: []platformclient.MenuGroup{
+				{ID: "acquiring.g1", Label: "分组", Items: []platformclient.MenuItem{
+					{Path: "/acquiring/channels", Label: "缺/ext前缀", Src: "/acquiring/channels"},
+				}},
 			},
 		},
 		{
-			name: "page bad path prefix",
-			items: []platformclient.MenuItem{
-				{Code: "acquiring.menu.g1", Name: "分组", NodeType: platformclient.MenuNodeTypeGroup, Visible: true},
-				{Code: "acquiring.menu.p1", ParentCode: "acquiring.menu.g1", Name: "页面", NodeType: platformclient.MenuNodeTypePage, Path: "/channels", Visible: true},
+			name: "host path with query",
+			groups: []platformclient.MenuGroup{
+				{ID: "acquiring.g1", Label: "分组", Items: []platformclient.MenuItem{
+					{Path: "/ext/acquiring/channels?tab=1", Label: "含查询串", Src: "/acquiring/channels"},
+				}},
 			},
 		},
 		{
-			name: "duplicate page path",
-			items: []platformclient.MenuItem{
-				{Code: "acquiring.menu.g1", Name: "分组", NodeType: platformclient.MenuNodeTypeGroup, Visible: true},
-				{Code: "acquiring.menu.p1", ParentCode: "acquiring.menu.g1", Name: "页面1", NodeType: platformclient.MenuNodeTypePage, Path: "/acquiring/dup", Visible: true},
-				{Code: "acquiring.menu.p2", ParentCode: "acquiring.menu.g1", Name: "页面2", NodeType: platformclient.MenuNodeTypePage, Path: "/acquiring/dup", Visible: true},
+			name: "iframe src protocol injection",
+			groups: []platformclient.MenuGroup{
+				{ID: "acquiring.g1", Label: "分组", Items: []platformclient.MenuItem{
+					{Path: "/ext/acquiring/evil", Label: "外链", Src: "https://evil.example/x"},
+				}},
+			},
+		},
+		{
+			name: "iframe src traversal",
+			groups: []platformclient.MenuGroup{
+				{ID: "acquiring.g1", Label: "分组", Items: []platformclient.MenuItem{
+					{Path: "/ext/acquiring/trav", Label: "穿越", Src: "/acquiring/../secret"},
+				}},
+			},
+		},
+		{
+			name: "duplicate host path",
+			groups: []platformclient.MenuGroup{
+				{ID: "acquiring.g1", Label: "分组", Items: []platformclient.MenuItem{
+					{Path: "/ext/acquiring/dup", Label: "页1", Src: "/acquiring/dup1"},
+					{Path: "/ext/acquiring/dup", Label: "页2", Src: "/acquiring/dup2"},
+				}},
 			},
 		},
 		{
 			name: "unregistered permission",
-			items: []platformclient.MenuItem{
-				{Code: "acquiring.menu.g1", Name: "分组", NodeType: platformclient.MenuNodeTypeGroup, Visible: true},
-				{Code: "acquiring.menu.p1", ParentCode: "acquiring.menu.g1", Name: "页面", NodeType: platformclient.MenuNodeTypePage, Path: "/acquiring/p1", Permissions: []string{"acquiring.ghost.view"}, Visible: true},
+			groups: []platformclient.MenuGroup{
+				{ID: "acquiring.g1", Label: "分组", Items: []platformclient.MenuItem{
+					{Path: "/ext/acquiring/p1", Label: "页面", Src: "/acquiring/p1", Permissions: []string{"acquiring.ghost.view"}},
+				}},
 			},
 		},
 	}
 
 	for _, tc := range cases {
-		if err := menu.Validate(tc.items); err == nil {
+		if err := menu.Validate(tc.groups); err == nil {
 			t.Fatalf("case %q: expected Validate to fail, got nil", tc.name)
 		}
 	}
 }
 
-// TestFilterForUser 验证超管可见全量菜单，普通管理员仅可见授权页面及非空父分组，空分组自动裁剪。
+// TestFilterForUser 验证超管可见全量菜单分组，普通管理员仅可见授权页面及非空分组，空分组自动裁剪。
 func TestFilterForUser(t *testing.T) {
 	all := menu.FilterForUser(menu.Catalog, true, nil)
-	if len(all) != len(menu.Catalog) {
-		t.Fatalf("super admin expected %d menu items, got %d", len(menu.Catalog), len(all))
+	if len(all) != 6 || menu.CountItems(all) != 22 {
+		t.Fatalf("super admin expected 6 groups / 22 items, got %d / %d", len(all), menu.CountItems(all))
 	}
 
 	channelOnly := menu.FilterForUser(menu.Catalog, false, map[string]struct{}{
 		perm.ChannelView: {},
 	})
-	// 应包含：overview 分组 + 运营总览(无权限限制) + channel 分组 + 7 个通道页面 = 10 条
-	if len(channelOnly) != 10 {
-		t.Fatalf("channel-only admin expected 10 menu items, got %d: %+v", len(channelOnly), channelOnly)
+	// 应仅保留 overview（运营总览 1 项）+ channel（7 项）= 2 个分组、8 个页面
+	if len(channelOnly) != 2 || menu.CountItems(channelOnly) != 8 {
+		t.Fatalf("channel-only admin expected 2 groups / 8 items, got %d / %d", len(channelOnly), menu.CountItems(channelOnly))
 	}
-	for _, item := range channelOnly {
-		if item.Code == menu.GroupFinance || item.Code == menu.GroupTrade || item.Code == menu.GroupMerchant || item.Code == menu.GroupGovernance {
-			t.Fatalf("empty group %q should be pruned for channel-only admin", item.Code)
-		}
+	if channelOnly[0].ID != menu.GroupOverview || channelOnly[1].ID != menu.GroupChannel {
+		t.Fatalf("unexpected group order: %+v", channelOnly)
 	}
 }
 
-// TestMenusEndpoint 验证 GET /v1/menus 按当前管理员权限返回过滤后的菜单 JSON。
+// TestMenusEndpoint 验证 GET /v1/menus 按当前管理员权限返回嵌套 groups JSON。
 func TestMenusEndpoint(t *testing.T) {
 	svcCtx := &svc.ServiceContext{
 		HealthProbe: health.NewProbe("trade-admin-api-test", time.Second),
@@ -147,13 +162,12 @@ func TestMenusEndpoint(t *testing.T) {
 		t.Fatalf("expected HTTP 200, got %d: %s", rec.Code, rec.Body.String())
 	}
 	var resp struct {
-		BizDomain string                    `json:"biz_domain"`
-		Items     []platformclient.MenuItem `json:"items"`
+		Groups []platformclient.MenuGroup `json:"groups"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
 		t.Fatalf("decode response failed: %v", err)
 	}
-	if resp.BizDomain != "acquiring" || len(resp.Items) != 10 {
-		t.Fatalf("unexpected /v1/menus payload: biz_domain=%q count=%d", resp.BizDomain, len(resp.Items))
+	if len(resp.Groups) != 2 || menu.CountItems(resp.Groups) != 8 {
+		t.Fatalf("unexpected /v1/menus payload: groups=%d items=%d", len(resp.Groups), menu.CountItems(resp.Groups))
 	}
 }

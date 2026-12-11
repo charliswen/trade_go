@@ -43,6 +43,13 @@ const (
 	Payin_ListPayinFeeRules_FullMethodName            = "/payin.Payin/ListPayinFeeRules"
 	Payin_UpsertPayinFeeRule_FullMethodName           = "/payin.Payin/UpsertPayinFeeRule"
 	Payin_ResolvePayinAPIAuth_FullMethodName          = "/payin.Payin/ResolvePayinAPIAuth"
+	Payin_ListPayinPreDisputes_FullMethodName         = "/payin.Payin/ListPayinPreDisputes"
+	Payin_CreatePayinPreDispute_FullMethodName        = "/payin.Payin/CreatePayinPreDispute"
+	Payin_HandlePayinPreDispute_FullMethodName        = "/payin.Payin/HandlePayinPreDispute"
+	Payin_ListPayinDisputes_FullMethodName            = "/payin.Payin/ListPayinDisputes"
+	Payin_CreatePayinDispute_FullMethodName           = "/payin.Payin/CreatePayinDispute"
+	Payin_HandlePayinDispute_FullMethodName           = "/payin.Payin/HandlePayinDispute"
+	Payin_ListPayinCaseTimelines_FullMethodName       = "/payin.Payin/ListPayinCaseTimelines"
 )
 
 // PayinClient is the client API for Payin service.
@@ -76,6 +83,14 @@ type PayinClient interface {
 	UpsertPayinFeeRule(ctx context.Context, in *UpsertPayinFeeRuleReq, opts ...grpc.CallOption) (*UpsertPayinFeeRuleResp, error)
 	// 网关内网鉴权解析
 	ResolvePayinAPIAuth(ctx context.Context, in *ResolvePayinAPIAuthReq, opts ...grpc.CallOption) (*ResolvePayinAPIAuthResp, error)
+	// 预拒付、正式拒付案件治理与售后时间轴
+	ListPayinPreDisputes(ctx context.Context, in *ListPayinPreDisputesReq, opts ...grpc.CallOption) (*ListPayinPreDisputesResp, error)
+	CreatePayinPreDispute(ctx context.Context, in *CreatePayinPreDisputeReq, opts ...grpc.CallOption) (*CreatePayinPreDisputeResp, error)
+	HandlePayinPreDispute(ctx context.Context, in *HandlePayinPreDisputeReq, opts ...grpc.CallOption) (*HandlePayinPreDisputeResp, error)
+	ListPayinDisputes(ctx context.Context, in *ListPayinDisputesReq, opts ...grpc.CallOption) (*ListPayinDisputesResp, error)
+	CreatePayinDispute(ctx context.Context, in *CreatePayinDisputeReq, opts ...grpc.CallOption) (*CreatePayinDisputeResp, error)
+	HandlePayinDispute(ctx context.Context, in *HandlePayinDisputeReq, opts ...grpc.CallOption) (*HandlePayinDisputeResp, error)
+	ListPayinCaseTimelines(ctx context.Context, in *ListPayinCaseTimelinesReq, opts ...grpc.CallOption) (*ListPayinCaseTimelinesResp, error)
 }
 
 type payinClient struct {
@@ -326,6 +341,76 @@ func (c *payinClient) ResolvePayinAPIAuth(ctx context.Context, in *ResolvePayinA
 	return out, nil
 }
 
+func (c *payinClient) ListPayinPreDisputes(ctx context.Context, in *ListPayinPreDisputesReq, opts ...grpc.CallOption) (*ListPayinPreDisputesResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListPayinPreDisputesResp)
+	err := c.cc.Invoke(ctx, Payin_ListPayinPreDisputes_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *payinClient) CreatePayinPreDispute(ctx context.Context, in *CreatePayinPreDisputeReq, opts ...grpc.CallOption) (*CreatePayinPreDisputeResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CreatePayinPreDisputeResp)
+	err := c.cc.Invoke(ctx, Payin_CreatePayinPreDispute_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *payinClient) HandlePayinPreDispute(ctx context.Context, in *HandlePayinPreDisputeReq, opts ...grpc.CallOption) (*HandlePayinPreDisputeResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(HandlePayinPreDisputeResp)
+	err := c.cc.Invoke(ctx, Payin_HandlePayinPreDispute_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *payinClient) ListPayinDisputes(ctx context.Context, in *ListPayinDisputesReq, opts ...grpc.CallOption) (*ListPayinDisputesResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListPayinDisputesResp)
+	err := c.cc.Invoke(ctx, Payin_ListPayinDisputes_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *payinClient) CreatePayinDispute(ctx context.Context, in *CreatePayinDisputeReq, opts ...grpc.CallOption) (*CreatePayinDisputeResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CreatePayinDisputeResp)
+	err := c.cc.Invoke(ctx, Payin_CreatePayinDispute_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *payinClient) HandlePayinDispute(ctx context.Context, in *HandlePayinDisputeReq, opts ...grpc.CallOption) (*HandlePayinDisputeResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(HandlePayinDisputeResp)
+	err := c.cc.Invoke(ctx, Payin_HandlePayinDispute_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *payinClient) ListPayinCaseTimelines(ctx context.Context, in *ListPayinCaseTimelinesReq, opts ...grpc.CallOption) (*ListPayinCaseTimelinesResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListPayinCaseTimelinesResp)
+	err := c.cc.Invoke(ctx, Payin_ListPayinCaseTimelines_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // PayinServer is the server API for Payin service.
 // All implementations must embed UnimplementedPayinServer
 // for forward compatibility.
@@ -357,6 +442,14 @@ type PayinServer interface {
 	UpsertPayinFeeRule(context.Context, *UpsertPayinFeeRuleReq) (*UpsertPayinFeeRuleResp, error)
 	// 网关内网鉴权解析
 	ResolvePayinAPIAuth(context.Context, *ResolvePayinAPIAuthReq) (*ResolvePayinAPIAuthResp, error)
+	// 预拒付、正式拒付案件治理与售后时间轴
+	ListPayinPreDisputes(context.Context, *ListPayinPreDisputesReq) (*ListPayinPreDisputesResp, error)
+	CreatePayinPreDispute(context.Context, *CreatePayinPreDisputeReq) (*CreatePayinPreDisputeResp, error)
+	HandlePayinPreDispute(context.Context, *HandlePayinPreDisputeReq) (*HandlePayinPreDisputeResp, error)
+	ListPayinDisputes(context.Context, *ListPayinDisputesReq) (*ListPayinDisputesResp, error)
+	CreatePayinDispute(context.Context, *CreatePayinDisputeReq) (*CreatePayinDisputeResp, error)
+	HandlePayinDispute(context.Context, *HandlePayinDisputeReq) (*HandlePayinDisputeResp, error)
+	ListPayinCaseTimelines(context.Context, *ListPayinCaseTimelinesReq) (*ListPayinCaseTimelinesResp, error)
 	mustEmbedUnimplementedPayinServer()
 }
 
@@ -438,6 +531,27 @@ func (UnimplementedPayinServer) UpsertPayinFeeRule(context.Context, *UpsertPayin
 }
 func (UnimplementedPayinServer) ResolvePayinAPIAuth(context.Context, *ResolvePayinAPIAuthReq) (*ResolvePayinAPIAuthResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method ResolvePayinAPIAuth not implemented")
+}
+func (UnimplementedPayinServer) ListPayinPreDisputes(context.Context, *ListPayinPreDisputesReq) (*ListPayinPreDisputesResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListPayinPreDisputes not implemented")
+}
+func (UnimplementedPayinServer) CreatePayinPreDispute(context.Context, *CreatePayinPreDisputeReq) (*CreatePayinPreDisputeResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method CreatePayinPreDispute not implemented")
+}
+func (UnimplementedPayinServer) HandlePayinPreDispute(context.Context, *HandlePayinPreDisputeReq) (*HandlePayinPreDisputeResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method HandlePayinPreDispute not implemented")
+}
+func (UnimplementedPayinServer) ListPayinDisputes(context.Context, *ListPayinDisputesReq) (*ListPayinDisputesResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListPayinDisputes not implemented")
+}
+func (UnimplementedPayinServer) CreatePayinDispute(context.Context, *CreatePayinDisputeReq) (*CreatePayinDisputeResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method CreatePayinDispute not implemented")
+}
+func (UnimplementedPayinServer) HandlePayinDispute(context.Context, *HandlePayinDisputeReq) (*HandlePayinDisputeResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method HandlePayinDispute not implemented")
+}
+func (UnimplementedPayinServer) ListPayinCaseTimelines(context.Context, *ListPayinCaseTimelinesReq) (*ListPayinCaseTimelinesResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListPayinCaseTimelines not implemented")
 }
 func (UnimplementedPayinServer) mustEmbedUnimplementedPayinServer() {}
 func (UnimplementedPayinServer) testEmbeddedByValue()               {}
@@ -892,6 +1006,132 @@ func _Payin_ResolvePayinAPIAuth_Handler(srv interface{}, ctx context.Context, de
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Payin_ListPayinPreDisputes_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListPayinPreDisputesReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PayinServer).ListPayinPreDisputes(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Payin_ListPayinPreDisputes_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PayinServer).ListPayinPreDisputes(ctx, req.(*ListPayinPreDisputesReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Payin_CreatePayinPreDispute_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CreatePayinPreDisputeReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PayinServer).CreatePayinPreDispute(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Payin_CreatePayinPreDispute_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PayinServer).CreatePayinPreDispute(ctx, req.(*CreatePayinPreDisputeReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Payin_HandlePayinPreDispute_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(HandlePayinPreDisputeReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PayinServer).HandlePayinPreDispute(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Payin_HandlePayinPreDispute_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PayinServer).HandlePayinPreDispute(ctx, req.(*HandlePayinPreDisputeReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Payin_ListPayinDisputes_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListPayinDisputesReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PayinServer).ListPayinDisputes(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Payin_ListPayinDisputes_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PayinServer).ListPayinDisputes(ctx, req.(*ListPayinDisputesReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Payin_CreatePayinDispute_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CreatePayinDisputeReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PayinServer).CreatePayinDispute(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Payin_CreatePayinDispute_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PayinServer).CreatePayinDispute(ctx, req.(*CreatePayinDisputeReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Payin_HandlePayinDispute_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(HandlePayinDisputeReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PayinServer).HandlePayinDispute(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Payin_HandlePayinDispute_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PayinServer).HandlePayinDispute(ctx, req.(*HandlePayinDisputeReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Payin_ListPayinCaseTimelines_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListPayinCaseTimelinesReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PayinServer).ListPayinCaseTimelines(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Payin_ListPayinCaseTimelines_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PayinServer).ListPayinCaseTimelines(ctx, req.(*ListPayinCaseTimelinesReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // Payin_ServiceDesc is the grpc.ServiceDesc for Payin service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -994,6 +1234,34 @@ var Payin_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ResolvePayinAPIAuth",
 			Handler:    _Payin_ResolvePayinAPIAuth_Handler,
+		},
+		{
+			MethodName: "ListPayinPreDisputes",
+			Handler:    _Payin_ListPayinPreDisputes_Handler,
+		},
+		{
+			MethodName: "CreatePayinPreDispute",
+			Handler:    _Payin_CreatePayinPreDispute_Handler,
+		},
+		{
+			MethodName: "HandlePayinPreDispute",
+			Handler:    _Payin_HandlePayinPreDispute_Handler,
+		},
+		{
+			MethodName: "ListPayinDisputes",
+			Handler:    _Payin_ListPayinDisputes_Handler,
+		},
+		{
+			MethodName: "CreatePayinDispute",
+			Handler:    _Payin_CreatePayinDispute_Handler,
+		},
+		{
+			MethodName: "HandlePayinDispute",
+			Handler:    _Payin_HandlePayinDispute_Handler,
+		},
+		{
+			MethodName: "ListPayinCaseTimelines",
+			Handler:    _Payin_ListPayinCaseTimelines_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

@@ -204,89 +204,35 @@ export const NAV_GROUPS: NavGroupConfig[] = [
         label: '代收订单 (PayIn)',
         permissions: ['acquiring.trade.payin_view'],
         icon: ArrowDownLeft,
-        moduleMeta: {
-          domainCode: 'trade_payin',
-          subtitle: '本地支付与国际卡收单订单、拉单前失败日志、主动查单与补单关单',
-          capabilities: [
-            {
-              title: '代收订单流水与状态轨迹',
-              desc: '查询 SALE / AUTH_ONLY / CAPTURE / VOID 订单明细、利润链快照与 t_payin_order_log 变更日志。',
-              endpoints: ['GET /v1/payin/orders'],
-              permCode: 'acquiring.trade.payin_view',
-            },
-            {
-              title: '创建 / 拉单失败独立台账',
-              desc: '检索发往上游前或拉单瞬时失败记录（t_payin_create_fail）与延迟拉单 defer_pay 状态。',
-              permCode: 'acquiring.trade.payin_view',
-            },
-            {
-              title: '主动查单 / 补单 / 人工关单',
-              desc: '向 PSP 发起实况查单、异步同步终态或人工关单核销。',
-              permCode: 'acquiring.trade.payin_sync',
-            },
-          ],
-          quickLinks: [
-            { label: '查看退款与拒付', to: '/disputes' },
-            { label: '管理上游通道与 MID', to: '/channels' },
-          ],
-        },
+        implemented: true,
       },
       {
         to: '/trades/payout',
         label: '代付订单 (PayOut)',
         permissions: ['acquiring.trade.payout_view'],
         icon: ArrowUpRight,
-        moduleMeta: {
-          domainCode: 'trade_payout',
-          subtitle: '单笔与批量代付、大额/短时突发二次确认、待领取链接与部分成功退回',
-          capabilities: [
-            {
-              title: '代付订单与批量出款批次',
-              desc: '追踪资金先冻后扣状态轨迹（t_payout_order_log）、draw_url 待领取链接及创建失败记录。',
-              endpoints: ['GET /v1/payout/orders'],
-              permCode: 'acquiring.trade.payout_view',
-            },
-            {
-              title: '大额与突发二次确认审批',
-              desc: '高风险或短时突发代付挂起审核，支持后台人工或 IM 群指令确认放行/超时自动撤单。',
-              permCode: 'acquiring.trade.payout_confirm',
-            },
-            {
-              title: '部分成功人工核实与退回',
-              desc: '保留原 apply_amount 不改写，幂等处理部分打款失败后的余款核实退回。',
-              permCode: 'acquiring.trade.payout_partial_refund',
-            },
-          ],
-          quickLinks: [{ label: '查看托管账户与流水', to: '/finance/accounts' }],
-        },
+        implemented: true,
       },
       {
-        to: '/disputes',
-        label: '退款与拒付',
+        to: '/trades/refunds',
+        label: '退款管理',
         permissions: ['acquiring.dispute.view'],
         icon: RotateCcw,
-        moduleMeta: {
-          domainCode: 'trade_dispute',
-          subtitle: '全额/部分退款、RDR/Ethoca 预拒付拦截、正式拒付 Chargeback 与举证时间轴',
-          capabilities: [
-            {
-              title: '代收全额 / 部分退款审核',
-              desc: '校验累计可退金额与 3 类必选退款原因，追踪上游退款异步回执。',
-              permCode: 'acquiring.dispute.refund_operate',
-            },
-            {
-              title: '预拒付 (RDR / Ethoca) 自动拦截',
-              desc: '在转为正式 Chargeback 前自动退款阻断，不计入国际卡月度拒付率红线。',
-              permCode: 'acquiring.dispute.case_operate',
-            },
-            {
-              title: '正式拒付举证与争议追扣',
-              desc: '分离案件状态与扣款状态，处理退款后转争议（is_after_refund=1）即时提醒及本金/争议费追扣。',
-              permCode: 'acquiring.dispute.case_operate',
-            },
-          ],
-          quickLinks: [{ label: '查看代收订单', to: '/trades/payin' }],
-        },
+        implemented: true,
+      },
+      {
+        to: '/disputes/pre-disputes',
+        label: '预拒付管理',
+        permissions: ['acquiring.dispute.view'],
+        icon: ShieldAlert,
+        implemented: true,
+      },
+      {
+        to: '/disputes/chargebacks',
+        label: '正式拒付管理',
+        permissions: ['acquiring.dispute.view'],
+        icon: ShieldAlert,
+        implemented: true,
       },
     ],
   },

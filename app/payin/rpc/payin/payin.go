@@ -16,10 +16,14 @@ import (
 type (
 	ClosePayinOrderReq               = pb.ClosePayinOrderReq
 	ClosePayinOrderResp              = pb.ClosePayinOrderResp
+	CreatePayinDisputeReq            = pb.CreatePayinDisputeReq
+	CreatePayinDisputeResp           = pb.CreatePayinDisputeResp
 	CreatePayinMerchantKeyReq        = pb.CreatePayinMerchantKeyReq
 	CreatePayinMerchantKeyResp       = pb.CreatePayinMerchantKeyResp
 	CreatePayinOrderReq              = pb.CreatePayinOrderReq
 	CreatePayinOrderResp             = pb.CreatePayinOrderResp
+	CreatePayinPreDisputeReq         = pb.CreatePayinPreDisputeReq
+	CreatePayinPreDisputeResp        = pb.CreatePayinPreDisputeResp
 	CreateRefundReq                  = pb.CreateRefundReq
 	CreateRefundResp                 = pb.CreateRefundResp
 	DeletePayinMerchantIPReq         = pb.DeletePayinMerchantIPReq
@@ -28,10 +32,18 @@ type (
 	GetPayinOrderResp                = pb.GetPayinOrderResp
 	HandleChannelCallbackReq         = pb.HandleChannelCallbackReq
 	HandleChannelCallbackResp        = pb.HandleChannelCallbackResp
+	HandlePayinDisputeReq            = pb.HandlePayinDisputeReq
+	HandlePayinDisputeResp           = pb.HandlePayinDisputeResp
+	HandlePayinPreDisputeReq         = pb.HandlePayinPreDisputeReq
+	HandlePayinPreDisputeResp        = pb.HandlePayinPreDisputeResp
 	HandleRefundCallbackReq          = pb.HandleRefundCallbackReq
 	HandleRefundCallbackResp         = pb.HandleRefundCallbackResp
+	ListPayinCaseTimelinesReq        = pb.ListPayinCaseTimelinesReq
+	ListPayinCaseTimelinesResp       = pb.ListPayinCaseTimelinesResp
 	ListPayinCreateFailsReq          = pb.ListPayinCreateFailsReq
 	ListPayinCreateFailsResp         = pb.ListPayinCreateFailsResp
+	ListPayinDisputesReq             = pb.ListPayinDisputesReq
+	ListPayinDisputesResp            = pb.ListPayinDisputesResp
 	ListPayinFeeRulesReq             = pb.ListPayinFeeRulesReq
 	ListPayinFeeRulesResp            = pb.ListPayinFeeRulesResp
 	ListPayinMerchantIPsReq          = pb.ListPayinMerchantIPsReq
@@ -46,10 +58,14 @@ type (
 	ListPayinOrderLogsResp           = pb.ListPayinOrderLogsResp
 	ListPayinOrdersReq               = pb.ListPayinOrdersReq
 	ListPayinOrdersResp              = pb.ListPayinOrdersResp
+	ListPayinPreDisputesReq          = pb.ListPayinPreDisputesReq
+	ListPayinPreDisputesResp         = pb.ListPayinPreDisputesResp
 	ListPayinRefundsReq              = pb.ListPayinRefundsReq
 	ListPayinRefundsResp             = pb.ListPayinRefundsResp
 	PayinAuthKeyMaterial             = pb.PayinAuthKeyMaterial
+	PayinCaseTimelineInfo            = pb.PayinCaseTimelineInfo
 	PayinCreateFailInfo              = pb.PayinCreateFailInfo
+	PayinDisputeInfo                 = pb.PayinDisputeInfo
 	PayinFeeRuleInfo                 = pb.PayinFeeRuleInfo
 	PayinMerchantIPInfo              = pb.PayinMerchantIPInfo
 	PayinMerchantKeyInfo             = pb.PayinMerchantKeyInfo
@@ -57,6 +73,7 @@ type (
 	PayinMerchantWebhookInfo         = pb.PayinMerchantWebhookInfo
 	PayinOrderInfo                   = pb.PayinOrderInfo
 	PayinOrderLogInfo                = pb.PayinOrderLogInfo
+	PayinPreDisputeInfo              = pb.PayinPreDisputeInfo
 	PayinRefundInfo                  = pb.PayinRefundInfo
 	ResolvePayinAPIAuthReq           = pb.ResolvePayinAPIAuthReq
 	ResolvePayinAPIAuthResp          = pb.ResolvePayinAPIAuthResp
@@ -101,6 +118,14 @@ type (
 		UpsertPayinFeeRule(ctx context.Context, in *UpsertPayinFeeRuleReq, opts ...grpc.CallOption) (*UpsertPayinFeeRuleResp, error)
 		// 网关内网鉴权解析
 		ResolvePayinAPIAuth(ctx context.Context, in *ResolvePayinAPIAuthReq, opts ...grpc.CallOption) (*ResolvePayinAPIAuthResp, error)
+		// 预拒付、正式拒付案件治理与售后时间轴
+		ListPayinPreDisputes(ctx context.Context, in *ListPayinPreDisputesReq, opts ...grpc.CallOption) (*ListPayinPreDisputesResp, error)
+		CreatePayinPreDispute(ctx context.Context, in *CreatePayinPreDisputeReq, opts ...grpc.CallOption) (*CreatePayinPreDisputeResp, error)
+		HandlePayinPreDispute(ctx context.Context, in *HandlePayinPreDisputeReq, opts ...grpc.CallOption) (*HandlePayinPreDisputeResp, error)
+		ListPayinDisputes(ctx context.Context, in *ListPayinDisputesReq, opts ...grpc.CallOption) (*ListPayinDisputesResp, error)
+		CreatePayinDispute(ctx context.Context, in *CreatePayinDisputeReq, opts ...grpc.CallOption) (*CreatePayinDisputeResp, error)
+		HandlePayinDispute(ctx context.Context, in *HandlePayinDisputeReq, opts ...grpc.CallOption) (*HandlePayinDisputeResp, error)
+		ListPayinCaseTimelines(ctx context.Context, in *ListPayinCaseTimelinesReq, opts ...grpc.CallOption) (*ListPayinCaseTimelinesResp, error)
 	}
 
 	defaultPayin struct {
@@ -235,4 +260,40 @@ func (m *defaultPayin) UpsertPayinFeeRule(ctx context.Context, in *UpsertPayinFe
 func (m *defaultPayin) ResolvePayinAPIAuth(ctx context.Context, in *ResolvePayinAPIAuthReq, opts ...grpc.CallOption) (*ResolvePayinAPIAuthResp, error) {
 	client := pb.NewPayinClient(m.cli.Conn())
 	return client.ResolvePayinAPIAuth(ctx, in, opts...)
+}
+
+// 预拒付、正式拒付案件治理与售后时间轴
+func (m *defaultPayin) ListPayinPreDisputes(ctx context.Context, in *ListPayinPreDisputesReq, opts ...grpc.CallOption) (*ListPayinPreDisputesResp, error) {
+	client := pb.NewPayinClient(m.cli.Conn())
+	return client.ListPayinPreDisputes(ctx, in, opts...)
+}
+
+func (m *defaultPayin) CreatePayinPreDispute(ctx context.Context, in *CreatePayinPreDisputeReq, opts ...grpc.CallOption) (*CreatePayinPreDisputeResp, error) {
+	client := pb.NewPayinClient(m.cli.Conn())
+	return client.CreatePayinPreDispute(ctx, in, opts...)
+}
+
+func (m *defaultPayin) HandlePayinPreDispute(ctx context.Context, in *HandlePayinPreDisputeReq, opts ...grpc.CallOption) (*HandlePayinPreDisputeResp, error) {
+	client := pb.NewPayinClient(m.cli.Conn())
+	return client.HandlePayinPreDispute(ctx, in, opts...)
+}
+
+func (m *defaultPayin) ListPayinDisputes(ctx context.Context, in *ListPayinDisputesReq, opts ...grpc.CallOption) (*ListPayinDisputesResp, error) {
+	client := pb.NewPayinClient(m.cli.Conn())
+	return client.ListPayinDisputes(ctx, in, opts...)
+}
+
+func (m *defaultPayin) CreatePayinDispute(ctx context.Context, in *CreatePayinDisputeReq, opts ...grpc.CallOption) (*CreatePayinDisputeResp, error) {
+	client := pb.NewPayinClient(m.cli.Conn())
+	return client.CreatePayinDispute(ctx, in, opts...)
+}
+
+func (m *defaultPayin) HandlePayinDispute(ctx context.Context, in *HandlePayinDisputeReq, opts ...grpc.CallOption) (*HandlePayinDisputeResp, error) {
+	client := pb.NewPayinClient(m.cli.Conn())
+	return client.HandlePayinDispute(ctx, in, opts...)
+}
+
+func (m *defaultPayin) ListPayinCaseTimelines(ctx context.Context, in *ListPayinCaseTimelinesReq, opts ...grpc.CallOption) (*ListPayinCaseTimelinesResp, error) {
+	client := pb.NewPayinClient(m.cli.Conn())
+	return client.ListPayinCaseTimelines(ctx, in, opts...)
 }

@@ -145,3 +145,39 @@ func (s *PayinServer) ResolvePayinAPIAuth(ctx context.Context, in *pb.ResolvePay
 	l := logic.NewResolvePayinAPIAuthLogic(ctx, s.svcCtx)
 	return l.ResolvePayinAPIAuth(in)
 }
+
+// 预拒付、正式拒付案件治理与售后时间轴
+func (s *PayinServer) ListPayinPreDisputes(ctx context.Context, in *pb.ListPayinPreDisputesReq) (*pb.ListPayinPreDisputesResp, error) {
+	l := logic.NewListPayinPreDisputesLogic(ctx, s.svcCtx)
+	return l.ListPayinPreDisputes(in)
+}
+
+func (s *PayinServer) CreatePayinPreDispute(ctx context.Context, in *pb.CreatePayinPreDisputeReq) (*pb.CreatePayinPreDisputeResp, error) {
+	l := logic.NewCreatePayinPreDisputeLogic(ctx, s.svcCtx)
+	return l.CreatePayinPreDispute(in)
+}
+
+func (s *PayinServer) HandlePayinPreDispute(ctx context.Context, in *pb.HandlePayinPreDisputeReq) (*pb.HandlePayinPreDisputeResp, error) {
+	l := logic.NewHandlePayinPreDisputeLogic(ctx, s.svcCtx)
+	return l.HandlePayinPreDispute(in)
+}
+
+func (s *PayinServer) ListPayinDisputes(ctx context.Context, in *pb.ListPayinDisputesReq) (*pb.ListPayinDisputesResp, error) {
+	l := logic.NewListPayinDisputesLogic(ctx, s.svcCtx)
+	return l.ListPayinDisputes(in)
+}
+
+func (s *PayinServer) CreatePayinDispute(ctx context.Context, in *pb.CreatePayinDisputeReq) (*pb.CreatePayinDisputeResp, error) {
+	l := logic.NewCreatePayinDisputeLogic(ctx, s.svcCtx)
+	return l.CreatePayinDispute(in)
+}
+
+func (s *PayinServer) HandlePayinDispute(ctx context.Context, in *pb.HandlePayinDisputeReq) (*pb.HandlePayinDisputeResp, error) {
+	l := logic.NewHandlePayinDisputeLogic(ctx, s.svcCtx)
+	return l.HandlePayinDispute(in)
+}
+
+func (s *PayinServer) ListPayinCaseTimelines(ctx context.Context, in *pb.ListPayinCaseTimelinesReq) (*pb.ListPayinCaseTimelinesResp, error) {
+	l := logic.NewListPayinCaseTimelinesLogic(ctx, s.svcCtx)
+	return l.ListPayinCaseTimelines(in)
+}

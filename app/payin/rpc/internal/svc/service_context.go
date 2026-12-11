@@ -29,6 +29,8 @@ type ServiceContext struct {
 	OrderModel           model.TPayinOrderModel           // 代收主订单 Model
 	OrderLogModel        model.TPayinOrderLogModel        // 代收状态机操作流水 Model
 	RefundModel          model.TPayinRefundModel          // 代收退款单 Model
+	PreDisputeModel      model.TPayinPreDisputeModel      // 预拒付管理 Model
+	DisputeModel         model.TPayinDisputeModel         // 正式拒付管理 Model
 	CreateFailModel      model.TPayinCreateFailModel      // 代收下单失败排查 Model
 	CaseTimelineModel    model.TPayinCaseTimelineModel    // 退款/拒付时间轴 Model
 	FeeRuleModel         model.TPayinFeeRuleModel         // 商户代收及争议收费规则 Model
@@ -63,6 +65,8 @@ func NewServiceContext(c config.Config) *ServiceContext {
 		OrderModel:           model.NewTPayinOrderModel(conn, c.Cache),
 		OrderLogModel:        model.NewTPayinOrderLogModel(conn, c.Cache),
 		RefundModel:          model.NewTPayinRefundModel(conn, c.Cache),
+		PreDisputeModel:      model.NewTPayinPreDisputeModel(conn, c.Cache),
+		DisputeModel:         model.NewTPayinDisputeModel(conn, c.Cache),
 		CreateFailModel:      model.NewTPayinCreateFailModel(conn, c.Cache),
 		CaseTimelineModel:    model.NewTPayinCaseTimelineModel(conn, c.Cache),
 		FeeRuleModel:         model.NewTPayinFeeRuleModel(conn, c.Cache),

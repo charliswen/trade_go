@@ -43,6 +43,7 @@ func tradeRoutes(svcCtx *svc.ServiceContext) []RouteSpec {
 		{Method: http.MethodPost, Path: "/v1/payout/partial-refunds/process", Auth: AuthPerm, Perms: []string{perm.TradePayoutPartialRefund}, Handler: processPayoutPartialRefundHandler(svcCtx)},
 		{Method: http.MethodGet, Path: "/v1/payout/create-fails", Auth: AuthPerm, Perms: []string{perm.TradePayoutView}, Handler: listPayoutCreateFailsHandler(svcCtx)},
 	}
+	specs = append(specs, disputeRoutes(svcCtx)...)
 	return append(specs, accessRoutes(svcCtx)...)
 }
 
@@ -112,7 +113,7 @@ func syncPayinOrderHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 			OperatorId:  ac.AccountID,
 		})
 		if err != nil {
-			errx.WriteError(w, r, errx.Internal("failed to sync payin order", err))
+			writeTradeRPCError(w, r, "failed to sync payin order", err)
 			return
 		}
 		writeJSON(w, http.StatusOK, resp)
@@ -135,7 +136,7 @@ func closePayinOrderHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 			OperatorId: ac.AccountID,
 		})
 		if err != nil {
-			errx.WriteError(w, r, errx.Internal("failed to close payin order", err))
+			writeTradeRPCError(w, r, "failed to close payin order", err)
 			return
 		}
 		writeJSON(w, http.StatusOK, resp)
@@ -196,7 +197,7 @@ func createPayinRefundHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 		req.OperatorType = 2 // 2: 运营人工
 		resp, err := svcCtx.PayinRpc.CreateRefund(r.Context(), &req)
 		if err != nil {
-			errx.WriteError(w, r, errx.Internal("failed to create payin refund", err))
+			writeTradeRPCError(w, r, "failed to create payin refund", err)
 			return
 		}
 		writeJSON(w, http.StatusOK, resp)

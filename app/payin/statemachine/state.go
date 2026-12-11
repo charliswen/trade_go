@@ -51,7 +51,7 @@ const (
 	RefundStatusFailed  int32 = 4 // 退款失败
 )
 
-// 售后扣款状态（对应 t_payin_refund.deduct_status）。
+// 售后扣款状态（对应 t_payin_refund / t_payin_pre_dispute / t_payin_dispute 的 deduct_status）。
 const (
 	DeductStatusNone          int32 = 0 // 无需扣款
 	DeductStatusPending       int32 = 1 // 待扣款
@@ -59,6 +59,57 @@ const (
 	DeductStatusDeducted      int32 = 3 // 已扣款
 	DeductStatusFailed        int32 = 4 // 扣款失败
 	DeductStatusPendingMakeup int32 = 5 // 余额不足待补扣
+	DeductStatusReversed      int32 = 6 // 胜诉已退回
+)
+
+// 售后案件类型（对应 t_payin_case_timeline.case_type）。
+const (
+	CaseTypeRefund     int32 = 1 // 退款
+	CaseTypePreDispute int32 = 2 // 预拒付
+	CaseTypeDispute    int32 = 3 // 正式拒付
+)
+
+// 拒付/预拒付原单匹配状态（对应 match_status）。
+const (
+	MatchStatusAuto          int32 = 1 // 自动已匹配
+	MatchStatusManualPending int32 = 2 // 待人工匹配（未匹配不得自动扣费）
+	MatchStatusManualMatched int32 = 3 // 人工已匹配
+)
+
+// 预拒付案件状态（对应 t_payin_pre_dispute.status）。
+const (
+	PreDisputeStatusPending          int32 = 1 // 待处理
+	PreDisputeStatusAutoRefunding    int32 = 2 // 自动退款中
+	PreDisputeStatusRefundFailed     int32 = 3 // 退款失败待跟进
+	PreDisputeStatusResolved         int32 = 4 // 已解决（不计拒付率）
+	PreDisputeStatusConvertedDispute int32 = 5 // 已转正式拒付
+	PreDisputeStatusClosed           int32 = 6 // 已关闭
+)
+
+// 预拒付联动退款状态（对应 t_payin_pre_dispute.refund_status）。
+const (
+	PreDisputeRefundNone    int32 = 0 // 未发起
+	PreDisputeRefundPending int32 = 1 // 退款中
+	PreDisputeRefundSuccess int32 = 2 // 退款成功
+	PreDisputeRefundFailed  int32 = 3 // 退款失败
+)
+
+// 正式拒付案件状态（对应 t_payin_dispute.status）。
+const (
+	DisputeStatusPending      int32 = 1 // 待处理
+	DisputeStatusRepresenting int32 = 2 // 举证抗辩中
+	DisputeStatusWon          int32 = 3 // 胜诉
+	DisputeStatusLost         int32 = 4 // 败诉
+	DisputeStatusAccepted     int32 = 5 // 商户接受/不抗辩
+	DisputeStatusWithdrawn    int32 = 6 // 已撤销
+)
+
+// 正式拒付举证状态（对应 t_payin_dispute.evidence_status）。
+const (
+	EvidenceStatusUnsupported int32 = 0 // 不支持/无需
+	EvidenceStatusPending     int32 = 1 // 待提交
+	EvidenceStatusSubmitted   int32 = 2 // 已提交
+	EvidenceStatusOverdue     int32 = 3 // 已逾期
 )
 
 // 下单失败阶段（对应 t_payin_create_fail.fail_stage）。

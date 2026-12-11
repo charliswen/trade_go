@@ -58,7 +58,7 @@ func syncPayoutOrderHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 			OperatorId:  ac.AccountID,
 		})
 		if err != nil {
-			errx.WriteError(w, r, errx.Internal("failed to sync payout order", err))
+			writeTradeRPCError(w, r, "failed to sync payout order", err)
 			return
 		}
 		writeJSON(w, http.StatusOK, resp)
@@ -81,7 +81,7 @@ func cancelPayoutOrderHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 			OperatorId: ac.AccountID,
 		})
 		if err != nil {
-			errx.WriteError(w, r, errx.Internal("failed to cancel payout order", err))
+			writeTradeRPCError(w, r, "failed to cancel payout order", err)
 			return
 		}
 		writeJSON(w, http.StatusOK, resp)
@@ -124,7 +124,7 @@ func approvePayoutConfirmHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 		}
 		resp, err := svcCtx.PayoutRpc.ApproveConfirm(r.Context(), &req)
 		if err != nil {
-			errx.WriteError(w, r, errx.Internal("failed to approve payout confirm", err))
+			writeTradeRPCError(w, r, "failed to approve payout confirm", err)
 			return
 		}
 		writeJSON(w, http.StatusOK, resp)

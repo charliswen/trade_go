@@ -22,6 +22,11 @@ import { MerchantsPage } from '@/pages/MerchantsPage';
 import { MerchantTemplatesPage } from '@/pages/MerchantTemplatesPage';
 import { ModuleWorkspacePage } from '@/pages/ModuleWorkspacePage';
 import { OverviewPage } from '@/pages/OverviewPage';
+import { PayinDisputesPage } from '@/pages/PayinDisputesPage';
+import { PayinOrdersPage } from '@/pages/PayinOrdersPage';
+import { PayinPreDisputesPage } from '@/pages/PayinPreDisputesPage';
+import { PayinRefundsPage } from '@/pages/PayinRefundsPage';
+import { PayoutOrdersPage } from '@/pages/PayoutOrdersPage';
 import { ReferrersPage } from '@/pages/ReferrersPage';
 
 const routeTree = (
@@ -40,9 +45,12 @@ const routeTree = (
     <Route path="/access" element={<AccessSecurityPage />} />
 
     {/* 交易与售后 */}
-    <Route path="/trades/payin" element={<ModuleWorkspacePage />} />
-    <Route path="/trades/payout" element={<ModuleWorkspacePage />} />
-    <Route path="/disputes" element={<ModuleWorkspacePage />} />
+    <Route path="/trades/payin" element={<PayinOrdersPage />} />
+    <Route path="/trades/payout" element={<PayoutOrdersPage />} />
+    <Route path="/trades/refunds" element={<PayinRefundsPage />} />
+    <Route path="/disputes/pre-disputes" element={<PayinPreDisputesPage />} />
+    <Route path="/disputes/chargebacks" element={<PayinDisputesPage />} />
+    <Route path="/disputes" element={<Navigate to="/disputes/chargebacks" replace />} />
 
     {/* 财务与清结算 */}
     <Route path="/finance/accounts" element={<FinanceAccountsPage />} />

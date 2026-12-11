@@ -575,6 +575,233 @@ message ResolvePayinAPIAuthResp {
   repeated PayinAuthKeyMaterial keys = 2;
 }
 
+// ---------- 预拒付（RDR / Ethoca）、正式拒付（Chargeback）与案件时间轴 ----------
+
+// PayinPreDisputeInfo 为预拒付案件视图（不计入月度正式拒付率红线）。
+message PayinPreDisputeInfo {
+  uint64 id = 1;
+  string pre_dispute_no = 2;
+  string channel_code = 3;
+  string upstream_case_no = 4;
+  string upstream_event_id = 5;
+  int32 match_status = 6; // 1:自动已匹配; 2:待人工匹配; 3:人工已匹配
+  string order_no = 7;
+  uint64 merchant_id = 8;
+  string merchant_no = 9;
+  string merchant_order_no = 10;
+  string card_scheme = 11;
+  string method_code = 12;
+  string currency = 13;
+  string order_amount = 14;
+  string pre_dispute_amount = 15;
+  string reason_code = 16;
+  string reason_desc = 17;
+  string notified_at = 18;
+  int32 handle_mode = 19; // 1:自动退款; 2:运营人工跟进
+  string refund_no = 20;
+  string refund_amount = 21;
+  int32 refund_status = 22; // 0:未发起; 1:退款中; 2:退款成功; 3:退款失败
+  string refund_fail_reason = 23;
+  string pre_dispute_fee = 24;
+  string channel_cost_fee = 25;
+  string merchant_deduct_amount = 26;
+  int32 deduct_status = 27; // 0:无需; 1:待扣; 2:扣款中; 3:已扣; 4:失败; 5:余额不足待扣
+  string ledger_journal_no = 28;
+  string pending_deduct_no = 29;
+  int32 status = 30; // 1:待处理; 2:自动退款中; 3:退款失败待跟进; 4:已解决; 5:已转正式拒付; 6:已关闭
+  string converted_dispute_no = 31;
+  uint64 operator_id = 32;
+  string resolved_at = 33;
+  string created_at = 34;
+}
+
+message ListPayinPreDisputesReq {
+  int64 page = 1;
+  int64 page_size = 2;
+  uint64 merchant_id = 3;
+  string order_no = 4;
+  string pre_dispute_no = 5;
+  string channel_code = 6;
+  int32 status = 7;
+  int32 deduct_status = 8;
+}
+
+message ListPayinPreDisputesResp {
+  int64 total = 1;
+  repeated PayinPreDisputeInfo items = 2;
+}
+
+message CreatePayinPreDisputeReq {
+  string trace_id = 1;
+  string channel_code = 2;
+  string upstream_case_no = 3;
+  string upstream_event_id = 4;
+  string order_no = 5;
+  string merchant_order_no = 6;
+  string channel_order_no = 7;
+  string card_scheme = 8;
+  string currency = 9;
+  string pre_dispute_amount = 10;
+  string reason_code = 11;
+  string reason_desc = 12;
+  string channel_cost_fee = 13;
+  string notified_at = 14; // 可选 UTC RFC3339
+  bool auto_refund = 15;   // 是否立即触发预拒付自动退款
+  uint64 operator_id = 16;
+  string raw_payload = 17; // 脱敏后的上游/导入原始记录
+}
+
+message CreatePayinPreDisputeResp {
+  PayinPreDisputeInfo item = 1;
+  bool deduplicated = 2;
+}
+
+message HandlePayinPreDisputeReq {
+  string trace_id = 1;
+  string pre_dispute_no = 2;
+  string action = 3; // auto_refund | resolve | convert_dispute | close | retry_deduct | match_order
+  string order_no = 4; // match_order 时必填
+  string remark = 5;
+  uint64 operator_id = 6;
+}
+
+message HandlePayinPreDisputeResp {
+  PayinPreDisputeInfo item = 1;
+  string converted_dispute_no = 2;
+}
+
+// PayinDisputeInfo 为正式拒付案件视图（Chargeback，含退款转争议标记与抗辩举证信息）。
+message PayinDisputeInfo {
+  uint64 id = 1;
+  string dispute_no = 2;
+  string channel_code = 3;
+  string upstream_case_no = 4;
+  string upstream_event_id = 5;
+  int32 match_status = 6; // 1:自动已匹配; 2:待人工匹配; 3:人工已匹配
+  string order_no = 7;
+  uint64 merchant_id = 8;
+  string merchant_no = 9;
+  string merchant_order_no = 10;
+  string member_id = 11;
+  string card_scheme = 12;
+  string method_code = 13;
+  string currency = 14;
+  string order_amount = 15;
+  string dispute_amount = 16;
+  string reason_code = 17;
+  string reason_desc = 18;
+  string notified_at = 19;
+  string source_pre_dispute_no = 20;
+  bool is_after_refund = 21;
+  string related_refund_no = 22;
+  string refunded_amount_snapshot = 23;
+  bool support_evidence = 24;
+  string evidence_due_at = 25;
+  int32 evidence_status = 26; // 0:不支持; 1:待提交; 2:已提交; 3:已逾期
+  string evidence_files = 27;
+  string evidence_submitted_at = 28;
+  string dispute_principal_deduct = 29;
+  string dispute_fee = 30;
+  string channel_cost_fee = 31;
+  string merchant_deduct_amount = 32;
+  int32 deduct_status = 33; // 0:无需; 1:待扣; 2:扣款中; 3:已扣; 4:失败; 5:余额不足待扣; 6:胜诉已退回
+  string ledger_journal_no = 34;
+  string pending_deduct_no = 35;
+  string reverse_journal_no = 36;
+  int32 status = 37; // 1:待处理; 2:举证抗辩中; 3:胜诉; 4:败诉; 5:商户接受; 6:已撤销
+  bool count_in_cb_rate = 38;
+  uint64 operator_id = 39;
+  string closed_at = 40;
+  string created_at = 41;
+}
+
+message ListPayinDisputesReq {
+  int64 page = 1;
+  int64 page_size = 2;
+  uint64 merchant_id = 3;
+  string order_no = 4;
+  string dispute_no = 5;
+  string channel_code = 6;
+  int32 status = 7;
+  int32 deduct_status = 8;
+  int32 is_after_refund = 9; // -1:全部; 0:否; 1:仅退款转争议
+}
+
+message ListPayinDisputesResp {
+  int64 total = 1;
+  repeated PayinDisputeInfo items = 2;
+}
+
+message CreatePayinDisputeReq {
+  string trace_id = 1;
+  string channel_code = 2;
+  string upstream_case_no = 3;
+  string upstream_event_id = 4;
+  string order_no = 5;
+  string merchant_order_no = 6;
+  string channel_order_no = 7;
+  string card_scheme = 8;
+  string currency = 9;
+  string dispute_amount = 10;
+  string reason_code = 11;
+  string reason_desc = 12;
+  string channel_cost_fee = 13;
+  string notified_at = 14;
+  bool support_evidence = 15;
+  string evidence_due_at = 16;
+  string source_pre_dispute_no = 17;
+  uint64 operator_id = 18;
+  string raw_payload = 19;
+}
+
+message CreatePayinDisputeResp {
+  PayinDisputeInfo item = 1;
+  bool deduplicated = 2;
+}
+
+message HandlePayinDisputeReq {
+  string trace_id = 1;
+  string dispute_no = 2;
+  string action = 3; // submit_evidence | mark_won | mark_lost | accept | withdraw | retry_deduct | match_order
+  string order_no = 4;       // match_order 时必填
+  string evidence_files = 5; // submit_evidence 时传 JSON 文件索引或说明
+  string remark = 6;
+  uint64 operator_id = 7;
+}
+
+message HandlePayinDisputeResp {
+  PayinDisputeInfo item = 1;
+}
+
+// PayinCaseTimelineInfo 为退款/预拒付/正式拒付统一操作时间轴条目。
+message PayinCaseTimelineInfo {
+  uint64 id = 1;
+  int32 case_type = 2; // 1:退款; 2:预拒付; 3:正式拒付
+  string case_no = 3;
+  string order_no = 4;
+  uint64 merchant_id = 5;
+  string action = 6;
+  string before_status = 7;
+  string after_status = 8;
+  int32 trigger_source = 9; // 1:系统自动; 2:运营人工; 3:上游通知; 4:商户发起
+  uint64 operator_id = 10;
+  string detail = 11;
+  string created_at = 12;
+}
+
+message ListPayinCaseTimelinesReq {
+  int32 case_type = 1;
+  string case_no = 2;
+  string order_no = 3;
+  int64 page = 4;
+  int64 page_size = 5;
+}
+
+message ListPayinCaseTimelinesResp {
+  int64 total = 1;
+  repeated PayinCaseTimelineInfo items = 2;
+}
+
 service Payin {
   rpc CreatePayinOrder(CreatePayinOrderReq) returns (CreatePayinOrderResp);
   rpc GetPayinOrder(GetPayinOrderReq) returns (GetPayinOrderResp);
@@ -606,4 +833,13 @@ service Payin {
 
   // 网关内网鉴权解析
   rpc ResolvePayinAPIAuth(ResolvePayinAPIAuthReq) returns (ResolvePayinAPIAuthResp);
+
+  // 预拒付、正式拒付案件治理与售后时间轴
+  rpc ListPayinPreDisputes(ListPayinPreDisputesReq) returns (ListPayinPreDisputesResp);
+  rpc CreatePayinPreDispute(CreatePayinPreDisputeReq) returns (CreatePayinPreDisputeResp);
+  rpc HandlePayinPreDispute(HandlePayinPreDisputeReq) returns (HandlePayinPreDisputeResp);
+  rpc ListPayinDisputes(ListPayinDisputesReq) returns (ListPayinDisputesResp);
+  rpc CreatePayinDispute(CreatePayinDisputeReq) returns (CreatePayinDisputeResp);
+  rpc HandlePayinDispute(HandlePayinDisputeReq) returns (HandlePayinDisputeResp);
+  rpc ListPayinCaseTimelines(ListPayinCaseTimelinesReq) returns (ListPayinCaseTimelinesResp);
 }

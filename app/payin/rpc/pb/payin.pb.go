@@ -5195,6 +5195,1989 @@ func (x *ResolvePayinAPIAuthResp) GetKeys() []*PayinAuthKeyMaterial {
 	return nil
 }
 
+// PayinPreDisputeInfo 为预拒付案件视图（不计入月度正式拒付率红线）。
+type PayinPreDisputeInfo struct {
+	state                protoimpl.MessageState `protogen:"open.v1"`
+	Id                   uint64                 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	PreDisputeNo         string                 `protobuf:"bytes,2,opt,name=pre_dispute_no,json=preDisputeNo,proto3" json:"pre_dispute_no,omitempty"`
+	ChannelCode          string                 `protobuf:"bytes,3,opt,name=channel_code,json=channelCode,proto3" json:"channel_code,omitempty"`
+	UpstreamCaseNo       string                 `protobuf:"bytes,4,opt,name=upstream_case_no,json=upstreamCaseNo,proto3" json:"upstream_case_no,omitempty"`
+	UpstreamEventId      string                 `protobuf:"bytes,5,opt,name=upstream_event_id,json=upstreamEventId,proto3" json:"upstream_event_id,omitempty"`
+	MatchStatus          int32                  `protobuf:"varint,6,opt,name=match_status,json=matchStatus,proto3" json:"match_status,omitempty"` // 1:自动已匹配; 2:待人工匹配; 3:人工已匹配
+	OrderNo              string                 `protobuf:"bytes,7,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"`
+	MerchantId           uint64                 `protobuf:"varint,8,opt,name=merchant_id,json=merchantId,proto3" json:"merchant_id,omitempty"`
+	MerchantNo           string                 `protobuf:"bytes,9,opt,name=merchant_no,json=merchantNo,proto3" json:"merchant_no,omitempty"`
+	MerchantOrderNo      string                 `protobuf:"bytes,10,opt,name=merchant_order_no,json=merchantOrderNo,proto3" json:"merchant_order_no,omitempty"`
+	CardScheme           string                 `protobuf:"bytes,11,opt,name=card_scheme,json=cardScheme,proto3" json:"card_scheme,omitempty"`
+	MethodCode           string                 `protobuf:"bytes,12,opt,name=method_code,json=methodCode,proto3" json:"method_code,omitempty"`
+	Currency             string                 `protobuf:"bytes,13,opt,name=currency,proto3" json:"currency,omitempty"`
+	OrderAmount          string                 `protobuf:"bytes,14,opt,name=order_amount,json=orderAmount,proto3" json:"order_amount,omitempty"`
+	PreDisputeAmount     string                 `protobuf:"bytes,15,opt,name=pre_dispute_amount,json=preDisputeAmount,proto3" json:"pre_dispute_amount,omitempty"`
+	ReasonCode           string                 `protobuf:"bytes,16,opt,name=reason_code,json=reasonCode,proto3" json:"reason_code,omitempty"`
+	ReasonDesc           string                 `protobuf:"bytes,17,opt,name=reason_desc,json=reasonDesc,proto3" json:"reason_desc,omitempty"`
+	NotifiedAt           string                 `protobuf:"bytes,18,opt,name=notified_at,json=notifiedAt,proto3" json:"notified_at,omitempty"`
+	HandleMode           int32                  `protobuf:"varint,19,opt,name=handle_mode,json=handleMode,proto3" json:"handle_mode,omitempty"` // 1:自动退款; 2:运营人工跟进
+	RefundNo             string                 `protobuf:"bytes,20,opt,name=refund_no,json=refundNo,proto3" json:"refund_no,omitempty"`
+	RefundAmount         string                 `protobuf:"bytes,21,opt,name=refund_amount,json=refundAmount,proto3" json:"refund_amount,omitempty"`
+	RefundStatus         int32                  `protobuf:"varint,22,opt,name=refund_status,json=refundStatus,proto3" json:"refund_status,omitempty"` // 0:未发起; 1:退款中; 2:退款成功; 3:退款失败
+	RefundFailReason     string                 `protobuf:"bytes,23,opt,name=refund_fail_reason,json=refundFailReason,proto3" json:"refund_fail_reason,omitempty"`
+	PreDisputeFee        string                 `protobuf:"bytes,24,opt,name=pre_dispute_fee,json=preDisputeFee,proto3" json:"pre_dispute_fee,omitempty"`
+	ChannelCostFee       string                 `protobuf:"bytes,25,opt,name=channel_cost_fee,json=channelCostFee,proto3" json:"channel_cost_fee,omitempty"`
+	MerchantDeductAmount string                 `protobuf:"bytes,26,opt,name=merchant_deduct_amount,json=merchantDeductAmount,proto3" json:"merchant_deduct_amount,omitempty"`
+	DeductStatus         int32                  `protobuf:"varint,27,opt,name=deduct_status,json=deductStatus,proto3" json:"deduct_status,omitempty"` // 0:无需; 1:待扣; 2:扣款中; 3:已扣; 4:失败; 5:余额不足待扣
+	LedgerJournalNo      string                 `protobuf:"bytes,28,opt,name=ledger_journal_no,json=ledgerJournalNo,proto3" json:"ledger_journal_no,omitempty"`
+	PendingDeductNo      string                 `protobuf:"bytes,29,opt,name=pending_deduct_no,json=pendingDeductNo,proto3" json:"pending_deduct_no,omitempty"`
+	Status               int32                  `protobuf:"varint,30,opt,name=status,proto3" json:"status,omitempty"` // 1:待处理; 2:自动退款中; 3:退款失败待跟进; 4:已解决; 5:已转正式拒付; 6:已关闭
+	ConvertedDisputeNo   string                 `protobuf:"bytes,31,opt,name=converted_dispute_no,json=convertedDisputeNo,proto3" json:"converted_dispute_no,omitempty"`
+	OperatorId           uint64                 `protobuf:"varint,32,opt,name=operator_id,json=operatorId,proto3" json:"operator_id,omitempty"`
+	ResolvedAt           string                 `protobuf:"bytes,33,opt,name=resolved_at,json=resolvedAt,proto3" json:"resolved_at,omitempty"`
+	CreatedAt            string                 `protobuf:"bytes,34,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
+}
+
+func (x *PayinPreDisputeInfo) Reset() {
+	*x = PayinPreDisputeInfo{}
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[58]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PayinPreDisputeInfo) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PayinPreDisputeInfo) ProtoMessage() {}
+
+func (x *PayinPreDisputeInfo) ProtoReflect() protoreflect.Message {
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[58]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PayinPreDisputeInfo.ProtoReflect.Descriptor instead.
+func (*PayinPreDisputeInfo) Descriptor() ([]byte, []int) {
+	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{58}
+}
+
+func (x *PayinPreDisputeInfo) GetId() uint64 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+func (x *PayinPreDisputeInfo) GetPreDisputeNo() string {
+	if x != nil {
+		return x.PreDisputeNo
+	}
+	return ""
+}
+
+func (x *PayinPreDisputeInfo) GetChannelCode() string {
+	if x != nil {
+		return x.ChannelCode
+	}
+	return ""
+}
+
+func (x *PayinPreDisputeInfo) GetUpstreamCaseNo() string {
+	if x != nil {
+		return x.UpstreamCaseNo
+	}
+	return ""
+}
+
+func (x *PayinPreDisputeInfo) GetUpstreamEventId() string {
+	if x != nil {
+		return x.UpstreamEventId
+	}
+	return ""
+}
+
+func (x *PayinPreDisputeInfo) GetMatchStatus() int32 {
+	if x != nil {
+		return x.MatchStatus
+	}
+	return 0
+}
+
+func (x *PayinPreDisputeInfo) GetOrderNo() string {
+	if x != nil {
+		return x.OrderNo
+	}
+	return ""
+}
+
+func (x *PayinPreDisputeInfo) GetMerchantId() uint64 {
+	if x != nil {
+		return x.MerchantId
+	}
+	return 0
+}
+
+func (x *PayinPreDisputeInfo) GetMerchantNo() string {
+	if x != nil {
+		return x.MerchantNo
+	}
+	return ""
+}
+
+func (x *PayinPreDisputeInfo) GetMerchantOrderNo() string {
+	if x != nil {
+		return x.MerchantOrderNo
+	}
+	return ""
+}
+
+func (x *PayinPreDisputeInfo) GetCardScheme() string {
+	if x != nil {
+		return x.CardScheme
+	}
+	return ""
+}
+
+func (x *PayinPreDisputeInfo) GetMethodCode() string {
+	if x != nil {
+		return x.MethodCode
+	}
+	return ""
+}
+
+func (x *PayinPreDisputeInfo) GetCurrency() string {
+	if x != nil {
+		return x.Currency
+	}
+	return ""
+}
+
+func (x *PayinPreDisputeInfo) GetOrderAmount() string {
+	if x != nil {
+		return x.OrderAmount
+	}
+	return ""
+}
+
+func (x *PayinPreDisputeInfo) GetPreDisputeAmount() string {
+	if x != nil {
+		return x.PreDisputeAmount
+	}
+	return ""
+}
+
+func (x *PayinPreDisputeInfo) GetReasonCode() string {
+	if x != nil {
+		return x.ReasonCode
+	}
+	return ""
+}
+
+func (x *PayinPreDisputeInfo) GetReasonDesc() string {
+	if x != nil {
+		return x.ReasonDesc
+	}
+	return ""
+}
+
+func (x *PayinPreDisputeInfo) GetNotifiedAt() string {
+	if x != nil {
+		return x.NotifiedAt
+	}
+	return ""
+}
+
+func (x *PayinPreDisputeInfo) GetHandleMode() int32 {
+	if x != nil {
+		return x.HandleMode
+	}
+	return 0
+}
+
+func (x *PayinPreDisputeInfo) GetRefundNo() string {
+	if x != nil {
+		return x.RefundNo
+	}
+	return ""
+}
+
+func (x *PayinPreDisputeInfo) GetRefundAmount() string {
+	if x != nil {
+		return x.RefundAmount
+	}
+	return ""
+}
+
+func (x *PayinPreDisputeInfo) GetRefundStatus() int32 {
+	if x != nil {
+		return x.RefundStatus
+	}
+	return 0
+}
+
+func (x *PayinPreDisputeInfo) GetRefundFailReason() string {
+	if x != nil {
+		return x.RefundFailReason
+	}
+	return ""
+}
+
+func (x *PayinPreDisputeInfo) GetPreDisputeFee() string {
+	if x != nil {
+		return x.PreDisputeFee
+	}
+	return ""
+}
+
+func (x *PayinPreDisputeInfo) GetChannelCostFee() string {
+	if x != nil {
+		return x.ChannelCostFee
+	}
+	return ""
+}
+
+func (x *PayinPreDisputeInfo) GetMerchantDeductAmount() string {
+	if x != nil {
+		return x.MerchantDeductAmount
+	}
+	return ""
+}
+
+func (x *PayinPreDisputeInfo) GetDeductStatus() int32 {
+	if x != nil {
+		return x.DeductStatus
+	}
+	return 0
+}
+
+func (x *PayinPreDisputeInfo) GetLedgerJournalNo() string {
+	if x != nil {
+		return x.LedgerJournalNo
+	}
+	return ""
+}
+
+func (x *PayinPreDisputeInfo) GetPendingDeductNo() string {
+	if x != nil {
+		return x.PendingDeductNo
+	}
+	return ""
+}
+
+func (x *PayinPreDisputeInfo) GetStatus() int32 {
+	if x != nil {
+		return x.Status
+	}
+	return 0
+}
+
+func (x *PayinPreDisputeInfo) GetConvertedDisputeNo() string {
+	if x != nil {
+		return x.ConvertedDisputeNo
+	}
+	return ""
+}
+
+func (x *PayinPreDisputeInfo) GetOperatorId() uint64 {
+	if x != nil {
+		return x.OperatorId
+	}
+	return 0
+}
+
+func (x *PayinPreDisputeInfo) GetResolvedAt() string {
+	if x != nil {
+		return x.ResolvedAt
+	}
+	return ""
+}
+
+func (x *PayinPreDisputeInfo) GetCreatedAt() string {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return ""
+}
+
+type ListPayinPreDisputesReq struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Page          int64                  `protobuf:"varint,1,opt,name=page,proto3" json:"page,omitempty"`
+	PageSize      int64                  `protobuf:"varint,2,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	MerchantId    uint64                 `protobuf:"varint,3,opt,name=merchant_id,json=merchantId,proto3" json:"merchant_id,omitempty"`
+	OrderNo       string                 `protobuf:"bytes,4,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"`
+	PreDisputeNo  string                 `protobuf:"bytes,5,opt,name=pre_dispute_no,json=preDisputeNo,proto3" json:"pre_dispute_no,omitempty"`
+	ChannelCode   string                 `protobuf:"bytes,6,opt,name=channel_code,json=channelCode,proto3" json:"channel_code,omitempty"`
+	Status        int32                  `protobuf:"varint,7,opt,name=status,proto3" json:"status,omitempty"`
+	DeductStatus  int32                  `protobuf:"varint,8,opt,name=deduct_status,json=deductStatus,proto3" json:"deduct_status,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListPayinPreDisputesReq) Reset() {
+	*x = ListPayinPreDisputesReq{}
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[59]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListPayinPreDisputesReq) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListPayinPreDisputesReq) ProtoMessage() {}
+
+func (x *ListPayinPreDisputesReq) ProtoReflect() protoreflect.Message {
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[59]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListPayinPreDisputesReq.ProtoReflect.Descriptor instead.
+func (*ListPayinPreDisputesReq) Descriptor() ([]byte, []int) {
+	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{59}
+}
+
+func (x *ListPayinPreDisputesReq) GetPage() int64 {
+	if x != nil {
+		return x.Page
+	}
+	return 0
+}
+
+func (x *ListPayinPreDisputesReq) GetPageSize() int64 {
+	if x != nil {
+		return x.PageSize
+	}
+	return 0
+}
+
+func (x *ListPayinPreDisputesReq) GetMerchantId() uint64 {
+	if x != nil {
+		return x.MerchantId
+	}
+	return 0
+}
+
+func (x *ListPayinPreDisputesReq) GetOrderNo() string {
+	if x != nil {
+		return x.OrderNo
+	}
+	return ""
+}
+
+func (x *ListPayinPreDisputesReq) GetPreDisputeNo() string {
+	if x != nil {
+		return x.PreDisputeNo
+	}
+	return ""
+}
+
+func (x *ListPayinPreDisputesReq) GetChannelCode() string {
+	if x != nil {
+		return x.ChannelCode
+	}
+	return ""
+}
+
+func (x *ListPayinPreDisputesReq) GetStatus() int32 {
+	if x != nil {
+		return x.Status
+	}
+	return 0
+}
+
+func (x *ListPayinPreDisputesReq) GetDeductStatus() int32 {
+	if x != nil {
+		return x.DeductStatus
+	}
+	return 0
+}
+
+type ListPayinPreDisputesResp struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Total         int64                  `protobuf:"varint,1,opt,name=total,proto3" json:"total,omitempty"`
+	Items         []*PayinPreDisputeInfo `protobuf:"bytes,2,rep,name=items,proto3" json:"items,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListPayinPreDisputesResp) Reset() {
+	*x = ListPayinPreDisputesResp{}
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[60]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListPayinPreDisputesResp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListPayinPreDisputesResp) ProtoMessage() {}
+
+func (x *ListPayinPreDisputesResp) ProtoReflect() protoreflect.Message {
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[60]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListPayinPreDisputesResp.ProtoReflect.Descriptor instead.
+func (*ListPayinPreDisputesResp) Descriptor() ([]byte, []int) {
+	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{60}
+}
+
+func (x *ListPayinPreDisputesResp) GetTotal() int64 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
+}
+
+func (x *ListPayinPreDisputesResp) GetItems() []*PayinPreDisputeInfo {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+type CreatePayinPreDisputeReq struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	TraceId          string                 `protobuf:"bytes,1,opt,name=trace_id,json=traceId,proto3" json:"trace_id,omitempty"`
+	ChannelCode      string                 `protobuf:"bytes,2,opt,name=channel_code,json=channelCode,proto3" json:"channel_code,omitempty"`
+	UpstreamCaseNo   string                 `protobuf:"bytes,3,opt,name=upstream_case_no,json=upstreamCaseNo,proto3" json:"upstream_case_no,omitempty"`
+	UpstreamEventId  string                 `protobuf:"bytes,4,opt,name=upstream_event_id,json=upstreamEventId,proto3" json:"upstream_event_id,omitempty"`
+	OrderNo          string                 `protobuf:"bytes,5,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"`
+	MerchantOrderNo  string                 `protobuf:"bytes,6,opt,name=merchant_order_no,json=merchantOrderNo,proto3" json:"merchant_order_no,omitempty"`
+	ChannelOrderNo   string                 `protobuf:"bytes,7,opt,name=channel_order_no,json=channelOrderNo,proto3" json:"channel_order_no,omitempty"`
+	CardScheme       string                 `protobuf:"bytes,8,opt,name=card_scheme,json=cardScheme,proto3" json:"card_scheme,omitempty"`
+	Currency         string                 `protobuf:"bytes,9,opt,name=currency,proto3" json:"currency,omitempty"`
+	PreDisputeAmount string                 `protobuf:"bytes,10,opt,name=pre_dispute_amount,json=preDisputeAmount,proto3" json:"pre_dispute_amount,omitempty"`
+	ReasonCode       string                 `protobuf:"bytes,11,opt,name=reason_code,json=reasonCode,proto3" json:"reason_code,omitempty"`
+	ReasonDesc       string                 `protobuf:"bytes,12,opt,name=reason_desc,json=reasonDesc,proto3" json:"reason_desc,omitempty"`
+	ChannelCostFee   string                 `protobuf:"bytes,13,opt,name=channel_cost_fee,json=channelCostFee,proto3" json:"channel_cost_fee,omitempty"`
+	NotifiedAt       string                 `protobuf:"bytes,14,opt,name=notified_at,json=notifiedAt,proto3" json:"notified_at,omitempty"`  // 可选 UTC RFC3339
+	AutoRefund       bool                   `protobuf:"varint,15,opt,name=auto_refund,json=autoRefund,proto3" json:"auto_refund,omitempty"` // 是否立即触发预拒付自动退款
+	OperatorId       uint64                 `protobuf:"varint,16,opt,name=operator_id,json=operatorId,proto3" json:"operator_id,omitempty"`
+	RawPayload       string                 `protobuf:"bytes,17,opt,name=raw_payload,json=rawPayload,proto3" json:"raw_payload,omitempty"` // 脱敏后的上游/导入原始记录
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *CreatePayinPreDisputeReq) Reset() {
+	*x = CreatePayinPreDisputeReq{}
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[61]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreatePayinPreDisputeReq) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreatePayinPreDisputeReq) ProtoMessage() {}
+
+func (x *CreatePayinPreDisputeReq) ProtoReflect() protoreflect.Message {
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[61]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreatePayinPreDisputeReq.ProtoReflect.Descriptor instead.
+func (*CreatePayinPreDisputeReq) Descriptor() ([]byte, []int) {
+	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{61}
+}
+
+func (x *CreatePayinPreDisputeReq) GetTraceId() string {
+	if x != nil {
+		return x.TraceId
+	}
+	return ""
+}
+
+func (x *CreatePayinPreDisputeReq) GetChannelCode() string {
+	if x != nil {
+		return x.ChannelCode
+	}
+	return ""
+}
+
+func (x *CreatePayinPreDisputeReq) GetUpstreamCaseNo() string {
+	if x != nil {
+		return x.UpstreamCaseNo
+	}
+	return ""
+}
+
+func (x *CreatePayinPreDisputeReq) GetUpstreamEventId() string {
+	if x != nil {
+		return x.UpstreamEventId
+	}
+	return ""
+}
+
+func (x *CreatePayinPreDisputeReq) GetOrderNo() string {
+	if x != nil {
+		return x.OrderNo
+	}
+	return ""
+}
+
+func (x *CreatePayinPreDisputeReq) GetMerchantOrderNo() string {
+	if x != nil {
+		return x.MerchantOrderNo
+	}
+	return ""
+}
+
+func (x *CreatePayinPreDisputeReq) GetChannelOrderNo() string {
+	if x != nil {
+		return x.ChannelOrderNo
+	}
+	return ""
+}
+
+func (x *CreatePayinPreDisputeReq) GetCardScheme() string {
+	if x != nil {
+		return x.CardScheme
+	}
+	return ""
+}
+
+func (x *CreatePayinPreDisputeReq) GetCurrency() string {
+	if x != nil {
+		return x.Currency
+	}
+	return ""
+}
+
+func (x *CreatePayinPreDisputeReq) GetPreDisputeAmount() string {
+	if x != nil {
+		return x.PreDisputeAmount
+	}
+	return ""
+}
+
+func (x *CreatePayinPreDisputeReq) GetReasonCode() string {
+	if x != nil {
+		return x.ReasonCode
+	}
+	return ""
+}
+
+func (x *CreatePayinPreDisputeReq) GetReasonDesc() string {
+	if x != nil {
+		return x.ReasonDesc
+	}
+	return ""
+}
+
+func (x *CreatePayinPreDisputeReq) GetChannelCostFee() string {
+	if x != nil {
+		return x.ChannelCostFee
+	}
+	return ""
+}
+
+func (x *CreatePayinPreDisputeReq) GetNotifiedAt() string {
+	if x != nil {
+		return x.NotifiedAt
+	}
+	return ""
+}
+
+func (x *CreatePayinPreDisputeReq) GetAutoRefund() bool {
+	if x != nil {
+		return x.AutoRefund
+	}
+	return false
+}
+
+func (x *CreatePayinPreDisputeReq) GetOperatorId() uint64 {
+	if x != nil {
+		return x.OperatorId
+	}
+	return 0
+}
+
+func (x *CreatePayinPreDisputeReq) GetRawPayload() string {
+	if x != nil {
+		return x.RawPayload
+	}
+	return ""
+}
+
+type CreatePayinPreDisputeResp struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Item          *PayinPreDisputeInfo   `protobuf:"bytes,1,opt,name=item,proto3" json:"item,omitempty"`
+	Deduplicated  bool                   `protobuf:"varint,2,opt,name=deduplicated,proto3" json:"deduplicated,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreatePayinPreDisputeResp) Reset() {
+	*x = CreatePayinPreDisputeResp{}
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[62]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreatePayinPreDisputeResp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreatePayinPreDisputeResp) ProtoMessage() {}
+
+func (x *CreatePayinPreDisputeResp) ProtoReflect() protoreflect.Message {
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[62]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreatePayinPreDisputeResp.ProtoReflect.Descriptor instead.
+func (*CreatePayinPreDisputeResp) Descriptor() ([]byte, []int) {
+	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{62}
+}
+
+func (x *CreatePayinPreDisputeResp) GetItem() *PayinPreDisputeInfo {
+	if x != nil {
+		return x.Item
+	}
+	return nil
+}
+
+func (x *CreatePayinPreDisputeResp) GetDeduplicated() bool {
+	if x != nil {
+		return x.Deduplicated
+	}
+	return false
+}
+
+type HandlePayinPreDisputeReq struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	TraceId       string                 `protobuf:"bytes,1,opt,name=trace_id,json=traceId,proto3" json:"trace_id,omitempty"`
+	PreDisputeNo  string                 `protobuf:"bytes,2,opt,name=pre_dispute_no,json=preDisputeNo,proto3" json:"pre_dispute_no,omitempty"`
+	Action        string                 `protobuf:"bytes,3,opt,name=action,proto3" json:"action,omitempty"`                  // auto_refund | resolve | convert_dispute | close | retry_deduct | match_order
+	OrderNo       string                 `protobuf:"bytes,4,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"` // match_order 时必填
+	Remark        string                 `protobuf:"bytes,5,opt,name=remark,proto3" json:"remark,omitempty"`
+	OperatorId    uint64                 `protobuf:"varint,6,opt,name=operator_id,json=operatorId,proto3" json:"operator_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *HandlePayinPreDisputeReq) Reset() {
+	*x = HandlePayinPreDisputeReq{}
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[63]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *HandlePayinPreDisputeReq) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*HandlePayinPreDisputeReq) ProtoMessage() {}
+
+func (x *HandlePayinPreDisputeReq) ProtoReflect() protoreflect.Message {
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[63]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use HandlePayinPreDisputeReq.ProtoReflect.Descriptor instead.
+func (*HandlePayinPreDisputeReq) Descriptor() ([]byte, []int) {
+	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{63}
+}
+
+func (x *HandlePayinPreDisputeReq) GetTraceId() string {
+	if x != nil {
+		return x.TraceId
+	}
+	return ""
+}
+
+func (x *HandlePayinPreDisputeReq) GetPreDisputeNo() string {
+	if x != nil {
+		return x.PreDisputeNo
+	}
+	return ""
+}
+
+func (x *HandlePayinPreDisputeReq) GetAction() string {
+	if x != nil {
+		return x.Action
+	}
+	return ""
+}
+
+func (x *HandlePayinPreDisputeReq) GetOrderNo() string {
+	if x != nil {
+		return x.OrderNo
+	}
+	return ""
+}
+
+func (x *HandlePayinPreDisputeReq) GetRemark() string {
+	if x != nil {
+		return x.Remark
+	}
+	return ""
+}
+
+func (x *HandlePayinPreDisputeReq) GetOperatorId() uint64 {
+	if x != nil {
+		return x.OperatorId
+	}
+	return 0
+}
+
+type HandlePayinPreDisputeResp struct {
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	Item               *PayinPreDisputeInfo   `protobuf:"bytes,1,opt,name=item,proto3" json:"item,omitempty"`
+	ConvertedDisputeNo string                 `protobuf:"bytes,2,opt,name=converted_dispute_no,json=convertedDisputeNo,proto3" json:"converted_dispute_no,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *HandlePayinPreDisputeResp) Reset() {
+	*x = HandlePayinPreDisputeResp{}
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[64]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *HandlePayinPreDisputeResp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*HandlePayinPreDisputeResp) ProtoMessage() {}
+
+func (x *HandlePayinPreDisputeResp) ProtoReflect() protoreflect.Message {
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[64]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use HandlePayinPreDisputeResp.ProtoReflect.Descriptor instead.
+func (*HandlePayinPreDisputeResp) Descriptor() ([]byte, []int) {
+	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{64}
+}
+
+func (x *HandlePayinPreDisputeResp) GetItem() *PayinPreDisputeInfo {
+	if x != nil {
+		return x.Item
+	}
+	return nil
+}
+
+func (x *HandlePayinPreDisputeResp) GetConvertedDisputeNo() string {
+	if x != nil {
+		return x.ConvertedDisputeNo
+	}
+	return ""
+}
+
+// PayinDisputeInfo 为正式拒付案件视图（Chargeback，含退款转争议标记与抗辩举证信息）。
+type PayinDisputeInfo struct {
+	state                  protoimpl.MessageState `protogen:"open.v1"`
+	Id                     uint64                 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	DisputeNo              string                 `protobuf:"bytes,2,opt,name=dispute_no,json=disputeNo,proto3" json:"dispute_no,omitempty"`
+	ChannelCode            string                 `protobuf:"bytes,3,opt,name=channel_code,json=channelCode,proto3" json:"channel_code,omitempty"`
+	UpstreamCaseNo         string                 `protobuf:"bytes,4,opt,name=upstream_case_no,json=upstreamCaseNo,proto3" json:"upstream_case_no,omitempty"`
+	UpstreamEventId        string                 `protobuf:"bytes,5,opt,name=upstream_event_id,json=upstreamEventId,proto3" json:"upstream_event_id,omitempty"`
+	MatchStatus            int32                  `protobuf:"varint,6,opt,name=match_status,json=matchStatus,proto3" json:"match_status,omitempty"` // 1:自动已匹配; 2:待人工匹配; 3:人工已匹配
+	OrderNo                string                 `protobuf:"bytes,7,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"`
+	MerchantId             uint64                 `protobuf:"varint,8,opt,name=merchant_id,json=merchantId,proto3" json:"merchant_id,omitempty"`
+	MerchantNo             string                 `protobuf:"bytes,9,opt,name=merchant_no,json=merchantNo,proto3" json:"merchant_no,omitempty"`
+	MerchantOrderNo        string                 `protobuf:"bytes,10,opt,name=merchant_order_no,json=merchantOrderNo,proto3" json:"merchant_order_no,omitempty"`
+	MemberId               string                 `protobuf:"bytes,11,opt,name=member_id,json=memberId,proto3" json:"member_id,omitempty"`
+	CardScheme             string                 `protobuf:"bytes,12,opt,name=card_scheme,json=cardScheme,proto3" json:"card_scheme,omitempty"`
+	MethodCode             string                 `protobuf:"bytes,13,opt,name=method_code,json=methodCode,proto3" json:"method_code,omitempty"`
+	Currency               string                 `protobuf:"bytes,14,opt,name=currency,proto3" json:"currency,omitempty"`
+	OrderAmount            string                 `protobuf:"bytes,15,opt,name=order_amount,json=orderAmount,proto3" json:"order_amount,omitempty"`
+	DisputeAmount          string                 `protobuf:"bytes,16,opt,name=dispute_amount,json=disputeAmount,proto3" json:"dispute_amount,omitempty"`
+	ReasonCode             string                 `protobuf:"bytes,17,opt,name=reason_code,json=reasonCode,proto3" json:"reason_code,omitempty"`
+	ReasonDesc             string                 `protobuf:"bytes,18,opt,name=reason_desc,json=reasonDesc,proto3" json:"reason_desc,omitempty"`
+	NotifiedAt             string                 `protobuf:"bytes,19,opt,name=notified_at,json=notifiedAt,proto3" json:"notified_at,omitempty"`
+	SourcePreDisputeNo     string                 `protobuf:"bytes,20,opt,name=source_pre_dispute_no,json=sourcePreDisputeNo,proto3" json:"source_pre_dispute_no,omitempty"`
+	IsAfterRefund          bool                   `protobuf:"varint,21,opt,name=is_after_refund,json=isAfterRefund,proto3" json:"is_after_refund,omitempty"`
+	RelatedRefundNo        string                 `protobuf:"bytes,22,opt,name=related_refund_no,json=relatedRefundNo,proto3" json:"related_refund_no,omitempty"`
+	RefundedAmountSnapshot string                 `protobuf:"bytes,23,opt,name=refunded_amount_snapshot,json=refundedAmountSnapshot,proto3" json:"refunded_amount_snapshot,omitempty"`
+	SupportEvidence        bool                   `protobuf:"varint,24,opt,name=support_evidence,json=supportEvidence,proto3" json:"support_evidence,omitempty"`
+	EvidenceDueAt          string                 `protobuf:"bytes,25,opt,name=evidence_due_at,json=evidenceDueAt,proto3" json:"evidence_due_at,omitempty"`
+	EvidenceStatus         int32                  `protobuf:"varint,26,opt,name=evidence_status,json=evidenceStatus,proto3" json:"evidence_status,omitempty"` // 0:不支持; 1:待提交; 2:已提交; 3:已逾期
+	EvidenceFiles          string                 `protobuf:"bytes,27,opt,name=evidence_files,json=evidenceFiles,proto3" json:"evidence_files,omitempty"`
+	EvidenceSubmittedAt    string                 `protobuf:"bytes,28,opt,name=evidence_submitted_at,json=evidenceSubmittedAt,proto3" json:"evidence_submitted_at,omitempty"`
+	DisputePrincipalDeduct string                 `protobuf:"bytes,29,opt,name=dispute_principal_deduct,json=disputePrincipalDeduct,proto3" json:"dispute_principal_deduct,omitempty"`
+	DisputeFee             string                 `protobuf:"bytes,30,opt,name=dispute_fee,json=disputeFee,proto3" json:"dispute_fee,omitempty"`
+	ChannelCostFee         string                 `protobuf:"bytes,31,opt,name=channel_cost_fee,json=channelCostFee,proto3" json:"channel_cost_fee,omitempty"`
+	MerchantDeductAmount   string                 `protobuf:"bytes,32,opt,name=merchant_deduct_amount,json=merchantDeductAmount,proto3" json:"merchant_deduct_amount,omitempty"`
+	DeductStatus           int32                  `protobuf:"varint,33,opt,name=deduct_status,json=deductStatus,proto3" json:"deduct_status,omitempty"` // 0:无需; 1:待扣; 2:扣款中; 3:已扣; 4:失败; 5:余额不足待扣; 6:胜诉已退回
+	LedgerJournalNo        string                 `protobuf:"bytes,34,opt,name=ledger_journal_no,json=ledgerJournalNo,proto3" json:"ledger_journal_no,omitempty"`
+	PendingDeductNo        string                 `protobuf:"bytes,35,opt,name=pending_deduct_no,json=pendingDeductNo,proto3" json:"pending_deduct_no,omitempty"`
+	ReverseJournalNo       string                 `protobuf:"bytes,36,opt,name=reverse_journal_no,json=reverseJournalNo,proto3" json:"reverse_journal_no,omitempty"`
+	Status                 int32                  `protobuf:"varint,37,opt,name=status,proto3" json:"status,omitempty"` // 1:待处理; 2:举证抗辩中; 3:胜诉; 4:败诉; 5:商户接受; 6:已撤销
+	CountInCbRate          bool                   `protobuf:"varint,38,opt,name=count_in_cb_rate,json=countInCbRate,proto3" json:"count_in_cb_rate,omitempty"`
+	OperatorId             uint64                 `protobuf:"varint,39,opt,name=operator_id,json=operatorId,proto3" json:"operator_id,omitempty"`
+	ClosedAt               string                 `protobuf:"bytes,40,opt,name=closed_at,json=closedAt,proto3" json:"closed_at,omitempty"`
+	CreatedAt              string                 `protobuf:"bytes,41,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *PayinDisputeInfo) Reset() {
+	*x = PayinDisputeInfo{}
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[65]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PayinDisputeInfo) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PayinDisputeInfo) ProtoMessage() {}
+
+func (x *PayinDisputeInfo) ProtoReflect() protoreflect.Message {
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[65]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PayinDisputeInfo.ProtoReflect.Descriptor instead.
+func (*PayinDisputeInfo) Descriptor() ([]byte, []int) {
+	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{65}
+}
+
+func (x *PayinDisputeInfo) GetId() uint64 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+func (x *PayinDisputeInfo) GetDisputeNo() string {
+	if x != nil {
+		return x.DisputeNo
+	}
+	return ""
+}
+
+func (x *PayinDisputeInfo) GetChannelCode() string {
+	if x != nil {
+		return x.ChannelCode
+	}
+	return ""
+}
+
+func (x *PayinDisputeInfo) GetUpstreamCaseNo() string {
+	if x != nil {
+		return x.UpstreamCaseNo
+	}
+	return ""
+}
+
+func (x *PayinDisputeInfo) GetUpstreamEventId() string {
+	if x != nil {
+		return x.UpstreamEventId
+	}
+	return ""
+}
+
+func (x *PayinDisputeInfo) GetMatchStatus() int32 {
+	if x != nil {
+		return x.MatchStatus
+	}
+	return 0
+}
+
+func (x *PayinDisputeInfo) GetOrderNo() string {
+	if x != nil {
+		return x.OrderNo
+	}
+	return ""
+}
+
+func (x *PayinDisputeInfo) GetMerchantId() uint64 {
+	if x != nil {
+		return x.MerchantId
+	}
+	return 0
+}
+
+func (x *PayinDisputeInfo) GetMerchantNo() string {
+	if x != nil {
+		return x.MerchantNo
+	}
+	return ""
+}
+
+func (x *PayinDisputeInfo) GetMerchantOrderNo() string {
+	if x != nil {
+		return x.MerchantOrderNo
+	}
+	return ""
+}
+
+func (x *PayinDisputeInfo) GetMemberId() string {
+	if x != nil {
+		return x.MemberId
+	}
+	return ""
+}
+
+func (x *PayinDisputeInfo) GetCardScheme() string {
+	if x != nil {
+		return x.CardScheme
+	}
+	return ""
+}
+
+func (x *PayinDisputeInfo) GetMethodCode() string {
+	if x != nil {
+		return x.MethodCode
+	}
+	return ""
+}
+
+func (x *PayinDisputeInfo) GetCurrency() string {
+	if x != nil {
+		return x.Currency
+	}
+	return ""
+}
+
+func (x *PayinDisputeInfo) GetOrderAmount() string {
+	if x != nil {
+		return x.OrderAmount
+	}
+	return ""
+}
+
+func (x *PayinDisputeInfo) GetDisputeAmount() string {
+	if x != nil {
+		return x.DisputeAmount
+	}
+	return ""
+}
+
+func (x *PayinDisputeInfo) GetReasonCode() string {
+	if x != nil {
+		return x.ReasonCode
+	}
+	return ""
+}
+
+func (x *PayinDisputeInfo) GetReasonDesc() string {
+	if x != nil {
+		return x.ReasonDesc
+	}
+	return ""
+}
+
+func (x *PayinDisputeInfo) GetNotifiedAt() string {
+	if x != nil {
+		return x.NotifiedAt
+	}
+	return ""
+}
+
+func (x *PayinDisputeInfo) GetSourcePreDisputeNo() string {
+	if x != nil {
+		return x.SourcePreDisputeNo
+	}
+	return ""
+}
+
+func (x *PayinDisputeInfo) GetIsAfterRefund() bool {
+	if x != nil {
+		return x.IsAfterRefund
+	}
+	return false
+}
+
+func (x *PayinDisputeInfo) GetRelatedRefundNo() string {
+	if x != nil {
+		return x.RelatedRefundNo
+	}
+	return ""
+}
+
+func (x *PayinDisputeInfo) GetRefundedAmountSnapshot() string {
+	if x != nil {
+		return x.RefundedAmountSnapshot
+	}
+	return ""
+}
+
+func (x *PayinDisputeInfo) GetSupportEvidence() bool {
+	if x != nil {
+		return x.SupportEvidence
+	}
+	return false
+}
+
+func (x *PayinDisputeInfo) GetEvidenceDueAt() string {
+	if x != nil {
+		return x.EvidenceDueAt
+	}
+	return ""
+}
+
+func (x *PayinDisputeInfo) GetEvidenceStatus() int32 {
+	if x != nil {
+		return x.EvidenceStatus
+	}
+	return 0
+}
+
+func (x *PayinDisputeInfo) GetEvidenceFiles() string {
+	if x != nil {
+		return x.EvidenceFiles
+	}
+	return ""
+}
+
+func (x *PayinDisputeInfo) GetEvidenceSubmittedAt() string {
+	if x != nil {
+		return x.EvidenceSubmittedAt
+	}
+	return ""
+}
+
+func (x *PayinDisputeInfo) GetDisputePrincipalDeduct() string {
+	if x != nil {
+		return x.DisputePrincipalDeduct
+	}
+	return ""
+}
+
+func (x *PayinDisputeInfo) GetDisputeFee() string {
+	if x != nil {
+		return x.DisputeFee
+	}
+	return ""
+}
+
+func (x *PayinDisputeInfo) GetChannelCostFee() string {
+	if x != nil {
+		return x.ChannelCostFee
+	}
+	return ""
+}
+
+func (x *PayinDisputeInfo) GetMerchantDeductAmount() string {
+	if x != nil {
+		return x.MerchantDeductAmount
+	}
+	return ""
+}
+
+func (x *PayinDisputeInfo) GetDeductStatus() int32 {
+	if x != nil {
+		return x.DeductStatus
+	}
+	return 0
+}
+
+func (x *PayinDisputeInfo) GetLedgerJournalNo() string {
+	if x != nil {
+		return x.LedgerJournalNo
+	}
+	return ""
+}
+
+func (x *PayinDisputeInfo) GetPendingDeductNo() string {
+	if x != nil {
+		return x.PendingDeductNo
+	}
+	return ""
+}
+
+func (x *PayinDisputeInfo) GetReverseJournalNo() string {
+	if x != nil {
+		return x.ReverseJournalNo
+	}
+	return ""
+}
+
+func (x *PayinDisputeInfo) GetStatus() int32 {
+	if x != nil {
+		return x.Status
+	}
+	return 0
+}
+
+func (x *PayinDisputeInfo) GetCountInCbRate() bool {
+	if x != nil {
+		return x.CountInCbRate
+	}
+	return false
+}
+
+func (x *PayinDisputeInfo) GetOperatorId() uint64 {
+	if x != nil {
+		return x.OperatorId
+	}
+	return 0
+}
+
+func (x *PayinDisputeInfo) GetClosedAt() string {
+	if x != nil {
+		return x.ClosedAt
+	}
+	return ""
+}
+
+func (x *PayinDisputeInfo) GetCreatedAt() string {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return ""
+}
+
+type ListPayinDisputesReq struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Page          int64                  `protobuf:"varint,1,opt,name=page,proto3" json:"page,omitempty"`
+	PageSize      int64                  `protobuf:"varint,2,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	MerchantId    uint64                 `protobuf:"varint,3,opt,name=merchant_id,json=merchantId,proto3" json:"merchant_id,omitempty"`
+	OrderNo       string                 `protobuf:"bytes,4,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"`
+	DisputeNo     string                 `protobuf:"bytes,5,opt,name=dispute_no,json=disputeNo,proto3" json:"dispute_no,omitempty"`
+	ChannelCode   string                 `protobuf:"bytes,6,opt,name=channel_code,json=channelCode,proto3" json:"channel_code,omitempty"`
+	Status        int32                  `protobuf:"varint,7,opt,name=status,proto3" json:"status,omitempty"`
+	DeductStatus  int32                  `protobuf:"varint,8,opt,name=deduct_status,json=deductStatus,proto3" json:"deduct_status,omitempty"`
+	IsAfterRefund int32                  `protobuf:"varint,9,opt,name=is_after_refund,json=isAfterRefund,proto3" json:"is_after_refund,omitempty"` // -1:全部; 0:否; 1:仅退款转争议
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListPayinDisputesReq) Reset() {
+	*x = ListPayinDisputesReq{}
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[66]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListPayinDisputesReq) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListPayinDisputesReq) ProtoMessage() {}
+
+func (x *ListPayinDisputesReq) ProtoReflect() protoreflect.Message {
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[66]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListPayinDisputesReq.ProtoReflect.Descriptor instead.
+func (*ListPayinDisputesReq) Descriptor() ([]byte, []int) {
+	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{66}
+}
+
+func (x *ListPayinDisputesReq) GetPage() int64 {
+	if x != nil {
+		return x.Page
+	}
+	return 0
+}
+
+func (x *ListPayinDisputesReq) GetPageSize() int64 {
+	if x != nil {
+		return x.PageSize
+	}
+	return 0
+}
+
+func (x *ListPayinDisputesReq) GetMerchantId() uint64 {
+	if x != nil {
+		return x.MerchantId
+	}
+	return 0
+}
+
+func (x *ListPayinDisputesReq) GetOrderNo() string {
+	if x != nil {
+		return x.OrderNo
+	}
+	return ""
+}
+
+func (x *ListPayinDisputesReq) GetDisputeNo() string {
+	if x != nil {
+		return x.DisputeNo
+	}
+	return ""
+}
+
+func (x *ListPayinDisputesReq) GetChannelCode() string {
+	if x != nil {
+		return x.ChannelCode
+	}
+	return ""
+}
+
+func (x *ListPayinDisputesReq) GetStatus() int32 {
+	if x != nil {
+		return x.Status
+	}
+	return 0
+}
+
+func (x *ListPayinDisputesReq) GetDeductStatus() int32 {
+	if x != nil {
+		return x.DeductStatus
+	}
+	return 0
+}
+
+func (x *ListPayinDisputesReq) GetIsAfterRefund() int32 {
+	if x != nil {
+		return x.IsAfterRefund
+	}
+	return 0
+}
+
+type ListPayinDisputesResp struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Total         int64                  `protobuf:"varint,1,opt,name=total,proto3" json:"total,omitempty"`
+	Items         []*PayinDisputeInfo    `protobuf:"bytes,2,rep,name=items,proto3" json:"items,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListPayinDisputesResp) Reset() {
+	*x = ListPayinDisputesResp{}
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[67]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListPayinDisputesResp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListPayinDisputesResp) ProtoMessage() {}
+
+func (x *ListPayinDisputesResp) ProtoReflect() protoreflect.Message {
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[67]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListPayinDisputesResp.ProtoReflect.Descriptor instead.
+func (*ListPayinDisputesResp) Descriptor() ([]byte, []int) {
+	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{67}
+}
+
+func (x *ListPayinDisputesResp) GetTotal() int64 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
+}
+
+func (x *ListPayinDisputesResp) GetItems() []*PayinDisputeInfo {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+type CreatePayinDisputeReq struct {
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	TraceId            string                 `protobuf:"bytes,1,opt,name=trace_id,json=traceId,proto3" json:"trace_id,omitempty"`
+	ChannelCode        string                 `protobuf:"bytes,2,opt,name=channel_code,json=channelCode,proto3" json:"channel_code,omitempty"`
+	UpstreamCaseNo     string                 `protobuf:"bytes,3,opt,name=upstream_case_no,json=upstreamCaseNo,proto3" json:"upstream_case_no,omitempty"`
+	UpstreamEventId    string                 `protobuf:"bytes,4,opt,name=upstream_event_id,json=upstreamEventId,proto3" json:"upstream_event_id,omitempty"`
+	OrderNo            string                 `protobuf:"bytes,5,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"`
+	MerchantOrderNo    string                 `protobuf:"bytes,6,opt,name=merchant_order_no,json=merchantOrderNo,proto3" json:"merchant_order_no,omitempty"`
+	ChannelOrderNo     string                 `protobuf:"bytes,7,opt,name=channel_order_no,json=channelOrderNo,proto3" json:"channel_order_no,omitempty"`
+	CardScheme         string                 `protobuf:"bytes,8,opt,name=card_scheme,json=cardScheme,proto3" json:"card_scheme,omitempty"`
+	Currency           string                 `protobuf:"bytes,9,opt,name=currency,proto3" json:"currency,omitempty"`
+	DisputeAmount      string                 `protobuf:"bytes,10,opt,name=dispute_amount,json=disputeAmount,proto3" json:"dispute_amount,omitempty"`
+	ReasonCode         string                 `protobuf:"bytes,11,opt,name=reason_code,json=reasonCode,proto3" json:"reason_code,omitempty"`
+	ReasonDesc         string                 `protobuf:"bytes,12,opt,name=reason_desc,json=reasonDesc,proto3" json:"reason_desc,omitempty"`
+	ChannelCostFee     string                 `protobuf:"bytes,13,opt,name=channel_cost_fee,json=channelCostFee,proto3" json:"channel_cost_fee,omitempty"`
+	NotifiedAt         string                 `protobuf:"bytes,14,opt,name=notified_at,json=notifiedAt,proto3" json:"notified_at,omitempty"`
+	SupportEvidence    bool                   `protobuf:"varint,15,opt,name=support_evidence,json=supportEvidence,proto3" json:"support_evidence,omitempty"`
+	EvidenceDueAt      string                 `protobuf:"bytes,16,opt,name=evidence_due_at,json=evidenceDueAt,proto3" json:"evidence_due_at,omitempty"`
+	SourcePreDisputeNo string                 `protobuf:"bytes,17,opt,name=source_pre_dispute_no,json=sourcePreDisputeNo,proto3" json:"source_pre_dispute_no,omitempty"`
+	OperatorId         uint64                 `protobuf:"varint,18,opt,name=operator_id,json=operatorId,proto3" json:"operator_id,omitempty"`
+	RawPayload         string                 `protobuf:"bytes,19,opt,name=raw_payload,json=rawPayload,proto3" json:"raw_payload,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *CreatePayinDisputeReq) Reset() {
+	*x = CreatePayinDisputeReq{}
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[68]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreatePayinDisputeReq) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreatePayinDisputeReq) ProtoMessage() {}
+
+func (x *CreatePayinDisputeReq) ProtoReflect() protoreflect.Message {
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[68]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreatePayinDisputeReq.ProtoReflect.Descriptor instead.
+func (*CreatePayinDisputeReq) Descriptor() ([]byte, []int) {
+	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{68}
+}
+
+func (x *CreatePayinDisputeReq) GetTraceId() string {
+	if x != nil {
+		return x.TraceId
+	}
+	return ""
+}
+
+func (x *CreatePayinDisputeReq) GetChannelCode() string {
+	if x != nil {
+		return x.ChannelCode
+	}
+	return ""
+}
+
+func (x *CreatePayinDisputeReq) GetUpstreamCaseNo() string {
+	if x != nil {
+		return x.UpstreamCaseNo
+	}
+	return ""
+}
+
+func (x *CreatePayinDisputeReq) GetUpstreamEventId() string {
+	if x != nil {
+		return x.UpstreamEventId
+	}
+	return ""
+}
+
+func (x *CreatePayinDisputeReq) GetOrderNo() string {
+	if x != nil {
+		return x.OrderNo
+	}
+	return ""
+}
+
+func (x *CreatePayinDisputeReq) GetMerchantOrderNo() string {
+	if x != nil {
+		return x.MerchantOrderNo
+	}
+	return ""
+}
+
+func (x *CreatePayinDisputeReq) GetChannelOrderNo() string {
+	if x != nil {
+		return x.ChannelOrderNo
+	}
+	return ""
+}
+
+func (x *CreatePayinDisputeReq) GetCardScheme() string {
+	if x != nil {
+		return x.CardScheme
+	}
+	return ""
+}
+
+func (x *CreatePayinDisputeReq) GetCurrency() string {
+	if x != nil {
+		return x.Currency
+	}
+	return ""
+}
+
+func (x *CreatePayinDisputeReq) GetDisputeAmount() string {
+	if x != nil {
+		return x.DisputeAmount
+	}
+	return ""
+}
+
+func (x *CreatePayinDisputeReq) GetReasonCode() string {
+	if x != nil {
+		return x.ReasonCode
+	}
+	return ""
+}
+
+func (x *CreatePayinDisputeReq) GetReasonDesc() string {
+	if x != nil {
+		return x.ReasonDesc
+	}
+	return ""
+}
+
+func (x *CreatePayinDisputeReq) GetChannelCostFee() string {
+	if x != nil {
+		return x.ChannelCostFee
+	}
+	return ""
+}
+
+func (x *CreatePayinDisputeReq) GetNotifiedAt() string {
+	if x != nil {
+		return x.NotifiedAt
+	}
+	return ""
+}
+
+func (x *CreatePayinDisputeReq) GetSupportEvidence() bool {
+	if x != nil {
+		return x.SupportEvidence
+	}
+	return false
+}
+
+func (x *CreatePayinDisputeReq) GetEvidenceDueAt() string {
+	if x != nil {
+		return x.EvidenceDueAt
+	}
+	return ""
+}
+
+func (x *CreatePayinDisputeReq) GetSourcePreDisputeNo() string {
+	if x != nil {
+		return x.SourcePreDisputeNo
+	}
+	return ""
+}
+
+func (x *CreatePayinDisputeReq) GetOperatorId() uint64 {
+	if x != nil {
+		return x.OperatorId
+	}
+	return 0
+}
+
+func (x *CreatePayinDisputeReq) GetRawPayload() string {
+	if x != nil {
+		return x.RawPayload
+	}
+	return ""
+}
+
+type CreatePayinDisputeResp struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Item          *PayinDisputeInfo      `protobuf:"bytes,1,opt,name=item,proto3" json:"item,omitempty"`
+	Deduplicated  bool                   `protobuf:"varint,2,opt,name=deduplicated,proto3" json:"deduplicated,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreatePayinDisputeResp) Reset() {
+	*x = CreatePayinDisputeResp{}
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[69]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreatePayinDisputeResp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreatePayinDisputeResp) ProtoMessage() {}
+
+func (x *CreatePayinDisputeResp) ProtoReflect() protoreflect.Message {
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[69]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreatePayinDisputeResp.ProtoReflect.Descriptor instead.
+func (*CreatePayinDisputeResp) Descriptor() ([]byte, []int) {
+	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{69}
+}
+
+func (x *CreatePayinDisputeResp) GetItem() *PayinDisputeInfo {
+	if x != nil {
+		return x.Item
+	}
+	return nil
+}
+
+func (x *CreatePayinDisputeResp) GetDeduplicated() bool {
+	if x != nil {
+		return x.Deduplicated
+	}
+	return false
+}
+
+type HandlePayinDisputeReq struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	TraceId       string                 `protobuf:"bytes,1,opt,name=trace_id,json=traceId,proto3" json:"trace_id,omitempty"`
+	DisputeNo     string                 `protobuf:"bytes,2,opt,name=dispute_no,json=disputeNo,proto3" json:"dispute_no,omitempty"`
+	Action        string                 `protobuf:"bytes,3,opt,name=action,proto3" json:"action,omitempty"`                                    // submit_evidence | mark_won | mark_lost | accept | withdraw | retry_deduct | match_order
+	OrderNo       string                 `protobuf:"bytes,4,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"`                   // match_order 时必填
+	EvidenceFiles string                 `protobuf:"bytes,5,opt,name=evidence_files,json=evidenceFiles,proto3" json:"evidence_files,omitempty"` // submit_evidence 时传 JSON 文件索引或说明
+	Remark        string                 `protobuf:"bytes,6,opt,name=remark,proto3" json:"remark,omitempty"`
+	OperatorId    uint64                 `protobuf:"varint,7,opt,name=operator_id,json=operatorId,proto3" json:"operator_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *HandlePayinDisputeReq) Reset() {
+	*x = HandlePayinDisputeReq{}
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[70]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *HandlePayinDisputeReq) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*HandlePayinDisputeReq) ProtoMessage() {}
+
+func (x *HandlePayinDisputeReq) ProtoReflect() protoreflect.Message {
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[70]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use HandlePayinDisputeReq.ProtoReflect.Descriptor instead.
+func (*HandlePayinDisputeReq) Descriptor() ([]byte, []int) {
+	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{70}
+}
+
+func (x *HandlePayinDisputeReq) GetTraceId() string {
+	if x != nil {
+		return x.TraceId
+	}
+	return ""
+}
+
+func (x *HandlePayinDisputeReq) GetDisputeNo() string {
+	if x != nil {
+		return x.DisputeNo
+	}
+	return ""
+}
+
+func (x *HandlePayinDisputeReq) GetAction() string {
+	if x != nil {
+		return x.Action
+	}
+	return ""
+}
+
+func (x *HandlePayinDisputeReq) GetOrderNo() string {
+	if x != nil {
+		return x.OrderNo
+	}
+	return ""
+}
+
+func (x *HandlePayinDisputeReq) GetEvidenceFiles() string {
+	if x != nil {
+		return x.EvidenceFiles
+	}
+	return ""
+}
+
+func (x *HandlePayinDisputeReq) GetRemark() string {
+	if x != nil {
+		return x.Remark
+	}
+	return ""
+}
+
+func (x *HandlePayinDisputeReq) GetOperatorId() uint64 {
+	if x != nil {
+		return x.OperatorId
+	}
+	return 0
+}
+
+type HandlePayinDisputeResp struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Item          *PayinDisputeInfo      `protobuf:"bytes,1,opt,name=item,proto3" json:"item,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *HandlePayinDisputeResp) Reset() {
+	*x = HandlePayinDisputeResp{}
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[71]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *HandlePayinDisputeResp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*HandlePayinDisputeResp) ProtoMessage() {}
+
+func (x *HandlePayinDisputeResp) ProtoReflect() protoreflect.Message {
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[71]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use HandlePayinDisputeResp.ProtoReflect.Descriptor instead.
+func (*HandlePayinDisputeResp) Descriptor() ([]byte, []int) {
+	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{71}
+}
+
+func (x *HandlePayinDisputeResp) GetItem() *PayinDisputeInfo {
+	if x != nil {
+		return x.Item
+	}
+	return nil
+}
+
+// PayinCaseTimelineInfo 为退款/预拒付/正式拒付统一操作时间轴条目。
+type PayinCaseTimelineInfo struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            uint64                 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	CaseType      int32                  `protobuf:"varint,2,opt,name=case_type,json=caseType,proto3" json:"case_type,omitempty"` // 1:退款; 2:预拒付; 3:正式拒付
+	CaseNo        string                 `protobuf:"bytes,3,opt,name=case_no,json=caseNo,proto3" json:"case_no,omitempty"`
+	OrderNo       string                 `protobuf:"bytes,4,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"`
+	MerchantId    uint64                 `protobuf:"varint,5,opt,name=merchant_id,json=merchantId,proto3" json:"merchant_id,omitempty"`
+	Action        string                 `protobuf:"bytes,6,opt,name=action,proto3" json:"action,omitempty"`
+	BeforeStatus  string                 `protobuf:"bytes,7,opt,name=before_status,json=beforeStatus,proto3" json:"before_status,omitempty"`
+	AfterStatus   string                 `protobuf:"bytes,8,opt,name=after_status,json=afterStatus,proto3" json:"after_status,omitempty"`
+	TriggerSource int32                  `protobuf:"varint,9,opt,name=trigger_source,json=triggerSource,proto3" json:"trigger_source,omitempty"` // 1:系统自动; 2:运营人工; 3:上游通知; 4:商户发起
+	OperatorId    uint64                 `protobuf:"varint,10,opt,name=operator_id,json=operatorId,proto3" json:"operator_id,omitempty"`
+	Detail        string                 `protobuf:"bytes,11,opt,name=detail,proto3" json:"detail,omitempty"`
+	CreatedAt     string                 `protobuf:"bytes,12,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PayinCaseTimelineInfo) Reset() {
+	*x = PayinCaseTimelineInfo{}
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[72]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PayinCaseTimelineInfo) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PayinCaseTimelineInfo) ProtoMessage() {}
+
+func (x *PayinCaseTimelineInfo) ProtoReflect() protoreflect.Message {
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[72]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PayinCaseTimelineInfo.ProtoReflect.Descriptor instead.
+func (*PayinCaseTimelineInfo) Descriptor() ([]byte, []int) {
+	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{72}
+}
+
+func (x *PayinCaseTimelineInfo) GetId() uint64 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+func (x *PayinCaseTimelineInfo) GetCaseType() int32 {
+	if x != nil {
+		return x.CaseType
+	}
+	return 0
+}
+
+func (x *PayinCaseTimelineInfo) GetCaseNo() string {
+	if x != nil {
+		return x.CaseNo
+	}
+	return ""
+}
+
+func (x *PayinCaseTimelineInfo) GetOrderNo() string {
+	if x != nil {
+		return x.OrderNo
+	}
+	return ""
+}
+
+func (x *PayinCaseTimelineInfo) GetMerchantId() uint64 {
+	if x != nil {
+		return x.MerchantId
+	}
+	return 0
+}
+
+func (x *PayinCaseTimelineInfo) GetAction() string {
+	if x != nil {
+		return x.Action
+	}
+	return ""
+}
+
+func (x *PayinCaseTimelineInfo) GetBeforeStatus() string {
+	if x != nil {
+		return x.BeforeStatus
+	}
+	return ""
+}
+
+func (x *PayinCaseTimelineInfo) GetAfterStatus() string {
+	if x != nil {
+		return x.AfterStatus
+	}
+	return ""
+}
+
+func (x *PayinCaseTimelineInfo) GetTriggerSource() int32 {
+	if x != nil {
+		return x.TriggerSource
+	}
+	return 0
+}
+
+func (x *PayinCaseTimelineInfo) GetOperatorId() uint64 {
+	if x != nil {
+		return x.OperatorId
+	}
+	return 0
+}
+
+func (x *PayinCaseTimelineInfo) GetDetail() string {
+	if x != nil {
+		return x.Detail
+	}
+	return ""
+}
+
+func (x *PayinCaseTimelineInfo) GetCreatedAt() string {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return ""
+}
+
+type ListPayinCaseTimelinesReq struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	CaseType      int32                  `protobuf:"varint,1,opt,name=case_type,json=caseType,proto3" json:"case_type,omitempty"`
+	CaseNo        string                 `protobuf:"bytes,2,opt,name=case_no,json=caseNo,proto3" json:"case_no,omitempty"`
+	OrderNo       string                 `protobuf:"bytes,3,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"`
+	Page          int64                  `protobuf:"varint,4,opt,name=page,proto3" json:"page,omitempty"`
+	PageSize      int64                  `protobuf:"varint,5,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListPayinCaseTimelinesReq) Reset() {
+	*x = ListPayinCaseTimelinesReq{}
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[73]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListPayinCaseTimelinesReq) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListPayinCaseTimelinesReq) ProtoMessage() {}
+
+func (x *ListPayinCaseTimelinesReq) ProtoReflect() protoreflect.Message {
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[73]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListPayinCaseTimelinesReq.ProtoReflect.Descriptor instead.
+func (*ListPayinCaseTimelinesReq) Descriptor() ([]byte, []int) {
+	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{73}
+}
+
+func (x *ListPayinCaseTimelinesReq) GetCaseType() int32 {
+	if x != nil {
+		return x.CaseType
+	}
+	return 0
+}
+
+func (x *ListPayinCaseTimelinesReq) GetCaseNo() string {
+	if x != nil {
+		return x.CaseNo
+	}
+	return ""
+}
+
+func (x *ListPayinCaseTimelinesReq) GetOrderNo() string {
+	if x != nil {
+		return x.OrderNo
+	}
+	return ""
+}
+
+func (x *ListPayinCaseTimelinesReq) GetPage() int64 {
+	if x != nil {
+		return x.Page
+	}
+	return 0
+}
+
+func (x *ListPayinCaseTimelinesReq) GetPageSize() int64 {
+	if x != nil {
+		return x.PageSize
+	}
+	return 0
+}
+
+type ListPayinCaseTimelinesResp struct {
+	state         protoimpl.MessageState   `protogen:"open.v1"`
+	Total         int64                    `protobuf:"varint,1,opt,name=total,proto3" json:"total,omitempty"`
+	Items         []*PayinCaseTimelineInfo `protobuf:"bytes,2,rep,name=items,proto3" json:"items,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListPayinCaseTimelinesResp) Reset() {
+	*x = ListPayinCaseTimelinesResp{}
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[74]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListPayinCaseTimelinesResp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListPayinCaseTimelinesResp) ProtoMessage() {}
+
+func (x *ListPayinCaseTimelinesResp) ProtoReflect() protoreflect.Message {
+	mi := &file_app_payin_rpc_payin_proto_msgTypes[74]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListPayinCaseTimelinesResp.ProtoReflect.Descriptor instead.
+func (*ListPayinCaseTimelinesResp) Descriptor() ([]byte, []int) {
+	return file_app_payin_rpc_payin_proto_rawDescGZIP(), []int{74}
+}
+
+func (x *ListPayinCaseTimelinesResp) GetTotal() int64 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
+}
+
+func (x *ListPayinCaseTimelinesResp) GetItems() []*PayinCaseTimelineInfo {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
 var File_app_payin_rpc_payin_proto protoreflect.FileDescriptor
 
 const file_app_payin_rpc_payin_proto_rawDesc = "" +
@@ -5772,7 +7755,244 @@ const file_app_payin_rpc_payin_proto_rawDesc = "" +
 	"\x03env\x18\x03 \x01(\x05R\x03env\"m\n" +
 	"\x17ResolvePayinAPIAuthResp\x12!\n" +
 	"\fip_whitelist\x18\x01 \x01(\tR\vipWhitelist\x12/\n" +
-	"\x04keys\x18\x02 \x03(\v2\x1b.payin.PayinAuthKeyMaterialR\x04keys2\xbe\x10\n" +
+	"\x04keys\x18\x02 \x03(\v2\x1b.payin.PayinAuthKeyMaterialR\x04keys\"\xe8\t\n" +
+	"\x13PayinPreDisputeInfo\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\x04R\x02id\x12$\n" +
+	"\x0epre_dispute_no\x18\x02 \x01(\tR\fpreDisputeNo\x12!\n" +
+	"\fchannel_code\x18\x03 \x01(\tR\vchannelCode\x12(\n" +
+	"\x10upstream_case_no\x18\x04 \x01(\tR\x0eupstreamCaseNo\x12*\n" +
+	"\x11upstream_event_id\x18\x05 \x01(\tR\x0fupstreamEventId\x12!\n" +
+	"\fmatch_status\x18\x06 \x01(\x05R\vmatchStatus\x12\x19\n" +
+	"\border_no\x18\a \x01(\tR\aorderNo\x12\x1f\n" +
+	"\vmerchant_id\x18\b \x01(\x04R\n" +
+	"merchantId\x12\x1f\n" +
+	"\vmerchant_no\x18\t \x01(\tR\n" +
+	"merchantNo\x12*\n" +
+	"\x11merchant_order_no\x18\n" +
+	" \x01(\tR\x0fmerchantOrderNo\x12\x1f\n" +
+	"\vcard_scheme\x18\v \x01(\tR\n" +
+	"cardScheme\x12\x1f\n" +
+	"\vmethod_code\x18\f \x01(\tR\n" +
+	"methodCode\x12\x1a\n" +
+	"\bcurrency\x18\r \x01(\tR\bcurrency\x12!\n" +
+	"\forder_amount\x18\x0e \x01(\tR\vorderAmount\x12,\n" +
+	"\x12pre_dispute_amount\x18\x0f \x01(\tR\x10preDisputeAmount\x12\x1f\n" +
+	"\vreason_code\x18\x10 \x01(\tR\n" +
+	"reasonCode\x12\x1f\n" +
+	"\vreason_desc\x18\x11 \x01(\tR\n" +
+	"reasonDesc\x12\x1f\n" +
+	"\vnotified_at\x18\x12 \x01(\tR\n" +
+	"notifiedAt\x12\x1f\n" +
+	"\vhandle_mode\x18\x13 \x01(\x05R\n" +
+	"handleMode\x12\x1b\n" +
+	"\trefund_no\x18\x14 \x01(\tR\brefundNo\x12#\n" +
+	"\rrefund_amount\x18\x15 \x01(\tR\frefundAmount\x12#\n" +
+	"\rrefund_status\x18\x16 \x01(\x05R\frefundStatus\x12,\n" +
+	"\x12refund_fail_reason\x18\x17 \x01(\tR\x10refundFailReason\x12&\n" +
+	"\x0fpre_dispute_fee\x18\x18 \x01(\tR\rpreDisputeFee\x12(\n" +
+	"\x10channel_cost_fee\x18\x19 \x01(\tR\x0echannelCostFee\x124\n" +
+	"\x16merchant_deduct_amount\x18\x1a \x01(\tR\x14merchantDeductAmount\x12#\n" +
+	"\rdeduct_status\x18\x1b \x01(\x05R\fdeductStatus\x12*\n" +
+	"\x11ledger_journal_no\x18\x1c \x01(\tR\x0fledgerJournalNo\x12*\n" +
+	"\x11pending_deduct_no\x18\x1d \x01(\tR\x0fpendingDeductNo\x12\x16\n" +
+	"\x06status\x18\x1e \x01(\x05R\x06status\x120\n" +
+	"\x14converted_dispute_no\x18\x1f \x01(\tR\x12convertedDisputeNo\x12\x1f\n" +
+	"\voperator_id\x18  \x01(\x04R\n" +
+	"operatorId\x12\x1f\n" +
+	"\vresolved_at\x18! \x01(\tR\n" +
+	"resolvedAt\x12\x1d\n" +
+	"\n" +
+	"created_at\x18\" \x01(\tR\tcreatedAt\"\x8c\x02\n" +
+	"\x17ListPayinPreDisputesReq\x12\x12\n" +
+	"\x04page\x18\x01 \x01(\x03R\x04page\x12\x1b\n" +
+	"\tpage_size\x18\x02 \x01(\x03R\bpageSize\x12\x1f\n" +
+	"\vmerchant_id\x18\x03 \x01(\x04R\n" +
+	"merchantId\x12\x19\n" +
+	"\border_no\x18\x04 \x01(\tR\aorderNo\x12$\n" +
+	"\x0epre_dispute_no\x18\x05 \x01(\tR\fpreDisputeNo\x12!\n" +
+	"\fchannel_code\x18\x06 \x01(\tR\vchannelCode\x12\x16\n" +
+	"\x06status\x18\a \x01(\x05R\x06status\x12#\n" +
+	"\rdeduct_status\x18\b \x01(\x05R\fdeductStatus\"b\n" +
+	"\x18ListPayinPreDisputesResp\x12\x14\n" +
+	"\x05total\x18\x01 \x01(\x03R\x05total\x120\n" +
+	"\x05items\x18\x02 \x03(\v2\x1a.payin.PayinPreDisputeInfoR\x05items\"\xfa\x04\n" +
+	"\x18CreatePayinPreDisputeReq\x12\x19\n" +
+	"\btrace_id\x18\x01 \x01(\tR\atraceId\x12!\n" +
+	"\fchannel_code\x18\x02 \x01(\tR\vchannelCode\x12(\n" +
+	"\x10upstream_case_no\x18\x03 \x01(\tR\x0eupstreamCaseNo\x12*\n" +
+	"\x11upstream_event_id\x18\x04 \x01(\tR\x0fupstreamEventId\x12\x19\n" +
+	"\border_no\x18\x05 \x01(\tR\aorderNo\x12*\n" +
+	"\x11merchant_order_no\x18\x06 \x01(\tR\x0fmerchantOrderNo\x12(\n" +
+	"\x10channel_order_no\x18\a \x01(\tR\x0echannelOrderNo\x12\x1f\n" +
+	"\vcard_scheme\x18\b \x01(\tR\n" +
+	"cardScheme\x12\x1a\n" +
+	"\bcurrency\x18\t \x01(\tR\bcurrency\x12,\n" +
+	"\x12pre_dispute_amount\x18\n" +
+	" \x01(\tR\x10preDisputeAmount\x12\x1f\n" +
+	"\vreason_code\x18\v \x01(\tR\n" +
+	"reasonCode\x12\x1f\n" +
+	"\vreason_desc\x18\f \x01(\tR\n" +
+	"reasonDesc\x12(\n" +
+	"\x10channel_cost_fee\x18\r \x01(\tR\x0echannelCostFee\x12\x1f\n" +
+	"\vnotified_at\x18\x0e \x01(\tR\n" +
+	"notifiedAt\x12\x1f\n" +
+	"\vauto_refund\x18\x0f \x01(\bR\n" +
+	"autoRefund\x12\x1f\n" +
+	"\voperator_id\x18\x10 \x01(\x04R\n" +
+	"operatorId\x12\x1f\n" +
+	"\vraw_payload\x18\x11 \x01(\tR\n" +
+	"rawPayload\"o\n" +
+	"\x19CreatePayinPreDisputeResp\x12.\n" +
+	"\x04item\x18\x01 \x01(\v2\x1a.payin.PayinPreDisputeInfoR\x04item\x12\"\n" +
+	"\fdeduplicated\x18\x02 \x01(\bR\fdeduplicated\"\xc7\x01\n" +
+	"\x18HandlePayinPreDisputeReq\x12\x19\n" +
+	"\btrace_id\x18\x01 \x01(\tR\atraceId\x12$\n" +
+	"\x0epre_dispute_no\x18\x02 \x01(\tR\fpreDisputeNo\x12\x16\n" +
+	"\x06action\x18\x03 \x01(\tR\x06action\x12\x19\n" +
+	"\border_no\x18\x04 \x01(\tR\aorderNo\x12\x16\n" +
+	"\x06remark\x18\x05 \x01(\tR\x06remark\x12\x1f\n" +
+	"\voperator_id\x18\x06 \x01(\x04R\n" +
+	"operatorId\"}\n" +
+	"\x19HandlePayinPreDisputeResp\x12.\n" +
+	"\x04item\x18\x01 \x01(\v2\x1a.payin.PayinPreDisputeInfoR\x04item\x120\n" +
+	"\x14converted_dispute_no\x18\x02 \x01(\tR\x12convertedDisputeNo\"\xaa\f\n" +
+	"\x10PayinDisputeInfo\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x1d\n" +
+	"\n" +
+	"dispute_no\x18\x02 \x01(\tR\tdisputeNo\x12!\n" +
+	"\fchannel_code\x18\x03 \x01(\tR\vchannelCode\x12(\n" +
+	"\x10upstream_case_no\x18\x04 \x01(\tR\x0eupstreamCaseNo\x12*\n" +
+	"\x11upstream_event_id\x18\x05 \x01(\tR\x0fupstreamEventId\x12!\n" +
+	"\fmatch_status\x18\x06 \x01(\x05R\vmatchStatus\x12\x19\n" +
+	"\border_no\x18\a \x01(\tR\aorderNo\x12\x1f\n" +
+	"\vmerchant_id\x18\b \x01(\x04R\n" +
+	"merchantId\x12\x1f\n" +
+	"\vmerchant_no\x18\t \x01(\tR\n" +
+	"merchantNo\x12*\n" +
+	"\x11merchant_order_no\x18\n" +
+	" \x01(\tR\x0fmerchantOrderNo\x12\x1b\n" +
+	"\tmember_id\x18\v \x01(\tR\bmemberId\x12\x1f\n" +
+	"\vcard_scheme\x18\f \x01(\tR\n" +
+	"cardScheme\x12\x1f\n" +
+	"\vmethod_code\x18\r \x01(\tR\n" +
+	"methodCode\x12\x1a\n" +
+	"\bcurrency\x18\x0e \x01(\tR\bcurrency\x12!\n" +
+	"\forder_amount\x18\x0f \x01(\tR\vorderAmount\x12%\n" +
+	"\x0edispute_amount\x18\x10 \x01(\tR\rdisputeAmount\x12\x1f\n" +
+	"\vreason_code\x18\x11 \x01(\tR\n" +
+	"reasonCode\x12\x1f\n" +
+	"\vreason_desc\x18\x12 \x01(\tR\n" +
+	"reasonDesc\x12\x1f\n" +
+	"\vnotified_at\x18\x13 \x01(\tR\n" +
+	"notifiedAt\x121\n" +
+	"\x15source_pre_dispute_no\x18\x14 \x01(\tR\x12sourcePreDisputeNo\x12&\n" +
+	"\x0fis_after_refund\x18\x15 \x01(\bR\risAfterRefund\x12*\n" +
+	"\x11related_refund_no\x18\x16 \x01(\tR\x0frelatedRefundNo\x128\n" +
+	"\x18refunded_amount_snapshot\x18\x17 \x01(\tR\x16refundedAmountSnapshot\x12)\n" +
+	"\x10support_evidence\x18\x18 \x01(\bR\x0fsupportEvidence\x12&\n" +
+	"\x0fevidence_due_at\x18\x19 \x01(\tR\revidenceDueAt\x12'\n" +
+	"\x0fevidence_status\x18\x1a \x01(\x05R\x0eevidenceStatus\x12%\n" +
+	"\x0eevidence_files\x18\x1b \x01(\tR\revidenceFiles\x122\n" +
+	"\x15evidence_submitted_at\x18\x1c \x01(\tR\x13evidenceSubmittedAt\x128\n" +
+	"\x18dispute_principal_deduct\x18\x1d \x01(\tR\x16disputePrincipalDeduct\x12\x1f\n" +
+	"\vdispute_fee\x18\x1e \x01(\tR\n" +
+	"disputeFee\x12(\n" +
+	"\x10channel_cost_fee\x18\x1f \x01(\tR\x0echannelCostFee\x124\n" +
+	"\x16merchant_deduct_amount\x18  \x01(\tR\x14merchantDeductAmount\x12#\n" +
+	"\rdeduct_status\x18! \x01(\x05R\fdeductStatus\x12*\n" +
+	"\x11ledger_journal_no\x18\" \x01(\tR\x0fledgerJournalNo\x12*\n" +
+	"\x11pending_deduct_no\x18# \x01(\tR\x0fpendingDeductNo\x12,\n" +
+	"\x12reverse_journal_no\x18$ \x01(\tR\x10reverseJournalNo\x12\x16\n" +
+	"\x06status\x18% \x01(\x05R\x06status\x12'\n" +
+	"\x10count_in_cb_rate\x18& \x01(\bR\rcountInCbRate\x12\x1f\n" +
+	"\voperator_id\x18' \x01(\x04R\n" +
+	"operatorId\x12\x1b\n" +
+	"\tclosed_at\x18( \x01(\tR\bclosedAt\x12\x1d\n" +
+	"\n" +
+	"created_at\x18) \x01(\tR\tcreatedAt\"\xaa\x02\n" +
+	"\x14ListPayinDisputesReq\x12\x12\n" +
+	"\x04page\x18\x01 \x01(\x03R\x04page\x12\x1b\n" +
+	"\tpage_size\x18\x02 \x01(\x03R\bpageSize\x12\x1f\n" +
+	"\vmerchant_id\x18\x03 \x01(\x04R\n" +
+	"merchantId\x12\x19\n" +
+	"\border_no\x18\x04 \x01(\tR\aorderNo\x12\x1d\n" +
+	"\n" +
+	"dispute_no\x18\x05 \x01(\tR\tdisputeNo\x12!\n" +
+	"\fchannel_code\x18\x06 \x01(\tR\vchannelCode\x12\x16\n" +
+	"\x06status\x18\a \x01(\x05R\x06status\x12#\n" +
+	"\rdeduct_status\x18\b \x01(\x05R\fdeductStatus\x12&\n" +
+	"\x0fis_after_refund\x18\t \x01(\x05R\risAfterRefund\"\\\n" +
+	"\x15ListPayinDisputesResp\x12\x14\n" +
+	"\x05total\x18\x01 \x01(\x03R\x05total\x12-\n" +
+	"\x05items\x18\x02 \x03(\v2\x17.payin.PayinDisputeInfoR\x05items\"\xd5\x05\n" +
+	"\x15CreatePayinDisputeReq\x12\x19\n" +
+	"\btrace_id\x18\x01 \x01(\tR\atraceId\x12!\n" +
+	"\fchannel_code\x18\x02 \x01(\tR\vchannelCode\x12(\n" +
+	"\x10upstream_case_no\x18\x03 \x01(\tR\x0eupstreamCaseNo\x12*\n" +
+	"\x11upstream_event_id\x18\x04 \x01(\tR\x0fupstreamEventId\x12\x19\n" +
+	"\border_no\x18\x05 \x01(\tR\aorderNo\x12*\n" +
+	"\x11merchant_order_no\x18\x06 \x01(\tR\x0fmerchantOrderNo\x12(\n" +
+	"\x10channel_order_no\x18\a \x01(\tR\x0echannelOrderNo\x12\x1f\n" +
+	"\vcard_scheme\x18\b \x01(\tR\n" +
+	"cardScheme\x12\x1a\n" +
+	"\bcurrency\x18\t \x01(\tR\bcurrency\x12%\n" +
+	"\x0edispute_amount\x18\n" +
+	" \x01(\tR\rdisputeAmount\x12\x1f\n" +
+	"\vreason_code\x18\v \x01(\tR\n" +
+	"reasonCode\x12\x1f\n" +
+	"\vreason_desc\x18\f \x01(\tR\n" +
+	"reasonDesc\x12(\n" +
+	"\x10channel_cost_fee\x18\r \x01(\tR\x0echannelCostFee\x12\x1f\n" +
+	"\vnotified_at\x18\x0e \x01(\tR\n" +
+	"notifiedAt\x12)\n" +
+	"\x10support_evidence\x18\x0f \x01(\bR\x0fsupportEvidence\x12&\n" +
+	"\x0fevidence_due_at\x18\x10 \x01(\tR\revidenceDueAt\x121\n" +
+	"\x15source_pre_dispute_no\x18\x11 \x01(\tR\x12sourcePreDisputeNo\x12\x1f\n" +
+	"\voperator_id\x18\x12 \x01(\x04R\n" +
+	"operatorId\x12\x1f\n" +
+	"\vraw_payload\x18\x13 \x01(\tR\n" +
+	"rawPayload\"i\n" +
+	"\x16CreatePayinDisputeResp\x12+\n" +
+	"\x04item\x18\x01 \x01(\v2\x17.payin.PayinDisputeInfoR\x04item\x12\"\n" +
+	"\fdeduplicated\x18\x02 \x01(\bR\fdeduplicated\"\xe4\x01\n" +
+	"\x15HandlePayinDisputeReq\x12\x19\n" +
+	"\btrace_id\x18\x01 \x01(\tR\atraceId\x12\x1d\n" +
+	"\n" +
+	"dispute_no\x18\x02 \x01(\tR\tdisputeNo\x12\x16\n" +
+	"\x06action\x18\x03 \x01(\tR\x06action\x12\x19\n" +
+	"\border_no\x18\x04 \x01(\tR\aorderNo\x12%\n" +
+	"\x0eevidence_files\x18\x05 \x01(\tR\revidenceFiles\x12\x16\n" +
+	"\x06remark\x18\x06 \x01(\tR\x06remark\x12\x1f\n" +
+	"\voperator_id\x18\a \x01(\x04R\n" +
+	"operatorId\"E\n" +
+	"\x16HandlePayinDisputeResp\x12+\n" +
+	"\x04item\x18\x01 \x01(\v2\x17.payin.PayinDisputeInfoR\x04item\"\xf8\x02\n" +
+	"\x15PayinCaseTimelineInfo\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x1b\n" +
+	"\tcase_type\x18\x02 \x01(\x05R\bcaseType\x12\x17\n" +
+	"\acase_no\x18\x03 \x01(\tR\x06caseNo\x12\x19\n" +
+	"\border_no\x18\x04 \x01(\tR\aorderNo\x12\x1f\n" +
+	"\vmerchant_id\x18\x05 \x01(\x04R\n" +
+	"merchantId\x12\x16\n" +
+	"\x06action\x18\x06 \x01(\tR\x06action\x12#\n" +
+	"\rbefore_status\x18\a \x01(\tR\fbeforeStatus\x12!\n" +
+	"\fafter_status\x18\b \x01(\tR\vafterStatus\x12%\n" +
+	"\x0etrigger_source\x18\t \x01(\x05R\rtriggerSource\x12\x1f\n" +
+	"\voperator_id\x18\n" +
+	" \x01(\x04R\n" +
+	"operatorId\x12\x16\n" +
+	"\x06detail\x18\v \x01(\tR\x06detail\x12\x1d\n" +
+	"\n" +
+	"created_at\x18\f \x01(\tR\tcreatedAt\"\x9d\x01\n" +
+	"\x19ListPayinCaseTimelinesReq\x12\x1b\n" +
+	"\tcase_type\x18\x01 \x01(\x05R\bcaseType\x12\x17\n" +
+	"\acase_no\x18\x02 \x01(\tR\x06caseNo\x12\x19\n" +
+	"\border_no\x18\x03 \x01(\tR\aorderNo\x12\x12\n" +
+	"\x04page\x18\x04 \x01(\x03R\x04page\x12\x1b\n" +
+	"\tpage_size\x18\x05 \x01(\x03R\bpageSize\"f\n" +
+	"\x1aListPayinCaseTimelinesResp\x12\x14\n" +
+	"\x05total\x18\x01 \x01(\x03R\x05total\x122\n" +
+	"\x05items\x18\x02 \x03(\v2\x1c.payin.PayinCaseTimelineInfoR\x05items2\xa4\x15\n" +
 	"\x05Payin\x12K\n" +
 	"\x10CreatePayinOrder\x12\x1a.payin.CreatePayinOrderReq\x1a\x1b.payin.CreatePayinOrderResp\x12B\n" +
 	"\rGetPayinOrder\x12\x17.payin.GetPayinOrderReq\x1a\x18.payin.GetPayinOrderResp\x12H\n" +
@@ -5797,7 +8017,14 @@ const file_app_payin_rpc_payin_proto_rawDesc = "" +
 	"\x1aUpsertPayinMerchantProduct\x12$.payin.UpsertPayinMerchantProductReq\x1a%.payin.UpsertPayinMerchantProductResp\x12N\n" +
 	"\x11ListPayinFeeRules\x12\x1b.payin.ListPayinFeeRulesReq\x1a\x1c.payin.ListPayinFeeRulesResp\x12Q\n" +
 	"\x12UpsertPayinFeeRule\x12\x1c.payin.UpsertPayinFeeRuleReq\x1a\x1d.payin.UpsertPayinFeeRuleResp\x12T\n" +
-	"\x13ResolvePayinAPIAuth\x12\x1d.payin.ResolvePayinAPIAuthReq\x1a\x1e.payin.ResolvePayinAPIAuthRespB\x06Z\x04./pbb\x06proto3"
+	"\x13ResolvePayinAPIAuth\x12\x1d.payin.ResolvePayinAPIAuthReq\x1a\x1e.payin.ResolvePayinAPIAuthResp\x12W\n" +
+	"\x14ListPayinPreDisputes\x12\x1e.payin.ListPayinPreDisputesReq\x1a\x1f.payin.ListPayinPreDisputesResp\x12Z\n" +
+	"\x15CreatePayinPreDispute\x12\x1f.payin.CreatePayinPreDisputeReq\x1a .payin.CreatePayinPreDisputeResp\x12Z\n" +
+	"\x15HandlePayinPreDispute\x12\x1f.payin.HandlePayinPreDisputeReq\x1a .payin.HandlePayinPreDisputeResp\x12N\n" +
+	"\x11ListPayinDisputes\x12\x1b.payin.ListPayinDisputesReq\x1a\x1c.payin.ListPayinDisputesResp\x12Q\n" +
+	"\x12CreatePayinDispute\x12\x1c.payin.CreatePayinDisputeReq\x1a\x1d.payin.CreatePayinDisputeResp\x12Q\n" +
+	"\x12HandlePayinDispute\x12\x1c.payin.HandlePayinDisputeReq\x1a\x1d.payin.HandlePayinDisputeResp\x12]\n" +
+	"\x16ListPayinCaseTimelines\x12 .payin.ListPayinCaseTimelinesReq\x1a!.payin.ListPayinCaseTimelinesRespB\x06Z\x04./pbb\x06proto3"
 
 var (
 	file_app_payin_rpc_payin_proto_rawDescOnce sync.Once
@@ -5811,7 +8038,7 @@ func file_app_payin_rpc_payin_proto_rawDescGZIP() []byte {
 	return file_app_payin_rpc_payin_proto_rawDescData
 }
 
-var file_app_payin_rpc_payin_proto_msgTypes = make([]protoimpl.MessageInfo, 58)
+var file_app_payin_rpc_payin_proto_msgTypes = make([]protoimpl.MessageInfo, 75)
 var file_app_payin_rpc_payin_proto_goTypes = []any{
 	(*PayinOrderInfo)(nil),                   // 0: payin.PayinOrderInfo
 	(*CreatePayinOrderReq)(nil),              // 1: payin.CreatePayinOrderReq
@@ -5871,6 +8098,23 @@ var file_app_payin_rpc_payin_proto_goTypes = []any{
 	(*PayinAuthKeyMaterial)(nil),             // 55: payin.PayinAuthKeyMaterial
 	(*ResolvePayinAPIAuthReq)(nil),           // 56: payin.ResolvePayinAPIAuthReq
 	(*ResolvePayinAPIAuthResp)(nil),          // 57: payin.ResolvePayinAPIAuthResp
+	(*PayinPreDisputeInfo)(nil),              // 58: payin.PayinPreDisputeInfo
+	(*ListPayinPreDisputesReq)(nil),          // 59: payin.ListPayinPreDisputesReq
+	(*ListPayinPreDisputesResp)(nil),         // 60: payin.ListPayinPreDisputesResp
+	(*CreatePayinPreDisputeReq)(nil),         // 61: payin.CreatePayinPreDisputeReq
+	(*CreatePayinPreDisputeResp)(nil),        // 62: payin.CreatePayinPreDisputeResp
+	(*HandlePayinPreDisputeReq)(nil),         // 63: payin.HandlePayinPreDisputeReq
+	(*HandlePayinPreDisputeResp)(nil),        // 64: payin.HandlePayinPreDisputeResp
+	(*PayinDisputeInfo)(nil),                 // 65: payin.PayinDisputeInfo
+	(*ListPayinDisputesReq)(nil),             // 66: payin.ListPayinDisputesReq
+	(*ListPayinDisputesResp)(nil),            // 67: payin.ListPayinDisputesResp
+	(*CreatePayinDisputeReq)(nil),            // 68: payin.CreatePayinDisputeReq
+	(*CreatePayinDisputeResp)(nil),           // 69: payin.CreatePayinDisputeResp
+	(*HandlePayinDisputeReq)(nil),            // 70: payin.HandlePayinDisputeReq
+	(*HandlePayinDisputeResp)(nil),           // 71: payin.HandlePayinDisputeResp
+	(*PayinCaseTimelineInfo)(nil),            // 72: payin.PayinCaseTimelineInfo
+	(*ListPayinCaseTimelinesReq)(nil),        // 73: payin.ListPayinCaseTimelinesReq
+	(*ListPayinCaseTimelinesResp)(nil),       // 74: payin.ListPayinCaseTimelinesResp
 }
 var file_app_payin_rpc_payin_proto_depIdxs = []int32{
 	0,  // 0: payin.CreatePayinOrderResp.order:type_name -> payin.PayinOrderInfo
@@ -5892,59 +8136,80 @@ var file_app_payin_rpc_payin_proto_depIdxs = []int32{
 	50, // 16: payin.ListPayinFeeRulesResp.items:type_name -> payin.PayinFeeRuleInfo
 	50, // 17: payin.UpsertPayinFeeRuleResp.item:type_name -> payin.PayinFeeRuleInfo
 	55, // 18: payin.ResolvePayinAPIAuthResp.keys:type_name -> payin.PayinAuthKeyMaterial
-	1,  // 19: payin.Payin.CreatePayinOrder:input_type -> payin.CreatePayinOrderReq
-	3,  // 20: payin.Payin.GetPayinOrder:input_type -> payin.GetPayinOrderReq
-	5,  // 21: payin.Payin.ListPayinOrders:input_type -> payin.ListPayinOrdersReq
-	7,  // 22: payin.Payin.HandleChannelCallback:input_type -> payin.HandleChannelCallbackReq
-	9,  // 23: payin.Payin.HandleRefundCallback:input_type -> payin.HandleRefundCallbackReq
-	11, // 24: payin.Payin.SyncPayinOrder:input_type -> payin.SyncPayinOrderReq
-	13, // 25: payin.Payin.ClosePayinOrder:input_type -> payin.ClosePayinOrderReq
-	16, // 26: payin.Payin.ListPayinOrderLogs:input_type -> payin.ListPayinOrderLogsReq
-	18, // 27: payin.Payin.CreateRefund:input_type -> payin.CreateRefundReq
-	21, // 28: payin.Payin.ListPayinRefunds:input_type -> payin.ListPayinRefundsReq
-	24, // 29: payin.Payin.ListPayinCreateFails:input_type -> payin.ListPayinCreateFailsReq
-	27, // 30: payin.Payin.ListPayinMerchantKeys:input_type -> payin.ListPayinMerchantKeysReq
-	29, // 31: payin.Payin.CreatePayinMerchantKey:input_type -> payin.CreatePayinMerchantKeyReq
-	31, // 32: payin.Payin.UpdatePayinMerchantKeyStatus:input_type -> payin.UpdatePayinMerchantKeyStatusReq
-	34, // 33: payin.Payin.ListPayinMerchantIPs:input_type -> payin.ListPayinMerchantIPsReq
-	36, // 34: payin.Payin.UpsertPayinMerchantIP:input_type -> payin.UpsertPayinMerchantIPReq
-	38, // 35: payin.Payin.DeletePayinMerchantIP:input_type -> payin.DeletePayinMerchantIPReq
-	41, // 36: payin.Payin.ListPayinMerchantWebhooks:input_type -> payin.ListPayinMerchantWebhooksReq
-	43, // 37: payin.Payin.UpsertPayinMerchantWebhook:input_type -> payin.UpsertPayinMerchantWebhookReq
-	46, // 38: payin.Payin.ListPayinMerchantProducts:input_type -> payin.ListPayinMerchantProductsReq
-	48, // 39: payin.Payin.UpsertPayinMerchantProduct:input_type -> payin.UpsertPayinMerchantProductReq
-	51, // 40: payin.Payin.ListPayinFeeRules:input_type -> payin.ListPayinFeeRulesReq
-	53, // 41: payin.Payin.UpsertPayinFeeRule:input_type -> payin.UpsertPayinFeeRuleReq
-	56, // 42: payin.Payin.ResolvePayinAPIAuth:input_type -> payin.ResolvePayinAPIAuthReq
-	2,  // 43: payin.Payin.CreatePayinOrder:output_type -> payin.CreatePayinOrderResp
-	4,  // 44: payin.Payin.GetPayinOrder:output_type -> payin.GetPayinOrderResp
-	6,  // 45: payin.Payin.ListPayinOrders:output_type -> payin.ListPayinOrdersResp
-	8,  // 46: payin.Payin.HandleChannelCallback:output_type -> payin.HandleChannelCallbackResp
-	10, // 47: payin.Payin.HandleRefundCallback:output_type -> payin.HandleRefundCallbackResp
-	12, // 48: payin.Payin.SyncPayinOrder:output_type -> payin.SyncPayinOrderResp
-	14, // 49: payin.Payin.ClosePayinOrder:output_type -> payin.ClosePayinOrderResp
-	17, // 50: payin.Payin.ListPayinOrderLogs:output_type -> payin.ListPayinOrderLogsResp
-	19, // 51: payin.Payin.CreateRefund:output_type -> payin.CreateRefundResp
-	22, // 52: payin.Payin.ListPayinRefunds:output_type -> payin.ListPayinRefundsResp
-	25, // 53: payin.Payin.ListPayinCreateFails:output_type -> payin.ListPayinCreateFailsResp
-	28, // 54: payin.Payin.ListPayinMerchantKeys:output_type -> payin.ListPayinMerchantKeysResp
-	30, // 55: payin.Payin.CreatePayinMerchantKey:output_type -> payin.CreatePayinMerchantKeyResp
-	32, // 56: payin.Payin.UpdatePayinMerchantKeyStatus:output_type -> payin.UpdatePayinMerchantKeyStatusResp
-	35, // 57: payin.Payin.ListPayinMerchantIPs:output_type -> payin.ListPayinMerchantIPsResp
-	37, // 58: payin.Payin.UpsertPayinMerchantIP:output_type -> payin.UpsertPayinMerchantIPResp
-	39, // 59: payin.Payin.DeletePayinMerchantIP:output_type -> payin.DeletePayinMerchantIPResp
-	42, // 60: payin.Payin.ListPayinMerchantWebhooks:output_type -> payin.ListPayinMerchantWebhooksResp
-	44, // 61: payin.Payin.UpsertPayinMerchantWebhook:output_type -> payin.UpsertPayinMerchantWebhookResp
-	47, // 62: payin.Payin.ListPayinMerchantProducts:output_type -> payin.ListPayinMerchantProductsResp
-	49, // 63: payin.Payin.UpsertPayinMerchantProduct:output_type -> payin.UpsertPayinMerchantProductResp
-	52, // 64: payin.Payin.ListPayinFeeRules:output_type -> payin.ListPayinFeeRulesResp
-	54, // 65: payin.Payin.UpsertPayinFeeRule:output_type -> payin.UpsertPayinFeeRuleResp
-	57, // 66: payin.Payin.ResolvePayinAPIAuth:output_type -> payin.ResolvePayinAPIAuthResp
-	43, // [43:67] is the sub-list for method output_type
-	19, // [19:43] is the sub-list for method input_type
-	19, // [19:19] is the sub-list for extension type_name
-	19, // [19:19] is the sub-list for extension extendee
-	0,  // [0:19] is the sub-list for field type_name
+	58, // 19: payin.ListPayinPreDisputesResp.items:type_name -> payin.PayinPreDisputeInfo
+	58, // 20: payin.CreatePayinPreDisputeResp.item:type_name -> payin.PayinPreDisputeInfo
+	58, // 21: payin.HandlePayinPreDisputeResp.item:type_name -> payin.PayinPreDisputeInfo
+	65, // 22: payin.ListPayinDisputesResp.items:type_name -> payin.PayinDisputeInfo
+	65, // 23: payin.CreatePayinDisputeResp.item:type_name -> payin.PayinDisputeInfo
+	65, // 24: payin.HandlePayinDisputeResp.item:type_name -> payin.PayinDisputeInfo
+	72, // 25: payin.ListPayinCaseTimelinesResp.items:type_name -> payin.PayinCaseTimelineInfo
+	1,  // 26: payin.Payin.CreatePayinOrder:input_type -> payin.CreatePayinOrderReq
+	3,  // 27: payin.Payin.GetPayinOrder:input_type -> payin.GetPayinOrderReq
+	5,  // 28: payin.Payin.ListPayinOrders:input_type -> payin.ListPayinOrdersReq
+	7,  // 29: payin.Payin.HandleChannelCallback:input_type -> payin.HandleChannelCallbackReq
+	9,  // 30: payin.Payin.HandleRefundCallback:input_type -> payin.HandleRefundCallbackReq
+	11, // 31: payin.Payin.SyncPayinOrder:input_type -> payin.SyncPayinOrderReq
+	13, // 32: payin.Payin.ClosePayinOrder:input_type -> payin.ClosePayinOrderReq
+	16, // 33: payin.Payin.ListPayinOrderLogs:input_type -> payin.ListPayinOrderLogsReq
+	18, // 34: payin.Payin.CreateRefund:input_type -> payin.CreateRefundReq
+	21, // 35: payin.Payin.ListPayinRefunds:input_type -> payin.ListPayinRefundsReq
+	24, // 36: payin.Payin.ListPayinCreateFails:input_type -> payin.ListPayinCreateFailsReq
+	27, // 37: payin.Payin.ListPayinMerchantKeys:input_type -> payin.ListPayinMerchantKeysReq
+	29, // 38: payin.Payin.CreatePayinMerchantKey:input_type -> payin.CreatePayinMerchantKeyReq
+	31, // 39: payin.Payin.UpdatePayinMerchantKeyStatus:input_type -> payin.UpdatePayinMerchantKeyStatusReq
+	34, // 40: payin.Payin.ListPayinMerchantIPs:input_type -> payin.ListPayinMerchantIPsReq
+	36, // 41: payin.Payin.UpsertPayinMerchantIP:input_type -> payin.UpsertPayinMerchantIPReq
+	38, // 42: payin.Payin.DeletePayinMerchantIP:input_type -> payin.DeletePayinMerchantIPReq
+	41, // 43: payin.Payin.ListPayinMerchantWebhooks:input_type -> payin.ListPayinMerchantWebhooksReq
+	43, // 44: payin.Payin.UpsertPayinMerchantWebhook:input_type -> payin.UpsertPayinMerchantWebhookReq
+	46, // 45: payin.Payin.ListPayinMerchantProducts:input_type -> payin.ListPayinMerchantProductsReq
+	48, // 46: payin.Payin.UpsertPayinMerchantProduct:input_type -> payin.UpsertPayinMerchantProductReq
+	51, // 47: payin.Payin.ListPayinFeeRules:input_type -> payin.ListPayinFeeRulesReq
+	53, // 48: payin.Payin.UpsertPayinFeeRule:input_type -> payin.UpsertPayinFeeRuleReq
+	56, // 49: payin.Payin.ResolvePayinAPIAuth:input_type -> payin.ResolvePayinAPIAuthReq
+	59, // 50: payin.Payin.ListPayinPreDisputes:input_type -> payin.ListPayinPreDisputesReq
+	61, // 51: payin.Payin.CreatePayinPreDispute:input_type -> payin.CreatePayinPreDisputeReq
+	63, // 52: payin.Payin.HandlePayinPreDispute:input_type -> payin.HandlePayinPreDisputeReq
+	66, // 53: payin.Payin.ListPayinDisputes:input_type -> payin.ListPayinDisputesReq
+	68, // 54: payin.Payin.CreatePayinDispute:input_type -> payin.CreatePayinDisputeReq
+	70, // 55: payin.Payin.HandlePayinDispute:input_type -> payin.HandlePayinDisputeReq
+	73, // 56: payin.Payin.ListPayinCaseTimelines:input_type -> payin.ListPayinCaseTimelinesReq
+	2,  // 57: payin.Payin.CreatePayinOrder:output_type -> payin.CreatePayinOrderResp
+	4,  // 58: payin.Payin.GetPayinOrder:output_type -> payin.GetPayinOrderResp
+	6,  // 59: payin.Payin.ListPayinOrders:output_type -> payin.ListPayinOrdersResp
+	8,  // 60: payin.Payin.HandleChannelCallback:output_type -> payin.HandleChannelCallbackResp
+	10, // 61: payin.Payin.HandleRefundCallback:output_type -> payin.HandleRefundCallbackResp
+	12, // 62: payin.Payin.SyncPayinOrder:output_type -> payin.SyncPayinOrderResp
+	14, // 63: payin.Payin.ClosePayinOrder:output_type -> payin.ClosePayinOrderResp
+	17, // 64: payin.Payin.ListPayinOrderLogs:output_type -> payin.ListPayinOrderLogsResp
+	19, // 65: payin.Payin.CreateRefund:output_type -> payin.CreateRefundResp
+	22, // 66: payin.Payin.ListPayinRefunds:output_type -> payin.ListPayinRefundsResp
+	25, // 67: payin.Payin.ListPayinCreateFails:output_type -> payin.ListPayinCreateFailsResp
+	28, // 68: payin.Payin.ListPayinMerchantKeys:output_type -> payin.ListPayinMerchantKeysResp
+	30, // 69: payin.Payin.CreatePayinMerchantKey:output_type -> payin.CreatePayinMerchantKeyResp
+	32, // 70: payin.Payin.UpdatePayinMerchantKeyStatus:output_type -> payin.UpdatePayinMerchantKeyStatusResp
+	35, // 71: payin.Payin.ListPayinMerchantIPs:output_type -> payin.ListPayinMerchantIPsResp
+	37, // 72: payin.Payin.UpsertPayinMerchantIP:output_type -> payin.UpsertPayinMerchantIPResp
+	39, // 73: payin.Payin.DeletePayinMerchantIP:output_type -> payin.DeletePayinMerchantIPResp
+	42, // 74: payin.Payin.ListPayinMerchantWebhooks:output_type -> payin.ListPayinMerchantWebhooksResp
+	44, // 75: payin.Payin.UpsertPayinMerchantWebhook:output_type -> payin.UpsertPayinMerchantWebhookResp
+	47, // 76: payin.Payin.ListPayinMerchantProducts:output_type -> payin.ListPayinMerchantProductsResp
+	49, // 77: payin.Payin.UpsertPayinMerchantProduct:output_type -> payin.UpsertPayinMerchantProductResp
+	52, // 78: payin.Payin.ListPayinFeeRules:output_type -> payin.ListPayinFeeRulesResp
+	54, // 79: payin.Payin.UpsertPayinFeeRule:output_type -> payin.UpsertPayinFeeRuleResp
+	57, // 80: payin.Payin.ResolvePayinAPIAuth:output_type -> payin.ResolvePayinAPIAuthResp
+	60, // 81: payin.Payin.ListPayinPreDisputes:output_type -> payin.ListPayinPreDisputesResp
+	62, // 82: payin.Payin.CreatePayinPreDispute:output_type -> payin.CreatePayinPreDisputeResp
+	64, // 83: payin.Payin.HandlePayinPreDispute:output_type -> payin.HandlePayinPreDisputeResp
+	67, // 84: payin.Payin.ListPayinDisputes:output_type -> payin.ListPayinDisputesResp
+	69, // 85: payin.Payin.CreatePayinDispute:output_type -> payin.CreatePayinDisputeResp
+	71, // 86: payin.Payin.HandlePayinDispute:output_type -> payin.HandlePayinDisputeResp
+	74, // 87: payin.Payin.ListPayinCaseTimelines:output_type -> payin.ListPayinCaseTimelinesResp
+	57, // [57:88] is the sub-list for method output_type
+	26, // [26:57] is the sub-list for method input_type
+	26, // [26:26] is the sub-list for extension type_name
+	26, // [26:26] is the sub-list for extension extendee
+	0,  // [0:26] is the sub-list for field type_name
 }
 
 func init() { file_app_payin_rpc_payin_proto_init() }
@@ -5958,7 +8223,7 @@ func file_app_payin_rpc_payin_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_app_payin_rpc_payin_proto_rawDesc), len(file_app_payin_rpc_payin_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   58,
+			NumMessages:   75,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

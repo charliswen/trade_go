@@ -28,3 +28,6 @@ coverage.html
 *.swo
 .DS_Store
 Thumbs.db
+.run/
+.claude/
+.agents/

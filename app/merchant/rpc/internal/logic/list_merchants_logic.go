@@ -2,7 +2,6 @@ package logic
 
 import (
 	"context"
-	"fmt"
 	"strings"
 
 	sq "github.com/Masterminds/squirrel"
@@ -42,14 +41,11 @@ var merchantSortAllowlist = map[string]string{
 }
 
 // ListMerchants 按类型、行业、国家、状态、上级代理、代理线子树、商户组、开通币种与模糊关键词分页返回商户列表，
-// 并批量回填直属代理信息、开通币种和启用分组。
+// 并批量回填直属代理信息、开通币种、启用分组和 KYB 状态。
 func (l *ListMerchantsLogic) ListMerchants(in *pb.ListMerchantsReq) (*pb.ListMerchantsResp, error) {
 	_, size, offset := (dbx.PageReq{Page: in.Page, PageSize: in.PageSize}).Normalize()
 
-	cond := sq.And{}
-	if in.MerchantType > 0 {
-		cond = append(cond, sq.Eq{"merchant_type": in.MerchantType})
-	}
+	cond := model.MerchantListScope(in.MerchantType, in.AgentId, in.AgentPathId, in.DirectOnly, in.ExcludeReferrer)
 	if bt := strings.TrimSpace(in.BusinessType); bt != "" {
 		cond = append(cond, sq.Eq{"business_type": bt})
 	}
@@ -58,15 +54,6 @@ func (l *ListMerchantsLogic) ListMerchants(in *pb.ListMerchantsReq) (*pb.ListMer
 	}
 	if in.Status > 0 {
 		cond = append(cond, sq.Eq{"status": in.Status})
-	}
-	if in.AgentId > 0 {
-		cond = append(cond, sq.Eq{"agent_id": in.AgentId})
-	}
-	if in.AgentPathId > 0 {
-		cond = append(cond, sq.Or{
-			sq.Eq{"agent_id": in.AgentPathId},
-			sq.Like{"agent_ids": fmt.Sprintf("%%,%d,%%", in.AgentPathId)},
-		})
 	}
 	if in.GroupId > 0 {
 		cond = append(cond, sq.Expr(

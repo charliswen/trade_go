@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { formatDateTime } from '@trade/shared';
-import { AppWindow, Check, Copy, Edit3, Globe, Plus } from 'lucide-react';
-import { adminApi, type MerchantAppInfo, type MerchantInfo } from '@/lib/api';
+import { AppWindow, Check, Copy, Edit3, Globe, KeyRound, Plus } from 'lucide-react';
+import { AccessKeysPanel } from '@/components/access/AccessKeysPanel';
+import { adminApi, type AccessScope, type MerchantAppInfo, type MerchantInfo } from '@/lib/api';
 import {
   Alert,
   Badge,
@@ -16,17 +17,21 @@ import {
 } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { APP_STATUS_META, APP_TYPE_META, copyToClipboard } from './constants';
+import type { CredentialDisplayItem } from './CredentialModal';
 
 export function MerchantAppsTab({
   merchant,
   initialApps,
   onChanged,
+  onShowCredential,
 }: {
   merchant: MerchantInfo;
   initialApps: MerchantAppInfo[];
   onChanged: () => Promise<void> | void;
+  onShowCredential?: (payload: { title: string; subtitle?: string; items: CredentialDisplayItem[] }) => void;
 }) {
   const [apps, setApps] = useState<MerchantAppInfo[]>(initialApps);
+  const [keyScope, setKeyScope] = useState<AccessScope>();
   const [statusFilter, setStatusFilter] = useState<number>(0);
   const {
     page,
@@ -56,14 +61,8 @@ export function MerchantAppsTab({
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    setApps(initialApps);
-    setStatusFilter(0);
-    resetPage();
-    setFormOpen(false);
-    setEditingApp(null);
-    setError('');
-    setNotice('');
-  }, [initialApps, merchant.id, resetPage]);
+    if (statusFilter === 0) setApps(initialApps);
+  }, [initialApps, statusFilter]);
 
   const loadApps = useCallback(
     async (targetStatus: number) => {
@@ -170,9 +169,9 @@ export function MerchantAppsTab({
   };
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5">
+    <div className="space-y-apple-md">
+      <div className="flex flex-wrap items-center justify-between gap-apple-xs">
+        <div className="inline-flex rounded-apple-md border border-apple-divider-soft bg-apple-surface-pearl p-apple-xxs">
           {[
             { value: 0, label: '全部应用' },
             { value: 1, label: '正常' },
@@ -184,10 +183,10 @@ export function MerchantAppsTab({
               type="button"
               onClick={() => handleFilterChange(opt.value)}
               className={cn(
-                'px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer',
+                'px-apple-xs py-apple-xxs rounded-apple-sm text-apple-fine-print font-semibold transition-colors cursor-pointer',
                 statusFilter === opt.value
-                  ? 'bg-white text-slate-900 shadow-2xs'
-                  : 'text-slate-600 hover:text-slate-900',
+                  ? 'bg-apple-canvas text-apple-ink'
+                  : 'text-apple-ink-muted-80 hover:text-apple-ink',
               )}
             >
               {opt.label}
@@ -196,7 +195,7 @@ export function MerchantAppsTab({
         </div>
 
         <Button size="sm" onClick={openCreate}>
-          <Plus className="h-3.5 w-3.5" />
+          <Plus className="h-apple-sm w-apple-sm" />
           新增应用 / 站点
         </Button>
       </div>
@@ -205,16 +204,16 @@ export function MerchantAppsTab({
       {notice && <Alert tone="green">{notice}</Alert>}
 
       {formOpen && (
-        <Card className="p-4 border-slate-300 bg-slate-50/70">
-          <div className="flex items-center justify-between border-b border-slate-200 pb-2.5 mb-3">
-            <span className="text-xs font-semibold text-slate-900">
+        <Card className="p-apple-md border-apple-hairline bg-apple-surface-pearl">
+          <div className="flex items-center justify-between border-b border-apple-divider-soft pb-apple-xs mb-apple-sm">
+            <span className="text-apple-fine-print font-semibold text-apple-ink">
               {editingApp ? `编辑应用 · ${editingApp.app_no}` : '新增商户应用 / 独立站'}
             </span>
             <Badge tone={editingApp ? 'amber' : 'cyan'}>
               {editingApp ? 'app_no 不可修改' : 'app_no 留空自动生成'}
             </Badge>
           </div>
-          <form onSubmit={handleSubmit} className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <form onSubmit={handleSubmit} className="grid grid-cols-1 sm:grid-cols-3 gap-apple-sm">
             <div>
               <Label>应用编号 (app_no)</Label>
               <Input
@@ -222,7 +221,7 @@ export function MerchantAppsTab({
                 placeholder="留空自动生成如 APP..."
                 value={appNo}
                 onChange={(e) => setAppNo(e.target.value.toUpperCase())}
-                className="font-mono uppercase h-8 text-xs"
+                className="font-mono uppercase h-apple-xl text-apple-fine-print"
               />
             </div>
 
@@ -233,7 +232,7 @@ export function MerchantAppsTab({
                 placeholder="如 Brazil Mall Web"
                 value={appName}
                 onChange={(e) => setAppName(e.target.value)}
-                className="h-8 text-xs"
+                className="h-apple-xl text-apple-fine-print"
               />
             </div>
 
@@ -242,7 +241,7 @@ export function MerchantAppsTab({
               <Select
                 value={appType}
                 onChange={(e) => setAppType(Number(e.target.value))}
-                className="h-8 text-xs"
+                className="h-apple-xl text-apple-fine-print"
               >
                 <option value={1}>Web 独立站</option>
                 <option value={2}>iOS App</option>
@@ -257,7 +256,7 @@ export function MerchantAppsTab({
                 placeholder="https://shop.example.com"
                 value={domain}
                 onChange={(e) => setDomain(e.target.value)}
-                className="h-8 text-xs font-mono"
+                className="h-apple-xl text-apple-fine-print font-mono"
               />
             </div>
 
@@ -268,7 +267,7 @@ export function MerchantAppsTab({
                 maxLength={4}
                 value={mcc}
                 onChange={(e) => setMcc(e.target.value)}
-                className="h-8 text-xs font-mono"
+                className="h-apple-xl text-apple-fine-print font-mono"
               />
             </div>
 
@@ -277,7 +276,7 @@ export function MerchantAppsTab({
               <Select
                 value={status}
                 onChange={(e) => setStatus(Number(e.target.value))}
-                className="h-8 text-xs"
+                className="h-apple-xl text-apple-fine-print"
               >
                 <option value={1}>正常</option>
                 <option value={3}>审核中</option>
@@ -291,7 +290,7 @@ export function MerchantAppsTab({
                 placeholder="如 ACME*DIGITALSHOP"
                 value={billingDescriptor}
                 onChange={(e) => setBillingDescriptor(e.target.value)}
-                className="h-8 text-xs font-mono"
+                className="h-apple-xl text-apple-fine-print font-mono"
               />
             </div>
 
@@ -302,11 +301,11 @@ export function MerchantAppsTab({
                 placeholder="站点用途、上线审核说明等"
                 value={remark}
                 onChange={(e) => setRemark(e.target.value)}
-                className="text-xs"
+                className="text-apple-fine-print"
               />
             </div>
 
-            <div className="sm:col-span-3 flex justify-end gap-2">
+            <div className="sm:col-span-3 flex justify-end gap-apple-xs">
               <Button
                 type="button"
                 variant="secondary"
@@ -328,14 +327,14 @@ export function MerchantAppsTab({
       )}
 
       {loading ? (
-        <Card className="p-10 text-center text-xs text-slate-500">加载应用列表中...</Card>
+        <Card className="p-apple-xl text-center text-apple-fine-print text-apple-ink-muted-80">加载应用列表中...</Card>
       ) : apps.length === 0 ? (
-        <Card className="p-10 text-center text-xs text-slate-500 flex flex-col items-center gap-2">
-          <AppWindow className="h-7 w-7 text-slate-300" />
+        <Card className="p-apple-xl text-center text-apple-fine-print text-apple-ink-muted-80 flex flex-col items-center gap-apple-xs">
+          <AppWindow className="h-apple-lg w-apple-lg text-apple-ink-muted-48" />
           <span>暂无应用或站点记录</span>
         </Card>
       ) : (
-        <div className="space-y-2.5">
+        <div className="space-y-apple-xs">
           {pagedApps.map((app) => {
             const tp = APP_TYPE_META[app.app_type ?? 1] ?? {
               label: `类型 ${app.app_type}`,
@@ -349,11 +348,11 @@ export function MerchantAppsTab({
             return (
               <Card
                 key={app.id}
-                className="p-3.5 hover:border-slate-300 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                className="p-apple-sm hover:border-apple-hairline transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-apple-sm"
               >
-                <div className="space-y-1.5 min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-xs font-semibold text-sky-700 bg-sky-50 px-2 py-0.5 rounded border border-sky-100 inline-flex items-center gap-1">
+                <div className="space-y-apple-xxs min-w-0">
+                  <div className="flex flex-wrap items-center gap-apple-xs">
+                    <span className="font-mono text-apple-fine-print font-semibold text-sky-700 bg-sky-50 px-apple-xs py-apple-xxs rounded-apple-xs border border-sky-100 inline-flex items-center gap-apple-xxs">
                       {app.app_no}
                       <button
                         type="button"
@@ -362,13 +361,13 @@ export function MerchantAppsTab({
                         title="复制 app_no"
                       >
                         {copiedAppNo === app.app_no ? (
-                          <Check className="h-3 w-3 text-emerald-600" />
+                          <Check className="h-apple-sm w-apple-sm text-emerald-600" />
                         ) : (
-                          <Copy className="h-3 w-3" />
+                          <Copy className="h-apple-sm w-apple-sm" />
                         )}
                       </button>
                     </span>
-                    <span className="text-sm font-semibold text-slate-900 truncate">
+                    <span className="text-apple-caption font-semibold text-apple-ink truncate">
                       {app.app_name}
                     </span>
                     <Badge tone={tp.tone}>{tp.label}</Badge>
@@ -377,10 +376,10 @@ export function MerchantAppsTab({
                     </Badge>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
+                  <div className="flex flex-wrap items-center gap-x-apple-md gap-y-apple-xxs text-apple-fine-print text-apple-ink-muted-80">
                     {app.domain && (
-                      <span className="inline-flex items-center gap-1 font-mono text-slate-700">
-                        <Globe className="h-3 w-3 text-slate-400" />
+                      <span className="inline-flex items-center gap-apple-xxs font-mono text-apple-ink-muted-80">
+                        <Globe className="h-apple-sm w-apple-sm text-apple-ink-muted-48" />
                         {app.domain}
                       </span>
                     )}
@@ -391,7 +390,7 @@ export function MerchantAppsTab({
                   </div>
 
                   {(app.remark || app.updated_at) && (
-                    <div className="flex flex-wrap items-center gap-x-3 text-[11px] text-slate-400">
+                    <div className="flex flex-wrap items-center gap-x-apple-sm text-apple-fine-print text-apple-ink-muted-48">
                       {app.remark && <span>备注：{app.remark}</span>}
                       {app.updated_at && (
                         <span className="font-mono">更新：{formatDateTime(app.updated_at)}</span>
@@ -407,7 +406,7 @@ export function MerchantAppsTab({
                   onClick={() => openEdit(app)}
                   className="shrink-0"
                 >
-                  <Edit3 className="h-3.5 w-3.5" />
+                  <Edit3 className="h-apple-sm w-apple-sm" />
                   编辑
                 </Button>
               </Card>
@@ -421,9 +420,31 @@ export function MerchantAppsTab({
             unit="个应用"
             onPageChange={setPage}
             onPageSizeChange={setPageSize}
-            className="rounded-xl border border-slate-200"
+            className="rounded-apple-lg border border-apple-divider-soft"
           />
         </div>
+      )}
+      {onShowCredential && (
+        <Card className="space-y-apple-sm p-apple-md">
+          <div className="flex flex-wrap items-center justify-between gap-apple-sm">
+            <div className="space-y-apple-xxs">
+              <h2 className="flex items-center gap-apple-xs text-apple-body font-semibold">
+                <KeyRound className="size-apple-md" aria-hidden="true" />应用 API 密钥
+              </h2>
+              <p className="text-apple-caption text-apple-ink-muted-80">代收与代付的密钥分别管理，签发时可选择应用范围。</p>
+            </div>
+            <div className="flex flex-wrap gap-apple-xs">
+              {(['payin', 'payout'] as const).map((scope) => (
+                <Button key={scope} type="button" size="sm" variant={keyScope === scope ? 'primary' : 'secondary'}
+                  aria-expanded={keyScope === scope} onClick={() => setKeyScope((previous) => previous === scope ? undefined : scope)}>
+                  {scope === 'payin' ? '代收密钥' : '代付密钥'}
+                </Button>
+              ))}
+            </div>
+          </div>
+          {keyScope && <AccessKeysPanel key={keyScope} scope={keyScope} merchantId={merchant.id}
+            merchantLabel={merchant.merchant_name} apps={initialApps} onShowCredential={onShowCredential} />}
+        </Card>
       )}
     </div>
   );

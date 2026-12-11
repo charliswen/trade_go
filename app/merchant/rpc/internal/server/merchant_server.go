@@ -38,6 +38,11 @@ func (s *MerchantServer) ListMerchants(ctx context.Context, in *pb.ListMerchants
 	return l.ListMerchants(in)
 }
 
+func (s *MerchantServer) GetMerchantSummary(ctx context.Context, in *pb.GetMerchantSummaryReq) (*pb.GetMerchantSummaryResp, error) {
+	l := logic.NewGetMerchantSummaryLogic(ctx, s.svcCtx)
+	return l.GetMerchantSummary(in)
+}
+
 func (s *MerchantServer) UpdateMerchantStatus(ctx context.Context, in *pb.UpdateMerchantStatusReq) (*pb.UpdateMerchantStatusResp, error) {
 	l := logic.NewUpdateMerchantStatusLogic(ctx, s.svcCtx)
 	return l.UpdateMerchantStatus(in)

@@ -106,9 +106,21 @@ export const NAV_GROUPS: NavGroupConfig[] = [
     items: [
       {
         to: '/merchants',
-        label: '商户 / 代理',
+        label: '商户列表',
         permissions: ['acquiring.merchant.view', 'acquiring.finance.view'],
         icon: Building2,
+        moduleMeta: {
+          domainCode: 'trade_merchant',
+          subtitle: '统一管理下游商户与代理的档案、资金、业务能力和 KYB 状态',
+          capabilities: [
+            {
+              title: '商户与代理概览',
+              desc: '按主体、分组、币种和代理线筛选档案，查看多币种余额、业务能力及全局运营指标。',
+              endpoints: ['GET /v1/merchants/overview'],
+              permCode: 'acquiring.merchant.view',
+            },
+          ],
+        },
         implemented: true,
       },
       {

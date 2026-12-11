@@ -98,6 +98,10 @@ func (s *stubMerchantRPC) ListMerchants(_ context.Context, in *pb.ListMerchantsR
 	return &pb.ListMerchantsResp{Total: 1, Items: []*pb.MerchantInfo{{Id: 1, MerchantNo: "M1"}}}, nil
 }
 
+func (s *stubMerchantRPC) GetMerchantSummary(_ context.Context, _ *pb.GetMerchantSummaryReq, _ ...grpc.CallOption) (*pb.GetMerchantSummaryResp, error) {
+	return &pb.GetMerchantSummaryResp{}, s.err
+}
+
 func (s *stubMerchantRPC) UpdateMerchantStatus(_ context.Context, in *pb.UpdateMerchantStatusReq, _ ...grpc.CallOption) (*pb.UpdateMerchantStatusResp, error) {
 	s.lastStatusReq = in
 	if s.err != nil {
@@ -383,10 +387,14 @@ func (s *stubMerchantRPC) FinalizeMerchantBatchTask(_ context.Context, in *pb.Fi
 // buildMerchantTestRouter 将全部 admin_api 路由挂入真实 go-zero 路由器，验证路径匹配与 pathvar 参数提取。
 func buildMerchantTestRouter(t *testing.T, stub *stubMerchantRPC) http.Handler {
 	t.Helper()
-	svcCtx := &svc.ServiceContext{
+	return buildMerchantTestRouterWithContext(t, &svc.ServiceContext{
 		HealthProbe: health.NewProbe("trade-admin-api-test", time.Second),
 		MerchantRpc: stub,
-	}
+	})
+}
+
+func buildMerchantTestRouterWithContext(t *testing.T, svcCtx *svc.ServiceContext) http.Handler {
+	t.Helper()
 	r := router.NewRouter()
 	specs := handler.BuildRouteSpecs(svcCtx)
 	for _, sp := range specs {
@@ -422,7 +430,7 @@ func TestMerchantRouterCoexistenceAndParamForwarding(t *testing.T) {
 	stub := &stubMerchantRPC{}
 	rt := buildMerchantTestRouter(t, stub)
 
-	recList := performMerchantReq(rt, http.MethodGet, "/v1/merchants?page=2&page_size=50&group_id=3&agent_path_id=9&currency=BRL&keyword=acme", "")
+	recList := performMerchantReq(rt, http.MethodGet, "/v1/merchants?page=2&page_size=50&group_id=3&agent_path_id=9&currency=BRL&keyword=acme&direct_only=1&exclude_referrer=true", "")
 	if recList.Code != http.StatusOK {
 		t.Fatalf("GET /v1/merchants status = %d, want 200, body=%s", recList.Code, recList.Body.String())
 	}
@@ -432,7 +440,8 @@ func TestMerchantRouterCoexistenceAndParamForwarding(t *testing.T) {
 		stub.lastListReq.GroupId != 3 ||
 		stub.lastListReq.AgentPathId != 9 ||
 		stub.lastListReq.Currency != "BRL" ||
-		stub.lastListReq.Keyword != "acme" {
+		stub.lastListReq.Keyword != "acme" ||
+		!stub.lastListReq.GetDirectOnly() || !stub.lastListReq.GetExcludeReferrer() {
 		t.Fatalf("unexpected ListMerchantsReq: %+v", stub.lastListReq)
 	}
 
@@ -495,6 +504,40 @@ func TestCreateMerchantDefaultMasterUserAndFields(t *testing.T) {
 	}
 	if stub.lastCreateReq.CreateMasterUser {
 		t.Fatal("expected CreateMasterUser=false when explicitly disabled")
+	}
+}
+
+// TestMerchantCurrencyPermissionsForwarding 验证开户和编辑均透传分币种权限，且保留旧字段和显式关闭。
+func TestMerchantCurrencyPermissionsForwarding(t *testing.T) {
+	stub := &stubMerchantRPC{}
+	rt := buildMerchantTestRouter(t, stub)
+	body := `{
+		"merchant_name":"Acme", "payin_enabled":true, "currencies":["EUR"], "update_currencies":true,
+		"currency_permissions":[
+			{"currency":" brl ","payin_enabled":false,"payout_enabled":true,"withdraw_enabled":false},
+			{"currency":"USD","payin_enabled":true,"withdraw_enabled":true}
+		]
+	}`
+	rec := performMerchantReq(rt, http.MethodPost, "/v1/merchants", body)
+	if rec.Code != http.StatusCreated || stub.lastCreateReq == nil {
+		t.Fatalf("create failed: %d %s", rec.Code, rec.Body)
+	}
+	rec = performMerchantReq(rt, http.MethodPut, "/v1/merchants/12", body)
+	if rec.Code != http.StatusOK || stub.lastUpdateReq == nil || !stub.lastUpdateReq.GetUpdateCurrencies() {
+		t.Fatalf("update failed: %d %s", rec.Code, rec.Body)
+	}
+	for _, req := range []interface {
+		GetCurrencies() []string
+		GetCurrencyPermissions() []*pb.MerchantCurrencyPermission
+		GetPayinEnabled() bool
+	}{stub.lastCreateReq, stub.lastUpdateReq} {
+		got := req.GetCurrencyPermissions()
+		if !req.GetPayinEnabled() || !reflect.DeepEqual(req.GetCurrencies(), []string{"EUR"}) ||
+			len(got) != 2 || got[0].GetCurrency() != " brl " || got[0].GetPayinEnabled() ||
+			!got[0].GetPayoutEnabled() || got[0].GetWithdrawEnabled() || got[1].GetCurrency() != "USD" ||
+			!got[1].GetPayinEnabled() || got[1].GetPayoutEnabled() || !got[1].GetWithdrawEnabled() {
+			t.Fatalf("permissions or legacy fields not forwarded: %+v", req)
+		}
 	}
 }
 

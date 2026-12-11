@@ -219,6 +219,13 @@ export interface MerchantGroupInfo {
   updated_at?: string;
 }
 
+export interface MerchantCurrencyPermission {
+  currency: string;
+  payin_enabled: boolean;
+  payout_enabled: boolean;
+  withdraw_enabled: boolean;
+}
+
 export interface MerchantInfo {
   id: number;
   merchant_no: string;
@@ -234,6 +241,7 @@ export interface MerchantInfo {
   agent_id?: number;
   agent_ids?: string;
   status?: number; // 1:正常; 2:禁用; 3:冻结; 4:注销; 5:观察; 6:限流
+  kyb_status?: number; // 0:未提交; 1:审核中; 2:已通过; 3:已驳回; 4:待复审
   payin_enabled?: boolean;
   payout_enabled?: boolean;
   withdraw_enabled?: boolean;
@@ -247,7 +255,63 @@ export interface MerchantInfo {
   agent_no?: string;
   agent_name?: string;
   currencies?: string[];
+  currency_permissions?: MerchantCurrencyPermission[];
   groups?: MerchantGroupBrief[];
+}
+
+export interface MerchantBalanceItem {
+  currency: string;
+  available: string;
+  advance: string;
+  rolling_reserve: string;
+  fixed_reserve: string;
+  reserve_total: string;
+  pending: string;
+  frozen: string;
+  status: number;
+}
+
+export interface MerchantCurrencyCapability extends MerchantCurrencyPermission {
+  settle_cycle: string;
+  rolling_reserve_enabled: boolean;
+  rolling_reserve_rate: string;
+  rolling_reserve_days: number;
+  rolling_reserve_cap: string;
+  fixed_reserve_target: string;
+}
+
+export interface MerchantOverviewItem {
+  merchant: MerchantInfo;
+  balances: MerchantBalanceItem[];
+  currency_capabilities: MerchantCurrencyCapability[];
+  payin_product_count: number;
+  payout_product_count: number;
+  exclusive_channel_count: number;
+}
+
+export interface MerchantOverviewSummary {
+  total_count: number;
+  merchant_count: number;
+  agent_count: number;
+  active_count: number;
+  risk_count: number;
+  observe_count: number;
+  throttle_count: number;
+  frozen_count: number;
+  kyb_pending_count: number;
+  kyb_rejected_count: number;
+  first_pending_kyb_merchant_id: number;
+  usd_available_total: string;
+  usd_advance_total: string;
+  usd_reserve_total: string;
+  usd_pool_ready: boolean;
+}
+
+export interface ListMerchantsOverviewResp {
+  total: number;
+  items: MerchantOverviewItem[];
+  summary: MerchantOverviewSummary;
+  degraded_sources: string[];
 }
 
 export interface InitialUserCredential {
@@ -319,6 +383,8 @@ export interface ListMerchantsParams {
   agent_id?: number;
   group_id?: number;
   agent_path_id?: number;
+  direct_only?: boolean;
+  exclude_referrer?: boolean;
   currency?: string;
   keyword?: string;
   sort_field?: string;
@@ -347,6 +413,7 @@ export interface CreateMerchantReq {
   withdraw_enabled?: boolean;
   remark?: string;
   currencies?: string[];
+  currency_permissions?: MerchantCurrencyPermission[];
   group_ids?: number[];
   enable_ip_whitelist?: boolean;
   ip_whitelist?: string;
@@ -361,6 +428,7 @@ export interface CreateMerchantResp {
 export interface GetMerchantResp {
   merchant?: MerchantInfo;
   currencies?: string[];
+  currency_permissions?: MerchantCurrencyPermission[];
   referrer_ids?: number[];
   group_ids?: number[];
   groups?: MerchantGroupBrief[];
@@ -384,6 +452,7 @@ export interface UpdateMerchantReq {
   remark?: string;
   update_currencies?: boolean;
   currencies?: string[];
+  currency_permissions?: MerchantCurrencyPermission[];
   update_groups?: boolean;
   group_ids?: number[];
 }
@@ -1843,6 +1912,8 @@ export const adminApi = {
     http<{ total?: number; items?: MerchantInfo[] }>('/v1/merchants', {
       query: params as Record<string, string | number | boolean | undefined | null>,
     }),
+  listMerchantsOverview: (params?: Omit<ListMerchantsParams, 'exclude_referrer'>) =>
+    http<ListMerchantsOverviewResp>('/v1/merchants/overview', { query: params }),
   checkMerchantNo: (merchantNo: string) =>
     http<CheckMerchantNoResp>('/v1/merchants/check-no', { query: { merchant_no: merchantNo } }),
   createMerchant: (body: CreateMerchantReq) =>
@@ -1871,6 +1942,8 @@ export const adminApi = {
     }),
   listMerchantUsers: (id: number, params?: { status?: number }) =>
     http<{ items?: MerchantUserInfo[] }>(`/v1/merchants/${id}/users`, { query: params }),
+  upsertMerchantUser: (id: number, body: { user_name: string; email?: string; password_plain: string }) =>
+    http<{ user?: MerchantUserInfo }>(`/v1/merchants/${id}/users`, { method: 'POST', body }),
   updateMerchantUserStatus: (
     merchantId: number,
     userId: number,

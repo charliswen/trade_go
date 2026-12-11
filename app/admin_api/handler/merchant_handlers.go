@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 
@@ -23,6 +24,7 @@ import (
 func merchantRoutes(svcCtx *svc.ServiceContext) []RouteSpec {
 	routes := []RouteSpec{
 		{Method: http.MethodGet, Path: "/v1/merchants", Auth: AuthPerm, Perms: []string{perm.MerchantView, perm.FinanceView}, Handler: listMerchantsHandler(svcCtx)},
+		{Method: http.MethodGet, Path: "/v1/merchants/overview", Auth: AuthPerm, Perms: []string{perm.MerchantView, perm.FinanceView}, Handler: listMerchantsOverviewHandler(svcCtx)},
 		{Method: http.MethodGet, Path: "/v1/merchants/check-no", Auth: AuthPerm, Perms: []string{perm.MerchantView, perm.MerchantCreate}, Handler: checkMerchantNoHandler(svcCtx)},
 		{Method: http.MethodGet, Path: "/v1/merchants/referrers", Auth: AuthPerm, Perms: []string{perm.MerchantView, perm.FinanceCommissionManage, perm.FinanceView}, Handler: listReferrerBindingsHandler(svcCtx)},
 		{Method: http.MethodGet, Path: "/v1/merchants/logs/login", Auth: AuthPerm, Perms: []string{perm.MerchantView}, Handler: listMerchantLoginLogsHandler(svcCtx)},
@@ -53,27 +55,35 @@ func merchantRoutes(svcCtx *svc.ServiceContext) []RouteSpec {
 // listMerchantsHandler 处理商户分页筛选列表查询（GET /v1/merchants），透传至 merchant-rpc。
 func listMerchantsHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		q := r.URL.Query()
-		resp, err := svcCtx.MerchantRpc.ListMerchants(r.Context(), &pb.ListMerchantsReq{
-			Page:         parseInt64(q.Get("page"), 1),
-			PageSize:     parseInt64(q.Get("page_size"), 20),
-			MerchantType: int32(parseInt64(q.Get("merchant_type"), 0)),
-			BusinessType: q.Get("business_type"),
-			CountryCode:  q.Get("country_code"),
-			Status:       int32(parseInt64(q.Get("status"), 0)),
-			AgentId:      parseUint64(q.Get("agent_id")),
-			GroupId:      parseUint64(q.Get("group_id")),
-			AgentPathId:  parseUint64(q.Get("agent_path_id")),
-			Currency:     q.Get("currency"),
-			Keyword:      q.Get("keyword"),
-			SortField:    q.Get("sort_field"),
-			SortOrder:    q.Get("sort_order"),
-		})
+		resp, err := svcCtx.MerchantRpc.ListMerchants(r.Context(), parseMerchantListQuery(r.URL.Query()))
 		if err != nil {
 			writeMerchantRPCError(w, r, "failed to list merchants", err)
 			return
 		}
 		writeJSON(w, http.StatusOK, resp)
+	}
+}
+
+// parseMerchantListQuery 保持列表与聚合端点的筛选和分页参数一致。
+func parseMerchantListQuery(q url.Values) *pb.ListMerchantsReq {
+	directOnly, _ := strconv.ParseBool(q.Get("direct_only"))
+	excludeReferrer, _ := strconv.ParseBool(q.Get("exclude_referrer"))
+	return &pb.ListMerchantsReq{
+		Page:            parseInt64(q.Get("page"), 1),
+		PageSize:        parseInt64(q.Get("page_size"), 20),
+		MerchantType:    int32(parseInt64(q.Get("merchant_type"), 0)),
+		BusinessType:    q.Get("business_type"),
+		CountryCode:     q.Get("country_code"),
+		Status:          int32(parseInt64(q.Get("status"), 0)),
+		AgentId:         parseUint64(q.Get("agent_id")),
+		GroupId:         parseUint64(q.Get("group_id")),
+		AgentPathId:     parseUint64(q.Get("agent_path_id")),
+		Currency:        q.Get("currency"),
+		Keyword:         q.Get("keyword"),
+		SortField:       q.Get("sort_field"),
+		SortOrder:       q.Get("sort_order"),
+		DirectOnly:      directOnly,
+		ExcludeReferrer: excludeReferrer,
 	}
 }
 
@@ -97,26 +107,27 @@ func createMerchantHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ac, _ := adminauth.FromContext(r.Context())
 		var body struct {
-			MerchantNo        string   `json:"merchant_no"`
-			MerchantName      string   `json:"merchant_name"`
-			MerchantType      int32    `json:"merchant_type"`
-			BusinessType      string   `json:"business_type"`
-			CountryCode       string   `json:"country_code"`
-			Timezone          string   `json:"timezone"`
-			Locale            string   `json:"locale"`
-			Email             string   `json:"email"`
-			PhoneCode         string   `json:"phone_code"`
-			Phone             string   `json:"phone"`
-			AgentID           uint64   `json:"agent_id"`
-			PayinEnabled      bool     `json:"payin_enabled"`
-			PayoutEnabled     bool     `json:"payout_enabled"`
-			WithdrawEnabled   bool     `json:"withdraw_enabled"`
-			Remark            string   `json:"remark"`
-			Currencies        []string `json:"currencies"`
-			GroupIDs          []uint64 `json:"group_ids"`
-			EnableIPWhitelist bool     `json:"enable_ip_whitelist"`
-			IPWhitelist       string   `json:"ip_whitelist"`
-			CreateMasterUser  *bool    `json:"create_master_user"`
+			MerchantNo          string                           `json:"merchant_no"`
+			MerchantName        string                           `json:"merchant_name"`
+			MerchantType        int32                            `json:"merchant_type"`
+			BusinessType        string                           `json:"business_type"`
+			CountryCode         string                           `json:"country_code"`
+			Timezone            string                           `json:"timezone"`
+			Locale              string                           `json:"locale"`
+			Email               string                           `json:"email"`
+			PhoneCode           string                           `json:"phone_code"`
+			Phone               string                           `json:"phone"`
+			AgentID             uint64                           `json:"agent_id"`
+			PayinEnabled        bool                             `json:"payin_enabled"`
+			PayoutEnabled       bool                             `json:"payout_enabled"`
+			WithdrawEnabled     bool                             `json:"withdraw_enabled"`
+			Remark              string                           `json:"remark"`
+			Currencies          []string                         `json:"currencies"`
+			CurrencyPermissions []*pb.MerchantCurrencyPermission `json:"currency_permissions"`
+			GroupIDs            []uint64                         `json:"group_ids"`
+			EnableIPWhitelist   bool                             `json:"enable_ip_whitelist"`
+			IPWhitelist         string                           `json:"ip_whitelist"`
+			CreateMasterUser    *bool                            `json:"create_master_user"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 			errx.WriteError(w, r, errx.BadRequest("invalid create merchant body"))
@@ -128,28 +139,29 @@ func createMerchantHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 			createMasterUser = *body.CreateMasterUser
 		}
 		resp, err := svcCtx.MerchantRpc.CreateMerchant(r.Context(), &pb.CreateMerchantReq{
-			MerchantNo:        body.MerchantNo,
-			MerchantName:      body.MerchantName,
-			MerchantType:      body.MerchantType,
-			BusinessType:      body.BusinessType,
-			CountryCode:       body.CountryCode,
-			Timezone:          body.Timezone,
-			Locale:            body.Locale,
-			Email:             body.Email,
-			PhoneCode:         body.PhoneCode,
-			Phone:             body.Phone,
-			AgentId:           body.AgentID,
-			PayinEnabled:      body.PayinEnabled,
-			PayoutEnabled:     body.PayoutEnabled,
-			WithdrawEnabled:   body.WithdrawEnabled,
-			Remark:            body.Remark,
-			CreateIp:          operatorClientIP(ac),
-			OperatorId:        operatorAccountID(ac),
-			Currencies:        body.Currencies,
-			GroupIds:          body.GroupIDs,
-			EnableIpWhitelist: body.EnableIPWhitelist,
-			IpWhitelist:       body.IPWhitelist,
-			CreateMasterUser:  createMasterUser,
+			MerchantNo:          body.MerchantNo,
+			MerchantName:        body.MerchantName,
+			MerchantType:        body.MerchantType,
+			BusinessType:        body.BusinessType,
+			CountryCode:         body.CountryCode,
+			Timezone:            body.Timezone,
+			Locale:              body.Locale,
+			Email:               body.Email,
+			PhoneCode:           body.PhoneCode,
+			Phone:               body.Phone,
+			AgentId:             body.AgentID,
+			PayinEnabled:        body.PayinEnabled,
+			PayoutEnabled:       body.PayoutEnabled,
+			WithdrawEnabled:     body.WithdrawEnabled,
+			Remark:              body.Remark,
+			CreateIp:            operatorClientIP(ac),
+			OperatorId:          operatorAccountID(ac),
+			Currencies:          body.Currencies,
+			CurrencyPermissions: body.CurrencyPermissions,
+			GroupIds:            body.GroupIDs,
+			EnableIpWhitelist:   body.EnableIPWhitelist,
+			IpWhitelist:         body.IPWhitelist,
+			CreateMasterUser:    createMasterUser,
 		})
 		if err != nil {
 			writeMerchantRPCError(w, r, "failed to create merchant", err)
@@ -186,49 +198,51 @@ func updateMerchantHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 			return
 		}
 		var body struct {
-			MerchantName     string   `json:"merchant_name"`
-			BusinessType     string   `json:"business_type"`
-			CountryCode      string   `json:"country_code"`
-			Timezone         string   `json:"timezone"`
-			Locale           string   `json:"locale"`
-			Email            string   `json:"email"`
-			PhoneCode        string   `json:"phone_code"`
-			Phone            string   `json:"phone"`
-			PayinEnabled     bool     `json:"payin_enabled"`
-			PayoutEnabled    bool     `json:"payout_enabled"`
-			WithdrawEnabled  bool     `json:"withdraw_enabled"`
-			RiskLevel        uint32   `json:"risk_level"`
-			Remark           string   `json:"remark"`
-			UpdateCurrencies bool     `json:"update_currencies"`
-			Currencies       []string `json:"currencies"`
-			UpdateGroups     bool     `json:"update_groups"`
-			GroupIDs         []uint64 `json:"group_ids"`
+			MerchantName        string                           `json:"merchant_name"`
+			BusinessType        string                           `json:"business_type"`
+			CountryCode         string                           `json:"country_code"`
+			Timezone            string                           `json:"timezone"`
+			Locale              string                           `json:"locale"`
+			Email               string                           `json:"email"`
+			PhoneCode           string                           `json:"phone_code"`
+			Phone               string                           `json:"phone"`
+			PayinEnabled        bool                             `json:"payin_enabled"`
+			PayoutEnabled       bool                             `json:"payout_enabled"`
+			WithdrawEnabled     bool                             `json:"withdraw_enabled"`
+			RiskLevel           uint32                           `json:"risk_level"`
+			Remark              string                           `json:"remark"`
+			UpdateCurrencies    bool                             `json:"update_currencies"`
+			Currencies          []string                         `json:"currencies"`
+			CurrencyPermissions []*pb.MerchantCurrencyPermission `json:"currency_permissions"`
+			UpdateGroups        bool                             `json:"update_groups"`
+			GroupIDs            []uint64                         `json:"group_ids"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 			errx.WriteError(w, r, errx.BadRequest("invalid update merchant body"))
 			return
 		}
 		resp, err := svcCtx.MerchantRpc.UpdateMerchant(r.Context(), &pb.UpdateMerchantReq{
-			MerchantId:       id,
-			MerchantName:     body.MerchantName,
-			BusinessType:     body.BusinessType,
-			CountryCode:      body.CountryCode,
-			Timezone:         body.Timezone,
-			Locale:           body.Locale,
-			Email:            body.Email,
-			PhoneCode:        body.PhoneCode,
-			Phone:            body.Phone,
-			PayinEnabled:     body.PayinEnabled,
-			PayoutEnabled:    body.PayoutEnabled,
-			WithdrawEnabled:  body.WithdrawEnabled,
-			RiskLevel:        body.RiskLevel,
-			Remark:           body.Remark,
-			UpdateCurrencies: body.UpdateCurrencies,
-			Currencies:       body.Currencies,
-			UpdateGroups:     body.UpdateGroups,
-			GroupIds:         body.GroupIDs,
-			OperatorId:       operatorAccountID(ac),
-			ClientIp:         operatorClientIP(ac),
+			MerchantId:          id,
+			MerchantName:        body.MerchantName,
+			BusinessType:        body.BusinessType,
+			CountryCode:         body.CountryCode,
+			Timezone:            body.Timezone,
+			Locale:              body.Locale,
+			Email:               body.Email,
+			PhoneCode:           body.PhoneCode,
+			Phone:               body.Phone,
+			PayinEnabled:        body.PayinEnabled,
+			PayoutEnabled:       body.PayoutEnabled,
+			WithdrawEnabled:     body.WithdrawEnabled,
+			RiskLevel:           body.RiskLevel,
+			Remark:              body.Remark,
+			UpdateCurrencies:    body.UpdateCurrencies,
+			Currencies:          body.Currencies,
+			CurrencyPermissions: body.CurrencyPermissions,
+			UpdateGroups:        body.UpdateGroups,
+			GroupIds:            body.GroupIDs,
+			OperatorId:          operatorAccountID(ac),
+			ClientIp:            operatorClientIP(ac),
 		})
 		if err != nil {
 			writeMerchantRPCError(w, r, "failed to update merchant", err)

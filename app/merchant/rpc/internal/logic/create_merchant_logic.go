@@ -68,9 +68,20 @@ func (l *CreateMerchantLogic) CreateMerchant(in *pb.CreateMerchantReq) (*pb.Crea
 		locale = "en-US"
 	}
 
-	currencies, err := domain.NormalizeCurrencies(in.Currencies)
+	switches := domain.BusinessPermissions{Payin: in.PayinEnabled, Payout: in.PayoutEnabled, Withdraw: in.WithdrawEnabled}
+	permissions, err := resolveCurrencyPermissions(in.CurrencyPermissions, in.Currencies, switches)
 	if err != nil {
 		return nil, status.Error(codes.InvalidArgument, err.Error())
+	}
+	if len(in.CurrencyPermissions) > 0 {
+		switches = domain.AggregateCurrencyPermissions(permissions)
+	}
+	var currencies []string
+	if len(in.Currencies) > 0 || len(permissions) > 0 {
+		currencies = make([]string, 0, len(permissions))
+	}
+	for _, permission := range permissions {
+		currencies = append(currencies, permission.Currency)
 	}
 
 	groupIDs := domain.NormalizeUniqueIDs(in.GroupIds)
@@ -154,7 +165,7 @@ func (l *CreateMerchantLogic) CreateMerchant(in *pb.CreateMerchantReq) (*pb.Crea
 			strings.ToUpper(strings.TrimSpace(in.CountryCode)), tz, locale,
 			email, strings.TrimSpace(in.PhoneCode), strings.TrimSpace(in.Phone),
 			in.AgentId, agentIds,
-			boolToInt64(in.PayinEnabled), boolToInt64(in.PayoutEnabled), boolToInt64(in.WithdrawEnabled),
+			boolToInt64(switches.Payin), boolToInt64(switches.Payout), boolToInt64(switches.Withdraw),
 			boolToInt64(in.EnableIpWhitelist), ipWhitelist,
 			strings.TrimSpace(in.Remark), createIP,
 		)
@@ -170,10 +181,9 @@ func (l *CreateMerchantLogic) CreateMerchant(in *pb.CreateMerchantReq) (*pb.Crea
 		}
 		insertedID = id
 
-		for _, ccy := range currencies {
-			if _, err := session.ExecCtx(ctx,
-				"INSERT INTO t_merchant_currency (merchant_id, currency, status) VALUES (?, ?, 1)",
-				insertedID, ccy); err != nil {
+		for _, p := range permissions {
+			if _, err := session.ExecCtx(ctx, insertMerchantCurrencySQL, insertedID, p.Currency,
+				boolToInt64(p.Payin), boolToInt64(p.Payout), boolToInt64(p.Withdraw)); err != nil {
 				return err
 			}
 		}

@@ -41,6 +41,8 @@ message MerchantInfo {
   string agent_name = 26;                  // 直属上级代理名称（展示聚合）
   repeated string currencies = 27;         // 已开通启用币种列表（展示聚合）
   repeated MerchantGroupBrief groups = 28; // 所属启用商户组列表（展示聚合）
+  int32 kyb_status = 29; // 0:未提交; 1:审核中; 2:已通过; 3:已驳回; 4:待复审
+  repeated MerchantCurrencyPermission currency_permissions = 30; // 已开通币种的业务权限
 }
 
 // 商户初始主账号一次性凭证（仅开户瞬间返回，严禁落日志）。
@@ -74,6 +76,7 @@ message CreateMerchantReq {
   bool enable_ip_whitelist = 20;   // 是否启用后台登录 IP 白名单
   string ip_whitelist = 21;        // 后台登录 IP 白名单（支持 CIDR）
   bool create_master_user = 22;    // 是否同步创建默认主账号
+  repeated MerchantCurrencyPermission currency_permissions = 23; // 非空时优先于 currencies 和总开关
 }
 
 message CreateMerchantResp {
@@ -94,6 +97,7 @@ message GetMerchantResp {
   repeated MerchantGroupBrief groups = 5;   // 所属启用商户组详情列表
   repeated ReferrerBindingInfo referrers = 6; // 生效介绍人绑定详情列表
   repeated MerchantAppInfo apps = 7;        // 商户应用/站点列表
+  repeated MerchantCurrencyPermission currency_permissions = 8;
 }
 
 message ListMerchantsReq {
@@ -110,11 +114,30 @@ message ListMerchantsReq {
   uint64 group_id = 11;      // 按所属商户组筛选（0 表示不限）
   uint64 agent_path_id = 12; // 按代理线子树筛选（匹配 agent_ids 包含该代理 ID）
   string currency = 13;      // 按已开通币种筛选
+  bool direct_only = 14;     // 仅查直属平台主体，与上级代理条件叠加
+  bool exclude_referrer = 15; // 仅在 merchant_type = 0 时排除介绍人
 }
 
 message ListMerchantsResp {
   int64 total = 1;
   repeated MerchantInfo items = 2;
+}
+
+// 不受分页或筛选条件影响的全库商户与代理统计。
+message GetMerchantSummaryReq {}
+
+message GetMerchantSummaryResp {
+  int64 total_count = 1;
+  int64 merchant_count = 2;
+  int64 agent_count = 3;
+  int64 active_count = 4;
+  int64 risk_count = 5;
+  int64 observe_count = 6;
+  int64 throttle_count = 7;
+  int64 frozen_count = 8;
+  int64 kyb_pending_count = 9;
+  int64 kyb_rejected_count = 10;
+  uint64 first_pending_kyb_merchant_id = 11; // 审核中最小商户 ID，无记录时为 0
 }
 
 message UpdateMerchantStatusReq {
@@ -219,12 +242,13 @@ message UpdateMerchantReq {
   bool withdraw_enabled = 12;
   uint32 risk_level = 13;
   string remark = 14;
-  bool update_currencies = 15;     // true 时按 currencies 全量同步 t_merchant_currency
+  bool update_currencies = 15;     // true 时按 currency_permissions 或 currencies 全量同步币种
   repeated string currencies = 16; // 开通币种列表
   bool update_groups = 17;         // true 时按 group_ids 全量同步 t_merchant_group_rel
   repeated uint64 group_ids = 18;  // 所属商户组 ID 列表
   uint64 operator_id = 19;         // 操作人 ID
   string client_ip = 20;           // 操作来源 IP
+  repeated MerchantCurrencyPermission currency_permissions = 22; // update_currencies 为 true 且此字段非空时优先
 }
 
 // 编辑商户响应。
@@ -803,10 +827,19 @@ message FinalizeMerchantBatchTaskResp {
   repeated MerchantBatchTaskItemInfo items = 2;
 }
 
+// 商户单币种独立业务权限开关（对应 t_merchant_currency）。
+message MerchantCurrencyPermission {
+  string currency = 1;
+  bool payin_enabled = 2;
+  bool payout_enabled = 3;
+  bool withdraw_enabled = 4;
+}
+
 service Merchant {
   rpc CreateMerchant(CreateMerchantReq) returns (CreateMerchantResp);
   rpc GetMerchant(GetMerchantReq) returns (GetMerchantResp);
   rpc ListMerchants(ListMerchantsReq) returns (ListMerchantsResp);
+  rpc GetMerchantSummary(GetMerchantSummaryReq) returns (GetMerchantSummaryResp);
   rpc UpdateMerchantStatus(UpdateMerchantStatusReq) returns (UpdateMerchantStatusResp);
   rpc BindReferrer(BindReferrerReq) returns (BindReferrerResp);
   rpc UnbindReferrer(UnbindReferrerReq) returns (UnbindReferrerResp);

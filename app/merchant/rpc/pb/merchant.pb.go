@@ -84,37 +84,39 @@ func (x *MerchantGroupBrief) GetGroupName() string {
 
 // 商户基础信息及聚合展示字段。
 type MerchantInfo struct {
-	state             protoimpl.MessageState `protogen:"open.v1"`
-	Id                uint64                 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
-	MerchantNo        string                 `protobuf:"bytes,2,opt,name=merchant_no,json=merchantNo,proto3" json:"merchant_no,omitempty"`
-	MerchantName      string                 `protobuf:"bytes,3,opt,name=merchant_name,json=merchantName,proto3" json:"merchant_name,omitempty"`
-	MerchantType      int32                  `protobuf:"varint,4,opt,name=merchant_type,json=merchantType,proto3" json:"merchant_type,omitempty"` // 1:代理; 2:商户; 3:介绍人
-	BusinessType      string                 `protobuf:"bytes,5,opt,name=business_type,json=businessType,proto3" json:"business_type,omitempty"`
-	CountryCode       string                 `protobuf:"bytes,6,opt,name=country_code,json=countryCode,proto3" json:"country_code,omitempty"`
-	Timezone          string                 `protobuf:"bytes,7,opt,name=timezone,proto3" json:"timezone,omitempty"`
-	Locale            string                 `protobuf:"bytes,8,opt,name=locale,proto3" json:"locale,omitempty"`
-	Email             string                 `protobuf:"bytes,9,opt,name=email,proto3" json:"email,omitempty"`
-	PhoneCode         string                 `protobuf:"bytes,10,opt,name=phone_code,json=phoneCode,proto3" json:"phone_code,omitempty"`
-	Phone             string                 `protobuf:"bytes,11,opt,name=phone,proto3" json:"phone,omitempty"`
-	AgentId           uint64                 `protobuf:"varint,12,opt,name=agent_id,json=agentId,proto3" json:"agent_id,omitempty"`
-	AgentIds          string                 `protobuf:"bytes,13,opt,name=agent_ids,json=agentIds,proto3" json:"agent_ids,omitempty"`
-	Status            int32                  `protobuf:"varint,14,opt,name=status,proto3" json:"status,omitempty"` // 1:正常; 2:禁用; 3:冻结; 4:注销; 5:观察; 6:限流
-	PayinEnabled      bool                   `protobuf:"varint,15,opt,name=payin_enabled,json=payinEnabled,proto3" json:"payin_enabled,omitempty"`
-	PayoutEnabled     bool                   `protobuf:"varint,16,opt,name=payout_enabled,json=payoutEnabled,proto3" json:"payout_enabled,omitempty"`
-	WithdrawEnabled   bool                   `protobuf:"varint,17,opt,name=withdraw_enabled,json=withdrawEnabled,proto3" json:"withdraw_enabled,omitempty"`
-	RiskLevel         uint32                 `protobuf:"varint,18,opt,name=risk_level,json=riskLevel,proto3" json:"risk_level,omitempty"`
-	Remark            string                 `protobuf:"bytes,19,opt,name=remark,proto3" json:"remark,omitempty"`
-	CreatedAt         string                 `protobuf:"bytes,20,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	UpdatedAt         string                 `protobuf:"bytes,21,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
-	EnableIpWhitelist bool                   `protobuf:"varint,22,opt,name=enable_ip_whitelist,json=enableIpWhitelist,proto3" json:"enable_ip_whitelist,omitempty"` // 是否启用后台登录 IP 白名单
-	IpWhitelist       string                 `protobuf:"bytes,23,opt,name=ip_whitelist,json=ipWhitelist,proto3" json:"ip_whitelist,omitempty"`                      // 后台登录 IP 白名单（逗号/换行分隔，支持 CIDR）
-	CreateIp          string                 `protobuf:"bytes,24,opt,name=create_ip,json=createIp,proto3" json:"create_ip,omitempty"`                               // 创建来源 IP
-	AgentNo           string                 `protobuf:"bytes,25,opt,name=agent_no,json=agentNo,proto3" json:"agent_no,omitempty"`                                  // 直属上级代理商户号（展示聚合）
-	AgentName         string                 `protobuf:"bytes,26,opt,name=agent_name,json=agentName,proto3" json:"agent_name,omitempty"`                            // 直属上级代理名称（展示聚合）
-	Currencies        []string               `protobuf:"bytes,27,rep,name=currencies,proto3" json:"currencies,omitempty"`                                           // 已开通启用币种列表（展示聚合）
-	Groups            []*MerchantGroupBrief  `protobuf:"bytes,28,rep,name=groups,proto3" json:"groups,omitempty"`                                                   // 所属启用商户组列表（展示聚合）
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	state               protoimpl.MessageState        `protogen:"open.v1"`
+	Id                  uint64                        `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	MerchantNo          string                        `protobuf:"bytes,2,opt,name=merchant_no,json=merchantNo,proto3" json:"merchant_no,omitempty"`
+	MerchantName        string                        `protobuf:"bytes,3,opt,name=merchant_name,json=merchantName,proto3" json:"merchant_name,omitempty"`
+	MerchantType        int32                         `protobuf:"varint,4,opt,name=merchant_type,json=merchantType,proto3" json:"merchant_type,omitempty"` // 1:代理; 2:商户; 3:介绍人
+	BusinessType        string                        `protobuf:"bytes,5,opt,name=business_type,json=businessType,proto3" json:"business_type,omitempty"`
+	CountryCode         string                        `protobuf:"bytes,6,opt,name=country_code,json=countryCode,proto3" json:"country_code,omitempty"`
+	Timezone            string                        `protobuf:"bytes,7,opt,name=timezone,proto3" json:"timezone,omitempty"`
+	Locale              string                        `protobuf:"bytes,8,opt,name=locale,proto3" json:"locale,omitempty"`
+	Email               string                        `protobuf:"bytes,9,opt,name=email,proto3" json:"email,omitempty"`
+	PhoneCode           string                        `protobuf:"bytes,10,opt,name=phone_code,json=phoneCode,proto3" json:"phone_code,omitempty"`
+	Phone               string                        `protobuf:"bytes,11,opt,name=phone,proto3" json:"phone,omitempty"`
+	AgentId             uint64                        `protobuf:"varint,12,opt,name=agent_id,json=agentId,proto3" json:"agent_id,omitempty"`
+	AgentIds            string                        `protobuf:"bytes,13,opt,name=agent_ids,json=agentIds,proto3" json:"agent_ids,omitempty"`
+	Status              int32                         `protobuf:"varint,14,opt,name=status,proto3" json:"status,omitempty"` // 1:正常; 2:禁用; 3:冻结; 4:注销; 5:观察; 6:限流
+	PayinEnabled        bool                          `protobuf:"varint,15,opt,name=payin_enabled,json=payinEnabled,proto3" json:"payin_enabled,omitempty"`
+	PayoutEnabled       bool                          `protobuf:"varint,16,opt,name=payout_enabled,json=payoutEnabled,proto3" json:"payout_enabled,omitempty"`
+	WithdrawEnabled     bool                          `protobuf:"varint,17,opt,name=withdraw_enabled,json=withdrawEnabled,proto3" json:"withdraw_enabled,omitempty"`
+	RiskLevel           uint32                        `protobuf:"varint,18,opt,name=risk_level,json=riskLevel,proto3" json:"risk_level,omitempty"`
+	Remark              string                        `protobuf:"bytes,19,opt,name=remark,proto3" json:"remark,omitempty"`
+	CreatedAt           string                        `protobuf:"bytes,20,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	UpdatedAt           string                        `protobuf:"bytes,21,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	EnableIpWhitelist   bool                          `protobuf:"varint,22,opt,name=enable_ip_whitelist,json=enableIpWhitelist,proto3" json:"enable_ip_whitelist,omitempty"`    // 是否启用后台登录 IP 白名单
+	IpWhitelist         string                        `protobuf:"bytes,23,opt,name=ip_whitelist,json=ipWhitelist,proto3" json:"ip_whitelist,omitempty"`                         // 后台登录 IP 白名单（逗号/换行分隔，支持 CIDR）
+	CreateIp            string                        `protobuf:"bytes,24,opt,name=create_ip,json=createIp,proto3" json:"create_ip,omitempty"`                                  // 创建来源 IP
+	AgentNo             string                        `protobuf:"bytes,25,opt,name=agent_no,json=agentNo,proto3" json:"agent_no,omitempty"`                                     // 直属上级代理商户号（展示聚合）
+	AgentName           string                        `protobuf:"bytes,26,opt,name=agent_name,json=agentName,proto3" json:"agent_name,omitempty"`                               // 直属上级代理名称（展示聚合）
+	Currencies          []string                      `protobuf:"bytes,27,rep,name=currencies,proto3" json:"currencies,omitempty"`                                              // 已开通启用币种列表（展示聚合）
+	Groups              []*MerchantGroupBrief         `protobuf:"bytes,28,rep,name=groups,proto3" json:"groups,omitempty"`                                                      // 所属启用商户组列表（展示聚合）
+	KybStatus           int32                         `protobuf:"varint,29,opt,name=kyb_status,json=kybStatus,proto3" json:"kyb_status,omitempty"`                              // 0:未提交; 1:审核中; 2:已通过; 3:已驳回; 4:待复审
+	CurrencyPermissions []*MerchantCurrencyPermission `protobuf:"bytes,30,rep,name=currency_permissions,json=currencyPermissions,proto3" json:"currency_permissions,omitempty"` // 已开通币种的业务权限
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *MerchantInfo) Reset() {
@@ -343,6 +345,20 @@ func (x *MerchantInfo) GetGroups() []*MerchantGroupBrief {
 	return nil
 }
 
+func (x *MerchantInfo) GetKybStatus() int32 {
+	if x != nil {
+		return x.KybStatus
+	}
+	return 0
+}
+
+func (x *MerchantInfo) GetCurrencyPermissions() []*MerchantCurrencyPermission {
+	if x != nil {
+		return x.CurrencyPermissions
+	}
+	return nil
+}
+
 // 商户初始主账号一次性凭证（仅开户瞬间返回，严禁落日志）。
 type InitialUserCredential struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -413,31 +429,32 @@ func (x *InitialUserCredential) GetFundsPassword() string {
 }
 
 type CreateMerchantReq struct {
-	state             protoimpl.MessageState `protogen:"open.v1"`
-	MerchantNo        string                 `protobuf:"bytes,1,opt,name=merchant_no,json=merchantNo,proto3" json:"merchant_no,omitempty"`
-	MerchantName      string                 `protobuf:"bytes,2,opt,name=merchant_name,json=merchantName,proto3" json:"merchant_name,omitempty"`
-	MerchantType      int32                  `protobuf:"varint,3,opt,name=merchant_type,json=merchantType,proto3" json:"merchant_type,omitempty"` // 1:代理; 2:商户; 3:介绍人
-	BusinessType      string                 `protobuf:"bytes,4,opt,name=business_type,json=businessType,proto3" json:"business_type,omitempty"`
-	CountryCode       string                 `protobuf:"bytes,5,opt,name=country_code,json=countryCode,proto3" json:"country_code,omitempty"`
-	Timezone          string                 `protobuf:"bytes,6,opt,name=timezone,proto3" json:"timezone,omitempty"`
-	Locale            string                 `protobuf:"bytes,7,opt,name=locale,proto3" json:"locale,omitempty"`
-	Email             string                 `protobuf:"bytes,8,opt,name=email,proto3" json:"email,omitempty"`
-	PhoneCode         string                 `protobuf:"bytes,9,opt,name=phone_code,json=phoneCode,proto3" json:"phone_code,omitempty"`
-	Phone             string                 `protobuf:"bytes,10,opt,name=phone,proto3" json:"phone,omitempty"`
-	AgentId           uint64                 `protobuf:"varint,11,opt,name=agent_id,json=agentId,proto3" json:"agent_id,omitempty"`
-	PayinEnabled      bool                   `protobuf:"varint,12,opt,name=payin_enabled,json=payinEnabled,proto3" json:"payin_enabled,omitempty"`
-	PayoutEnabled     bool                   `protobuf:"varint,13,opt,name=payout_enabled,json=payoutEnabled,proto3" json:"payout_enabled,omitempty"`
-	WithdrawEnabled   bool                   `protobuf:"varint,14,opt,name=withdraw_enabled,json=withdrawEnabled,proto3" json:"withdraw_enabled,omitempty"`
-	Remark            string                 `protobuf:"bytes,15,opt,name=remark,proto3" json:"remark,omitempty"`
-	CreateIp          string                 `protobuf:"bytes,16,opt,name=create_ip,json=createIp,proto3" json:"create_ip,omitempty"`
-	OperatorId        uint64                 `protobuf:"varint,17,opt,name=operator_id,json=operatorId,proto3" json:"operator_id,omitempty"`
-	Currencies        []string               `protobuf:"bytes,18,rep,name=currencies,proto3" json:"currencies,omitempty"`                                           // 初始开通币种列表
-	GroupIds          []uint64               `protobuf:"varint,19,rep,packed,name=group_ids,json=groupIds,proto3" json:"group_ids,omitempty"`                       // 初始绑定商户组 ID 列表
-	EnableIpWhitelist bool                   `protobuf:"varint,20,opt,name=enable_ip_whitelist,json=enableIpWhitelist,proto3" json:"enable_ip_whitelist,omitempty"` // 是否启用后台登录 IP 白名单
-	IpWhitelist       string                 `protobuf:"bytes,21,opt,name=ip_whitelist,json=ipWhitelist,proto3" json:"ip_whitelist,omitempty"`                      // 后台登录 IP 白名单（支持 CIDR）
-	CreateMasterUser  bool                   `protobuf:"varint,22,opt,name=create_master_user,json=createMasterUser,proto3" json:"create_master_user,omitempty"`    // 是否同步创建默认主账号
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	state               protoimpl.MessageState        `protogen:"open.v1"`
+	MerchantNo          string                        `protobuf:"bytes,1,opt,name=merchant_no,json=merchantNo,proto3" json:"merchant_no,omitempty"`
+	MerchantName        string                        `protobuf:"bytes,2,opt,name=merchant_name,json=merchantName,proto3" json:"merchant_name,omitempty"`
+	MerchantType        int32                         `protobuf:"varint,3,opt,name=merchant_type,json=merchantType,proto3" json:"merchant_type,omitempty"` // 1:代理; 2:商户; 3:介绍人
+	BusinessType        string                        `protobuf:"bytes,4,opt,name=business_type,json=businessType,proto3" json:"business_type,omitempty"`
+	CountryCode         string                        `protobuf:"bytes,5,opt,name=country_code,json=countryCode,proto3" json:"country_code,omitempty"`
+	Timezone            string                        `protobuf:"bytes,6,opt,name=timezone,proto3" json:"timezone,omitempty"`
+	Locale              string                        `protobuf:"bytes,7,opt,name=locale,proto3" json:"locale,omitempty"`
+	Email               string                        `protobuf:"bytes,8,opt,name=email,proto3" json:"email,omitempty"`
+	PhoneCode           string                        `protobuf:"bytes,9,opt,name=phone_code,json=phoneCode,proto3" json:"phone_code,omitempty"`
+	Phone               string                        `protobuf:"bytes,10,opt,name=phone,proto3" json:"phone,omitempty"`
+	AgentId             uint64                        `protobuf:"varint,11,opt,name=agent_id,json=agentId,proto3" json:"agent_id,omitempty"`
+	PayinEnabled        bool                          `protobuf:"varint,12,opt,name=payin_enabled,json=payinEnabled,proto3" json:"payin_enabled,omitempty"`
+	PayoutEnabled       bool                          `protobuf:"varint,13,opt,name=payout_enabled,json=payoutEnabled,proto3" json:"payout_enabled,omitempty"`
+	WithdrawEnabled     bool                          `protobuf:"varint,14,opt,name=withdraw_enabled,json=withdrawEnabled,proto3" json:"withdraw_enabled,omitempty"`
+	Remark              string                        `protobuf:"bytes,15,opt,name=remark,proto3" json:"remark,omitempty"`
+	CreateIp            string                        `protobuf:"bytes,16,opt,name=create_ip,json=createIp,proto3" json:"create_ip,omitempty"`
+	OperatorId          uint64                        `protobuf:"varint,17,opt,name=operator_id,json=operatorId,proto3" json:"operator_id,omitempty"`
+	Currencies          []string                      `protobuf:"bytes,18,rep,name=currencies,proto3" json:"currencies,omitempty"`                                              // 初始开通币种列表
+	GroupIds            []uint64                      `protobuf:"varint,19,rep,packed,name=group_ids,json=groupIds,proto3" json:"group_ids,omitempty"`                          // 初始绑定商户组 ID 列表
+	EnableIpWhitelist   bool                          `protobuf:"varint,20,opt,name=enable_ip_whitelist,json=enableIpWhitelist,proto3" json:"enable_ip_whitelist,omitempty"`    // 是否启用后台登录 IP 白名单
+	IpWhitelist         string                        `protobuf:"bytes,21,opt,name=ip_whitelist,json=ipWhitelist,proto3" json:"ip_whitelist,omitempty"`                         // 后台登录 IP 白名单（支持 CIDR）
+	CreateMasterUser    bool                          `protobuf:"varint,22,opt,name=create_master_user,json=createMasterUser,proto3" json:"create_master_user,omitempty"`       // 是否同步创建默认主账号
+	CurrencyPermissions []*MerchantCurrencyPermission `protobuf:"bytes,23,rep,name=currency_permissions,json=currencyPermissions,proto3" json:"currency_permissions,omitempty"` // 非空时优先于 currencies 和总开关
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *CreateMerchantReq) Reset() {
@@ -624,6 +641,13 @@ func (x *CreateMerchantReq) GetCreateMasterUser() bool {
 	return false
 }
 
+func (x *CreateMerchantReq) GetCurrencyPermissions() []*MerchantCurrencyPermission {
+	if x != nil {
+		return x.CurrencyPermissions
+	}
+	return nil
+}
+
 type CreateMerchantResp struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Merchant      *MerchantInfo          `protobuf:"bytes,1,opt,name=merchant,proto3" json:"merchant,omitempty"`
@@ -729,16 +753,17 @@ func (x *GetMerchantReq) GetMerchantNo() string {
 }
 
 type GetMerchantResp struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Merchant      *MerchantInfo          `protobuf:"bytes,1,opt,name=merchant,proto3" json:"merchant,omitempty"`
-	Currencies    []string               `protobuf:"bytes,2,rep,name=currencies,proto3" json:"currencies,omitempty"`
-	ReferrerIds   []uint64               `protobuf:"varint,3,rep,packed,name=referrer_ids,json=referrerIds,proto3" json:"referrer_ids,omitempty"`
-	GroupIds      []uint64               `protobuf:"varint,4,rep,packed,name=group_ids,json=groupIds,proto3" json:"group_ids,omitempty"` // 商户所属启用中的商户组 ID 列表
-	Groups        []*MerchantGroupBrief  `protobuf:"bytes,5,rep,name=groups,proto3" json:"groups,omitempty"`                             // 所属启用商户组详情列表
-	Referrers     []*ReferrerBindingInfo `protobuf:"bytes,6,rep,name=referrers,proto3" json:"referrers,omitempty"`                       // 生效介绍人绑定详情列表
-	Apps          []*MerchantAppInfo     `protobuf:"bytes,7,rep,name=apps,proto3" json:"apps,omitempty"`                                 // 商户应用/站点列表
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state               protoimpl.MessageState        `protogen:"open.v1"`
+	Merchant            *MerchantInfo                 `protobuf:"bytes,1,opt,name=merchant,proto3" json:"merchant,omitempty"`
+	Currencies          []string                      `protobuf:"bytes,2,rep,name=currencies,proto3" json:"currencies,omitempty"`
+	ReferrerIds         []uint64                      `protobuf:"varint,3,rep,packed,name=referrer_ids,json=referrerIds,proto3" json:"referrer_ids,omitempty"`
+	GroupIds            []uint64                      `protobuf:"varint,4,rep,packed,name=group_ids,json=groupIds,proto3" json:"group_ids,omitempty"` // 商户所属启用中的商户组 ID 列表
+	Groups              []*MerchantGroupBrief         `protobuf:"bytes,5,rep,name=groups,proto3" json:"groups,omitempty"`                             // 所属启用商户组详情列表
+	Referrers           []*ReferrerBindingInfo        `protobuf:"bytes,6,rep,name=referrers,proto3" json:"referrers,omitempty"`                       // 生效介绍人绑定详情列表
+	Apps                []*MerchantAppInfo            `protobuf:"bytes,7,rep,name=apps,proto3" json:"apps,omitempty"`                                 // 商户应用/站点列表
+	CurrencyPermissions []*MerchantCurrencyPermission `protobuf:"bytes,8,rep,name=currency_permissions,json=currencyPermissions,proto3" json:"currency_permissions,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *GetMerchantResp) Reset() {
@@ -820,23 +845,32 @@ func (x *GetMerchantResp) GetApps() []*MerchantAppInfo {
 	return nil
 }
 
+func (x *GetMerchantResp) GetCurrencyPermissions() []*MerchantCurrencyPermission {
+	if x != nil {
+		return x.CurrencyPermissions
+	}
+	return nil
+}
+
 type ListMerchantsReq struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Page          int64                  `protobuf:"varint,1,opt,name=page,proto3" json:"page,omitempty"`
-	PageSize      int64                  `protobuf:"varint,2,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
-	MerchantType  int32                  `protobuf:"varint,3,opt,name=merchant_type,json=merchantType,proto3" json:"merchant_type,omitempty"` // 0:全部
-	BusinessType  string                 `protobuf:"bytes,4,opt,name=business_type,json=businessType,proto3" json:"business_type,omitempty"`
-	CountryCode   string                 `protobuf:"bytes,5,opt,name=country_code,json=countryCode,proto3" json:"country_code,omitempty"`
-	Status        int32                  `protobuf:"varint,6,opt,name=status,proto3" json:"status,omitempty"` // 0:全部
-	AgentId       uint64                 `protobuf:"varint,7,opt,name=agent_id,json=agentId,proto3" json:"agent_id,omitempty"`
-	Keyword       string                 `protobuf:"bytes,8,opt,name=keyword,proto3" json:"keyword,omitempty"` // 匹配 merchant_no / merchant_name / email
-	SortField     string                 `protobuf:"bytes,9,opt,name=sort_field,json=sortField,proto3" json:"sort_field,omitempty"`
-	SortOrder     string                 `protobuf:"bytes,10,opt,name=sort_order,json=sortOrder,proto3" json:"sort_order,omitempty"`
-	GroupId       uint64                 `protobuf:"varint,11,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`               // 按所属商户组筛选（0 表示不限）
-	AgentPathId   uint64                 `protobuf:"varint,12,opt,name=agent_path_id,json=agentPathId,proto3" json:"agent_path_id,omitempty"` // 按代理线子树筛选（匹配 agent_ids 包含该代理 ID）
-	Currency      string                 `protobuf:"bytes,13,opt,name=currency,proto3" json:"currency,omitempty"`                             // 按已开通币种筛选
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	Page            int64                  `protobuf:"varint,1,opt,name=page,proto3" json:"page,omitempty"`
+	PageSize        int64                  `protobuf:"varint,2,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	MerchantType    int32                  `protobuf:"varint,3,opt,name=merchant_type,json=merchantType,proto3" json:"merchant_type,omitempty"` // 0:全部
+	BusinessType    string                 `protobuf:"bytes,4,opt,name=business_type,json=businessType,proto3" json:"business_type,omitempty"`
+	CountryCode     string                 `protobuf:"bytes,5,opt,name=country_code,json=countryCode,proto3" json:"country_code,omitempty"`
+	Status          int32                  `protobuf:"varint,6,opt,name=status,proto3" json:"status,omitempty"` // 0:全部
+	AgentId         uint64                 `protobuf:"varint,7,opt,name=agent_id,json=agentId,proto3" json:"agent_id,omitempty"`
+	Keyword         string                 `protobuf:"bytes,8,opt,name=keyword,proto3" json:"keyword,omitempty"` // 匹配 merchant_no / merchant_name / email
+	SortField       string                 `protobuf:"bytes,9,opt,name=sort_field,json=sortField,proto3" json:"sort_field,omitempty"`
+	SortOrder       string                 `protobuf:"bytes,10,opt,name=sort_order,json=sortOrder,proto3" json:"sort_order,omitempty"`
+	GroupId         uint64                 `protobuf:"varint,11,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`                         // 按所属商户组筛选（0 表示不限）
+	AgentPathId     uint64                 `protobuf:"varint,12,opt,name=agent_path_id,json=agentPathId,proto3" json:"agent_path_id,omitempty"`           // 按代理线子树筛选（匹配 agent_ids 包含该代理 ID）
+	Currency        string                 `protobuf:"bytes,13,opt,name=currency,proto3" json:"currency,omitempty"`                                       // 按已开通币种筛选
+	DirectOnly      bool                   `protobuf:"varint,14,opt,name=direct_only,json=directOnly,proto3" json:"direct_only,omitempty"`                // 仅查直属平台主体，与上级代理条件叠加
+	ExcludeReferrer bool                   `protobuf:"varint,15,opt,name=exclude_referrer,json=excludeReferrer,proto3" json:"exclude_referrer,omitempty"` // 仅在 merchant_type = 0 时排除介绍人
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *ListMerchantsReq) Reset() {
@@ -960,6 +994,20 @@ func (x *ListMerchantsReq) GetCurrency() string {
 	return ""
 }
 
+func (x *ListMerchantsReq) GetDirectOnly() bool {
+	if x != nil {
+		return x.DirectOnly
+	}
+	return false
+}
+
+func (x *ListMerchantsReq) GetExcludeReferrer() bool {
+	if x != nil {
+		return x.ExcludeReferrer
+	}
+	return false
+}
+
 type ListMerchantsResp struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Total         int64                  `protobuf:"varint,1,opt,name=total,proto3" json:"total,omitempty"`
@@ -1012,6 +1060,167 @@ func (x *ListMerchantsResp) GetItems() []*MerchantInfo {
 	return nil
 }
 
+// 不受分页或筛选条件影响的全库商户与代理统计。
+type GetMerchantSummaryReq struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetMerchantSummaryReq) Reset() {
+	*x = GetMerchantSummaryReq{}
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetMerchantSummaryReq) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetMerchantSummaryReq) ProtoMessage() {}
+
+func (x *GetMerchantSummaryReq) ProtoReflect() protoreflect.Message {
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetMerchantSummaryReq.ProtoReflect.Descriptor instead.
+func (*GetMerchantSummaryReq) Descriptor() ([]byte, []int) {
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{9}
+}
+
+type GetMerchantSummaryResp struct {
+	state                     protoimpl.MessageState `protogen:"open.v1"`
+	TotalCount                int64                  `protobuf:"varint,1,opt,name=total_count,json=totalCount,proto3" json:"total_count,omitempty"`
+	MerchantCount             int64                  `protobuf:"varint,2,opt,name=merchant_count,json=merchantCount,proto3" json:"merchant_count,omitempty"`
+	AgentCount                int64                  `protobuf:"varint,3,opt,name=agent_count,json=agentCount,proto3" json:"agent_count,omitempty"`
+	ActiveCount               int64                  `protobuf:"varint,4,opt,name=active_count,json=activeCount,proto3" json:"active_count,omitempty"`
+	RiskCount                 int64                  `protobuf:"varint,5,opt,name=risk_count,json=riskCount,proto3" json:"risk_count,omitempty"`
+	ObserveCount              int64                  `protobuf:"varint,6,opt,name=observe_count,json=observeCount,proto3" json:"observe_count,omitempty"`
+	ThrottleCount             int64                  `protobuf:"varint,7,opt,name=throttle_count,json=throttleCount,proto3" json:"throttle_count,omitempty"`
+	FrozenCount               int64                  `protobuf:"varint,8,opt,name=frozen_count,json=frozenCount,proto3" json:"frozen_count,omitempty"`
+	KybPendingCount           int64                  `protobuf:"varint,9,opt,name=kyb_pending_count,json=kybPendingCount,proto3" json:"kyb_pending_count,omitempty"`
+	KybRejectedCount          int64                  `protobuf:"varint,10,opt,name=kyb_rejected_count,json=kybRejectedCount,proto3" json:"kyb_rejected_count,omitempty"`
+	FirstPendingKybMerchantId uint64                 `protobuf:"varint,11,opt,name=first_pending_kyb_merchant_id,json=firstPendingKybMerchantId,proto3" json:"first_pending_kyb_merchant_id,omitempty"` // 审核中最小商户 ID，无记录时为 0
+	unknownFields             protoimpl.UnknownFields
+	sizeCache                 protoimpl.SizeCache
+}
+
+func (x *GetMerchantSummaryResp) Reset() {
+	*x = GetMerchantSummaryResp{}
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetMerchantSummaryResp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetMerchantSummaryResp) ProtoMessage() {}
+
+func (x *GetMerchantSummaryResp) ProtoReflect() protoreflect.Message {
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetMerchantSummaryResp.ProtoReflect.Descriptor instead.
+func (*GetMerchantSummaryResp) Descriptor() ([]byte, []int) {
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *GetMerchantSummaryResp) GetTotalCount() int64 {
+	if x != nil {
+		return x.TotalCount
+	}
+	return 0
+}
+
+func (x *GetMerchantSummaryResp) GetMerchantCount() int64 {
+	if x != nil {
+		return x.MerchantCount
+	}
+	return 0
+}
+
+func (x *GetMerchantSummaryResp) GetAgentCount() int64 {
+	if x != nil {
+		return x.AgentCount
+	}
+	return 0
+}
+
+func (x *GetMerchantSummaryResp) GetActiveCount() int64 {
+	if x != nil {
+		return x.ActiveCount
+	}
+	return 0
+}
+
+func (x *GetMerchantSummaryResp) GetRiskCount() int64 {
+	if x != nil {
+		return x.RiskCount
+	}
+	return 0
+}
+
+func (x *GetMerchantSummaryResp) GetObserveCount() int64 {
+	if x != nil {
+		return x.ObserveCount
+	}
+	return 0
+}
+
+func (x *GetMerchantSummaryResp) GetThrottleCount() int64 {
+	if x != nil {
+		return x.ThrottleCount
+	}
+	return 0
+}
+
+func (x *GetMerchantSummaryResp) GetFrozenCount() int64 {
+	if x != nil {
+		return x.FrozenCount
+	}
+	return 0
+}
+
+func (x *GetMerchantSummaryResp) GetKybPendingCount() int64 {
+	if x != nil {
+		return x.KybPendingCount
+	}
+	return 0
+}
+
+func (x *GetMerchantSummaryResp) GetKybRejectedCount() int64 {
+	if x != nil {
+		return x.KybRejectedCount
+	}
+	return 0
+}
+
+func (x *GetMerchantSummaryResp) GetFirstPendingKybMerchantId() uint64 {
+	if x != nil {
+		return x.FirstPendingKybMerchantId
+	}
+	return 0
+}
+
 type UpdateMerchantStatusReq struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	MerchantId    uint64                 `protobuf:"varint,1,opt,name=merchant_id,json=merchantId,proto3" json:"merchant_id,omitempty"`
@@ -1025,7 +1234,7 @@ type UpdateMerchantStatusReq struct {
 
 func (x *UpdateMerchantStatusReq) Reset() {
 	*x = UpdateMerchantStatusReq{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[9]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1037,7 +1246,7 @@ func (x *UpdateMerchantStatusReq) String() string {
 func (*UpdateMerchantStatusReq) ProtoMessage() {}
 
 func (x *UpdateMerchantStatusReq) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[9]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1050,7 +1259,7 @@ func (x *UpdateMerchantStatusReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateMerchantStatusReq.ProtoReflect.Descriptor instead.
 func (*UpdateMerchantStatusReq) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{9}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *UpdateMerchantStatusReq) GetMerchantId() uint64 {
@@ -1098,7 +1307,7 @@ type UpdateMerchantStatusResp struct {
 
 func (x *UpdateMerchantStatusResp) Reset() {
 	*x = UpdateMerchantStatusResp{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[10]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1110,7 +1319,7 @@ func (x *UpdateMerchantStatusResp) String() string {
 func (*UpdateMerchantStatusResp) ProtoMessage() {}
 
 func (x *UpdateMerchantStatusResp) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[10]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1123,7 +1332,7 @@ func (x *UpdateMerchantStatusResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateMerchantStatusResp.ProtoReflect.Descriptor instead.
 func (*UpdateMerchantStatusResp) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{10}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *UpdateMerchantStatusResp) GetBeforeStatus() int32 {
@@ -1153,7 +1362,7 @@ type BindReferrerReq struct {
 
 func (x *BindReferrerReq) Reset() {
 	*x = BindReferrerReq{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[11]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1165,7 +1374,7 @@ func (x *BindReferrerReq) String() string {
 func (*BindReferrerReq) ProtoMessage() {}
 
 func (x *BindReferrerReq) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[11]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1178,7 +1387,7 @@ func (x *BindReferrerReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BindReferrerReq.ProtoReflect.Descriptor instead.
 func (*BindReferrerReq) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{11}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *BindReferrerReq) GetMerchantId() uint64 {
@@ -1225,7 +1434,7 @@ type BindReferrerResp struct {
 
 func (x *BindReferrerResp) Reset() {
 	*x = BindReferrerResp{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[12]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1237,7 +1446,7 @@ func (x *BindReferrerResp) String() string {
 func (*BindReferrerResp) ProtoMessage() {}
 
 func (x *BindReferrerResp) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[12]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1250,7 +1459,7 @@ func (x *BindReferrerResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BindReferrerResp.ProtoReflect.Descriptor instead.
 func (*BindReferrerResp) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{12}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *BindReferrerResp) GetBindingId() uint64 {
@@ -1272,7 +1481,7 @@ type UnbindReferrerReq struct {
 
 func (x *UnbindReferrerReq) Reset() {
 	*x = UnbindReferrerReq{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[13]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1284,7 +1493,7 @@ func (x *UnbindReferrerReq) String() string {
 func (*UnbindReferrerReq) ProtoMessage() {}
 
 func (x *UnbindReferrerReq) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[13]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1297,7 +1506,7 @@ func (x *UnbindReferrerReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnbindReferrerReq.ProtoReflect.Descriptor instead.
 func (*UnbindReferrerReq) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{13}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *UnbindReferrerReq) GetMerchantId() uint64 {
@@ -1337,7 +1546,7 @@ type UnbindReferrerResp struct {
 
 func (x *UnbindReferrerResp) Reset() {
 	*x = UnbindReferrerResp{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[14]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1349,7 +1558,7 @@ func (x *UnbindReferrerResp) String() string {
 func (*UnbindReferrerResp) ProtoMessage() {}
 
 func (x *UnbindReferrerResp) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[14]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1362,7 +1571,7 @@ func (x *UnbindReferrerResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnbindReferrerResp.ProtoReflect.Descriptor instead.
 func (*UnbindReferrerResp) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{14}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *UnbindReferrerResp) GetOk() bool {
@@ -1385,7 +1594,7 @@ type VerifyMerchantAccessReq struct {
 
 func (x *VerifyMerchantAccessReq) Reset() {
 	*x = VerifyMerchantAccessReq{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[15]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1397,7 +1606,7 @@ func (x *VerifyMerchantAccessReq) String() string {
 func (*VerifyMerchantAccessReq) ProtoMessage() {}
 
 func (x *VerifyMerchantAccessReq) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[15]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1410,7 +1619,7 @@ func (x *VerifyMerchantAccessReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VerifyMerchantAccessReq.ProtoReflect.Descriptor instead.
 func (*VerifyMerchantAccessReq) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{15}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *VerifyMerchantAccessReq) GetMerchantId() uint64 {
@@ -1454,7 +1663,7 @@ type VerifyMerchantAccessResp struct {
 
 func (x *VerifyMerchantAccessResp) Reset() {
 	*x = VerifyMerchantAccessResp{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[16]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1466,7 +1675,7 @@ func (x *VerifyMerchantAccessResp) String() string {
 func (*VerifyMerchantAccessResp) ProtoMessage() {}
 
 func (x *VerifyMerchantAccessResp) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[16]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1479,7 +1688,7 @@ func (x *VerifyMerchantAccessResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VerifyMerchantAccessResp.ProtoReflect.Descriptor instead.
 func (*VerifyMerchantAccessResp) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{16}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *VerifyMerchantAccessResp) GetAllowed() bool {
@@ -1534,7 +1743,7 @@ type ReferrerBindingInfo struct {
 
 func (x *ReferrerBindingInfo) Reset() {
 	*x = ReferrerBindingInfo{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[17]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1546,7 +1755,7 @@ func (x *ReferrerBindingInfo) String() string {
 func (*ReferrerBindingInfo) ProtoMessage() {}
 
 func (x *ReferrerBindingInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[17]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1559,7 +1768,7 @@ func (x *ReferrerBindingInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReferrerBindingInfo.ProtoReflect.Descriptor instead.
 func (*ReferrerBindingInfo) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{17}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *ReferrerBindingInfo) GetId() uint64 {
@@ -1637,7 +1846,7 @@ type ListReferrersReq struct {
 
 func (x *ListReferrersReq) Reset() {
 	*x = ListReferrersReq{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[18]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1649,7 +1858,7 @@ func (x *ListReferrersReq) String() string {
 func (*ListReferrersReq) ProtoMessage() {}
 
 func (x *ListReferrersReq) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[18]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1662,7 +1871,7 @@ func (x *ListReferrersReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListReferrersReq.ProtoReflect.Descriptor instead.
 func (*ListReferrersReq) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{18}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ListReferrersReq) GetMerchantId() uint64 {
@@ -1695,7 +1904,7 @@ type ListReferrersResp struct {
 
 func (x *ListReferrersResp) Reset() {
 	*x = ListReferrersResp{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[19]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1707,7 +1916,7 @@ func (x *ListReferrersResp) String() string {
 func (*ListReferrersResp) ProtoMessage() {}
 
 func (x *ListReferrersResp) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[19]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1720,7 +1929,7 @@ func (x *ListReferrersResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListReferrersResp.ProtoReflect.Descriptor instead.
 func (*ListReferrersResp) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{19}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *ListReferrersResp) GetItems() []*ReferrerBindingInfo {
@@ -1740,7 +1949,7 @@ type CheckMerchantNoReq struct {
 
 func (x *CheckMerchantNoReq) Reset() {
 	*x = CheckMerchantNoReq{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[20]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1752,7 +1961,7 @@ func (x *CheckMerchantNoReq) String() string {
 func (*CheckMerchantNoReq) ProtoMessage() {}
 
 func (x *CheckMerchantNoReq) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[20]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1765,7 +1974,7 @@ func (x *CheckMerchantNoReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckMerchantNoReq.ProtoReflect.Descriptor instead.
 func (*CheckMerchantNoReq) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{20}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *CheckMerchantNoReq) GetMerchantNo() string {
@@ -1786,7 +1995,7 @@ type CheckMerchantNoResp struct {
 
 func (x *CheckMerchantNoResp) Reset() {
 	*x = CheckMerchantNoResp{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[21]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1798,7 +2007,7 @@ func (x *CheckMerchantNoResp) String() string {
 func (*CheckMerchantNoResp) ProtoMessage() {}
 
 func (x *CheckMerchantNoResp) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[21]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1811,7 +2020,7 @@ func (x *CheckMerchantNoResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckMerchantNoResp.ProtoReflect.Descriptor instead.
 func (*CheckMerchantNoResp) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{21}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *CheckMerchantNoResp) GetAvailable() bool {
@@ -1830,34 +2039,35 @@ func (x *CheckMerchantNoResp) GetReason() string {
 
 // 编辑商户基础资料、业务开关、币种与分组请求。
 type UpdateMerchantReq struct {
-	state            protoimpl.MessageState `protogen:"open.v1"`
-	MerchantId       uint64                 `protobuf:"varint,1,opt,name=merchant_id,json=merchantId,proto3" json:"merchant_id,omitempty"`
-	MerchantName     string                 `protobuf:"bytes,2,opt,name=merchant_name,json=merchantName,proto3" json:"merchant_name,omitempty"`
-	BusinessType     string                 `protobuf:"bytes,3,opt,name=business_type,json=businessType,proto3" json:"business_type,omitempty"`
-	CountryCode      string                 `protobuf:"bytes,4,opt,name=country_code,json=countryCode,proto3" json:"country_code,omitempty"`
-	Timezone         string                 `protobuf:"bytes,5,opt,name=timezone,proto3" json:"timezone,omitempty"`
-	Locale           string                 `protobuf:"bytes,6,opt,name=locale,proto3" json:"locale,omitempty"`
-	Email            string                 `protobuf:"bytes,7,opt,name=email,proto3" json:"email,omitempty"`
-	PhoneCode        string                 `protobuf:"bytes,8,opt,name=phone_code,json=phoneCode,proto3" json:"phone_code,omitempty"`
-	Phone            string                 `protobuf:"bytes,9,opt,name=phone,proto3" json:"phone,omitempty"`
-	PayinEnabled     bool                   `protobuf:"varint,10,opt,name=payin_enabled,json=payinEnabled,proto3" json:"payin_enabled,omitempty"`
-	PayoutEnabled    bool                   `protobuf:"varint,11,opt,name=payout_enabled,json=payoutEnabled,proto3" json:"payout_enabled,omitempty"`
-	WithdrawEnabled  bool                   `protobuf:"varint,12,opt,name=withdraw_enabled,json=withdrawEnabled,proto3" json:"withdraw_enabled,omitempty"`
-	RiskLevel        uint32                 `protobuf:"varint,13,opt,name=risk_level,json=riskLevel,proto3" json:"risk_level,omitempty"`
-	Remark           string                 `protobuf:"bytes,14,opt,name=remark,proto3" json:"remark,omitempty"`
-	UpdateCurrencies bool                   `protobuf:"varint,15,opt,name=update_currencies,json=updateCurrencies,proto3" json:"update_currencies,omitempty"` // true 时按 currencies 全量同步 t_merchant_currency
-	Currencies       []string               `protobuf:"bytes,16,rep,name=currencies,proto3" json:"currencies,omitempty"`                                      // 开通币种列表
-	UpdateGroups     bool                   `protobuf:"varint,17,opt,name=update_groups,json=updateGroups,proto3" json:"update_groups,omitempty"`             // true 时按 group_ids 全量同步 t_merchant_group_rel
-	GroupIds         []uint64               `protobuf:"varint,18,rep,packed,name=group_ids,json=groupIds,proto3" json:"group_ids,omitempty"`                  // 所属商户组 ID 列表
-	OperatorId       uint64                 `protobuf:"varint,19,opt,name=operator_id,json=operatorId,proto3" json:"operator_id,omitempty"`                   // 操作人 ID
-	ClientIp         string                 `protobuf:"bytes,20,opt,name=client_ip,json=clientIp,proto3" json:"client_ip,omitempty"`                          // 操作来源 IP
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	state               protoimpl.MessageState        `protogen:"open.v1"`
+	MerchantId          uint64                        `protobuf:"varint,1,opt,name=merchant_id,json=merchantId,proto3" json:"merchant_id,omitempty"`
+	MerchantName        string                        `protobuf:"bytes,2,opt,name=merchant_name,json=merchantName,proto3" json:"merchant_name,omitempty"`
+	BusinessType        string                        `protobuf:"bytes,3,opt,name=business_type,json=businessType,proto3" json:"business_type,omitempty"`
+	CountryCode         string                        `protobuf:"bytes,4,opt,name=country_code,json=countryCode,proto3" json:"country_code,omitempty"`
+	Timezone            string                        `protobuf:"bytes,5,opt,name=timezone,proto3" json:"timezone,omitempty"`
+	Locale              string                        `protobuf:"bytes,6,opt,name=locale,proto3" json:"locale,omitempty"`
+	Email               string                        `protobuf:"bytes,7,opt,name=email,proto3" json:"email,omitempty"`
+	PhoneCode           string                        `protobuf:"bytes,8,opt,name=phone_code,json=phoneCode,proto3" json:"phone_code,omitempty"`
+	Phone               string                        `protobuf:"bytes,9,opt,name=phone,proto3" json:"phone,omitempty"`
+	PayinEnabled        bool                          `protobuf:"varint,10,opt,name=payin_enabled,json=payinEnabled,proto3" json:"payin_enabled,omitempty"`
+	PayoutEnabled       bool                          `protobuf:"varint,11,opt,name=payout_enabled,json=payoutEnabled,proto3" json:"payout_enabled,omitempty"`
+	WithdrawEnabled     bool                          `protobuf:"varint,12,opt,name=withdraw_enabled,json=withdrawEnabled,proto3" json:"withdraw_enabled,omitempty"`
+	RiskLevel           uint32                        `protobuf:"varint,13,opt,name=risk_level,json=riskLevel,proto3" json:"risk_level,omitempty"`
+	Remark              string                        `protobuf:"bytes,14,opt,name=remark,proto3" json:"remark,omitempty"`
+	UpdateCurrencies    bool                          `protobuf:"varint,15,opt,name=update_currencies,json=updateCurrencies,proto3" json:"update_currencies,omitempty"`         // true 时按 currency_permissions 或 currencies 全量同步币种
+	Currencies          []string                      `protobuf:"bytes,16,rep,name=currencies,proto3" json:"currencies,omitempty"`                                              // 开通币种列表
+	UpdateGroups        bool                          `protobuf:"varint,17,opt,name=update_groups,json=updateGroups,proto3" json:"update_groups,omitempty"`                     // true 时按 group_ids 全量同步 t_merchant_group_rel
+	GroupIds            []uint64                      `protobuf:"varint,18,rep,packed,name=group_ids,json=groupIds,proto3" json:"group_ids,omitempty"`                          // 所属商户组 ID 列表
+	OperatorId          uint64                        `protobuf:"varint,19,opt,name=operator_id,json=operatorId,proto3" json:"operator_id,omitempty"`                           // 操作人 ID
+	ClientIp            string                        `protobuf:"bytes,20,opt,name=client_ip,json=clientIp,proto3" json:"client_ip,omitempty"`                                  // 操作来源 IP
+	CurrencyPermissions []*MerchantCurrencyPermission `protobuf:"bytes,22,rep,name=currency_permissions,json=currencyPermissions,proto3" json:"currency_permissions,omitempty"` // update_currencies 为 true 且此字段非空时优先
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *UpdateMerchantReq) Reset() {
 	*x = UpdateMerchantReq{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[22]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1869,7 +2079,7 @@ func (x *UpdateMerchantReq) String() string {
 func (*UpdateMerchantReq) ProtoMessage() {}
 
 func (x *UpdateMerchantReq) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[22]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1882,7 +2092,7 @@ func (x *UpdateMerchantReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateMerchantReq.ProtoReflect.Descriptor instead.
 func (*UpdateMerchantReq) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{22}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *UpdateMerchantReq) GetMerchantId() uint64 {
@@ -2025,6 +2235,13 @@ func (x *UpdateMerchantReq) GetClientIp() string {
 	return ""
 }
 
+func (x *UpdateMerchantReq) GetCurrencyPermissions() []*MerchantCurrencyPermission {
+	if x != nil {
+		return x.CurrencyPermissions
+	}
+	return nil
+}
+
 // 编辑商户响应。
 type UpdateMerchantResp struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -2035,7 +2252,7 @@ type UpdateMerchantResp struct {
 
 func (x *UpdateMerchantResp) Reset() {
 	*x = UpdateMerchantResp{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[23]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2047,7 +2264,7 @@ func (x *UpdateMerchantResp) String() string {
 func (*UpdateMerchantResp) ProtoMessage() {}
 
 func (x *UpdateMerchantResp) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[23]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2060,7 +2277,7 @@ func (x *UpdateMerchantResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateMerchantResp.ProtoReflect.Descriptor instead.
 func (*UpdateMerchantResp) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{23}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *UpdateMerchantResp) GetMerchant() *MerchantInfo {
@@ -2084,7 +2301,7 @@ type UpdateMerchantPortalIPReq struct {
 
 func (x *UpdateMerchantPortalIPReq) Reset() {
 	*x = UpdateMerchantPortalIPReq{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[24]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2096,7 +2313,7 @@ func (x *UpdateMerchantPortalIPReq) String() string {
 func (*UpdateMerchantPortalIPReq) ProtoMessage() {}
 
 func (x *UpdateMerchantPortalIPReq) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[24]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2109,7 +2326,7 @@ func (x *UpdateMerchantPortalIPReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateMerchantPortalIPReq.ProtoReflect.Descriptor instead.
 func (*UpdateMerchantPortalIPReq) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{24}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *UpdateMerchantPortalIPReq) GetMerchantId() uint64 {
@@ -2158,7 +2375,7 @@ type UpdateMerchantPortalIPResp struct {
 
 func (x *UpdateMerchantPortalIPResp) Reset() {
 	*x = UpdateMerchantPortalIPResp{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[25]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2170,7 +2387,7 @@ func (x *UpdateMerchantPortalIPResp) String() string {
 func (*UpdateMerchantPortalIPResp) ProtoMessage() {}
 
 func (x *UpdateMerchantPortalIPResp) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[25]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2183,7 +2400,7 @@ func (x *UpdateMerchantPortalIPResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateMerchantPortalIPResp.ProtoReflect.Descriptor instead.
 func (*UpdateMerchantPortalIPResp) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{25}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *UpdateMerchantPortalIPResp) GetEnableIpWhitelist() bool {
@@ -2217,7 +2434,7 @@ type MerchantGroupInfo struct {
 
 func (x *MerchantGroupInfo) Reset() {
 	*x = MerchantGroupInfo{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[26]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2229,7 +2446,7 @@ func (x *MerchantGroupInfo) String() string {
 func (*MerchantGroupInfo) ProtoMessage() {}
 
 func (x *MerchantGroupInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[26]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2242,7 +2459,7 @@ func (x *MerchantGroupInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MerchantGroupInfo.ProtoReflect.Descriptor instead.
 func (*MerchantGroupInfo) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{26}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *MerchantGroupInfo) GetId() uint64 {
@@ -2314,7 +2531,7 @@ type ListMerchantGroupsReq struct {
 
 func (x *ListMerchantGroupsReq) Reset() {
 	*x = ListMerchantGroupsReq{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[27]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2326,7 +2543,7 @@ func (x *ListMerchantGroupsReq) String() string {
 func (*ListMerchantGroupsReq) ProtoMessage() {}
 
 func (x *ListMerchantGroupsReq) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[27]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2339,7 +2556,7 @@ func (x *ListMerchantGroupsReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMerchantGroupsReq.ProtoReflect.Descriptor instead.
 func (*ListMerchantGroupsReq) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{27}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *ListMerchantGroupsReq) GetPage() int64 {
@@ -2381,7 +2598,7 @@ type ListMerchantGroupsResp struct {
 
 func (x *ListMerchantGroupsResp) Reset() {
 	*x = ListMerchantGroupsResp{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[28]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2393,7 +2610,7 @@ func (x *ListMerchantGroupsResp) String() string {
 func (*ListMerchantGroupsResp) ProtoMessage() {}
 
 func (x *ListMerchantGroupsResp) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[28]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2406,7 +2623,7 @@ func (x *ListMerchantGroupsResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMerchantGroupsResp.ProtoReflect.Descriptor instead.
 func (*ListMerchantGroupsResp) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{28}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *ListMerchantGroupsResp) GetTotal() int64 {
@@ -2437,7 +2654,7 @@ type CreateMerchantGroupReq struct {
 
 func (x *CreateMerchantGroupReq) Reset() {
 	*x = CreateMerchantGroupReq{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[29]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2449,7 +2666,7 @@ func (x *CreateMerchantGroupReq) String() string {
 func (*CreateMerchantGroupReq) ProtoMessage() {}
 
 func (x *CreateMerchantGroupReq) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[29]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2462,7 +2679,7 @@ func (x *CreateMerchantGroupReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateMerchantGroupReq.ProtoReflect.Descriptor instead.
 func (*CreateMerchantGroupReq) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{29}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *CreateMerchantGroupReq) GetGroupCode() string {
@@ -2510,7 +2727,7 @@ type CreateMerchantGroupResp struct {
 
 func (x *CreateMerchantGroupResp) Reset() {
 	*x = CreateMerchantGroupResp{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[30]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2522,7 +2739,7 @@ func (x *CreateMerchantGroupResp) String() string {
 func (*CreateMerchantGroupResp) ProtoMessage() {}
 
 func (x *CreateMerchantGroupResp) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[30]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2535,7 +2752,7 @@ func (x *CreateMerchantGroupResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateMerchantGroupResp.ProtoReflect.Descriptor instead.
 func (*CreateMerchantGroupResp) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{30}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *CreateMerchantGroupResp) GetGroup() *MerchantGroupInfo {
@@ -2559,7 +2776,7 @@ type UpdateMerchantGroupReq struct {
 
 func (x *UpdateMerchantGroupReq) Reset() {
 	*x = UpdateMerchantGroupReq{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[31]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2571,7 +2788,7 @@ func (x *UpdateMerchantGroupReq) String() string {
 func (*UpdateMerchantGroupReq) ProtoMessage() {}
 
 func (x *UpdateMerchantGroupReq) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[31]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2584,7 +2801,7 @@ func (x *UpdateMerchantGroupReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateMerchantGroupReq.ProtoReflect.Descriptor instead.
 func (*UpdateMerchantGroupReq) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{31}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *UpdateMerchantGroupReq) GetId() uint64 {
@@ -2632,7 +2849,7 @@ type UpdateMerchantGroupResp struct {
 
 func (x *UpdateMerchantGroupResp) Reset() {
 	*x = UpdateMerchantGroupResp{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[32]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2644,7 +2861,7 @@ func (x *UpdateMerchantGroupResp) String() string {
 func (*UpdateMerchantGroupResp) ProtoMessage() {}
 
 func (x *UpdateMerchantGroupResp) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[32]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2657,7 +2874,7 @@ func (x *UpdateMerchantGroupResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateMerchantGroupResp.ProtoReflect.Descriptor instead.
 func (*UpdateMerchantGroupResp) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{32}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *UpdateMerchantGroupResp) GetGroup() *MerchantGroupInfo {
@@ -2699,7 +2916,7 @@ type MerchantUserInfo struct {
 
 func (x *MerchantUserInfo) Reset() {
 	*x = MerchantUserInfo{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[33]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2711,7 +2928,7 @@ func (x *MerchantUserInfo) String() string {
 func (*MerchantUserInfo) ProtoMessage() {}
 
 func (x *MerchantUserInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[33]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2724,7 +2941,7 @@ func (x *MerchantUserInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MerchantUserInfo.ProtoReflect.Descriptor instead.
 func (*MerchantUserInfo) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{33}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *MerchantUserInfo) GetId() uint64 {
@@ -2907,7 +3124,7 @@ type UpsertMerchantUserReq struct {
 
 func (x *UpsertMerchantUserReq) Reset() {
 	*x = UpsertMerchantUserReq{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[34]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2919,7 +3136,7 @@ func (x *UpsertMerchantUserReq) String() string {
 func (*UpsertMerchantUserReq) ProtoMessage() {}
 
 func (x *UpsertMerchantUserReq) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[34]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2932,7 +3149,7 @@ func (x *UpsertMerchantUserReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpsertMerchantUserReq.ProtoReflect.Descriptor instead.
 func (*UpsertMerchantUserReq) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{34}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *UpsertMerchantUserReq) GetMerchantId() uint64 {
@@ -3014,7 +3231,7 @@ type UpsertMerchantUserResp struct {
 
 func (x *UpsertMerchantUserResp) Reset() {
 	*x = UpsertMerchantUserResp{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[35]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3026,7 +3243,7 @@ func (x *UpsertMerchantUserResp) String() string {
 func (*UpsertMerchantUserResp) ProtoMessage() {}
 
 func (x *UpsertMerchantUserResp) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[35]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3039,7 +3256,7 @@ func (x *UpsertMerchantUserResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpsertMerchantUserResp.ProtoReflect.Descriptor instead.
 func (*UpsertMerchantUserResp) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{35}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *UpsertMerchantUserResp) GetUser() *MerchantUserInfo {
@@ -3063,7 +3280,7 @@ type AuthenticateMerchantUserReq struct {
 
 func (x *AuthenticateMerchantUserReq) Reset() {
 	*x = AuthenticateMerchantUserReq{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[36]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3075,7 +3292,7 @@ func (x *AuthenticateMerchantUserReq) String() string {
 func (*AuthenticateMerchantUserReq) ProtoMessage() {}
 
 func (x *AuthenticateMerchantUserReq) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[36]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3088,7 +3305,7 @@ func (x *AuthenticateMerchantUserReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AuthenticateMerchantUserReq.ProtoReflect.Descriptor instead.
 func (*AuthenticateMerchantUserReq) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{36}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *AuthenticateMerchantUserReq) GetMerchantNo() string {
@@ -3137,7 +3354,7 @@ type AuthenticateMerchantUserResp struct {
 
 func (x *AuthenticateMerchantUserResp) Reset() {
 	*x = AuthenticateMerchantUserResp{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[37]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3149,7 +3366,7 @@ func (x *AuthenticateMerchantUserResp) String() string {
 func (*AuthenticateMerchantUserResp) ProtoMessage() {}
 
 func (x *AuthenticateMerchantUserResp) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[37]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3162,7 +3379,7 @@ func (x *AuthenticateMerchantUserResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AuthenticateMerchantUserResp.ProtoReflect.Descriptor instead.
 func (*AuthenticateMerchantUserResp) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{37}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *AuthenticateMerchantUserResp) GetAuthenticated() bool {
@@ -3197,7 +3414,7 @@ type ListMerchantUsersReq struct {
 
 func (x *ListMerchantUsersReq) Reset() {
 	*x = ListMerchantUsersReq{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[38]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3209,7 +3426,7 @@ func (x *ListMerchantUsersReq) String() string {
 func (*ListMerchantUsersReq) ProtoMessage() {}
 
 func (x *ListMerchantUsersReq) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[38]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3222,7 +3439,7 @@ func (x *ListMerchantUsersReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMerchantUsersReq.ProtoReflect.Descriptor instead.
 func (*ListMerchantUsersReq) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{38}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *ListMerchantUsersReq) GetMerchantId() uint64 {
@@ -3249,7 +3466,7 @@ type ListMerchantUsersResp struct {
 
 func (x *ListMerchantUsersResp) Reset() {
 	*x = ListMerchantUsersResp{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[39]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3261,7 +3478,7 @@ func (x *ListMerchantUsersResp) String() string {
 func (*ListMerchantUsersResp) ProtoMessage() {}
 
 func (x *ListMerchantUsersResp) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[39]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3274,7 +3491,7 @@ func (x *ListMerchantUsersResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMerchantUsersResp.ProtoReflect.Descriptor instead.
 func (*ListMerchantUsersResp) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{39}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *ListMerchantUsersResp) GetItems() []*MerchantUserInfo {
@@ -3299,7 +3516,7 @@ type UpdateMerchantUserStatusReq struct {
 
 func (x *UpdateMerchantUserStatusReq) Reset() {
 	*x = UpdateMerchantUserStatusReq{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[40]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3311,7 +3528,7 @@ func (x *UpdateMerchantUserStatusReq) String() string {
 func (*UpdateMerchantUserStatusReq) ProtoMessage() {}
 
 func (x *UpdateMerchantUserStatusReq) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[40]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3324,7 +3541,7 @@ func (x *UpdateMerchantUserStatusReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateMerchantUserStatusReq.ProtoReflect.Descriptor instead.
 func (*UpdateMerchantUserStatusReq) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{40}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *UpdateMerchantUserStatusReq) GetMerchantId() uint64 {
@@ -3380,7 +3597,7 @@ type UpdateMerchantUserStatusResp struct {
 
 func (x *UpdateMerchantUserStatusResp) Reset() {
 	*x = UpdateMerchantUserStatusResp{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[41]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3392,7 +3609,7 @@ func (x *UpdateMerchantUserStatusResp) String() string {
 func (*UpdateMerchantUserStatusResp) ProtoMessage() {}
 
 func (x *UpdateMerchantUserStatusResp) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[41]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3405,7 +3622,7 @@ func (x *UpdateMerchantUserStatusResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateMerchantUserStatusResp.ProtoReflect.Descriptor instead.
 func (*UpdateMerchantUserStatusResp) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{41}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *UpdateMerchantUserStatusResp) GetBeforeStatus() int32 {
@@ -3437,7 +3654,7 @@ type ResetMerchantUserCredentialReq struct {
 
 func (x *ResetMerchantUserCredentialReq) Reset() {
 	*x = ResetMerchantUserCredentialReq{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[42]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3449,7 +3666,7 @@ func (x *ResetMerchantUserCredentialReq) String() string {
 func (*ResetMerchantUserCredentialReq) ProtoMessage() {}
 
 func (x *ResetMerchantUserCredentialReq) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[42]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3462,7 +3679,7 @@ func (x *ResetMerchantUserCredentialReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResetMerchantUserCredentialReq.ProtoReflect.Descriptor instead.
 func (*ResetMerchantUserCredentialReq) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{42}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *ResetMerchantUserCredentialReq) GetMerchantId() uint64 {
@@ -3520,7 +3737,7 @@ type ResetMerchantUserCredentialResp struct {
 
 func (x *ResetMerchantUserCredentialResp) Reset() {
 	*x = ResetMerchantUserCredentialResp{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[43]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3532,7 +3749,7 @@ func (x *ResetMerchantUserCredentialResp) String() string {
 func (*ResetMerchantUserCredentialResp) ProtoMessage() {}
 
 func (x *ResetMerchantUserCredentialResp) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[43]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3545,7 +3762,7 @@ func (x *ResetMerchantUserCredentialResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResetMerchantUserCredentialResp.ProtoReflect.Descriptor instead.
 func (*ResetMerchantUserCredentialResp) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{43}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *ResetMerchantUserCredentialResp) GetUserId() uint64 {
@@ -3597,7 +3814,7 @@ type MerchantAppInfo struct {
 
 func (x *MerchantAppInfo) Reset() {
 	*x = MerchantAppInfo{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[44]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3609,7 +3826,7 @@ func (x *MerchantAppInfo) String() string {
 func (*MerchantAppInfo) ProtoMessage() {}
 
 func (x *MerchantAppInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[44]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3622,7 +3839,7 @@ func (x *MerchantAppInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MerchantAppInfo.ProtoReflect.Descriptor instead.
 func (*MerchantAppInfo) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{44}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *MerchantAppInfo) GetId() uint64 {
@@ -3720,7 +3937,7 @@ type ListMerchantAppsReq struct {
 
 func (x *ListMerchantAppsReq) Reset() {
 	*x = ListMerchantAppsReq{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[45]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3732,7 +3949,7 @@ func (x *ListMerchantAppsReq) String() string {
 func (*ListMerchantAppsReq) ProtoMessage() {}
 
 func (x *ListMerchantAppsReq) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[45]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3745,7 +3962,7 @@ func (x *ListMerchantAppsReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMerchantAppsReq.ProtoReflect.Descriptor instead.
 func (*ListMerchantAppsReq) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{45}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *ListMerchantAppsReq) GetMerchantId() uint64 {
@@ -3772,7 +3989,7 @@ type ListMerchantAppsResp struct {
 
 func (x *ListMerchantAppsResp) Reset() {
 	*x = ListMerchantAppsResp{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[46]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3784,7 +4001,7 @@ func (x *ListMerchantAppsResp) String() string {
 func (*ListMerchantAppsResp) ProtoMessage() {}
 
 func (x *ListMerchantAppsResp) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[46]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3797,7 +4014,7 @@ func (x *ListMerchantAppsResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMerchantAppsResp.ProtoReflect.Descriptor instead.
 func (*ListMerchantAppsResp) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{46}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *ListMerchantAppsResp) GetItems() []*MerchantAppInfo {
@@ -3827,7 +4044,7 @@ type UpsertMerchantAppReq struct {
 
 func (x *UpsertMerchantAppReq) Reset() {
 	*x = UpsertMerchantAppReq{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[47]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3839,7 +4056,7 @@ func (x *UpsertMerchantAppReq) String() string {
 func (*UpsertMerchantAppReq) ProtoMessage() {}
 
 func (x *UpsertMerchantAppReq) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[47]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3852,7 +4069,7 @@ func (x *UpsertMerchantAppReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpsertMerchantAppReq.ProtoReflect.Descriptor instead.
 func (*UpsertMerchantAppReq) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{47}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *UpsertMerchantAppReq) GetId() uint64 {
@@ -3942,7 +4159,7 @@ type UpsertMerchantAppResp struct {
 
 func (x *UpsertMerchantAppResp) Reset() {
 	*x = UpsertMerchantAppResp{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[48]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3954,7 +4171,7 @@ func (x *UpsertMerchantAppResp) String() string {
 func (*UpsertMerchantAppResp) ProtoMessage() {}
 
 func (x *UpsertMerchantAppResp) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[48]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3967,7 +4184,7 @@ func (x *UpsertMerchantAppResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpsertMerchantAppResp.ProtoReflect.Descriptor instead.
 func (*UpsertMerchantAppResp) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{48}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *UpsertMerchantAppResp) GetApp() *MerchantAppInfo {
@@ -4000,7 +4217,7 @@ type MerchantLoginLogInfo struct {
 
 func (x *MerchantLoginLogInfo) Reset() {
 	*x = MerchantLoginLogInfo{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[49]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4012,7 +4229,7 @@ func (x *MerchantLoginLogInfo) String() string {
 func (*MerchantLoginLogInfo) ProtoMessage() {}
 
 func (x *MerchantLoginLogInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[49]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4025,7 +4242,7 @@ func (x *MerchantLoginLogInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MerchantLoginLogInfo.ProtoReflect.Descriptor instead.
 func (*MerchantLoginLogInfo) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{49}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *MerchantLoginLogInfo) GetId() uint64 {
@@ -4143,7 +4360,7 @@ type ListMerchantLoginLogsReq struct {
 
 func (x *ListMerchantLoginLogsReq) Reset() {
 	*x = ListMerchantLoginLogsReq{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[50]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4155,7 +4372,7 @@ func (x *ListMerchantLoginLogsReq) String() string {
 func (*ListMerchantLoginLogsReq) ProtoMessage() {}
 
 func (x *ListMerchantLoginLogsReq) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[50]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4168,7 +4385,7 @@ func (x *ListMerchantLoginLogsReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMerchantLoginLogsReq.ProtoReflect.Descriptor instead.
 func (*ListMerchantLoginLogsReq) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{50}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *ListMerchantLoginLogsReq) GetPage() int64 {
@@ -4238,7 +4455,7 @@ type ListMerchantLoginLogsResp struct {
 
 func (x *ListMerchantLoginLogsResp) Reset() {
 	*x = ListMerchantLoginLogsResp{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[51]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4250,7 +4467,7 @@ func (x *ListMerchantLoginLogsResp) String() string {
 func (*ListMerchantLoginLogsResp) ProtoMessage() {}
 
 func (x *ListMerchantLoginLogsResp) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[51]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4263,7 +4480,7 @@ func (x *ListMerchantLoginLogsResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMerchantLoginLogsResp.ProtoReflect.Descriptor instead.
 func (*ListMerchantLoginLogsResp) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{51}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *ListMerchantLoginLogsResp) GetTotal() int64 {
@@ -4306,7 +4523,7 @@ type MerchantOperateLogInfo struct {
 
 func (x *MerchantOperateLogInfo) Reset() {
 	*x = MerchantOperateLogInfo{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[52]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4318,7 +4535,7 @@ func (x *MerchantOperateLogInfo) String() string {
 func (*MerchantOperateLogInfo) ProtoMessage() {}
 
 func (x *MerchantOperateLogInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[52]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4331,7 +4548,7 @@ func (x *MerchantOperateLogInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MerchantOperateLogInfo.ProtoReflect.Descriptor instead.
 func (*MerchantOperateLogInfo) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{52}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *MerchantOperateLogInfo) GetId() uint64 {
@@ -4471,7 +4688,7 @@ type ListMerchantOperateLogsReq struct {
 
 func (x *ListMerchantOperateLogsReq) Reset() {
 	*x = ListMerchantOperateLogsReq{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[53]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4483,7 +4700,7 @@ func (x *ListMerchantOperateLogsReq) String() string {
 func (*ListMerchantOperateLogsReq) ProtoMessage() {}
 
 func (x *ListMerchantOperateLogsReq) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[53]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4496,7 +4713,7 @@ func (x *ListMerchantOperateLogsReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMerchantOperateLogsReq.ProtoReflect.Descriptor instead.
 func (*ListMerchantOperateLogsReq) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{53}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *ListMerchantOperateLogsReq) GetPage() int64 {
@@ -4573,7 +4790,7 @@ type ListMerchantOperateLogsResp struct {
 
 func (x *ListMerchantOperateLogsResp) Reset() {
 	*x = ListMerchantOperateLogsResp{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[54]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4585,7 +4802,7 @@ func (x *ListMerchantOperateLogsResp) String() string {
 func (*ListMerchantOperateLogsResp) ProtoMessage() {}
 
 func (x *ListMerchantOperateLogsResp) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[54]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4598,7 +4815,7 @@ func (x *ListMerchantOperateLogsResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMerchantOperateLogsResp.ProtoReflect.Descriptor instead.
 func (*ListMerchantOperateLogsResp) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{54}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *ListMerchantOperateLogsResp) GetTotal() int64 {
@@ -4637,7 +4854,7 @@ type MerchantStatusLogInfo struct {
 
 func (x *MerchantStatusLogInfo) Reset() {
 	*x = MerchantStatusLogInfo{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[55]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4649,7 +4866,7 @@ func (x *MerchantStatusLogInfo) String() string {
 func (*MerchantStatusLogInfo) ProtoMessage() {}
 
 func (x *MerchantStatusLogInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[55]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4662,7 +4879,7 @@ func (x *MerchantStatusLogInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MerchantStatusLogInfo.ProtoReflect.Descriptor instead.
 func (*MerchantStatusLogInfo) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{55}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *MerchantStatusLogInfo) GetId() uint64 {
@@ -4772,7 +4989,7 @@ type ListMerchantStatusLogsReq struct {
 
 func (x *ListMerchantStatusLogsReq) Reset() {
 	*x = ListMerchantStatusLogsReq{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[56]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4784,7 +5001,7 @@ func (x *ListMerchantStatusLogsReq) String() string {
 func (*ListMerchantStatusLogsReq) ProtoMessage() {}
 
 func (x *ListMerchantStatusLogsReq) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[56]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4797,7 +5014,7 @@ func (x *ListMerchantStatusLogsReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMerchantStatusLogsReq.ProtoReflect.Descriptor instead.
 func (*ListMerchantStatusLogsReq) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{56}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *ListMerchantStatusLogsReq) GetPage() int64 {
@@ -4860,7 +5077,7 @@ type ListMerchantStatusLogsResp struct {
 
 func (x *ListMerchantStatusLogsResp) Reset() {
 	*x = ListMerchantStatusLogsResp{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[57]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4872,7 +5089,7 @@ func (x *ListMerchantStatusLogsResp) String() string {
 func (*ListMerchantStatusLogsResp) ProtoMessage() {}
 
 func (x *ListMerchantStatusLogsResp) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[57]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4885,7 +5102,7 @@ func (x *ListMerchantStatusLogsResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMerchantStatusLogsResp.ProtoReflect.Descriptor instead.
 func (*ListMerchantStatusLogsResp) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{57}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *ListMerchantStatusLogsResp) GetTotal() int64 {
@@ -4934,7 +5151,7 @@ type MerchantKYBInfo struct {
 
 func (x *MerchantKYBInfo) Reset() {
 	*x = MerchantKYBInfo{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[58]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4946,7 +5163,7 @@ func (x *MerchantKYBInfo) String() string {
 func (*MerchantKYBInfo) ProtoMessage() {}
 
 func (x *MerchantKYBInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[58]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4959,7 +5176,7 @@ func (x *MerchantKYBInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MerchantKYBInfo.ProtoReflect.Descriptor instead.
 func (*MerchantKYBInfo) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{58}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *MerchantKYBInfo) GetId() uint64 {
@@ -5138,7 +5355,7 @@ type ListMerchantKYBsReq struct {
 
 func (x *ListMerchantKYBsReq) Reset() {
 	*x = ListMerchantKYBsReq{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[59]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5150,7 +5367,7 @@ func (x *ListMerchantKYBsReq) String() string {
 func (*ListMerchantKYBsReq) ProtoMessage() {}
 
 func (x *ListMerchantKYBsReq) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[59]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5163,7 +5380,7 @@ func (x *ListMerchantKYBsReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMerchantKYBsReq.ProtoReflect.Descriptor instead.
 func (*ListMerchantKYBsReq) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{59}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *ListMerchantKYBsReq) GetPage() int64 {
@@ -5225,7 +5442,7 @@ type ListMerchantKYBsResp struct {
 
 func (x *ListMerchantKYBsResp) Reset() {
 	*x = ListMerchantKYBsResp{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[60]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5237,7 +5454,7 @@ func (x *ListMerchantKYBsResp) String() string {
 func (*ListMerchantKYBsResp) ProtoMessage() {}
 
 func (x *ListMerchantKYBsResp) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[60]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5250,7 +5467,7 @@ func (x *ListMerchantKYBsResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMerchantKYBsResp.ProtoReflect.Descriptor instead.
 func (*ListMerchantKYBsResp) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{60}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *ListMerchantKYBsResp) GetTotal() int64 {
@@ -5276,7 +5493,7 @@ type GetMerchantKYBReq struct {
 
 func (x *GetMerchantKYBReq) Reset() {
 	*x = GetMerchantKYBReq{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[61]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5288,7 +5505,7 @@ func (x *GetMerchantKYBReq) String() string {
 func (*GetMerchantKYBReq) ProtoMessage() {}
 
 func (x *GetMerchantKYBReq) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[61]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5301,7 +5518,7 @@ func (x *GetMerchantKYBReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMerchantKYBReq.ProtoReflect.Descriptor instead.
 func (*GetMerchantKYBReq) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{61}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *GetMerchantKYBReq) GetMerchantId() uint64 {
@@ -5321,7 +5538,7 @@ type GetMerchantKYBResp struct {
 
 func (x *GetMerchantKYBResp) Reset() {
 	*x = GetMerchantKYBResp{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[62]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5333,7 +5550,7 @@ func (x *GetMerchantKYBResp) String() string {
 func (*GetMerchantKYBResp) ProtoMessage() {}
 
 func (x *GetMerchantKYBResp) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[62]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5346,7 +5563,7 @@ func (x *GetMerchantKYBResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMerchantKYBResp.ProtoReflect.Descriptor instead.
 func (*GetMerchantKYBResp) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{62}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *GetMerchantKYBResp) GetExists() bool {
@@ -5387,7 +5604,7 @@ type UpsertMerchantKYBReq struct {
 
 func (x *UpsertMerchantKYBReq) Reset() {
 	*x = UpsertMerchantKYBReq{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[63]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5399,7 +5616,7 @@ func (x *UpsertMerchantKYBReq) String() string {
 func (*UpsertMerchantKYBReq) ProtoMessage() {}
 
 func (x *UpsertMerchantKYBReq) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[63]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5412,7 +5629,7 @@ func (x *UpsertMerchantKYBReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpsertMerchantKYBReq.ProtoReflect.Descriptor instead.
 func (*UpsertMerchantKYBReq) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{63}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *UpsertMerchantKYBReq) GetMerchantId() uint64 {
@@ -5536,7 +5753,7 @@ type UpsertMerchantKYBResp struct {
 
 func (x *UpsertMerchantKYBResp) Reset() {
 	*x = UpsertMerchantKYBResp{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[64]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5548,7 +5765,7 @@ func (x *UpsertMerchantKYBResp) String() string {
 func (*UpsertMerchantKYBResp) ProtoMessage() {}
 
 func (x *UpsertMerchantKYBResp) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[64]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5561,7 +5778,7 @@ func (x *UpsertMerchantKYBResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpsertMerchantKYBResp.ProtoReflect.Descriptor instead.
 func (*UpsertMerchantKYBResp) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{64}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *UpsertMerchantKYBResp) GetKyb() *MerchantKYBInfo {
@@ -5583,7 +5800,7 @@ type ReviewMerchantKYBReq struct {
 
 func (x *ReviewMerchantKYBReq) Reset() {
 	*x = ReviewMerchantKYBReq{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[65]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5595,7 +5812,7 @@ func (x *ReviewMerchantKYBReq) String() string {
 func (*ReviewMerchantKYBReq) ProtoMessage() {}
 
 func (x *ReviewMerchantKYBReq) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[65]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5608,7 +5825,7 @@ func (x *ReviewMerchantKYBReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReviewMerchantKYBReq.ProtoReflect.Descriptor instead.
 func (*ReviewMerchantKYBReq) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{65}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{67}
 }
 
 func (x *ReviewMerchantKYBReq) GetMerchantId() uint64 {
@@ -5648,7 +5865,7 @@ type ReviewMerchantKYBResp struct {
 
 func (x *ReviewMerchantKYBResp) Reset() {
 	*x = ReviewMerchantKYBResp{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[66]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5660,7 +5877,7 @@ func (x *ReviewMerchantKYBResp) String() string {
 func (*ReviewMerchantKYBResp) ProtoMessage() {}
 
 func (x *ReviewMerchantKYBResp) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[66]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5673,7 +5890,7 @@ func (x *ReviewMerchantKYBResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReviewMerchantKYBResp.ProtoReflect.Descriptor instead.
 func (*ReviewMerchantKYBResp) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{66}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{68}
 }
 
 func (x *ReviewMerchantKYBResp) GetKyb() *MerchantKYBInfo {
@@ -5704,7 +5921,7 @@ type MerchantConfigTemplateInfo struct {
 
 func (x *MerchantConfigTemplateInfo) Reset() {
 	*x = MerchantConfigTemplateInfo{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[67]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[69]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5716,7 +5933,7 @@ func (x *MerchantConfigTemplateInfo) String() string {
 func (*MerchantConfigTemplateInfo) ProtoMessage() {}
 
 func (x *MerchantConfigTemplateInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[67]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[69]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5729,7 +5946,7 @@ func (x *MerchantConfigTemplateInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MerchantConfigTemplateInfo.ProtoReflect.Descriptor instead.
 func (*MerchantConfigTemplateInfo) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{67}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{69}
 }
 
 func (x *MerchantConfigTemplateInfo) GetId() uint64 {
@@ -5828,7 +6045,7 @@ type ListMerchantTemplatesReq struct {
 
 func (x *ListMerchantTemplatesReq) Reset() {
 	*x = ListMerchantTemplatesReq{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[68]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[70]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5840,7 +6057,7 @@ func (x *ListMerchantTemplatesReq) String() string {
 func (*ListMerchantTemplatesReq) ProtoMessage() {}
 
 func (x *ListMerchantTemplatesReq) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[68]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[70]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5853,7 +6070,7 @@ func (x *ListMerchantTemplatesReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMerchantTemplatesReq.ProtoReflect.Descriptor instead.
 func (*ListMerchantTemplatesReq) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{68}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{70}
 }
 
 func (x *ListMerchantTemplatesReq) GetPage() int64 {
@@ -5894,7 +6111,7 @@ type ListMerchantTemplatesResp struct {
 
 func (x *ListMerchantTemplatesResp) Reset() {
 	*x = ListMerchantTemplatesResp{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[69]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[71]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5906,7 +6123,7 @@ func (x *ListMerchantTemplatesResp) String() string {
 func (*ListMerchantTemplatesResp) ProtoMessage() {}
 
 func (x *ListMerchantTemplatesResp) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[69]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[71]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5919,7 +6136,7 @@ func (x *ListMerchantTemplatesResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMerchantTemplatesResp.ProtoReflect.Descriptor instead.
 func (*ListMerchantTemplatesResp) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{69}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{71}
 }
 
 func (x *ListMerchantTemplatesResp) GetTotal() int64 {
@@ -5951,7 +6168,7 @@ type UpsertMerchantTemplateReq struct {
 
 func (x *UpsertMerchantTemplateReq) Reset() {
 	*x = UpsertMerchantTemplateReq{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[70]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[72]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5963,7 +6180,7 @@ func (x *UpsertMerchantTemplateReq) String() string {
 func (*UpsertMerchantTemplateReq) ProtoMessage() {}
 
 func (x *UpsertMerchantTemplateReq) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[70]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[72]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5976,7 +6193,7 @@ func (x *UpsertMerchantTemplateReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpsertMerchantTemplateReq.ProtoReflect.Descriptor instead.
 func (*UpsertMerchantTemplateReq) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{70}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{72}
 }
 
 func (x *UpsertMerchantTemplateReq) GetId() uint64 {
@@ -6037,7 +6254,7 @@ type UpsertMerchantTemplateResp struct {
 
 func (x *UpsertMerchantTemplateResp) Reset() {
 	*x = UpsertMerchantTemplateResp{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[71]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[73]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6049,7 +6266,7 @@ func (x *UpsertMerchantTemplateResp) String() string {
 func (*UpsertMerchantTemplateResp) ProtoMessage() {}
 
 func (x *UpsertMerchantTemplateResp) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[71]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[73]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6062,7 +6279,7 @@ func (x *UpsertMerchantTemplateResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpsertMerchantTemplateResp.ProtoReflect.Descriptor instead.
 func (*UpsertMerchantTemplateResp) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{71}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{73}
 }
 
 func (x *UpsertMerchantTemplateResp) GetTemplate() *MerchantConfigTemplateInfo {
@@ -6082,7 +6299,7 @@ type DeleteMerchantTemplateReq struct {
 
 func (x *DeleteMerchantTemplateReq) Reset() {
 	*x = DeleteMerchantTemplateReq{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[72]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[74]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6094,7 +6311,7 @@ func (x *DeleteMerchantTemplateReq) String() string {
 func (*DeleteMerchantTemplateReq) ProtoMessage() {}
 
 func (x *DeleteMerchantTemplateReq) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[72]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[74]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6107,7 +6324,7 @@ func (x *DeleteMerchantTemplateReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteMerchantTemplateReq.ProtoReflect.Descriptor instead.
 func (*DeleteMerchantTemplateReq) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{72}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{74}
 }
 
 func (x *DeleteMerchantTemplateReq) GetId() uint64 {
@@ -6133,7 +6350,7 @@ type DeleteMerchantTemplateResp struct {
 
 func (x *DeleteMerchantTemplateResp) Reset() {
 	*x = DeleteMerchantTemplateResp{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[73]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[75]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6145,7 +6362,7 @@ func (x *DeleteMerchantTemplateResp) String() string {
 func (*DeleteMerchantTemplateResp) ProtoMessage() {}
 
 func (x *DeleteMerchantTemplateResp) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[73]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[75]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6158,7 +6375,7 @@ func (x *DeleteMerchantTemplateResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteMerchantTemplateResp.ProtoReflect.Descriptor instead.
 func (*DeleteMerchantTemplateResp) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{73}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{75}
 }
 
 func (x *DeleteMerchantTemplateResp) GetDeleted() bool {
@@ -6177,7 +6394,7 @@ type IncrementTemplateUsageReq struct {
 
 func (x *IncrementTemplateUsageReq) Reset() {
 	*x = IncrementTemplateUsageReq{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[74]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[76]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6189,7 +6406,7 @@ func (x *IncrementTemplateUsageReq) String() string {
 func (*IncrementTemplateUsageReq) ProtoMessage() {}
 
 func (x *IncrementTemplateUsageReq) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[74]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[76]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6202,7 +6419,7 @@ func (x *IncrementTemplateUsageReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IncrementTemplateUsageReq.ProtoReflect.Descriptor instead.
 func (*IncrementTemplateUsageReq) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{74}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{76}
 }
 
 func (x *IncrementTemplateUsageReq) GetId() uint64 {
@@ -6221,7 +6438,7 @@ type IncrementTemplateUsageResp struct {
 
 func (x *IncrementTemplateUsageResp) Reset() {
 	*x = IncrementTemplateUsageResp{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[75]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[77]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6233,7 +6450,7 @@ func (x *IncrementTemplateUsageResp) String() string {
 func (*IncrementTemplateUsageResp) ProtoMessage() {}
 
 func (x *IncrementTemplateUsageResp) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[75]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[77]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6246,7 +6463,7 @@ func (x *IncrementTemplateUsageResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IncrementTemplateUsageResp.ProtoReflect.Descriptor instead.
 func (*IncrementTemplateUsageResp) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{75}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{77}
 }
 
 func (x *IncrementTemplateUsageResp) GetUsedCount() uint32 {
@@ -6283,7 +6500,7 @@ type MerchantBatchTaskInfo struct {
 
 func (x *MerchantBatchTaskInfo) Reset() {
 	*x = MerchantBatchTaskInfo{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[76]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[78]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6295,7 +6512,7 @@ func (x *MerchantBatchTaskInfo) String() string {
 func (*MerchantBatchTaskInfo) ProtoMessage() {}
 
 func (x *MerchantBatchTaskInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[76]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[78]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6308,7 +6525,7 @@ func (x *MerchantBatchTaskInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MerchantBatchTaskInfo.ProtoReflect.Descriptor instead.
 func (*MerchantBatchTaskInfo) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{76}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{78}
 }
 
 func (x *MerchantBatchTaskInfo) GetId() uint64 {
@@ -6457,7 +6674,7 @@ type MerchantBatchTaskItemInfo struct {
 
 func (x *MerchantBatchTaskItemInfo) Reset() {
 	*x = MerchantBatchTaskItemInfo{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[77]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[79]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6469,7 +6686,7 @@ func (x *MerchantBatchTaskItemInfo) String() string {
 func (*MerchantBatchTaskItemInfo) ProtoMessage() {}
 
 func (x *MerchantBatchTaskItemInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[77]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[79]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6482,7 +6699,7 @@ func (x *MerchantBatchTaskItemInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MerchantBatchTaskItemInfo.ProtoReflect.Descriptor instead.
 func (*MerchantBatchTaskItemInfo) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{77}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{79}
 }
 
 func (x *MerchantBatchTaskItemInfo) GetId() uint64 {
@@ -6578,7 +6795,7 @@ type CreateMerchantBatchTaskReq struct {
 
 func (x *CreateMerchantBatchTaskReq) Reset() {
 	*x = CreateMerchantBatchTaskReq{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[78]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[80]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6590,7 +6807,7 @@ func (x *CreateMerchantBatchTaskReq) String() string {
 func (*CreateMerchantBatchTaskReq) ProtoMessage() {}
 
 func (x *CreateMerchantBatchTaskReq) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[78]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[80]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6603,7 +6820,7 @@ func (x *CreateMerchantBatchTaskReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateMerchantBatchTaskReq.ProtoReflect.Descriptor instead.
 func (*CreateMerchantBatchTaskReq) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{78}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{80}
 }
 
 func (x *CreateMerchantBatchTaskReq) GetBatchNo() string {
@@ -6672,7 +6889,7 @@ type CreateMerchantBatchTaskResp struct {
 
 func (x *CreateMerchantBatchTaskResp) Reset() {
 	*x = CreateMerchantBatchTaskResp{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[79]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[81]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6684,7 +6901,7 @@ func (x *CreateMerchantBatchTaskResp) String() string {
 func (*CreateMerchantBatchTaskResp) ProtoMessage() {}
 
 func (x *CreateMerchantBatchTaskResp) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[79]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[81]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6697,7 +6914,7 @@ func (x *CreateMerchantBatchTaskResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateMerchantBatchTaskResp.ProtoReflect.Descriptor instead.
 func (*CreateMerchantBatchTaskResp) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{79}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{81}
 }
 
 func (x *CreateMerchantBatchTaskResp) GetTask() *MerchantBatchTaskInfo {
@@ -6727,7 +6944,7 @@ type ListMerchantBatchTasksReq struct {
 
 func (x *ListMerchantBatchTasksReq) Reset() {
 	*x = ListMerchantBatchTasksReq{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[80]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[82]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6739,7 +6956,7 @@ func (x *ListMerchantBatchTasksReq) String() string {
 func (*ListMerchantBatchTasksReq) ProtoMessage() {}
 
 func (x *ListMerchantBatchTasksReq) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[80]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[82]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6752,7 +6969,7 @@ func (x *ListMerchantBatchTasksReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMerchantBatchTasksReq.ProtoReflect.Descriptor instead.
 func (*ListMerchantBatchTasksReq) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{80}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{82}
 }
 
 func (x *ListMerchantBatchTasksReq) GetPage() int64 {
@@ -6800,7 +7017,7 @@ type ListMerchantBatchTasksResp struct {
 
 func (x *ListMerchantBatchTasksResp) Reset() {
 	*x = ListMerchantBatchTasksResp{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[81]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[83]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6812,7 +7029,7 @@ func (x *ListMerchantBatchTasksResp) String() string {
 func (*ListMerchantBatchTasksResp) ProtoMessage() {}
 
 func (x *ListMerchantBatchTasksResp) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[81]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[83]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6825,7 +7042,7 @@ func (x *ListMerchantBatchTasksResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMerchantBatchTasksResp.ProtoReflect.Descriptor instead.
 func (*ListMerchantBatchTasksResp) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{81}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{83}
 }
 
 func (x *ListMerchantBatchTasksResp) GetTotal() int64 {
@@ -6851,7 +7068,7 @@ type GetMerchantBatchTaskReq struct {
 
 func (x *GetMerchantBatchTaskReq) Reset() {
 	*x = GetMerchantBatchTaskReq{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[82]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[84]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6863,7 +7080,7 @@ func (x *GetMerchantBatchTaskReq) String() string {
 func (*GetMerchantBatchTaskReq) ProtoMessage() {}
 
 func (x *GetMerchantBatchTaskReq) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[82]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[84]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6876,7 +7093,7 @@ func (x *GetMerchantBatchTaskReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMerchantBatchTaskReq.ProtoReflect.Descriptor instead.
 func (*GetMerchantBatchTaskReq) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{82}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{84}
 }
 
 func (x *GetMerchantBatchTaskReq) GetBatchNo() string {
@@ -6896,7 +7113,7 @@ type GetMerchantBatchTaskResp struct {
 
 func (x *GetMerchantBatchTaskResp) Reset() {
 	*x = GetMerchantBatchTaskResp{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[83]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[85]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6908,7 +7125,7 @@ func (x *GetMerchantBatchTaskResp) String() string {
 func (*GetMerchantBatchTaskResp) ProtoMessage() {}
 
 func (x *GetMerchantBatchTaskResp) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[83]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[85]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6921,7 +7138,7 @@ func (x *GetMerchantBatchTaskResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMerchantBatchTaskResp.ProtoReflect.Descriptor instead.
 func (*GetMerchantBatchTaskResp) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{83}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{85}
 }
 
 func (x *GetMerchantBatchTaskResp) GetTask() *MerchantBatchTaskInfo {
@@ -6951,7 +7168,7 @@ type BatchTaskItemResult struct {
 
 func (x *BatchTaskItemResult) Reset() {
 	*x = BatchTaskItemResult{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[84]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[86]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6963,7 +7180,7 @@ func (x *BatchTaskItemResult) String() string {
 func (*BatchTaskItemResult) ProtoMessage() {}
 
 func (x *BatchTaskItemResult) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[84]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[86]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6976,7 +7193,7 @@ func (x *BatchTaskItemResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BatchTaskItemResult.ProtoReflect.Descriptor instead.
 func (*BatchTaskItemResult) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{84}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{86}
 }
 
 func (x *BatchTaskItemResult) GetMerchantId() uint64 {
@@ -7027,7 +7244,7 @@ type FinalizeMerchantBatchTaskReq struct {
 
 func (x *FinalizeMerchantBatchTaskReq) Reset() {
 	*x = FinalizeMerchantBatchTaskReq{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[85]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[87]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7039,7 +7256,7 @@ func (x *FinalizeMerchantBatchTaskReq) String() string {
 func (*FinalizeMerchantBatchTaskReq) ProtoMessage() {}
 
 func (x *FinalizeMerchantBatchTaskReq) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[85]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[87]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7052,7 +7269,7 @@ func (x *FinalizeMerchantBatchTaskReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FinalizeMerchantBatchTaskReq.ProtoReflect.Descriptor instead.
 func (*FinalizeMerchantBatchTaskReq) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{85}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{87}
 }
 
 func (x *FinalizeMerchantBatchTaskReq) GetBatchNo() string {
@@ -7100,7 +7317,7 @@ type FinalizeMerchantBatchTaskResp struct {
 
 func (x *FinalizeMerchantBatchTaskResp) Reset() {
 	*x = FinalizeMerchantBatchTaskResp{}
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[86]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[88]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7112,7 +7329,7 @@ func (x *FinalizeMerchantBatchTaskResp) String() string {
 func (*FinalizeMerchantBatchTaskResp) ProtoMessage() {}
 
 func (x *FinalizeMerchantBatchTaskResp) ProtoReflect() protoreflect.Message {
-	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[86]
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[88]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7125,7 +7342,7 @@ func (x *FinalizeMerchantBatchTaskResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FinalizeMerchantBatchTaskResp.ProtoReflect.Descriptor instead.
 func (*FinalizeMerchantBatchTaskResp) Descriptor() ([]byte, []int) {
-	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{86}
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{88}
 }
 
 func (x *FinalizeMerchantBatchTaskResp) GetTask() *MerchantBatchTaskInfo {
@@ -7142,6 +7359,75 @@ func (x *FinalizeMerchantBatchTaskResp) GetItems() []*MerchantBatchTaskItemInfo 
 	return nil
 }
 
+// 商户单币种独立业务权限开关（对应 t_merchant_currency）。
+type MerchantCurrencyPermission struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	Currency        string                 `protobuf:"bytes,1,opt,name=currency,proto3" json:"currency,omitempty"`
+	PayinEnabled    bool                   `protobuf:"varint,2,opt,name=payin_enabled,json=payinEnabled,proto3" json:"payin_enabled,omitempty"`
+	PayoutEnabled   bool                   `protobuf:"varint,3,opt,name=payout_enabled,json=payoutEnabled,proto3" json:"payout_enabled,omitempty"`
+	WithdrawEnabled bool                   `protobuf:"varint,4,opt,name=withdraw_enabled,json=withdrawEnabled,proto3" json:"withdraw_enabled,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *MerchantCurrencyPermission) Reset() {
+	*x = MerchantCurrencyPermission{}
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[89]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MerchantCurrencyPermission) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MerchantCurrencyPermission) ProtoMessage() {}
+
+func (x *MerchantCurrencyPermission) ProtoReflect() protoreflect.Message {
+	mi := &file_app_merchant_rpc_merchant_proto_msgTypes[89]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MerchantCurrencyPermission.ProtoReflect.Descriptor instead.
+func (*MerchantCurrencyPermission) Descriptor() ([]byte, []int) {
+	return file_app_merchant_rpc_merchant_proto_rawDescGZIP(), []int{89}
+}
+
+func (x *MerchantCurrencyPermission) GetCurrency() string {
+	if x != nil {
+		return x.Currency
+	}
+	return ""
+}
+
+func (x *MerchantCurrencyPermission) GetPayinEnabled() bool {
+	if x != nil {
+		return x.PayinEnabled
+	}
+	return false
+}
+
+func (x *MerchantCurrencyPermission) GetPayoutEnabled() bool {
+	if x != nil {
+		return x.PayoutEnabled
+	}
+	return false
+}
+
+func (x *MerchantCurrencyPermission) GetWithdrawEnabled() bool {
+	if x != nil {
+		return x.WithdrawEnabled
+	}
+	return false
+}
+
 var File_app_merchant_rpc_merchant_proto protoreflect.FileDescriptor
 
 const file_app_merchant_rpc_merchant_proto_rawDesc = "" +
@@ -7152,7 +7438,7 @@ const file_app_merchant_rpc_merchant_proto_rawDesc = "" +
 	"\n" +
 	"group_code\x18\x02 \x01(\tR\tgroupCode\x12\x1d\n" +
 	"\n" +
-	"group_name\x18\x03 \x01(\tR\tgroupName\"\x8c\a\n" +
+	"group_name\x18\x03 \x01(\tR\tgroupName\"\x84\b\n" +
 	"\fMerchantInfo\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x1f\n" +
 	"\vmerchant_no\x18\x02 \x01(\tR\n" +
@@ -7190,12 +7476,15 @@ const file_app_merchant_rpc_merchant_proto_rawDesc = "" +
 	"\n" +
 	"currencies\x18\x1b \x03(\tR\n" +
 	"currencies\x124\n" +
-	"\x06groups\x18\x1c \x03(\v2\x1c.merchant.MerchantGroupBriefR\x06groups\"\x9b\x01\n" +
+	"\x06groups\x18\x1c \x03(\v2\x1c.merchant.MerchantGroupBriefR\x06groups\x12\x1d\n" +
+	"\n" +
+	"kyb_status\x18\x1d \x01(\x05R\tkybStatus\x12W\n" +
+	"\x14currency_permissions\x18\x1e \x03(\v2$.merchant.MerchantCurrencyPermissionR\x13currencyPermissions\"\x9b\x01\n" +
 	"\x15InitialUserCredential\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\x04R\x06userId\x12\x1b\n" +
 	"\tuser_name\x18\x02 \x01(\tR\buserName\x12%\n" +
 	"\x0elogin_password\x18\x03 \x01(\tR\rloginPassword\x12%\n" +
-	"\x0efunds_password\x18\x04 \x01(\tR\rfundsPassword\"\xeb\x05\n" +
+	"\x0efunds_password\x18\x04 \x01(\tR\rfundsPassword\"\xc4\x06\n" +
 	"\x11CreateMerchantReq\x12\x1f\n" +
 	"\vmerchant_no\x18\x01 \x01(\tR\n" +
 	"merchantNo\x12#\n" +
@@ -7224,14 +7513,15 @@ const file_app_merchant_rpc_merchant_proto_rawDesc = "" +
 	"\tgroup_ids\x18\x13 \x03(\x04R\bgroupIds\x12.\n" +
 	"\x13enable_ip_whitelist\x18\x14 \x01(\bR\x11enableIpWhitelist\x12!\n" +
 	"\fip_whitelist\x18\x15 \x01(\tR\vipWhitelist\x12,\n" +
-	"\x12create_master_user\x18\x16 \x01(\bR\x10createMasterUser\"\x8c\x01\n" +
+	"\x12create_master_user\x18\x16 \x01(\bR\x10createMasterUser\x12W\n" +
+	"\x14currency_permissions\x18\x17 \x03(\v2$.merchant.MerchantCurrencyPermissionR\x13currencyPermissions\"\x8c\x01\n" +
 	"\x12CreateMerchantResp\x122\n" +
 	"\bmerchant\x18\x01 \x01(\v2\x16.merchant.MerchantInfoR\bmerchant\x12B\n" +
 	"\finitial_user\x18\x02 \x01(\v2\x1f.merchant.InitialUserCredentialR\vinitialUser\"A\n" +
 	"\x0eGetMerchantReq\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x1f\n" +
 	"\vmerchant_no\x18\x02 \x01(\tR\n" +
-	"merchantNo\"\xc7\x02\n" +
+	"merchantNo\"\xa0\x03\n" +
 	"\x0fGetMerchantResp\x122\n" +
 	"\bmerchant\x18\x01 \x01(\v2\x16.merchant.MerchantInfoR\bmerchant\x12\x1e\n" +
 	"\n" +
@@ -7241,7 +7531,8 @@ const file_app_merchant_rpc_merchant_proto_rawDesc = "" +
 	"\tgroup_ids\x18\x04 \x03(\x04R\bgroupIds\x124\n" +
 	"\x06groups\x18\x05 \x03(\v2\x1c.merchant.MerchantGroupBriefR\x06groups\x12;\n" +
 	"\treferrers\x18\x06 \x03(\v2\x1d.merchant.ReferrerBindingInfoR\treferrers\x12-\n" +
-	"\x04apps\x18\a \x03(\v2\x19.merchant.MerchantAppInfoR\x04apps\"\x96\x03\n" +
+	"\x04apps\x18\a \x03(\v2\x19.merchant.MerchantAppInfoR\x04apps\x12W\n" +
+	"\x14currency_permissions\x18\b \x03(\v2$.merchant.MerchantCurrencyPermissionR\x13currencyPermissions\"\xe2\x03\n" +
 	"\x10ListMerchantsReq\x12\x12\n" +
 	"\x04page\x18\x01 \x01(\x03R\x04page\x12\x1b\n" +
 	"\tpage_size\x18\x02 \x01(\x03R\bpageSize\x12#\n" +
@@ -7258,10 +7549,30 @@ const file_app_merchant_rpc_merchant_proto_rawDesc = "" +
 	" \x01(\tR\tsortOrder\x12\x19\n" +
 	"\bgroup_id\x18\v \x01(\x04R\agroupId\x12\"\n" +
 	"\ragent_path_id\x18\f \x01(\x04R\vagentPathId\x12\x1a\n" +
-	"\bcurrency\x18\r \x01(\tR\bcurrency\"W\n" +
+	"\bcurrency\x18\r \x01(\tR\bcurrency\x12\x1f\n" +
+	"\vdirect_only\x18\x0e \x01(\bR\n" +
+	"directOnly\x12)\n" +
+	"\x10exclude_referrer\x18\x0f \x01(\bR\x0fexcludeReferrer\"W\n" +
 	"\x11ListMerchantsResp\x12\x14\n" +
 	"\x05total\x18\x01 \x01(\x03R\x05total\x12,\n" +
-	"\x05items\x18\x02 \x03(\v2\x16.merchant.MerchantInfoR\x05items\"\xb5\x01\n" +
+	"\x05items\x18\x02 \x03(\v2\x16.merchant.MerchantInfoR\x05items\"\x17\n" +
+	"\x15GetMerchantSummaryReq\"\xce\x03\n" +
+	"\x16GetMerchantSummaryResp\x12\x1f\n" +
+	"\vtotal_count\x18\x01 \x01(\x03R\n" +
+	"totalCount\x12%\n" +
+	"\x0emerchant_count\x18\x02 \x01(\x03R\rmerchantCount\x12\x1f\n" +
+	"\vagent_count\x18\x03 \x01(\x03R\n" +
+	"agentCount\x12!\n" +
+	"\factive_count\x18\x04 \x01(\x03R\vactiveCount\x12\x1d\n" +
+	"\n" +
+	"risk_count\x18\x05 \x01(\x03R\triskCount\x12#\n" +
+	"\robserve_count\x18\x06 \x01(\x03R\fobserveCount\x12%\n" +
+	"\x0ethrottle_count\x18\a \x01(\x03R\rthrottleCount\x12!\n" +
+	"\ffrozen_count\x18\b \x01(\x03R\vfrozenCount\x12*\n" +
+	"\x11kyb_pending_count\x18\t \x01(\x03R\x0fkybPendingCount\x12,\n" +
+	"\x12kyb_rejected_count\x18\n" +
+	" \x01(\x03R\x10kybRejectedCount\x12@\n" +
+	"\x1dfirst_pending_kyb_merchant_id\x18\v \x01(\x04R\x19firstPendingKybMerchantId\"\xb5\x01\n" +
 	"\x17UpdateMerchantStatusReq\x12\x1f\n" +
 	"\vmerchant_id\x18\x01 \x01(\x04R\n" +
 	"merchantId\x12#\n" +
@@ -7337,7 +7648,7 @@ const file_app_merchant_rpc_merchant_proto_rawDesc = "" +
 	"merchantNo\"K\n" +
 	"\x13CheckMerchantNoResp\x12\x1c\n" +
 	"\tavailable\x18\x01 \x01(\bR\tavailable\x12\x16\n" +
-	"\x06reason\x18\x02 \x01(\tR\x06reason\"\x9b\x05\n" +
+	"\x06reason\x18\x02 \x01(\tR\x06reason\"\xf4\x05\n" +
 	"\x11UpdateMerchantReq\x12\x1f\n" +
 	"\vmerchant_id\x18\x01 \x01(\x04R\n" +
 	"merchantId\x12#\n" +
@@ -7365,7 +7676,8 @@ const file_app_merchant_rpc_merchant_proto_rawDesc = "" +
 	"\tgroup_ids\x18\x12 \x03(\x04R\bgroupIds\x12\x1f\n" +
 	"\voperator_id\x18\x13 \x01(\x04R\n" +
 	"operatorId\x12\x1b\n" +
-	"\tclient_ip\x18\x14 \x01(\tR\bclientIp\"H\n" +
+	"\tclient_ip\x18\x14 \x01(\tR\bclientIp\x12W\n" +
+	"\x14currency_permissions\x18\x16 \x03(\v2$.merchant.MerchantCurrencyPermissionR\x13currencyPermissions\"H\n" +
 	"\x12UpdateMerchantResp\x122\n" +
 	"\bmerchant\x18\x01 \x01(\v2\x16.merchant.MerchantInfoR\bmerchant\"\xcd\x01\n" +
 	"\x19UpdateMerchantPortalIPReq\x12\x1f\n" +
@@ -7891,11 +8203,17 @@ const file_app_merchant_rpc_merchant_proto_rawDesc = "" +
 	"\fitem_results\x18\x05 \x03(\v2\x1d.merchant.BatchTaskItemResultR\vitemResults\"\x8f\x01\n" +
 	"\x1dFinalizeMerchantBatchTaskResp\x123\n" +
 	"\x04task\x18\x01 \x01(\v2\x1f.merchant.MerchantBatchTaskInfoR\x04task\x129\n" +
-	"\x05items\x18\x02 \x03(\v2#.merchant.MerchantBatchTaskItemInfoR\x05items2\xdc\x19\n" +
+	"\x05items\x18\x02 \x03(\v2#.merchant.MerchantBatchTaskItemInfoR\x05items\"\xaf\x01\n" +
+	"\x1aMerchantCurrencyPermission\x12\x1a\n" +
+	"\bcurrency\x18\x01 \x01(\tR\bcurrency\x12#\n" +
+	"\rpayin_enabled\x18\x02 \x01(\bR\fpayinEnabled\x12%\n" +
+	"\x0epayout_enabled\x18\x03 \x01(\bR\rpayoutEnabled\x12)\n" +
+	"\x10withdraw_enabled\x18\x04 \x01(\bR\x0fwithdrawEnabled2\xb5\x1a\n" +
 	"\bMerchant\x12K\n" +
 	"\x0eCreateMerchant\x12\x1b.merchant.CreateMerchantReq\x1a\x1c.merchant.CreateMerchantResp\x12B\n" +
 	"\vGetMerchant\x12\x18.merchant.GetMerchantReq\x1a\x19.merchant.GetMerchantResp\x12H\n" +
-	"\rListMerchants\x12\x1a.merchant.ListMerchantsReq\x1a\x1b.merchant.ListMerchantsResp\x12]\n" +
+	"\rListMerchants\x12\x1a.merchant.ListMerchantsReq\x1a\x1b.merchant.ListMerchantsResp\x12W\n" +
+	"\x12GetMerchantSummary\x12\x1f.merchant.GetMerchantSummaryReq\x1a .merchant.GetMerchantSummaryResp\x12]\n" +
 	"\x14UpdateMerchantStatus\x12!.merchant.UpdateMerchantStatusReq\x1a\".merchant.UpdateMerchantStatusResp\x12E\n" +
 	"\fBindReferrer\x12\x19.merchant.BindReferrerReq\x1a\x1a.merchant.BindReferrerResp\x12K\n" +
 	"\x0eUnbindReferrer\x12\x1b.merchant.UnbindReferrerReq\x1a\x1c.merchant.UnbindReferrerResp\x12]\n" +
@@ -7942,7 +8260,7 @@ func file_app_merchant_rpc_merchant_proto_rawDescGZIP() []byte {
 	return file_app_merchant_rpc_merchant_proto_rawDescData
 }
 
-var file_app_merchant_rpc_merchant_proto_msgTypes = make([]protoimpl.MessageInfo, 87)
+var file_app_merchant_rpc_merchant_proto_msgTypes = make([]protoimpl.MessageInfo, 90)
 var file_app_merchant_rpc_merchant_proto_goTypes = []any{
 	(*MerchantGroupBrief)(nil),              // 0: merchant.MerchantGroupBrief
 	(*MerchantInfo)(nil),                    // 1: merchant.MerchantInfo
@@ -7953,199 +8271,208 @@ var file_app_merchant_rpc_merchant_proto_goTypes = []any{
 	(*GetMerchantResp)(nil),                 // 6: merchant.GetMerchantResp
 	(*ListMerchantsReq)(nil),                // 7: merchant.ListMerchantsReq
 	(*ListMerchantsResp)(nil),               // 8: merchant.ListMerchantsResp
-	(*UpdateMerchantStatusReq)(nil),         // 9: merchant.UpdateMerchantStatusReq
-	(*UpdateMerchantStatusResp)(nil),        // 10: merchant.UpdateMerchantStatusResp
-	(*BindReferrerReq)(nil),                 // 11: merchant.BindReferrerReq
-	(*BindReferrerResp)(nil),                // 12: merchant.BindReferrerResp
-	(*UnbindReferrerReq)(nil),               // 13: merchant.UnbindReferrerReq
-	(*UnbindReferrerResp)(nil),              // 14: merchant.UnbindReferrerResp
-	(*VerifyMerchantAccessReq)(nil),         // 15: merchant.VerifyMerchantAccessReq
-	(*VerifyMerchantAccessResp)(nil),        // 16: merchant.VerifyMerchantAccessResp
-	(*ReferrerBindingInfo)(nil),             // 17: merchant.ReferrerBindingInfo
-	(*ListReferrersReq)(nil),                // 18: merchant.ListReferrersReq
-	(*ListReferrersResp)(nil),               // 19: merchant.ListReferrersResp
-	(*CheckMerchantNoReq)(nil),              // 20: merchant.CheckMerchantNoReq
-	(*CheckMerchantNoResp)(nil),             // 21: merchant.CheckMerchantNoResp
-	(*UpdateMerchantReq)(nil),               // 22: merchant.UpdateMerchantReq
-	(*UpdateMerchantResp)(nil),              // 23: merchant.UpdateMerchantResp
-	(*UpdateMerchantPortalIPReq)(nil),       // 24: merchant.UpdateMerchantPortalIPReq
-	(*UpdateMerchantPortalIPResp)(nil),      // 25: merchant.UpdateMerchantPortalIPResp
-	(*MerchantGroupInfo)(nil),               // 26: merchant.MerchantGroupInfo
-	(*ListMerchantGroupsReq)(nil),           // 27: merchant.ListMerchantGroupsReq
-	(*ListMerchantGroupsResp)(nil),          // 28: merchant.ListMerchantGroupsResp
-	(*CreateMerchantGroupReq)(nil),          // 29: merchant.CreateMerchantGroupReq
-	(*CreateMerchantGroupResp)(nil),         // 30: merchant.CreateMerchantGroupResp
-	(*UpdateMerchantGroupReq)(nil),          // 31: merchant.UpdateMerchantGroupReq
-	(*UpdateMerchantGroupResp)(nil),         // 32: merchant.UpdateMerchantGroupResp
-	(*MerchantUserInfo)(nil),                // 33: merchant.MerchantUserInfo
-	(*UpsertMerchantUserReq)(nil),           // 34: merchant.UpsertMerchantUserReq
-	(*UpsertMerchantUserResp)(nil),          // 35: merchant.UpsertMerchantUserResp
-	(*AuthenticateMerchantUserReq)(nil),     // 36: merchant.AuthenticateMerchantUserReq
-	(*AuthenticateMerchantUserResp)(nil),    // 37: merchant.AuthenticateMerchantUserResp
-	(*ListMerchantUsersReq)(nil),            // 38: merchant.ListMerchantUsersReq
-	(*ListMerchantUsersResp)(nil),           // 39: merchant.ListMerchantUsersResp
-	(*UpdateMerchantUserStatusReq)(nil),     // 40: merchant.UpdateMerchantUserStatusReq
-	(*UpdateMerchantUserStatusResp)(nil),    // 41: merchant.UpdateMerchantUserStatusResp
-	(*ResetMerchantUserCredentialReq)(nil),  // 42: merchant.ResetMerchantUserCredentialReq
-	(*ResetMerchantUserCredentialResp)(nil), // 43: merchant.ResetMerchantUserCredentialResp
-	(*MerchantAppInfo)(nil),                 // 44: merchant.MerchantAppInfo
-	(*ListMerchantAppsReq)(nil),             // 45: merchant.ListMerchantAppsReq
-	(*ListMerchantAppsResp)(nil),            // 46: merchant.ListMerchantAppsResp
-	(*UpsertMerchantAppReq)(nil),            // 47: merchant.UpsertMerchantAppReq
-	(*UpsertMerchantAppResp)(nil),           // 48: merchant.UpsertMerchantAppResp
-	(*MerchantLoginLogInfo)(nil),            // 49: merchant.MerchantLoginLogInfo
-	(*ListMerchantLoginLogsReq)(nil),        // 50: merchant.ListMerchantLoginLogsReq
-	(*ListMerchantLoginLogsResp)(nil),       // 51: merchant.ListMerchantLoginLogsResp
-	(*MerchantOperateLogInfo)(nil),          // 52: merchant.MerchantOperateLogInfo
-	(*ListMerchantOperateLogsReq)(nil),      // 53: merchant.ListMerchantOperateLogsReq
-	(*ListMerchantOperateLogsResp)(nil),     // 54: merchant.ListMerchantOperateLogsResp
-	(*MerchantStatusLogInfo)(nil),           // 55: merchant.MerchantStatusLogInfo
-	(*ListMerchantStatusLogsReq)(nil),       // 56: merchant.ListMerchantStatusLogsReq
-	(*ListMerchantStatusLogsResp)(nil),      // 57: merchant.ListMerchantStatusLogsResp
-	(*MerchantKYBInfo)(nil),                 // 58: merchant.MerchantKYBInfo
-	(*ListMerchantKYBsReq)(nil),             // 59: merchant.ListMerchantKYBsReq
-	(*ListMerchantKYBsResp)(nil),            // 60: merchant.ListMerchantKYBsResp
-	(*GetMerchantKYBReq)(nil),               // 61: merchant.GetMerchantKYBReq
-	(*GetMerchantKYBResp)(nil),              // 62: merchant.GetMerchantKYBResp
-	(*UpsertMerchantKYBReq)(nil),            // 63: merchant.UpsertMerchantKYBReq
-	(*UpsertMerchantKYBResp)(nil),           // 64: merchant.UpsertMerchantKYBResp
-	(*ReviewMerchantKYBReq)(nil),            // 65: merchant.ReviewMerchantKYBReq
-	(*ReviewMerchantKYBResp)(nil),           // 66: merchant.ReviewMerchantKYBResp
-	(*MerchantConfigTemplateInfo)(nil),      // 67: merchant.MerchantConfigTemplateInfo
-	(*ListMerchantTemplatesReq)(nil),        // 68: merchant.ListMerchantTemplatesReq
-	(*ListMerchantTemplatesResp)(nil),       // 69: merchant.ListMerchantTemplatesResp
-	(*UpsertMerchantTemplateReq)(nil),       // 70: merchant.UpsertMerchantTemplateReq
-	(*UpsertMerchantTemplateResp)(nil),      // 71: merchant.UpsertMerchantTemplateResp
-	(*DeleteMerchantTemplateReq)(nil),       // 72: merchant.DeleteMerchantTemplateReq
-	(*DeleteMerchantTemplateResp)(nil),      // 73: merchant.DeleteMerchantTemplateResp
-	(*IncrementTemplateUsageReq)(nil),       // 74: merchant.IncrementTemplateUsageReq
-	(*IncrementTemplateUsageResp)(nil),      // 75: merchant.IncrementTemplateUsageResp
-	(*MerchantBatchTaskInfo)(nil),           // 76: merchant.MerchantBatchTaskInfo
-	(*MerchantBatchTaskItemInfo)(nil),       // 77: merchant.MerchantBatchTaskItemInfo
-	(*CreateMerchantBatchTaskReq)(nil),      // 78: merchant.CreateMerchantBatchTaskReq
-	(*CreateMerchantBatchTaskResp)(nil),     // 79: merchant.CreateMerchantBatchTaskResp
-	(*ListMerchantBatchTasksReq)(nil),       // 80: merchant.ListMerchantBatchTasksReq
-	(*ListMerchantBatchTasksResp)(nil),      // 81: merchant.ListMerchantBatchTasksResp
-	(*GetMerchantBatchTaskReq)(nil),         // 82: merchant.GetMerchantBatchTaskReq
-	(*GetMerchantBatchTaskResp)(nil),        // 83: merchant.GetMerchantBatchTaskResp
-	(*BatchTaskItemResult)(nil),             // 84: merchant.BatchTaskItemResult
-	(*FinalizeMerchantBatchTaskReq)(nil),    // 85: merchant.FinalizeMerchantBatchTaskReq
-	(*FinalizeMerchantBatchTaskResp)(nil),   // 86: merchant.FinalizeMerchantBatchTaskResp
+	(*GetMerchantSummaryReq)(nil),           // 9: merchant.GetMerchantSummaryReq
+	(*GetMerchantSummaryResp)(nil),          // 10: merchant.GetMerchantSummaryResp
+	(*UpdateMerchantStatusReq)(nil),         // 11: merchant.UpdateMerchantStatusReq
+	(*UpdateMerchantStatusResp)(nil),        // 12: merchant.UpdateMerchantStatusResp
+	(*BindReferrerReq)(nil),                 // 13: merchant.BindReferrerReq
+	(*BindReferrerResp)(nil),                // 14: merchant.BindReferrerResp
+	(*UnbindReferrerReq)(nil),               // 15: merchant.UnbindReferrerReq
+	(*UnbindReferrerResp)(nil),              // 16: merchant.UnbindReferrerResp
+	(*VerifyMerchantAccessReq)(nil),         // 17: merchant.VerifyMerchantAccessReq
+	(*VerifyMerchantAccessResp)(nil),        // 18: merchant.VerifyMerchantAccessResp
+	(*ReferrerBindingInfo)(nil),             // 19: merchant.ReferrerBindingInfo
+	(*ListReferrersReq)(nil),                // 20: merchant.ListReferrersReq
+	(*ListReferrersResp)(nil),               // 21: merchant.ListReferrersResp
+	(*CheckMerchantNoReq)(nil),              // 22: merchant.CheckMerchantNoReq
+	(*CheckMerchantNoResp)(nil),             // 23: merchant.CheckMerchantNoResp
+	(*UpdateMerchantReq)(nil),               // 24: merchant.UpdateMerchantReq
+	(*UpdateMerchantResp)(nil),              // 25: merchant.UpdateMerchantResp
+	(*UpdateMerchantPortalIPReq)(nil),       // 26: merchant.UpdateMerchantPortalIPReq
+	(*UpdateMerchantPortalIPResp)(nil),      // 27: merchant.UpdateMerchantPortalIPResp
+	(*MerchantGroupInfo)(nil),               // 28: merchant.MerchantGroupInfo
+	(*ListMerchantGroupsReq)(nil),           // 29: merchant.ListMerchantGroupsReq
+	(*ListMerchantGroupsResp)(nil),          // 30: merchant.ListMerchantGroupsResp
+	(*CreateMerchantGroupReq)(nil),          // 31: merchant.CreateMerchantGroupReq
+	(*CreateMerchantGroupResp)(nil),         // 32: merchant.CreateMerchantGroupResp
+	(*UpdateMerchantGroupReq)(nil),          // 33: merchant.UpdateMerchantGroupReq
+	(*UpdateMerchantGroupResp)(nil),         // 34: merchant.UpdateMerchantGroupResp
+	(*MerchantUserInfo)(nil),                // 35: merchant.MerchantUserInfo
+	(*UpsertMerchantUserReq)(nil),           // 36: merchant.UpsertMerchantUserReq
+	(*UpsertMerchantUserResp)(nil),          // 37: merchant.UpsertMerchantUserResp
+	(*AuthenticateMerchantUserReq)(nil),     // 38: merchant.AuthenticateMerchantUserReq
+	(*AuthenticateMerchantUserResp)(nil),    // 39: merchant.AuthenticateMerchantUserResp
+	(*ListMerchantUsersReq)(nil),            // 40: merchant.ListMerchantUsersReq
+	(*ListMerchantUsersResp)(nil),           // 41: merchant.ListMerchantUsersResp
+	(*UpdateMerchantUserStatusReq)(nil),     // 42: merchant.UpdateMerchantUserStatusReq
+	(*UpdateMerchantUserStatusResp)(nil),    // 43: merchant.UpdateMerchantUserStatusResp
+	(*ResetMerchantUserCredentialReq)(nil),  // 44: merchant.ResetMerchantUserCredentialReq
+	(*ResetMerchantUserCredentialResp)(nil), // 45: merchant.ResetMerchantUserCredentialResp
+	(*MerchantAppInfo)(nil),                 // 46: merchant.MerchantAppInfo
+	(*ListMerchantAppsReq)(nil),             // 47: merchant.ListMerchantAppsReq
+	(*ListMerchantAppsResp)(nil),            // 48: merchant.ListMerchantAppsResp
+	(*UpsertMerchantAppReq)(nil),            // 49: merchant.UpsertMerchantAppReq
+	(*UpsertMerchantAppResp)(nil),           // 50: merchant.UpsertMerchantAppResp
+	(*MerchantLoginLogInfo)(nil),            // 51: merchant.MerchantLoginLogInfo
+	(*ListMerchantLoginLogsReq)(nil),        // 52: merchant.ListMerchantLoginLogsReq
+	(*ListMerchantLoginLogsResp)(nil),       // 53: merchant.ListMerchantLoginLogsResp
+	(*MerchantOperateLogInfo)(nil),          // 54: merchant.MerchantOperateLogInfo
+	(*ListMerchantOperateLogsReq)(nil),      // 55: merchant.ListMerchantOperateLogsReq
+	(*ListMerchantOperateLogsResp)(nil),     // 56: merchant.ListMerchantOperateLogsResp
+	(*MerchantStatusLogInfo)(nil),           // 57: merchant.MerchantStatusLogInfo
+	(*ListMerchantStatusLogsReq)(nil),       // 58: merchant.ListMerchantStatusLogsReq
+	(*ListMerchantStatusLogsResp)(nil),      // 59: merchant.ListMerchantStatusLogsResp
+	(*MerchantKYBInfo)(nil),                 // 60: merchant.MerchantKYBInfo
+	(*ListMerchantKYBsReq)(nil),             // 61: merchant.ListMerchantKYBsReq
+	(*ListMerchantKYBsResp)(nil),            // 62: merchant.ListMerchantKYBsResp
+	(*GetMerchantKYBReq)(nil),               // 63: merchant.GetMerchantKYBReq
+	(*GetMerchantKYBResp)(nil),              // 64: merchant.GetMerchantKYBResp
+	(*UpsertMerchantKYBReq)(nil),            // 65: merchant.UpsertMerchantKYBReq
+	(*UpsertMerchantKYBResp)(nil),           // 66: merchant.UpsertMerchantKYBResp
+	(*ReviewMerchantKYBReq)(nil),            // 67: merchant.ReviewMerchantKYBReq
+	(*ReviewMerchantKYBResp)(nil),           // 68: merchant.ReviewMerchantKYBResp
+	(*MerchantConfigTemplateInfo)(nil),      // 69: merchant.MerchantConfigTemplateInfo
+	(*ListMerchantTemplatesReq)(nil),        // 70: merchant.ListMerchantTemplatesReq
+	(*ListMerchantTemplatesResp)(nil),       // 71: merchant.ListMerchantTemplatesResp
+	(*UpsertMerchantTemplateReq)(nil),       // 72: merchant.UpsertMerchantTemplateReq
+	(*UpsertMerchantTemplateResp)(nil),      // 73: merchant.UpsertMerchantTemplateResp
+	(*DeleteMerchantTemplateReq)(nil),       // 74: merchant.DeleteMerchantTemplateReq
+	(*DeleteMerchantTemplateResp)(nil),      // 75: merchant.DeleteMerchantTemplateResp
+	(*IncrementTemplateUsageReq)(nil),       // 76: merchant.IncrementTemplateUsageReq
+	(*IncrementTemplateUsageResp)(nil),      // 77: merchant.IncrementTemplateUsageResp
+	(*MerchantBatchTaskInfo)(nil),           // 78: merchant.MerchantBatchTaskInfo
+	(*MerchantBatchTaskItemInfo)(nil),       // 79: merchant.MerchantBatchTaskItemInfo
+	(*CreateMerchantBatchTaskReq)(nil),      // 80: merchant.CreateMerchantBatchTaskReq
+	(*CreateMerchantBatchTaskResp)(nil),     // 81: merchant.CreateMerchantBatchTaskResp
+	(*ListMerchantBatchTasksReq)(nil),       // 82: merchant.ListMerchantBatchTasksReq
+	(*ListMerchantBatchTasksResp)(nil),      // 83: merchant.ListMerchantBatchTasksResp
+	(*GetMerchantBatchTaskReq)(nil),         // 84: merchant.GetMerchantBatchTaskReq
+	(*GetMerchantBatchTaskResp)(nil),        // 85: merchant.GetMerchantBatchTaskResp
+	(*BatchTaskItemResult)(nil),             // 86: merchant.BatchTaskItemResult
+	(*FinalizeMerchantBatchTaskReq)(nil),    // 87: merchant.FinalizeMerchantBatchTaskReq
+	(*FinalizeMerchantBatchTaskResp)(nil),   // 88: merchant.FinalizeMerchantBatchTaskResp
+	(*MerchantCurrencyPermission)(nil),      // 89: merchant.MerchantCurrencyPermission
 }
 var file_app_merchant_rpc_merchant_proto_depIdxs = []int32{
 	0,  // 0: merchant.MerchantInfo.groups:type_name -> merchant.MerchantGroupBrief
-	1,  // 1: merchant.CreateMerchantResp.merchant:type_name -> merchant.MerchantInfo
-	2,  // 2: merchant.CreateMerchantResp.initial_user:type_name -> merchant.InitialUserCredential
-	1,  // 3: merchant.GetMerchantResp.merchant:type_name -> merchant.MerchantInfo
-	0,  // 4: merchant.GetMerchantResp.groups:type_name -> merchant.MerchantGroupBrief
-	17, // 5: merchant.GetMerchantResp.referrers:type_name -> merchant.ReferrerBindingInfo
-	44, // 6: merchant.GetMerchantResp.apps:type_name -> merchant.MerchantAppInfo
-	1,  // 7: merchant.ListMerchantsResp.items:type_name -> merchant.MerchantInfo
-	1,  // 8: merchant.VerifyMerchantAccessResp.merchant:type_name -> merchant.MerchantInfo
-	17, // 9: merchant.ListReferrersResp.items:type_name -> merchant.ReferrerBindingInfo
-	1,  // 10: merchant.UpdateMerchantResp.merchant:type_name -> merchant.MerchantInfo
-	26, // 11: merchant.ListMerchantGroupsResp.items:type_name -> merchant.MerchantGroupInfo
-	26, // 12: merchant.CreateMerchantGroupResp.group:type_name -> merchant.MerchantGroupInfo
-	26, // 13: merchant.UpdateMerchantGroupResp.group:type_name -> merchant.MerchantGroupInfo
-	33, // 14: merchant.UpsertMerchantUserResp.user:type_name -> merchant.MerchantUserInfo
-	33, // 15: merchant.AuthenticateMerchantUserResp.user:type_name -> merchant.MerchantUserInfo
-	33, // 16: merchant.ListMerchantUsersResp.items:type_name -> merchant.MerchantUserInfo
-	44, // 17: merchant.ListMerchantAppsResp.items:type_name -> merchant.MerchantAppInfo
-	44, // 18: merchant.UpsertMerchantAppResp.app:type_name -> merchant.MerchantAppInfo
-	49, // 19: merchant.ListMerchantLoginLogsResp.items:type_name -> merchant.MerchantLoginLogInfo
-	52, // 20: merchant.ListMerchantOperateLogsResp.items:type_name -> merchant.MerchantOperateLogInfo
-	55, // 21: merchant.ListMerchantStatusLogsResp.items:type_name -> merchant.MerchantStatusLogInfo
-	58, // 22: merchant.ListMerchantKYBsResp.items:type_name -> merchant.MerchantKYBInfo
-	58, // 23: merchant.GetMerchantKYBResp.kyb:type_name -> merchant.MerchantKYBInfo
-	58, // 24: merchant.UpsertMerchantKYBResp.kyb:type_name -> merchant.MerchantKYBInfo
-	58, // 25: merchant.ReviewMerchantKYBResp.kyb:type_name -> merchant.MerchantKYBInfo
-	67, // 26: merchant.ListMerchantTemplatesResp.items:type_name -> merchant.MerchantConfigTemplateInfo
-	67, // 27: merchant.UpsertMerchantTemplateResp.template:type_name -> merchant.MerchantConfigTemplateInfo
-	76, // 28: merchant.CreateMerchantBatchTaskResp.task:type_name -> merchant.MerchantBatchTaskInfo
-	77, // 29: merchant.CreateMerchantBatchTaskResp.items:type_name -> merchant.MerchantBatchTaskItemInfo
-	76, // 30: merchant.ListMerchantBatchTasksResp.items:type_name -> merchant.MerchantBatchTaskInfo
-	76, // 31: merchant.GetMerchantBatchTaskResp.task:type_name -> merchant.MerchantBatchTaskInfo
-	77, // 32: merchant.GetMerchantBatchTaskResp.items:type_name -> merchant.MerchantBatchTaskItemInfo
-	84, // 33: merchant.FinalizeMerchantBatchTaskReq.item_results:type_name -> merchant.BatchTaskItemResult
-	76, // 34: merchant.FinalizeMerchantBatchTaskResp.task:type_name -> merchant.MerchantBatchTaskInfo
-	77, // 35: merchant.FinalizeMerchantBatchTaskResp.items:type_name -> merchant.MerchantBatchTaskItemInfo
-	3,  // 36: merchant.Merchant.CreateMerchant:input_type -> merchant.CreateMerchantReq
-	5,  // 37: merchant.Merchant.GetMerchant:input_type -> merchant.GetMerchantReq
-	7,  // 38: merchant.Merchant.ListMerchants:input_type -> merchant.ListMerchantsReq
-	9,  // 39: merchant.Merchant.UpdateMerchantStatus:input_type -> merchant.UpdateMerchantStatusReq
-	11, // 40: merchant.Merchant.BindReferrer:input_type -> merchant.BindReferrerReq
-	13, // 41: merchant.Merchant.UnbindReferrer:input_type -> merchant.UnbindReferrerReq
-	15, // 42: merchant.Merchant.VerifyMerchantAccess:input_type -> merchant.VerifyMerchantAccessReq
-	18, // 43: merchant.Merchant.ListReferrers:input_type -> merchant.ListReferrersReq
-	20, // 44: merchant.Merchant.CheckMerchantNo:input_type -> merchant.CheckMerchantNoReq
-	22, // 45: merchant.Merchant.UpdateMerchant:input_type -> merchant.UpdateMerchantReq
-	24, // 46: merchant.Merchant.UpdateMerchantPortalIP:input_type -> merchant.UpdateMerchantPortalIPReq
-	27, // 47: merchant.Merchant.ListMerchantGroups:input_type -> merchant.ListMerchantGroupsReq
-	29, // 48: merchant.Merchant.CreateMerchantGroup:input_type -> merchant.CreateMerchantGroupReq
-	31, // 49: merchant.Merchant.UpdateMerchantGroup:input_type -> merchant.UpdateMerchantGroupReq
-	38, // 50: merchant.Merchant.ListMerchantUsers:input_type -> merchant.ListMerchantUsersReq
-	34, // 51: merchant.Merchant.UpsertMerchantUser:input_type -> merchant.UpsertMerchantUserReq
-	36, // 52: merchant.Merchant.AuthenticateMerchantUser:input_type -> merchant.AuthenticateMerchantUserReq
-	40, // 53: merchant.Merchant.UpdateMerchantUserStatus:input_type -> merchant.UpdateMerchantUserStatusReq
-	42, // 54: merchant.Merchant.ResetMerchantUserCredential:input_type -> merchant.ResetMerchantUserCredentialReq
-	45, // 55: merchant.Merchant.ListMerchantApps:input_type -> merchant.ListMerchantAppsReq
-	47, // 56: merchant.Merchant.UpsertMerchantApp:input_type -> merchant.UpsertMerchantAppReq
-	50, // 57: merchant.Merchant.ListMerchantLoginLogs:input_type -> merchant.ListMerchantLoginLogsReq
-	53, // 58: merchant.Merchant.ListMerchantOperateLogs:input_type -> merchant.ListMerchantOperateLogsReq
-	56, // 59: merchant.Merchant.ListMerchantStatusLogs:input_type -> merchant.ListMerchantStatusLogsReq
-	59, // 60: merchant.Merchant.ListMerchantKYBs:input_type -> merchant.ListMerchantKYBsReq
-	61, // 61: merchant.Merchant.GetMerchantKYB:input_type -> merchant.GetMerchantKYBReq
-	63, // 62: merchant.Merchant.UpsertMerchantKYB:input_type -> merchant.UpsertMerchantKYBReq
-	65, // 63: merchant.Merchant.ReviewMerchantKYB:input_type -> merchant.ReviewMerchantKYBReq
-	68, // 64: merchant.Merchant.ListMerchantTemplates:input_type -> merchant.ListMerchantTemplatesReq
-	70, // 65: merchant.Merchant.UpsertMerchantTemplate:input_type -> merchant.UpsertMerchantTemplateReq
-	72, // 66: merchant.Merchant.DeleteMerchantTemplate:input_type -> merchant.DeleteMerchantTemplateReq
-	74, // 67: merchant.Merchant.IncrementTemplateUsage:input_type -> merchant.IncrementTemplateUsageReq
-	78, // 68: merchant.Merchant.CreateMerchantBatchTask:input_type -> merchant.CreateMerchantBatchTaskReq
-	80, // 69: merchant.Merchant.ListMerchantBatchTasks:input_type -> merchant.ListMerchantBatchTasksReq
-	82, // 70: merchant.Merchant.GetMerchantBatchTask:input_type -> merchant.GetMerchantBatchTaskReq
-	85, // 71: merchant.Merchant.FinalizeMerchantBatchTask:input_type -> merchant.FinalizeMerchantBatchTaskReq
-	4,  // 72: merchant.Merchant.CreateMerchant:output_type -> merchant.CreateMerchantResp
-	6,  // 73: merchant.Merchant.GetMerchant:output_type -> merchant.GetMerchantResp
-	8,  // 74: merchant.Merchant.ListMerchants:output_type -> merchant.ListMerchantsResp
-	10, // 75: merchant.Merchant.UpdateMerchantStatus:output_type -> merchant.UpdateMerchantStatusResp
-	12, // 76: merchant.Merchant.BindReferrer:output_type -> merchant.BindReferrerResp
-	14, // 77: merchant.Merchant.UnbindReferrer:output_type -> merchant.UnbindReferrerResp
-	16, // 78: merchant.Merchant.VerifyMerchantAccess:output_type -> merchant.VerifyMerchantAccessResp
-	19, // 79: merchant.Merchant.ListReferrers:output_type -> merchant.ListReferrersResp
-	21, // 80: merchant.Merchant.CheckMerchantNo:output_type -> merchant.CheckMerchantNoResp
-	23, // 81: merchant.Merchant.UpdateMerchant:output_type -> merchant.UpdateMerchantResp
-	25, // 82: merchant.Merchant.UpdateMerchantPortalIP:output_type -> merchant.UpdateMerchantPortalIPResp
-	28, // 83: merchant.Merchant.ListMerchantGroups:output_type -> merchant.ListMerchantGroupsResp
-	30, // 84: merchant.Merchant.CreateMerchantGroup:output_type -> merchant.CreateMerchantGroupResp
-	32, // 85: merchant.Merchant.UpdateMerchantGroup:output_type -> merchant.UpdateMerchantGroupResp
-	39, // 86: merchant.Merchant.ListMerchantUsers:output_type -> merchant.ListMerchantUsersResp
-	35, // 87: merchant.Merchant.UpsertMerchantUser:output_type -> merchant.UpsertMerchantUserResp
-	37, // 88: merchant.Merchant.AuthenticateMerchantUser:output_type -> merchant.AuthenticateMerchantUserResp
-	41, // 89: merchant.Merchant.UpdateMerchantUserStatus:output_type -> merchant.UpdateMerchantUserStatusResp
-	43, // 90: merchant.Merchant.ResetMerchantUserCredential:output_type -> merchant.ResetMerchantUserCredentialResp
-	46, // 91: merchant.Merchant.ListMerchantApps:output_type -> merchant.ListMerchantAppsResp
-	48, // 92: merchant.Merchant.UpsertMerchantApp:output_type -> merchant.UpsertMerchantAppResp
-	51, // 93: merchant.Merchant.ListMerchantLoginLogs:output_type -> merchant.ListMerchantLoginLogsResp
-	54, // 94: merchant.Merchant.ListMerchantOperateLogs:output_type -> merchant.ListMerchantOperateLogsResp
-	57, // 95: merchant.Merchant.ListMerchantStatusLogs:output_type -> merchant.ListMerchantStatusLogsResp
-	60, // 96: merchant.Merchant.ListMerchantKYBs:output_type -> merchant.ListMerchantKYBsResp
-	62, // 97: merchant.Merchant.GetMerchantKYB:output_type -> merchant.GetMerchantKYBResp
-	64, // 98: merchant.Merchant.UpsertMerchantKYB:output_type -> merchant.UpsertMerchantKYBResp
-	66, // 99: merchant.Merchant.ReviewMerchantKYB:output_type -> merchant.ReviewMerchantKYBResp
-	69, // 100: merchant.Merchant.ListMerchantTemplates:output_type -> merchant.ListMerchantTemplatesResp
-	71, // 101: merchant.Merchant.UpsertMerchantTemplate:output_type -> merchant.UpsertMerchantTemplateResp
-	73, // 102: merchant.Merchant.DeleteMerchantTemplate:output_type -> merchant.DeleteMerchantTemplateResp
-	75, // 103: merchant.Merchant.IncrementTemplateUsage:output_type -> merchant.IncrementTemplateUsageResp
-	79, // 104: merchant.Merchant.CreateMerchantBatchTask:output_type -> merchant.CreateMerchantBatchTaskResp
-	81, // 105: merchant.Merchant.ListMerchantBatchTasks:output_type -> merchant.ListMerchantBatchTasksResp
-	83, // 106: merchant.Merchant.GetMerchantBatchTask:output_type -> merchant.GetMerchantBatchTaskResp
-	86, // 107: merchant.Merchant.FinalizeMerchantBatchTask:output_type -> merchant.FinalizeMerchantBatchTaskResp
-	72, // [72:108] is the sub-list for method output_type
-	36, // [36:72] is the sub-list for method input_type
-	36, // [36:36] is the sub-list for extension type_name
-	36, // [36:36] is the sub-list for extension extendee
-	0,  // [0:36] is the sub-list for field type_name
+	89, // 1: merchant.MerchantInfo.currency_permissions:type_name -> merchant.MerchantCurrencyPermission
+	89, // 2: merchant.CreateMerchantReq.currency_permissions:type_name -> merchant.MerchantCurrencyPermission
+	1,  // 3: merchant.CreateMerchantResp.merchant:type_name -> merchant.MerchantInfo
+	2,  // 4: merchant.CreateMerchantResp.initial_user:type_name -> merchant.InitialUserCredential
+	1,  // 5: merchant.GetMerchantResp.merchant:type_name -> merchant.MerchantInfo
+	0,  // 6: merchant.GetMerchantResp.groups:type_name -> merchant.MerchantGroupBrief
+	19, // 7: merchant.GetMerchantResp.referrers:type_name -> merchant.ReferrerBindingInfo
+	46, // 8: merchant.GetMerchantResp.apps:type_name -> merchant.MerchantAppInfo
+	89, // 9: merchant.GetMerchantResp.currency_permissions:type_name -> merchant.MerchantCurrencyPermission
+	1,  // 10: merchant.ListMerchantsResp.items:type_name -> merchant.MerchantInfo
+	1,  // 11: merchant.VerifyMerchantAccessResp.merchant:type_name -> merchant.MerchantInfo
+	19, // 12: merchant.ListReferrersResp.items:type_name -> merchant.ReferrerBindingInfo
+	89, // 13: merchant.UpdateMerchantReq.currency_permissions:type_name -> merchant.MerchantCurrencyPermission
+	1,  // 14: merchant.UpdateMerchantResp.merchant:type_name -> merchant.MerchantInfo
+	28, // 15: merchant.ListMerchantGroupsResp.items:type_name -> merchant.MerchantGroupInfo
+	28, // 16: merchant.CreateMerchantGroupResp.group:type_name -> merchant.MerchantGroupInfo
+	28, // 17: merchant.UpdateMerchantGroupResp.group:type_name -> merchant.MerchantGroupInfo
+	35, // 18: merchant.UpsertMerchantUserResp.user:type_name -> merchant.MerchantUserInfo
+	35, // 19: merchant.AuthenticateMerchantUserResp.user:type_name -> merchant.MerchantUserInfo
+	35, // 20: merchant.ListMerchantUsersResp.items:type_name -> merchant.MerchantUserInfo
+	46, // 21: merchant.ListMerchantAppsResp.items:type_name -> merchant.MerchantAppInfo
+	46, // 22: merchant.UpsertMerchantAppResp.app:type_name -> merchant.MerchantAppInfo
+	51, // 23: merchant.ListMerchantLoginLogsResp.items:type_name -> merchant.MerchantLoginLogInfo
+	54, // 24: merchant.ListMerchantOperateLogsResp.items:type_name -> merchant.MerchantOperateLogInfo
+	57, // 25: merchant.ListMerchantStatusLogsResp.items:type_name -> merchant.MerchantStatusLogInfo
+	60, // 26: merchant.ListMerchantKYBsResp.items:type_name -> merchant.MerchantKYBInfo
+	60, // 27: merchant.GetMerchantKYBResp.kyb:type_name -> merchant.MerchantKYBInfo
+	60, // 28: merchant.UpsertMerchantKYBResp.kyb:type_name -> merchant.MerchantKYBInfo
+	60, // 29: merchant.ReviewMerchantKYBResp.kyb:type_name -> merchant.MerchantKYBInfo
+	69, // 30: merchant.ListMerchantTemplatesResp.items:type_name -> merchant.MerchantConfigTemplateInfo
+	69, // 31: merchant.UpsertMerchantTemplateResp.template:type_name -> merchant.MerchantConfigTemplateInfo
+	78, // 32: merchant.CreateMerchantBatchTaskResp.task:type_name -> merchant.MerchantBatchTaskInfo
+	79, // 33: merchant.CreateMerchantBatchTaskResp.items:type_name -> merchant.MerchantBatchTaskItemInfo
+	78, // 34: merchant.ListMerchantBatchTasksResp.items:type_name -> merchant.MerchantBatchTaskInfo
+	78, // 35: merchant.GetMerchantBatchTaskResp.task:type_name -> merchant.MerchantBatchTaskInfo
+	79, // 36: merchant.GetMerchantBatchTaskResp.items:type_name -> merchant.MerchantBatchTaskItemInfo
+	86, // 37: merchant.FinalizeMerchantBatchTaskReq.item_results:type_name -> merchant.BatchTaskItemResult
+	78, // 38: merchant.FinalizeMerchantBatchTaskResp.task:type_name -> merchant.MerchantBatchTaskInfo
+	79, // 39: merchant.FinalizeMerchantBatchTaskResp.items:type_name -> merchant.MerchantBatchTaskItemInfo
+	3,  // 40: merchant.Merchant.CreateMerchant:input_type -> merchant.CreateMerchantReq
+	5,  // 41: merchant.Merchant.GetMerchant:input_type -> merchant.GetMerchantReq
+	7,  // 42: merchant.Merchant.ListMerchants:input_type -> merchant.ListMerchantsReq
+	9,  // 43: merchant.Merchant.GetMerchantSummary:input_type -> merchant.GetMerchantSummaryReq
+	11, // 44: merchant.Merchant.UpdateMerchantStatus:input_type -> merchant.UpdateMerchantStatusReq
+	13, // 45: merchant.Merchant.BindReferrer:input_type -> merchant.BindReferrerReq
+	15, // 46: merchant.Merchant.UnbindReferrer:input_type -> merchant.UnbindReferrerReq
+	17, // 47: merchant.Merchant.VerifyMerchantAccess:input_type -> merchant.VerifyMerchantAccessReq
+	20, // 48: merchant.Merchant.ListReferrers:input_type -> merchant.ListReferrersReq
+	22, // 49: merchant.Merchant.CheckMerchantNo:input_type -> merchant.CheckMerchantNoReq
+	24, // 50: merchant.Merchant.UpdateMerchant:input_type -> merchant.UpdateMerchantReq
+	26, // 51: merchant.Merchant.UpdateMerchantPortalIP:input_type -> merchant.UpdateMerchantPortalIPReq
+	29, // 52: merchant.Merchant.ListMerchantGroups:input_type -> merchant.ListMerchantGroupsReq
+	31, // 53: merchant.Merchant.CreateMerchantGroup:input_type -> merchant.CreateMerchantGroupReq
+	33, // 54: merchant.Merchant.UpdateMerchantGroup:input_type -> merchant.UpdateMerchantGroupReq
+	40, // 55: merchant.Merchant.ListMerchantUsers:input_type -> merchant.ListMerchantUsersReq
+	36, // 56: merchant.Merchant.UpsertMerchantUser:input_type -> merchant.UpsertMerchantUserReq
+	38, // 57: merchant.Merchant.AuthenticateMerchantUser:input_type -> merchant.AuthenticateMerchantUserReq
+	42, // 58: merchant.Merchant.UpdateMerchantUserStatus:input_type -> merchant.UpdateMerchantUserStatusReq
+	44, // 59: merchant.Merchant.ResetMerchantUserCredential:input_type -> merchant.ResetMerchantUserCredentialReq
+	47, // 60: merchant.Merchant.ListMerchantApps:input_type -> merchant.ListMerchantAppsReq
+	49, // 61: merchant.Merchant.UpsertMerchantApp:input_type -> merchant.UpsertMerchantAppReq
+	52, // 62: merchant.Merchant.ListMerchantLoginLogs:input_type -> merchant.ListMerchantLoginLogsReq
+	55, // 63: merchant.Merchant.ListMerchantOperateLogs:input_type -> merchant.ListMerchantOperateLogsReq
+	58, // 64: merchant.Merchant.ListMerchantStatusLogs:input_type -> merchant.ListMerchantStatusLogsReq
+	61, // 65: merchant.Merchant.ListMerchantKYBs:input_type -> merchant.ListMerchantKYBsReq
+	63, // 66: merchant.Merchant.GetMerchantKYB:input_type -> merchant.GetMerchantKYBReq
+	65, // 67: merchant.Merchant.UpsertMerchantKYB:input_type -> merchant.UpsertMerchantKYBReq
+	67, // 68: merchant.Merchant.ReviewMerchantKYB:input_type -> merchant.ReviewMerchantKYBReq
+	70, // 69: merchant.Merchant.ListMerchantTemplates:input_type -> merchant.ListMerchantTemplatesReq
+	72, // 70: merchant.Merchant.UpsertMerchantTemplate:input_type -> merchant.UpsertMerchantTemplateReq
+	74, // 71: merchant.Merchant.DeleteMerchantTemplate:input_type -> merchant.DeleteMerchantTemplateReq
+	76, // 72: merchant.Merchant.IncrementTemplateUsage:input_type -> merchant.IncrementTemplateUsageReq
+	80, // 73: merchant.Merchant.CreateMerchantBatchTask:input_type -> merchant.CreateMerchantBatchTaskReq
+	82, // 74: merchant.Merchant.ListMerchantBatchTasks:input_type -> merchant.ListMerchantBatchTasksReq
+	84, // 75: merchant.Merchant.GetMerchantBatchTask:input_type -> merchant.GetMerchantBatchTaskReq
+	87, // 76: merchant.Merchant.FinalizeMerchantBatchTask:input_type -> merchant.FinalizeMerchantBatchTaskReq
+	4,  // 77: merchant.Merchant.CreateMerchant:output_type -> merchant.CreateMerchantResp
+	6,  // 78: merchant.Merchant.GetMerchant:output_type -> merchant.GetMerchantResp
+	8,  // 79: merchant.Merchant.ListMerchants:output_type -> merchant.ListMerchantsResp
+	10, // 80: merchant.Merchant.GetMerchantSummary:output_type -> merchant.GetMerchantSummaryResp
+	12, // 81: merchant.Merchant.UpdateMerchantStatus:output_type -> merchant.UpdateMerchantStatusResp
+	14, // 82: merchant.Merchant.BindReferrer:output_type -> merchant.BindReferrerResp
+	16, // 83: merchant.Merchant.UnbindReferrer:output_type -> merchant.UnbindReferrerResp
+	18, // 84: merchant.Merchant.VerifyMerchantAccess:output_type -> merchant.VerifyMerchantAccessResp
+	21, // 85: merchant.Merchant.ListReferrers:output_type -> merchant.ListReferrersResp
+	23, // 86: merchant.Merchant.CheckMerchantNo:output_type -> merchant.CheckMerchantNoResp
+	25, // 87: merchant.Merchant.UpdateMerchant:output_type -> merchant.UpdateMerchantResp
+	27, // 88: merchant.Merchant.UpdateMerchantPortalIP:output_type -> merchant.UpdateMerchantPortalIPResp
+	30, // 89: merchant.Merchant.ListMerchantGroups:output_type -> merchant.ListMerchantGroupsResp
+	32, // 90: merchant.Merchant.CreateMerchantGroup:output_type -> merchant.CreateMerchantGroupResp
+	34, // 91: merchant.Merchant.UpdateMerchantGroup:output_type -> merchant.UpdateMerchantGroupResp
+	41, // 92: merchant.Merchant.ListMerchantUsers:output_type -> merchant.ListMerchantUsersResp
+	37, // 93: merchant.Merchant.UpsertMerchantUser:output_type -> merchant.UpsertMerchantUserResp
+	39, // 94: merchant.Merchant.AuthenticateMerchantUser:output_type -> merchant.AuthenticateMerchantUserResp
+	43, // 95: merchant.Merchant.UpdateMerchantUserStatus:output_type -> merchant.UpdateMerchantUserStatusResp
+	45, // 96: merchant.Merchant.ResetMerchantUserCredential:output_type -> merchant.ResetMerchantUserCredentialResp
+	48, // 97: merchant.Merchant.ListMerchantApps:output_type -> merchant.ListMerchantAppsResp
+	50, // 98: merchant.Merchant.UpsertMerchantApp:output_type -> merchant.UpsertMerchantAppResp
+	53, // 99: merchant.Merchant.ListMerchantLoginLogs:output_type -> merchant.ListMerchantLoginLogsResp
+	56, // 100: merchant.Merchant.ListMerchantOperateLogs:output_type -> merchant.ListMerchantOperateLogsResp
+	59, // 101: merchant.Merchant.ListMerchantStatusLogs:output_type -> merchant.ListMerchantStatusLogsResp
+	62, // 102: merchant.Merchant.ListMerchantKYBs:output_type -> merchant.ListMerchantKYBsResp
+	64, // 103: merchant.Merchant.GetMerchantKYB:output_type -> merchant.GetMerchantKYBResp
+	66, // 104: merchant.Merchant.UpsertMerchantKYB:output_type -> merchant.UpsertMerchantKYBResp
+	68, // 105: merchant.Merchant.ReviewMerchantKYB:output_type -> merchant.ReviewMerchantKYBResp
+	71, // 106: merchant.Merchant.ListMerchantTemplates:output_type -> merchant.ListMerchantTemplatesResp
+	73, // 107: merchant.Merchant.UpsertMerchantTemplate:output_type -> merchant.UpsertMerchantTemplateResp
+	75, // 108: merchant.Merchant.DeleteMerchantTemplate:output_type -> merchant.DeleteMerchantTemplateResp
+	77, // 109: merchant.Merchant.IncrementTemplateUsage:output_type -> merchant.IncrementTemplateUsageResp
+	81, // 110: merchant.Merchant.CreateMerchantBatchTask:output_type -> merchant.CreateMerchantBatchTaskResp
+	83, // 111: merchant.Merchant.ListMerchantBatchTasks:output_type -> merchant.ListMerchantBatchTasksResp
+	85, // 112: merchant.Merchant.GetMerchantBatchTask:output_type -> merchant.GetMerchantBatchTaskResp
+	88, // 113: merchant.Merchant.FinalizeMerchantBatchTask:output_type -> merchant.FinalizeMerchantBatchTaskResp
+	77, // [77:114] is the sub-list for method output_type
+	40, // [40:77] is the sub-list for method input_type
+	40, // [40:40] is the sub-list for extension type_name
+	40, // [40:40] is the sub-list for extension extendee
+	0,  // [0:40] is the sub-list for field type_name
 }
 
 func init() { file_app_merchant_rpc_merchant_proto_init() }
@@ -8159,7 +8486,7 @@ func file_app_merchant_rpc_merchant_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_app_merchant_rpc_merchant_proto_rawDesc), len(file_app_merchant_rpc_merchant_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   87,
+			NumMessages:   90,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

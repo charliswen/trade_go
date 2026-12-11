@@ -1,6 +1,7 @@
 package governor
 
 import (
+	"context"
 	"fmt"
 	"sort"
 	"strings"
@@ -131,11 +132,23 @@ type circuitBucket struct {
 	samples        []circuitSample
 }
 
-// CircuitBreaker 维护多通道、多账号的并发安全滑动窗口熔断状态机（全链路零 float64）。
+// CircuitBreaker 维护多通道、多账号的并发安全滑动窗口熔断状态机（全链路零 float64），
+// 支持可选接入 Redis CircuitStateStore 实现多副本共享 OPEN / HALF_OPEN 熔断状态。
 type CircuitBreaker struct {
 	mu      sync.Mutex
 	buckets map[circuitKey]*circuitBucket
 	nowFn   func() time.Time
+	store   CircuitStateStore
+}
+
+// SetStateStore 注入分布式熔断状态存储（如 Redis Hash），启用后熔断开关与人工切换将在多副本间共享。
+func (cb *CircuitBreaker) SetStateStore(store CircuitStateStore) {
+	if cb == nil {
+		return
+	}
+	cb.mu.Lock()
+	cb.store = store
+	cb.mu.Unlock()
 }
 
 // NewCircuitBreaker 创建并发安全的通道滑动窗口熔断器实例。
@@ -209,6 +222,20 @@ func (cb *CircuitBreaker) Evaluate(bizType int64, channelCode string, accountID 
 	defer cb.mu.Unlock()
 
 	b, ok := cb.buckets[key]
+	if (!ok || b.state == CircuitClosed) && cb.store != nil {
+		// 本地无活跃熔断时回查分布式存储，及时感知其他副本触发的 OPEN/HALF_OPEN 状态
+		ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+		rec, loadErr := cb.store.LoadState(ctx, key.bizType, key.channelCode, key.accountID)
+		cancel()
+		if loadErr == nil && rec != nil && rec.State != CircuitClosed {
+			if b == nil {
+				b = &circuitBucket{}
+				cb.buckets[key] = b
+			}
+			applySharedRecordToBucket(rec, b)
+			ok = true
+		}
+	}
 	if !ok || b.state == CircuitClosed {
 		return CircuitDecision{State: CircuitClosed}
 	}
@@ -219,6 +246,7 @@ func (cb *CircuitBreaker) Evaluate(bizType int64, channelCode string, accountID 
 		b.state = CircuitHalfOpen
 		b.halfOpenIssued = 0
 		b.halfOpenPassed = 0
+		cb.saveSharedStateAsync(key, b)
 		total, _, avgLat, succRate := computeWindowStats(b.samples)
 		transition = &CircuitTransition{
 			Changed:       true,
@@ -382,6 +410,7 @@ func (cb *CircuitBreaker) RecordOutcome(
 			b.halfOpenIssued = 0
 			b.halfOpenPassed = 0
 			b.reason = "half-open probe failed"
+			cb.saveSharedStateAsync(key, b)
 			return CircuitTransition{
 				Changed:       true,
 				FromState:     from,
@@ -408,6 +437,7 @@ func (cb *CircuitBreaker) RecordOutcome(
 			b.halfOpenIssued = 0
 			b.halfOpenPassed = 0
 			b.samples = nil // 恢复后重置旧窗口样本，避免历史失败立刻再次触发熔断
+			cb.deleteSharedState(key)
 			return CircuitTransition{
 				Changed:       true,
 				FromState:     from,
@@ -451,6 +481,7 @@ func (cb *CircuitBreaker) RecordOutcome(
 	b.halfOpenTarget = probes
 	b.halfOpenIssued = 0
 	b.halfOpenPassed = 0
+	cb.saveSharedStateAsync(key, b)
 
 	return CircuitTransition{
 		Changed:       true,
@@ -478,6 +509,9 @@ func (cb *CircuitBreaker) Reset(bizType int64, channelCode string, accountID int
 
 	b, ok := cb.buckets[key]
 	if !ok || b.state == CircuitClosed {
+		if cb.store != nil {
+			cb.deleteSharedState(key)
+		}
 		return CircuitTransition{}
 	}
 	from := b.state
@@ -485,6 +519,7 @@ func (cb *CircuitBreaker) Reset(bizType int64, channelCode string, accountID int
 	actType := b.actionType
 	notify := b.notifyEnabled
 	delete(cb.buckets, key)
+	cb.deleteSharedState(key)
 
 	if strings.TrimSpace(reason) == "" {
 		reason = "manual circuit reset"
@@ -569,6 +604,7 @@ func (cb *CircuitBreaker) ForceState(
 	default:
 		return CircuitTransition{}
 	}
+	cb.saveSharedStateAsync(key, b)
 
 	total, _, avgLat, rate := computeWindowStats(b.samples)
 	return CircuitTransition{
@@ -617,6 +653,24 @@ func (cb *CircuitBreaker) ListSnapshots(bizType int64, channelCode string, state
 
 	cb.mu.Lock()
 	defer cb.mu.Unlock()
+
+	if cb.store != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
+		recs, loadErr := cb.store.ListStates(ctx)
+		cancel()
+		if loadErr == nil {
+			for i := range recs {
+				rec := &recs[i]
+				k := makeCircuitKey(rec.BizType, rec.ChannelCode, rec.AccountID)
+				b, exists := cb.buckets[k]
+				if !exists {
+					b = &circuitBucket{}
+					cb.buckets[k] = b
+				}
+				applySharedRecordToBucket(rec, b)
+			}
+		}
+	}
 
 	out := make([]CircuitStatusSnapshot, 0, len(cb.buckets))
 	for key, b := range cb.buckets {

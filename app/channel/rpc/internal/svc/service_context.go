@@ -89,15 +89,19 @@ func NewServiceContext(c config.Config) *ServiceContext {
 
 	// 初始化 L2 Redis 存储、分布式日/月限额计数存储与 Redis Pub/Sub 跨副本热更新广播器（复用 c.Cache 首个节点配置）
 	var (
-		l2Store     hotcache.L2Store
-		quotaStore  governor.QuotaStore
-		broadcaster hotcache.Broadcaster
+		l2Store       hotcache.L2Store
+		quotaStore    governor.QuotaStore
+		circuitStore  governor.CircuitStateStore
+		dispatchStore router.DispatchCounterStore
+		broadcaster   hotcache.Broadcaster
 	)
 	if len(c.Cache) > 0 && strings.TrimSpace(c.Cache[0].Host) != "" {
 		node := c.Cache[0]
 		if rds, rErr := zredis.NewRedis(node.RedisConf); rErr == nil {
 			l2Store = hotcache.NewGoZeroRedisStore(rds)
 			quotaStore = governor.NewRedisQuotaStore(rds)
+			circuitStore = governor.NewRedisCircuitStateStore(rds)
+			dispatchStore = router.NewRedisDispatchCounterStore(rds)
 		}
 		addrs := strings.Split(node.Host, ",")
 		for i := range addrs {
@@ -113,23 +117,32 @@ func NewServiceContext(c config.Config) *ServiceContext {
 	// 启动后台 Pub/Sub 热更新订阅，任一副本修改通道配置、域名池或成本规则后本机毫秒级失效 L1
 	cacheMgr.Start(context.Background())
 
+	cb := governor.NewCircuitBreaker(nil)
+	if circuitStore != nil {
+		cb.SetStateStore(circuitStore)
+	}
+	ds := router.NewDispatchState()
+	if dispatchStore != nil {
+		ds.SetCounterStore(dispatchStore)
+	}
+
 	gen, err := idgen.NewGenerator(3)
 	if err != nil {
 		panic(err)
 	}
 
 	return &ServiceContext{
-		Config:               c,
-		DB:                   conn,
-		AEAD:                 aead,
-		IDGen:                gen,
-		Adapters:             reg,
-		Dispatcher:           adapter.NewDispatcher(reg, cachedLoader),
-		CacheManager:         cacheMgr,
-		ConfigCache:          configCache,
-		CircuitBreaker:          governor.NewCircuitBreaker(nil),
+		Config:                  c,
+		DB:                      conn,
+		AEAD:                    aead,
+		IDGen:                   gen,
+		Adapters:                reg,
+		Dispatcher:              adapter.NewDispatcher(reg, cachedLoader),
+		CacheManager:            cacheMgr,
+		ConfigCache:             configCache,
+		CircuitBreaker:          cb,
 		QuotaTracker:            governor.NewQuotaTracker(quotaStore, nil),
-		DispatchState:           router.NewDispatchState(),
+		DispatchState:           ds,
 		ChannelModel:            channelModel,
 		AccountModel:            accountModel,
 		ProductModel:            model.NewTChannelProductModel(conn, c.Cache),

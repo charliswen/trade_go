@@ -744,6 +744,8 @@ func simulateRouteHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 		Amount      string   `json:"amount"`
 		SimTime     string   `json:"sim_time"`
 		CardBin     string   `json:"card_bin"`
+		AppID       uint64   `json:"app_id"`
+		MCC         string   `json:"mcc"`
 	}
 	return func(w http.ResponseWriter, r *http.Request) {
 		var req reqBody
@@ -775,6 +777,8 @@ func simulateRouteHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 			Amount:      req.Amount,
 			SimTime:     req.SimTime,
 			CardBin:     req.CardBin,
+			AppId:       req.AppID,
+			Mcc:         req.MCC,
 		})
 		if err != nil {
 			writeChannelRPCError(w, r, "failed to simulate route", err)

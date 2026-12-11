@@ -283,6 +283,8 @@ func dispatchPayoutToChannel(ctx context.Context, svcCtx *svc.ServiceContext, or
 			AccountName: order.PayeeName,
 			NotifyUrl:   order.NotifyUrl,
 			T1UnixMs:    t1UnixMs,
+			ProductId:   cand.ProductId,
+			ProductCode: cand.ProductCode,
 		})
 		lastResp = chResp
 		lastErr = callErr

@@ -44,7 +44,7 @@ func (l *UpsertChannelScheduleLogic) UpsertChannelSchedule(in *pb.UpsertChannelS
 
 	tz := strings.TrimSpace(in.Timezone)
 	if tz == "" {
-		tz = "UTC"
+		tz = "Local" // 统一默认按服务器时间判定维护与营业窗口
 	}
 
 	var (

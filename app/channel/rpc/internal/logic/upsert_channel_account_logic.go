@@ -152,7 +152,7 @@ func (l *UpsertChannelAccountLogic) UpsertChannelAccount(in *pb.UpsertChannelAcc
 	}
 	limitTZ := strings.TrimSpace(in.LimitTimezone)
 	if limitTZ == "" {
-		limitTZ = "UTC"
+		limitTZ = "Local" // 统一默认按服务器时间切日
 	}
 	weight := in.Weight
 	if weight <= 0 {

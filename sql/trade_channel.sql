@@ -44,7 +44,7 @@ CREATE TABLE IF NOT EXISTS `t_channel` (
   `webhook_ip_whitelist` text COLLATE utf8mb4_unicode_ci COMMENT '上游回调来源IP白名单(逗号/换行分隔, 支持CIDR)',
   `timeout_ms` int(11) unsigned NOT NULL DEFAULT '15000' COMMENT '上游请求超时时间(ms)',
   `support_partial_auto_refund` tinyint(1) NOT NULL DEFAULT '0' COMMENT '代付部分成功是否支持上游自动退回(0:否/人工核实退; 1:是)',
-  `sync_order` tinyint(1) NOT NULL DEFAULT '0' COMMENT '是否需要定时主动同步订单状态(0:否; 1:是)',
+  `sync_order` tinyint(1) NOT NULL DEFAULT '0' COMMENT '[已废弃, 统一以t_channel_account.sync_order_enabled为准]是否需要定时主动同步订单状态(0:否; 1:是)',
   `check_bill` tinyint(1) NOT NULL DEFAULT '0' COMMENT '是否启用上游对账文件下载(0:否; 1:是)',
   `check_bill_time` varchar(8) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '00:00' COMMENT '对账单日切时间(HH:mm)',
   `status` tinyint(4) NOT NULL DEFAULT '3' COMMENT '状态(1:启用; 2:维护中; 3:禁用/默认关闭)',

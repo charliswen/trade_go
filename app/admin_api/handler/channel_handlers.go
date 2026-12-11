@@ -185,13 +185,18 @@ func upsertChannelHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	}
 }
 
-// listChannelAccountsHandler 查询通道子商户（MID）列表（GET /v1/channels/accounts），严禁返回明文凭据。
+// listChannelAccountsHandler 查询通道子商户（MID）列表（GET /v1/channels/accounts），支持多维筛选、分页及余额/额度聚合，严禁返回明文凭据。
 func listChannelAccountsHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
 		resp, err := svcCtx.ChannelRpc.ListChannelAccounts(r.Context(), &chpb.ListChannelAccountsReq{
 			ChannelCode: q.Get("channel_code"),
 			Status:      int32(parseInt64(q.Get("status"), 0)),
+			Currency:    q.Get("currency"),
+			AdapterCode: q.Get("adapter_code"),
+			Keyword:     q.Get("keyword"),
+			Page:        parseInt64(q.Get("page"), 0),
+			PageSize:    parseInt64(q.Get("page_size"), 0),
 		})
 		if err != nil {
 			writeChannelRPCError(w, r, "failed to list channel accounts", err)
@@ -329,6 +334,18 @@ func saveChannelAccountSetupHandler(svcCtx *svc.ServiceContext) http.HandlerFunc
 			SyncBalanceEnabled      *bool           `json:"sync_balance_enabled"`
 			SyncBalanceIntervalSec  *int32          `json:"sync_balance_interval_sec"`
 			DisableUnlistedProducts bool            `json:"disable_unlisted_products"`
+			DisableUnlistedBizType  int32           `json:"disable_unlisted_biz_type"`
+			ChannelName             string          `json:"channel_name"`
+			AdapterCode             string          `json:"adapter_code"`
+			ChannelType             int32           `json:"channel_type"`
+			Env                     int32           `json:"env"`
+			ApiBaseUrl              string          `json:"api_base_url"`
+			CallbackDomain          string          `json:"callback_domain"`
+			ReturnDomain            string          `json:"return_domain"`
+			CheckoutDomain          string          `json:"checkout_domain"`
+			WebhookIpWhitelist      string          `json:"webhook_ip_whitelist"`
+			SupportedCountries      []string        `json:"supported_countries"`
+			SupportedCurrencies     []string        `json:"supported_currencies"`
 			Products                []struct {
 				ProductCode       string `json:"product_code"`
 				ProductName       string `json:"product_name"`
@@ -454,6 +471,18 @@ func saveChannelAccountSetupHandler(svcCtx *svc.ServiceContext) http.HandlerFunc
 			Remark:                  body.Remark,
 			Products:                prods,
 			DisableUnlistedProducts: body.DisableUnlistedProducts,
+			DisableUnlistedBizType:  body.DisableUnlistedBizType,
+			ChannelName:             body.ChannelName,
+			AdapterCode:             body.AdapterCode,
+			ChannelType:             body.ChannelType,
+			Env:                     body.Env,
+			ApiBaseUrl:              body.ApiBaseUrl,
+			CallbackDomain:          body.CallbackDomain,
+			ReturnDomain:            body.ReturnDomain,
+			CheckoutDomain:          body.CheckoutDomain,
+			WebhookIpWhitelist:      body.WebhookIpWhitelist,
+			SupportedCountries:      body.SupportedCountries,
+			SupportedCurrencies:     body.SupportedCurrencies,
 			OperatorId:              operatorAccountID(ac),
 			ProxyPoolId:             body.ProxyPoolId,
 			PollingMin:              body.PollingMin,

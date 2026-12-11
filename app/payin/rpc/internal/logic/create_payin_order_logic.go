@@ -349,6 +349,8 @@ func (l *CreatePayinOrderLogic) CreatePayinOrder(in *pb.CreatePayinOrderReq) (*p
 			ReturnUrl:   returnURL,
 			NotifyUrl:   notifyURL,
 			T1UnixMs:    in.T1UnixMs,
+			ProductId:   cand.ProductId,
+			ProductCode: cand.ProductCode,
 		})
 		lastCand = cand
 		lastResp = chResp

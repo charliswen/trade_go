@@ -97,6 +97,14 @@ func (q *QuotaTracker) CheckLimits(
 	return true, "", nil
 }
 
+// GetDailyUsed 查询指定作用域在对应时区下当日累计已用额度（供通道账户列表计算日限额使用率）。
+func (q *QuotaTracker) GetDailyUsed(ctx context.Context, scope string, id int64, timezone string) (decimal.Decimal, error) {
+	if q == nil || q.store == nil || id <= 0 {
+		return decimal.Zero, nil
+	}
+	return q.store.GetUsed(ctx, q.DayKey(scope, id, timezone))
+}
+
 // RecordUsage 累加指定作用域在对应时区下的日/月已用额度（日 Key 保留 48h，月 Key 保留 35 天）。
 func (q *QuotaTracker) RecordUsage(ctx context.Context, scope string, id int64, timezone string, amount decimal.Decimal) error {
 	if q == nil || q.store == nil || id <= 0 || !amount.IsPositive() {

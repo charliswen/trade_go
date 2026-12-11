@@ -144,15 +144,28 @@ message ChannelAccountInfo {
   bool sync_balance_enabled = 27;       // 是否开启定时同步通道余额
   int32 sync_balance_interval_sec = 28; // 定时同步通道余额间隔秒数（0=按系统默认）
   string settle_cycle = 29;             // 上游对我方结算周期（如 D0/T+1/T+2）
+  string adapter_code = 30;             // 聚合展示：所属通道适配器编码
+  string channel_name = 31;             // 聚合展示：所属通道名称
+  string daily_used_amount = 32;        // 聚合展示：今日已用限额
+  string daily_used_pct = 33;           // 聚合展示：今日限额使用率（0~100，两位小数）
+  int32 active_product_count = 34;      // 聚合展示：启用中的产品档位数
+  repeated string active_currencies = 35; // 聚合展示：已开通启用产品的币种列表
+  string available_balance_summary = 36;  // 聚合展示：可用余额摘要（如 "USD 12000.00 / BRL 5000.00"）
 }
 
 message ListChannelAccountsReq {
   string channel_code = 1;
   int32 status = 2;
+  string currency = 3;     // 可选：按开通产品币种或结算币种筛选
+  string adapter_code = 4; // 可选：按所属通道适配器编码筛选
+  string keyword = 5;      // 可选：按 account_code / account_name / channel_code / mid 模糊检索
+  int64 page = 6;          // 可选：分页页码（<=0 时返回全量，兼容既有调用方）
+  int64 page_size = 7;     // 可选：每页条数
 }
 
 message ListChannelAccountsResp {
   repeated ChannelAccountInfo items = 1;
+  int64 total = 2;
 }
 
 // 新增或更新通道子商户 MID 配置：
@@ -398,6 +411,8 @@ message CreatePayinReq {
   string return_url = 12;
   string notify_url = 13;
   int64 t1_unix_ms = 14;
+  uint64 product_id = 15;  // 可选：路由选中的通道产品 ID（用于精确累加产品日限额）
+  string product_code = 16; // 可选：路由选中的通道产品编码
 }
 
 message CreatePayinResp {
@@ -432,6 +447,8 @@ message CreatePayoutReq {
   string account_name = 13;
   string notify_url = 14;
   int64 t1_unix_ms = 15;
+  uint64 product_id = 16;  // 可选：路由选中的通道产品 ID（用于精确累加产品日限额）
+  string product_code = 17; // 可选：路由选中的通道产品编码
 }
 
 message CreatePayoutResp {
@@ -499,6 +516,8 @@ message SelectRouteReq {
   repeated string exclude_channels = 10; // 级联重试时排除已失败通道或产品编码
   repeated uint64 group_ids = 11;        // 商户所属商户组 ID 列表（用于分组策略匹配）
   repeated uint64 agent_chain = 12;      // 商户上级代理链（按从直属代理到顶层代理顺序，用于代理继承）
+  uint64 app_id = 13;                    // 可选：商户应用 ID（用于 TargetType=4 应用级路由规则匹配）
+  string mcc = 14;                       // 可选：商户行业 MCC（用于按行业分流路由规则匹配）
 }
 
 message RouteCandidate {
@@ -1153,6 +1172,8 @@ message SimulateRouteReq {
   string amount = 8;
   string sim_time = 9; // 可选 HH:mm 模拟服务器时间，用于测试营业/维护窗口
   string card_bin = 10;
+  uint64 app_id = 11;  // 可选：模拟应用 ID（TargetType=4）
+  string mcc = 12;     // 可选：模拟商户 MCC
 }
 
 message SimulateRouteResp {
@@ -1663,6 +1684,19 @@ message SaveChannelAccountSetupReq {
   optional int32 sync_balance_interval_sec = 27;
   string settle_cycle = 28;                       // 上游对我方结算周期（如 D0/T+1/T+2）
   string change_reason = 29;                      // 本次配置/成本调整原因（写入审计日志）
+  // 可选：当 channel_code 尚未建档且填写了 adapter_code 时，支持单接口自动创建通道主表（t_channel）与商户子账号
+  string channel_name = 30;
+  string adapter_code = 31;
+  int32 channel_type = 32;
+  int32 env = 33;
+  string api_base_url = 34;
+  string callback_domain = 35;
+  string return_domain = 36;
+  string checkout_domain = 37;
+  string webhook_ip_whitelist = 38;
+  repeated string supported_countries = 39;
+  repeated string supported_currencies = 40;
+  int32 disable_unlisted_biz_type = 41; // 停用未列出产品的方向隔离（0:自动按本次提交产品的 biz_type 隔离; 1:仅代收; 2:仅代付; -1:全部方向）
 }
 
 // --- P1 运维闭环：支付方式写接口、卡 BIN CRUD、熔断实时看板与操控、切换/成本变更日志、域名/代理探活与批量刷新余额 ---

@@ -1,4 +1,4 @@
-package logic
+package channel_test
 
 import (
 	"testing"
@@ -8,6 +8,7 @@ import (
 
 	"trade_go/app/channel/model"
 	"trade_go/app/channel/router"
+	"trade_go/app/channel/validation"
 )
 
 // TestValidateWeightedTargets 验证加权分流策略下权重上下限及总和等于 100 的校验逻辑。
@@ -91,7 +92,7 @@ func TestValidateWeightedTargets(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			err := validateWeightedTargets(tc.strategy, tc.targets, "TEST_RULE")
+			err := validation.ValidateWeightedTargets(tc.strategy, tc.targets, "TEST_RULE")
 			if tc.wantErr {
 				if err == nil {
 					t.Fatalf("expected error, got nil")

@@ -16,6 +16,7 @@ import (
 	"trade_go/app/channel/router"
 	"trade_go/app/channel/rpc/internal/svc"
 	"trade_go/app/channel/rpc/pb"
+	"trade_go/app/channel/validation"
 	"trade_go/pkg/payutil"
 )
 
@@ -155,7 +156,7 @@ func (l *UpsertRouteRuleLogic) UpsertRouteRule(in *pb.UpsertRouteRuleReq) (*pb.U
 			Status:           tSt,
 		})
 	}
-	if err := validateWeightedTargets(strategy, resolvedTargets, ruleCode); err != nil {
+	if err := validation.ValidateWeightedTargets(strategy, resolvedTargets, ruleCode); err != nil {
 		return nil, err
 	}
 

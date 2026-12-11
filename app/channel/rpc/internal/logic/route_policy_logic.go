@@ -18,6 +18,7 @@ import (
 	"trade_go/app/channel/router"
 	"trade_go/app/channel/rpc/internal/svc"
 	"trade_go/app/channel/rpc/pb"
+	"trade_go/app/channel/validation"
 	"trade_go/pkg/payutil"
 )
 
@@ -239,7 +240,7 @@ func (l *UpsertRoutePolicyLogic) UpsertRoutePolicy(in *pb.UpsertRoutePolicyReq) 
 		if len(targets) == 0 {
 			return nil, status.Errorf(codes.InvalidArgument, "rules[%d] 至少需要保留 1 个候选上游通道产品", rIdx)
 		}
-		if err := validateWeightedTargets(strategy, targets, fmt.Sprintf("第 %d 条规则(%s)", rIdx+1, method)); err != nil {
+		if err := validation.ValidateWeightedTargets(strategy, targets, fmt.Sprintf("第 %d 条规则(%s)", rIdx+1, method)); err != nil {
 			return nil, err
 		}
 
@@ -615,26 +616,6 @@ func (l *DeleteRoutePolicyLogic) DeleteRoutePolicy(in *pb.DeleteRoutePolicyReq) 
 		})
 	}
 	return &pb.DeleteRoutePolicyResp{Deleted: true}, nil
-}
-
-// validateWeightedTargets 校验加权分流策略下单条通道权重范围（1~100）及总和必须等于 100。
-func validateWeightedTargets(strategy int64, targets []model.TRouteRuleTarget, label string) error {
-	if strategy != router.RouteStrategyWeighted || len(targets) == 0 {
-		return nil
-	}
-	var total int64
-	for _, t := range targets {
-		if t.Weight < 1 || t.Weight > 100 {
-			return status.Errorf(codes.InvalidArgument, "%s 加权分流单条通道权重必须在 1~100 之间", label)
-		}
-		if t.Status == 1 {
-			total += t.Weight
-		}
-	}
-	if total != 100 {
-		return status.Errorf(codes.InvalidArgument, "%s 加权分流所有候选通道权重之和必须等于 100（当前为 %d）", label, total)
-	}
-	return nil
 }
 
 func buildRoutePolicyInfo(p *model.TRoutePolicy, rules []*pb.RouteRuleInfo) *pb.RoutePolicyInfo {

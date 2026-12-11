@@ -4,12 +4,18 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/shopspring/decimal"
+	"github.com/zeromicro/go-zero/rest/pathvar"
+	"github.com/zeromicro/go-zero/rest/router"
 
 	"trade_go/app/channel/adapter"
+	"trade_go/app/channel/adapter/impls"
 	"trade_go/app/channel/adapter/impls/sandbox"
 )
 
@@ -258,5 +264,108 @@ func TestDispatcherAutoLoadAndDisabledGuard(t *testing.T) {
 	})
 	if okErr != nil || okRes.Status != adapter.StatusSuccess {
 		t.Fatalf("expected whitelisted IP and valid token to pass Dispatcher.ParseCallback, got res=%+v err=%v", okRes, okErr)
+	}
+}
+
+// TestDispatcherTokenOnlyCallbackAndWebhookRouting 验证统一匿名回调入口 /webhook/{token} 的完整行为：
+// 1. 经 CachedCredentialLoader 包装后，仅凭 callback_token（不传通道编码与 biz_type）即可反查唯一通道并自动识别业务方向；
+// 2. 未知 Token 返回 ErrOrderNotFound；非白名单 IP 返回 ErrWebhookIPDenied 且回调日志仍能记录归属 ChannelCode 并对明文 PAN 脱敏；
+// 3. go-zero patrouter 同时注册 /webhook/:token、/webhook/channel/:biz/:channel/:token 与 /webhook/im/:platform/:bot_code 无冲突。
+func TestDispatcherTokenOnlyCallbackAndWebhookRouting(t *testing.T) {
+	ctx := context.Background()
+	reg := impls.MustNewRegistry()
+	loader := adapter.NewStaticCredentialLoader()
+
+	cred := newSandboxTestCred("10.88.0.0/16")
+	cred.ChannelCode = "CH_TOKEN_ONLY"
+	cred.AccountCode = "ACC_TOKEN_ONLY"
+	cred.CallbackToken = "tok_rand_a1b2c3d4"
+	loader.Put("CH_TOKEN_ONLY", adapter.StaticAccountEntry{
+		Enabled:     true,
+		AdapterCode: sandbox.AdapterCode,
+		Credentials: cred,
+	})
+
+	cached := adapter.NewCachedCredentialLoader(loader, time.Minute)
+	dispatcher := adapter.NewDispatcher(reg, cached)
+
+	// 1. 仅凭 Token 反查并自动识别代付业务方向，同时校验报文中的明文卡号在 MaskedRawPayload 中已脱敏
+	payoutBody := []byte(`{"biz_type":2,"order_no":"PO_TOK_01","status":"SUCCESS","currency":"USD","amount":"88.00","raw_message":"card 4111111111111111 paid"}`)
+	res, err := dispatcher.ParseCallback(ctx, "", adapter.CallbackRequest{
+		BizType:       0,
+		SourceIP:      "10.88.1.9",
+		CallbackToken: "tok_rand_a1b2c3d4",
+		RawBody:       payoutBody,
+	})
+	if err != nil {
+		t.Fatalf("token-only ParseCallback failed: %v", err)
+	}
+	if res.ChannelCode != "CH_TOKEN_ONLY" || res.AccountCode != "ACC_TOKEN_ONLY" || res.BizType != adapter.BizPayout || res.Status != adapter.StatusSuccess {
+		t.Fatalf("unexpected token-only result: %+v", res)
+	}
+	if strings.Contains(res.MaskedRawPayload, "4111111111111111") || !strings.Contains(res.MaskedRawPayload, "411111******1111") {
+		t.Fatalf("expected sandbox MaskedRawPayload to redact plaintext PAN, got %s", res.MaskedRawPayload)
+	}
+
+	// 2. 未知 Token 必须返回 ErrOrderNotFound
+	if _, err := dispatcher.ParseCallback(ctx, "", adapter.CallbackRequest{
+		SourceIP:      "10.88.1.9",
+		CallbackToken: "tok_nonexistent",
+		RawBody:       payoutBody,
+	}); !errors.Is(err, adapter.ErrOrderNotFound) {
+		t.Fatalf("expected ErrOrderNotFound for unknown token, got %v", err)
+	}
+
+	// 3. 命中 Token 但 IP 非白名单时必须拦截且仍填充 ChannelCode 以便落审计日志
+	ipRes, ipErr := dispatcher.ParseCallback(ctx, "", adapter.CallbackRequest{
+		SourceIP:      "203.0.113.99",
+		CallbackToken: "tok_rand_a1b2c3d4",
+		RawBody:       payoutBody,
+	})
+	if !errors.Is(ipErr, adapter.ErrWebhookIPDenied) || ipRes == nil || ipRes.ChannelCode != "CH_TOKEN_ONLY" {
+		t.Fatalf("expected ErrWebhookIPDenied with ChannelCode populated, got res=%+v err=%v", ipRes, ipErr)
+	}
+
+	// 4. 校验 go-zero 路由器同时承载统一 /webhook/:token、旧版 /webhook/channel/:biz/:channel/:token 与 IM 回调路由无冲突
+	rt := router.NewRouter()
+	var hitRoute, hitToken string
+	if err := rt.Handle(http.MethodPost, "/webhook/:token", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hitRoute = "unified"
+		hitToken = pathvar.Vars(r)["token"]
+		w.WriteHeader(http.StatusOK)
+	})); err != nil {
+		t.Fatalf("register /webhook/:token failed: %v", err)
+	}
+	if err := rt.Handle(http.MethodPost, "/webhook/channel/:biz/:channel/:token", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hitRoute = "legacy"
+		hitToken = pathvar.Vars(r)["token"]
+		w.WriteHeader(http.StatusOK)
+	})); err != nil {
+		t.Fatalf("register legacy webhook route failed: %v", err)
+	}
+	if err := rt.Handle(http.MethodPost, "/webhook/im/:platform/:bot_code", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hitRoute = "im"
+		hitToken = pathvar.Vars(r)["bot_code"]
+		w.WriteHeader(http.StatusOK)
+	})); err != nil {
+		t.Fatalf("register im webhook route failed: %v", err)
+	}
+
+	rec1 := httptest.NewRecorder()
+	rt.ServeHTTP(rec1, httptest.NewRequest(http.MethodPost, "/webhook/tok_rand_a1b2c3d4", nil))
+	if rec1.Code != http.StatusOK || hitRoute != "unified" || hitToken != "tok_rand_a1b2c3d4" {
+		t.Fatalf("unified route dispatch mismatch: code=%d route=%q tok=%q", rec1.Code, hitRoute, hitToken)
+	}
+
+	rec2 := httptest.NewRecorder()
+	rt.ServeHTTP(rec2, httptest.NewRequest(http.MethodPost, "/webhook/channel/payin/CH1/tok_legacy", nil))
+	if rec2.Code != http.StatusOK || hitRoute != "legacy" || hitToken != "tok_legacy" {
+		t.Fatalf("legacy route dispatch mismatch: code=%d route=%q tok=%q", rec2.Code, hitRoute, hitToken)
+	}
+
+	rec3 := httptest.NewRecorder()
+	rt.ServeHTTP(rec3, httptest.NewRequest(http.MethodPost, "/webhook/im/telegram/bot01", nil))
+	if rec3.Code != http.StatusOK || hitRoute != "im" || hitToken != "bot01" {
+		t.Fatalf("im route dispatch mismatch: code=%d route=%q tok=%q", rec3.Code, hitRoute, hitToken)
 	}
 }

@@ -9,9 +9,10 @@ import (
 	"trade_go/pkg/hotcache"
 )
 
-// 编译期断言：CachedCredentialLoader 同时满足 CredentialLoader 与 hotcache.Invalidatable。
+// 编译期断言：CachedCredentialLoader 同时满足 CredentialLoader、TokenCredentialLoader 与 hotcache.Invalidatable。
 var (
 	_ CredentialLoader       = (*CachedCredentialLoader)(nil)
+	_ TokenCredentialLoader  = (*CachedCredentialLoader)(nil)
 	_ hotcache.Invalidatable = (*CachedCredentialLoader)(nil)
 )
 
@@ -59,6 +60,32 @@ func (c *CachedCredentialLoader) LoadAccount(ctx context.Context, code string, c
 		return nil, fmt.Errorf("%w: %q is disabled", ErrChannelDisabled, code)
 	}
 	// 返回浅拷贝，避免调用方意外篡改共享缓存结构体
+	copied := *resolved
+	return &copied, nil
+}
+
+// LoadAccountByToken 按防猜测回调 Token 命中进程内 L1 缓存（键前缀 "tok:"）并经 SingleFlight 回源底层 TokenCredentialLoader。
+func (c *CachedCredentialLoader) LoadAccountByToken(ctx context.Context, token string, checkStatus bool) (*ResolvedAccount, error) {
+	if c == nil || c.inner == nil {
+		return nil, fmt.Errorf("%w: credential loader not initialized", ErrInvalidCredentials)
+	}
+	trimmed := strings.TrimSpace(token)
+	if trimmed == "" {
+		return nil, fmt.Errorf("%w: empty callback token", ErrInvalidRequest)
+	}
+	tokLoader, ok := c.inner.(TokenCredentialLoader)
+	if !ok {
+		return nil, fmt.Errorf("%w: inner credential loader does not support token lookup", ErrNotSupported)
+	}
+	resolved, err := c.cache.GetOrLoad(ctx, "tok:"+trimmed, func(loadCtx context.Context) (*ResolvedAccount, error) {
+		return tokLoader.LoadAccountByToken(loadCtx, trimmed, false)
+	})
+	if err != nil {
+		return nil, err
+	}
+	if checkStatus && resolved.Disabled {
+		return nil, fmt.Errorf("%w: channel %q is disabled", ErrChannelDisabled, resolved.Credentials.ChannelCode)
+	}
 	copied := *resolved
 	return &copied, nil
 }

@@ -437,6 +437,7 @@ type ChannelInfo struct {
 	WebhookIpWhitelist       string                 `protobuf:"bytes,20,opt,name=webhook_ip_whitelist,json=webhookIpWhitelist,proto3" json:"webhook_ip_whitelist,omitempty"`
 	TimeoutMs                int64                  `protobuf:"varint,21,opt,name=timeout_ms,json=timeoutMs,proto3" json:"timeout_ms,omitempty"`
 	Remark                   string                 `protobuf:"bytes,22,opt,name=remark,proto3" json:"remark,omitempty"`
+	CallbackToken            string                 `protobuf:"bytes,23,opt,name=callback_token,json=callbackToken,proto3" json:"callback_token,omitempty"` // 回调路径防猜测随机 Token（用于后台展示/复制 https://{callback_domain}/webhook/{token}）
 	unknownFields            protoimpl.UnknownFields
 	sizeCache                protoimpl.SizeCache
 }
@@ -621,6 +622,13 @@ func (x *ChannelInfo) GetTimeoutMs() int64 {
 func (x *ChannelInfo) GetRemark() string {
 	if x != nil {
 		return x.Remark
+	}
+	return ""
+}
+
+func (x *ChannelInfo) GetCallbackToken() string {
+	if x != nil {
+		return x.CallbackToken
 	}
 	return ""
 }
@@ -2959,7 +2967,7 @@ type ChannelDomainInfo struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            uint64                 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
 	DomainName    string                 `protobuf:"bytes,2,opt,name=domain_name,json=domainName,proto3" json:"domain_name,omitempty"`
-	DomainType    int32                  `protobuf:"varint,3,opt,name=domain_type,json=domainType,proto3" json:"domain_type,omitempty"`   // 1:异步回调callback; 2:同步跳转return; 3:收银台checkout; 4:商户API网关
+	DomainType    int32                  `protobuf:"varint,3,opt,name=domain_type,json=domainType,proto3" json:"domain_type,omitempty"`   // 1:异步回调callback; 2:同步跳转return; 3:收银台checkout; 4:商户API网关gateway; 5:登录域名login
 	DomainUrl     string                 `protobuf:"bytes,4,opt,name=domain_url,json=domainUrl,proto3" json:"domain_url,omitempty"`       // 完整域名（含 https://）
 	CountryCode   string                 `protobuf:"bytes,5,opt,name=country_code,json=countryCode,proto3" json:"country_code,omitempty"` // 适用国家码（空表示全局默认兜底）
 	Status        int32                  `protobuf:"varint,6,opt,name=status,proto3" json:"status,omitempty"`                             // 1:启用; 2:停用
@@ -3057,7 +3065,7 @@ func (x *ChannelDomainInfo) GetCreatedAt() string {
 
 type ListChannelDomainsReq struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	DomainType    int32                  `protobuf:"varint,1,opt,name=domain_type,json=domainType,proto3" json:"domain_type,omitempty"`   // 0:全部; 1:callback; 2:return; 3:checkout; 4:gateway
+	DomainType    int32                  `protobuf:"varint,1,opt,name=domain_type,json=domainType,proto3" json:"domain_type,omitempty"`   // 0:全部; 1:callback; 2:return; 3:checkout; 4:gateway; 5:login
 	CountryCode   string                 `protobuf:"bytes,2,opt,name=country_code,json=countryCode,proto3" json:"country_code,omitempty"` // 可选按国家筛选
 	Status        int32                  `protobuf:"varint,3,opt,name=status,proto3" json:"status,omitempty"`                             // 0:全部; 1:启用; 2:停用
 	unknownFields protoimpl.UnknownFields
@@ -3163,7 +3171,7 @@ func (x *ListChannelDomainsResp) GetItems() []*ChannelDomainInfo {
 type UpsertChannelDomainReq struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	DomainName    string                 `protobuf:"bytes,1,opt,name=domain_name,json=domainName,proto3" json:"domain_name,omitempty"`
-	DomainType    int32                  `protobuf:"varint,2,opt,name=domain_type,json=domainType,proto3" json:"domain_type,omitempty"`   // 1:callback; 2:return; 3:checkout; 4:gateway
+	DomainType    int32                  `protobuf:"varint,2,opt,name=domain_type,json=domainType,proto3" json:"domain_type,omitempty"`   // 1:callback; 2:return; 3:checkout; 4:gateway; 5:login
 	DomainUrl     string                 `protobuf:"bytes,3,opt,name=domain_url,json=domainUrl,proto3" json:"domain_url,omitempty"`       // 完整域名（含 http:// 或 https://）
 	CountryCode   string                 `protobuf:"bytes,4,opt,name=country_code,json=countryCode,proto3" json:"country_code,omitempty"` // 空串表示全局默认兜底域名；填写 2 位国家码表示该国专属兜底
 	Status        int32                  `protobuf:"varint,5,opt,name=status,proto3" json:"status,omitempty"`                             // 1:启用; 2:停用
@@ -3910,13 +3918,13 @@ func (x *CreatePayoutResp) GetMappedBankCode() string {
 type ParseCallbackReq struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	TraceId       string                 `protobuf:"bytes,1,opt,name=trace_id,json=traceId,proto3" json:"trace_id,omitempty"`
-	BizType       int32                  `protobuf:"varint,2,opt,name=biz_type,json=bizType,proto3" json:"biz_type,omitempty"` // 1:payin; 2:payout
-	ChannelCode   string                 `protobuf:"bytes,3,opt,name=channel_code,json=channelCode,proto3" json:"channel_code,omitempty"`
+	BizType       int32                  `protobuf:"varint,2,opt,name=biz_type,json=bizType,proto3" json:"biz_type,omitempty"`            // 0:由适配器按报文自动识别; 1:payin; 2:payout; 3:refund
+	ChannelCode   string                 `protobuf:"bytes,3,opt,name=channel_code,json=channelCode,proto3" json:"channel_code,omitempty"` // 可选；为空时通过 callback_token 反查通道配置（对应 /webhook/{token} 统一入口）
 	AccountCode   string                 `protobuf:"bytes,4,opt,name=account_code,json=accountCode,proto3" json:"account_code,omitempty"`
 	SourceIp      string                 `protobuf:"bytes,5,opt,name=source_ip,json=sourceIp,proto3" json:"source_ip,omitempty"`
 	Headers       map[string]string      `protobuf:"bytes,6,rep,name=headers,proto3" json:"headers,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	RawBody       []byte                 `protobuf:"bytes,7,opt,name=raw_body,json=rawBody,proto3" json:"raw_body,omitempty"`
-	CallbackToken string                 `protobuf:"bytes,8,opt,name=callback_token,json=callbackToken,proto3" json:"callback_token,omitempty"` // 边缘 webhook 路径中携带的防猜测随机 Token（非空时强校验匹配 t_channel.callback_token）
+	CallbackToken string                 `protobuf:"bytes,8,opt,name=callback_token,json=callbackToken,proto3" json:"callback_token,omitempty"` // 边缘 webhook 路径中携带的防猜测随机 Token（映射唯一 t_channel.callback_token）
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4022,6 +4030,9 @@ type ParseCallbackResp struct {
 	IsConfirm       bool                   `protobuf:"varint,11,opt,name=is_confirm,json=isConfirm,proto3" json:"is_confirm,omitempty"`
 	ClaimToken      string                 `protobuf:"bytes,12,opt,name=claim_token,json=claimToken,proto3" json:"claim_token,omitempty"`
 	BankReferenceNo string                 `protobuf:"bytes,13,opt,name=bank_reference_no,json=bankReferenceNo,proto3" json:"bank_reference_no,omitempty"`
+	BizType         int32                  `protobuf:"varint,14,opt,name=biz_type,json=bizType,proto3" json:"biz_type,omitempty"`            // 识别出的业务类型（1:payin; 2:payout; 3:refund; 4:dispute），供 /webhook/{token} 自动分发
+	ChannelCode     string                 `protobuf:"bytes,15,opt,name=channel_code,json=channelCode,proto3" json:"channel_code,omitempty"` // 通过 Token 或编码解析得到的通道编码
+	AccountCode     string                 `protobuf:"bytes,16,opt,name=account_code,json=accountCode,proto3" json:"account_code,omitempty"` // 通过 Token 或编码解析得到的子商户账号编码
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
@@ -4143,6 +4154,27 @@ func (x *ParseCallbackResp) GetClaimToken() string {
 func (x *ParseCallbackResp) GetBankReferenceNo() string {
 	if x != nil {
 		return x.BankReferenceNo
+	}
+	return ""
+}
+
+func (x *ParseCallbackResp) GetBizType() int32 {
+	if x != nil {
+		return x.BizType
+	}
+	return 0
+}
+
+func (x *ParseCallbackResp) GetChannelCode() string {
+	if x != nil {
+		return x.ChannelCode
+	}
+	return ""
+}
+
+func (x *ParseCallbackResp) GetAccountCode() string {
+	if x != nil {
+		return x.AccountCode
 	}
 	return ""
 }
@@ -15601,7 +15633,7 @@ const file_channel_proto_rawDesc = "" +
 	"\x06status\x18\x01 \x01(\x05R\x06status\x12\x1a\n" +
 	"\bcategory\x18\x02 \x01(\tR\bcategory\"J\n" +
 	"\x16ListPaymentMethodsResp\x120\n" +
-	"\x05items\x18\x01 \x03(\v2\x1a.channel.PaymentMethodInfoR\x05items\"\xad\x06\n" +
+	"\x05items\x18\x01 \x03(\v2\x1a.channel.PaymentMethodInfoR\x05items\"\xd4\x06\n" +
 	"\vChannelInfo\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12!\n" +
 	"\fchannel_code\x18\x02 \x01(\tR\vchannelCode\x12!\n" +
@@ -15628,7 +15660,8 @@ const file_channel_proto_rawDesc = "" +
 	"\x14webhook_ip_whitelist\x18\x14 \x01(\tR\x12webhookIpWhitelist\x12\x1d\n" +
 	"\n" +
 	"timeout_ms\x18\x15 \x01(\x03R\ttimeoutMs\x12\x16\n" +
-	"\x06remark\x18\x16 \x01(\tR\x06remark\"\xb3\x01\n" +
+	"\x06remark\x18\x16 \x01(\tR\x06remark\x12%\n" +
+	"\x0ecallback_token\x18\x17 \x01(\tR\rcallbackToken\"\xb3\x01\n" +
 	"\x0fListChannelsReq\x12\x12\n" +
 	"\x04page\x18\x01 \x01(\x03R\x04page\x12\x1b\n" +
 	"\tpage_size\x18\x02 \x01(\x03R\bpageSize\x12\x16\n" +
@@ -16035,7 +16068,7 @@ const file_channel_proto_rawDesc = "" +
 	"\x0ecallback_token\x18\b \x01(\tR\rcallbackToken\x1a:\n" +
 	"\fHeadersEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xd8\x03\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xb9\x04\n" +
 	"\x11ParseCallbackResp\x12$\n" +
 	"\x0echannel_log_id\x18\x01 \x01(\x04R\fchannelLogId\x12\x19\n" +
 	"\border_no\x18\x02 \x01(\tR\aorderNo\x12(\n" +
@@ -16052,7 +16085,10 @@ const file_channel_proto_rawDesc = "" +
 	"is_confirm\x18\v \x01(\bR\tisConfirm\x12\x1f\n" +
 	"\vclaim_token\x18\f \x01(\tR\n" +
 	"claimToken\x12*\n" +
-	"\x11bank_reference_no\x18\r \x01(\tR\x0fbankReferenceNo\"\x88\x03\n" +
+	"\x11bank_reference_no\x18\r \x01(\tR\x0fbankReferenceNo\x12\x19\n" +
+	"\bbiz_type\x18\x0e \x01(\x05R\abizType\x12!\n" +
+	"\fchannel_code\x18\x0f \x01(\tR\vchannelCode\x12!\n" +
+	"\faccount_code\x18\x10 \x01(\tR\vaccountCode\"\x88\x03\n" +
 	"\x0eSelectRouteReq\x12\x19\n" +
 	"\btrace_id\x18\x01 \x01(\tR\atraceId\x12\x19\n" +
 	"\bbiz_type\x18\x02 \x01(\x05R\abizType\x12\x1f\n" +

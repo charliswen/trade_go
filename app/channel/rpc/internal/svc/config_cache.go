@@ -435,11 +435,13 @@ func (c *ChannelConfigCache) GetActiveDomains(ctx context.Context) ([]model.TCha
 	})
 }
 
-// EffectiveDomains 表示从数据库域名池（t_channel_domain_pool）热更新解析出的三类兜底域名。
+// EffectiveDomains 表示从数据库域名池（t_channel_domain_pool）热更新解析出的五类兜底域名。
 type EffectiveDomains struct {
 	CallbackDomain string // 异步回调域名（domain_type=1）
 	ReturnDomain   string // 同步跳转域名（domain_type=2）
 	CheckoutDomain string // 收银台域名（domain_type=3）
+	GatewayDomain  string // 商户 API 网关域名（domain_type=4）
+	LoginDomain    string // 商户/代理登录域名（domain_type=5）
 }
 
 // ResolveDefaultDomains 从数据库域名池热更缓存解析兜底域名（单一配置源，无需 YAML 与重启），优先级：
@@ -457,8 +459,8 @@ func (c *ChannelConfigCache) ResolveDefaultDomains(ctx context.Context, countryC
 
 	country := strings.ToUpper(strings.TrimSpace(countryCode))
 	var (
-		globalByType  = make(map[int64]string, 4)
-		countryByType = make(map[int64]string, 4)
+		globalByType  = make(map[int64]string, 5)
+		countryByType = make(map[int64]string, 5)
 	)
 	for _, r := range rows {
 		u := normalizeDomain(r.DomainUrl)
@@ -486,6 +488,8 @@ func (c *ChannelConfigCache) ResolveDefaultDomains(ctx context.Context, countryC
 	out.CallbackDomain = pick(1)
 	out.ReturnDomain = pick(2)
 	out.CheckoutDomain = pick(3)
+	out.GatewayDomain = pick(4)
+	out.LoginDomain = pick(5)
 	return out
 }
 

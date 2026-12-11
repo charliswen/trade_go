@@ -19,6 +19,7 @@ import (
 	"trade_go/app/channel/router"
 	"trade_go/app/channel/rpc/internal/svc"
 	"trade_go/app/channel/rpc/pb"
+	"trade_go/pkg/mask"
 	"trade_go/pkg/payutil"
 )
 
@@ -441,6 +442,12 @@ func (l *SelectRouteLogic) evaluateRouteCore(in *pb.SelectRouteReq, evalTime tim
 		})
 	}
 
+	// PCI 防护：若调用方误传超过 8 位数字的卡号片段（疑似 PAN），在进入路由与链路日志前强制截断为前 6 位 BIN
+	cardBIN := strings.TrimSpace(in.CardBin)
+	if countASCIIDigits(cardBIN) > 8 {
+		cardBIN = mask.TruncateCardBIN(cardBIN)
+	}
+
 	// 7. 执行原型完整 4 级裁决 + 8 种调度策略算法
 	simRes := router.EvaluateRouteWithPolicy(router.RouteInput{
 		BizType:         in.BizType,
@@ -451,7 +458,7 @@ func (l *SelectRouteLogic) evaluateRouteCore(in *pb.SelectRouteReq, evalTime tim
 		CountryCode:     country,
 		Currency:        currency,
 		Amount:          amount,
-		CardBIN:         in.CardBin,
+		CardBIN:         cardBIN,
 		ExcludeChannels: in.ExcludeChannels,
 	}, pool, policies, rules, routePolicies, groupBindings, l.svcCtx.DispatchState, dryRun)
 
@@ -591,4 +598,15 @@ func (l *SelectRouteLogic) loadScopedPolicies(bizType int64, merchantID uint64, 
 		}
 	}
 	return out, nil
+}
+
+// countASCIIDigits 统计字符串中的 ASCII 数字个数，用于拦截超长卡号片段以符合 PCI BIN 截断规范。
+func countASCIIDigits(s string) int {
+	n := 0
+	for i := 0; i < len(s); i++ {
+		if s[i] >= '0' && s[i] <= '9' {
+			n++
+		}
+	}
+	return n
 }

@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"github.com/zeromicro/go-zero/core/logx"
-	"github.com/zeromicro/go-zero/core/stores/sqlx"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
@@ -123,12 +122,9 @@ func (l *SaveGroupRouteBindingsLogic) SaveGroupRouteBindings(in *pb.SaveGroupRou
 		return &pb.SaveGroupRouteBindingsResp{}, nil
 	}
 
-	var pol model.TRoutePolicy
-	const qPol = "SELECT `id`,`policy_code`,`policy_name`,`biz_type`,`currency`,`is_default`,`skip_open_cb`,`skip_limit_exceeded`," +
-		"`skip_off_hours`,`skip_low_balance`,`auto_failover`,`max_failover_retries`,`status`,`description`,`created_at`,`updated_at` " +
-		"FROM `t_route_policy` WHERE `id` = ? LIMIT 1"
-	if err := l.svcCtx.DB.QueryRowCtx(l.ctx, &pol, qPol, in.PolicyId); err != nil {
-		if errors.Is(err, sqlx.ErrNotFound) {
+	pol, err := l.svcCtx.RoutePolicyModel.FindOne(l.ctx, int64(in.PolicyId))
+	if err != nil {
+		if errors.Is(err, model.ErrNotFound) {
 			return nil, status.Errorf(codes.NotFound, "policy_id %d not found", in.PolicyId)
 		}
 		return nil, status.Errorf(codes.Internal, "query policy %d failed: %v", in.PolicyId, err)

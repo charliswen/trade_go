@@ -14,6 +14,7 @@ import (
 	"github.com/shopspring/decimal"
 
 	"trade_go/app/channel/adapter"
+	"trade_go/pkg/mask"
 )
 
 // 编译期接口契约断言。
@@ -806,10 +807,35 @@ func (a *Adapter) ParseCallback(_ context.Context, cred adapter.AccountCredentia
 		return nil, fmt.Errorf("%w: empty callback body", adapter.ErrInvalidRequest)
 	}
 
-	if req.BizType == adapter.BizPayout {
+	// 回调场景（/webhook/{token}）不携带 biz_type 时，按 PayPlus 报文结构与 Authorization 头自动区分代收与代付通知
+	if req.BizType == adapter.BizPayout || (req.BizType == 0 && isPayPlusPayoutCallback(req)) {
 		return a.parsePayoutCallback(cfg, req)
 	}
 	return a.parsePayinCallback(req)
+}
+
+// isPayPlusPayoutCallback 在统一 /webhook/{token} 回调不携带业务方向时，根据 PayPlus 报文结构区分代付与代收通知：
+// 代付通知顶层事件以 PAYOUT. 开头，或直接携带 reference_id / transaction_id（且无代收 data 包裹层）。
+func isPayPlusPayoutCallback(req adapter.CallbackRequest) bool {
+	var probe struct {
+		Event         string         `json:"event"`
+		Data          map[string]any `json:"data"`
+		ReferenceID   string         `json:"reference_id"`
+		TransactionID string         `json:"transaction_id"`
+	}
+	if err := json.Unmarshal(req.RawBody, &probe); err != nil {
+		return headerGetFold(req.Headers, "Authorization") != ""
+	}
+	upperEvent := strings.ToUpper(strings.TrimSpace(probe.Event))
+	if strings.HasPrefix(upperEvent, "PAYOUT.") {
+		return true
+	}
+	if strings.HasPrefix(upperEvent, "PAYMENT.") || probe.Data != nil {
+		return false
+	}
+	return strings.TrimSpace(probe.ReferenceID) != "" ||
+		strings.TrimSpace(probe.TransactionID) != "" ||
+		headerGetFold(req.Headers, "Authorization") != ""
 }
 
 func (a *Adapter) parsePayinCallback(req adapter.CallbackRequest) (*adapter.CallbackResult, error) {
@@ -858,7 +884,8 @@ func (a *Adapter) parsePayinCallback(req adapter.CallbackRequest) (*adapter.Call
 		}
 		cardNo := strFromAny(data["card_number"])
 		if cardNo != "" {
-			res.CardMasked = cardNo
+			// PCI DSS 6+4 兜底强制截断：防止上游返回 8+4 或明文卡号透传落库
+			res.CardMasked = mask.SanitizeCardMasked(cardNo)
 		}
 		if _, ok := data["threeds_status"]; ok {
 			ts3ds := intFromAny(data["threeds_status"])

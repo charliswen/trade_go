@@ -143,5 +143,6 @@ func buildChannelInfo(svcCtx *svc.ServiceContext, r *model.TChannel) *pb.Channel
 		WebhookIpWhitelist:       r.WebhookIpWhitelist.String,
 		TimeoutMs:                r.TimeoutMs,
 		Remark:                   r.Remark,
+		CallbackToken:            r.CallbackToken,
 	}
 }

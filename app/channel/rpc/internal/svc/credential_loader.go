@@ -169,6 +169,37 @@ func (l *DBCredentialLoader) LoadAccount(ctx context.Context, code string, check
 		return nil, fmt.Errorf("%w: channel/account %q not found", adapter.ErrOrderNotFound, trimmed)
 	}
 
+	return l.assembleResolvedAccount(ctx, ch, acc, checkStatus)
+}
+
+// LoadAccountByToken 按回调防猜测随机 Token 反查唯一通道及其主子商户凭据（供 /webhook/{token} 边缘网关映射）。
+func (l *DBCredentialLoader) LoadAccountByToken(ctx context.Context, token string, checkStatus bool) (*adapter.ResolvedAccount, error) {
+	tok := strings.TrimSpace(token)
+	if tok == "" {
+		return nil, fmt.Errorf("%w: empty callback token", adapter.ErrInvalidRequest)
+	}
+	if l.channelModel == nil {
+		return nil, fmt.Errorf("channel: channelModel not initialized")
+	}
+	ch, err := l.channelModel.FindOneByCallbackToken(ctx, tok)
+	if err != nil {
+		if errors.Is(err, model.ErrNotFound) {
+			return nil, fmt.Errorf("%w: callback token not found", adapter.ErrOrderNotFound)
+		}
+		return nil, fmt.Errorf("channel: load channel by callback token: %w", err)
+	}
+	var acc *model.TChannelAccount
+	if l.accountModel != nil {
+		primaryAcc, accErr := l.accountModel.FindPrimaryByChannelId(ctx, ch.Id)
+		if accErr != nil && !errors.Is(accErr, model.ErrNotFound) {
+			return nil, fmt.Errorf("channel: load primary account for channel %q: %w", ch.ChannelCode, accErr)
+		}
+		acc = primaryAcc
+	}
+	return l.assembleResolvedAccount(ctx, ch, acc, checkStatus)
+}
+
+func (l *DBCredentialLoader) assembleResolvedAccount(ctx context.Context, ch *model.TChannel, acc *model.TChannelAccount, checkStatus bool) (*adapter.ResolvedAccount, error) {
 	disabled := ch.Status != 1 || (acc != nil && acc.Status != 1)
 	// 发起新交易时校验通道与账号必须处于启用态（status=1）；查单/回调允许已停用通道继续履约
 	if checkStatus && disabled {
@@ -306,5 +337,5 @@ func buildCallbackURL(domain, token, channelCode string) string {
 	if t == "" {
 		t = strings.TrimSpace(channelCode)
 	}
-	return d + "/v1/webhook/" + t
+	return d + "/webhook/" + t
 }

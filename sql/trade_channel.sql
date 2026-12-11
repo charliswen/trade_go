@@ -242,7 +242,7 @@ CREATE TABLE IF NOT EXISTS `t_channel_cost_rule` (
 CREATE TABLE IF NOT EXISTS `t_channel_domain_pool` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT COMMENT '域名ID',
   `domain_name` varchar(128) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '域名名称',
-  `domain_type` tinyint(4) NOT NULL COMMENT '域名类型(1:异步回调callback; 2:同步跳转return; 3:收银台checkout; 4:商户API网关)',
+  `domain_type` tinyint(4) NOT NULL COMMENT '域名类型(1:异步回调callback; 2:同步跳转return; 3:收银台checkout; 4:商户API网关gateway; 5:登录域名login)',
   `domain_url` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '完整域名(含https://)',
   `country_code` char(2) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '适用国家码(空表示通用)',
   `status` tinyint(4) NOT NULL DEFAULT '1' COMMENT '状态(1:启用; 2:停用)',

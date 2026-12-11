@@ -165,6 +165,11 @@ func (l *UpsertRouteRuleLogic) UpsertRouteRule(in *pb.UpsertRouteRuleReq) (*pb.U
 		return nil, status.Errorf(codes.Internal, "query route rule %q failed: %v", ruleCode, findErr)
 	}
 
+	cardBinPrefix := strings.TrimSpace(in.CardBinPrefix)
+	if countASCIIDigits(cardBinPrefix) > 8 || len(cardBinPrefix) > 16 {
+		return nil, status.Error(codes.InvalidArgument, "card_bin_prefix exceeds PCI BIN length limit (max 8 digits)")
+	}
+
 	row := &model.TRouteRule{
 		RuleCode:        ruleCode,
 		RuleName:        ruleName,
@@ -176,7 +181,7 @@ func (l *UpsertRouteRuleLogic) UpsertRouteRule(in *pb.UpsertRouteRuleReq) (*pb.U
 		CountryCode:     country,
 		Currency:        currency,
 		Mcc:             strings.TrimSpace(in.Mcc),
-		CardBinPrefix:   strings.TrimSpace(in.CardBinPrefix),
+		CardBinPrefix:   cardBinPrefix,
 		MinAmount:       minAmt,
 		MaxAmount:       maxAmt,
 		Strategy:        strategy,

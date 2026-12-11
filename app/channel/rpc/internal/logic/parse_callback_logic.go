@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strings"
 
 	"github.com/zeromicro/go-zero/core/logx"
 	"google.golang.org/grpc/codes"
@@ -35,11 +36,13 @@ func NewParseCallbackLogic(ctx context.Context, svcCtx *svc.ServiceContext) *Par
 	}
 }
 
-// ParseCallback 调用对应渠道适配器解析回调内容，无论验签成功或失败均先写入脱敏后的通道回调日志。
+// ParseCallback 调用对应渠道适配器解析回调内容，支持显式编码或仅凭 /webhook/{token} 防猜测 Token 反查通道，
+// 无论验签成功或失败均先写入脱敏后的通道回调日志。
 func (l *ParseCallbackLogic) ParseCallback(in *pb.ParseCallbackReq) (*pb.ParseCallbackResp, error) {
 	targetCode := resolveTargetCode(in.AccountCode, in.ChannelCode)
-	if targetCode == "" {
-		return nil, status.Error(codes.InvalidArgument, "channel_code or account_code is required")
+	callbackToken := strings.TrimSpace(in.CallbackToken)
+	if targetCode == "" && callbackToken == "" {
+		return nil, status.Error(codes.InvalidArgument, "channel_code, account_code, or callback_token is required")
 	}
 
 	// 对回调请求头做敏感字段脱敏后再序列化落库
@@ -51,16 +54,32 @@ func (l *ParseCallbackLogic) ParseCallback(in *pb.ParseCallbackReq) (*pb.ParseCa
 	}
 	maskedHeaderBytes, _ := json.Marshal(mask.SanitizeMap(sanitizedMap))
 
-	// 自动按自定义编码加载白名单、回调防猜测 Token 与验签密钥（回调场景不拦截已停用通道）
+	// 自动按自定义编码或 callback_token 加载白名单、回调防猜测 Token 与验签密钥（回调场景不拦截已停用通道）
 	res, parseErr := l.svcCtx.Dispatcher.ParseCallback(l.ctx, targetCode, adapter.CallbackRequest{
 		BizType:       adapter.BizType(in.BizType),
 		SourceIP:      in.SourceIp,
-		CallbackToken: in.CallbackToken,
+		CallbackToken: callbackToken,
 		Headers:       headers,
 		RawBody:       in.RawBody,
 	})
 	if errors.Is(parseErr, adapter.ErrOrderNotFound) || errors.Is(parseErr, adapter.ErrAdapterNotFound) {
 		return nil, status.Errorf(codes.NotFound, "channel %q unavailable: %v", targetCode, parseErr)
+	}
+
+	resolvedChannelCode := strings.TrimSpace(in.ChannelCode)
+	resolvedAccountCode := strings.TrimSpace(in.AccountCode)
+	if res != nil {
+		if resolvedChannelCode == "" {
+			resolvedChannelCode = res.ChannelCode
+		}
+		if resolvedAccountCode == "" {
+			resolvedAccountCode = res.AccountCode
+		}
+	}
+
+	resolvedBiz := in.BizType
+	if resolvedBiz <= 0 && res != nil && res.BizType > 0 {
+		resolvedBiz = int32(res.BizType)
 	}
 
 	var (
@@ -91,7 +110,18 @@ func (l *ParseCallbackLogic) ParseCallback(in *pb.ParseCallbackReq) (*pb.ParseCa
 		}
 		orderNo = res.OrderNo
 		channelOrderNo = res.ChannelOrderNo
-		if in.BizType == 3 {
+		// 统一 /webhook/{token} 场景若适配器未返回 BizType，按平台单号前缀兜底推断（PO->代付; RF->退款; 其余->代收）
+		if resolvedBiz <= 0 {
+			switch {
+			case strings.HasPrefix(strings.ToUpper(orderNo), "PO"):
+				resolvedBiz = int32(adapter.BizPayout)
+			case res.RefundNo != "" || strings.HasPrefix(strings.ToUpper(orderNo), "RF"):
+				resolvedBiz = int32(adapter.BizRefund)
+			default:
+				resolvedBiz = int32(adapter.BizPayin)
+			}
+		}
+		if resolvedBiz == int32(adapter.BizRefund) {
 			if res.RefundNo != "" {
 				orderNo = res.RefundNo
 			}
@@ -115,21 +145,21 @@ func (l *ParseCallbackLogic) ParseCallback(in *pb.ParseCallbackReq) (*pb.ParseCa
 		}
 	}
 
-	// 落库报文脱敏保护（防止回调体包含敏感字段直接明文入库）
+	// 落库报文脱敏保护（防止回调体包含敏感字段或明文 PAN 直接入库）
 	maskedBody := httpx.MaskJSONBytes(in.RawBody)
 	if res != nil && res.MaskedRawPayload != "" {
 		maskedBody = res.MaskedRawPayload
 	}
 
-	// 按业务类型分表落库（biz_type=2 写入代付日志表，其余写入代收日志表），保障回调可追溯
+	// 按识别后的业务类型分表落库（biz_type=2 写入代付日志表，其余写入代收日志表），保障回调可追溯
 	var logID uint64
-	if in.BizType == 2 {
+	if resolvedBiz == int32(adapter.BizPayout) {
 		logID = insertPayoutLogSafe(l.ctx, l.Logger, l.svcCtx, &model.TChannelPayoutLog{
 			TraceId:        in.TraceId,
 			OrderNo:        orderNo,
 			ChannelOrderNo: channelOrderNo,
-			ChannelCode:    in.ChannelCode,
-			AccountCode:    in.AccountCode,
+			ChannelCode:    resolvedChannelCode,
+			AccountCode:    resolvedAccountCode,
 			Currency:       currency,
 			Action:         "WEBHOOK",
 			TriggerType:    2, // 2: 上游异步回调触发
@@ -146,8 +176,8 @@ func (l *ParseCallbackLogic) ParseCallback(in *pb.ParseCallbackReq) (*pb.ParseCa
 			TraceId:        in.TraceId,
 			OrderNo:        orderNo,
 			ChannelOrderNo: channelOrderNo,
-			ChannelCode:    in.ChannelCode,
-			AccountCode:    in.AccountCode,
+			ChannelCode:    resolvedChannelCode,
+			AccountCode:    resolvedAccountCode,
 			Currency:       currency,
 			Action:         "WEBHOOK",
 			TriggerType:    2, // 2: 上游异步回调触发
@@ -164,6 +194,9 @@ func (l *ParseCallbackLogic) ParseCallback(in *pb.ParseCallbackReq) (*pb.ParseCa
 	if parseErr != nil {
 		if errors.Is(parseErr, adapter.ErrWebhookIPDenied) {
 			return nil, status.Errorf(codes.PermissionDenied, "webhook source ip denied: %v", parseErr)
+		}
+		if res != nil && res.AckHTTPStatus == http.StatusForbidden {
+			return nil, status.Errorf(codes.PermissionDenied, "webhook token rejected: %v", parseErr)
 		}
 		return nil, status.Errorf(codes.InvalidArgument, "parse callback failed: %v", parseErr)
 	}
@@ -182,5 +215,8 @@ func (l *ParseCallbackLogic) ParseCallback(in *pb.ParseCallbackReq) (*pb.ParseCa
 		IsConfirm:       isConfirm,
 		ClaimToken:      claimToken,
 		BankReferenceNo: bankRefNo,
+		BizType:         resolvedBiz,
+		ChannelCode:     resolvedChannelCode,
+		AccountCode:     resolvedAccountCode,
 	}, nil
 }

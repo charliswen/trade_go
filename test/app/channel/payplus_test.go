@@ -288,10 +288,10 @@ func TestPayPlusPayinLifecycleAndCallbacks(t *testing.T) {
 		t.Fatalf("expected 2004021 -> FINAL_FAIL(REFUND_REJECTED), got resp=%+v err=%v", rfRej, err)
 	}
 
-	// 6. 支付成功/取消/退款/预拒付/拒付/欺诈回调解析（含文档中事件名前导空格与 3DS 标识）
-	cbCapture := []byte(`{"event":"PAYMENT.CAPTURE.COMPLETED","event_detail_name":"payment_captured","data":{"platform_order_id":"PI_PP_01","order_id":"PP_ORD_001","amount":"100.00","currency":"USD","order_status":3,"threeds_status":1,"card_number":"424242******4242","transaction_time":1764840050}}`)
-	cbRes, err := adp.ParseCallback(context.Background(), cred, adapter.CallbackRequest{BizType: adapter.BizPayin, RawBody: cbCapture})
-	if err != nil || cbRes.Status != adapter.StatusSuccess || cbRes.CardMasked != "424242******4242" || cbRes.Is3DS == nil || !*cbRes.Is3DS || cbRes.AckBody != "success" {
+	// 6. 支付成功/取消/退款/预拒付/拒付/欺诈回调解析（含文档中事件名前导空格、3DS 标识、8+4 卡号 PCI 6+4 截断与 biz_type=0 自动识别）
+	cbCapture := []byte(`{"event":"PAYMENT.CAPTURE.COMPLETED","event_detail_name":"payment_captured","data":{"platform_order_id":"PI_PP_01","order_id":"PP_ORD_001","amount":"100.00","currency":"USD","order_status":3,"threeds_status":1,"card_number":"42424288****4242","transaction_time":1764840050}}`)
+	cbRes, err := adp.ParseCallback(context.Background(), cred, adapter.CallbackRequest{BizType: 0, RawBody: cbCapture})
+	if err != nil || cbRes.BizType != adapter.BizPayin || cbRes.Status != adapter.StatusSuccess || cbRes.CardMasked != "424242******4242" || cbRes.Is3DS == nil || !*cbRes.Is3DS || cbRes.AckBody != "success" {
 		t.Fatalf("ParseCallback capture mismatch: res=%+v err=%v", cbRes, err)
 	}
 
@@ -558,11 +558,11 @@ func TestPayPlusPayoutLifecycleH5AndConfirmCallback(t *testing.T) {
 	paidBody, _ := json.Marshal(paidMap)
 	paidSig := payplus.SignPayoutArgs(paidMap, payoutAPIKey, false)
 	cbPaid, err := adp.ParseCallback(context.Background(), cred, adapter.CallbackRequest{
-		BizType: adapter.BizPayout,
+		BizType: 0, // 验证统一 /webhook/{token} 回调在 biz_type=0 时自动识别代付通知
 		Headers: http.Header{"Authorization": []string{paidSig}},
 		RawBody: paidBody,
 	})
-	if err != nil || cbPaid.Status != adapter.StatusSuccess || cbPaid.Currency != "USD" ||
+	if err != nil || cbPaid.BizType != adapter.BizPayout || cbPaid.Status != adapter.StatusSuccess || cbPaid.Currency != "USD" ||
 		!cbPaid.SuccessAmount.Equal(decimal.RequireFromString("50.00")) || !cbPaid.FeeAmount.Equal(decimal.RequireFromString("1.00")) {
 		t.Fatalf("ParseCallback PAID mismatch: res=%+v err=%v", cbPaid, err)
 	}

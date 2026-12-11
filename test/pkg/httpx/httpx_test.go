@@ -100,3 +100,21 @@ func TestHTTPXJSONFormAndBinaryDownload(t *testing.T) {
 		t.Fatalf("expected HTTP 429 to set IsUncertain=true, got res=%+v err=%v", res429, err)
 	}
 }
+
+// TestMaskJSONBytesPCIPAN 验证 httpx.MaskJSONBytes 对非 JSON 异常文本及 JSON 数组中的明文 Luhn 卡号均能兜底脱敏。
+func TestMaskJSONBytesPCIPAN(t *testing.T) {
+	rawText := []byte("<html>502 Bad Gateway card=4242 4242 4242 4242</html>")
+	maskedText := httpx.MaskJSONBytes(rawText)
+	if strings.Contains(maskedText, "4242 4242 4242 4242") || !strings.Contains(maskedText, "424242******4242") {
+		t.Fatalf("expected non-JSON plaintext PAN masked, got %q", maskedText)
+	}
+
+	rawArr := []byte(`[{"note":"card 4111111111111111","cvv":"999"}]`)
+	maskedArr := httpx.MaskJSONBytes(rawArr)
+	if strings.Contains(maskedArr, "4111111111111111") || strings.Contains(maskedArr, "999") {
+		t.Fatalf("expected JSON array PAN and cvv masked, got %q", maskedArr)
+	}
+	if !strings.Contains(maskedArr, "411111******1111") || !strings.Contains(maskedArr, "[REDACTED]") {
+		t.Fatalf("unexpected JSON array masked output: %q", maskedArr)
+	}
+}

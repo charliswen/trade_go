@@ -3,6 +3,7 @@ package channel_test
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/shopspring/decimal"
 
@@ -105,5 +106,213 @@ func TestImplsAdapterRegistry(t *testing.T) {
 		if _, ok := reg.Get(code); !ok {
 			t.Fatalf("expected adapter %q to be registered", code)
 		}
+	}
+}
+
+// TestShouldSyncBalancePolicy 验证渠道余额定时同步的账号自定义间隔与系统默认周期回退判断。
+func TestShouldSyncBalancePolicy(t *testing.T) {
+	now := time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)
+	defaultInterval := 300 * time.Second
+
+	if !worker.ShouldSyncBalance(now, nil, 30, defaultInterval) {
+		t.Fatal("expected first sync without lastQueryAt to be due")
+	}
+
+	recent20s := now.Add(-20 * time.Second)
+	if worker.ShouldSyncBalance(now, &recent20s, 30, defaultInterval) {
+		t.Fatal("expected 20s elapsed < 30s custom interval to skip")
+	}
+
+	due30s := now.Add(-30 * time.Second)
+	if !worker.ShouldSyncBalance(now, &due30s, 30, defaultInterval) {
+		t.Fatal("expected 30s elapsed == 30s custom interval to be due")
+	}
+
+	recent299s := now.Add(-299 * time.Second)
+	if worker.ShouldSyncBalance(now, &recent299s, 0, defaultInterval) {
+		t.Fatal("expected 299s elapsed < 300s default interval when accountIntervalSec=0 to skip")
+	}
+
+	due300s := now.Add(-300 * time.Second)
+	if !worker.ShouldSyncBalance(now, &due300s, 0, defaultInterval) {
+		t.Fatal("expected 300s elapsed == 300s default interval when accountIntervalSec=0 to be due")
+	}
+}
+
+// TestProductQuotaScopeAndDailyScheduleSpec 验证产品级日限额作用域与每日启用时间（含跨午夜）校验及窗口评估。
+func TestProductQuotaScopeAndDailyScheduleSpec(t *testing.T) {
+	if governor.QuotaScopeProduct != "prod" {
+		t.Fatalf("unexpected QuotaScopeProduct: %q", governor.QuotaScopeProduct)
+	}
+
+	tracker := governor.NewQuotaTracker(nil, func() time.Time {
+		return time.Date(2026, 12, 9, 10, 0, 0, 0, time.UTC)
+	})
+	if err := tracker.RecordUsage(context.Background(), governor.QuotaScopeProduct, 88, "Asia/Shanghai", decimal.RequireFromString("600.00")); err != nil {
+		t.Fatalf("RecordUsage product quota failed: %v", err)
+	}
+	okUnder, _, err := tracker.CheckLimits(context.Background(), governor.QuotaScopeProduct, 88, "Asia/Shanghai", decimal.RequireFromString("1000.00"), decimal.Zero, decimal.RequireFromString("400.00"))
+	if err != nil || !okUnder {
+		t.Fatalf("expected within product daily_limit, got ok=%v err=%v", okUnder, err)
+	}
+	okOver, reason, err := tracker.CheckLimits(context.Background(), governor.QuotaScopeProduct, 88, "Asia/Shanghai", decimal.RequireFromString("1000.00"), decimal.Zero, decimal.RequireFromString("401.00"))
+	if err != nil || okOver {
+		t.Fatalf("expected product daily_limit exceeded, got ok=%v reason=%s err=%v", okOver, reason, err)
+	}
+
+	spec := governor.ScheduleSpec{
+		ScheduleCode: "SCHED_PROD_TEST",
+		ScheduleName: "PROD每日22点到次日06点",
+		ScopeType:    governor.ScheduleScopeProduct,
+		ScopeID:      88,
+		ActionType:   governor.ScheduleActionOnlyInWindow,
+		ScheduleType: governor.ScheduleTypeDaily,
+		Timezone:     "Asia/Shanghai",
+		StartTime:    "22:00",
+		EndTime:      "06:00",
+	}
+	if err := governor.ValidateScheduleSpec(spec); err != nil {
+		t.Fatalf("ValidateScheduleSpec overnight failed: %v", err)
+	}
+	// Asia/Shanghai 23:00 (= 15:00 UTC) 应在 22:00~06:00 窗口内放行
+	inWinDec := governor.EvaluateCandidateSchedules(time.Date(2026, 12, 9, 15, 0, 0, 0, time.UTC), []governor.ScheduleSpec{spec}, 1, 1, 88)
+	if inWinDec.Blocked {
+		t.Fatalf("expected inside overnight window not blocked, got %+v", inWinDec)
+	}
+	// Asia/Shanghai 12:00 (= 04:00 UTC) 应在窗口外被拦截
+	outWinDec := governor.EvaluateCandidateSchedules(time.Date(2026, 12, 9, 4, 0, 0, 0, time.UTC), []governor.ScheduleSpec{spec}, 1, 1, 88)
+	if !outWinDec.Blocked {
+		t.Fatalf("expected outside overnight window to be blocked, got %+v", outWinDec)
+	}
+
+	// 服务器时间 (Timezone: "Local") + 00:00~23:59 全天窗口在 23:59:30 依然放行
+	allDaySpec := governor.ScheduleSpec{
+		ScheduleCode: "SCHED_PROD_ALL_DAY",
+		ScheduleName: "全天服务器时间",
+		ScopeType:    governor.ScheduleScopeProduct,
+		ScopeID:      89,
+		ActionType:   governor.ScheduleActionOnlyInWindow,
+		ScheduleType: governor.ScheduleTypeDaily,
+		Timezone:     "Local",
+		StartTime:    "00:00",
+		EndTime:      "23:59",
+	}
+	if err := governor.ValidateScheduleSpec(allDaySpec); err != nil {
+		t.Fatalf("ValidateScheduleSpec Local 00:00~23:59 failed: %v", err)
+	}
+	lateNight := time.Date(2026, 12, 9, 23, 59, 30, 0, time.Local)
+	allDayDec := governor.EvaluateCandidateSchedules(lateNight, []governor.ScheduleSpec{allDaySpec}, 1, 1, 89)
+	if allDayDec.Blocked {
+		t.Fatalf("expected 00:00~23:59 Local window to stay unblocked at 23:59:30, got %+v", allDayDec)
+	}
+}
+
+// TestDynamicProductCostRulesAllScenes 验证 1~8 类动态通道费用规则（含保底/封顶裁剪与 8 类返佣标记）的校验与计费行为。
+func TestDynamicProductCostRulesAllScenes(t *testing.T) {
+	eff := time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC)
+	rules := []governor.CostRuleSpec{
+		{
+			RuleID:           1,
+			RuleCode:         "DEFAULT_PROD",
+			ChannelCode:      "PAYPLUS",
+			ChannelAccountID: 1,
+			ChannelProductID: 101,
+			BizType:          1,
+			FeeScene:         governor.FeeSceneSuccessTx,
+			CalcMode:         governor.CalcModeMixed,
+			Rate:             decimal.RequireFromString("0.012"),
+			FixedFee:         decimal.RequireFromString("0.20"),
+			MinFee:           decimal.RequireFromString("0.50"),
+			MaxFee:           decimal.RequireFromString("200.00"),
+			EffectiveAt:      eff,
+		},
+		{
+			RuleID:           2,
+			RuleCode:         "REFUND_PROD",
+			ChannelCode:      "PAYPLUS",
+			ChannelAccountID: 1,
+			ChannelProductID: 101,
+			BizType:          1,
+			FeeScene:         governor.FeeSceneRefund,
+			CalcMode:         governor.CalcModeFixedOnly,
+			FixedFee:         decimal.RequireFromString("0.50"),
+			EffectiveAt:      eff,
+		},
+		{
+			RuleID:           3,
+			RuleCode:         "3DS_PROD",
+			ChannelCode:      "PAYPLUS",
+			ChannelAccountID: 1,
+			ChannelProductID: 101,
+			BizType:          1,
+			FeeScene:         governor.FeeScene3DS,
+			CalcMode:         governor.CalcModeRateOnly,
+			Rate:             decimal.RequireFromString("0.003"),
+			EffectiveAt:      eff,
+		},
+		{
+			RuleID:           4,
+			RuleCode:         "REBATE_PROD",
+			ChannelCode:      "PAYPLUS",
+			ChannelAccountID: 1,
+			ChannelProductID: 101,
+			BizType:          1,
+			FeeScene:         governor.FeeSceneRebate,
+			CalcMode:         governor.CalcModeMixed,
+			Rate:             decimal.RequireFromString("0.005"),
+			FixedFee:         decimal.RequireFromString("0.00"),
+			EffectiveAt:      eff,
+		},
+	}
+
+	for _, r := range rules {
+		if err := governor.ValidateCostRuleSpec(r); err != nil {
+			t.Fatalf("ValidateCostRuleSpec scene=%d failed: %v", r.FeeScene, err)
+		}
+	}
+
+	// 小额 10 BRL: 10*0.012+0.20=0.32 -> 触发保底 0.50
+	resMin := governor.CalculateChannelCost(governor.CostCalcInput{
+		ChannelCode:      "PAYPLUS",
+		ChannelAccountID: 1,
+		ChannelProductID: 101,
+		BizType:          1,
+		FeeScene:         governor.FeeSceneSuccessTx,
+		Currency:         "BRL",
+		Amount:           decimal.RequireFromString("10"),
+		At:               eff.Add(time.Hour),
+	}, rules)
+	if !resMin.Matched || !resMin.FeeAmount.Equal(decimal.RequireFromString("0.50")) {
+		t.Fatalf("expected min fee 0.50, got %+v", resMin)
+	}
+
+	// 超大额 50000 BRL: 50000*0.012+0.20=600.20 -> 触发封顶 200.00
+	resMax := governor.CalculateChannelCost(governor.CostCalcInput{
+		ChannelCode:      "PAYPLUS",
+		ChannelAccountID: 1,
+		ChannelProductID: 101,
+		BizType:          1,
+		FeeScene:         governor.FeeSceneSuccessTx,
+		Currency:         "BRL",
+		Amount:           decimal.RequireFromString("50000"),
+		At:               eff.Add(time.Hour),
+	}, rules)
+	if !resMax.Matched || !resMax.FeeAmount.Equal(decimal.RequireFromString("200.00")) {
+		t.Fatalf("expected max fee 200.00, got %+v", resMax)
+	}
+
+	// 场景 8 返佣标记 IsRebate=true
+	resRebate := governor.CalculateChannelCost(governor.CostCalcInput{
+		ChannelCode:      "PAYPLUS",
+		ChannelAccountID: 1,
+		ChannelProductID: 101,
+		BizType:          1,
+		FeeScene:         governor.FeeSceneRebate,
+		Currency:         "BRL",
+		Amount:           decimal.RequireFromString("1000"),
+		At:               eff.Add(time.Hour),
+	}, rules)
+	if !resRebate.Matched || !resRebate.IsRebate || !resRebate.FeeAmount.Equal(decimal.RequireFromString("5.00")) {
+		t.Fatalf("expected rebate 5.00 with IsRebate=true, got %+v", resRebate)
 	}
 }

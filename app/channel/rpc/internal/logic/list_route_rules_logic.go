@@ -54,13 +54,17 @@ func (l *ListRouteRulesLogic) ListRouteRules(in *pb.ListRouteRulesReq) (*pb.List
 		where = append(where, "`currency` = ?")
 		args = append(args, cur)
 	}
+	if in.PolicyId > 0 {
+		where = append(where, "`policy_id` = ?")
+		args = append(args, in.PolicyId)
+	}
 	if in.Status > 0 {
 		where = append(where, "`status` = ?")
 		args = append(args, in.Status)
 	}
 
-	q := "SELECT `id`,`rule_code`,`rule_name`,`biz_type`,`target_type`,`target_id`,`method_code`,`country_code`,`currency`," +
-		"`mcc`,`card_bin_prefix`,`min_amount`,`max_amount`,`strategy`,`enable_failover`,`priority`,`status`,`remark`,`created_at`,`updated_at` " +
+	q := "SELECT `id`,`rule_code`,`rule_name`,`policy_id`,`biz_type`,`target_type`,`target_id`,`method_code`,`country_code`,`currency`," +
+		"`mcc`,`card_bin_prefix`,`min_amount`,`max_amount`,`strategy`,`enable_failover`,`custom_cb_rate`,`consec_switch_cnt`,`priority`,`status`,`remark`,`created_at`,`updated_at` " +
 		"FROM `t_route_rule`"
 	if len(where) > 0 {
 		q += " WHERE " + strings.Join(where, " AND ")
@@ -103,25 +107,28 @@ func buildRouteRuleInfo(r *model.TRouteRule, targets []model.TRouteRuleTarget) *
 		})
 	}
 	return &pb.RouteRuleInfo{
-		Id:             uint64(r.Id),
-		RuleCode:       r.RuleCode,
-		RuleName:       r.RuleName,
-		BizType:        int32(r.BizType),
-		TargetType:     int32(r.TargetType),
-		TargetId:       uint64(r.TargetId),
-		MethodCode:     r.MethodCode,
-		CountryCode:    r.CountryCode,
-		Currency:       r.Currency,
-		Mcc:            r.Mcc,
-		CardBinPrefix:  r.CardBinPrefix,
-		MinAmount:      r.MinAmount.String(),
-		MaxAmount:      r.MaxAmount.String(),
-		Strategy:       int32(r.Strategy),
-		EnableFailover: r.EnableFailover == 1,
-		Priority:       r.Priority,
-		Status:         int32(r.Status),
-		Remark:         r.Remark,
-		Targets:        pbTargets,
-		CreatedAt:      r.CreatedAt.UTC().Format(time.RFC3339),
+		Id:              uint64(r.Id),
+		RuleCode:        r.RuleCode,
+		RuleName:        r.RuleName,
+		PolicyId:        uint64(r.PolicyId),
+		BizType:         int32(r.BizType),
+		TargetType:      int32(r.TargetType),
+		TargetId:        uint64(r.TargetId),
+		MethodCode:      r.MethodCode,
+		CountryCode:     r.CountryCode,
+		Currency:        r.Currency,
+		Mcc:             r.Mcc,
+		CardBinPrefix:   r.CardBinPrefix,
+		MinAmount:       r.MinAmount.String(),
+		MaxAmount:       r.MaxAmount.String(),
+		Strategy:        int32(r.Strategy),
+		EnableFailover:  r.EnableFailover == 1,
+		CustomCbRate:    r.CustomCbRate.String(),
+		ConsecSwitchCnt: r.ConsecSwitchCnt,
+		Priority:        r.Priority,
+		Status:          int32(r.Status),
+		Remark:          r.Remark,
+		Targets:         pbTargets,
+		CreatedAt:       r.CreatedAt.UTC().Format(time.RFC3339),
 	}
 }

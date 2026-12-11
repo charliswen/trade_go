@@ -13,6 +13,7 @@ import (
 	"trade_go/app/channel/adapter/impls"
 	"trade_go/app/channel/governor"
 	"trade_go/app/channel/model"
+	"trade_go/app/channel/router"
 	"trade_go/app/channel/rpc/internal/config"
 	"trade_go/pkg/crypto"
 	"trade_go/pkg/hotcache"
@@ -29,17 +30,20 @@ type ServiceContext struct {
 	Dispatcher           *adapter.Dispatcher               // 按自定义通道/账号编码自动加载配置（含 L1 热更缓存）并路由的统一调度门面
 	CacheManager         *hotcache.Manager                 // 多副本热更新协调器（订阅 Redis Pub/Sub 毫秒级淘汰 L1）
 	ConfigCache          *ChannelConfigCache               // 高频多行配置二级缓存（成本/产品/路由/错误码/银行/域名/策略/熔断/计划）
-	CircuitBreaker       *governor.CircuitBreaker          // 通道滑动窗口自动熔断与半开探活器
-	QuotaTracker         *governor.QuotaTracker            // 按通道时区切日/切月的日/月限额实时统计器
-	ChannelModel         model.TChannelModel               // 通道主表 Model
-	AccountModel         model.TChannelAccountModel        // 通道子商户 MID Model
-	ProductModel         model.TChannelProductModel        // 通道产品 Model
-	PolicyModel          model.TMerchantChannelPolicyModel // 多主体通道产品策略 Model（商户/商户组/代理）
-	DomainPoolModel      model.TChannelDomainPoolModel     // 通道域名池配置 Model（支持热更新）
-	CircuitRuleModel     model.TChannelCircuitRuleModel    // 通道自动熔断规则 Model
-	ScheduleModel        model.TChannelScheduleModel       // 通道定时维护/营业窗口 Model
-	RouteRuleModel       model.TRouteRuleModel             // 路由规则主表 Model
-	RouteRuleTargetModel model.TRouteRuleTargetModel       // 路由规则目标池 Model
+	CircuitBreaker          *governor.CircuitBreaker          // 通道滑动窗口自动熔断与半开探活器
+	QuotaTracker            *governor.QuotaTracker            // 按通道时区切日/切月的日/月限额实时统计器
+	DispatchState           *router.DispatchState             // 路由加权分流（SWRR）与顺序轮询内存状态器
+	ChannelModel            model.TChannelModel               // 通道主表 Model
+	AccountModel            model.TChannelAccountModel        // 通道子商户 MID Model
+	ProductModel            model.TChannelProductModel        // 通道产品 Model
+	PolicyModel             model.TMerchantChannelPolicyModel // 多主体通道产品策略 Model（商户/商户组/代理）
+	DomainPoolModel         model.TChannelDomainPoolModel     // 通道域名池配置 Model（支持热更新）
+	CircuitRuleModel        model.TChannelCircuitRuleModel    // 通道自动熔断规则 Model
+	ScheduleModel           model.TChannelScheduleModel       // 通道定时维护/营业窗口 Model
+	RouteRuleModel          model.TRouteRuleModel             // 路由规则主表 Model
+	RouteRuleTargetModel    model.TRouteRuleTargetModel       // 路由规则目标池 Model
+	RoutePolicyModel        model.TRoutePolicyModel           // 路由策略模板主表 Model
+	RoutePolicyBindingModel model.TRoutePolicyBindingModel    // 商户组-分币种路由模板绑定 Model
 	ErrorMappingModel    model.TChannelErrorMappingModel   // 上游错误码标准化映射 Model
 	BankModel            model.TChannelBankModel           // 平台/通道银行编码映射 Model
 	CostRuleModel        model.TChannelCostRuleModel       // 通道成本与返佣规则 Model
@@ -122,17 +126,20 @@ func NewServiceContext(c config.Config) *ServiceContext {
 		Dispatcher:           adapter.NewDispatcher(reg, cachedLoader),
 		CacheManager:         cacheMgr,
 		ConfigCache:          configCache,
-		CircuitBreaker:       governor.NewCircuitBreaker(nil),
-		QuotaTracker:         governor.NewQuotaTracker(quotaStore, nil),
-		ChannelModel:         channelModel,
-		AccountModel:         accountModel,
-		ProductModel:         model.NewTChannelProductModel(conn, c.Cache),
-		PolicyModel:          model.NewTMerchantChannelPolicyModel(conn, c.Cache),
-		DomainPoolModel:      model.NewTChannelDomainPoolModel(conn, c.Cache),
-		CircuitRuleModel:     model.NewTChannelCircuitRuleModel(conn, c.Cache),
-		ScheduleModel:        model.NewTChannelScheduleModel(conn, c.Cache),
-		RouteRuleModel:       model.NewTRouteRuleModel(conn, c.Cache),
-		RouteRuleTargetModel: model.NewTRouteRuleTargetModel(conn, c.Cache),
+		CircuitBreaker:          governor.NewCircuitBreaker(nil),
+		QuotaTracker:            governor.NewQuotaTracker(quotaStore, nil),
+		DispatchState:           router.NewDispatchState(),
+		ChannelModel:            channelModel,
+		AccountModel:            accountModel,
+		ProductModel:            model.NewTChannelProductModel(conn, c.Cache),
+		PolicyModel:             model.NewTMerchantChannelPolicyModel(conn, c.Cache),
+		DomainPoolModel:         model.NewTChannelDomainPoolModel(conn, c.Cache),
+		CircuitRuleModel:        model.NewTChannelCircuitRuleModel(conn, c.Cache),
+		ScheduleModel:           model.NewTChannelScheduleModel(conn, c.Cache),
+		RouteRuleModel:          model.NewTRouteRuleModel(conn, c.Cache),
+		RouteRuleTargetModel:    model.NewTRouteRuleTargetModel(conn, c.Cache),
+		RoutePolicyModel:        model.NewTRoutePolicyModel(conn, c.Cache),
+		RoutePolicyBindingModel: model.NewTRoutePolicyBindingModel(conn, c.Cache),
 		ErrorMappingModel:    model.NewTChannelErrorMappingModel(conn, c.Cache),
 		BankModel:            model.NewTChannelBankModel(conn, c.Cache),
 		CostRuleModel:        model.NewTChannelCostRuleModel(conn, c.Cache),

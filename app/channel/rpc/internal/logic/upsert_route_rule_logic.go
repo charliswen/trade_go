@@ -6,6 +6,7 @@ import (
 	"errors"
 	"strings"
 
+	"github.com/shopspring/decimal"
 	"github.com/zeromicro/go-zero/core/logx"
 	"github.com/zeromicro/go-zero/core/stores/sqlx"
 	"google.golang.org/grpc/codes"
@@ -15,6 +16,7 @@ import (
 	"trade_go/app/channel/router"
 	"trade_go/app/channel/rpc/internal/svc"
 	"trade_go/app/channel/rpc/pb"
+	"trade_go/app/channel/validation"
 	"trade_go/pkg/payutil"
 )
 
@@ -82,8 +84,17 @@ func (l *UpsertRouteRuleLogic) UpsertRouteRule(in *pb.UpsertRouteRuleReq) (*pb.U
 		return nil, status.Error(codes.InvalidArgument, "min_amount cannot exceed max_amount")
 	}
 
+	customCbRate, err := parseOptionalDecimal(in.CustomCbRate)
+	if err != nil || customCbRate.IsNegative() || customCbRate.GreaterThan(decimal.NewFromInt(1)) {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid custom_cb_rate %q (expect 0..1)", in.CustomCbRate)
+	}
+	consecCnt := in.ConsecSwitchCnt
+	if consecCnt <= 0 {
+		consecCnt = 3
+	}
+
 	strategy := int64(in.Strategy)
-	if strategy < router.RouteStrategyPriority || strategy > router.RouteStrategySuccessRate {
+	if strategy < router.RouteStrategyPriority || strategy > router.RouteStrategyBalanceFirst {
 		strategy = router.RouteStrategyPriority
 	}
 	prio := in.Priority
@@ -125,7 +136,7 @@ func (l *UpsertRouteRuleLogic) UpsertRouteRule(in *pb.UpsertRouteRuleReq) (*pb.U
 			chCode = prod.ChannelCode
 		}
 		w := t.Weight
-		if w <= 0 {
+		if strategy != router.RouteStrategyWeighted && w <= 0 {
 			w = 100
 		}
 		sortOrd := t.Sort
@@ -145,6 +156,9 @@ func (l *UpsertRouteRuleLogic) UpsertRouteRule(in *pb.UpsertRouteRuleReq) (*pb.U
 			Status:           tSt,
 		})
 	}
+	if err := validation.ValidateWeightedTargets(strategy, resolvedTargets, ruleCode); err != nil {
+		return nil, err
+	}
 
 	existing, findErr := l.svcCtx.RouteRuleModel.FindOneByRuleCode(l.ctx, ruleCode)
 	if findErr != nil && !errors.Is(findErr, model.ErrNotFound) {
@@ -152,23 +166,26 @@ func (l *UpsertRouteRuleLogic) UpsertRouteRule(in *pb.UpsertRouteRuleReq) (*pb.U
 	}
 
 	row := &model.TRouteRule{
-		RuleCode:       ruleCode,
-		RuleName:       ruleName,
-		BizType:        int64(in.BizType),
-		TargetType:     targetType,
-		TargetId:       int64(in.TargetId),
-		MethodCode:     strings.ToUpper(strings.TrimSpace(in.MethodCode)),
-		CountryCode:    country,
-		Currency:       currency,
-		Mcc:            strings.TrimSpace(in.Mcc),
-		CardBinPrefix:  strings.TrimSpace(in.CardBinPrefix),
-		MinAmount:      minAmt,
-		MaxAmount:      maxAmt,
-		Strategy:       strategy,
-		EnableFailover: boolToInt64(in.EnableFailover),
-		Priority:       prio,
-		Status:         st,
-		Remark:         strings.TrimSpace(in.Remark),
+		RuleCode:        ruleCode,
+		RuleName:        ruleName,
+		PolicyId:        int64(in.PolicyId),
+		BizType:         int64(in.BizType),
+		TargetType:      targetType,
+		TargetId:        int64(in.TargetId),
+		MethodCode:      strings.ToUpper(strings.TrimSpace(in.MethodCode)),
+		CountryCode:     country,
+		Currency:        currency,
+		Mcc:             strings.TrimSpace(in.Mcc),
+		CardBinPrefix:   strings.TrimSpace(in.CardBinPrefix),
+		MinAmount:       minAmt,
+		MaxAmount:       maxAmt,
+		Strategy:        strategy,
+		EnableFailover:  boolToInt64(in.EnableFailover),
+		CustomCbRate:    customCbRate,
+		ConsecSwitchCnt: consecCnt,
+		Priority:        prio,
+		Status:          st,
+		Remark:          strings.TrimSpace(in.Remark),
 	}
 
 	action := "CREATE"

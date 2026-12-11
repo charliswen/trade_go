@@ -158,7 +158,7 @@ func (l *BatchAssignChannelPoliciesLogic) BatchAssignChannelPolicies(in *pb.Batc
 			"mode":        mode,
 		})
 		_, _ = l.svcCtx.AuditLogModel.Insert(l.ctx, &model.TChannelAuditLog{
-			TargetType:    4, // 4: t_merchant_channel_policy
+			TargetType:    5, // 5: 路由/熔断/商户策略/计划
 			TargetId:      int64(targetIDs[0]),
 			ChannelCode:   products[0].ChannelCode,
 			Action:        "BATCH_ASSIGN",

@@ -406,6 +406,7 @@ export function AccessSecurityPage() {
           scope={scope}
           merchantId={selectedMerchantId}
           merchantLabel={merchantLabel}
+          merchants={merchants}
           apps={apps}
           groups={groups}
           currencies={currencies}

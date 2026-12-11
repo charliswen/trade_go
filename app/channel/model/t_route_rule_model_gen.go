@@ -44,26 +44,29 @@ type (
 	}
 
 	TRouteRule struct {
-		Id             int64           `db:"id"`              // 规则ID
-		RuleCode       string          `db:"rule_code"`       // 规则唯一编码
-		RuleName       string          `db:"rule_name"`       // 规则名称
-		BizType        int64           `db:"biz_type"`        // 业务类型(1:代收Payin; 2:代付Payout)
-		TargetType     int64           `db:"target_type"`     // 生效维度(1:全局默认; 2:商户分组; 3:指定商户; 4:指定应用App)
-		TargetId       int64           `db:"target_id"`       // 目标ID(全局为0, 其余为group_id/merchant_id/app_id)
-		MethodCode     string          `db:"method_code"`     // 支付方式码(空表示不限)
-		CountryCode    string          `db:"country_code"`    // 国家码(空表示不限)
-		Currency       string          `db:"currency"`        // 交易币种(空表示不限)
-		Mcc            string          `db:"mcc"`             // 行业MCC(空表示不限, 卡收单按行业分流MID)
-		CardBinPrefix  string          `db:"card_bin_prefix"` // 卡BIN前缀或发卡行国码匹配(空表示不限)
-		MinAmount      decimal.Decimal `db:"min_amount"`      // 适用最小金额(0不限)
-		MaxAmount      decimal.Decimal `db:"max_amount"`      // 适用最大金额(0不限)
-		Strategy       int64           `db:"strategy"`        // 路由策略(1:优先级容灾; 2:加权轮询; 3:成本最低优先; 4:成功率优先)
-		EnableFailover int64           `db:"enable_failover"` // 主通道失败时是否级联切换备通道(0:否; 1:是, 代付慎用)
-		Priority       int64           `db:"priority"`        // 规则匹配优先级(越小越先匹配)
-		Status         int64           `db:"status"`          // 状态(1:启用; 2:禁用)
-		Remark         string          `db:"remark"`          // 备注
-		CreatedAt      time.Time       `db:"created_at"`      // 创建时间(UTC)
-		UpdatedAt      time.Time       `db:"updated_at"`      // 更新时间(UTC)
+		Id              int64           `db:"id"`                // 规则ID
+		RuleCode        string          `db:"rule_code"`         // 规则唯一编码
+		RuleName        string          `db:"rule_name"`         // 规则名称
+		PolicyId        int64           `db:"policy_id"`         // 所属路由策略模板ID(0表示独立规则/商户组专属路由)
+		BizType         int64           `db:"biz_type"`          // 业务类型(1:代收Payin; 2:代付Payout)
+		TargetType      int64           `db:"target_type"`       // 生效维度(1:全局默认; 2:商户分组; 3:指定商户; 4:指定应用App)
+		TargetId        int64           `db:"target_id"`         // 目标ID(全局为0, 其余为group_id/merchant_id/app_id)
+		MethodCode      string          `db:"method_code"`       // 支付方式码(空表示不限)
+		CountryCode     string          `db:"country_code"`      // 国家码(空表示不限)
+		Currency        string          `db:"currency"`          // 交易币种(空表示不限)
+		Mcc             string          `db:"mcc"`               // 行业MCC(空表示不限, 卡收单按行业分流MID)
+		CardBinPrefix   string          `db:"card_bin_prefix"`   // 卡BIN前缀或发卡行国码匹配(空表示不限)
+		MinAmount       decimal.Decimal `db:"min_amount"`        // 适用最小金额(0不限)
+		MaxAmount       decimal.Decimal `db:"max_amount"`        // 适用最大金额(0不限)
+		Strategy        int64           `db:"strategy"`          // 路由策略(1:主备顺序容灾; 2:加权分流; 3:成本最低优先; 4:成功率优先; 5:顺序轮询; 6:延迟最低优先; 7:连续失败切换; 8:通道余额优先)
+		EnableFailover  int64           `db:"enable_failover"`   // 主通道失败时是否级联切换备通道(0:否; 1:是, 代付慎用)
+		CustomCbRate    decimal.Decimal `db:"custom_cb_rate"`    // 规则级独立熔断成功率下限(0~1, 0表示走全局默认)
+		ConsecSwitchCnt int64           `db:"consec_switch_cnt"` // 连续失败切换阈值笔数(strategy=7时生效)
+		Priority        int64           `db:"priority"`          // 规则匹配优先级(越小越先匹配)
+		Status          int64           `db:"status"`            // 状态(1:启用; 2:禁用)
+		Remark          string          `db:"remark"`            // 备注
+		CreatedAt       time.Time       `db:"created_at"`        // 创建时间(UTC)
+		UpdatedAt       time.Time       `db:"updated_at"`        // 更新时间(UTC)
 	}
 )
 
@@ -130,8 +133,8 @@ func (m *defaultTRouteRuleModel) Insert(ctx context.Context, data *TRouteRule) (
 	tRouteRuleIdKey := fmt.Sprintf("%s%v", cacheTRouteRuleIdPrefix, data.Id)
 	tRouteRuleRuleCodeKey := fmt.Sprintf("%s%v", cacheTRouteRuleRuleCodePrefix, data.RuleCode)
 	ret, err := m.ExecCtx(ctx, func(ctx context.Context, conn sqlx.SqlConn) (result sql.Result, err error) {
-		query := fmt.Sprintf("insert into %s (%s) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", m.table, tRouteRuleRowsExpectAutoSet)
-		return conn.ExecCtx(ctx, query, data.RuleCode, data.RuleName, data.BizType, data.TargetType, data.TargetId, data.MethodCode, data.CountryCode, data.Currency, data.Mcc, data.CardBinPrefix, data.MinAmount, data.MaxAmount, data.Strategy, data.EnableFailover, data.Priority, data.Status, data.Remark)
+		query := fmt.Sprintf("insert into %s (%s) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", m.table, tRouteRuleRowsExpectAutoSet)
+		return conn.ExecCtx(ctx, query, data.RuleCode, data.RuleName, data.PolicyId, data.BizType, data.TargetType, data.TargetId, data.MethodCode, data.CountryCode, data.Currency, data.Mcc, data.CardBinPrefix, data.MinAmount, data.MaxAmount, data.Strategy, data.EnableFailover, data.CustomCbRate, data.ConsecSwitchCnt, data.Priority, data.Status, data.Remark)
 	}, tRouteRuleIdKey, tRouteRuleRuleCodeKey)
 	return ret, err
 }
@@ -146,7 +149,7 @@ func (m *defaultTRouteRuleModel) Update(ctx context.Context, newData *TRouteRule
 	tRouteRuleRuleCodeKey := fmt.Sprintf("%s%v", cacheTRouteRuleRuleCodePrefix, data.RuleCode)
 	_, err = m.ExecCtx(ctx, func(ctx context.Context, conn sqlx.SqlConn) (result sql.Result, err error) {
 		query := fmt.Sprintf("update %s set %s where `id` = ?", m.table, tRouteRuleRowsWithPlaceHolder)
-		return conn.ExecCtx(ctx, query, newData.RuleCode, newData.RuleName, newData.BizType, newData.TargetType, newData.TargetId, newData.MethodCode, newData.CountryCode, newData.Currency, newData.Mcc, newData.CardBinPrefix, newData.MinAmount, newData.MaxAmount, newData.Strategy, newData.EnableFailover, newData.Priority, newData.Status, newData.Remark, newData.Id)
+		return conn.ExecCtx(ctx, query, newData.RuleCode, newData.RuleName, newData.PolicyId, newData.BizType, newData.TargetType, newData.TargetId, newData.MethodCode, newData.CountryCode, newData.Currency, newData.Mcc, newData.CardBinPrefix, newData.MinAmount, newData.MaxAmount, newData.Strategy, newData.EnableFailover, newData.CustomCbRate, newData.ConsecSwitchCnt, newData.Priority, newData.Status, newData.Remark, newData.Id)
 	}, tRouteRuleIdKey, tRouteRuleRuleCodeKey)
 	return err
 }

@@ -63,13 +63,11 @@ export function Layout() {
   }, [loadProfile]);
 
   return (
-    <div className="relative min-h-screen bg-[#F7F9FC] text-slate-900 overflow-x-hidden">
-      <div className="light-grid pointer-events-none fixed inset-0 z-0 opacity-65" />
-
+    <div className="relative min-h-screen bg-apple-canvas-parchment text-apple-ink overflow-x-hidden">
       {authState === 'checking' && (
         <main className="relative z-10 min-h-screen flex items-center justify-center px-6">
-          <div className="inline-flex items-center gap-3 rounded-full border border-slate-200 bg-white/90 px-5 py-2.5 shadow-sm backdrop-blur-md text-xs font-medium text-slate-700">
-            <RefreshCw className="h-4 w-4 text-sky-600 animate-spin" />
+          <div className="inline-flex items-center gap-3 rounded-apple-pill border border-apple-hairline bg-apple-canvas/85 px-5 py-2.5 backdrop-blur-xl text-xs font-semibold text-apple-ink">
+            <RefreshCw className="h-4 w-4 text-apple-primary animate-spin" />
             正在通过 platform_admin 网关校验会话与收单权限…
           </div>
         </main>
@@ -77,16 +75,16 @@ export function Layout() {
 
       {(authState === 'unauthenticated' || authState === 'error') && (
         <main className="relative z-10 min-h-screen flex items-center justify-center px-6">
-          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white/95 p-7 shadow-sm space-y-4">
+          <div className="w-full max-w-md rounded-apple-lg border border-apple-hairline bg-apple-canvas p-7 space-y-4">
             <div className="flex items-center gap-3">
-              <div className="h-10 w-10 rounded-xl bg-slate-900 text-white flex items-center justify-center shrink-0">
+              <div className="h-10 w-10 rounded-apple-md bg-apple-ink text-apple-on-dark flex items-center justify-center shrink-0">
                 <Lock className="h-5 w-5" />
               </div>
               <div>
-                <h1 className="text-base font-semibold text-slate-900">
+                <h1 className="text-base font-semibold text-apple-ink">
                   {authState === 'unauthenticated' ? '登录会话已失效' : '无法访问收单模块'}
                 </h1>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <p className="text-xs text-apple-ink-muted-48 mt-0.5">
                   {authState === 'unauthenticated'
                     ? '请重新在平台管理后台完成登录后刷新页面。'
                     : errorMessage}
@@ -97,7 +95,7 @@ export function Layout() {
               <a
                 href="/"
                 target="_top"
-                className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-xs font-medium text-white hover:bg-slate-800 transition-colors"
+                className="inline-flex items-center gap-1.5 rounded-apple-pill bg-apple-primary px-5 py-2 text-xs font-semibold text-apple-on-primary hover:bg-apple-primary-focus active:scale-95 transition-all"
               >
                 前往平台登录
                 <ArrowRight className="h-3.5 w-3.5" />
@@ -105,7 +103,7 @@ export function Layout() {
               <button
                 type="button"
                 onClick={() => void loadProfile()}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-apple-pill border border-apple-hairline bg-apple-surface-pearl px-4 py-2 text-xs font-semibold text-apple-ink-muted-80 hover:bg-apple-canvas hover:text-apple-ink active:scale-95 transition-all cursor-pointer"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
                 重新检测

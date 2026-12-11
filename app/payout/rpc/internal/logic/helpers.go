@@ -328,8 +328,11 @@ func dispatchPayoutToChannel(ctx context.Context, svcCtx *svc.ServiceContext, or
 			return err
 		}
 
-		// 仅当上游明确终态失败且允许级联切备通道时，才尝试下一个候选
+		// 仅当上游明确终态失败且允许级联切备通道、且未超出策略上限时，才尝试下一个候选
 		if std == "FINAL_FAIL" && chResp.IsFinalFail && chResp.AllowFailover && cand.AllowFailover && idx+1 < len(candidates) {
+			if cand.MaxFailoverRetries > 0 && idx >= int(cand.MaxFailoverRetries) {
+				break
+			}
 			continue
 		}
 		break

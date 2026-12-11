@@ -48,6 +48,7 @@ func (l *ListChannelAccountsLogic) ListChannelAccounts(in *pb.ListChannelAccount
 			"domain_pool_id", "proxy_pool_id", "settlement_currency", "daily_limit", "monthly_limit",
 			"limit_currency", "limit_timezone", "weight", "polling_min", "polling_max",
 			"polling_round_limit", "polling_force_drain", "linked_payout_account_id",
+			"sync_order_enabled", "sync_order_interval_sec", "sync_balance_enabled", "sync_balance_interval_sec",
 			"status", "remark", "created_at", "updated_at").
 		From("t_channel_account").
 		Where(cond).
@@ -94,7 +95,11 @@ func buildChannelAccountInfo(r *model.TChannelAccount) *pb.ChannelAccountInfo {
 		PollingMin:            r.PollingMin.String(),
 		PollingMax:            r.PollingMax.String(),
 		PollingRoundLimit:     r.PollingRoundLimit.String(),
-		PollingForceDrain:     r.PollingForceDrain == 1,
-		LinkedPayoutAccountId: uint64(r.LinkedPayoutAccountId),
+		PollingForceDrain:      r.PollingForceDrain == 1,
+		LinkedPayoutAccountId:  uint64(r.LinkedPayoutAccountId),
+		SyncOrderEnabled:       r.SyncOrderEnabled == 1,
+		SyncOrderIntervalSec:   int32(r.SyncOrderIntervalSec),
+		SyncBalanceEnabled:     r.SyncBalanceEnabled == 1,
+		SyncBalanceIntervalSec: int32(r.SyncBalanceIntervalSec),
 	}
 }

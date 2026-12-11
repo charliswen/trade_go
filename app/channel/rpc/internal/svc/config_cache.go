@@ -27,6 +27,8 @@ const (
 	CacheScopeCircuitRule  = "circuit_rule"  // 通道自动熔断规则（t_channel_circuit_rule）
 	CacheScopeSchedule     = "schedule"      // 通道定时维护/营业窗口（t_channel_schedule）
 	CacheScopeProxyPool    = "proxy_pool"    // 通道出口代理池（t_channel_proxy_pool）
+	CacheScopeRoutePolicy  = "route_policy"  // 路由策略模板与规则明细（t_route_policy + t_route_rule）
+	CacheScopeRouteBinding = "route_binding" // 商户组-分币种路由策略绑定（t_route_policy_binding）
 )
 
 // RouteRuleWithTargets 聚合单条启用中的路由规则及其按顺序排列的候选通道目标，便于路由引擎直接缓存与评分。
@@ -35,7 +37,13 @@ type RouteRuleWithTargets struct {
 	Targets []model.TRouteRuleTarget `json:"targets"`
 }
 
-// ChannelConfigCache 统一托管通道域全部高频多行配置（成本、产品、路由、错误码映射、银行映射、域名池、策略、熔断规则、维护窗口、出口代理池）的
+// RoutePolicyWithRules 聚合单套启用中的路由策略模板及其子规则明细。
+type RoutePolicyWithRules struct {
+	Policy model.TRoutePolicy     `json:"policy"`
+	Rules  []RouteRuleWithTargets `json:"rules"`
+}
+
+// ChannelConfigCache 统一托管通道域全部高频多行配置（成本、产品、路由、错误码映射、银行映射、域名池、策略、熔断规则、维护窗口、出口代理池、策略模板与绑定）的
 // 「L1 进程内缓存 + SingleFlight + L2 Redis + Pub/Sub 跨副本热更新」。
 type ChannelConfigCache struct {
 	db            sqlx.SqlConn
@@ -46,6 +54,8 @@ type ChannelConfigCache struct {
 	errorMappings *hotcache.Cache[map[string]model.TChannelErrorMapping]
 	bankMappings  *hotcache.Cache[map[string]string]
 	routeRules    *hotcache.Cache[[]RouteRuleWithTargets]
+	routePolicies *hotcache.Cache[[]RoutePolicyWithRules]
+	routeBindings *hotcache.Cache[[]model.TRoutePolicyBinding]
 	domains       *hotcache.Cache[[]model.TChannelDomainPool]
 	policies      *hotcache.Cache[[]model.TMerchantChannelPolicy]
 	circuitRules  *hotcache.Cache[[]model.TChannelCircuitRule]
@@ -102,6 +112,18 @@ func NewChannelConfigCache(
 			L2Prefix: "hotcache:channel:route:",
 			L2:       l2,
 		}),
+		routePolicies: hotcache.New[[]RoutePolicyWithRules](hotcache.Options{
+			L1TTL:    minTTL(ruleL1TTL, 30*time.Second),
+			L2TTL:    minTTL(l2TTL, 3*time.Minute),
+			L2Prefix: "hotcache:channel:rpolicy:",
+			L2:       l2,
+		}),
+		routeBindings: hotcache.New[[]model.TRoutePolicyBinding](hotcache.Options{
+			L1TTL:    minTTL(ruleL1TTL, 30*time.Second),
+			L2TTL:    minTTL(l2TTL, 3*time.Minute),
+			L2Prefix: "hotcache:channel:rbinding:",
+			L2:       l2,
+		}),
 		domains: hotcache.New[[]model.TChannelDomainPool](hotcache.Options{
 			L1TTL:    minTTL(ruleL1TTL, 30*time.Second),
 			L2TTL:    minTTL(l2TTL, 3*time.Minute),
@@ -144,6 +166,8 @@ func NewChannelConfigCache(
 		manager.Register(CacheScopeErrorMapping, cc.errorMappings)
 		manager.Register(CacheScopeBankMapping, cc.bankMappings)
 		manager.Register(CacheScopeRoute, cc.routeRules)
+		manager.Register(CacheScopeRoutePolicy, cc.routePolicies)
+		manager.Register(CacheScopeRouteBinding, cc.routeBindings)
 		manager.Register(CacheScopeDomain, cc.domains)
 		manager.Register(CacheScopePolicy, cc.policies)
 		manager.Register(CacheScopeCircuitRule, cc.circuitRules)
@@ -178,7 +202,7 @@ func (c *ChannelConfigCache) GetChannelProducts(ctx context.Context, bizType int
 	return c.products.GetOrLoad(ctx, key, func(loadCtx context.Context) ([]model.TChannelProduct, error) {
 		var rows []model.TChannelProduct
 		const q = "SELECT `id`,`product_code`,`product_name`,`channel_id`,`channel_code`,`channel_account_id`,`account_code`,`biz_type`,`method_code`," +
-			"`country_code`,`currency`,`channel_method_code`,`integration_mode`,`defer_pay`,`min_amount`,`max_amount`,`fixed_amounts`," +
+			"`country_code`,`currency`,`channel_method_code`,`integration_mode`,`defer_pay`,`min_amount`,`max_amount`,`daily_limit`,`fixed_amounts`," +
 			"`support_3ds`,`support_preauth`,`support_refund`,`settle_days`,`priority`,`status`,`remark`,`created_at`,`updated_at` " +
 			"FROM `t_channel_product` WHERE `biz_type` = ? AND `currency` = ? AND (`country_code` = ? OR `country_code` = '') AND `status` = 1 ORDER BY `priority` ASC, `id` ASC"
 		if err := c.db.QueryRowsCtx(loadCtx, &rows, q, bizType, ccy, country); err != nil {
@@ -235,9 +259,9 @@ func (c *ChannelConfigCache) GetRouteRules(ctx context.Context, bizType int64, c
 	key := fmt.Sprintf("%d:%s:%s", bizType, country, ccy)
 	return c.routeRules.GetOrLoad(ctx, key, func(loadCtx context.Context) ([]RouteRuleWithTargets, error) {
 		var rules []model.TRouteRule
-		const qRules = "SELECT `id`,`rule_code`,`rule_name`,`biz_type`,`target_type`,`target_id`,`method_code`,`country_code`,`currency`," +
-			"`mcc`,`card_bin_prefix`,`min_amount`,`max_amount`,`strategy`,`enable_failover`,`priority`,`status`,`remark`,`created_at`,`updated_at` " +
-			"FROM `t_route_rule` WHERE `biz_type` = ? AND `status` = 1 AND (`country_code` = ? OR `country_code` = '') AND (`currency` = ? OR `currency` = '') " +
+		const qRules = "SELECT `id`,`rule_code`,`rule_name`,`policy_id`,`biz_type`,`target_type`,`target_id`,`method_code`,`country_code`,`currency`," +
+			"`mcc`,`card_bin_prefix`,`min_amount`,`max_amount`,`strategy`,`enable_failover`,`custom_cb_rate`,`consec_switch_cnt`,`priority`,`status`,`remark`,`created_at`,`updated_at` " +
+			"FROM `t_route_rule` WHERE `policy_id` = 0 AND `biz_type` = ? AND `status` = 1 AND (`country_code` = ? OR `country_code` = '') AND (`currency` = ? OR `currency` = '') " +
 			"ORDER BY `priority` ASC, `id` ASC"
 		if err := c.db.QueryRowsCtx(loadCtx, &rules, qRules, bizType, country, ccy); err != nil {
 			return nil, err
@@ -316,6 +340,83 @@ func (c *ChannelConfigCache) InvalidateRoutes(ctx context.Context, bizType int64
 		_ = c.routeRules.Delete(ctx, key)
 	}
 	return c.notify(ctx, CacheScopeRoute, "", reason)
+}
+
+// GetRoutePolicies 获取指定业务类型与币种下启用中的策略模板及其产品规则明细（L1+L2 热更缓存）。
+func (c *ChannelConfigCache) GetRoutePolicies(ctx context.Context, bizType int64, currency string) ([]RoutePolicyWithRules, error) {
+	if c == nil || c.routePolicies == nil {
+		return nil, nil
+	}
+	ccy := strings.ToUpper(strings.TrimSpace(currency))
+	key := fmt.Sprintf("%d:%s", bizType, ccy)
+	return c.routePolicies.GetOrLoad(ctx, key, func(loadCtx context.Context) ([]RoutePolicyWithRules, error) {
+		var pols []model.TRoutePolicy
+		const qPol = "SELECT `id`,`policy_code`,`policy_name`,`biz_type`,`currency`,`is_default`,`check_product_scope`,`skip_open_cb`,`skip_limit_exceeded`," +
+			"`skip_off_hours`,`skip_low_balance`,`prefer_drain_payout`,`auto_failover`,`max_failover_retries`,`status`,`description`,`created_at`,`updated_at` " +
+			"FROM `t_route_policy` WHERE `biz_type` = ? AND `currency` = ? AND `status` = 1 ORDER BY `is_default` DESC, `id` ASC"
+		if err := c.db.QueryRowsCtx(loadCtx, &pols, qPol, bizType, ccy); err != nil {
+			return nil, err
+		}
+		if len(pols) == 0 {
+			return nil, nil
+		}
+		const qRules = "SELECT `id`,`rule_code`,`rule_name`,`policy_id`,`biz_type`,`target_type`,`target_id`,`method_code`,`country_code`,`currency`," +
+			"`mcc`,`card_bin_prefix`,`min_amount`,`max_amount`,`strategy`,`enable_failover`,`custom_cb_rate`,`consec_switch_cnt`,`priority`,`status`,`remark`,`created_at`,`updated_at` " +
+			"FROM `t_route_rule` WHERE `policy_id` = ? AND `status` = 1 ORDER BY `priority` ASC, `id` ASC"
+		const qTargets = "SELECT `id`,`rule_id`,`channel_product_id`,`channel_account_id`,`channel_code`,`weight`,`sort`,`status`,`created_at`,`updated_at` " +
+			"FROM `t_route_rule_target` WHERE `rule_id` = ? AND `status` = 1 ORDER BY `sort` ASC, `id` ASC"
+		out := make([]RoutePolicyWithRules, 0, len(pols))
+		for _, p := range pols {
+			var rRows []model.TRouteRule
+			if err := c.db.QueryRowsCtx(loadCtx, &rRows, qRules, p.Id); err != nil {
+				return nil, err
+			}
+			rulesWithTargets := make([]RouteRuleWithTargets, 0, len(rRows))
+			for _, r := range rRows {
+				var tRows []model.TRouteRuleTarget
+				if err := c.db.QueryRowsCtx(loadCtx, &tRows, qTargets, r.Id); err != nil {
+					return nil, err
+				}
+				rulesWithTargets = append(rulesWithTargets, RouteRuleWithTargets{Rule: r, Targets: tRows})
+			}
+			out = append(out, RoutePolicyWithRules{Policy: p, Rules: rulesWithTargets})
+		}
+		return out, nil
+	})
+}
+
+// GetRoutePolicyBindings 获取指定业务类型与币种下所有启用中的商户组模板绑定关系（L1+L2 热更缓存）。
+func (c *ChannelConfigCache) GetRoutePolicyBindings(ctx context.Context, bizType int64, currency string) ([]model.TRoutePolicyBinding, error) {
+	if c == nil || c.routeBindings == nil {
+		return nil, nil
+	}
+	ccy := strings.ToUpper(strings.TrimSpace(currency))
+	key := fmt.Sprintf("%d:%s", bizType, ccy)
+	return c.routeBindings.GetOrLoad(ctx, key, func(loadCtx context.Context) ([]model.TRoutePolicyBinding, error) {
+		var rows []model.TRoutePolicyBinding
+		const q = "SELECT `id`,`group_id`,`biz_type`,`currency`,`policy_id`,`priority`,`status`,`created_at`,`updated_at` " +
+			"FROM `t_route_policy_binding` WHERE `biz_type` = ? AND `currency` = ? AND `status` = 1 ORDER BY `priority` ASC, `id` ASC"
+		if err := c.db.QueryRowsCtx(loadCtx, &rows, q, bizType, ccy); err != nil {
+			return nil, err
+		}
+		return rows, nil
+	})
+}
+
+// InvalidateRoutePolicies 淘汰路由策略模板缓存并广播全集群热更新。
+func (c *ChannelConfigCache) InvalidateRoutePolicies(ctx context.Context, bizType int64, currency, reason string) error {
+	if c != nil && c.routePolicies != nil && currency != "" {
+		_ = c.routePolicies.Delete(ctx, fmt.Sprintf("%d:%s", bizType, strings.ToUpper(strings.TrimSpace(currency))))
+	}
+	return c.notify(ctx, CacheScopeRoutePolicy, "", reason)
+}
+
+// InvalidateRouteBindings 淘汰商户组模板绑定缓存并广播全集群热更新。
+func (c *ChannelConfigCache) InvalidateRouteBindings(ctx context.Context, bizType int64, currency, reason string) error {
+	if c != nil && c.routeBindings != nil && currency != "" {
+		_ = c.routeBindings.Delete(ctx, fmt.Sprintf("%d:%s", bizType, strings.ToUpper(strings.TrimSpace(currency))))
+	}
+	return c.notify(ctx, CacheScopeRouteBinding, "", reason)
 }
 
 // GetActiveDomains 获取所有启用中的域名池记录（带 L1 + SingleFlight + L2 Redis 热更新缓存）。

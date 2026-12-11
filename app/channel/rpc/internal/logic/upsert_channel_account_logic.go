@@ -163,29 +163,43 @@ func (l *UpsertChannelAccountLogic) UpsertChannelAccount(in *pb.UpsertChannelAcc
 		st = 1
 	}
 
+	var existingOrderEnabled, existingOrderInterval, existingBalEnabled, existingBalInterval int64
+	if existing != nil {
+		existingOrderEnabled = existing.SyncOrderEnabled
+		existingOrderInterval = existing.SyncOrderIntervalSec
+		existingBalEnabled = existing.SyncBalanceEnabled
+		existingBalInterval = existing.SyncBalanceIntervalSec
+	}
+	syncOrderEnabled, syncOrderInterval := resolveAccountSyncPolicy(in.SyncOrderEnabled, in.SyncOrderIntervalSec, existingOrderEnabled, existingOrderInterval, existing == nil)
+	syncBalEnabled, syncBalInterval := resolveAccountSyncPolicy(in.SyncBalanceEnabled, in.SyncBalanceIntervalSec, existingBalEnabled, existingBalInterval, existing == nil)
+
 	row := &model.TChannelAccount{
-		AccountCode:           acctCode,
-		ChannelId:             ch.Id,
-		ChannelCode:           ch.ChannelCode,
-		AccountName:           acctName,
-		Mid:                   strings.TrimSpace(in.Mid),
-		CredentialsCiphertext: nullString(cipherText),
-		ExtraConfig:           nullString(extraJSON),
-		EgressProxy:           strings.TrimSpace(in.EgressProxy),
-		ProxyPoolId:           int64(in.ProxyPoolId),
-		SettlementCurrency:    payutil.NormalizeCurrencyCode(in.SettlementCurrency),
-		DailyLimit:            dailyLimit,
-		MonthlyLimit:          monthlyLimit,
-		LimitCurrency:         limitCurrency,
-		LimitTimezone:         limitTZ,
-		Weight:                weight,
-		PollingMin:            pollingMin,
-		PollingMax:            pollingMax,
-		PollingRoundLimit:     pollingRoundLimit,
-		PollingForceDrain:     boolToInt64(in.PollingForceDrain),
-		LinkedPayoutAccountId: int64(in.LinkedPayoutAccountId),
-		Status:                st,
-		Remark:                strings.TrimSpace(in.Remark),
+		AccountCode:            acctCode,
+		ChannelId:              ch.Id,
+		ChannelCode:            ch.ChannelCode,
+		AccountName:            acctName,
+		Mid:                    strings.TrimSpace(in.Mid),
+		CredentialsCiphertext:  nullString(cipherText),
+		ExtraConfig:            nullString(extraJSON),
+		EgressProxy:            strings.TrimSpace(in.EgressProxy),
+		ProxyPoolId:            int64(in.ProxyPoolId),
+		SettlementCurrency:     payutil.NormalizeCurrencyCode(in.SettlementCurrency),
+		DailyLimit:             dailyLimit,
+		MonthlyLimit:           monthlyLimit,
+		LimitCurrency:          limitCurrency,
+		LimitTimezone:          limitTZ,
+		Weight:                 weight,
+		PollingMin:             pollingMin,
+		PollingMax:             pollingMax,
+		PollingRoundLimit:      pollingRoundLimit,
+		PollingForceDrain:      boolToInt64(in.PollingForceDrain),
+		LinkedPayoutAccountId:  int64(in.LinkedPayoutAccountId),
+		SyncOrderEnabled:       syncOrderEnabled,
+		SyncOrderIntervalSec:   syncOrderInterval,
+		SyncBalanceEnabled:     syncBalEnabled,
+		SyncBalanceIntervalSec: syncBalInterval,
+		Status:                 st,
+		Remark:                 strings.TrimSpace(in.Remark),
 	}
 
 	action := "CREATE"
@@ -243,4 +257,25 @@ func parseOptionalDecimal(raw string) (decimal.Decimal, error) {
 		return decimal.Zero, nil
 	}
 	return money.Parse(s)
+}
+
+func resolveAccountSyncPolicy(inEnabled *bool, inInterval *int32, existingEnabled, existingInterval int64, isCreate bool) (int64, int64) {
+	enabled := existingEnabled
+	if inEnabled != nil {
+		enabled = boolToInt64(*inEnabled)
+	} else if isCreate {
+		enabled = 1
+	}
+
+	interval := existingInterval
+	if inInterval != nil {
+		if *inInterval > 0 {
+			interval = int64(*inInterval)
+		} else {
+			interval = 0
+		}
+	} else if isCreate {
+		interval = 0
+	}
+	return enabled, interval
 }

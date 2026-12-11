@@ -85,7 +85,7 @@ func (l *ClearChannelPoliciesLogic) ClearChannelPolicies(in *pb.ClearChannelPoli
 			"deleted":     deleted,
 		})
 		_, _ = l.svcCtx.AuditLogModel.Insert(l.ctx, &model.TChannelAuditLog{
-			TargetType:    4,
+			TargetType:    5, // 5: 路由/熔断/商户策略/计划
 			TargetId:      int64(targetIDs[0]),
 			ChannelCode:   "POLICY_CLEAR",
 			Action:        "CLEAR",

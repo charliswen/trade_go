@@ -5,7 +5,8 @@ import {
   type FinanceAccountInfo,
   type FinanceAccountPolicyInfo,
 } from '@/lib/api';
-import { Alert, Badge, Button, Drawer, Input, Label, Select, Textarea } from '@/components/ui';
+import { Alert, Badge, Button, Drawer, Input, Label, PercentInput, Select, Textarea } from '@/components/ui';
+import { decimalToPercentInput, isValidPercentInput, percentInputToDecimal } from '@/lib/percent';
 import { OWNER_TYPE_META, formatMoneyCell } from './constants';
 
 interface PolicyFormState {
@@ -60,7 +61,7 @@ function policyToForm(policy?: FinanceAccountPolicyInfo): PolicyFormState {
     settle_time: policy.settle_time || '00:00',
     settle_timezone: policy.settle_timezone || 'UTC',
     rolling_reserve_enabled: Boolean(policy.rolling_reserve_enabled),
-    rolling_reserve_rate: policy.rolling_reserve_rate || '0',
+    rolling_reserve_rate: decimalToPercentInput(policy.rolling_reserve_rate, true) || '0',
     rolling_reserve_days: String(policy.rolling_reserve_days ?? 180),
     rolling_reserve_cap: policy.rolling_reserve_cap || '0',
     fixed_reserve_target: policy.fixed_reserve_target || '0',
@@ -70,9 +71,9 @@ function policyToForm(policy?: FinanceAccountPolicyInfo): PolicyFormState {
     advance_auto_repay: Boolean(policy.advance_auto_repay),
     warn_balance: policy.warn_balance || '0',
     withdraw_fee_type: policy.withdraw_fee_type || 1,
-    withdraw_fee_rate: policy.withdraw_fee_rate || '0',
+    withdraw_fee_rate: decimalToPercentInput(policy.withdraw_fee_rate, true) || '0',
     withdraw_fee_fixed: policy.withdraw_fee_fixed || '0',
-    withdraw_fx_markup: policy.withdraw_fx_markup || '0',
+    withdraw_fx_markup: decimalToPercentInput(policy.withdraw_fx_markup, true) || '0',
     remark: policy.remark || '',
   };
 }
@@ -123,6 +124,18 @@ export function AccountPolicyDrawer({
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!account || !canEdit) return;
+    if (!isValidPercentInput(form.rolling_reserve_rate, { max: 100 })) {
+      setError('滚保比例须填写 0~100 的数字（如 10 表示 10%）');
+      return;
+    }
+    if (!isValidPercentInput(form.withdraw_fee_rate, { max: 100 })) {
+      setError('提现比例费率须填写 0~100 的数字（如 1.5 表示 1.5%）');
+      return;
+    }
+    if (!isValidPercentInput(form.withdraw_fx_markup)) {
+      setError('换汇加点率须填写非负数字（如 0.5 表示 0.5%）');
+      return;
+    }
     setSaving(true);
     setError('');
     setSuccessMsg('');
@@ -133,7 +146,7 @@ export function AccountPolicyDrawer({
         settle_time: form.settle_time.trim() || '00:00',
         settle_timezone: form.settle_timezone.trim() || 'UTC',
         rolling_reserve_enabled: form.rolling_reserve_enabled,
-        rolling_reserve_rate: form.rolling_reserve_rate.trim() || '0',
+        rolling_reserve_rate: percentInputToDecimal(form.rolling_reserve_rate, '0'),
         rolling_reserve_days: Math.max(0, Number(form.rolling_reserve_days) || 0),
         rolling_reserve_cap: form.rolling_reserve_cap.trim() || '0',
         fixed_reserve_target: form.fixed_reserve_target.trim() || '0',
@@ -143,9 +156,9 @@ export function AccountPolicyDrawer({
         advance_auto_repay: form.advance_auto_repay,
         warn_balance: form.warn_balance.trim() || '0',
         withdraw_fee_type: form.withdraw_fee_type,
-        withdraw_fee_rate: form.withdraw_fee_rate.trim() || '0',
+        withdraw_fee_rate: percentInputToDecimal(form.withdraw_fee_rate, '0'),
         withdraw_fee_fixed: form.withdraw_fee_fixed.trim() || '0',
-        withdraw_fx_markup: form.withdraw_fx_markup.trim() || '0',
+        withdraw_fx_markup: percentInputToDecimal(form.withdraw_fx_markup, '0'),
         remark: form.remark.trim(),
       });
       setExists(true);
@@ -337,12 +350,12 @@ export function AccountPolicyDrawer({
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <Label>滚保比例（0~1，例 0.10 = 10%）</Label>
-                <Input
+                <Label>滚保比例</Label>
+                <PercentInput
                   disabled={!canEdit || !form.rolling_reserve_enabled}
                   value={form.rolling_reserve_rate}
                   onChange={(e) => setForm((p) => ({ ...p, rolling_reserve_rate: e.target.value }))}
-                  placeholder="0.1000"
+                  placeholder="如 10"
                 />
               </div>
               <div>
@@ -459,11 +472,12 @@ export function AccountPolicyDrawer({
                 </Select>
               </div>
               <div>
-                <Label>比例费率（0~1）</Label>
-                <Input
+                <Label>比例费率</Label>
+                <PercentInput
                   disabled={!canEdit || form.withdraw_fee_type === 1}
                   value={form.withdraw_fee_rate}
                   onChange={(e) => setForm((p) => ({ ...p, withdraw_fee_rate: e.target.value }))}
+                  placeholder="如 1.5"
                 />
               </div>
               <div>
@@ -476,10 +490,11 @@ export function AccountPolicyDrawer({
               </div>
               <div>
                 <Label>换汇加点率（Markup）</Label>
-                <Input
+                <PercentInput
                   disabled={!canEdit}
                   value={form.withdraw_fx_markup}
                   onChange={(e) => setForm((p) => ({ ...p, withdraw_fx_markup: e.target.value }))}
+                  placeholder="如 0.5"
                 />
               </div>
             </div>

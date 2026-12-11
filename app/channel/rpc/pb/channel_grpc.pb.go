@@ -2,7 +2,7 @@
 // versions:
 // - protoc-gen-go-grpc v1.6.2
 // - protoc             v7.36.2
-// source: app/channel/rpc/channel.proto
+// source: channel.proto
 
 package pb
 
@@ -43,6 +43,14 @@ const (
 	Channel_ListRouteRules_FullMethodName             = "/channel.Channel/ListRouteRules"
 	Channel_UpsertRouteRule_FullMethodName            = "/channel.Channel/UpsertRouteRule"
 	Channel_DeleteRouteRule_FullMethodName            = "/channel.Channel/DeleteRouteRule"
+	Channel_ListRoutePolicies_FullMethodName          = "/channel.Channel/ListRoutePolicies"
+	Channel_UpsertRoutePolicy_FullMethodName          = "/channel.Channel/UpsertRoutePolicy"
+	Channel_SetDefaultRoutePolicy_FullMethodName      = "/channel.Channel/SetDefaultRoutePolicy"
+	Channel_ToggleRoutePolicyStatus_FullMethodName    = "/channel.Channel/ToggleRoutePolicyStatus"
+	Channel_DeleteRoutePolicy_FullMethodName          = "/channel.Channel/DeleteRoutePolicy"
+	Channel_ListRoutePolicyBindings_FullMethodName    = "/channel.Channel/ListRoutePolicyBindings"
+	Channel_SaveGroupRouteBindings_FullMethodName     = "/channel.Channel/SaveGroupRouteBindings"
+	Channel_SimulateRoute_FullMethodName              = "/channel.Channel/SimulateRoute"
 	Channel_ListErrorMappings_FullMethodName          = "/channel.Channel/ListErrorMappings"
 	Channel_UpsertErrorMapping_FullMethodName         = "/channel.Channel/UpsertErrorMapping"
 	Channel_DeleteErrorMapping_FullMethodName         = "/channel.Channel/DeleteErrorMapping"
@@ -102,6 +110,14 @@ type ChannelClient interface {
 	ListRouteRules(ctx context.Context, in *ListRouteRulesReq, opts ...grpc.CallOption) (*ListRouteRulesResp, error)
 	UpsertRouteRule(ctx context.Context, in *UpsertRouteRuleReq, opts ...grpc.CallOption) (*UpsertRouteRuleResp, error)
 	DeleteRouteRule(ctx context.Context, in *DeleteRouteRuleReq, opts ...grpc.CallOption) (*DeleteRouteRuleResp, error)
+	ListRoutePolicies(ctx context.Context, in *ListRoutePoliciesReq, opts ...grpc.CallOption) (*ListRoutePoliciesResp, error)
+	UpsertRoutePolicy(ctx context.Context, in *UpsertRoutePolicyReq, opts ...grpc.CallOption) (*UpsertRoutePolicyResp, error)
+	SetDefaultRoutePolicy(ctx context.Context, in *SetDefaultRoutePolicyReq, opts ...grpc.CallOption) (*SetDefaultRoutePolicyResp, error)
+	ToggleRoutePolicyStatus(ctx context.Context, in *ToggleRoutePolicyStatusReq, opts ...grpc.CallOption) (*ToggleRoutePolicyStatusResp, error)
+	DeleteRoutePolicy(ctx context.Context, in *DeleteRoutePolicyReq, opts ...grpc.CallOption) (*DeleteRoutePolicyResp, error)
+	ListRoutePolicyBindings(ctx context.Context, in *ListRoutePolicyBindingsReq, opts ...grpc.CallOption) (*ListRoutePolicyBindingsResp, error)
+	SaveGroupRouteBindings(ctx context.Context, in *SaveGroupRouteBindingsReq, opts ...grpc.CallOption) (*SaveGroupRouteBindingsResp, error)
+	SimulateRoute(ctx context.Context, in *SimulateRouteReq, opts ...grpc.CallOption) (*SimulateRouteResp, error)
 	ListErrorMappings(ctx context.Context, in *ListErrorMappingsReq, opts ...grpc.CallOption) (*ListErrorMappingsResp, error)
 	UpsertErrorMapping(ctx context.Context, in *UpsertErrorMappingReq, opts ...grpc.CallOption) (*UpsertErrorMappingResp, error)
 	DeleteErrorMapping(ctx context.Context, in *DeleteErrorMappingReq, opts ...grpc.CallOption) (*DeleteErrorMappingResp, error)
@@ -375,6 +391,86 @@ func (c *channelClient) DeleteRouteRule(ctx context.Context, in *DeleteRouteRule
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(DeleteRouteRuleResp)
 	err := c.cc.Invoke(ctx, Channel_DeleteRouteRule_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *channelClient) ListRoutePolicies(ctx context.Context, in *ListRoutePoliciesReq, opts ...grpc.CallOption) (*ListRoutePoliciesResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListRoutePoliciesResp)
+	err := c.cc.Invoke(ctx, Channel_ListRoutePolicies_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *channelClient) UpsertRoutePolicy(ctx context.Context, in *UpsertRoutePolicyReq, opts ...grpc.CallOption) (*UpsertRoutePolicyResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpsertRoutePolicyResp)
+	err := c.cc.Invoke(ctx, Channel_UpsertRoutePolicy_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *channelClient) SetDefaultRoutePolicy(ctx context.Context, in *SetDefaultRoutePolicyReq, opts ...grpc.CallOption) (*SetDefaultRoutePolicyResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SetDefaultRoutePolicyResp)
+	err := c.cc.Invoke(ctx, Channel_SetDefaultRoutePolicy_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *channelClient) ToggleRoutePolicyStatus(ctx context.Context, in *ToggleRoutePolicyStatusReq, opts ...grpc.CallOption) (*ToggleRoutePolicyStatusResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ToggleRoutePolicyStatusResp)
+	err := c.cc.Invoke(ctx, Channel_ToggleRoutePolicyStatus_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *channelClient) DeleteRoutePolicy(ctx context.Context, in *DeleteRoutePolicyReq, opts ...grpc.CallOption) (*DeleteRoutePolicyResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteRoutePolicyResp)
+	err := c.cc.Invoke(ctx, Channel_DeleteRoutePolicy_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *channelClient) ListRoutePolicyBindings(ctx context.Context, in *ListRoutePolicyBindingsReq, opts ...grpc.CallOption) (*ListRoutePolicyBindingsResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListRoutePolicyBindingsResp)
+	err := c.cc.Invoke(ctx, Channel_ListRoutePolicyBindings_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *channelClient) SaveGroupRouteBindings(ctx context.Context, in *SaveGroupRouteBindingsReq, opts ...grpc.CallOption) (*SaveGroupRouteBindingsResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SaveGroupRouteBindingsResp)
+	err := c.cc.Invoke(ctx, Channel_SaveGroupRouteBindings_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *channelClient) SimulateRoute(ctx context.Context, in *SimulateRouteReq, opts ...grpc.CallOption) (*SimulateRouteResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SimulateRouteResp)
+	err := c.cc.Invoke(ctx, Channel_SimulateRoute_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -699,6 +795,14 @@ type ChannelServer interface {
 	ListRouteRules(context.Context, *ListRouteRulesReq) (*ListRouteRulesResp, error)
 	UpsertRouteRule(context.Context, *UpsertRouteRuleReq) (*UpsertRouteRuleResp, error)
 	DeleteRouteRule(context.Context, *DeleteRouteRuleReq) (*DeleteRouteRuleResp, error)
+	ListRoutePolicies(context.Context, *ListRoutePoliciesReq) (*ListRoutePoliciesResp, error)
+	UpsertRoutePolicy(context.Context, *UpsertRoutePolicyReq) (*UpsertRoutePolicyResp, error)
+	SetDefaultRoutePolicy(context.Context, *SetDefaultRoutePolicyReq) (*SetDefaultRoutePolicyResp, error)
+	ToggleRoutePolicyStatus(context.Context, *ToggleRoutePolicyStatusReq) (*ToggleRoutePolicyStatusResp, error)
+	DeleteRoutePolicy(context.Context, *DeleteRoutePolicyReq) (*DeleteRoutePolicyResp, error)
+	ListRoutePolicyBindings(context.Context, *ListRoutePolicyBindingsReq) (*ListRoutePolicyBindingsResp, error)
+	SaveGroupRouteBindings(context.Context, *SaveGroupRouteBindingsReq) (*SaveGroupRouteBindingsResp, error)
+	SimulateRoute(context.Context, *SimulateRouteReq) (*SimulateRouteResp, error)
 	ListErrorMappings(context.Context, *ListErrorMappingsReq) (*ListErrorMappingsResp, error)
 	UpsertErrorMapping(context.Context, *UpsertErrorMappingReq) (*UpsertErrorMappingResp, error)
 	DeleteErrorMapping(context.Context, *DeleteErrorMappingReq) (*DeleteErrorMappingResp, error)
@@ -809,6 +913,30 @@ func (UnimplementedChannelServer) UpsertRouteRule(context.Context, *UpsertRouteR
 }
 func (UnimplementedChannelServer) DeleteRouteRule(context.Context, *DeleteRouteRuleReq) (*DeleteRouteRuleResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method DeleteRouteRule not implemented")
+}
+func (UnimplementedChannelServer) ListRoutePolicies(context.Context, *ListRoutePoliciesReq) (*ListRoutePoliciesResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListRoutePolicies not implemented")
+}
+func (UnimplementedChannelServer) UpsertRoutePolicy(context.Context, *UpsertRoutePolicyReq) (*UpsertRoutePolicyResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpsertRoutePolicy not implemented")
+}
+func (UnimplementedChannelServer) SetDefaultRoutePolicy(context.Context, *SetDefaultRoutePolicyReq) (*SetDefaultRoutePolicyResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method SetDefaultRoutePolicy not implemented")
+}
+func (UnimplementedChannelServer) ToggleRoutePolicyStatus(context.Context, *ToggleRoutePolicyStatusReq) (*ToggleRoutePolicyStatusResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method ToggleRoutePolicyStatus not implemented")
+}
+func (UnimplementedChannelServer) DeleteRoutePolicy(context.Context, *DeleteRoutePolicyReq) (*DeleteRoutePolicyResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteRoutePolicy not implemented")
+}
+func (UnimplementedChannelServer) ListRoutePolicyBindings(context.Context, *ListRoutePolicyBindingsReq) (*ListRoutePolicyBindingsResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListRoutePolicyBindings not implemented")
+}
+func (UnimplementedChannelServer) SaveGroupRouteBindings(context.Context, *SaveGroupRouteBindingsReq) (*SaveGroupRouteBindingsResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method SaveGroupRouteBindings not implemented")
+}
+func (UnimplementedChannelServer) SimulateRoute(context.Context, *SimulateRouteReq) (*SimulateRouteResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method SimulateRoute not implemented")
 }
 func (UnimplementedChannelServer) ListErrorMappings(context.Context, *ListErrorMappingsReq) (*ListErrorMappingsResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListErrorMappings not implemented")
@@ -1346,6 +1474,150 @@ func _Channel_DeleteRouteRule_Handler(srv interface{}, ctx context.Context, dec 
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(ChannelServer).DeleteRouteRule(ctx, req.(*DeleteRouteRuleReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Channel_ListRoutePolicies_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListRoutePoliciesReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ChannelServer).ListRoutePolicies(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Channel_ListRoutePolicies_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ChannelServer).ListRoutePolicies(ctx, req.(*ListRoutePoliciesReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Channel_UpsertRoutePolicy_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpsertRoutePolicyReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ChannelServer).UpsertRoutePolicy(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Channel_UpsertRoutePolicy_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ChannelServer).UpsertRoutePolicy(ctx, req.(*UpsertRoutePolicyReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Channel_SetDefaultRoutePolicy_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SetDefaultRoutePolicyReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ChannelServer).SetDefaultRoutePolicy(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Channel_SetDefaultRoutePolicy_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ChannelServer).SetDefaultRoutePolicy(ctx, req.(*SetDefaultRoutePolicyReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Channel_ToggleRoutePolicyStatus_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ToggleRoutePolicyStatusReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ChannelServer).ToggleRoutePolicyStatus(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Channel_ToggleRoutePolicyStatus_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ChannelServer).ToggleRoutePolicyStatus(ctx, req.(*ToggleRoutePolicyStatusReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Channel_DeleteRoutePolicy_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteRoutePolicyReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ChannelServer).DeleteRoutePolicy(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Channel_DeleteRoutePolicy_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ChannelServer).DeleteRoutePolicy(ctx, req.(*DeleteRoutePolicyReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Channel_ListRoutePolicyBindings_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListRoutePolicyBindingsReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ChannelServer).ListRoutePolicyBindings(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Channel_ListRoutePolicyBindings_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ChannelServer).ListRoutePolicyBindings(ctx, req.(*ListRoutePolicyBindingsReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Channel_SaveGroupRouteBindings_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SaveGroupRouteBindingsReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ChannelServer).SaveGroupRouteBindings(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Channel_SaveGroupRouteBindings_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ChannelServer).SaveGroupRouteBindings(ctx, req.(*SaveGroupRouteBindingsReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Channel_SimulateRoute_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SimulateRouteReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ChannelServer).SimulateRoute(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Channel_SimulateRoute_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ChannelServer).SimulateRoute(ctx, req.(*SimulateRouteReq))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -1976,6 +2248,38 @@ var Channel_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _Channel_DeleteRouteRule_Handler,
 		},
 		{
+			MethodName: "ListRoutePolicies",
+			Handler:    _Channel_ListRoutePolicies_Handler,
+		},
+		{
+			MethodName: "UpsertRoutePolicy",
+			Handler:    _Channel_UpsertRoutePolicy_Handler,
+		},
+		{
+			MethodName: "SetDefaultRoutePolicy",
+			Handler:    _Channel_SetDefaultRoutePolicy_Handler,
+		},
+		{
+			MethodName: "ToggleRoutePolicyStatus",
+			Handler:    _Channel_ToggleRoutePolicyStatus_Handler,
+		},
+		{
+			MethodName: "DeleteRoutePolicy",
+			Handler:    _Channel_DeleteRoutePolicy_Handler,
+		},
+		{
+			MethodName: "ListRoutePolicyBindings",
+			Handler:    _Channel_ListRoutePolicyBindings_Handler,
+		},
+		{
+			MethodName: "SaveGroupRouteBindings",
+			Handler:    _Channel_SaveGroupRouteBindings_Handler,
+		},
+		{
+			MethodName: "SimulateRoute",
+			Handler:    _Channel_SimulateRoute_Handler,
+		},
+		{
 			MethodName: "ListErrorMappings",
 			Handler:    _Channel_ListErrorMappings_Handler,
 		},
@@ -2093,5 +2397,5 @@ var Channel_ServiceDesc = grpc.ServiceDesc{
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
-	Metadata: "app/channel/rpc/channel.proto",
+	Metadata: "channel.proto",
 }

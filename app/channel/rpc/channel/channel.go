@@ -55,6 +55,8 @@ type (
 	DeleteChannelScheduleResp      = pb.DeleteChannelScheduleResp
 	DeleteErrorMappingReq          = pb.DeleteErrorMappingReq
 	DeleteErrorMappingResp         = pb.DeleteErrorMappingResp
+	DeleteRoutePolicyReq           = pb.DeleteRoutePolicyReq
+	DeleteRoutePolicyResp          = pb.DeleteRoutePolicyResp
 	DeleteRouteRuleReq             = pb.DeleteRouteRuleReq
 	DeleteRouteRuleResp            = pb.DeleteRouteRuleResp
 	EstimateChannelCostReq         = pb.EstimateChannelCostReq
@@ -97,6 +99,10 @@ type (
 	ListErrorMappingsResp          = pb.ListErrorMappingsResp
 	ListPaymentMethodsReq          = pb.ListPaymentMethodsReq
 	ListPaymentMethodsResp         = pb.ListPaymentMethodsResp
+	ListRoutePoliciesReq           = pb.ListRoutePoliciesReq
+	ListRoutePoliciesResp          = pb.ListRoutePoliciesResp
+	ListRoutePolicyBindingsReq     = pb.ListRoutePolicyBindingsReq
+	ListRoutePolicyBindingsResp    = pb.ListRoutePolicyBindingsResp
 	ListRouteRulesReq              = pb.ListRouteRulesReq
 	ListRouteRulesResp             = pb.ListRouteRulesResp
 	ParseCallbackReq               = pb.ParseCallbackReq
@@ -113,12 +119,25 @@ type (
 	ResetCircuitStateReq           = pb.ResetCircuitStateReq
 	ResetCircuitStateResp          = pb.ResetCircuitStateResp
 	RouteCandidate                 = pb.RouteCandidate
+	RoutePolicyBindingInfo         = pb.RoutePolicyBindingInfo
+	RoutePolicyInfo                = pb.RoutePolicyInfo
+	RoutePolicyRuleItem            = pb.RoutePolicyRuleItem
 	RouteRuleInfo                  = pb.RouteRuleInfo
 	RouteRuleTargetInfo            = pb.RouteRuleTargetInfo
+	RouteTraceCandidateInfo        = pb.RouteTraceCandidateInfo
+	RouteTraceStepInfo             = pb.RouteTraceStepInfo
 	SaveChannelAccountSetupReq     = pb.SaveChannelAccountSetupReq
 	SaveChannelAccountSetupResp    = pb.SaveChannelAccountSetupResp
+	SaveGroupRouteBindingsReq      = pb.SaveGroupRouteBindingsReq
+	SaveGroupRouteBindingsResp     = pb.SaveGroupRouteBindingsResp
 	SelectRouteReq                 = pb.SelectRouteReq
 	SelectRouteResp                = pb.SelectRouteResp
+	SetDefaultRoutePolicyReq       = pb.SetDefaultRoutePolicyReq
+	SetDefaultRoutePolicyResp      = pb.SetDefaultRoutePolicyResp
+	SimulateRouteReq               = pb.SimulateRouteReq
+	SimulateRouteResp              = pb.SimulateRouteResp
+	ToggleRoutePolicyStatusReq     = pb.ToggleRoutePolicyStatusReq
+	ToggleRoutePolicyStatusResp    = pb.ToggleRoutePolicyStatusResp
 	TradeWaySpec                   = pb.TradeWaySpec
 	UpdateChannelBalanceAlertReq   = pb.UpdateChannelBalanceAlertReq
 	UpdateChannelBalanceAlertResp  = pb.UpdateChannelBalanceAlertResp
@@ -142,6 +161,8 @@ type (
 	UpsertCircuitRuleResp          = pb.UpsertCircuitRuleResp
 	UpsertErrorMappingReq          = pb.UpsertErrorMappingReq
 	UpsertErrorMappingResp         = pb.UpsertErrorMappingResp
+	UpsertRoutePolicyReq           = pb.UpsertRoutePolicyReq
+	UpsertRoutePolicyResp          = pb.UpsertRoutePolicyResp
 	UpsertRouteRuleReq             = pb.UpsertRouteRuleReq
 	UpsertRouteRuleResp            = pb.UpsertRouteRuleResp
 
@@ -170,6 +191,14 @@ type (
 		ListRouteRules(ctx context.Context, in *ListRouteRulesReq, opts ...grpc.CallOption) (*ListRouteRulesResp, error)
 		UpsertRouteRule(ctx context.Context, in *UpsertRouteRuleReq, opts ...grpc.CallOption) (*UpsertRouteRuleResp, error)
 		DeleteRouteRule(ctx context.Context, in *DeleteRouteRuleReq, opts ...grpc.CallOption) (*DeleteRouteRuleResp, error)
+		ListRoutePolicies(ctx context.Context, in *ListRoutePoliciesReq, opts ...grpc.CallOption) (*ListRoutePoliciesResp, error)
+		UpsertRoutePolicy(ctx context.Context, in *UpsertRoutePolicyReq, opts ...grpc.CallOption) (*UpsertRoutePolicyResp, error)
+		SetDefaultRoutePolicy(ctx context.Context, in *SetDefaultRoutePolicyReq, opts ...grpc.CallOption) (*SetDefaultRoutePolicyResp, error)
+		ToggleRoutePolicyStatus(ctx context.Context, in *ToggleRoutePolicyStatusReq, opts ...grpc.CallOption) (*ToggleRoutePolicyStatusResp, error)
+		DeleteRoutePolicy(ctx context.Context, in *DeleteRoutePolicyReq, opts ...grpc.CallOption) (*DeleteRoutePolicyResp, error)
+		ListRoutePolicyBindings(ctx context.Context, in *ListRoutePolicyBindingsReq, opts ...grpc.CallOption) (*ListRoutePolicyBindingsResp, error)
+		SaveGroupRouteBindings(ctx context.Context, in *SaveGroupRouteBindingsReq, opts ...grpc.CallOption) (*SaveGroupRouteBindingsResp, error)
+		SimulateRoute(ctx context.Context, in *SimulateRouteReq, opts ...grpc.CallOption) (*SimulateRouteResp, error)
 		ListErrorMappings(ctx context.Context, in *ListErrorMappingsReq, opts ...grpc.CallOption) (*ListErrorMappingsResp, error)
 		UpsertErrorMapping(ctx context.Context, in *UpsertErrorMappingReq, opts ...grpc.CallOption) (*UpsertErrorMappingResp, error)
 		DeleteErrorMapping(ctx context.Context, in *DeleteErrorMappingReq, opts ...grpc.CallOption) (*DeleteErrorMappingResp, error)
@@ -330,6 +359,46 @@ func (m *defaultChannel) UpsertRouteRule(ctx context.Context, in *UpsertRouteRul
 func (m *defaultChannel) DeleteRouteRule(ctx context.Context, in *DeleteRouteRuleReq, opts ...grpc.CallOption) (*DeleteRouteRuleResp, error) {
 	client := pb.NewChannelClient(m.cli.Conn())
 	return client.DeleteRouteRule(ctx, in, opts...)
+}
+
+func (m *defaultChannel) ListRoutePolicies(ctx context.Context, in *ListRoutePoliciesReq, opts ...grpc.CallOption) (*ListRoutePoliciesResp, error) {
+	client := pb.NewChannelClient(m.cli.Conn())
+	return client.ListRoutePolicies(ctx, in, opts...)
+}
+
+func (m *defaultChannel) UpsertRoutePolicy(ctx context.Context, in *UpsertRoutePolicyReq, opts ...grpc.CallOption) (*UpsertRoutePolicyResp, error) {
+	client := pb.NewChannelClient(m.cli.Conn())
+	return client.UpsertRoutePolicy(ctx, in, opts...)
+}
+
+func (m *defaultChannel) SetDefaultRoutePolicy(ctx context.Context, in *SetDefaultRoutePolicyReq, opts ...grpc.CallOption) (*SetDefaultRoutePolicyResp, error) {
+	client := pb.NewChannelClient(m.cli.Conn())
+	return client.SetDefaultRoutePolicy(ctx, in, opts...)
+}
+
+func (m *defaultChannel) ToggleRoutePolicyStatus(ctx context.Context, in *ToggleRoutePolicyStatusReq, opts ...grpc.CallOption) (*ToggleRoutePolicyStatusResp, error) {
+	client := pb.NewChannelClient(m.cli.Conn())
+	return client.ToggleRoutePolicyStatus(ctx, in, opts...)
+}
+
+func (m *defaultChannel) DeleteRoutePolicy(ctx context.Context, in *DeleteRoutePolicyReq, opts ...grpc.CallOption) (*DeleteRoutePolicyResp, error) {
+	client := pb.NewChannelClient(m.cli.Conn())
+	return client.DeleteRoutePolicy(ctx, in, opts...)
+}
+
+func (m *defaultChannel) ListRoutePolicyBindings(ctx context.Context, in *ListRoutePolicyBindingsReq, opts ...grpc.CallOption) (*ListRoutePolicyBindingsResp, error) {
+	client := pb.NewChannelClient(m.cli.Conn())
+	return client.ListRoutePolicyBindings(ctx, in, opts...)
+}
+
+func (m *defaultChannel) SaveGroupRouteBindings(ctx context.Context, in *SaveGroupRouteBindingsReq, opts ...grpc.CallOption) (*SaveGroupRouteBindingsResp, error) {
+	client := pb.NewChannelClient(m.cli.Conn())
+	return client.SaveGroupRouteBindings(ctx, in, opts...)
+}
+
+func (m *defaultChannel) SimulateRoute(ctx context.Context, in *SimulateRouteReq, opts ...grpc.CallOption) (*SimulateRouteResp, error) {
+	client := pb.NewChannelClient(m.cli.Conn())
+	return client.SimulateRoute(ctx, in, opts...)
 }
 
 func (m *defaultChannel) ListErrorMappings(ctx context.Context, in *ListErrorMappingsReq, opts ...grpc.CallOption) (*ListErrorMappingsResp, error) {

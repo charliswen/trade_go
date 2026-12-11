@@ -397,8 +397,11 @@ func (l *CreatePayinOrderLogic) CreatePayinOrder(in *pb.CreatePayinOrderReq) (*p
 			return &pb.CreatePayinOrderResp{Order: orderToPB(order)}, nil
 		}
 
-		// 仅当上游明确终态失败且路由与错误映射都允许级联切换时，才尝试下一个备通道
+		// 仅当上游明确终态失败且路由与错误映射都允许级联切换、且未超出策略上限时，才尝试下一个备通道
 		if std == "FINAL_FAIL" && chResp.IsFinalFail && chResp.AllowFailover && cand.AllowFailover && idx+1 < len(routeResp.Candidates) {
+			if cand.MaxFailoverRetries > 0 && idx >= int(cand.MaxFailoverRetries) {
+				break
+			}
 			continue
 		}
 		break

@@ -59,7 +59,7 @@ func (l *ListChannelProductsLogic) ListChannelProducts(in *pb.ListChannelProduct
 		"`id`", "`product_code`", "`product_name`", "`channel_id`", "`channel_code`",
 		"`channel_account_id`", "`account_code`", "`biz_type`", "`method_code`",
 		"`country_code`", "`currency`", "`channel_method_code`", "`integration_mode`",
-		"`defer_pay`", "`min_amount`", "`max_amount`", "`fixed_amounts`",
+		"`defer_pay`", "`min_amount`", "`max_amount`", "`daily_limit`", "`fixed_amounts`",
 		"`support_3ds`", "`support_preauth`", "`support_refund`", "`settle_days`",
 		"`priority`", "`status`", "`remark`", "`created_at`", "`updated_at`",
 	).From("`t_channel_product`").

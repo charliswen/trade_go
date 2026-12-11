@@ -68,5 +68,6 @@ const COUNTRY_LABEL_MAP = new Map(COUNTRY_OPTIONS.map((c) => [c.code, c.label]))
 
 export function formatCountryLabel(code: string): string {
   const norm = code.trim().toUpperCase();
+  if (norm === 'EU') return 'EU - 欧盟';
   return COUNTRY_LABEL_MAP.get(norm) ?? norm;
 }

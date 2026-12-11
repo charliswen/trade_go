@@ -32,13 +32,13 @@ export function Button({
   return (
     <button
       className={cn(
-        'inline-flex items-center justify-center gap-1.5 rounded-lg font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900',
-        size === 'sm' ? 'h-8 px-3 text-xs' : 'h-9 px-4 text-sm',
-        variant === 'primary' && 'bg-slate-900 text-white hover:bg-slate-800 shadow-xs',
+        'inline-flex items-center justify-center gap-1.5 rounded-apple-pill transition-all duration-150 cursor-pointer active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed disabled:active:scale-100 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-apple-primary-focus',
+        size === 'sm' ? 'h-8 px-3.5 text-xs font-semibold' : 'h-9 px-5 text-sm font-normal',
+        variant === 'primary' && 'bg-apple-primary text-apple-on-primary hover:bg-apple-primary-focus',
         variant === 'secondary' &&
-          'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 hover:border-slate-300 shadow-2xs',
-        variant === 'ghost' && 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
-        variant === 'danger' && 'bg-rose-600 text-white hover:bg-rose-700 shadow-xs',
+          'bg-apple-surface-pearl text-apple-ink-muted-80 border border-apple-hairline hover:bg-apple-canvas hover:text-apple-ink',
+        variant === 'ghost' && 'text-apple-ink-muted-80 hover:bg-apple-canvas-parchment hover:text-apple-ink',
+        variant === 'danger' && 'bg-[#d70015] text-white hover:bg-[#b80012]',
         className,
       )}
       {...props}
@@ -50,7 +50,7 @@ export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return (
     <div
       className={cn(
-        'rounded-xl border border-slate-200/90 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]',
+        'rounded-apple-lg border border-apple-hairline bg-apple-canvas',
         className,
       )}
       {...props}
@@ -61,21 +61,21 @@ export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
 export type BadgeTone = 'slate' | 'green' | 'amber' | 'red' | 'indigo' | 'cyan';
 
 const BADGE_STYLES: Record<BadgeTone, string> = {
-  slate: 'bg-slate-100 text-slate-700 ring-slate-200/90',
+  slate: 'bg-apple-canvas-parchment text-apple-ink-muted-80 ring-apple-hairline',
   green: 'bg-emerald-50 text-emerald-700 ring-emerald-200/90',
   amber: 'bg-amber-50 text-amber-800 ring-amber-200/90',
   red: 'bg-rose-50 text-rose-700 ring-rose-200/90',
-  indigo: 'bg-indigo-50 text-indigo-700 ring-indigo-200/90',
-  cyan: 'bg-sky-50 text-sky-700 ring-sky-200/90',
+  indigo: 'bg-apple-ink/6 text-apple-ink ring-apple-ink/15',
+  cyan: 'bg-apple-primary/8 text-apple-primary ring-apple-primary/20',
 };
 
 const DOT_STYLES: Record<BadgeTone, string> = {
-  slate: 'bg-slate-400',
+  slate: 'bg-apple-ink-muted-48',
   green: 'bg-emerald-600',
   amber: 'bg-amber-600',
   red: 'bg-rose-600',
-  indigo: 'bg-indigo-600',
-  cyan: 'bg-sky-600',
+  indigo: 'bg-apple-ink',
+  cyan: 'bg-apple-primary',
 };
 
 export function Badge({
@@ -88,7 +88,7 @@ export function Badge({
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset whitespace-nowrap',
+        'inline-flex items-center gap-1.5 rounded-apple-pill px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset whitespace-nowrap',
         BADGE_STYLES[tone],
         className,
       )}
@@ -107,7 +107,7 @@ export function Label({
   ...props
 }: HTMLAttributes<HTMLLabelElement> & { required?: boolean }) {
   return (
-    <label className={cn('block text-xs font-medium text-slate-700 mb-1.5', className)} {...props}>
+    <label className={cn('block text-xs font-semibold text-apple-ink-muted-80 mb-1.5', className)} {...props}>
       {children}
       {required && <span className="ml-0.5 text-rose-600">*</span>}
     </label>
@@ -118,7 +118,7 @@ export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElem
   return (
     <input
       className={cn(
-        'h-10 w-full rounded-lg border border-slate-300 bg-white px-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed transition-colors',
+        'h-10 w-full rounded-apple-md border border-apple-hairline bg-apple-canvas px-3.5 text-sm text-apple-ink placeholder:text-apple-ink-muted-48 focus:border-apple-primary-focus focus:outline-none focus:ring-2 focus:ring-apple-primary-focus/18 disabled:bg-apple-canvas-parchment disabled:text-apple-ink-muted-48 disabled:cursor-not-allowed transition-colors',
         className,
       )}
       {...props}
@@ -126,11 +126,22 @@ export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElem
   );
 }
 
+export function PercentInput({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
+  return (
+    <div className="relative">
+      <Input className={cn('pr-8 font-mono tabular-nums', className)} {...props} />
+      <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs font-medium text-apple-ink-muted-48">
+        %
+      </span>
+    </div>
+  );
+}
+
 export function Textarea({ className, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
   return (
     <textarea
       className={cn(
-        'w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 disabled:bg-slate-50 disabled:text-slate-500 transition-colors',
+        'w-full rounded-apple-md border border-apple-hairline bg-apple-canvas px-3.5 py-2.5 text-sm text-apple-ink placeholder:text-apple-ink-muted-48 focus:border-apple-primary-focus focus:outline-none focus:ring-2 focus:ring-apple-primary-focus/18 disabled:bg-apple-canvas-parchment disabled:text-apple-ink-muted-48 transition-colors',
         className,
       )}
       {...props}
@@ -142,7 +153,7 @@ export function Select({ className, ...props }: SelectHTMLAttributes<HTMLSelectE
   return (
     <select
       className={cn(
-        'h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 disabled:bg-slate-50 disabled:text-slate-500 transition-colors',
+        'h-10 w-full rounded-apple-md border border-apple-hairline bg-apple-canvas px-3 text-sm text-apple-ink focus:border-apple-primary-focus focus:outline-none focus:ring-2 focus:ring-apple-primary-focus/18 disabled:bg-apple-canvas-parchment disabled:text-apple-ink-muted-48 transition-colors',
         className,
       )}
       {...props}
@@ -173,7 +184,7 @@ export function CountrySelect({
 
   const options = useMemo(() => {
     const map = new Map<string, string>();
-    if (allowedCodes && allowedCodes.length > 0) {
+    if (allowedCodes !== undefined) {
       for (const raw of allowedCodes) {
         const code = raw.trim().toUpperCase();
         if (code && !map.has(code)) {
@@ -358,19 +369,19 @@ export function CurrencyMultiSelect({
           }
         }}
         className={cn(
-          'min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 flex items-center justify-between gap-2 cursor-pointer transition-colors',
-          'focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10',
-          disabled && 'bg-slate-50 text-slate-500 cursor-not-allowed',
+          'min-h-10 w-full rounded-apple-md border border-apple-hairline bg-apple-canvas px-3 py-1.5 text-sm text-apple-ink flex items-center justify-between gap-2 cursor-pointer transition-colors',
+          'focus:border-apple-primary-focus focus:outline-none focus:ring-2 focus:ring-apple-primary-focus/18',
+          disabled && 'bg-apple-canvas-parchment text-apple-ink-muted-48 cursor-not-allowed',
         )}
       >
         <div className="flex flex-wrap items-center gap-1 min-w-0 flex-1">
           {selectedCodes.length === 0 ? (
-            <span className="text-slate-400">{placeholder}</span>
+            <span className="text-apple-ink-muted-48">{placeholder}</span>
           ) : (
             selectedCodes.map((code) => (
               <span
                 key={code}
-                className="inline-flex items-center gap-1 rounded-md bg-slate-100 border border-slate-200 px-1.5 py-0.5 text-xs font-mono font-medium text-slate-800"
+                className="inline-flex items-center gap-1 rounded-apple-xs bg-apple-canvas-parchment border border-apple-hairline px-1.5 py-0.5 text-xs font-mono font-medium text-apple-ink"
               >
                 {code}
                 {!disabled && (
@@ -381,7 +392,7 @@ export function CurrencyMultiSelect({
                       e.stopPropagation();
                       removeCode(code);
                     }}
-                    className="text-slate-400 hover:text-slate-700 cursor-pointer"
+                    className="text-apple-ink-muted-48 hover:text-apple-ink cursor-pointer"
                   >
                     <X className="h-3 w-3" />
                   </button>
@@ -392,40 +403,40 @@ export function CurrencyMultiSelect({
         </div>
         <ChevronDown
           className={cn(
-            'h-4 w-4 text-slate-400 shrink-0 transition-transform',
+            'h-4 w-4 text-apple-ink-muted-48 shrink-0 transition-transform',
             open && 'rotate-180',
           )}
         />
       </div>
 
       {open && !disabled && (
-        <div className="absolute left-0 right-0 z-30 mt-1 rounded-xl border border-slate-200 bg-white shadow-lg overflow-hidden">
-          <div className="p-2 border-b border-slate-100 space-y-1.5">
+        <div className="absolute left-0 right-0 z-30 mt-1 rounded-apple-lg border border-apple-hairline bg-apple-canvas shadow-[0_12px_32px_rgba(0,0,0,0.08)] overflow-hidden">
+          <div className="p-2 border-b border-apple-divider-soft space-y-1.5">
             <div className="relative">
-              <Search className="h-3.5 w-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="h-3.5 w-3.5 text-apple-ink-muted-48 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 data-dirty-ignore="true"
                 value={keyword}
                 onChange={(e) => setKeyword(e.target.value)}
                 placeholder="搜索币种编码或名称..."
-                className="h-8 w-full rounded-lg border border-slate-200 bg-slate-50 pl-8 pr-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:bg-white focus:outline-none"
+                className="h-8 w-full rounded-apple-pill border border-apple-hairline bg-apple-canvas-parchment pl-8 pr-2.5 text-xs text-apple-ink placeholder:text-apple-ink-muted-48 focus:border-apple-primary-focus focus:bg-apple-canvas focus:outline-none"
               />
             </div>
-            <div className="flex items-center justify-between px-1 text-[11px] text-slate-500">
+            <div className="flex items-center justify-between px-1 text-[11px] text-apple-ink-muted-48">
               <span>已选 {selectedCodes.length} 项</span>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={handleSelectAll}
-                  className="text-sky-600 hover:text-sky-700 font-medium cursor-pointer"
+                  className="text-apple-primary hover:text-apple-primary-focus font-medium cursor-pointer"
                 >
                   全选
                 </button>
                 <button
                   type="button"
                   onClick={handleClear}
-                  className="text-slate-500 hover:text-slate-800 cursor-pointer"
+                  className="text-apple-ink-muted-48 hover:text-apple-ink cursor-pointer"
                 >
                   清空
                 </button>
@@ -435,7 +446,7 @@ export function CurrencyMultiSelect({
 
           <div className="max-h-56 overflow-y-auto p-1">
             {filteredOptions.length === 0 ? (
-              <div className="py-4 text-center text-xs text-slate-400">无匹配币种</div>
+              <div className="py-4 text-center text-xs text-apple-ink-muted-48">无匹配币种</div>
             ) : (
               filteredOptions.map((opt) => {
                 const checked = selectedSet.has(opt.code);
@@ -445,10 +456,10 @@ export function CurrencyMultiSelect({
                     type="button"
                     onClick={() => toggleCode(opt.code)}
                     className={cn(
-                      'w-full flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-xs text-left transition-colors cursor-pointer',
+                      'w-full flex items-center justify-between gap-2 rounded-apple-sm px-2.5 py-1.5 text-xs text-left transition-colors cursor-pointer',
                       checked
-                        ? 'bg-sky-50 text-sky-900'
-                        : 'text-slate-700 hover:bg-slate-50',
+                        ? 'bg-apple-primary/8 text-apple-primary'
+                        : 'text-apple-ink-muted-80 hover:bg-apple-canvas-parchment',
                     )}
                   >
                     <div className="flex items-center gap-2 min-w-0">
@@ -456,20 +467,305 @@ export function CurrencyMultiSelect({
                         className={cn(
                           'h-4 w-4 rounded border flex items-center justify-center shrink-0',
                           checked
-                            ? 'bg-sky-600 border-sky-600 text-white'
-                            : 'border-slate-300 bg-white',
+                            ? 'bg-apple-primary border-apple-primary text-apple-on-primary'
+                            : 'border-apple-hairline bg-apple-canvas',
                         )}
                       >
                         {checked && <Check className="h-3 w-3" />}
                       </span>
                       <span className="font-mono font-semibold">{opt.code}</span>
-                      {opt.name && <span className="truncate text-slate-500">{opt.name}</span>}
+                      {opt.name && <span className="truncate text-apple-ink-muted-48">{opt.name}</span>}
                     </div>
                     {opt.symbol && (
-                      <span className="font-mono text-[11px] text-slate-400 shrink-0">
+                      <span className="font-mono text-[11px] text-apple-ink-muted-48 shrink-0">
                         {opt.symbol}
                       </span>
                     )}
+                  </button>
+                );
+              })
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function CountryMultiSelect({
+  value,
+  onChange,
+  allowedCodes,
+  placeholder = '默认不限制（全球）',
+  disabled = false,
+  className,
+}: {
+  value: readonly string[];
+  onChange: (codes: string[]) => void;
+  allowedCodes?: readonly string[];
+  placeholder?: string;
+  disabled?: boolean;
+  className?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const [keyword, setKeyword] = useState('');
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const handleMouseDown = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setOpen(false);
+        setKeyword('');
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOpen(false);
+        setKeyword('');
+      }
+    };
+    document.addEventListener('mousedown', handleMouseDown);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleMouseDown);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [open]);
+
+  const selectedCodes = useMemo(() => {
+    const seen = new Set<string>();
+    const list: string[] = [];
+    for (const raw of value) {
+      const code = raw.trim().toUpperCase();
+      if (code && code !== '*' && !seen.has(code)) {
+        seen.add(code);
+        list.push(code);
+      }
+    }
+    return list;
+  }, [value]);
+
+  const selectedSet = useMemo(() => new Set(selectedCodes), [selectedCodes]);
+
+  const mergedOptions = useMemo(() => {
+    const labelByCode = new Map<string, string>();
+    for (const item of COUNTRY_OPTIONS) {
+      if (!labelByCode.has(item.code)) {
+        labelByCode.set(item.code, item.label);
+      }
+    }
+
+    const cleanAllowed: string[] = [];
+    let hasWildcard = false;
+    if (allowedCodes && allowedCodes.length > 0) {
+      const seenAllowed = new Set<string>();
+      for (const raw of allowedCodes) {
+        const code = raw.trim().toUpperCase();
+        if (!code) continue;
+        if (code === '*') {
+          hasWildcard = true;
+          break;
+        }
+        if (!seenAllowed.has(code)) {
+          seenAllowed.add(code);
+          cleanAllowed.push(code);
+        }
+      }
+    }
+
+    const map = new Map<string, string>();
+    if (cleanAllowed.length > 0 && !hasWildcard) {
+      for (const code of cleanAllowed) {
+        map.set(code, labelByCode.get(code) ?? formatCountryLabel(code));
+      }
+      for (const code of selectedCodes) {
+        if (!map.has(code)) {
+          const base = labelByCode.get(code) ?? formatCountryLabel(code);
+          map.set(code, `${base}（当前适配器未声明）`);
+        }
+      }
+    } else {
+      for (const item of COUNTRY_OPTIONS) {
+        if (!map.has(item.code)) {
+          map.set(item.code, item.label);
+        }
+      }
+      for (const code of selectedCodes) {
+        if (!map.has(code)) {
+          map.set(code, formatCountryLabel(code));
+        }
+      }
+    }
+    return Array.from(map.entries()).map(([code, label]) => ({ code, label }));
+  }, [allowedCodes, selectedCodes]);
+
+  const filteredOptions = useMemo(() => {
+    const q = keyword.trim().toLowerCase();
+    if (!q) return mergedOptions;
+    return mergedOptions.filter(
+      (opt) => opt.code.toLowerCase().includes(q) || opt.label.toLowerCase().includes(q),
+    );
+  }, [mergedOptions, keyword]);
+
+  const toggleOpen = () => {
+    if (disabled) return;
+    setOpen((prev) => {
+      const next = !prev;
+      if (!next) setKeyword('');
+      return next;
+    });
+  };
+
+  const toggleCode = (code: string) => {
+    if (disabled) return;
+    markElementFormDirty(containerRef.current);
+    if (selectedSet.has(code)) {
+      onChange(selectedCodes.filter((c) => c !== code));
+    } else {
+      onChange([...selectedCodes, code]);
+    }
+  };
+
+  const removeCode = (code: string) => {
+    if (disabled) return;
+    markElementFormDirty(containerRef.current);
+    onChange(selectedCodes.filter((c) => c !== code));
+  };
+
+  const handleSelectAll = () => {
+    if (disabled) return;
+    markElementFormDirty(containerRef.current);
+    onChange(mergedOptions.map((opt) => opt.code));
+  };
+
+  const handleClear = () => {
+    if (disabled) return;
+    markElementFormDirty(containerRef.current);
+    onChange([]);
+  };
+
+  return (
+    <div ref={containerRef} className={cn('relative', className)}>
+      <div
+        role="button"
+        tabIndex={disabled ? -1 : 0}
+        aria-expanded={open}
+        aria-disabled={disabled}
+        onClick={toggleOpen}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            toggleOpen();
+          }
+        }}
+        className={cn(
+          'min-h-10 w-full rounded-apple-md border border-apple-hairline bg-apple-canvas px-3 py-1.5 text-sm text-apple-ink flex items-center justify-between gap-2 cursor-pointer transition-colors',
+          'focus:border-apple-primary-focus focus:outline-none focus:ring-2 focus:ring-apple-primary-focus/18',
+          disabled && 'bg-apple-canvas-parchment text-apple-ink-muted-48 cursor-not-allowed',
+        )}
+      >
+        <div className="flex flex-wrap items-center gap-1 min-w-0 flex-1">
+          {selectedCodes.length === 0 ? (
+            <span className="text-apple-ink-muted-48">{placeholder}</span>
+          ) : (
+            selectedCodes.map((code) => (
+              <span
+                key={code}
+                className="inline-flex items-center gap-1 rounded-apple-xs bg-apple-canvas-parchment border border-apple-hairline px-1.5 py-0.5 text-xs font-mono font-medium text-apple-ink"
+              >
+                {code}
+                {!disabled && (
+                  <button
+                    type="button"
+                    aria-label={`移除 ${code}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      removeCode(code);
+                    }}
+                    className="text-apple-ink-muted-48 hover:text-apple-ink cursor-pointer"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                )}
+              </span>
+            ))
+          )}
+        </div>
+        <ChevronDown
+          className={cn(
+            'h-4 w-4 text-apple-ink-muted-48 shrink-0 transition-transform',
+            open && 'rotate-180',
+          )}
+        />
+      </div>
+
+      {open && !disabled && (
+        <div className="absolute left-0 right-0 z-30 mt-1 rounded-apple-lg border border-apple-hairline bg-apple-canvas shadow-[0_12px_32px_rgba(0,0,0,0.08)] overflow-hidden">
+          <div className="p-2 border-b border-apple-divider-soft space-y-1.5">
+            <div className="relative">
+              <Search className="h-3.5 w-3.5 text-apple-ink-muted-48 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                data-dirty-ignore="true"
+                value={keyword}
+                onChange={(e) => setKeyword(e.target.value)}
+                placeholder="搜索国家代码或中文名称..."
+                className="h-8 w-full rounded-apple-pill border border-apple-hairline bg-apple-canvas-parchment pl-8 pr-2.5 text-xs text-apple-ink placeholder:text-apple-ink-muted-48 focus:border-apple-primary-focus focus:bg-apple-canvas focus:outline-none"
+              />
+            </div>
+            <div className="flex items-center justify-between px-1 text-[11px] text-apple-ink-muted-48">
+              <span>{selectedCodes.length === 0 ? '未选择（默认不限制）' : `已选 ${selectedCodes.length} 个国家`}</span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleSelectAll}
+                  className="text-apple-primary hover:text-apple-primary-focus font-medium cursor-pointer"
+                >
+                  全选
+                </button>
+                <button
+                  type="button"
+                  onClick={handleClear}
+                  className="text-apple-ink-muted-48 hover:text-apple-ink cursor-pointer"
+                >
+                  清空（不限）
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div className="max-h-56 overflow-y-auto p-1">
+            {filteredOptions.length === 0 ? (
+              <div className="py-4 text-center text-xs text-apple-ink-muted-48">无匹配国家</div>
+            ) : (
+              filteredOptions.map((opt) => {
+                const checked = selectedSet.has(opt.code);
+                return (
+                  <button
+                    key={opt.code}
+                    type="button"
+                    onClick={() => toggleCode(opt.code)}
+                    className={cn(
+                      'w-full flex items-center justify-between gap-2 rounded-apple-sm px-2.5 py-1.5 text-xs text-left transition-colors cursor-pointer',
+                      checked
+                        ? 'bg-apple-primary/8 text-apple-primary'
+                        : 'text-apple-ink-muted-80 hover:bg-apple-canvas-parchment',
+                    )}
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span
+                        className={cn(
+                          'h-4 w-4 rounded border flex items-center justify-center shrink-0',
+                          checked
+                            ? 'bg-apple-primary border-apple-primary text-apple-on-primary'
+                            : 'border-apple-hairline bg-apple-canvas',
+                        )}
+                      >
+                        {checked && <Check className="h-3 w-3" />}
+                      </span>
+                      <span className="truncate font-medium">{opt.label}</span>
+                    </div>
                   </button>
                 );
               })
@@ -494,12 +790,12 @@ export function Alert({
     <div
       role="alert"
       className={cn(
-        'rounded-xl border px-4 py-3 text-sm',
+        'rounded-apple-lg border px-4 py-3 text-sm',
         tone === 'red' && 'border-rose-200 bg-rose-50 text-rose-800',
         tone === 'green' && 'border-emerald-200 bg-emerald-50 text-emerald-800',
-        tone === 'indigo' && 'border-indigo-200 bg-indigo-50 text-indigo-800',
+        tone === 'indigo' && 'border-apple-hairline bg-apple-canvas-parchment text-apple-ink',
         tone === 'amber' && 'border-amber-200 bg-amber-50 text-amber-800',
-        tone === 'cyan' && 'border-sky-200 bg-sky-50 text-sky-800',
+        tone === 'cyan' && 'border-apple-primary/25 bg-apple-primary/6 text-apple-primary',
         className,
       )}
     >
@@ -525,8 +821,8 @@ export function PageHeader({
     <div className={cn('flex flex-wrap items-start justify-between gap-4', className)}>
       <div className="min-w-0 space-y-1">
         {eyebrow && <div className="flex items-center gap-2">{eyebrow}</div>}
-        <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900">{title}</h1>
-        {subtitle && <p className="text-sm text-slate-500">{subtitle}</p>}
+        <h1 className="text-xl sm:text-2xl font-semibold tracking-[-0.024em] text-apple-ink">{title}</h1>
+        {subtitle && <p className="text-sm text-apple-ink-muted-48">{subtitle}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2 shrink-0">{actions}</div>}
     </div>
@@ -549,20 +845,20 @@ export function StatCard({
   className?: string;
 }) {
   return (
-    <Card className={cn('p-5 flex flex-col justify-between gap-3', className)}>
+    <Card className={cn('p-apple-lg flex flex-col justify-between gap-3', className)}>
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-medium text-slate-500">{label}</span>
+        <span className="text-xs font-semibold text-apple-ink-muted-48">{label}</span>
         <div className="flex items-center gap-2">
           {badge}
           {icon && (
-            <span className="h-8 w-8 rounded-lg border border-slate-200 bg-slate-50 flex items-center justify-center text-slate-600">
+            <span className="h-8 w-8 rounded-apple-md border border-apple-divider-soft bg-apple-canvas-parchment flex items-center justify-center text-apple-ink">
               {icon}
             </span>
           )}
         </div>
       </div>
-      <div className="text-2xl font-semibold tracking-tight text-slate-900 font-mono tabular-nums">{value}</div>
-      {footer && <div className="pt-2.5 border-t border-slate-100 text-xs">{footer}</div>}
+      <div className="text-2xl font-semibold tracking-tight text-apple-ink font-mono tabular-nums">{value}</div>
+      {footer && <div className="pt-2.5 border-t border-apple-divider-soft text-xs">{footer}</div>}
     </Card>
   );
 }
@@ -600,17 +896,17 @@ export function UnsavedConfirmDialog({
   if (!open) return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-950/40 backdrop-blur-[2px]">
+    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-apple-surface-black/30 backdrop-blur-sm">
       <div
         role="alertdialog"
         aria-modal="true"
-        className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden"
+        className="w-full max-w-sm rounded-apple-lg border border-apple-hairline bg-apple-canvas shadow-[0_20px_50px_rgba(0,0,0,0.14)] overflow-hidden"
       >
         <div className="px-5 py-4 space-y-2">
-          <h3 className="text-base font-semibold text-slate-900">{title}</h3>
-          <p className="text-xs text-slate-600 leading-relaxed">{description}</p>
+          <h3 className="text-base font-semibold text-apple-ink">{title}</h3>
+          <p className="text-xs text-apple-ink-muted-80 leading-relaxed">{description}</p>
         </div>
-        <div className="px-5 py-3.5 border-t border-slate-200 bg-slate-50/80 flex items-center justify-end gap-2">
+        <div className="px-5 py-3.5 border-t border-apple-divider-soft bg-apple-surface-pearl flex items-center justify-end gap-2">
           <Button type="button" variant="secondary" size="sm" onClick={onCancel}>
             {cancelLabel}
           </Button>
@@ -696,7 +992,7 @@ export function Drawer({
     <>
       {createPortal(
         <div
-          className="fixed inset-0 z-50 flex justify-end bg-slate-950/25 backdrop-blur-[2px]"
+          className="fixed inset-0 z-50 flex justify-end bg-apple-surface-black/30 backdrop-blur-sm"
           onMouseDown={(e) => {
             backdropMouseDownRef.current = e.target === e.currentTarget;
           }}
@@ -723,23 +1019,23 @@ export function Drawer({
               dirtyRef.current = false;
             }}
             className={cn(
-              'w-full h-full border-l border-slate-200 bg-white shadow-2xl flex flex-col',
+              'w-full h-full border-l border-apple-hairline bg-apple-canvas shadow-[0_20px_50px_rgba(0,0,0,0.12)] flex flex-col',
               DRAWER_SIZES[size],
             )}
           >
-            <div className="px-5 py-4 border-b border-slate-200 flex items-start justify-between gap-3">
+            <div className="px-5 py-4 border-b border-apple-divider-soft bg-apple-canvas/85 backdrop-blur-xl flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <h3 className="text-base font-semibold text-slate-900 truncate">{title}</h3>
+                  <h3 className="text-base font-semibold text-apple-ink truncate">{title}</h3>
                   {badge}
                 </div>
-                {subtitle && <p className="text-xs text-slate-500 mt-0.5 truncate">{subtitle}</p>}
+                {subtitle && <p className="text-xs text-apple-ink-muted-48 mt-0.5 truncate">{subtitle}</p>}
               </div>
               <button
                 type="button"
                 onClick={requestClose}
                 aria-label="关闭抽屉"
-                className="p-1.5 rounded-lg border border-slate-200 bg-white text-slate-500 hover:text-slate-900 hover:bg-slate-50 cursor-pointer transition-colors"
+                className="p-1.5 rounded-apple-full bg-apple-canvas-parchment text-apple-ink-muted-80 hover:bg-apple-surface-chip-translucent/70 hover:text-apple-ink active:scale-95 cursor-pointer transition-all"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -748,7 +1044,7 @@ export function Drawer({
             <div className="flex-1 overflow-y-auto p-6 space-y-4">{children}</div>
 
             {footer && (
-              <div className="px-5 py-4 border-t border-slate-200 bg-slate-50/80 flex items-center justify-end gap-2">
+              <div className="px-5 py-4 border-t border-apple-divider-soft bg-apple-surface-pearl flex items-center justify-end gap-2">
                 {footer}
               </div>
             )}
@@ -844,7 +1140,7 @@ export function Modal({
     <>
       {createPortal(
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/35 backdrop-blur-[2px]"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-apple-surface-black/30 backdrop-blur-sm"
           onMouseDown={(e) => {
             backdropMouseDownRef.current = e.target === e.currentTarget;
           }}
@@ -873,24 +1169,24 @@ export function Modal({
               dirtyRef.current = false;
             }}
             className={cn(
-              'w-full rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden flex flex-col max-h-[92vh]',
+              'w-full rounded-apple-lg border border-apple-hairline bg-apple-canvas shadow-[0_20px_50px_rgba(0,0,0,0.14)] overflow-hidden flex flex-col max-h-[92vh]',
               MODAL_SIZES[size],
             )}
           >
-            <div className="px-5 py-4 border-b border-slate-200 flex items-start justify-between gap-3 shrink-0">
+            <div className="px-5 py-4 border-b border-apple-divider-soft bg-apple-canvas/85 backdrop-blur-xl flex items-start justify-between gap-3 shrink-0">
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <h3 className="text-base font-semibold text-slate-900 truncate">{title}</h3>
+                  <h3 className="text-base font-semibold text-apple-ink truncate">{title}</h3>
                   {badge}
                 </div>
-                {subtitle && <p className="text-xs text-slate-500 mt-0.5">{subtitle}</p>}
+                {subtitle && <p className="text-xs text-apple-ink-muted-48 mt-0.5">{subtitle}</p>}
               </div>
               {closeOnBackdrop && (
                 <button
                   type="button"
                   onClick={requestClose}
                   aria-label="关闭弹窗"
-                  className="p-1.5 rounded-lg border border-slate-200 bg-white text-slate-500 hover:text-slate-900 hover:bg-slate-50 cursor-pointer transition-colors"
+                  className="p-1.5 rounded-apple-full bg-apple-canvas-parchment text-apple-ink-muted-80 hover:bg-apple-surface-chip-translucent/70 hover:text-apple-ink active:scale-95 cursor-pointer transition-all"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -900,7 +1196,7 @@ export function Modal({
             <div className="flex-1 overflow-y-auto p-6 space-y-4">{children}</div>
 
             {footer && (
-              <div className="px-5 py-3.5 border-t border-slate-200 bg-slate-50/80 flex items-center justify-end gap-2 shrink-0">
+              <div className="px-5 py-3.5 border-t border-apple-divider-soft bg-apple-surface-pearl flex items-center justify-end gap-2 shrink-0">
                 {footer}
               </div>
             )}
@@ -951,7 +1247,7 @@ export function PaginationBar({
   return (
     <div
       className={cn(
-        'px-4 py-3 border-t border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600',
+        'px-4 py-3 border-t border-apple-divider-soft bg-apple-surface-pearl flex flex-wrap items-center justify-between gap-3 text-xs text-apple-ink-muted-80',
         className,
       )}
     >

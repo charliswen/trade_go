@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { formatDateTime } from '@trade/shared';
 import {
   Building2,
@@ -15,7 +15,6 @@ import {
 } from 'lucide-react';
 import {
   adminApi,
-  type CreateMerchantResp,
   type MerchantGroupInfo,
   type MerchantInfo,
 } from '@/lib/api';
@@ -40,7 +39,6 @@ import {
   CredentialModal,
   type CredentialDisplayItem,
 } from '@/components/merchants/CredentialModal';
-import { CreateMerchantDrawer } from '@/components/merchants/CreateMerchantDrawer';
 import { MerchantAuditLogsPanel } from '@/components/merchants/MerchantAuditLogsPanel';
 import { MerchantDetailDrawer } from '@/components/merchants/MerchantDetailDrawer';
 import { MerchantGroupsDrawer } from '@/components/merchants/MerchantGroupsDrawer';
@@ -72,7 +70,6 @@ export function MerchantsPage() {
   const [currencyOptions, setCurrencyOptions] = useState<string[]>(FALLBACK_CURRENCIES);
 
   // 弹窗与抽屉状态
-  const [showCreateDrawer, setShowCreateDrawer] = useState(false);
   const [showGroupsDrawer, setShowGroupsDrawer] = useState(false);
   const [selectedMerchantId, setSelectedMerchantId] = useState<number | null>(null);
   const [credentialModal, setCredentialModal] = useState<{
@@ -167,30 +164,6 @@ export function MerchantsPage() {
     }
   };
 
-  const handleMerchantCreated = (resp: CreateMerchantResp) => {
-    setShowCreateDrawer(false);
-    void loadMerchants();
-    void loadReferenceData();
-
-    const m = resp.merchant;
-    const init = resp.initial_user;
-    if (init && (init.user_name || init.login_password || init.funds_password)) {
-      setCredentialModal({
-        open: true,
-        title: '开户成功 · 默认主账号初始凭证',
-        subtitle: m ? `${m.merchant_name} (${m.merchant_no})` : undefined,
-        items: [
-          ...(m ? [{ label: '商户编号', value: m.merchant_no }] : []),
-          { label: '门户主账号用户名', value: init.user_name || '-' },
-          { label: '初始登录密码（首次登录需强制修改）', value: init.login_password || '-' },
-          { label: '初始资金密码', value: init.funds_password || '-' },
-        ],
-      });
-    } else if (m) {
-      setSelectedMerchantId(m.id);
-    }
-  };
-
   const visibleItems = items.filter((m) => m.merchant_type !== 3);
   const displayTotal =
     merchantType === 0 ? Math.max(0, total - (items.length - visibleItems.length)) : total;
@@ -230,10 +203,12 @@ export function MerchantsPage() {
               <RefreshCw className={cn('h-3.5 w-3.5', loading && 'animate-spin')} />
               刷新
             </Button>
-            <Button size="sm" onClick={() => setShowCreateDrawer(true)}>
-              <Plus className="h-3.5 w-3.5" />
-              新增商户 / 代理
-            </Button>
+            <Link to="/merchants/new">
+              <Button size="sm">
+                <Plus className="h-3.5 w-3.5" />
+                新增商户 / 代理
+              </Button>
+            </Link>
           </>
         }
       />
@@ -662,15 +637,6 @@ export function MerchantsPage() {
             items: payload.items,
           })
         }
-      />
-
-      <CreateMerchantDrawer
-        open={showCreateDrawer}
-        onClose={() => setShowCreateDrawer(false)}
-        groups={groups}
-        agents={agents}
-        currencies={currencyOptions}
-        onCreated={handleMerchantCreated}
       />
 
       <MerchantGroupsDrawer

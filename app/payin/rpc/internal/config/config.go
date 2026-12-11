@@ -25,8 +25,10 @@ type Config struct {
 	ChannelRpc       zrpc.RpcClientConf   // 渠道域 RPC（代收不直连任何外部 PSP）
 	LedgerRpc        zrpc.RpcClientConf   `json:",optional"`   // 账务域 RPC（成功入账/退款扣款）
 	NotifyRpc        zrpc.RpcClientConf   `json:",optional"`   // 商户通知域 RPC（异步回调投递）
-	RiskRpc          zrpc.RpcClientConf   `json:",optional"`   // 事前风控评估 RPC
-	OrderExpireMins  int                  `json:",default=30"` // 默认代收订单过期分钟数
+	RiskRpc          zrpc.RpcClientConf   `json:",optional"`          // 事前风控评估 RPC
+	RiskTimeoutMs    int                  `json:",default=1500"`      // 事前风控评估同步超时（毫秒）
+	RiskDegradeMode  string               `json:",default=fail_open"` // 风控 RPC 异常降级模式（fail_open: 放行记录告警 / fail_closed: 拦截拒单）
+	OrderExpireMins  int                  `json:",default=30"`        // 默认代收订单过期分钟数
 	Maintenance      struct {
 		IntervalSeconds int `json:",default=15"` // 后台自愈巡检周期（秒；<=0 禁用）
 		BatchSize       int `json:",default=50"` // 单轮最大补偿订单数

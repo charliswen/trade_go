@@ -245,7 +245,7 @@ func (l *CreateRefundLogic) CreateRefund(in *pb.CreateRefundReq) (*pb.CreateRefu
 		ChannelCode:    order.ChannelCode,
 		AccountCode:    order.AccountCode,
 		Currency:       order.Currency,
-		MinorUnit:      2,
+		MinorUnit:      0, // 传 0 交由 channel-rpc 按 t_currency 解析真实精度（兼容 JPY=0 / KWD=3）
 		Amount:         refundAmt.String(),
 		Reason:         ref.ReasonDetail,
 	})
@@ -344,14 +344,23 @@ func finalizeRefundOutcome(ctx context.Context, svcCtx *svc.ServiceContext, ref 
 
 		if transitioned {
 			writePayinOutbox(ctx, svcCtx, "trade.payin.refund_succeeded", ref.RefundNo, map[string]any{
-				"refund_no":      ref.RefundNo,
-				"order_no":       order.OrderNo,
-				"merchant_id":    order.MerchantId,
-				"currency":       order.Currency,
-				"refund_amount":  ref.RefundAmount.String(),
-				"refund_fee":     ref.RefundFee.String(),
-				"ledger_journal": ref.LedgerJournalNo,
-				"pending_deduct": ref.PendingDeductNo,
+				"refund_no":         ref.RefundNo,
+				"order_no":          order.OrderNo,
+				"merchant_id":       order.MerchantId,
+				"merchant_no":       order.MerchantNo,
+				"channel_code":      order.ChannelCode,
+				"account_code":      order.AccountCode,
+				"method_code":       order.MethodCode,
+				"country_code":      order.CountryCode,
+				"currency":          order.Currency,
+				"refund_amount":     ref.RefundAmount.String(),
+				"refund_fee":        ref.RefundFee.String(),
+				"ledger_journal":    ref.LedgerJournalNo,
+				"ledger_journal_no": ref.LedgerJournalNo,
+				"pending_deduct":    ref.PendingDeductNo,
+				"pending_deduct_no": ref.PendingDeductNo,
+				"trace_id":          traceID,
+				"occurred_at":       time.Now().UTC().Format(time.RFC3339Nano),
 			})
 		}
 		if svcCtx.NotifyRpc != nil && strings.TrimSpace(order.NotifyUrl) != "" {

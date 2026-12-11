@@ -63,6 +63,9 @@ type PayoutOrderInfo struct {
 	FailReason          string                 `protobuf:"bytes,38,opt,name=fail_reason,json=failReason,proto3" json:"fail_reason,omitempty"`
 	NotifyUrl           string                 `protobuf:"bytes,39,opt,name=notify_url,json=notifyUrl,proto3" json:"notify_url,omitempty"`
 	CompletedAt         string                 `protobuf:"bytes,40,opt,name=completed_at,json=completedAt,proto3" json:"completed_at,omitempty"`
+	RiskScore           int32                  `protobuf:"varint,41,opt,name=risk_score,json=riskScore,proto3" json:"risk_score,omitempty"`          // 风控综合评分（0-99）
+	RiskDecision        int32                  `protobuf:"varint,42,opt,name=risk_decision,json=riskDecision,proto3" json:"risk_decision,omitempty"` // 统一风控决策（0:未检/降级 1:放行 2:强3DS 3:人工复核 4:拦截）
+	RiskEvalNo          string                 `protobuf:"bytes,43,opt,name=risk_eval_no,json=riskEvalNo,proto3" json:"risk_eval_no,omitempty"`      // 风控评估流水号
 	unknownFields       protoimpl.UnknownFields
 	sizeCache           protoimpl.SizeCache
 }
@@ -377,6 +380,27 @@ func (x *PayoutOrderInfo) GetCompletedAt() string {
 	return ""
 }
 
+func (x *PayoutOrderInfo) GetRiskScore() int32 {
+	if x != nil {
+		return x.RiskScore
+	}
+	return 0
+}
+
+func (x *PayoutOrderInfo) GetRiskDecision() int32 {
+	if x != nil {
+		return x.RiskDecision
+	}
+	return 0
+}
+
+func (x *PayoutOrderInfo) GetRiskEvalNo() string {
+	if x != nil {
+		return x.RiskEvalNo
+	}
+	return ""
+}
+
 type CreatePayoutOrderReq struct {
 	state           protoimpl.MessageState `protogen:"open.v1"`
 	TraceId         string                 `protobuf:"bytes,1,opt,name=trace_id,json=traceId,proto3" json:"trace_id,omitempty"`
@@ -406,6 +430,7 @@ type CreatePayoutOrderReq struct {
 	T1UnixMs        int64                  `protobuf:"varint,25,opt,name=t1_unix_ms,json=t1UnixMs,proto3" json:"t1_unix_ms,omitempty"`
 	GroupIds        []uint64               `protobuf:"varint,26,rep,packed,name=group_ids,json=groupIds,proto3" json:"group_ids,omitempty"`
 	AgentChain      []uint64               `protobuf:"varint,27,rep,packed,name=agent_chain,json=agentChain,proto3" json:"agent_chain,omitempty"`
+	DeviceId        string                 `protobuf:"bytes,28,opt,name=device_id,json=deviceId,proto3" json:"device_id,omitempty"` // 可选：发起设备指纹（供事前风控评估）
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
@@ -627,6 +652,13 @@ func (x *CreatePayoutOrderReq) GetAgentChain() []uint64 {
 		return x.AgentChain
 	}
 	return nil
+}
+
+func (x *CreatePayoutOrderReq) GetDeviceId() string {
+	if x != nil {
+		return x.DeviceId
+	}
+	return ""
 }
 
 type CreatePayoutOrderResp struct {
@@ -1106,18 +1138,24 @@ func (x *ApproveConfirmResp) GetOrderStatus() int32 {
 }
 
 type HandleChannelCallbackReq struct {
-	state          protoimpl.MessageState `protogen:"open.v1"`
-	TraceId        string                 `protobuf:"bytes,1,opt,name=trace_id,json=traceId,proto3" json:"trace_id,omitempty"`
-	OrderNo        string                 `protobuf:"bytes,2,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"`
-	ChannelOrderNo string                 `protobuf:"bytes,3,opt,name=channel_order_no,json=channelOrderNo,proto3" json:"channel_order_no,omitempty"`
-	StandardStatus string                 `protobuf:"bytes,4,opt,name=standard_status,json=standardStatus,proto3" json:"standard_status,omitempty"`
-	SuccessAmount  string                 `protobuf:"bytes,5,opt,name=success_amount,json=successAmount,proto3" json:"success_amount,omitempty"`
-	ChannelLogId   uint64                 `protobuf:"varint,6,opt,name=channel_log_id,json=channelLogId,proto3" json:"channel_log_id,omitempty"`
-	StdErrorCode   string                 `protobuf:"bytes,7,opt,name=std_error_code,json=stdErrorCode,proto3" json:"std_error_code,omitempty"`
-	RawErrorCode   string                 `protobuf:"bytes,8,opt,name=raw_error_code,json=rawErrorCode,proto3" json:"raw_error_code,omitempty"`
-	FailReason     string                 `protobuf:"bytes,9,opt,name=fail_reason,json=failReason,proto3" json:"fail_reason,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	TraceId         string                 `protobuf:"bytes,1,opt,name=trace_id,json=traceId,proto3" json:"trace_id,omitempty"`
+	OrderNo         string                 `protobuf:"bytes,2,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"`
+	ChannelOrderNo  string                 `protobuf:"bytes,3,opt,name=channel_order_no,json=channelOrderNo,proto3" json:"channel_order_no,omitempty"`
+	StandardStatus  string                 `protobuf:"bytes,4,opt,name=standard_status,json=standardStatus,proto3" json:"standard_status,omitempty"`
+	SuccessAmount   string                 `protobuf:"bytes,5,opt,name=success_amount,json=successAmount,proto3" json:"success_amount,omitempty"`
+	ChannelLogId    uint64                 `protobuf:"varint,6,opt,name=channel_log_id,json=channelLogId,proto3" json:"channel_log_id,omitempty"`
+	StdErrorCode    string                 `protobuf:"bytes,7,opt,name=std_error_code,json=stdErrorCode,proto3" json:"std_error_code,omitempty"`
+	RawErrorCode    string                 `protobuf:"bytes,8,opt,name=raw_error_code,json=rawErrorCode,proto3" json:"raw_error_code,omitempty"`
+	FailReason      string                 `protobuf:"bytes,9,opt,name=fail_reason,json=failReason,proto3" json:"fail_reason,omitempty"`
+	ClaimToken      string                 `protobuf:"bytes,10,opt,name=claim_token,json=claimToken,proto3" json:"claim_token,omitempty"`                  // 可选：上游回调返回的代付待领取凭证
+	ClaimUrl        string                 `protobuf:"bytes,11,opt,name=claim_url,json=claimUrl,proto3" json:"claim_url,omitempty"`                        // 可选：上游回调返回的代付待领取链接
+	Unclaimed       bool                   `protobuf:"varint,12,opt,name=unclaimed,proto3" json:"unclaimed,omitempty"`                                     // 可选：是否待领取态
+	BankReferenceNo string                 `protobuf:"bytes,13,opt,name=bank_reference_no,json=bankReferenceNo,proto3" json:"bank_reference_no,omitempty"` // 可选：银行打款流水号
+	IsConfirm       bool                   `protobuf:"varint,14,opt,name=is_confirm,json=isConfirm,proto3" json:"is_confirm,omitempty"`                    // 可选：是否需上游二次确认态
+	Currency        string                 `protobuf:"bytes,15,opt,name=currency,proto3" json:"currency,omitempty"`                                        // 可选：上游回调币种
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *HandleChannelCallbackReq) Reset() {
@@ -1209,6 +1247,48 @@ func (x *HandleChannelCallbackReq) GetRawErrorCode() string {
 func (x *HandleChannelCallbackReq) GetFailReason() string {
 	if x != nil {
 		return x.FailReason
+	}
+	return ""
+}
+
+func (x *HandleChannelCallbackReq) GetClaimToken() string {
+	if x != nil {
+		return x.ClaimToken
+	}
+	return ""
+}
+
+func (x *HandleChannelCallbackReq) GetClaimUrl() string {
+	if x != nil {
+		return x.ClaimUrl
+	}
+	return ""
+}
+
+func (x *HandleChannelCallbackReq) GetUnclaimed() bool {
+	if x != nil {
+		return x.Unclaimed
+	}
+	return false
+}
+
+func (x *HandleChannelCallbackReq) GetBankReferenceNo() string {
+	if x != nil {
+		return x.BankReferenceNo
+	}
+	return ""
+}
+
+func (x *HandleChannelCallbackReq) GetIsConfirm() bool {
+	if x != nil {
+		return x.IsConfirm
+	}
+	return false
+}
+
+func (x *HandleChannelCallbackReq) GetCurrency() string {
+	if x != nil {
+		return x.Currency
 	}
 	return ""
 }
@@ -5977,7 +6057,7 @@ var File_app_payout_rpc_payout_proto protoreflect.FileDescriptor
 
 const file_app_payout_rpc_payout_proto_rawDesc = "" +
 	"\n" +
-	"\x1bapp/payout/rpc/payout.proto\x12\x06payout\"\xba\v\n" +
+	"\x1bapp/payout/rpc/payout.proto\x12\x06payout\"\xa0\f\n" +
 	"\x0fPayoutOrderInfo\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x19\n" +
 	"\border_no\x18\x02 \x01(\tR\aorderNo\x12*\n" +
@@ -6027,7 +6107,12 @@ const file_app_payout_rpc_payout_proto_rawDesc = "" +
 	"failReason\x12\x1d\n" +
 	"\n" +
 	"notify_url\x18' \x01(\tR\tnotifyUrl\x12!\n" +
-	"\fcompleted_at\x18( \x01(\tR\vcompletedAt\"\xe3\x06\n" +
+	"\fcompleted_at\x18( \x01(\tR\vcompletedAt\x12\x1d\n" +
+	"\n" +
+	"risk_score\x18) \x01(\x05R\triskScore\x12#\n" +
+	"\rrisk_decision\x18* \x01(\x05R\friskDecision\x12 \n" +
+	"\frisk_eval_no\x18+ \x01(\tR\n" +
+	"riskEvalNo\"\x80\a\n" +
 	"\x14CreatePayoutOrderReq\x12\x19\n" +
 	"\btrace_id\x18\x01 \x01(\tR\atraceId\x12\x1f\n" +
 	"\vmerchant_id\x18\x02 \x01(\x04R\n" +
@@ -6070,7 +6155,8 @@ const file_app_payout_rpc_payout_proto_rawDesc = "" +
 	"t1_unix_ms\x18\x19 \x01(\x03R\bt1UnixMs\x12\x1b\n" +
 	"\tgroup_ids\x18\x1a \x03(\x04R\bgroupIds\x12\x1f\n" +
 	"\vagent_chain\x18\x1b \x03(\x04R\n" +
-	"agentChain\"\x8e\x01\n" +
+	"agentChain\x12\x1b\n" +
+	"\tdevice_id\x18\x1c \x01(\tR\bdeviceId\"\x8e\x01\n" +
 	"\x15CreatePayoutOrderResp\x12-\n" +
 	"\x05order\x18\x01 \x01(\v2\x17.payout.PayoutOrderInfoR\x05order\x12'\n" +
 	"\x0frequire_confirm\x18\x02 \x01(\bR\x0erequireConfirm\x12\x1d\n" +
@@ -6111,7 +6197,7 @@ const file_app_payout_rpc_payout_proto_rawDesc = "" +
 	"operatorId\"^\n" +
 	"\x12ApproveConfirmResp\x12%\n" +
 	"\x0econfirm_status\x18\x01 \x01(\x05R\rconfirmStatus\x12!\n" +
-	"\forder_status\x18\x02 \x01(\x05R\vorderStatus\"\xdd\x02\n" +
+	"\forder_status\x18\x02 \x01(\x05R\vorderStatus\"\xa0\x04\n" +
 	"\x18HandleChannelCallbackReq\x12\x19\n" +
 	"\btrace_id\x18\x01 \x01(\tR\atraceId\x12\x19\n" +
 	"\border_no\x18\x02 \x01(\tR\aorderNo\x12(\n" +
@@ -6122,7 +6208,16 @@ const file_app_payout_rpc_payout_proto_rawDesc = "" +
 	"\x0estd_error_code\x18\a \x01(\tR\fstdErrorCode\x12$\n" +
 	"\x0eraw_error_code\x18\b \x01(\tR\frawErrorCode\x12\x1f\n" +
 	"\vfail_reason\x18\t \x01(\tR\n" +
-	"failReason\"f\n" +
+	"failReason\x12\x1f\n" +
+	"\vclaim_token\x18\n" +
+	" \x01(\tR\n" +
+	"claimToken\x12\x1b\n" +
+	"\tclaim_url\x18\v \x01(\tR\bclaimUrl\x12\x1c\n" +
+	"\tunclaimed\x18\f \x01(\bR\tunclaimed\x12*\n" +
+	"\x11bank_reference_no\x18\r \x01(\tR\x0fbankReferenceNo\x12\x1d\n" +
+	"\n" +
+	"is_confirm\x18\x0e \x01(\bR\tisConfirm\x12\x1a\n" +
+	"\bcurrency\x18\x0f \x01(\tR\bcurrency\"f\n" +
 	"\x19HandleChannelCallbackResp\x12\"\n" +
 	"\ftransitioned\x18\x01 \x01(\bR\ftransitioned\x12%\n" +
 	"\x0ecurrent_status\x18\x02 \x01(\x05R\rcurrentStatus\"\x8e\x01\n" +

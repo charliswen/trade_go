@@ -73,15 +73,23 @@ func (l *SyncPayoutOrderLogic) SyncPayoutOrder(in *pb.SyncPayoutOrderReq) (*pb.S
 		evType = statemachine.EventCronSync
 		opType = 1
 	}
+	targetStd := qResp.StandardStatus
+	upperStd := strings.ToUpper(strings.TrimSpace(targetStd))
+	if qResp.Unclaimed && (upperStd == "PENDING" || upperStd == "PROCESSING") {
+		targetStd = "UNCLAIMED"
+	}
 	transitioned, _, err := applyPayoutTransition(l.ctx, l.svcCtx, order, payoutTransitionInput{
 		TraceID:        strings.TrimSpace(in.TraceId),
 		EventType:      evType,
 		OperatorType:   opType,
 		OperatorID:     in.OperatorId,
 		ChannelOrderNo: qResp.ChannelOrderNo,
-		StandardStatus: qResp.StandardStatus,
+		StandardStatus: targetStd,
 		SuccessAmount:  qResp.SuccessAmount,
 		ChannelLogID:   qResp.ChannelLogId,
+		IsUnclaimed:    qResp.Unclaimed,
+		DrawToken:      qResp.ClaimToken,
+		DrawURL:        qResp.ClaimUrl,
 		StdErrorCode:   qResp.StdCode,
 		RawErrorCode:   qResp.RawCode,
 		FailReason:     qResp.RawMessage,

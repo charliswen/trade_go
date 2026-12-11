@@ -44,13 +44,22 @@ func (l *CreateRefundLogic) CreateRefund(in *pb.CreateRefundReq) (*pb.CreateRefu
 		return nil, status.Error(codes.InvalidArgument, "channel_code or account_code is required")
 	}
 
+	ccy := strings.ToUpper(strings.TrimSpace(in.Currency))
+	minorUnit := in.MinorUnit
+	// 若调用方未显式传入精度（<=0），从 t_currency 按币种解析真实精度（兼容 JPY=0 / KWD=3），防止写死 2 导致退款差 100 倍
+	if minorUnit <= 0 && ccy != "" && l.svcCtx.CurrencyModel != nil {
+		if cur, cErr := l.svcCtx.CurrencyModel.FindOneByCode(l.ctx, ccy); cErr == nil && cur != nil && cur.MinorUnit >= 0 {
+			minorUnit = int32(cur.MinorUnit)
+		}
+	}
+
 	t2 := time.Now().UTC()
 	resp, callErr := l.svcCtx.Dispatcher.CreateRefund(l.ctx, targetCode, adapter.RefundRequest{
 		RefundNo:       in.RefundNo,
 		OrderNo:        in.OrderNo,
 		ChannelOrderNo: in.ChannelOrderNo,
-		Currency:       strings.ToUpper(strings.TrimSpace(in.Currency)),
-		MinorUnit:      in.MinorUnit,
+		Currency:       ccy,
+		MinorUnit:      minorUnit,
 		Amount:         amt,
 		Reason:         in.Reason,
 	})

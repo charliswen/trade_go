@@ -54,6 +54,9 @@ type PayinOrderInfo struct {
 	PaidAt           string                 `protobuf:"bytes,29,opt,name=paid_at,json=paidAt,proto3" json:"paid_at,omitempty"`
 	NotifyUrl        string                 `protobuf:"bytes,30,opt,name=notify_url,json=notifyUrl,proto3" json:"notify_url,omitempty"`
 	ReturnUrl        string                 `protobuf:"bytes,31,opt,name=return_url,json=returnUrl,proto3" json:"return_url,omitempty"`
+	RiskScore        int32                  `protobuf:"varint,32,opt,name=risk_score,json=riskScore,proto3" json:"risk_score,omitempty"`          // 风控综合评分（0-99）
+	RiskDecision     int32                  `protobuf:"varint,33,opt,name=risk_decision,json=riskDecision,proto3" json:"risk_decision,omitempty"` // 统一风控决策（0:未检/降级 1:放行 2:强3DS 3:人工复核 4:拦截）
+	RiskEvalNo       string                 `protobuf:"bytes,34,opt,name=risk_eval_no,json=riskEvalNo,proto3" json:"risk_eval_no,omitempty"`      // 风控评估流水号
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
 }
@@ -305,6 +308,27 @@ func (x *PayinOrderInfo) GetReturnUrl() string {
 	return ""
 }
 
+func (x *PayinOrderInfo) GetRiskScore() int32 {
+	if x != nil {
+		return x.RiskScore
+	}
+	return 0
+}
+
+func (x *PayinOrderInfo) GetRiskDecision() int32 {
+	if x != nil {
+		return x.RiskDecision
+	}
+	return 0
+}
+
+func (x *PayinOrderInfo) GetRiskEvalNo() string {
+	if x != nil {
+		return x.RiskEvalNo
+	}
+	return ""
+}
+
 type CreatePayinOrderReq struct {
 	state           protoimpl.MessageState `protogen:"open.v1"`
 	TraceId         string                 `protobuf:"bytes,1,opt,name=trace_id,json=traceId,proto3" json:"trace_id,omitempty"`
@@ -330,6 +354,8 @@ type CreatePayinOrderReq struct {
 	T1UnixMs        int64                  `protobuf:"varint,21,opt,name=t1_unix_ms,json=t1UnixMs,proto3" json:"t1_unix_ms,omitempty"`
 	GroupIds        []uint64               `protobuf:"varint,22,rep,packed,name=group_ids,json=groupIds,proto3" json:"group_ids,omitempty"`
 	AgentChain      []uint64               `protobuf:"varint,23,rep,packed,name=agent_chain,json=agentChain,proto3" json:"agent_chain,omitempty"`
+	CardBin         string                 `protobuf:"bytes,24,opt,name=card_bin,json=cardBin,proto3" json:"card_bin,omitempty"`                         // 可选：卡 BIN（前 6~8 位，供卡 BIN 路由与事前风控使用）
+	CardFingerprint string                 `protobuf:"bytes,25,opt,name=card_fingerprint,json=cardFingerprint,proto3" json:"card_fingerprint,omitempty"` // 可选：脱敏卡指纹（禁止传明文 PAN）
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
@@ -523,6 +549,20 @@ func (x *CreatePayinOrderReq) GetAgentChain() []uint64 {
 		return x.AgentChain
 	}
 	return nil
+}
+
+func (x *CreatePayinOrderReq) GetCardBin() string {
+	if x != nil {
+		return x.CardBin
+	}
+	return ""
+}
+
+func (x *CreatePayinOrderReq) GetCardFingerprint() string {
+	if x != nil {
+		return x.CardFingerprint
+	}
+	return ""
 }
 
 type CreatePayinOrderResp struct {
@@ -5159,7 +5199,7 @@ var File_app_payin_rpc_payin_proto protoreflect.FileDescriptor
 
 const file_app_payin_rpc_payin_proto_rawDesc = "" +
 	"\n" +
-	"\x19app/payin/rpc/payin.proto\x12\x05payin\"\xa6\b\n" +
+	"\x19app/payin/rpc/payin.proto\x12\x05payin\"\x8c\t\n" +
 	"\x0ePayinOrderInfo\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x19\n" +
 	"\border_no\x18\x02 \x01(\tR\aorderNo\x12*\n" +
@@ -5199,7 +5239,12 @@ const file_app_payin_rpc_payin_proto_rawDesc = "" +
 	"\n" +
 	"notify_url\x18\x1e \x01(\tR\tnotifyUrl\x12\x1d\n" +
 	"\n" +
-	"return_url\x18\x1f \x01(\tR\treturnUrl\"\xd9\x05\n" +
+	"return_url\x18\x1f \x01(\tR\treturnUrl\x12\x1d\n" +
+	"\n" +
+	"risk_score\x18  \x01(\x05R\triskScore\x12#\n" +
+	"\rrisk_decision\x18! \x01(\x05R\friskDecision\x12 \n" +
+	"\frisk_eval_no\x18\" \x01(\tR\n" +
+	"riskEvalNo\"\x9f\x06\n" +
 	"\x13CreatePayinOrderReq\x12\x19\n" +
 	"\btrace_id\x18\x01 \x01(\tR\atraceId\x12\x1f\n" +
 	"\vmerchant_id\x18\x02 \x01(\x04R\n" +
@@ -5236,7 +5281,9 @@ const file_app_payin_rpc_payin_proto_rawDesc = "" +
 	"t1_unix_ms\x18\x15 \x01(\x03R\bt1UnixMs\x12\x1b\n" +
 	"\tgroup_ids\x18\x16 \x03(\x04R\bgroupIds\x12\x1f\n" +
 	"\vagent_chain\x18\x17 \x03(\x04R\n" +
-	"agentChain\"C\n" +
+	"agentChain\x12\x19\n" +
+	"\bcard_bin\x18\x18 \x01(\tR\acardBin\x12)\n" +
+	"\x10card_fingerprint\x18\x19 \x01(\tR\x0fcardFingerprint\"C\n" +
 	"\x14CreatePayinOrderResp\x12+\n" +
 	"\x05order\x18\x01 \x01(\v2\x15.payin.PayinOrderInfoR\x05order\"z\n" +
 	"\x10GetPayinOrderReq\x12\x19\n" +

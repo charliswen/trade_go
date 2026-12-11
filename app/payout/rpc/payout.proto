@@ -45,6 +45,9 @@ message PayoutOrderInfo {
   string fail_reason = 38;
   string notify_url = 39;
   string completed_at = 40;
+  int32 risk_score = 41;    // 风控综合评分（0-99）
+  int32 risk_decision = 42; // 统一风控决策（0:未检/降级 1:放行 2:强3DS 3:人工复核 4:拦截）
+  string risk_eval_no = 43; // 风控评估流水号
 }
 
 message CreatePayoutOrderReq {
@@ -75,6 +78,7 @@ message CreatePayoutOrderReq {
   int64 t1_unix_ms = 25;
   repeated uint64 group_ids = 26;
   repeated uint64 agent_chain = 27;
+  string device_id = 28; // 可选：发起设备指纹（供事前风控评估）
 }
 
 message CreatePayoutOrderResp {
@@ -136,6 +140,12 @@ message HandleChannelCallbackReq {
   string std_error_code = 7;
   string raw_error_code = 8;
   string fail_reason = 9;
+  string claim_token = 10;       // 可选：上游回调返回的代付待领取凭证
+  string claim_url = 11;         // 可选：上游回调返回的代付待领取链接
+  bool unclaimed = 12;           // 可选：是否待领取态
+  string bank_reference_no = 13; // 可选：银行打款流水号
+  bool is_confirm = 14;          // 可选：是否需上游二次确认态
+  string currency = 15;          // 可选：上游回调币种
 }
 
 message HandleChannelCallbackResp {

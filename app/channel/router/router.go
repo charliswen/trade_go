@@ -176,6 +176,7 @@ type ProductCandidate struct {
 	AdapterCode              string
 	CallbackDomain           string
 	ReturnDomain             string
+	CheckoutDomain           string
 	SupportPartialAutoRefund bool
 	SupportedCountriesCSV    string
 	SupportedCurrenciesCSV   string
@@ -264,11 +265,13 @@ type SelectedCandidate struct {
 	ProductID                int64
 	ProductCode              string
 	ProductName              string
+	AccountID                int64
 	ChannelCode              string
 	AccountCode              string
 	AdapterCode              string
 	CallbackDomain           string
 	ReturnDomain             string
+	CheckoutDomain           string
 	SupportPartialAutoRefund bool
 	AllowFailover            bool
 	MaxFailoverRetries       int32  // 最多自动切备次数（<=0 表示不限制或按候选池长度）
@@ -497,11 +500,13 @@ func EvaluateRoute(
 				ProductID:                c.ProductID,
 				ProductCode:              c.ProductCode,
 				ProductName:              c.ProductName,
+				AccountID:                c.AccountID,
 				ChannelCode:              c.ChannelCode,
 				AccountCode:              c.AccountCode,
 				AdapterCode:              c.AdapterCode,
 				CallbackDomain:           c.CallbackDomain,
 				ReturnDomain:             c.ReturnDomain,
+				CheckoutDomain:           c.CheckoutDomain,
 				SupportPartialAutoRefund: c.SupportPartialAutoRefund,
 				AllowFailover:            allowFailover,
 				EffectiveWeight:          weight,

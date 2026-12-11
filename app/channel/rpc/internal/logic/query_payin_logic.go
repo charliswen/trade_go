@@ -56,6 +56,8 @@ func (l *QueryPayinLogic) QueryPayin(in *pb.QueryPayinReq) (*pb.QueryPayinResp, 
 		chOrderNo   = in.ChannelOrderNo
 		rawCode     string
 		rawMsg      string
+		paidAmtStr  string
+		respCcy     = strings.ToUpper(strings.TrimSpace(in.Currency))
 		reqPayload  string
 		respPayload string
 		errMsg      string
@@ -69,6 +71,14 @@ func (l *QueryPayinLogic) QueryPayin(in *pb.QueryPayinReq) (*pb.QueryPayinResp, 
 			chOrderNo = resp.ChannelOrderNo
 		}
 		stdStatus = resp.Status
+		if resp.ActualAmount.IsPositive() {
+			paidAmtStr = resp.ActualAmount.String()
+		} else if resp.Amount.IsPositive() {
+			paidAmtStr = resp.Amount.String()
+		}
+		if strings.TrimSpace(resp.Currency) != "" {
+			respCcy = strings.ToUpper(strings.TrimSpace(resp.Currency))
+		}
 		if resp.Error != nil {
 			adapterErr = resp.Error
 			rawCode = resp.Error.RawCode
@@ -117,5 +127,7 @@ func (l *QueryPayinLogic) QueryPayin(in *pb.QueryPayinReq) (*pb.QueryPayinResp, 
 		IsFinalFail:    normErr.IsFinalFail,
 		AllowFailover:  normErr.AllowFailover,
 		I18NKey:        normErr.I18nKey,
+		PaidAmount:     paidAmtStr,
+		Currency:       respCcy,
 	}, nil
 }

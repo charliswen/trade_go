@@ -21,9 +21,13 @@ import (
 	"trade_go/app/payout/rpc/internal/svc"
 	"trade_go/app/payout/rpc/pb"
 	"trade_go/app/payout/statemachine"
+	riskpb "trade_go/app/risk/rpc/pb"
+	"trade_go/pkg/crypto"
 	"trade_go/pkg/httpx"
 	"trade_go/pkg/idgen"
+	"trade_go/pkg/mask"
 	"trade_go/pkg/money"
+	"trade_go/pkg/outbox"
 )
 
 // CreatePayoutOrderLogic 编排完整代付建单与先冻结后出款流程：
@@ -77,10 +81,11 @@ func (l *CreatePayoutOrderLogic) CreatePayoutOrder(in *pb.CreatePayoutOrderReq) 
 	}
 	applyAmt = money.RoundAmount(applyAmt)
 
-	// 1. 商户准入校验（biz_type = 2 代付开关）
+	// 1. 商户准入校验（biz_type = 2 代付开关与分币种权限）
 	merchantID := in.MerchantId
 	merchantNo := strings.TrimSpace(in.MerchantNo)
 	businessType := ""
+	mcc := ""
 	groupIDs := in.GroupIds
 	agentChain := in.AgentChain
 	if l.svcCtx.MerchantRpc != nil {
@@ -89,6 +94,7 @@ func (l *CreatePayoutOrderLogic) CreatePayoutOrder(in *pb.CreatePayoutOrderReq) 
 			MerchantNo: merchantNo,
 			AppId:      in.AppId,
 			BizType:    2, // 2: 代付
+			Currency:   currency,
 		})
 		if err != nil {
 			return nil, status.Errorf(codes.Unavailable, "verify merchant payout access failed: %v", err)
@@ -113,12 +119,10 @@ func (l *CreatePayoutOrderLogic) CreatePayoutOrder(in *pb.CreatePayoutOrderReq) 
 			merchantNo = access.Merchant.MerchantNo
 			businessType = access.Merchant.BusinessType
 		}
-		if len(access.GroupIds) > 0 {
-			groupIDs = access.GroupIds
-		}
-		if len(access.AgentChain) > 0 {
-			agentChain = access.AgentChain
-		}
+		// 以 merchant_rpc 权威结果覆盖分组与代理链，避免网关缓存残留
+		groupIDs = access.GroupIds
+		agentChain = access.AgentChain
+		mcc = strings.TrimSpace(access.Mcc)
 	}
 	if merchantID == 0 {
 		return nil, status.Error(codes.InvalidArgument, "unable to resolve merchant_id")
@@ -213,16 +217,131 @@ func (l *CreatePayoutOrderLogic) CreatePayoutOrder(in *pb.CreatePayoutOrderReq) 
 		}
 	}
 
+	// 5.5 事前风控评估（必须在账务 FreezeForPayout 之前执行：REJECT 直接拒单不冻资；MANUAL_REVIEW 置 confirm_reason=3 后冻资挂起）
+	orderNo := l.svcCtx.IDGen.Next(idgen.PrefixPayout)
+	var (
+		riskScore    int32
+		riskDecision int32
+		riskEvalNo   string
+	)
+	if l.svcCtx.RiskRpc != nil {
+		riskTimeout := time.Duration(l.svcCtx.Config.RiskTimeoutMs) * time.Millisecond
+		if riskTimeout <= 0 {
+			riskTimeout = 1500 * time.Millisecond
+		}
+		rCtx, rCancel := context.WithTimeout(l.ctx, riskTimeout)
+		rResp, rErr := l.svcCtx.RiskRpc.EvaluateTransaction(rCtx, &riskpb.EvaluateTransactionReq{
+			TraceId:         strings.TrimSpace(in.TraceId),
+			BizType:         2, // 2: 代付
+			OrderNo:         orderNo,
+			MerchantId:      merchantID,
+			AppId:           in.AppId,
+			MerchantOrderNo: merchantOrderNo,
+			GroupIds:        groupIDs,
+			MethodCode:      methodCode,
+			CountryCode:     countryCode,
+			Currency:        currency,
+			Amount:          applyAmt.String(),
+			ClientIp:        strings.TrimSpace(in.ClientIp),
+			DeviceId:        strings.TrimSpace(in.DeviceId),
+			BankCode:        strings.TrimSpace(in.BankCode),
+			BankAccountHash: hashOptionalPII(accountNo),
+			PayeeNameHash:   hashOptionalPII(accountName),
+			EmailHash:       hashOptionalPII(in.PayeeEmail),
+			PhoneHash:       hashOptionalPII(in.PayeePhone),
+			OrderFrom:       in.OrderFrom,
+		})
+		rCancel()
+		if rErr != nil {
+			degradeMode := strings.ToLower(strings.TrimSpace(l.svcCtx.Config.RiskDegradeMode))
+			switch degradeMode {
+			case "fail_closed":
+				recordCreateFail(l.ctx, l.svcCtx, &model.TPayoutCreateFail{
+					MerchantId:      int64(merchantID),
+					MerchantNo:      merchantNo,
+					MerchantOrderNo: merchantOrderNo,
+					OrderNo:         orderNo,
+					MethodCode:      methodCode,
+					Currency:        currency,
+					Amount:          applyAmt,
+					HasValidAmount:  1,
+					FailStage:       int64(statemachine.FailStageRiskReject),
+					StdErrorCode:    "RISK_SERVICE_UNAVAILABLE",
+					FailReason:      rErr.Error(),
+				})
+				return nil, status.Errorf(codes.Unavailable, "payout risk evaluation unavailable (fail_closed): %v", rErr)
+			case "fail_open":
+				l.Errorf("payout risk evaluation failed (degraded fail_open) order_no=%s err=%v", orderNo, rErr)
+			default:
+				// 代付出款默认降级为人工二次确认（confirm_reason=3），兼顾可用性与资金安全
+				l.Errorf("payout risk evaluation failed (degraded manual_confirm) order_no=%s err=%v", orderNo, rErr)
+				requireConfirm = true
+				if confirmReason == 0 {
+					confirmReason = 3
+				}
+			}
+		} else if rResp != nil {
+			riskScore = rResp.FinalScore
+			riskDecision = rResp.Decision
+			riskEvalNo = rResp.EvalNo
+			if !rResp.ShadowOnly {
+				switch rResp.Decision {
+				case 4: // 4: REJECT 直接拦截且不触碰账务冻结
+					stdErr := firstNonEmpty(rResp.StdErrorCode, "RISK_REJECTED")
+					reason := firstNonEmpty(rResp.RejectReason, "payout rejected by risk engine")
+					recordCreateFail(l.ctx, l.svcCtx, &model.TPayoutCreateFail{
+						MerchantId:      int64(merchantID),
+						MerchantNo:      merchantNo,
+						MerchantOrderNo: merchantOrderNo,
+						OrderNo:         orderNo,
+						MethodCode:      methodCode,
+						Currency:        currency,
+						Amount:          applyAmt,
+						HasValidAmount:  1,
+						FailStage:       int64(statemachine.FailStageRiskReject),
+						StdErrorCode:    stdErr,
+						FailReason:      reason,
+					})
+					writePayoutOutbox(l.ctx, l.svcCtx, outbox.TopicPayoutRiskRejected, orderNo, map[string]any{
+						"order_no":          orderNo,
+						"merchant_id":       merchantID,
+						"merchant_no":       merchantNo,
+						"merchant_order_no": merchantOrderNo,
+						"method_code":       methodCode,
+						"country_code":      countryCode,
+						"currency":          currency,
+						"apply_amount":      applyAmt.String(),
+						"risk_score":        rResp.FinalScore,
+						"risk_eval_no":      rResp.EvalNo,
+						"std_error_code":    stdErr,
+						"reject_reason":     reason,
+						"trace_id":          strings.TrimSpace(in.TraceId),
+						"occurred_at":       time.Now().UTC().Format(time.RFC3339Nano),
+					})
+					return nil, status.Errorf(codes.PermissionDenied, "payout risk rejected (%s): %s", stdErr, reason)
+				case 3: // 3: MANUAL_REVIEW 强制挂起人工复核（confirm_reason=3）
+					requireConfirm = true
+					confirmReason = 3
+					if rResp.ConfirmReason > 0 {
+						confirmReason = int64(rResp.ConfirmReason)
+					}
+				}
+			}
+		}
+	}
+
 	// 6. 智能选路（含代付高水位消水优先）：提前确认有可用代付通道再执行账务冻结
 	routeResp, err := l.svcCtx.ChannelRpc.SelectRoute(l.ctx, &chpb.SelectRouteReq{
 		TraceId:      strings.TrimSpace(in.TraceId),
 		BizType:      2, // 2: 代付
 		MerchantId:   merchantID,
+		AppId:        in.AppId,
 		BusinessType: businessType,
 		MethodCode:   methodCode,
 		CountryCode:  countryCode,
 		Currency:     currency,
 		Amount:       applyAmt.String(),
+		Mcc:          mcc,
 		GroupIds:     groupIDs,
 		AgentChain:   agentChain,
 	})
@@ -266,11 +385,10 @@ func (l *CreatePayoutOrderLogic) CreatePayoutOrder(in *pb.CreatePayoutOrderReq) 
 	if err != nil {
 		return nil, status.Error(codes.InvalidArgument, err.Error())
 	}
-	channelCostFee := l.estimateChannelCost(primary.ChannelCode, primary.ProductId, currency, deductPlan.PayeeReceiveAmount)
+	channelCostFee := l.estimateChannelCost(primary.ChannelCode, primary.ChannelAccountId, primary.ProductId, currency, deductPlan.PayeeReceiveAmount)
 	platformProfit := money.RoundAmount(feeRes.FeeAmount.Sub(channelCostFee))
 
 	// 8. 资金安全铁律：先在账务域强一致预冻结（available -> frozen），冻结失败绝不派发上游！
-	orderNo := l.svcCtx.IDGen.Next(idgen.PrefixPayout)
 	freezeResp, err := l.svcCtx.LedgerRpc.FreezeForPayout(l.ctx, &ledgerpb.FreezeForPayoutReq{
 		IdempotencyKey: "PAYOUT_FREEZE:" + orderNo,
 		OrderNo:        orderNo,
@@ -430,16 +548,29 @@ func (l *CreatePayoutOrderLogic) CreatePayoutOrder(in *pb.CreatePayoutOrderReq) 
 		if cErr != nil {
 			return nil, status.Errorf(codes.Internal, "insert payout confirm record: %v", cErr)
 		}
-		writePayoutOutbox(l.ctx, l.svcCtx, "trade.payout.confirm_required", order.OrderNo, map[string]any{
-			"confirm_no":     confirmNo,
-			"order_no":       order.OrderNo,
-			"merchant_id":    order.MerchantId,
-			"currency":       order.Currency,
-			"apply_amount":   order.ApplyAmount.String(),
-			"confirm_reason": confirmReason,
+		writePayoutOutbox(l.ctx, l.svcCtx, outbox.TopicPayoutConfirmRequired, order.OrderNo, map[string]any{
+			"confirm_no":           confirmNo,
+			"order_no":             order.OrderNo,
+			"merchant_id":          order.MerchantId,
+			"merchant_no":          order.MerchantNo,
+			"currency":             order.Currency,
+			"apply_amount":         order.ApplyAmount.String(),
+			"confirm_reason":       confirmReason,
+			"allowed_approvers":    confirmApprovers,
+			"expire_at":            expAt.UTC().Format(time.RFC3339),
+			"payee_name":           order.PayeeName,
+			"payee_account_masked": mask.Secret(order.PayeeAccount),
+			"risk_score":           riskScore,
+			"risk_eval_no":         riskEvalNo,
+			"trace_id":             strings.TrimSpace(in.TraceId),
+			"occurred_at":          time.Now().UTC().Format(time.RFC3339Nano),
 		})
+		pbOrder := orderToPB(order)
+		pbOrder.RiskScore = riskScore
+		pbOrder.RiskDecision = riskDecision
+		pbOrder.RiskEvalNo = riskEvalNo
 		return &pb.CreatePayoutOrderResp{
-			Order:          orderToPB(order),
+			Order:          pbOrder,
 			RequireConfirm: true,
 			ConfirmNo:      confirmNo,
 		}, nil
@@ -449,8 +580,12 @@ func (l *CreatePayoutOrderLogic) CreatePayoutOrder(in *pb.CreatePayoutOrderReq) 
 	if err := dispatchPayoutToChannel(l.ctx, l.svcCtx, order, routeResp.Candidates, strings.TrimSpace(in.TraceId), in.T1UnixMs); err != nil {
 		return nil, err
 	}
+	pbOrder := orderToPB(order)
+	pbOrder.RiskScore = riskScore
+	pbOrder.RiskDecision = riskDecision
+	pbOrder.RiskEvalNo = riskEvalNo
 	return &pb.CreatePayoutOrderResp{
-		Order:          orderToPB(order),
+		Order:          pbOrder,
 		RequireConfirm: false,
 	}, nil
 }
@@ -461,7 +596,10 @@ func (l *CreatePayoutOrderLogic) validateMerchantProduct(merchantID, appID uint6
 		"SELECT `id`,`merchant_id`,`app_id`,`method_code`,`country_code`,`currency`,`min_amount`,`max_amount`,`daily_limit`,`status`,`remark`,`created_at`,`updated_at` FROM `t_payout_merchant_product` WHERE `merchant_id` = ?",
 		merchantID,
 	)
-	if err != nil || len(rows) == 0 {
+	if err != nil {
+		return status.Errorf(codes.Internal, "query merchant payout products failed: %v", err)
+	}
+	if len(rows) == 0 {
 		return nil
 	}
 	var best *model.TPayoutMerchantProduct
@@ -551,9 +689,10 @@ func (l *CreatePayoutOrderLogic) findMerchantWebhook(merchantID, appID uint64) *
 	return nil
 }
 
-func (l *CreatePayoutOrderLogic) estimateChannelCost(channelCode string, productID uint64, currency string, amt decimal.Decimal) decimal.Decimal {
+func (l *CreatePayoutOrderLogic) estimateChannelCost(channelCode string, accountID, productID uint64, currency string, amt decimal.Decimal) decimal.Decimal {
 	resp, err := l.svcCtx.ChannelRpc.EstimateChannelCost(l.ctx, &chpb.EstimateChannelCostReq{
 		ChannelCode:      channelCode,
+		ChannelAccountId: accountID,
 		ChannelProductId: productID,
 		BizType:          2,
 		FeeScene:         1,
@@ -568,4 +707,12 @@ func (l *CreatePayoutOrderLogic) estimateChannelCost(channelCode string, product
 		return money.RoundAmount(parsed)
 	}
 	return decimal.Zero
+}
+
+func hashOptionalPII(raw string) string {
+	s := strings.ToLower(strings.TrimSpace(raw))
+	if s == "" {
+		return ""
+	}
+	return crypto.SHA256Hex([]byte(s))
 }

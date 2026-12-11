@@ -321,7 +321,7 @@ CREATE TABLE IF NOT EXISTS `t_payin_order` (
   `client_ip` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '消费者客户端IP',
   `device_id` varchar(128) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '设备ID/指纹',
   `risk_score` tinyint(4) unsigned NOT NULL DEFAULT '0' COMMENT '风控综合评分(0-99)',
-  `risk_decision` tinyint(4) NOT NULL DEFAULT '0' COMMENT '风控决策(0:未检; 1:通过; 2:拒绝; 3:待风控确认)',
+  `risk_decision` tinyint(4) NOT NULL DEFAULT '0' COMMENT '统一风控决策(0:未检/降级; 1:放行; 2:强3DS; 3:人工复核; 4:拦截)',
   `status` tinyint(4) NOT NULL DEFAULT '1' COMMENT '订单状态(1:初始化; 2:支付中/待3DS; 3:预授权成功待请款; 4:交易成功; 5:交易失败; 6:已关闭/超时; 7:风控拒绝; 8:预授权已撤销)',
   `ledger_status` tinyint(4) NOT NULL DEFAULT '0' COMMENT '账务入账状态(0:未入账; 1:已入账; 2:已部分/全额冲销)',
   `notify_status` tinyint(4) NOT NULL DEFAULT '0' COMMENT '商户回调状态(0:未通知; 1:通知中; 2:通知成功; 3:通知失败)',

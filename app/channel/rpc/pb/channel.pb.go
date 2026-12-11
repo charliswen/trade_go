@@ -3100,25 +3100,33 @@ func (x *ClearChannelPoliciesResp) GetDeletedCount() int64 {
 
 // Coarse-grained standard payin dispatch RPC called by payin-rpc.
 type CreatePayinReq struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	TraceId       string                 `protobuf:"bytes,1,opt,name=trace_id,json=traceId,proto3" json:"trace_id,omitempty"`
-	OrderNo       string                 `protobuf:"bytes,2,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"`
-	MerchantId    uint64                 `protobuf:"varint,3,opt,name=merchant_id,json=merchantId,proto3" json:"merchant_id,omitempty"`
-	ChannelCode   string                 `protobuf:"bytes,4,opt,name=channel_code,json=channelCode,proto3" json:"channel_code,omitempty"`
-	AccountCode   string                 `protobuf:"bytes,5,opt,name=account_code,json=accountCode,proto3" json:"account_code,omitempty"`
-	MethodCode    string                 `protobuf:"bytes,6,opt,name=method_code,json=methodCode,proto3" json:"method_code,omitempty"`
-	CountryCode   string                 `protobuf:"bytes,7,opt,name=country_code,json=countryCode,proto3" json:"country_code,omitempty"`
-	Currency      string                 `protobuf:"bytes,8,opt,name=currency,proto3" json:"currency,omitempty"`
-	MinorUnit     int32                  `protobuf:"varint,9,opt,name=minor_unit,json=minorUnit,proto3" json:"minor_unit,omitempty"`
-	Amount        string                 `protobuf:"bytes,10,opt,name=amount,proto3" json:"amount,omitempty"` // decimal string, never float
-	ClientIp      string                 `protobuf:"bytes,11,opt,name=client_ip,json=clientIp,proto3" json:"client_ip,omitempty"`
-	ReturnUrl     string                 `protobuf:"bytes,12,opt,name=return_url,json=returnUrl,proto3" json:"return_url,omitempty"`
-	NotifyUrl     string                 `protobuf:"bytes,13,opt,name=notify_url,json=notifyUrl,proto3" json:"notify_url,omitempty"`
-	T1UnixMs      int64                  `protobuf:"varint,14,opt,name=t1_unix_ms,json=t1UnixMs,proto3" json:"t1_unix_ms,omitempty"`
-	ProductId     uint64                 `protobuf:"varint,15,opt,name=product_id,json=productId,proto3" json:"product_id,omitempty"`      // 可选：路由选中的通道产品 ID（用于精确累加产品日限额）
-	ProductCode   string                 `protobuf:"bytes,16,opt,name=product_code,json=productCode,proto3" json:"product_code,omitempty"` // 可选：路由选中的通道产品编码
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state             protoimpl.MessageState `protogen:"open.v1"`
+	TraceId           string                 `protobuf:"bytes,1,opt,name=trace_id,json=traceId,proto3" json:"trace_id,omitempty"`
+	OrderNo           string                 `protobuf:"bytes,2,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"`
+	MerchantId        uint64                 `protobuf:"varint,3,opt,name=merchant_id,json=merchantId,proto3" json:"merchant_id,omitempty"`
+	ChannelCode       string                 `protobuf:"bytes,4,opt,name=channel_code,json=channelCode,proto3" json:"channel_code,omitempty"`
+	AccountCode       string                 `protobuf:"bytes,5,opt,name=account_code,json=accountCode,proto3" json:"account_code,omitempty"`
+	MethodCode        string                 `protobuf:"bytes,6,opt,name=method_code,json=methodCode,proto3" json:"method_code,omitempty"`
+	CountryCode       string                 `protobuf:"bytes,7,opt,name=country_code,json=countryCode,proto3" json:"country_code,omitempty"`
+	Currency          string                 `protobuf:"bytes,8,opt,name=currency,proto3" json:"currency,omitempty"`
+	MinorUnit         int32                  `protobuf:"varint,9,opt,name=minor_unit,json=minorUnit,proto3" json:"minor_unit,omitempty"`
+	Amount            string                 `protobuf:"bytes,10,opt,name=amount,proto3" json:"amount,omitempty"` // decimal string, never float
+	ClientIp          string                 `protobuf:"bytes,11,opt,name=client_ip,json=clientIp,proto3" json:"client_ip,omitempty"`
+	ReturnUrl         string                 `protobuf:"bytes,12,opt,name=return_url,json=returnUrl,proto3" json:"return_url,omitempty"`
+	NotifyUrl         string                 `protobuf:"bytes,13,opt,name=notify_url,json=notifyUrl,proto3" json:"notify_url,omitempty"` // 注意：仅允许传入平台内部覆写回调地址；常规下单必须留空，由 channel_rpc 自动注入平台 https://{callback_domain}/webhook/{token}
+	T1UnixMs          int64                  `protobuf:"varint,14,opt,name=t1_unix_ms,json=t1UnixMs,proto3" json:"t1_unix_ms,omitempty"`
+	ProductId         uint64                 `protobuf:"varint,15,opt,name=product_id,json=productId,proto3" json:"product_id,omitempty"`      // 可选：路由选中的通道产品 ID（用于精确累加产品日限额）
+	ProductCode       string                 `protobuf:"bytes,16,opt,name=product_code,json=productCode,proto3" json:"product_code,omitempty"` // 可选：路由选中的通道产品编码
+	Force_3Ds         bool                   `protobuf:"varint,17,opt,name=force_3ds,json=force3ds,proto3" json:"force_3ds,omitempty"`         // 风控决策为 CHALLENGE_3DS 时置 true，要求上游强制发起 3DS 鉴权
+	Exempt_3Ds        bool                   `protobuf:"varint,18,opt,name=exempt_3ds,json=exempt3ds,proto3" json:"exempt_3ds,omitempty"`      // 风控决策为 EXEMPT_TRA 时置 true，申请 3DS TRA 免密
+	PayerName         string                 `protobuf:"bytes,19,opt,name=payer_name,json=payerName,proto3" json:"payer_name,omitempty"`
+	PayerEmail        string                 `protobuf:"bytes,20,opt,name=payer_email,json=payerEmail,proto3" json:"payer_email,omitempty"`
+	PayerPhone        string                 `protobuf:"bytes,21,opt,name=payer_phone,json=payerPhone,proto3" json:"payer_phone,omitempty"`
+	Subject           string                 `protobuf:"bytes,22,opt,name=subject,proto3" json:"subject,omitempty"`
+	BillingDescriptor string                 `protobuf:"bytes,23,opt,name=billing_descriptor,json=billingDescriptor,proto3" json:"billing_descriptor,omitempty"`
+	ExtraJson         string                 `protobuf:"bytes,24,opt,name=extra_json,json=extraJson,proto3" json:"extra_json,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *CreatePayinReq) Reset() {
@@ -3259,6 +3267,62 @@ func (x *CreatePayinReq) GetProductId() uint64 {
 func (x *CreatePayinReq) GetProductCode() string {
 	if x != nil {
 		return x.ProductCode
+	}
+	return ""
+}
+
+func (x *CreatePayinReq) GetForce_3Ds() bool {
+	if x != nil {
+		return x.Force_3Ds
+	}
+	return false
+}
+
+func (x *CreatePayinReq) GetExempt_3Ds() bool {
+	if x != nil {
+		return x.Exempt_3Ds
+	}
+	return false
+}
+
+func (x *CreatePayinReq) GetPayerName() string {
+	if x != nil {
+		return x.PayerName
+	}
+	return ""
+}
+
+func (x *CreatePayinReq) GetPayerEmail() string {
+	if x != nil {
+		return x.PayerEmail
+	}
+	return ""
+}
+
+func (x *CreatePayinReq) GetPayerPhone() string {
+	if x != nil {
+		return x.PayerPhone
+	}
+	return ""
+}
+
+func (x *CreatePayinReq) GetSubject() string {
+	if x != nil {
+		return x.Subject
+	}
+	return ""
+}
+
+func (x *CreatePayinReq) GetBillingDescriptor() string {
+	if x != nil {
+		return x.BillingDescriptor
+	}
+	return ""
+}
+
+func (x *CreatePayinReq) GetExtraJson() string {
+	if x != nil {
+		return x.ExtraJson
 	}
 	return ""
 }
@@ -3411,10 +3475,18 @@ type CreatePayoutReq struct {
 	BankCode      string                 `protobuf:"bytes,11,opt,name=bank_code,json=bankCode,proto3" json:"bank_code,omitempty"`
 	AccountNo     string                 `protobuf:"bytes,12,opt,name=account_no,json=accountNo,proto3" json:"account_no,omitempty"`
 	AccountName   string                 `protobuf:"bytes,13,opt,name=account_name,json=accountName,proto3" json:"account_name,omitempty"`
-	NotifyUrl     string                 `protobuf:"bytes,14,opt,name=notify_url,json=notifyUrl,proto3" json:"notify_url,omitempty"`
+	NotifyUrl     string                 `protobuf:"bytes,14,opt,name=notify_url,json=notifyUrl,proto3" json:"notify_url,omitempty"` // 注意：常规代付必须留空，由 channel_rpc 自动注入平台 https://{callback_domain}/webhook/{token}
 	T1UnixMs      int64                  `protobuf:"varint,15,opt,name=t1_unix_ms,json=t1UnixMs,proto3" json:"t1_unix_ms,omitempty"`
 	ProductId     uint64                 `protobuf:"varint,16,opt,name=product_id,json=productId,proto3" json:"product_id,omitempty"`      // 可选：路由选中的通道产品 ID（用于精确累加产品日限额）
 	ProductCode   string                 `protobuf:"bytes,17,opt,name=product_code,json=productCode,proto3" json:"product_code,omitempty"` // 可选：路由选中的通道产品编码
+	PayeeType     string                 `protobuf:"bytes,18,opt,name=payee_type,json=payeeType,proto3" json:"payee_type,omitempty"`
+	BankName      string                 `protobuf:"bytes,19,opt,name=bank_name,json=bankName,proto3" json:"bank_name,omitempty"`
+	BankBranch    string                 `protobuf:"bytes,20,opt,name=bank_branch,json=bankBranch,proto3" json:"bank_branch,omitempty"`
+	SwiftBic      string                 `protobuf:"bytes,21,opt,name=swift_bic,json=swiftBic,proto3" json:"swift_bic,omitempty"`
+	RoutingNo     string                 `protobuf:"bytes,22,opt,name=routing_no,json=routingNo,proto3" json:"routing_no,omitempty"`
+	PayeePhone    string                 `protobuf:"bytes,23,opt,name=payee_phone,json=payeePhone,proto3" json:"payee_phone,omitempty"`
+	PayeeEmail    string                 `protobuf:"bytes,24,opt,name=payee_email,json=payeeEmail,proto3" json:"payee_email,omitempty"`
+	ExtraJson     string                 `protobuf:"bytes,25,opt,name=extra_json,json=extraJson,proto3" json:"extra_json,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3568,6 +3640,62 @@ func (x *CreatePayoutReq) GetProductCode() string {
 	return ""
 }
 
+func (x *CreatePayoutReq) GetPayeeType() string {
+	if x != nil {
+		return x.PayeeType
+	}
+	return ""
+}
+
+func (x *CreatePayoutReq) GetBankName() string {
+	if x != nil {
+		return x.BankName
+	}
+	return ""
+}
+
+func (x *CreatePayoutReq) GetBankBranch() string {
+	if x != nil {
+		return x.BankBranch
+	}
+	return ""
+}
+
+func (x *CreatePayoutReq) GetSwiftBic() string {
+	if x != nil {
+		return x.SwiftBic
+	}
+	return ""
+}
+
+func (x *CreatePayoutReq) GetRoutingNo() string {
+	if x != nil {
+		return x.RoutingNo
+	}
+	return ""
+}
+
+func (x *CreatePayoutReq) GetPayeePhone() string {
+	if x != nil {
+		return x.PayeePhone
+	}
+	return ""
+}
+
+func (x *CreatePayoutReq) GetPayeeEmail() string {
+	if x != nil {
+		return x.PayeeEmail
+	}
+	return ""
+}
+
+func (x *CreatePayoutReq) GetExtraJson() string {
+	if x != nil {
+		return x.ExtraJson
+	}
+	return ""
+}
+
 type CreatePayoutResp struct {
 	state           protoimpl.MessageState `protogen:"open.v1"`
 	ChannelLogId    uint64                 `protobuf:"varint,1,opt,name=channel_log_id,json=channelLogId,proto3" json:"channel_log_id,omitempty"`
@@ -3587,6 +3715,8 @@ type CreatePayoutResp struct {
 	AllowFailover   bool                   `protobuf:"varint,15,opt,name=allow_failover,json=allowFailover,proto3" json:"allow_failover,omitempty"`     // 是否允许级联切备通道
 	I18NKey         string                 `protobuf:"bytes,16,opt,name=i18n_key,json=i18nKey,proto3" json:"i18n_key,omitempty"`                        // 多语言错误提示 Key
 	MappedBankCode  string                 `protobuf:"bytes,17,opt,name=mapped_bank_code,json=mappedBankCode,proto3" json:"mapped_bank_code,omitempty"` // 经 t_channel_bank 自动转换后的上游银行码
+	SuccessAmount   string                 `protobuf:"bytes,18,opt,name=success_amount,json=successAmount,proto3" json:"success_amount,omitempty"`      // 同步返回 PARTIAL_SUCCESS / SUCCESS 时的实际成功金额（decimal 字符串）
+	FailedAmount    string                 `protobuf:"bytes,19,opt,name=failed_amount,json=failedAmount,proto3" json:"failed_amount,omitempty"`         // 同步返回 PARTIAL_SUCCESS 时的失败金额（decimal 字符串）
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
@@ -3740,6 +3870,20 @@ func (x *CreatePayoutResp) GetMappedBankCode() string {
 	return ""
 }
 
+func (x *CreatePayoutResp) GetSuccessAmount() string {
+	if x != nil {
+		return x.SuccessAmount
+	}
+	return ""
+}
+
+func (x *CreatePayoutResp) GetFailedAmount() string {
+	if x != nil {
+		return x.FailedAmount
+	}
+	return ""
+}
+
 // Callback parsing RPC called by webhook edge gateway.
 type ParseCallbackReq struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -3856,9 +4000,16 @@ type ParseCallbackResp struct {
 	IsConfirm       bool                   `protobuf:"varint,11,opt,name=is_confirm,json=isConfirm,proto3" json:"is_confirm,omitempty"`
 	ClaimToken      string                 `protobuf:"bytes,12,opt,name=claim_token,json=claimToken,proto3" json:"claim_token,omitempty"`
 	BankReferenceNo string                 `protobuf:"bytes,13,opt,name=bank_reference_no,json=bankReferenceNo,proto3" json:"bank_reference_no,omitempty"`
-	BizType         int32                  `protobuf:"varint,14,opt,name=biz_type,json=bizType,proto3" json:"biz_type,omitempty"`            // 识别出的业务类型（1:payin; 2:payout; 3:refund; 4:dispute），供 /webhook/{token} 自动分发
-	ChannelCode     string                 `protobuf:"bytes,15,opt,name=channel_code,json=channelCode,proto3" json:"channel_code,omitempty"` // 通过 Token 或编码解析得到的通道编码
-	AccountCode     string                 `protobuf:"bytes,16,opt,name=account_code,json=accountCode,proto3" json:"account_code,omitempty"` // 通过 Token 或编码解析得到的子商户账号编码
+	BizType         int32                  `protobuf:"varint,14,opt,name=biz_type,json=bizType,proto3" json:"biz_type,omitempty"`                   // 识别出的业务类型（1:payin; 2:payout; 3:refund; 4:dispute），供 /webhook/{token} 自动分发
+	ChannelCode     string                 `protobuf:"bytes,15,opt,name=channel_code,json=channelCode,proto3" json:"channel_code,omitempty"`        // 通过 Token 或编码解析得到的通道编码
+	AccountCode     string                 `protobuf:"bytes,16,opt,name=account_code,json=accountCode,proto3" json:"account_code,omitempty"`        // 通过 Token 或编码解析得到的子商户账号编码
+	RawCode         string                 `protobuf:"bytes,17,opt,name=raw_code,json=rawCode,proto3" json:"raw_code,omitempty"`                    // 上游回调携带的原始错误/状态码
+	StdCode         string                 `protobuf:"bytes,18,opt,name=std_code,json=stdCode,proto3" json:"std_code,omitempty"`                    // 经 t_channel_error_mapping 归一化后的平台标准错误码
+	FailReason      string                 `protobuf:"bytes,19,opt,name=fail_reason,json=failReason,proto3" json:"fail_reason,omitempty"`           // 上游回调携带的失败原因描述
+	ErrorCategory   int32                  `protobuf:"varint,20,opt,name=error_category,json=errorCategory,proto3" json:"error_category,omitempty"` // 错误归因(1:用户; 2:风控; 3:通道; 4:商户参数)
+	IsFinalFail     bool                   `protobuf:"varint,21,opt,name=is_final_fail,json=isFinalFail,proto3" json:"is_final_fail,omitempty"`     // 是否明确终态失败（为 false 时代付严禁直接退资）
+	ClaimUrl        string                 `protobuf:"bytes,22,opt,name=claim_url,json=claimUrl,proto3" json:"claim_url,omitempty"`                 // 可选：代付待领取链接
+	Unclaimed       bool                   `protobuf:"varint,23,opt,name=unclaimed,proto3" json:"unclaimed,omitempty"`                              // 可选：代付是否待领取态
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
@@ -4003,6 +4154,55 @@ func (x *ParseCallbackResp) GetAccountCode() string {
 		return x.AccountCode
 	}
 	return ""
+}
+
+func (x *ParseCallbackResp) GetRawCode() string {
+	if x != nil {
+		return x.RawCode
+	}
+	return ""
+}
+
+func (x *ParseCallbackResp) GetStdCode() string {
+	if x != nil {
+		return x.StdCode
+	}
+	return ""
+}
+
+func (x *ParseCallbackResp) GetFailReason() string {
+	if x != nil {
+		return x.FailReason
+	}
+	return ""
+}
+
+func (x *ParseCallbackResp) GetErrorCategory() int32 {
+	if x != nil {
+		return x.ErrorCategory
+	}
+	return 0
+}
+
+func (x *ParseCallbackResp) GetIsFinalFail() bool {
+	if x != nil {
+		return x.IsFinalFail
+	}
+	return false
+}
+
+func (x *ParseCallbackResp) GetClaimUrl() string {
+	if x != nil {
+		return x.ClaimUrl
+	}
+	return ""
+}
+
+func (x *ParseCallbackResp) GetUnclaimed() bool {
+	if x != nil {
+		return x.Unclaimed
+	}
+	return false
 }
 
 // 智能路由选通道请求（供 payin-rpc / payout-rpc 下单前选路）。
@@ -4172,6 +4372,8 @@ type RouteCandidate struct {
 	MaxFailoverRetries       int32                  `protobuf:"varint,14,opt,name=max_failover_retries,json=maxFailoverRetries,proto3" json:"max_failover_retries,omitempty"` // 最多自动切备次数（<=0 表示不额外限制或禁止切换）
 	MatchedPolicyCode        string                 `protobuf:"bytes,15,opt,name=matched_policy_code,json=matchedPolicyCode,proto3" json:"matched_policy_code,omitempty"`     // 命中的路由策略模板编码
 	MatchedRuleCode          string                 `protobuf:"bytes,16,opt,name=matched_rule_code,json=matchedRuleCode,proto3" json:"matched_rule_code,omitempty"`           // 命中的路由规则编码
+	CheckoutDomain           string                 `protobuf:"bytes,17,opt,name=checkout_domain,json=checkoutDomain,proto3" json:"checkout_domain,omitempty"`                // 生效收银台域名（通道专属 -> ops-rpc 平台兜底）
+	ChannelAccountId         uint64                 `protobuf:"varint,18,opt,name=channel_account_id,json=channelAccountId,proto3" json:"channel_account_id,omitempty"`       // 命中的通道子商户账号 ID（供 EstimateChannelCost 精确匹配账号级成本）
 	unknownFields            protoimpl.UnknownFields
 	sizeCache                protoimpl.SizeCache
 }
@@ -4316,6 +4518,20 @@ func (x *RouteCandidate) GetMatchedRuleCode() string {
 		return x.MatchedRuleCode
 	}
 	return ""
+}
+
+func (x *RouteCandidate) GetCheckoutDomain() string {
+	if x != nil {
+		return x.CheckoutDomain
+	}
+	return ""
+}
+
+func (x *RouteCandidate) GetChannelAccountId() uint64 {
+	if x != nil {
+		return x.ChannelAccountId
+	}
+	return 0
 }
 
 type SelectRouteResp struct {
@@ -4475,6 +4691,8 @@ type QueryPayinResp struct {
 	IsFinalFail    bool                   `protobuf:"varint,8,opt,name=is_final_fail,json=isFinalFail,proto3" json:"is_final_fail,omitempty"`
 	AllowFailover  bool                   `protobuf:"varint,9,opt,name=allow_failover,json=allowFailover,proto3" json:"allow_failover,omitempty"`
 	I18NKey        string                 `protobuf:"bytes,10,opt,name=i18n_key,json=i18nKey,proto3" json:"i18n_key,omitempty"`
+	PaidAmount     string                 `protobuf:"bytes,11,opt,name=paid_amount,json=paidAmount,proto3" json:"paid_amount,omitempty"` // 上游实际入账金额（decimal 字符串，用于识别少付/超付）
+	Currency       string                 `protobuf:"bytes,12,opt,name=currency,proto3" json:"currency,omitempty"`                       // 上游返回币种
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -4575,6 +4793,20 @@ func (x *QueryPayinResp) GetAllowFailover() bool {
 func (x *QueryPayinResp) GetI18NKey() string {
 	if x != nil {
 		return x.I18NKey
+	}
+	return ""
+}
+
+func (x *QueryPayinResp) GetPaidAmount() string {
+	if x != nil {
+		return x.PaidAmount
+	}
+	return ""
+}
+
+func (x *QueryPayinResp) GetCurrency() string {
+	if x != nil {
+		return x.Currency
 	}
 	return ""
 }
@@ -17303,7 +17535,7 @@ const file_app_channel_rpc_channel_proto_rawDesc = "" +
 	"operatorId\x12\x16\n" +
 	"\x06remark\x18\b \x01(\tR\x06remark\"?\n" +
 	"\x18ClearChannelPoliciesResp\x12#\n" +
-	"\rdeleted_count\x18\x01 \x01(\x03R\fdeletedCount\"\xff\x03\n" +
+	"\rdeleted_count\x18\x01 \x01(\x03R\fdeletedCount\"\x84\x06\n" +
 	"\x0eCreatePayinReq\x12\x19\n" +
 	"\btrace_id\x18\x01 \x01(\tR\atraceId\x12\x19\n" +
 	"\border_no\x18\x02 \x01(\tR\aorderNo\x12\x1f\n" +
@@ -17328,7 +17560,20 @@ const file_app_channel_rpc_channel_proto_rawDesc = "" +
 	"t1_unix_ms\x18\x0e \x01(\x03R\bt1UnixMs\x12\x1d\n" +
 	"\n" +
 	"product_id\x18\x0f \x01(\x04R\tproductId\x12!\n" +
-	"\fproduct_code\x18\x10 \x01(\tR\vproductCode\"\xa8\x03\n" +
+	"\fproduct_code\x18\x10 \x01(\tR\vproductCode\x12\x1b\n" +
+	"\tforce_3ds\x18\x11 \x01(\bR\bforce3ds\x12\x1d\n" +
+	"\n" +
+	"exempt_3ds\x18\x12 \x01(\bR\texempt3ds\x12\x1d\n" +
+	"\n" +
+	"payer_name\x18\x13 \x01(\tR\tpayerName\x12\x1f\n" +
+	"\vpayer_email\x18\x14 \x01(\tR\n" +
+	"payerEmail\x12\x1f\n" +
+	"\vpayer_phone\x18\x15 \x01(\tR\n" +
+	"payerPhone\x12\x18\n" +
+	"\asubject\x18\x16 \x01(\tR\asubject\x12-\n" +
+	"\x12billing_descriptor\x18\x17 \x01(\tR\x11billingDescriptor\x12\x1d\n" +
+	"\n" +
+	"extra_json\x18\x18 \x01(\tR\textraJson\"\xa8\x03\n" +
 	"\x0fCreatePayinResp\x12$\n" +
 	"\x0echannel_log_id\x18\x01 \x01(\x04R\fchannelLogId\x12(\n" +
 	"\x10channel_order_no\x18\x02 \x01(\tR\x0echannelOrderNo\x12'\n" +
@@ -17344,7 +17589,7 @@ const file_app_channel_rpc_channel_proto_rawDesc = "" +
 	"\ris_final_fail\x18\n" +
 	" \x01(\bR\visFinalFail\x12%\n" +
 	"\x0eallow_failover\x18\v \x01(\bR\rallowFailover\x12\x19\n" +
-	"\bi18n_key\x18\f \x01(\tR\ai18nKey\"\xa3\x04\n" +
+	"\bi18n_key\x18\f \x01(\tR\ai18nKey\"\x9d\x06\n" +
 	"\x0fCreatePayoutReq\x12\x19\n" +
 	"\btrace_id\x18\x01 \x01(\tR\atraceId\x12\x19\n" +
 	"\border_no\x18\x02 \x01(\tR\aorderNo\x12\x1f\n" +
@@ -17370,7 +17615,21 @@ const file_app_channel_rpc_channel_proto_rawDesc = "" +
 	"t1_unix_ms\x18\x0f \x01(\x03R\bt1UnixMs\x12\x1d\n" +
 	"\n" +
 	"product_id\x18\x10 \x01(\x04R\tproductId\x12!\n" +
-	"\fproduct_code\x18\x11 \x01(\tR\vproductCode\"\xe2\x04\n" +
+	"\fproduct_code\x18\x11 \x01(\tR\vproductCode\x12\x1d\n" +
+	"\n" +
+	"payee_type\x18\x12 \x01(\tR\tpayeeType\x12\x1b\n" +
+	"\tbank_name\x18\x13 \x01(\tR\bbankName\x12\x1f\n" +
+	"\vbank_branch\x18\x14 \x01(\tR\n" +
+	"bankBranch\x12\x1b\n" +
+	"\tswift_bic\x18\x15 \x01(\tR\bswiftBic\x12\x1d\n" +
+	"\n" +
+	"routing_no\x18\x16 \x01(\tR\troutingNo\x12\x1f\n" +
+	"\vpayee_phone\x18\x17 \x01(\tR\n" +
+	"payeePhone\x12\x1f\n" +
+	"\vpayee_email\x18\x18 \x01(\tR\n" +
+	"payeeEmail\x12\x1d\n" +
+	"\n" +
+	"extra_json\x18\x19 \x01(\tR\textraJson\"\xae\x05\n" +
 	"\x10CreatePayoutResp\x12$\n" +
 	"\x0echannel_log_id\x18\x01 \x01(\x04R\fchannelLogId\x12(\n" +
 	"\x10channel_order_no\x18\x02 \x01(\tR\x0echannelOrderNo\x12'\n" +
@@ -17394,7 +17653,9 @@ const file_app_channel_rpc_channel_proto_rawDesc = "" +
 	"\ris_final_fail\x18\x0e \x01(\bR\visFinalFail\x12%\n" +
 	"\x0eallow_failover\x18\x0f \x01(\bR\rallowFailover\x12\x19\n" +
 	"\bi18n_key\x18\x10 \x01(\tR\ai18nKey\x12(\n" +
-	"\x10mapped_bank_code\x18\x11 \x01(\tR\x0emappedBankCode\"\xeb\x02\n" +
+	"\x10mapped_bank_code\x18\x11 \x01(\tR\x0emappedBankCode\x12%\n" +
+	"\x0esuccess_amount\x18\x12 \x01(\tR\rsuccessAmount\x12#\n" +
+	"\rfailed_amount\x18\x13 \x01(\tR\ffailedAmount\"\xeb\x02\n" +
 	"\x10ParseCallbackReq\x12\x19\n" +
 	"\btrace_id\x18\x01 \x01(\tR\atraceId\x12\x19\n" +
 	"\bbiz_type\x18\x02 \x01(\x05R\abizType\x12!\n" +
@@ -17406,7 +17667,7 @@ const file_app_channel_rpc_channel_proto_rawDesc = "" +
 	"\x0ecallback_token\x18\b \x01(\tR\rcallbackToken\x1a:\n" +
 	"\fHeadersEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xb9\x04\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x96\x06\n" +
 	"\x11ParseCallbackResp\x12$\n" +
 	"\x0echannel_log_id\x18\x01 \x01(\x04R\fchannelLogId\x12\x19\n" +
 	"\border_no\x18\x02 \x01(\tR\aorderNo\x12(\n" +
@@ -17426,7 +17687,15 @@ const file_app_channel_rpc_channel_proto_rawDesc = "" +
 	"\x11bank_reference_no\x18\r \x01(\tR\x0fbankReferenceNo\x12\x19\n" +
 	"\bbiz_type\x18\x0e \x01(\x05R\abizType\x12!\n" +
 	"\fchannel_code\x18\x0f \x01(\tR\vchannelCode\x12!\n" +
-	"\faccount_code\x18\x10 \x01(\tR\vaccountCode\"\xb1\x03\n" +
+	"\faccount_code\x18\x10 \x01(\tR\vaccountCode\x12\x19\n" +
+	"\braw_code\x18\x11 \x01(\tR\arawCode\x12\x19\n" +
+	"\bstd_code\x18\x12 \x01(\tR\astdCode\x12\x1f\n" +
+	"\vfail_reason\x18\x13 \x01(\tR\n" +
+	"failReason\x12%\n" +
+	"\x0eerror_category\x18\x14 \x01(\x05R\rerrorCategory\x12\"\n" +
+	"\ris_final_fail\x18\x15 \x01(\bR\visFinalFail\x12\x1b\n" +
+	"\tclaim_url\x18\x16 \x01(\tR\bclaimUrl\x12\x1c\n" +
+	"\tunclaimed\x18\x17 \x01(\bR\tunclaimed\"\xb1\x03\n" +
 	"\x0eSelectRouteReq\x12\x19\n" +
 	"\btrace_id\x18\x01 \x01(\tR\atraceId\x12\x19\n" +
 	"\bbiz_type\x18\x02 \x01(\x05R\abizType\x12\x1f\n" +
@@ -17445,7 +17714,7 @@ const file_app_channel_rpc_channel_proto_rawDesc = "" +
 	"\vagent_chain\x18\f \x03(\x04R\n" +
 	"agentChain\x12\x15\n" +
 	"\x06app_id\x18\r \x01(\x04R\x05appId\x12\x10\n" +
-	"\x03mcc\x18\x0e \x01(\tR\x03mcc\"\x89\x05\n" +
+	"\x03mcc\x18\x0e \x01(\tR\x03mcc\"\xe0\x05\n" +
 	"\x0eRouteCandidate\x12!\n" +
 	"\fchannel_code\x18\x01 \x01(\tR\vchannelCode\x12!\n" +
 	"\faccount_code\x18\x02 \x01(\tR\vaccountCode\x12!\n" +
@@ -17465,7 +17734,9 @@ const file_app_channel_rpc_channel_proto_rawDesc = "" +
 	"\x0edrain_priority\x18\r \x01(\bR\rdrainPriority\x120\n" +
 	"\x14max_failover_retries\x18\x0e \x01(\x05R\x12maxFailoverRetries\x12.\n" +
 	"\x13matched_policy_code\x18\x0f \x01(\tR\x11matchedPolicyCode\x12*\n" +
-	"\x11matched_rule_code\x18\x10 \x01(\tR\x0fmatchedRuleCode\"J\n" +
+	"\x11matched_rule_code\x18\x10 \x01(\tR\x0fmatchedRuleCode\x12'\n" +
+	"\x0fcheckout_domain\x18\x11 \x01(\tR\x0echeckoutDomain\x12,\n" +
+	"\x12channel_account_id\x18\x12 \x01(\x04R\x10channelAccountId\"J\n" +
 	"\x0fSelectRouteResp\x127\n" +
 	"\n" +
 	"candidates\x18\x01 \x03(\v2\x17.channel.RouteCandidateR\n" +
@@ -17479,7 +17750,7 @@ const file_app_channel_rpc_channel_proto_rawDesc = "" +
 	"\ftrigger_type\x18\x06 \x01(\x05R\vtriggerType\x12\x1f\n" +
 	"\voperator_id\x18\a \x01(\x04R\n" +
 	"operatorId\x12\x1a\n" +
-	"\bcurrency\x18\b \x01(\tR\bcurrency\"\xed\x02\n" +
+	"\bcurrency\x18\b \x01(\tR\bcurrency\"\xaa\x03\n" +
 	"\x0eQueryPayinResp\x12$\n" +
 	"\x0echannel_log_id\x18\x01 \x01(\x04R\fchannelLogId\x12(\n" +
 	"\x10channel_order_no\x18\x02 \x01(\tR\x0echannelOrderNo\x12'\n" +
@@ -17492,7 +17763,10 @@ const file_app_channel_rpc_channel_proto_rawDesc = "" +
 	"\ris_final_fail\x18\b \x01(\bR\visFinalFail\x12%\n" +
 	"\x0eallow_failover\x18\t \x01(\bR\rallowFailover\x12\x19\n" +
 	"\bi18n_key\x18\n" +
-	" \x01(\tR\ai18nKey\"\xbf\x02\n" +
+	" \x01(\tR\ai18nKey\x12\x1f\n" +
+	"\vpaid_amount\x18\v \x01(\tR\n" +
+	"paidAmount\x12\x1a\n" +
+	"\bcurrency\x18\f \x01(\tR\bcurrency\"\xbf\x02\n" +
 	"\x0fCreateRefundReq\x12\x19\n" +
 	"\btrace_id\x18\x01 \x01(\tR\atraceId\x12\x1b\n" +
 	"\trefund_no\x18\x02 \x01(\tR\brefundNo\x12\x19\n" +

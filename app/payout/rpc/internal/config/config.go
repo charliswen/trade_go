@@ -25,7 +25,9 @@ type Config struct {
 	ChannelRpc       zrpc.RpcClientConf   // 渠道域 RPC（代付不直连任何外部 PSP）
 	LedgerRpc        zrpc.RpcClientConf   // 账务域 RPC（代付预冻结、终态结算与解冻退回）
 	NotifyRpc        zrpc.RpcClientConf   `json:",optional"` // 商户通知域 RPC（异步回调投递）
-	RiskRpc          zrpc.RpcClientConf   `json:",optional"` // 事前风控评估 RPC
+	RiskRpc          zrpc.RpcClientConf   `json:",optional"`               // 事前风控评估 RPC
+	RiskTimeoutMs    int                  `json:",default=1500"`           // 事前风控评估同步超时（毫秒）
+	RiskDegradeMode  string               `json:",default=manual_confirm"` // 风控 RPC 异常降级模式（manual_confirm: 转人工二次确认 / fail_closed: 拦截 / fail_open: 放行）
 	Maintenance      struct {
 		IntervalSeconds int `json:",default=15"` // 后台自愈巡检周期（秒；<=0 禁用）
 		BatchSize       int `json:",default=50"` // 单轮最大补偿记录数

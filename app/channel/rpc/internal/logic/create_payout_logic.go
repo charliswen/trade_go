@@ -65,9 +65,16 @@ func (l *CreatePayoutLogic) CreatePayout(in *pb.CreatePayoutReq) (*pb.CreatePayo
 		Amount:      amt,
 		NotifyURL:   in.NotifyUrl,
 		Beneficiary: adapter.BeneficiaryInfo{
+			AccountType: in.PayeeType,
 			BankCode:    mappedBankCode,
+			BankName:    in.BankName,
+			BranchName:  in.BankBranch,
 			AccountNo:   in.AccountNo,
 			AccountName: in.AccountName,
+			SWIFT:       in.SwiftBic,
+			RoutingCode: in.RoutingNo,
+			Phone:       in.PayeePhone,
+			Email:       in.PayeeEmail,
 		},
 	})
 	if grpcErr := mapAdapterErr(targetCode, callErr); grpcErr != nil {
@@ -82,6 +89,7 @@ func (l *CreatePayoutLogic) CreatePayout(in *pb.CreatePayoutReq) (*pb.CreatePayo
 	var (
 		chOrderNo, rawCode, rawMsg, reqPayload, respPayload, errMsg string
 		bankRefNo, claimURL, claimToken                             string
+		successAmtStr, failedAmtStr                                 string
 		unclaimed, cancelable                                       bool
 		httpStatus                                                  int64
 		adapterErr                                                  *adapter.NormalizedError
@@ -98,6 +106,12 @@ func (l *CreatePayoutLogic) CreatePayout(in *pb.CreatePayoutReq) (*pb.CreatePayo
 		claimToken = resp.ClaimToken
 		unclaimed = resp.Unclaimed
 		cancelable = resp.Cancelable
+		if resp.SuccessAmount.IsPositive() {
+			successAmtStr = resp.SuccessAmount.String()
+		}
+		if resp.FailedAmount.IsPositive() {
+			failedAmtStr = resp.FailedAmount.String()
+		}
 		if resp.Error != nil {
 			adapterErr = resp.Error
 			rawCode = resp.Error.RawCode
@@ -172,5 +186,7 @@ func (l *CreatePayoutLogic) CreatePayout(in *pb.CreatePayoutReq) (*pb.CreatePayo
 		AllowFailover:   normErr.AllowFailover,
 		I18NKey:         normErr.I18nKey,
 		MappedBankCode:  mappedBankCode,
+		SuccessAmount:   successAmtStr,
+		FailedAmount:    failedAmtStr,
 	}, nil
 }

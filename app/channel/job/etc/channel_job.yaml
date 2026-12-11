@@ -15,7 +15,7 @@ OutboxRelay:
   MaxRetries: 8
   PublishTimeoutSeconds: 5
   SinkMode: redis_stream
-  StreamPrefix: "outbox:"
+  StreamPrefix: "trade:outbox:"
 BalanceSync:
   Enabled: true
   IntervalSeconds: 300

@@ -70,6 +70,7 @@ func (l *CancelPayoutOrderLogic) CancelPayoutOrder(in *pb.CancelPayoutOrderReq) 
 			ChannelOrderNo: order.ChannelOrderNo,
 			ChannelCode:    order.ChannelCode,
 			AccountCode:    order.AccountCode,
+			Currency:       order.Currency,
 			Reason:         reason,
 			OperatorId:     in.OperatorId,
 		})

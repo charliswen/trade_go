@@ -13,6 +13,7 @@ import (
 	"trade_go/app/ledger/model"
 	"trade_go/app/ledger/rpc/internal/svc"
 	"trade_go/app/ledger/rpc/pb"
+	merchantpb "trade_go/app/merchant/rpc/pb"
 	"trade_go/pkg/idgen"
 	"trade_go/pkg/money"
 	"trade_go/pkg/outbox"
@@ -44,6 +45,20 @@ func (l *CreateWithdrawOrderLogic) CreateWithdrawOrder(in *pb.CreateWithdrawOrde
 	walletAddr := strings.TrimSpace(in.WalletAddress)
 	if in.MerchantId == 0 || currency == "" || walletAddr == "" {
 		return nil, status.Error(codes.InvalidArgument, "merchant_id, currency and wallet_address are required")
+	}
+	// 提现准入前置校验：若已配置 MerchantRpc，校验商户主体状态、提现权限（biz_type=3）与分币种开通状态
+	if l.svcCtx.MerchantRpc != nil {
+		access, mErr := l.svcCtx.MerchantRpc.VerifyMerchantAccess(l.ctx, &merchantpb.VerifyMerchantAccessReq{
+			MerchantId: in.MerchantId,
+			BizType:    3, // 3: 提现
+			Currency:   currency,
+		})
+		if mErr != nil {
+			return nil, status.Errorf(codes.Unavailable, "verify merchant withdraw access failed: %v", mErr)
+		}
+		if !access.Allowed {
+			return nil, status.Errorf(codes.PermissionDenied, "merchant withdraw access denied: %s", access.DenyReason)
+		}
 	}
 	applyAmt, err := parsePositiveDecimal(in.ApplyAmount, "apply_amount")
 	if err != nil {

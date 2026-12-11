@@ -16,15 +16,16 @@ import (
 
 // RedisStreamPublisher 基于 Redis Streams（XADD）的通用 Outbox 投递器，供所有业务域 RPC 共享复用。
 type RedisStreamPublisher struct {
-	client goredis.UniversalClient
-	prefix string
-	maxLen int64
+	client        goredis.UniversalClient
+	prefix        string
+	maxLen        int64
+	sourceService string
 }
 
 // NewRedisStreamPublisher 创建连接到指定 Redis 地址的 Stream Outbox 投递器。
 func NewRedisStreamPublisher(addrs []string, pass, prefix string) *RedisStreamPublisher {
 	if strings.TrimSpace(prefix) == "" {
-		prefix = "trade:outbox:"
+		prefix = DefaultStreamPrefix
 	}
 	var client goredis.UniversalClient
 	if len(addrs) > 1 {
@@ -43,19 +44,51 @@ func NewRedisStreamPublisher(addrs []string, pass, prefix string) *RedisStreamPu
 	}
 }
 
-// Publish 将单条 Outbox 事件追加至 `<prefix><topic>` Redis Stream。
+// SetSourceService 设置事件来源服务标识（写入 Redis Stream 信封字段 source_service）。
+func (p *RedisStreamPublisher) SetSourceService(serviceName string) {
+	if p != nil {
+		p.sourceService = strings.TrimSpace(serviceName)
+	}
+}
+
+// BuildStreamValues 构造统一的跨条线 Redis Stream 信封字段，确保消费端始终拿到 event_id / schema_version / source_service / occurred_at。
+func BuildStreamValues(ev Event, sourceService string, now time.Time) map[string]any {
+	if now.IsZero() {
+		now = time.Now().UTC()
+	}
+	occurredAt := now.UTC()
+	if !ev.NextRetryAt.IsZero() && ev.RetryCount == 0 {
+		occurredAt = ev.NextRetryAt.UTC()
+	}
+	return map[string]any{
+		"event_id":       ev.EventID,
+		"topic":          ev.Topic,
+		"event_key":      ev.EventKey,
+		"schema_version": DefaultSchemaVersion,
+		"source_service": strings.TrimSpace(sourceService),
+		"occurred_at":    occurredAt.Format(time.RFC3339Nano),
+		"published_at":   now.UTC().Format(time.RFC3339Nano),
+		"payload":        ev.Payload,
+	}
+}
+
+// Publish 将单条 Outbox 事件追加至 `<prefix><topic>` Redis Stream（兼容旧调用方）。
 func (p *RedisStreamPublisher) Publish(ctx context.Context, topic, key string, payload []byte) error {
-	stream := p.prefix + strings.TrimSpace(topic)
+	return p.PublishEvent(ctx, Event{
+		Topic:    topic,
+		EventKey: key,
+		Payload:  string(payload),
+	})
+}
+
+// PublishEvent 以完整标准信封格式（含 event_id 与 schema_version）将 Outbox 事件追加至 `<prefix><topic>` Redis Stream。
+func (p *RedisStreamPublisher) PublishEvent(ctx context.Context, ev Event) error {
+	stream := p.prefix + strings.TrimSpace(ev.Topic)
 	return p.client.XAdd(ctx, &goredis.XAddArgs{
 		Stream: stream,
 		MaxLen: p.maxLen,
 		Approx: true,
-		Values: map[string]any{
-			"topic":        topic,
-			"event_key":    key,
-			"payload":      string(payload),
-			"published_at": time.Now().UTC().Format(time.RFC3339Nano),
-		},
+		Values: BuildStreamValues(ev, p.sourceService, time.Now().UTC()),
 	}).Err()
 }
 
@@ -75,6 +108,12 @@ type LogPublisher struct {
 // Publish 打印 Outbox 事件摘要并返回成功。
 func (p LogPublisher) Publish(_ context.Context, topic, key string, payload []byte) error {
 	logx.Infof("%s outbox_relay [log_sink] topic=%s key=%s payload=%s", p.Service, topic, key, string(payload))
+	return nil
+}
+
+// PublishEvent 打印含 event_id 的完整 Outbox 事件摘要并返回成功。
+func (p LogPublisher) PublishEvent(_ context.Context, ev Event) error {
+	logx.Infof("%s outbox_relay [log_sink] event_id=%s topic=%s key=%s payload=%s", p.Service, ev.EventID, ev.Topic, ev.EventKey, ev.Payload)
 	return nil
 }
 
@@ -105,6 +144,17 @@ func (p *TopicRouterPublisher) Publish(ctx context.Context, topic, key string, p
 		return fn(ctx, key, payload)
 	}
 	return p.fallback.Publish(ctx, topic, key, payload)
+}
+
+// PublishEvent 命中本地补偿 Topic 时同步执行本地处理器，否则向支持信封的底层投递器透传完整 Event（保留 event_id）。
+func (p *TopicRouterPublisher) PublishEvent(ctx context.Context, ev Event) error {
+	if fn, ok := p.handlers[ev.Topic]; ok && fn != nil {
+		return fn(ctx, ev.EventKey, []byte(ev.Payload))
+	}
+	if ep, ok := p.fallback.(EnvelopePublisher); ok {
+		return ep.PublishEvent(ctx, ev)
+	}
+	return p.fallback.Publish(ctx, ev.Topic, ev.EventKey, []byte(ev.Payload))
 }
 
 // ServiceRelayOptions 配置单个业务域 RPC 进程内置的 Outbox 中继工作器参数。
@@ -148,6 +198,7 @@ func StartServiceRelay(ctx context.Context, serviceName string, db sqlx.SqlConn,
 		}
 		if len(addrs) > 0 {
 			rp := NewRedisStreamPublisher(addrs, cacheConf[0].Pass, opts.StreamPrefix)
+			rp.SetSourceService(serviceName)
 			basePub = rp
 			closeFns = append(closeFns, func() { _ = rp.Close() })
 

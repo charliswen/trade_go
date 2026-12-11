@@ -2,10 +2,14 @@
 package svc
 
 import (
+	"strings"
+
 	"github.com/zeromicro/go-zero/core/stores/sqlx"
+	"github.com/zeromicro/go-zero/zrpc"
 
 	"trade_go/app/ledger/model"
 	"trade_go/app/ledger/rpc/internal/config"
+	"trade_go/app/merchant/rpc/merchant"
 	"trade_go/pkg/idgen"
 )
 
@@ -14,6 +18,7 @@ type ServiceContext struct {
 	Config              config.Config
 	DB                  sqlx.SqlConn
 	IDGen               *idgen.Generator                      // 凭证与结算单号生成器（节点 ID=3）
+	MerchantRpc         merchant.Merchant                     // 可选：商户域 RPC 客户端（提现准入与介绍人查询）
 	AccountModel        model.TAccountModel                   // 商户六池资金账户 Model
 	AccountPolicyModel  model.TAccountPolicyModel             // 结算/保证金/预支策略 Model
 	JournalModel        model.TLedgerJournalModel             // 复式记账凭证主表 Model
@@ -43,10 +48,17 @@ func NewServiceContext(c config.Config) *ServiceContext {
 	if err != nil {
 		panic(err)
 	}
+	var merchantCli merchant.Merchant
+	if len(c.MerchantRpc.Endpoints) > 0 || strings.TrimSpace(c.MerchantRpc.Target) != "" {
+		if zcli, zErr := zrpc.NewClient(c.MerchantRpc); zErr == nil {
+			merchantCli = merchant.NewMerchant(zcli)
+		}
+	}
 	return &ServiceContext{
 		Config:              c,
 		DB:                  conn,
 		IDGen:               gen,
+		MerchantRpc:         merchantCli,
 		AccountModel:        model.NewTAccountModel(conn, c.Cache),
 		AccountPolicyModel:  model.NewTAccountPolicyModel(conn, c.Cache),
 		JournalModel:        model.NewTLedgerJournalModel(conn, c.Cache),

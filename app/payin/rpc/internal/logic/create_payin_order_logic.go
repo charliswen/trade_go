@@ -21,9 +21,12 @@ import (
 	"trade_go/app/payin/rpc/internal/svc"
 	"trade_go/app/payin/rpc/pb"
 	"trade_go/app/payin/statemachine"
+	riskpb "trade_go/app/risk/rpc/pb"
+	"trade_go/pkg/crypto"
 	"trade_go/pkg/httpx"
 	"trade_go/pkg/idgen"
 	"trade_go/pkg/money"
+	"trade_go/pkg/outbox"
 )
 
 // CreatePayinOrderLogic 编排完整代收建单流程：
@@ -75,10 +78,12 @@ func (l *CreatePayinOrderLogic) CreatePayinOrder(in *pb.CreatePayinOrderReq) (*p
 	}
 	amt = money.RoundAmount(amt)
 
-	// 1. 商户准入校验（同步获取 merchant_id、merchant_no、business_type、group_ids、agent_chain）
+	// 1. 商户准入校验（同步获取 merchant_id、merchant_no、business_type、group_ids、agent_chain、mcc、billing_descriptor）
 	merchantID := in.MerchantId
 	merchantNo := strings.TrimSpace(in.MerchantNo)
 	businessType := ""
+	mcc := ""
+	billingDescriptor := ""
 	groupIDs := in.GroupIds
 	agentChain := in.AgentChain
 	if l.svcCtx.MerchantRpc != nil {
@@ -87,6 +92,7 @@ func (l *CreatePayinOrderLogic) CreatePayinOrder(in *pb.CreatePayinOrderReq) (*p
 			MerchantNo: merchantNo,
 			AppId:      in.AppId,
 			BizType:    1, // 1: 代收
+			Currency:   currency,
 		})
 		if err != nil {
 			return nil, status.Errorf(codes.Unavailable, "verify merchant access failed: %v", err)
@@ -111,12 +117,11 @@ func (l *CreatePayinOrderLogic) CreatePayinOrder(in *pb.CreatePayinOrderReq) (*p
 			merchantNo = access.Merchant.MerchantNo
 			businessType = access.Merchant.BusinessType
 		}
-		if len(access.GroupIds) > 0 {
-			groupIDs = access.GroupIds
-		}
-		if len(access.AgentChain) > 0 {
-			agentChain = access.AgentChain
-		}
+		// 以 merchant_rpc 权威返回覆盖分组与代理链，防止网关短期缓存残留已移出的旧分组
+		groupIDs = access.GroupIds
+		agentChain = access.AgentChain
+		mcc = strings.TrimSpace(access.Mcc)
+		billingDescriptor = strings.TrimSpace(access.BillingDescriptor)
 	}
 	if merchantID == 0 {
 		return nil, status.Error(codes.InvalidArgument, "unable to resolve merchant_id")
@@ -170,16 +175,124 @@ func (l *CreatePayinOrderLogic) CreatePayinOrder(in *pb.CreatePayinOrderReq) (*p
 		}
 	}
 
+	// 4.5 事前风控评估（统一枚举 1:放行 2:强3DS 3:人工复核 4:拦截；支持超时降级策略）
+	orderNo := l.svcCtx.IDGen.Next(idgen.PrefixPayin)
+	var (
+		riskScore    int64
+		riskDecision int64
+		force3DS     bool
+		exempt3DS    bool
+	)
+	if l.svcCtx.RiskRpc != nil {
+		riskTimeout := time.Duration(l.svcCtx.Config.RiskTimeoutMs) * time.Millisecond
+		if riskTimeout <= 0 {
+			riskTimeout = 1500 * time.Millisecond
+		}
+		rCtx, rCancel := context.WithTimeout(l.ctx, riskTimeout)
+		rResp, rErr := l.svcCtx.RiskRpc.EvaluateTransaction(rCtx, &riskpb.EvaluateTransactionReq{
+			TraceId:         strings.TrimSpace(in.TraceId),
+			BizType:         1, // 1: 代收
+			OrderNo:         orderNo,
+			MerchantId:      merchantID,
+			AppId:           in.AppId,
+			MerchantOrderNo: merchantOrderNo,
+			GroupIds:        groupIDs,
+			MethodCode:      methodCode,
+			CountryCode:     countryCode,
+			Currency:        currency,
+			Amount:          amt.String(),
+			ClientIp:        strings.TrimSpace(in.ClientIp),
+			DeviceId:        strings.TrimSpace(in.DeviceId),
+			MemberId:        strings.TrimSpace(in.MemberId),
+			CardBin:         strings.TrimSpace(in.CardBin),
+			CardFingerprint: strings.TrimSpace(in.CardFingerprint),
+			EmailHash:       hashOptionalPII(in.PayerEmail),
+			PhoneHash:       hashOptionalPII(in.PayerPhone),
+			OrderFrom:       in.OrderFrom,
+		})
+		rCancel()
+		if rErr != nil {
+			if strings.EqualFold(strings.TrimSpace(l.svcCtx.Config.RiskDegradeMode), "fail_closed") {
+				recordCreateFail(l.ctx, l.svcCtx, &model.TPayinCreateFail{
+					MerchantId:      int64(merchantID),
+					MerchantNo:      merchantNo,
+					MerchantOrderNo: merchantOrderNo,
+					OrderNo:         orderNo,
+					MethodCode:      methodCode,
+					Currency:        currency,
+					Amount:          amt,
+					HasValidAmount:  1,
+					FailStage:       int64(statemachine.FailStageRiskReject),
+					StdErrorCode:    "RISK_SERVICE_UNAVAILABLE",
+					FailReason:      rErr.Error(),
+				})
+				return nil, status.Errorf(codes.Unavailable, "risk evaluation unavailable (fail_closed): %v", rErr)
+			}
+			// fail_open 降级放行，risk_decision 保持 0 并打印告警日志
+			l.Errorf("payin risk evaluation failed (degraded fail_open) order_no=%s err=%v", orderNo, rErr)
+		} else if rResp != nil {
+			riskScore = int64(rResp.FinalScore)
+			riskDecision = int64(rResp.Decision)
+			if !rResp.ShadowOnly {
+				switch rResp.Decision {
+				case 4: // 4: REJECT 拦截
+					stdErr := firstNonEmpty(rResp.StdErrorCode, "RISK_REJECTED")
+					reason := firstNonEmpty(rResp.RejectReason, "payin rejected by risk engine")
+					recordCreateFail(l.ctx, l.svcCtx, &model.TPayinCreateFail{
+						MerchantId:      int64(merchantID),
+						MerchantNo:      merchantNo,
+						MerchantOrderNo: merchantOrderNo,
+						OrderNo:         orderNo,
+						MethodCode:      methodCode,
+						Currency:        currency,
+						Amount:          amt,
+						HasValidAmount:  1,
+						FailStage:       int64(statemachine.FailStageRiskReject),
+						StdErrorCode:    stdErr,
+						FailReason:      reason,
+					})
+					writePayinOutbox(l.ctx, l.svcCtx, outbox.TopicPayinRiskRejected, orderNo, map[string]any{
+						"order_no":          orderNo,
+						"merchant_id":       merchantID,
+						"merchant_no":       merchantNo,
+						"merchant_order_no": merchantOrderNo,
+						"method_code":       methodCode,
+						"country_code":      countryCode,
+						"currency":          currency,
+						"amount":            amt.String(),
+						"risk_score":        rResp.FinalScore,
+						"risk_eval_no":      rResp.EvalNo,
+						"std_error_code":    stdErr,
+						"reject_reason":     reason,
+						"trace_id":          strings.TrimSpace(in.TraceId),
+						"occurred_at":       time.Now().UTC().Format(time.RFC3339Nano),
+					})
+					return nil, status.Errorf(codes.PermissionDenied, "payin risk rejected (%s): %s", stdErr, reason)
+				case 2: // 2: CHALLENGE_3DS 强 3DS
+					force3DS = true
+				}
+				if rResp.ScaAction == 1 {
+					force3DS = true
+				} else if rResp.ScaAction == 2 && !force3DS {
+					exempt3DS = true
+				}
+			}
+		}
+	}
+
 	// 5. 智能选路：从 channel-rpc 获取按策略、限额、熔断、水位排序后的可用候选通道列表
 	routeResp, err := l.svcCtx.ChannelRpc.SelectRoute(l.ctx, &chpb.SelectRouteReq{
 		TraceId:      strings.TrimSpace(in.TraceId),
 		BizType:      1, // 1: 代收
 		MerchantId:   merchantID,
+		AppId:        in.AppId,
 		BusinessType: businessType,
 		MethodCode:   methodCode,
 		CountryCode:  countryCode,
 		Currency:     currency,
 		Amount:       amt.String(),
+		CardBin:      strings.TrimSpace(in.CardBin),
+		Mcc:          mcc,
 		GroupIds:     groupIDs,
 		AgentChain:   agentChain,
 	})
@@ -218,12 +331,11 @@ func (l *CreatePayinOrderLogic) CreatePayinOrder(in *pb.CreatePayinOrderReq) (*p
 		ChannelCode:  primary.ChannelCode,
 		Amount:       amt,
 	}, feeRules)
-	channelCostFee := l.estimateChannelCost(primary.ChannelCode, primary.ProductId, currency, amt)
+	channelCostFee := l.estimateChannelCost(primary.ChannelCode, primary.ChannelAccountId, primary.ProductId, currency, amt)
 	settleAmount := money.RoundAmount(amt.Sub(feeRes.FeeAmount))
 	platformProfit := money.RoundAmount(feeRes.FeeAmount.Sub(channelCostFee))
 
 	// 7. 先落库初始化订单（status=1 INIT），确保外呼上游前本库已有唯一订单号防掉单
-	orderNo := l.svcCtx.IDGen.Next(idgen.PrefixPayin)
 	expireMins := l.svcCtx.Config.OrderExpireMins
 	if expireMins <= 0 {
 		expireMins = 30
@@ -269,6 +381,8 @@ func (l *CreatePayinOrderLogic) CreatePayinOrder(in *pb.CreatePayinOrderReq) (*p
 		PayerPhone:       strings.TrimSpace(in.PayerPhone),
 		ClientIp:         strings.TrimSpace(in.ClientIp),
 		DeviceId:         strings.TrimSpace(in.DeviceId),
+		RiskScore:        riskScore,
+		RiskDecision:     riskDecision,
 		Status:           int64(statemachine.OrderStatusInit),
 		LedgerStatus:     int64(statemachine.LedgerStatusUncredited),
 		NotifyStatus:     int64(statemachine.NotifyStatusNone),
@@ -322,7 +436,7 @@ func (l *CreatePayinOrderLogic) CreatePayinOrder(in *pb.CreatePayinOrderReq) (*p
 				ChannelCode:  cand.ChannelCode,
 				Amount:       amt,
 			}, feeRules)
-			altCost := l.estimateChannelCost(cand.ChannelCode, cand.ProductId, currency, amt)
+			altCost := l.estimateChannelCost(cand.ChannelCode, cand.ChannelAccountId, cand.ProductId, currency, amt)
 			order.ChannelCode = cand.ChannelCode
 			order.AccountCode = cand.AccountCode
 			order.ChannelProductId = int64(cand.ProductId)
@@ -334,23 +448,32 @@ func (l *CreatePayinOrderLogic) CreatePayinOrder(in *pb.CreatePayinOrderReq) (*p
 			_ = l.svcCtx.OrderModel.Update(l.ctx, order)
 		}
 
+		// 安全红线：严禁将商户 notifyURL 透传给上游通道，NotifyUrl 留空由 channel-rpc 自动注入平台 https://{callback_domain}/webhook/{token}
 		chResp, callErr := l.svcCtx.ChannelRpc.CreatePayin(l.ctx, &chpb.CreatePayinReq{
-			TraceId:     strings.TrimSpace(in.TraceId),
-			OrderNo:     order.OrderNo,
-			MerchantId:  merchantID,
-			ChannelCode: cand.ChannelCode,
-			AccountCode: cand.AccountCode,
-			MethodCode:  methodCode,
-			CountryCode: countryCode,
-			Currency:    currency,
-			MinorUnit:   cand.MinorUnit,
-			Amount:      amt.String(),
-			ClientIp:    order.ClientIp,
-			ReturnUrl:   returnURL,
-			NotifyUrl:   notifyURL,
-			T1UnixMs:    in.T1UnixMs,
-			ProductId:   cand.ProductId,
-			ProductCode: cand.ProductCode,
+			TraceId:           strings.TrimSpace(in.TraceId),
+			OrderNo:           order.OrderNo,
+			MerchantId:        merchantID,
+			ChannelCode:       cand.ChannelCode,
+			AccountCode:       cand.AccountCode,
+			MethodCode:        methodCode,
+			CountryCode:       countryCode,
+			Currency:          currency,
+			MinorUnit:         cand.MinorUnit,
+			Amount:            amt.String(),
+			ClientIp:          order.ClientIp,
+			ReturnUrl:         returnURL,
+			NotifyUrl:         "",
+			T1UnixMs:          in.T1UnixMs,
+			ProductId:         cand.ProductId,
+			ProductCode:       cand.ProductCode,
+			Force_3Ds:         force3DS,
+			Exempt_3Ds:        exempt3DS,
+			PayerName:         order.PayerName,
+			PayerEmail:        order.PayerEmail,
+			PayerPhone:        order.PayerPhone,
+			Subject:           order.Subject,
+			BillingDescriptor: billingDescriptor,
+			ExtraJson:         order.ExtraParam,
 		})
 		lastCand = cand
 		lastResp = chResp
@@ -505,7 +628,10 @@ func (l *CreatePayinOrderLogic) validateMerchantProduct(merchantID, appID uint64
 		"SELECT `id`,`merchant_id`,`app_id`,`method_code`,`country_code`,`currency`,`min_amount`,`max_amount`,`daily_limit`,`pay_info_enabled`,`api_version`,`status`,`remark`,`created_at`,`updated_at` FROM `t_payin_merchant_product` WHERE `merchant_id` = ?",
 		merchantID,
 	)
-	if err != nil || len(rows) == 0 {
+	if err != nil {
+		return status.Errorf(codes.Internal, "query merchant payin products failed: %v", err)
+	}
+	if len(rows) == 0 {
 		return nil
 	}
 
@@ -562,9 +688,10 @@ func (l *CreatePayinOrderLogic) findMerchantWebhook(merchantID, appID uint64) *m
 	return nil
 }
 
-func (l *CreatePayinOrderLogic) estimateChannelCost(channelCode string, productID uint64, currency string, amt decimal.Decimal) decimal.Decimal {
+func (l *CreatePayinOrderLogic) estimateChannelCost(channelCode string, accountID, productID uint64, currency string, amt decimal.Decimal) decimal.Decimal {
 	resp, err := l.svcCtx.ChannelRpc.EstimateChannelCost(l.ctx, &chpb.EstimateChannelCostReq{
 		ChannelCode:      channelCode,
+		ChannelAccountId: accountID,
 		ChannelProductId: productID,
 		BizType:          1,
 		FeeScene:         1,
@@ -579,4 +706,12 @@ func (l *CreatePayinOrderLogic) estimateChannelCost(channelCode string, productI
 		return money.RoundAmount(parsed)
 	}
 	return decimal.Zero
+}
+
+func hashOptionalPII(raw string) string {
+	s := strings.ToLower(strings.TrimSpace(raw))
+	if s == "" {
+		return ""
+	}
+	return crypto.SHA256Hex([]byte(s))
 }

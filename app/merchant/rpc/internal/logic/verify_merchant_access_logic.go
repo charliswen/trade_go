@@ -88,20 +88,59 @@ func (l *VerifyMerchantAccessLogic) VerifyMerchantAccess(in *pb.VerifyMerchantAc
 		if m.PayoutEnabled != 1 {
 			return deny("PAYOUT_DISABLED"), nil
 		}
+	case 3:
+		if m.Withdraw != 1 {
+			return deny("WITHDRAW_DISABLED"), nil
+		}
 	case 0:
 		// 仅检查商户基础主体状态
 	default:
 		return nil, status.Errorf(codes.InvalidArgument, "unsupported biz_type %d", in.BizType)
 	}
 
-	// 若传入 app_id，必须校验归属当前商户且处于启用态
-	if in.AppId > 0 {
-		app, aErr := l.svcCtx.AppModel.FindOne(l.ctx, int64(in.AppId))
+	// 若传入 currency，校验商户是否已开通并启用该币种（并输出当前币种的权限快照）
+	var ccyCfg *pb.MerchantCurrencyConfig
+	if ccy := strings.ToUpper(strings.TrimSpace(in.Currency)); ccy != "" && l.svcCtx.CurrencyModel != nil {
+		mc, cErr := l.svcCtx.CurrencyModel.FindOneByMerchantIdCurrency(l.ctx, m.Id, ccy)
+		if cErr != nil {
+			if errors.Is(cErr, model.ErrNotFound) {
+				return deny("CURRENCY_NOT_ENABLED"), nil
+			}
+			return nil, status.Errorf(codes.Internal, "query merchant currency %s failed: %v", ccy, cErr)
+		}
+		if mc.Status != 1 {
+			return deny("CURRENCY_DISABLED"), nil
+		}
+		ccyCfg = &pb.MerchantCurrencyConfig{
+			Currency:        ccy,
+			PayinEnabled:    m.PayinEnabled == 1,
+			PayoutEnabled:   m.PayoutEnabled == 1,
+			WithdrawEnabled: m.Withdraw == 1,
+			Status:          int32(mc.Status),
+		}
+	}
+
+	// 若传入 app_id 或 app_no，校验应用归属当前商户、处于启用态并提取 MCC / 账单描述
+	var (
+		resolvedAppID     uint64
+		effectiveMCC      string
+		billingDescriptor string
+	)
+	if in.AppId > 0 || strings.TrimSpace(in.AppNo) != "" {
+		var (
+			app  *model.TMerchantApp
+			aErr error
+		)
+		if in.AppId > 0 {
+			app, aErr = l.svcCtx.AppModel.FindOne(l.ctx, int64(in.AppId))
+		} else {
+			app, aErr = l.svcCtx.AppModel.FindOneByAppNo(l.ctx, strings.TrimSpace(in.AppNo))
+		}
 		if aErr != nil {
 			if errors.Is(aErr, model.ErrNotFound) {
 				return deny("APP_NOT_FOUND"), nil
 			}
-			return nil, status.Errorf(codes.Internal, "query merchant app %d failed: %v", in.AppId, aErr)
+			return nil, status.Errorf(codes.Internal, "query merchant app failed: %v", aErr)
 		}
 		if app.MerchantId != m.Id {
 			return deny("APP_MERCHANT_MISMATCH"), nil
@@ -109,13 +148,32 @@ func (l *VerifyMerchantAccessLogic) VerifyMerchantAccess(in *pb.VerifyMerchantAc
 		if app.Status != 1 {
 			return deny("APP_DISABLED"), nil
 		}
+		resolvedAppID = uint64(app.Id)
+		effectiveMCC = strings.TrimSpace(app.Mcc)
+		billingDescriptor = strings.TrimSpace(app.BillingDescriptor)
+	}
+
+	// 读取商户 KYB 审核状态，并在应用未设置 MCC 时回退使用 KYB MCC
+	var kybStatus int32
+	if l.svcCtx.KybModel != nil {
+		if kyb, kErr := l.svcCtx.KybModel.FindOneByMerchantId(l.ctx, m.Id); kErr == nil && kyb != nil {
+			kybStatus = int32(kyb.KybStatus)
+			if effectiveMCC == "" {
+				effectiveMCC = strings.TrimSpace(kyb.Mcc)
+			}
+		}
 	}
 
 	return &pb.VerifyMerchantAccessResp{
-		Allowed:    true,
-		Merchant:   info,
-		GroupIds:   groupIDs,
-		AgentChain: agentChain,
+		Allowed:           true,
+		Merchant:          info,
+		GroupIds:          groupIDs,
+		AgentChain:        agentChain,
+		Mcc:               effectiveMCC,
+		BillingDescriptor: billingDescriptor,
+		ResolvedAppId:     resolvedAppID,
+		KybStatus:         kybStatus,
+		CurrencyConfig:    ccyCfg,
 	}, nil
 }
 

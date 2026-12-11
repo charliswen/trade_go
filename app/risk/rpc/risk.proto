@@ -4,6 +4,7 @@ package risk;
 
 option go_package = "./pb";
 
+// 事前风控统一评估请求（payin / payout 下单前同步调用，SLA <= 1000ms，调用端超时 1500ms）。
 message EvaluateTransactionReq {
   string trace_id = 1;
   int32 biz_type = 2; // 1:代收; 2:代付
@@ -17,16 +18,36 @@ message EvaluateTransactionReq {
   string device_id = 10;
   string card_fingerprint = 11;
   string email_hash = 12;
-  string payout_account = 13;
+  string payout_account = 13; // 已废弃：请改用 bank_account_hash（PCI/隐私合规范要求禁止跨服务传明文收款账号）
+  uint64 app_id = 14;
+  string merchant_order_no = 15;
+  repeated uint64 group_ids = 16; // 商户所属商户组 ID（用于分组级风控规则匹配）
+  string member_id = 17;          // 商户侧终端会员 ID（用于 merchant_member 频次限流）
+  string card_bin = 18;           // 卡 BIN 前 6~8 位
+  string card_last4 = 19;         // 卡号后 4 位（仅脱敏统计）
+  string card_brand = 20;         // 卡组织（VISA / MASTERCARD 等）
+  string issuer_country = 21;     // 发卡行国家码
+  string bank_code = 22;          // 代付收款银行码
+  string bank_account_hash = 23;  // 代付收款账号 SHA-256 哈希
+  string payee_name_hash = 24;    // 代付收款人姓名 SHA-256 哈希
+  string phone_hash = 25;         // 手机号 SHA-256 哈希
+  int32 order_from = 26;          // 订单来源（1:API网关 2:商户后台 3:运营后台 4:测试网关）
 }
 
+// 事前风控统一评估响应（decision 枚举全仓统一为 1:放行 2:强3DS 3:人工复核 4:拦截）。
 message EvaluateTransactionResp {
   string eval_no = 1;
   int32 final_score = 2; // 0-99
   int32 risk_level = 3;  // 1:低; 2:中; 3:高; 4:极高
-  int32 decision = 4;    // 1:放行; 2:强3DS; 3:人工复核; 4:拦截
+  int32 decision = 4;    // 1:ALLOW(放行); 2:CHALLENGE_3DS(强3DS); 3:MANUAL_REVIEW(人工复核); 4:REJECT(拦截)
   bool is_degraded = 5;
   string degrade_reason = 6;
+  string std_error_code = 7;           // 拦截时的标准风控错误码（如 RISK_BLOCKED / RISK_BLACKLIST）
+  string reject_reason = 8;            // 拦截/复核原因说明
+  repeated string hit_rule_codes = 9;  // 命中的风控规则编码集合
+  int32 sca_action = 10;               // 0:NONE; 1:FORCE_3DS; 2:EXEMPT_TRA
+  int32 confirm_reason = 11;           // 代付人工复核原因码（3:风控人工复核）
+  bool shadow_only = 12;               // 是否仅影子模式观察（为 true 时调用方不阻断主流程）
 }
 
 message NameListItem {
@@ -96,16 +117,21 @@ message UpsertNameListResp {
   uint64 id = 1;
 }
 
-// 上报运行期预警信号（连续创建失败、上游拉单超时、退款转争议、余额低水位）。
+// 上报运行期预警信号（枚举与 trade_risk.t_alert_rule.alert_scene 严格对齐）。
 message ReportAlertSignalReq {
   string trace_id = 1;
-  int32 alert_scene = 2; // 1:创建失败; 2:通道耗时超时; 3:余额预警; 4:拒付率红线; 5:退款转争议
+  int32 alert_scene = 2; // 1:连续创建失败; 2:上游拉单超时; 3:订单卡单超时; 4:拒付率红线; 5:退款转争议; 6:通道自动熔断; 7:余额低水位; 8:回调死信
   int32 biz_type = 3;
   string channel_code = 4;
   uint64 merchant_id = 5;
   string biz_ref_no = 6;
   string metric_value = 7;
   string detail = 8;
+  string idempotency_key = 9; // 防重复上报幂等键（建议与 event_id 一致）
+  string account_code = 10;   // 通道子商户账号编码
+  string currency = 11;       // 关联币种
+  int64 latency_ms = 12;      // 耗时指标（毫秒）
+  int64 occurred_at_unix = 13; // 信号发生 UTC 秒级时间戳
 }
 
 message ReportAlertSignalResp {

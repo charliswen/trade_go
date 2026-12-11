@@ -17,7 +17,7 @@ type OutboxRelayConf struct {
 	MaxRetries            uint32 `json:",default=8"`
 	PublishTimeoutSeconds int    `json:",default=5"`
 	SinkMode              string `json:",default=redis_stream"` // redis_stream / http_bridge / log
-	StreamPrefix          string `json:",default=outbox:"`      // SinkMode=redis_stream 时生效
+	StreamPrefix          string `json:",default=trade:outbox:"` // SinkMode=redis_stream 时生效，全仓统一前缀
 	BridgeEndpoint        string `json:",optional"`             // SinkMode=http_bridge 时生效
 	BridgeBearerToken     string `json:",optional"`             // SinkMode=http_bridge 时生效
 }

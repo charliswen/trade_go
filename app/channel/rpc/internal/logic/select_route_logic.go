@@ -67,6 +67,8 @@ func (l *SelectRouteLogic) SelectRoute(in *pb.SelectRouteReq) (*pb.SelectRouteRe
 			MaxFailoverRetries:       s.MaxFailoverRetries,
 			MatchedPolicyCode:        s.MatchedPolicyCode,
 			MatchedRuleCode:          s.MatchedRuleCode,
+			CheckoutDomain:           s.CheckoutDomain,
+			ChannelAccountId:         uint64(s.AccountID),
 		})
 	}
 	return &pb.SelectRouteResp{Candidates: out}, nil
@@ -390,6 +392,7 @@ func (l *SelectRouteLogic) evaluateRouteCore(in *pb.SelectRouteReq, evalTime tim
 			AdapterCode:              ch.AdapterCode,
 			CallbackDomain:           svc.ResolveDomain(ch.CallbackDomain, defaultDomains.CallbackDomain),
 			ReturnDomain:             svc.ResolveDomain(ch.ReturnDomain, defaultDomains.ReturnDomain),
+			CheckoutDomain:           svc.ResolveDomain(ch.CheckoutDomain, defaultDomains.CheckoutDomain),
 			SupportPartialAutoRefund: ch.SupportPartialAutoRefund == 1,
 			SupportedCountriesCSV:    ch.SupportedCountries,
 			SupportedCurrenciesCSV:   ch.SupportedCurrencies,

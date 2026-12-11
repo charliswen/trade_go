@@ -64,6 +64,8 @@ func orderToPB(o *model.TPayinOrder) *pb.PayinOrderInfo {
 		PaidAt:           paidAt,
 		NotifyUrl:        o.NotifyUrl,
 		ReturnUrl:        o.ReturnUrl,
+		RiskScore:        int32(o.RiskScore),
+		RiskDecision:     int32(o.RiskDecision),
 	}
 }
 
@@ -162,7 +164,25 @@ func recordCreateFail(ctx context.Context, svcCtx *svc.ServiceContext, rec *mode
 	if _, err := svcCtx.CreateFailModel.Insert(ctx, rec); err != nil {
 		// 同幂等键重复失败不再报错
 		logx.WithContext(ctx).Infof("record t_payin_create_fail skipped or failed key=%s: %v", rec.IdempotentKey, err)
+		return
 	}
+	writePayinOutbox(ctx, svcCtx, outbox.TopicPayinCreateFailed, rec.FailNo, map[string]any{
+		"fail_no":           rec.FailNo,
+		"biz_type":          1,
+		"merchant_id":       rec.MerchantId,
+		"merchant_no":       rec.MerchantNo,
+		"merchant_order_no": rec.MerchantOrderNo,
+		"order_no":          rec.OrderNo,
+		"channel_code":      rec.ChannelCode,
+		"method_code":       rec.MethodCode,
+		"currency":          rec.Currency,
+		"amount":            rec.Amount.String(),
+		"fail_stage":        rec.FailStage,
+		"std_error_code":    rec.StdErrorCode,
+		"raw_error_code":    rec.RawErrorCode,
+		"fail_reason":       rec.FailReason,
+		"occurred_at":       time.Now().UTC().Format(time.RFC3339Nano),
+	})
 }
 
 // transitionInput 描述一次驱动代收主订单状态机推进的标准化事件（来自同步响应、上游异步回调或主动查单）。
@@ -330,13 +350,27 @@ func applyPayinTransition(ctx context.Context, svcCtx *svc.ServiceContext, order
 			writePayinOutbox(ctx, svcCtx, topic, order.OrderNo, map[string]any{
 				"order_no":           order.OrderNo,
 				"merchant_id":        order.MerchantId,
+				"merchant_no":        order.MerchantNo,
+				"app_id":             order.AppId,
 				"merchant_order_no":  order.MerchantOrderNo,
 				"channel_code":       order.ChannelCode,
+				"account_code":       order.AccountCode,
+				"channel_product_id": order.ChannelProductId,
+				"method_code":        order.MethodCode,
+				"country_code":       order.CountryCode,
 				"currency":           order.Currency,
 				"amount":             order.Amount.String(),
 				"actual_paid_amount": order.ActualPaidAmount.String(),
 				"merchant_fee":       order.MerchantFee.String(),
+				"channel_cost_fee":   order.ChannelCostFee.String(),
+				"agent_commission":   order.AgentCommission.String(),
+				"channel_rebate":     order.ChannelRebate.String(),
+				"platform_profit":    order.PlatformProfit.String(),
+				"settle_amount":      order.SettleAmount.String(),
 				"status":             statemachine.OrderStatusName(int32(order.Status)),
+				"std_error_code":     order.StdErrorCode,
+				"trace_id":           in.TraceID,
+				"occurred_at":        time.Now().UTC().Format(time.RFC3339Nano),
 			})
 		}
 		if int32(order.NotifyStatus) == statemachine.NotifyStatusNone && strings.TrimSpace(order.NotifyUrl) != "" && svcCtx.NotifyRpc != nil {

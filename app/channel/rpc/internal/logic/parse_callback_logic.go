@@ -131,7 +131,13 @@ func (l *ParseCallbackLogic) ParseCallback(in *pb.ParseCallbackReq) (*pb.ParseCa
 		}
 		stdStatus = string(res.Status)
 		rawCode = res.RawCode
+		if res.RawMessage != "" {
+			errMsg = res.RawMessage
+		}
 		amountStr = res.Amount.String()
+		if res.ActualAmount.IsPositive() {
+			amountStr = res.ActualAmount.String()
+		}
 		successAmtStr = res.SuccessAmount.String()
 		currency = res.Currency
 		isConfirm = res.IsConfirm
@@ -143,6 +149,12 @@ func (l *ParseCallbackLogic) ParseCallback(in *pb.ParseCallbackReq) (*pb.ParseCa
 		if res.AckContentType != "" {
 			ackContentType = res.AckContentType
 		}
+	}
+
+	// 对回调携带的上游错误码执行标准化映射，确保下游 payin/payout 获取准确的 std_code 与 is_final_fail
+	normStatus, normErr := normalizeUpstreamError(l.ctx, l.svcCtx, resolvedChannelCode, int64(resolvedBiz), rawCode, adapter.StandardStatus(stdStatus), nil)
+	if parseErr == nil && res != nil && res.Status != "" {
+		stdStatus = string(normStatus)
 	}
 
 	// 落库报文脱敏保护（防止回调体包含敏感字段或明文 PAN 直接入库）
@@ -218,5 +230,10 @@ func (l *ParseCallbackLogic) ParseCallback(in *pb.ParseCallbackReq) (*pb.ParseCa
 		BizType:         resolvedBiz,
 		ChannelCode:     resolvedChannelCode,
 		AccountCode:     resolvedAccountCode,
+		RawCode:         rawCode,
+		StdCode:         normErr.StdCode,
+		FailReason:      errMsg,
+		ErrorCategory:   normErr.ErrorCategory,
+		IsFinalFail:     normErr.IsFinalFail,
 	}, nil
 }

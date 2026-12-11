@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/zeromicro/go-zero/core/logx"
 	"github.com/zeromicro/go-zero/rest"
 	"github.com/zeromicro/go-zero/rest/pathvar"
 	"google.golang.org/grpc/codes"
@@ -115,24 +116,38 @@ func channelWebhookHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 		if effectiveBiz == 0 {
 			effectiveBiz = parsed.BizType
 		}
-		if effectiveBiz == 2 {
+		switch effectiveBiz {
+		case 2: // 代付回调
 			_, err = svcCtx.PayoutRpc.HandleChannelCallback(r.Context(), &payoutpb.HandleChannelCallbackReq{
-				TraceId:        traceID,
-				OrderNo:        parsed.OrderNo,
-				ChannelOrderNo: parsed.ChannelOrderNo,
-				StandardStatus: parsed.StandardStatus,
-				SuccessAmount:  parsed.SuccessAmount,
-				ChannelLogId:   parsed.ChannelLogId,
+				TraceId:         traceID,
+				OrderNo:         parsed.OrderNo,
+				ChannelOrderNo:  parsed.ChannelOrderNo,
+				StandardStatus:  parsed.StandardStatus,
+				SuccessAmount:   parsed.SuccessAmount,
+				ChannelLogId:    parsed.ChannelLogId,
+				StdErrorCode:    parsed.StdCode,
+				RawErrorCode:    parsed.RawCode,
+				FailReason:      parsed.FailReason,
+				ClaimToken:      parsed.ClaimToken,
+				ClaimUrl:        parsed.ClaimUrl,
+				Unclaimed:       parsed.Unclaimed,
+				BankReferenceNo: parsed.BankReferenceNo,
+				IsConfirm:       parsed.IsConfirm,
+				Currency:        parsed.Currency,
 			})
-		} else if effectiveBiz == 3 {
+		case 3: // 退款回调
 			_, err = svcCtx.PayinRpc.HandleRefundCallback(r.Context(), &payinpb.HandleRefundCallbackReq{
 				TraceId:         traceID,
 				RefundNo:        parsed.OrderNo,
 				ChannelRefundNo: parsed.ChannelOrderNo,
 				StandardStatus:  parsed.StandardStatus,
 				ChannelLogId:    parsed.ChannelLogId,
+				FailReason:      parsed.FailReason,
 			})
-		} else {
+		case 4: // 拒付/争议回调（严禁误落入代收回调分支，待拒付处理 RPC 接入后对接）
+			logx.WithContext(r.Context()).Infof("webhook received dispute callback (pending dispute handler): channel=%s order_no=%s ch_order_no=%s status=%s log_id=%d",
+				parsed.ChannelCode, parsed.OrderNo, parsed.ChannelOrderNo, parsed.StandardStatus, parsed.ChannelLogId)
+		default: // 代收回调
 			_, err = svcCtx.PayinRpc.HandleChannelCallback(r.Context(), &payinpb.HandleChannelCallbackReq{
 				TraceId:        traceID,
 				OrderNo:        parsed.OrderNo,
@@ -140,6 +155,9 @@ func channelWebhookHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 				StandardStatus: parsed.StandardStatus,
 				PaidAmount:     parsed.Amount,
 				ChannelLogId:   parsed.ChannelLogId,
+				StdErrorCode:   parsed.StdCode,
+				RawErrorCode:   parsed.RawCode,
+				FailReason:     parsed.FailReason,
 			})
 		}
 		if err != nil {

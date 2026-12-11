@@ -36,6 +36,9 @@ message PayinOrderInfo {
   string paid_at = 29;
   string notify_url = 30;
   string return_url = 31;
+  int32 risk_score = 32;    // 风控综合评分（0-99）
+  int32 risk_decision = 33; // 统一风控决策（0:未检/降级 1:放行 2:强3DS 3:人工复核 4:拦截）
+  string risk_eval_no = 34; // 风控评估流水号
 }
 
 message CreatePayinOrderReq {
@@ -62,6 +65,8 @@ message CreatePayinOrderReq {
   int64 t1_unix_ms = 21;
   repeated uint64 group_ids = 22;
   repeated uint64 agent_chain = 23;
+  string card_bin = 24;         // 可选：卡 BIN（前 6~8 位，供卡 BIN 路由与事前风控使用）
+  string card_fingerprint = 25; // 可选：脱敏卡指纹（禁止传明文 PAN）
 }
 
 message CreatePayinOrderResp {

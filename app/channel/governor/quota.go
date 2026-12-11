@@ -59,6 +59,14 @@ func (q *QuotaTracker) MonthKey(scope string, id int64, timezone string) string 
 	return fmt.Sprintf("ch:quota:mon:%s:%d:%s", scope, id, mon)
 }
 
+// GetDailyUsed 读取指定目标在其自然日时区内的已用限额，不写入计数。
+func (q *QuotaTracker) GetDailyUsed(ctx context.Context, scope string, id int64, timezone string) (decimal.Decimal, error) {
+	if q == nil || q.store == nil || id <= 0 {
+		return decimal.Zero, nil
+	}
+	return q.store.GetUsed(ctx, q.DayKey(scope, id, timezone))
+}
+
 // CheckLimits 校验本次请求金额叠加当前已用额度后是否仍在日限额与月限额内；
 // 限额 <= 0 表示不限制，底层存储临时异常时返回 (true, err) 由调用方决定告警或降级放行。
 func (q *QuotaTracker) CheckLimits(
@@ -95,14 +103,6 @@ func (q *QuotaTracker) CheckLimits(
 		}
 	}
 	return true, "", nil
-}
-
-// GetDailyUsed 查询指定作用域在对应时区下当日累计已用额度（供通道账户列表计算日限额使用率）。
-func (q *QuotaTracker) GetDailyUsed(ctx context.Context, scope string, id int64, timezone string) (decimal.Decimal, error) {
-	if q == nil || q.store == nil || id <= 0 {
-		return decimal.Zero, nil
-	}
-	return q.store.GetUsed(ctx, q.DayKey(scope, id, timezone))
 }
 
 // RecordUsage 累加指定作用域在对应时区下的日/月已用额度（日 Key 保留 48h，月 Key 保留 35 天）。

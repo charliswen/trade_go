@@ -137,6 +137,9 @@ func TestCrossServiceDomainHotInvalidation(t *testing.T) {
 	subscriberMgr := hotcache.NewManager(bus)
 	domainCache := hotcache.New[domain.EffectiveDomains](hotcache.Options{L1TTL: 5 * time.Minute})
 	subscriberMgr.Register("domain", domainCache)
+	// Start 异步建立订阅，先确认订阅在线，再发布需要验证的单次业务事件。
+	ready := make(domainSubscriptionReady, 1)
+	subscriberMgr.Register("test_ready", ready)
 	subscriberMgr.Start(context.Background())
 	defer subscriberMgr.Stop()
 
@@ -150,6 +153,24 @@ func TestCrossServiceDomainHotInvalidation(t *testing.T) {
 	eff1, err := domainCache.GetOrLoad(context.Background(), "GLOBAL", loader)
 	if err != nil || eff1.CallbackDomain != "https://cb-v1.tradego.io" {
 		t.Fatalf("expected v1 cached domain, got %+v err=%v", eff1, err)
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	ticker := time.NewTicker(5 * time.Millisecond)
+	defer ticker.Stop()
+waitReady:
+	for {
+		if err := bus.Publish(ctx, hotcache.InvalidationEvent{Scope: "test_ready"}); err != nil {
+			t.Fatalf("publish readiness probe: %v", err)
+		}
+		select {
+		case <-ready:
+			break waitReady
+		case <-ctx.Done():
+			t.Fatal("subscriber did not start")
+		case <-ticker.C:
+		}
 	}
 
 	version.Store(2)
@@ -170,4 +191,16 @@ func TestCrossServiceDomainHotInvalidation(t *testing.T) {
 		time.Sleep(20 * time.Millisecond)
 	}
 	t.Fatalf("subscriber domain cache did not reload v2 after ops broadcast")
+}
+
+// domainSubscriptionReady 标记内存总线已经投递到真实订阅处理器。
+type domainSubscriptionReady chan struct{}
+
+func (r domainSubscriptionReady) DeleteLocal(string) { r.ClearLocal() }
+
+func (r domainSubscriptionReady) ClearLocal() {
+	select {
+	case r <- struct{}{}:
+	default:
+	}
 }

@@ -105,7 +105,7 @@ func (l *CreatePayinLogic) CreatePayin(in *pb.CreatePayinReq) (*pb.CreatePayinRe
 	// 通过 t_channel_error_mapping 归一化上游错误码与容灾控制标记，并同步驱动熔断统计与日/月限额累计
 	stdStatus, normErr := normalizeUpstreamError(l.ctx, l.svcCtx, in.ChannelCode, 1, rawCode, stdStatus, adapterErr)
 	healthy := isChannelCallHealthy(callErr, stdStatus, normErr)
-	recordCircuitOutcome(l.ctx, l.Logger, l.svcCtx, 1, in.ChannelCode, in.AccountCode, healthy, upstreamMs)
+	recordCircuitOutcome(l.ctx, l.Logger, l.svcCtx, 1, in.ChannelCode, in.AccountCode, in.MethodCode, in.Currency, healthy, upstreamMs)
 	recordAcceptedQuotaUsage(l.ctx, l.Logger, l.svcCtx, in.AccountCode, 1, in.MethodCode, in.CountryCode, in.Currency, in.ProductId, in.ProductCode, stdStatus, amt)
 
 	// T4: 响应解析完成时刻；若上游耗时达到阈值则标记 is_timeout=1 供监控告警使用

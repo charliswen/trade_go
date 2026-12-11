@@ -22,6 +22,7 @@ const (
 	Merchant_CreateMerchant_FullMethodName              = "/merchant.Merchant/CreateMerchant"
 	Merchant_GetMerchant_FullMethodName                 = "/merchant.Merchant/GetMerchant"
 	Merchant_ListMerchants_FullMethodName               = "/merchant.Merchant/ListMerchants"
+	Merchant_GetMerchantSummary_FullMethodName          = "/merchant.Merchant/GetMerchantSummary"
 	Merchant_UpdateMerchantStatus_FullMethodName        = "/merchant.Merchant/UpdateMerchantStatus"
 	Merchant_BindReferrer_FullMethodName                = "/merchant.Merchant/BindReferrer"
 	Merchant_UnbindReferrer_FullMethodName              = "/merchant.Merchant/UnbindReferrer"
@@ -64,6 +65,7 @@ type MerchantClient interface {
 	CreateMerchant(ctx context.Context, in *CreateMerchantReq, opts ...grpc.CallOption) (*CreateMerchantResp, error)
 	GetMerchant(ctx context.Context, in *GetMerchantReq, opts ...grpc.CallOption) (*GetMerchantResp, error)
 	ListMerchants(ctx context.Context, in *ListMerchantsReq, opts ...grpc.CallOption) (*ListMerchantsResp, error)
+	GetMerchantSummary(ctx context.Context, in *GetMerchantSummaryReq, opts ...grpc.CallOption) (*GetMerchantSummaryResp, error)
 	UpdateMerchantStatus(ctx context.Context, in *UpdateMerchantStatusReq, opts ...grpc.CallOption) (*UpdateMerchantStatusResp, error)
 	BindReferrer(ctx context.Context, in *BindReferrerReq, opts ...grpc.CallOption) (*BindReferrerResp, error)
 	UnbindReferrer(ctx context.Context, in *UnbindReferrerReq, opts ...grpc.CallOption) (*UnbindReferrerResp, error)
@@ -131,6 +133,16 @@ func (c *merchantClient) ListMerchants(ctx context.Context, in *ListMerchantsReq
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ListMerchantsResp)
 	err := c.cc.Invoke(ctx, Merchant_ListMerchants_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *merchantClient) GetMerchantSummary(ctx context.Context, in *GetMerchantSummaryReq, opts ...grpc.CallOption) (*GetMerchantSummaryResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetMerchantSummaryResp)
+	err := c.cc.Invoke(ctx, Merchant_GetMerchantSummary_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -474,6 +486,7 @@ type MerchantServer interface {
 	CreateMerchant(context.Context, *CreateMerchantReq) (*CreateMerchantResp, error)
 	GetMerchant(context.Context, *GetMerchantReq) (*GetMerchantResp, error)
 	ListMerchants(context.Context, *ListMerchantsReq) (*ListMerchantsResp, error)
+	GetMerchantSummary(context.Context, *GetMerchantSummaryReq) (*GetMerchantSummaryResp, error)
 	UpdateMerchantStatus(context.Context, *UpdateMerchantStatusReq) (*UpdateMerchantStatusResp, error)
 	BindReferrer(context.Context, *BindReferrerReq) (*BindReferrerResp, error)
 	UnbindReferrer(context.Context, *UnbindReferrerReq) (*UnbindReferrerResp, error)
@@ -525,6 +538,9 @@ func (UnimplementedMerchantServer) GetMerchant(context.Context, *GetMerchantReq)
 }
 func (UnimplementedMerchantServer) ListMerchants(context.Context, *ListMerchantsReq) (*ListMerchantsResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListMerchants not implemented")
+}
+func (UnimplementedMerchantServer) GetMerchantSummary(context.Context, *GetMerchantSummaryReq) (*GetMerchantSummaryResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetMerchantSummary not implemented")
 }
 func (UnimplementedMerchantServer) UpdateMerchantStatus(context.Context, *UpdateMerchantStatusReq) (*UpdateMerchantStatusResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method UpdateMerchantStatus not implemented")
@@ -696,6 +712,24 @@ func _Merchant_ListMerchants_Handler(srv interface{}, ctx context.Context, dec f
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(MerchantServer).ListMerchants(ctx, req.(*ListMerchantsReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Merchant_GetMerchantSummary_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetMerchantSummaryReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MerchantServer).GetMerchantSummary(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Merchant_GetMerchantSummary_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MerchantServer).GetMerchantSummary(ctx, req.(*GetMerchantSummaryReq))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -1312,6 +1346,10 @@ var Merchant_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ListMerchants",
 			Handler:    _Merchant_ListMerchants_Handler,
+		},
+		{
+			MethodName: "GetMerchantSummary",
+			Handler:    _Merchant_GetMerchantSummary_Handler,
 		},
 		{
 			MethodName: "UpdateMerchantStatus",

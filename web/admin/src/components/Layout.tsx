@@ -63,7 +63,7 @@ export function Layout() {
   }, [loadProfile]);
 
   return (
-    <div className="relative min-h-screen bg-apple-canvas-parchment text-apple-ink overflow-x-hidden">
+    <div className="relative min-h-screen bg-apple-canvas-parchment text-apple-ink overflow-x-clip">
       {authState === 'checking' && (
         <main className="relative z-10 min-h-screen flex items-center justify-center px-6">
           <div className="inline-flex items-center gap-3 rounded-apple-pill border border-apple-hairline bg-apple-canvas/85 px-5 py-2.5 backdrop-blur-xl text-xs font-semibold text-apple-ink">

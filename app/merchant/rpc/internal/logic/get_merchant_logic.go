@@ -106,12 +106,13 @@ func (l *GetMerchantLogic) GetMerchant(in *pb.GetMerchantReq) (*pb.GetMerchantRe
 	}
 
 	return &pb.GetMerchantResp{
-		Merchant:    info,
-		Currencies:  info.Currencies,
-		ReferrerIds: referrerIDs,
-		GroupIds:    groupIDs,
-		Groups:      info.Groups,
-		Referrers:   referrers,
-		Apps:        apps,
+		CurrencyPermissions: info.CurrencyPermissions,
+		Merchant:            info,
+		Currencies:          info.Currencies,
+		ReferrerIds:         referrerIDs,
+		GroupIds:            groupIDs,
+		Groups:              info.Groups,
+		Referrers:           referrers,
+		Apps:                apps,
 	}, nil
 }

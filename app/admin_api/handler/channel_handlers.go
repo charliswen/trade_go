@@ -35,6 +35,11 @@ func channelRoutes(svcCtx *svc.ServiceContext) []RouteSpec {
 		{Method: http.MethodDelete, Path: "/v1/channels/circuit-rules/:code", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: deleteCircuitRuleHandler(svcCtx)},
 		{Method: http.MethodPost, Path: "/v1/channels/circuit-rules/reset", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: resetCircuitStateHandler(svcCtx)},
 		{Method: http.MethodGet, Path: "/v1/channels/circuit-states", Auth: AuthPerm, Perms: []string{perm.ChannelView}, Handler: listCircuitStatesHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/channels/circuit-states/transition", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: setCircuitStateHandler(svcCtx)},
+		{Method: http.MethodGet, Path: "/v1/channels/circuit-config", Auth: AuthPerm, Perms: []string{perm.ChannelView}, Handler: getGlobalCircuitConfigHandler(svcCtx)},
+		{Method: http.MethodPut, Path: "/v1/channels/circuit-config", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: saveGlobalCircuitConfigHandler(svcCtx)},
+		{Method: http.MethodGet, Path: "/v1/channels/circuit-config/global", Auth: AuthPerm, Perms: []string{perm.ChannelView}, Handler: getGlobalCircuitConfigHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/channels/circuit-config/global", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: saveGlobalCircuitConfigHandler(svcCtx)},
 		{Method: http.MethodPost, Path: "/v1/channels/circuit-states", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: setCircuitStateHandler(svcCtx)},
 		{Method: http.MethodGet, Path: "/v1/channels/schedules", Auth: AuthPerm, Perms: []string{perm.ChannelView}, Handler: listChannelSchedulesHandler(svcCtx)},
 		{Method: http.MethodPost, Path: "/v1/channels/schedules", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: upsertChannelScheduleHandler(svcCtx)},
@@ -208,32 +213,32 @@ func upsertChannelAccountHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ac, _ := adminauth.FromContext(r.Context())
 		var body struct {
-			AccountCode        string          `json:"account_code"`
-			ChannelCode        string          `json:"channel_code"`
-			AccountName        string          `json:"account_name"`
-			Mid                string          `json:"mid"`
-			Config             json.RawMessage `json:"config"`
-			ConfigJson         string          `json:"config_json"`
-			EgressProxy        string          `json:"egress_proxy"`
+			AccountCode            string          `json:"account_code"`
+			ChannelCode            string          `json:"channel_code"`
+			AccountName            string          `json:"account_name"`
+			Mid                    string          `json:"mid"`
+			Config                 json.RawMessage `json:"config"`
+			ConfigJson             string          `json:"config_json"`
+			EgressProxy            string          `json:"egress_proxy"`
 			SettlementCurrency     string          `json:"settlement_currency"`
 			SettleCycle            string          `json:"settle_cycle"`
 			DailyLimit             string          `json:"daily_limit"`
-			MonthlyLimit       string          `json:"monthly_limit"`
-			LimitCurrency      string          `json:"limit_currency"`
-			LimitTimezone      string          `json:"limit_timezone"`
-			Weight                int64           `json:"weight"`
-			Status                int32           `json:"status"`
-			Remark                string          `json:"remark"`
-			ProxyPoolId           uint64          `json:"proxy_pool_id"`
-			PollingMin            string          `json:"polling_min"`
-			PollingMax            string          `json:"polling_max"`
-			PollingRoundLimit     string          `json:"polling_round_limit"`
-			PollingForceDrain      bool   `json:"polling_force_drain"`
-			LinkedPayoutAccountId  uint64 `json:"linked_payout_account_id"`
-			SyncOrderEnabled       *bool  `json:"sync_order_enabled"`
-			SyncOrderIntervalSec   *int32 `json:"sync_order_interval_sec"`
-			SyncBalanceEnabled     *bool  `json:"sync_balance_enabled"`
-			SyncBalanceIntervalSec *int32 `json:"sync_balance_interval_sec"`
+			MonthlyLimit           string          `json:"monthly_limit"`
+			LimitCurrency          string          `json:"limit_currency"`
+			LimitTimezone          string          `json:"limit_timezone"`
+			Weight                 int64           `json:"weight"`
+			Status                 int32           `json:"status"`
+			Remark                 string          `json:"remark"`
+			ProxyPoolId            uint64          `json:"proxy_pool_id"`
+			PollingMin             string          `json:"polling_min"`
+			PollingMax             string          `json:"polling_max"`
+			PollingRoundLimit      string          `json:"polling_round_limit"`
+			PollingForceDrain      bool            `json:"polling_force_drain"`
+			LinkedPayoutAccountId  uint64          `json:"linked_payout_account_id"`
+			SyncOrderEnabled       *bool           `json:"sync_order_enabled"`
+			SyncOrderIntervalSec   *int32          `json:"sync_order_interval_sec"`
+			SyncBalanceEnabled     *bool           `json:"sync_balance_enabled"`
+			SyncBalanceIntervalSec *int32          `json:"sync_balance_interval_sec"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 			errx.WriteError(w, r, errx.BadRequest("invalid upsert channel account body"))
@@ -244,26 +249,26 @@ func upsertChannelAccountHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 			cfgJSON = string(body.Config)
 		}
 		resp, err := svcCtx.ChannelRpc.UpsertChannelAccount(r.Context(), &chpb.UpsertChannelAccountReq{
-			AccountCode:           body.AccountCode,
-			ChannelCode:           body.ChannelCode,
-			AccountName:           body.AccountName,
-			Mid:                   body.Mid,
-			ConfigJson:            cfgJSON,
-			EgressProxy:           body.EgressProxy,
-			SettlementCurrency:    body.SettlementCurrency,
-			SettleCycle:           body.SettleCycle,
-			DailyLimit:            body.DailyLimit,
-			MonthlyLimit:          body.MonthlyLimit,
-			LimitCurrency:         body.LimitCurrency,
-			LimitTimezone:         body.LimitTimezone,
-			Weight:                body.Weight,
-			Status:                body.Status,
-			Remark:                body.Remark,
-			OperatorId:            operatorAccountID(ac),
-			ProxyPoolId:           body.ProxyPoolId,
-			PollingMin:            body.PollingMin,
-			PollingMax:            body.PollingMax,
-			PollingRoundLimit:     body.PollingRoundLimit,
+			AccountCode:            body.AccountCode,
+			ChannelCode:            body.ChannelCode,
+			AccountName:            body.AccountName,
+			Mid:                    body.Mid,
+			ConfigJson:             cfgJSON,
+			EgressProxy:            body.EgressProxy,
+			SettlementCurrency:     body.SettlementCurrency,
+			SettleCycle:            body.SettleCycle,
+			DailyLimit:             body.DailyLimit,
+			MonthlyLimit:           body.MonthlyLimit,
+			LimitCurrency:          body.LimitCurrency,
+			LimitTimezone:          body.LimitTimezone,
+			Weight:                 body.Weight,
+			Status:                 body.Status,
+			Remark:                 body.Remark,
+			OperatorId:             operatorAccountID(ac),
+			ProxyPoolId:            body.ProxyPoolId,
+			PollingMin:             body.PollingMin,
+			PollingMax:             body.PollingMax,
+			PollingRoundLimit:      body.PollingRoundLimit,
 			PollingForceDrain:      body.PollingForceDrain,
 			LinkedPayoutAccountId:  body.LinkedPayoutAccountId,
 			SyncOrderEnabled:       body.SyncOrderEnabled,

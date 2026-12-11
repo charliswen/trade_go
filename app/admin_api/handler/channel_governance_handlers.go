@@ -36,25 +36,27 @@ func listCircuitRulesHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 
 func upsertCircuitRuleHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	type reqBody struct {
-		RuleCode         string `json:"rule_code"`
-		RuleName         string `json:"rule_name"`
-		BizType          int32  `json:"biz_type"`
-		ChannelCode      string `json:"channel_code"`
-		ChannelAccountID uint64 `json:"channel_account_id"`
-		WindowSeconds    int64  `json:"window_seconds"`
-		MinRequests      int64  `json:"min_requests"`
-		MinSuccessRate   string `json:"min_success_rate"`
-		MaxConsecFails   int64  `json:"max_consec_fails"`
-		MaxAvgLatencyMs  int64  `json:"max_avg_latency_ms"`
-		TriggerMode      int32  `json:"trigger_mode"`
-		ActionType       int32  `json:"action_type"`
-		DegradeWeight    int64  `json:"degrade_weight"`
-		CooldownSeconds  int64  `json:"cooldown_seconds"`
-		HalfOpenProbes   int64  `json:"half_open_probes"`
-		AutoRecover      bool   `json:"auto_recover"`
-		NotifyEnabled    bool   `json:"notify_enabled"`
-		Status           int32  `json:"status"`
-		Remark           string `json:"remark"`
+		RuleCode           string `json:"rule_code"`
+		RuleName           string `json:"rule_name"`
+		BizType            int32  `json:"biz_type"`
+		ChannelCode        string `json:"channel_code"`
+		ChannelAccountID   uint64 `json:"channel_account_id"`
+		WindowSeconds      int64  `json:"window_seconds"`
+		MinRequests        int64  `json:"min_requests"`
+		MinSuccessRate     string `json:"min_success_rate"`
+		MaxConsecFails     int64  `json:"max_consec_fails"`
+		MaxAvgLatencyMs    int64  `json:"max_avg_latency_ms"`
+		TimeoutThresholdMs int64  `json:"timeout_threshold_ms"`
+		RecoverRate        string `json:"recover_rate"`
+		TriggerMode        int32  `json:"trigger_mode"`
+		ActionType         int32  `json:"action_type"`
+		DegradeWeight      int64  `json:"degrade_weight"`
+		CooldownSeconds    int64  `json:"cooldown_seconds"`
+		HalfOpenProbes     int64  `json:"half_open_probes"`
+		AutoRecover        bool   `json:"auto_recover"`
+		NotifyEnabled      bool   `json:"notify_enabled"`
+		Status             int32  `json:"status"`
+		Remark             string `json:"remark"`
 	}
 	return func(w http.ResponseWriter, r *http.Request) {
 		var req reqBody
@@ -64,26 +66,28 @@ func upsertCircuitRuleHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 		}
 		ac, _ := adminauth.FromContext(r.Context())
 		resp, err := svcCtx.ChannelRpc.UpsertCircuitRule(r.Context(), &chpb.UpsertCircuitRuleReq{
-			RuleCode:         req.RuleCode,
-			RuleName:         req.RuleName,
-			BizType:          req.BizType,
-			ChannelCode:      req.ChannelCode,
-			ChannelAccountId: req.ChannelAccountID,
-			WindowSeconds:    req.WindowSeconds,
-			MinRequests:      req.MinRequests,
-			MinSuccessRate:   req.MinSuccessRate,
-			MaxConsecFails:   req.MaxConsecFails,
-			MaxAvgLatencyMs:  req.MaxAvgLatencyMs,
-			TriggerMode:      req.TriggerMode,
-			ActionType:       req.ActionType,
-			DegradeWeight:    req.DegradeWeight,
-			CooldownSeconds:  req.CooldownSeconds,
-			HalfOpenProbes:   req.HalfOpenProbes,
-			AutoRecover:      req.AutoRecover,
-			NotifyEnabled:    req.NotifyEnabled,
-			Status:           req.Status,
-			Remark:           req.Remark,
-			OperatorId:       operatorAccountID(ac),
+			RuleCode:           req.RuleCode,
+			RuleName:           req.RuleName,
+			BizType:            req.BizType,
+			ChannelCode:        req.ChannelCode,
+			ChannelAccountId:   req.ChannelAccountID,
+			WindowSeconds:      req.WindowSeconds,
+			MinRequests:        req.MinRequests,
+			MinSuccessRate:     req.MinSuccessRate,
+			MaxConsecFails:     req.MaxConsecFails,
+			MaxAvgLatencyMs:    req.MaxAvgLatencyMs,
+			TimeoutThresholdMs: req.TimeoutThresholdMs,
+			RecoverRate:        req.RecoverRate,
+			TriggerMode:        req.TriggerMode,
+			ActionType:         req.ActionType,
+			DegradeWeight:      req.DegradeWeight,
+			CooldownSeconds:    req.CooldownSeconds,
+			HalfOpenProbes:     req.HalfOpenProbes,
+			AutoRecover:        req.AutoRecover,
+			NotifyEnabled:      req.NotifyEnabled,
+			Status:             req.Status,
+			Remark:             req.Remark,
+			OperatorId:         operatorAccountID(ac),
 		})
 		if err != nil {
 			writeChannelRPCError(w, r, "failed to upsert circuit rule", err)
@@ -98,6 +102,8 @@ func resetCircuitStateHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 		BizType              int32  `json:"biz_type"`
 		ChannelCode          string `json:"channel_code"`
 		ChannelAccountID     uint64 `json:"channel_account_id"`
+		MethodCode           string `json:"method_code"`
+		Currency             string `json:"currency"`
 		RecoverAccountStatus bool   `json:"recover_account_status"`
 		Reason               string `json:"reason"`
 	}
@@ -112,6 +118,8 @@ func resetCircuitStateHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 			BizType:              req.BizType,
 			ChannelCode:          req.ChannelCode,
 			ChannelAccountId:     req.ChannelAccountID,
+			MethodCode:           req.MethodCode,
+			Currency:             req.Currency,
 			RecoverAccountStatus: req.RecoverAccountStatus,
 			Reason:               req.Reason,
 			OperatorId:           operatorAccountID(ac),
@@ -121,6 +129,100 @@ func resetCircuitStateHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 			return
 		}
 		writeJSON(w, http.StatusOK, resp)
+	}
+}
+
+// listCircuitStatesHandler 查询实时四维状态，零样本和空列表也保留明确的汇总值。
+func listCircuitStatesHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		var bizType int64
+		if raw := q.Get("biz_type"); raw != "" {
+			var err error
+			bizType, err = strconv.ParseInt(raw, 10, 32)
+			if err != nil || bizType < 0 || bizType > 2 {
+				errx.WriteError(w, r, errx.BadRequest("biz_type must be 0, 1 or 2"))
+				return
+			}
+		}
+		resp, err := svcCtx.ChannelRpc.ListCircuitStates(r.Context(), &chpb.ListCircuitStatesReq{
+			BizType: int32(bizType), Currency: q.Get("currency"), State: q.Get("state"), Keyword: q.Get("keyword"),
+			ChannelCode: q.Get("channel_code"), MethodCode: q.Get("method_code"),
+		})
+		if err != nil {
+			writeChannelRPCError(w, r, "failed to list circuit states", err)
+			return
+		}
+		items := resp.GetItems()
+		if items == nil {
+			items = []*chpb.CircuitStateInfo{}
+		}
+		writeJSON(w, http.StatusOK, map[string]any{
+			"items": items, "total_count": resp.GetTotalCount(), "closed_count": resp.GetClosedCount(),
+			"half_open_count": resp.GetHalfOpenCount(), "open_count": resp.GetOpenCount(),
+			"weighted_success_rate": resp.GetWeightedSuccessRate(), "global_config": globalCircuitConfigJSON(resp.GetGlobalConfig()),
+		})
+	}
+}
+
+// setCircuitStateHandler 从认证上下文填充操作人，不信任请求体提供的操作人。
+func setCircuitStateHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		var req chpb.SetCircuitStateReq
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			errx.WriteError(w, r, errx.BadRequest("invalid JSON body"))
+			return
+		}
+		ac, _ := adminauth.FromContext(r.Context())
+		req.OperatorId = operatorAccountID(ac)
+		resp, err := svcCtx.ChannelRpc.SetCircuitState(r.Context(), &req)
+		if err != nil {
+			writeChannelRPCError(w, r, "failed to set circuit state", err)
+			return
+		}
+		writeJSON(w, http.StatusOK, resp)
+	}
+}
+
+func globalCircuitConfigJSON(config *chpb.GlobalCircuitConfig) map[string]any {
+	return map[string]any{
+		"window_minutes": config.GetWindowMinutes(), "min_samples": config.GetMinSamples(),
+		"min_success_rate": config.GetMinSuccessRate(), "max_consec_failures": config.GetMaxConsecFailures(),
+		"timeout_threshold_ms": config.GetTimeoutThresholdMs(), "cooldown_seconds": config.GetCooldownSeconds(),
+		"half_open_probes": config.GetHalfOpenProbes(), "recover_rate": config.GetRecoverRate(),
+		"updated_at": config.GetUpdatedAt(),
+	}
+}
+
+// getGlobalCircuitConfigHandler 返回代收和代付共用的默认阈值。
+func getGlobalCircuitConfigHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		resp, err := svcCtx.ChannelRpc.GetGlobalCircuitConfig(r.Context(), &chpb.GetGlobalCircuitConfigReq{})
+		if err != nil {
+			writeChannelRPCError(w, r, "failed to get global circuit config", err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"config": globalCircuitConfigJSON(resp.GetConfig())})
+	}
+}
+
+// saveGlobalCircuitConfigHandler 将请求体的八项阈值与已认证操作人提交到 RPC。
+func saveGlobalCircuitConfigHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		var config chpb.GlobalCircuitConfig
+		if err := json.NewDecoder(r.Body).Decode(&config); err != nil {
+			errx.WriteError(w, r, errx.BadRequest("invalid JSON body"))
+			return
+		}
+		ac, _ := adminauth.FromContext(r.Context())
+		resp, err := svcCtx.ChannelRpc.SaveGlobalCircuitConfig(r.Context(), &chpb.SaveGlobalCircuitConfigReq{
+			Config: &config, OperatorId: operatorAccountID(ac),
+		})
+		if err != nil {
+			writeChannelRPCError(w, r, "failed to save global circuit config", err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"config": globalCircuitConfigJSON(resp.GetConfig())})
 	}
 }
 

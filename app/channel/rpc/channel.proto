@@ -774,7 +774,7 @@ message CircuitRuleInfo {
   uint64 id = 1;
   string rule_code = 2;
   string rule_name = 3;
-  int32 biz_type = 4;            // 1:代收; 2:代付
+  int32 biz_type = 4;            // 0:通用; 1:代收; 2:代付
   string channel_code = 5;       // 空串表示全局默认规则
   uint64 channel_account_id = 6; // 0表示通道级
   int64 window_seconds = 7;
@@ -792,6 +792,8 @@ message CircuitRuleInfo {
   int32 status = 19;             // 1:启用; 2:禁用
   string remark = 20;
   string created_at = 21;
+  int64 timeout_threshold_ms = 22;
+  string recover_rate = 23;
 }
 
 message ListCircuitRulesReq {
@@ -825,6 +827,8 @@ message UpsertCircuitRuleReq {
   int32 status = 18;
   string remark = 19;
   uint64 operator_id = 20;
+  int64 timeout_threshold_ms = 21;
+  string recover_rate = 22;
 }
 
 message UpsertCircuitRuleResp {
@@ -839,11 +843,38 @@ message ResetCircuitStateReq {
   bool recover_account_status = 4; // true 时若账号处于熔断降级(2)则同步恢复为启用(1)
   string reason = 5;
   uint64 operator_id = 6;
+  string method_code = 7;
+  string currency = 8;
 }
 
 message ResetCircuitStateResp {
   string previous_state = 1;
   string current_state = 2;
+}
+
+// 代收、代付共用的全局默认熔断阈值。
+message GlobalCircuitConfig {
+  int64 window_minutes = 1;
+  int64 min_samples = 2;
+  string min_success_rate = 3;
+  int64 max_consec_failures = 4;
+  int64 timeout_threshold_ms = 5;
+  int64 cooldown_seconds = 6;
+  int64 half_open_probes = 7;
+  string recover_rate = 8;
+  string updated_at = 9;
+}
+
+message GetGlobalCircuitConfigReq {}
+message GetGlobalCircuitConfigResp {
+  GlobalCircuitConfig config = 1;
+}
+message SaveGlobalCircuitConfigReq {
+  GlobalCircuitConfig config = 1;
+  uint64 operator_id = 2;
+}
+message SaveGlobalCircuitConfigResp {
+  GlobalCircuitConfig config = 1;
 }
 
 message ChannelScheduleInfo {
@@ -1783,16 +1814,43 @@ message CircuitStateInfo {
   int64 cooldown_remaining_sec = 15;
   int64 half_open_passed = 16;
   int64 half_open_target = 17;
+  string channel_name = 18;
+  string adapter_code = 19;
+  string account_code = 20;
+  string account_name = 21;
+  string mid = 22;
+  int32 account_status = 23;
+  string method_code = 24;
+  string currency = 25;
+  int64 product_count = 26;
+  int64 cooldown_left_sec = 27;
+  int64 half_open_done = 28;
+  int64 half_open_total = 29;
+  string last_event = 30;
+  string updated_at = 31;
+  string matched_rule_code = 32;
+  string matched_rule_name = 33;
+  string daily_used_pct = 34; // 百分数，例如 "62.5"；未设限额时为 "-1"
+  bool has_daily_limit = 35;
 }
 
 message ListCircuitStatesReq {
   int32 biz_type = 1; // 0:全部; 1:代收; 2:代付
   string channel_code = 2;
   string state = 3;   // 空:全部; CLOSED / OPEN / HALF_OPEN
+  string currency = 4;
+  string keyword = 5;
+  string method_code = 6;
 }
 
 message ListCircuitStatesResp {
   repeated CircuitStateInfo items = 1;
+  int64 total_count = 2;
+  int64 closed_count = 3;
+  int64 half_open_count = 4;
+  int64 open_count = 5;
+  string weighted_success_rate = 6;
+  GlobalCircuitConfig global_config = 7;
 }
 
 message SetCircuitStateReq {
@@ -1805,6 +1863,8 @@ message SetCircuitStateReq {
   bool recover_account_status = 7;
   uint64 operator_id = 8;
   string reason = 9;
+  string method_code = 10;
+  string currency = 11;
 }
 
 message SetCircuitStateResp {
@@ -1958,6 +2018,8 @@ service Channel {
   rpc UpsertCircuitRule(UpsertCircuitRuleReq) returns (UpsertCircuitRuleResp);
   rpc DeleteCircuitRule(DeleteCircuitRuleReq) returns (DeleteCircuitRuleResp);
   rpc ResetCircuitState(ResetCircuitStateReq) returns (ResetCircuitStateResp);
+  rpc GetGlobalCircuitConfig(GetGlobalCircuitConfigReq) returns (GetGlobalCircuitConfigResp);
+  rpc SaveGlobalCircuitConfig(SaveGlobalCircuitConfigReq) returns (SaveGlobalCircuitConfigResp);
   rpc ListCircuitStates(ListCircuitStatesReq) returns (ListCircuitStatesResp);
   rpc SetCircuitState(SetCircuitStateReq) returns (SetCircuitStateResp);
   rpc ListChannelSchedules(ListChannelSchedulesReq) returns (ListChannelSchedulesResp);

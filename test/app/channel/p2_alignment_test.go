@@ -201,3 +201,43 @@ func TestMultiReplicaSharedCircuitAndDispatchStore(t *testing.T) {
 		t.Fatalf("expected daily used 250.50, got %s err=%v", used.String(), err)
 	}
 }
+
+// TestMultiReplicaCircuitDimensions 验证共享状态不会串币种，恢复后其他副本不会保留旧状态。
+func TestMultiReplicaCircuitDimensions(t *testing.T) {
+	shared := &dimensionCircuitStore{newMemSharedCircuitStore()}
+	first, second := governor.NewCircuitBreaker(nil), governor.NewCircuitBreaker(nil)
+	first.SetStateStore(shared)
+	second.SetStateStore(shared)
+	first.SetState(1, "CH", 42, "CARD", "USD", governor.CircuitOpen, 120, 2, decimal.Zero, "USD outage")
+	first.SetState(1, "CH", 42, "CARD", "EUR", governor.CircuitOpen, 120, 2, decimal.Zero, "EUR outage")
+	if err := second.SyncFromStore(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if got := second.Snapshot(1, "CH", 42, "CARD", "USD"); got.State != governor.CircuitOpen || got.Reason != "USD outage" {
+		t.Fatalf("USD snapshot = %+v", got)
+	}
+	first.Reset(1, "CH", 42, "CARD", "USD", "recovered")
+	if got := second.Evaluate(1, "CH", 42, "CARD", "USD"); got.Blocked {
+		t.Fatalf("USD should be recovered: %+v", got)
+	}
+	if got := second.Evaluate(1, "CH", 42, "CARD", "EUR"); !got.Blocked {
+		t.Fatalf("EUR should remain open: %+v", got)
+	}
+}
+
+type dimensionCircuitStore struct{ *memSharedCircuitStore }
+
+func (m *dimensionCircuitStore) SaveState(_ context.Context, rec governor.CircuitStateRecord) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.data[m.key(rec.BizType, rec.ChannelCode+":"+rec.MethodCode+":"+rec.Currency, rec.AccountID)] = rec
+	return nil
+}
+
+func (m *dimensionCircuitStore) LoadDimensionState(ctx context.Context, bizType int64, ch string, accID int64, method, currency string) (*governor.CircuitStateRecord, error) {
+	return m.LoadState(ctx, bizType, ch+":"+method+":"+currency, accID)
+}
+
+func (m *dimensionCircuitStore) DeleteDimensionState(ctx context.Context, bizType int64, ch string, accID int64, method, currency string) error {
+	return m.DeleteState(ctx, bizType, ch+":"+method+":"+currency, accID)
+}

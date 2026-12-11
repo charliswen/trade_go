@@ -17,6 +17,10 @@ import (
 // opsRoutes 注册平台运维与全局配置域路由（域名池管理、主域切换、批量探活、全局 KV 参数与运维审计流水）。
 func opsRoutes(svcCtx *svc.ServiceContext) []RouteSpec {
 	return []RouteSpec{
+		// 兼容尚未迁移的后台页面，域名数据和规则一律由 ops-rpc 管理。
+		{Method: http.MethodGet, Path: "/v1/channels/domains", Auth: AuthPerm, Perms: []string{perm.ChannelView}, Handler: listLegacyDomainsViaOps(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/channels/domains", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: upsertLegacyDomainViaOps(svcCtx)},
+
 		// 平台五类域名池管理
 		{Method: http.MethodGet, Path: "/v1/ops/domains", Auth: AuthPerm, Perms: []string{perm.OpsView}, Handler: listOpsDomainsHandler(svcCtx)},
 		{Method: http.MethodPost, Path: "/v1/ops/domains", Auth: AuthPerm, Perms: []string{perm.OpsDomainManage}, Handler: upsertOpsDomainHandler(svcCtx)},

@@ -2,6 +2,7 @@ package channel_test
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -172,52 +173,52 @@ func TestCircuitBreakerLifecycleAndHalfOpenRecovery(t *testing.T) {
 	}
 
 	// 1. 连续 3 次通道异常触发全量熔断
-	cb.RecordOutcome(1, "CH_A", 101, false, 1200, rules)
-	cb.RecordOutcome(1, "CH_A", 101, false, 1200, rules)
-	trOpen := cb.RecordOutcome(1, "CH_A", 101, false, 1200, rules)
+	cb.RecordOutcome(1, "CH_A", 101, "CARD", "USD", false, 1200, rules)
+	cb.RecordOutcome(1, "CH_A", 101, "CARD", "USD", false, 1200, rules)
+	trOpen := cb.RecordOutcome(1, "CH_A", 101, "CARD", "USD", false, 1200, rules)
 	if !trOpen.Changed || trOpen.ToState != governor.CircuitOpen || !trOpen.NotifyEnabled {
 		t.Fatalf("expected CLOSED->OPEN on 3rd consecutive fail, got %+v", trOpen)
 	}
 
 	// 冷却期内应 Blocked=true
-	dec := cb.Evaluate(1, "CH_A", 101)
+	dec := cb.Evaluate(1, "CH_A", 101, "CARD", "USD")
 	if !dec.Blocked || dec.State != governor.CircuitOpen {
 		t.Fatalf("expected OPEN blocked during cooldown, got %+v", dec)
 	}
 
 	// 2. 推进 31 秒进入 HALF_OPEN：仅放行 2 笔探活，第 3 笔并发拦截
 	now = now.Add(31 * time.Second)
-	p1 := cb.Evaluate(1, "CH_A", 101)
-	p2 := cb.Evaluate(1, "CH_A", 101)
-	p3 := cb.Evaluate(1, "CH_A", 101)
+	p1 := cb.Evaluate(1, "CH_A", 101, "CARD", "USD")
+	p2 := cb.Evaluate(1, "CH_A", 101, "CARD", "USD")
+	p3 := cb.Evaluate(1, "CH_A", 101, "CARD", "USD")
 	if p1.Blocked || p2.Blocked || !p3.Blocked || p1.State != governor.CircuitHalfOpen {
 		t.Fatalf("expected exactly 2 half-open probes allowed, got p1=%+v p2=%+v p3=%+v", p1, p2, p3)
 	}
 
 	// 3. 2 笔探活全部成功 -> 自动恢复 CLOSED
-	tr1 := cb.RecordOutcome(1, "CH_A", 101, true, 180, rules)
+	tr1 := cb.RecordOutcome(1, "CH_A", 101, "CARD", "USD", true, 180, rules)
 	if tr1.Changed {
 		t.Fatalf("should stay HALF_OPEN after 1/2 probes, got %+v", tr1)
 	}
-	trRec := cb.RecordOutcome(1, "CH_A", 101, true, 160, rules)
+	trRec := cb.RecordOutcome(1, "CH_A", 101, "CARD", "USD", true, 160, rules)
 	if !trRec.Changed || trRec.FromState != governor.CircuitHalfOpen || trRec.ToState != governor.CircuitClosed {
 		t.Fatalf("expected HALF_OPEN->CLOSED after 2/2 probes, got %+v", trRec)
 	}
-	if decAfter := cb.Evaluate(1, "CH_A", 101); decAfter.Blocked || decAfter.State != governor.CircuitClosed {
+	if decAfter := cb.Evaluate(1, "CH_A", 101, "CARD", "USD"); decAfter.Blocked || decAfter.State != governor.CircuitClosed {
 		t.Fatalf("expected CLOSED after recovery, got %+v", decAfter)
 	}
 
 	// 4. 命中全局高延迟降权规则：不拦截但强制降权至 5，支持人工 Reset 恢复
-	cb.RecordOutcome(1, "CH_B", 202, true, 2500, rules)
-	trDeg := cb.RecordOutcome(1, "CH_B", 202, true, 2600, rules)
+	cb.RecordOutcome(1, "CH_B", 202, "CARD", "USD", true, 2500, rules)
+	trDeg := cb.RecordOutcome(1, "CH_B", 202, "CARD", "USD", true, 2600, rules)
 	if !trDeg.Changed || trDeg.ToState != governor.CircuitOpen {
 		t.Fatalf("expected latency degrade trip, got %+v", trDeg)
 	}
-	decDeg := cb.Evaluate(1, "CH_B", 202)
+	decDeg := cb.Evaluate(1, "CH_B", 202, "CARD", "USD")
 	if decDeg.Blocked || decDeg.DegradeWeight == nil || *decDeg.DegradeWeight != 5 {
 		t.Fatalf("expected non-blocked degrade weight=5, got %+v", decDeg)
 	}
-	trReset := cb.Reset(1, "CH_B", 202, "ops manual recover")
+	trReset := cb.Reset(1, "CH_B", 202, "CARD", "USD", "ops manual recover")
 	if !trReset.Changed || trReset.ToState != governor.CircuitClosed {
 		t.Fatalf("expected manual reset to CLOSED, got %+v", trReset)
 	}
@@ -381,5 +382,134 @@ func TestChannelCostCalculatorTiersFloorCapAndSpecificity(t *testing.T) {
 	}, rules)
 	if !rReb.Matched || !rReb.IsRebate || !rReb.FeeAmount.Equal(decimal.RequireFromString("3")) {
 		t.Fatalf("expected rebate 3 with IsRebate=true, got %+v", rReb)
+	}
+}
+
+// TestCircuitFourDimensionsAndTimeout 验证相同四维共享窗口，超时边界计为失败，其他方式和币种保持独立。
+func TestCircuitFourDimensionsAndTimeout(t *testing.T) {
+	cb := governor.NewCircuitBreaker(nil)
+	rules := []governor.CircuitRuleSpec{{
+		BizType: 0, RuleCode: "DEFAULT", WindowSeconds: 300, MaxConsecFails: 2,
+		TimeoutThresholdMs: 8000, CooldownSeconds: 180, AutoRecover: true,
+		ActionType: governor.CircuitActionOpen,
+	}}
+	cb.RecordOutcome(1, " ch ", 9, " card ", " usd ", true, 8000, rules)
+	tr := cb.RecordOutcome(1, "CH", 9, "CARD", "USD", true, 8001, rules)
+	if !tr.Changed || tr.ToState != governor.CircuitOpen || tr.SampleCount != 2 || !strings.Contains(tr.Reason, "超时") {
+		t.Fatalf("expected two timeouts to trip the shared bucket: %+v", tr)
+	}
+	for _, dims := range [][2]string{{"CARD", "EUR"}, {"BANK", "USD"}} {
+		if got := cb.Snapshot(1, "CH", 9, dims[0], dims[1]); got.State != governor.CircuitClosed || got.SampleCount != 0 {
+			t.Fatalf("unexpected state in %v: %+v", dims, got)
+		}
+	}
+	if got := cb.Snapshot(2, "CH", 9, "CARD", "USD"); got.State != governor.CircuitClosed {
+		t.Fatalf("payin state leaked into payout: %+v", got)
+	}
+	cb.SetState(1, "CH", 9, "BANK", "USD", governor.CircuitOpen, 180, 5, decimal.Zero, "人工熔断")
+	cb.Reset(1, "CH", 9, "", "", "恢复全部")
+	for _, method := range []string{"CARD", "BANK"} {
+		if got := cb.Snapshot(1, "CH", 9, method, "USD"); got.State != governor.CircuitClosed || got.SampleCount != 0 {
+			t.Fatalf("MID reset missed %s: %+v", method, got)
+		}
+	}
+}
+
+// TestCircuitHalfOpenRecoveryRate 验证半开达到 80% 才恢复，读取快照不消费探活配额。
+func TestCircuitHalfOpenRecoveryRate(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		passed int
+		want   governor.CircuitState
+	}{{"four of five", 4, governor.CircuitClosed}, {"three of five", 3, governor.CircuitOpen}} {
+		t.Run(tc.name, func(t *testing.T) {
+			now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+			cb := governor.NewCircuitBreaker(func() time.Time { return now })
+			rate := decimal.RequireFromString("0.80")
+			cb.SetState(1, "CH", 9, "CARD", "USD", governor.CircuitOpen, 10, 5, rate, "人工熔断")
+			now = now.Add(9500 * time.Millisecond)
+			if got := cb.Snapshot(1, "CH", 9, "CARD", "USD"); got.CooldownLeftSec != 1 {
+				t.Fatalf("expected ceil of 0.5s: %+v", got)
+			}
+			now = now.Add(500 * time.Millisecond)
+			if got := cb.Snapshot(1, "CH", 9, "CARD", "USD"); got.State != governor.CircuitHalfOpen || got.HalfOpenDone != 0 {
+				t.Fatalf("expected half-open preview: %+v", got)
+			}
+			for i := 0; i < 5; i++ {
+				if got := cb.Evaluate(1, "CH", 9, "CARD", "USD"); got.Blocked {
+					t.Fatalf("probe %d was blocked: %+v", i, got)
+				}
+				cb.RecordOutcome(1, "CH", 9, "CARD", "USD", i < tc.passed, 10, nil)
+			}
+			if got := cb.Snapshot(1, "CH", 9, "CARD", "USD"); got.State != tc.want {
+				t.Fatalf("expected %s, got %+v", tc.want, got)
+			}
+			cb.SetState(1, "CH", 9, "CARD", "USD", governor.CircuitHalfOpen, 10, 5, rate, "人工半开")
+			cb.SetState(1, "CH", 9, "CARD", "USD", governor.CircuitClosed, 10, 5, rate, "人工恢复")
+			if got := cb.Snapshot(1, "CH", 9, "CARD", "USD"); got.State != governor.CircuitClosed || got.LastEvent != "人工恢复" || got.SampleCount != 0 {
+				t.Fatalf("expected clean manual recovery: %+v", got)
+			}
+		})
+	}
+}
+
+// TestQuotaGetDailyUsed 验证读取与累加使用同一时区切日规则，且保留精确小数。
+func TestQuotaGetDailyUsed(t *testing.T) {
+	ctx := context.Background()
+	now := time.Date(2026, 1, 1, 15, 59, 0, 0, time.UTC)
+	q := governor.NewQuotaTracker(nil, func() time.Time { return now })
+	amount := decimal.RequireFromString("1.0025")
+	if err := q.RecordUsage(ctx, governor.QuotaScopeProduct, 1, "Asia/Shanghai", amount); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := q.GetDailyUsed(ctx, governor.QuotaScopeProduct, 1, "Asia/Shanghai"); err != nil || !got.Equal(amount) {
+		t.Fatalf("expected %s, got %s (%v)", amount, got, err)
+	}
+	now = now.Add(time.Minute)
+	if got, err := q.GetDailyUsed(ctx, governor.QuotaScopeProduct, 1, "Asia/Shanghai"); err != nil || !got.IsZero() {
+		t.Fatalf("expected a new local day, got %s (%v)", got, err)
+	}
+}
+
+// TestCircuitRulePriorityAndLiveWindow 验证规则按 MID、通道、方向、通用排序，过期样本不进入快照。
+func TestCircuitRulePriorityAndLiveWindow(t *testing.T) {
+	rules := []governor.CircuitRuleSpec{
+		{BizType: 0, RuleCode: "SHARED", WindowSeconds: 5},
+		{BizType: 1, RuleCode: "PAYIN", WindowSeconds: 5},
+		{BizType: 1, ChannelCode: "CH", RuleCode: "CHANNEL", WindowSeconds: 5},
+		{BizType: 1, ChannelCode: "CH", ChannelAccountID: 9, RuleCode: "MID", WindowSeconds: 5},
+	}
+	for _, tc := range []struct {
+		bizType int64
+		channel string
+		id      int64
+		want    string
+	}{{1, "ch", 9, "MID"}, {1, "CH", 3, "CHANNEL"}, {1, "OTHER", 9, "PAYIN"}, {2, "CH", 9, "SHARED"}} {
+		if rule := governor.MatchCircuitRule(rules, tc.bizType, tc.channel, tc.id); rule == nil || rule.RuleCode != tc.want {
+			t.Fatalf("expected rule %s, got %+v", tc.want, rule)
+		}
+	}
+	now := time.Now()
+	cb := governor.NewCircuitBreaker(func() time.Time { return now })
+	cb.RecordOutcome(2, "CH", 9, "CARD", "USD", true, 10, rules)
+	now = now.Add(6 * time.Second)
+	if snap := cb.Snapshot(2, "CH", 9, "CARD", "USD"); snap.SampleCount != 0 || !snap.SuccessRate.Equal(decimal.NewFromInt(1)) {
+		t.Fatalf("expected an empty current window: %+v", snap)
+	}
+}
+
+// TestCircuitOutcomeOnDifferentReplica 验证选路和上游反馈落到不同副本时，冷却结束后的首笔反馈仍能推进手动半开。
+func TestCircuitOutcomeOnDifferentReplica(t *testing.T) {
+	now := time.Now()
+	cb := governor.NewCircuitBreaker(func() time.Time { return now })
+	cb.SetState(1, "CH", 9, "CARD", "USD", governor.CircuitOpen, 10, 2, decimal.Zero, "人工开启")
+	now = now.Add(10 * time.Second)
+	tr := cb.RecordOutcome(1, "CH", 9, "CARD", "USD", true, 10, nil)
+	if !tr.Changed || tr.ToState != governor.CircuitHalfOpen {
+		t.Fatalf("expected half-open transition from first outcome after cooldown: %+v", tr)
+	}
+	tr = cb.RecordOutcome(1, "CH", 9, "CARD", "USD", true, 10, nil)
+	if !tr.Changed || tr.ToState != governor.CircuitClosed {
+		t.Fatalf("expected recovery from two successes: %+v", tr)
 	}
 }

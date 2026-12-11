@@ -40,8 +40,8 @@ export const APP_STATUS_META: Record<number, { label: string; tone: BadgeTone }>
 };
 
 export const KYB_STATUS_META: Record<number, { label: string; tone: BadgeTone }> = {
-  0: { label: '待提交', tone: 'slate' },
-  1: { label: '审核中', tone: 'amber' },
+  0: { label: '未提交', tone: 'slate' },
+  1: { label: '待审核', tone: 'amber' },
   2: { label: '已通过', tone: 'green' },
   3: { label: '已驳回', tone: 'red' },
   4: { label: '待复审', tone: 'indigo' },

@@ -54,30 +54,51 @@ func (l *ResetCircuitStateLogic) ResetCircuitState(in *pb.ResetCircuitStateReq) 
 		}
 	}
 
+	method, currency := normalizeCircuitFilter(in.MethodCode), normalizeCircuitFilter(in.Currency)
+	if (method == "") != (currency == "") {
+		return nil, status.Error(codes.InvalidArgument, "method_code and currency must be provided together")
+	}
+	cmd := governor.CircuitStateCommand{
+		BizType: int64(in.BizType), ChannelCode: chCode, AccountID: int64(in.ChannelAccountId),
+		MethodCode: method, Currency: currency, Reason: strings.TrimSpace(in.Reason),
+		State: governor.CircuitClosed, Reset: true,
+	}
+
 	prevState := string(governor.CircuitClosed)
 	if l.svcCtx.CircuitBreaker != nil {
-		tr := l.svcCtx.CircuitBreaker.Reset(int64(in.BizType), chCode, int64(in.ChannelAccountId), strings.TrimSpace(in.Reason))
+		tr := cmd.Apply(l.svcCtx.CircuitBreaker)
 		if tr.Changed {
 			prevState = string(tr.FromState)
 		}
 	}
 
+	if err := governor.BroadcastCircuitState(l.ctx, l.svcCtx.CacheManager, cmd); err != nil {
+		l.Errorf("broadcast circuit reset: %v", err)
+	}
+
 	// 可选将处于熔断降级（status=2）的数据库 MID 账号同步恢复为启用（status=1）并热更缓存
 	if in.RecoverAccountStatus && acc != nil && acc.Status == 2 {
-		acc.Status = 1
-		if err := l.svcCtx.AccountModel.Update(l.ctx, acc); err != nil {
+		recovered, err := l.svcCtx.AccountModel.RecoverCircuitStatus(l.ctx, acc)
+		if err != nil {
 			return nil, status.Errorf(codes.Internal, "recover account status failed: %v", err)
 		}
-		if l.svcCtx.ConfigCache != nil {
+		if recovered && l.svcCtx.ConfigCache != nil {
 			_ = l.svcCtx.ConfigCache.InvalidateAccount(l.ctx, acc.AccountCode, "manual_circuit_recover")
 		}
 	}
 
 	if l.svcCtx.AuditLogModel != nil {
+		accountCode := ""
+		if acc != nil {
+			accountCode = acc.AccountCode
+		}
 		afterSnap, _ := json.Marshal(map[string]any{
 			"biz_type":               in.BizType,
 			"channel_code":           chCode,
 			"channel_account_id":     in.ChannelAccountId,
+			"account_code":           accountCode,
+			"method_code":            method,
+			"currency":               currency,
 			"previous_state":         prevState,
 			"current_state":          string(governor.CircuitClosed),
 			"recover_account_status": in.RecoverAccountStatus,

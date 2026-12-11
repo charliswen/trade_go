@@ -126,7 +126,7 @@ func (l *CreatePayoutLogic) CreatePayout(in *pb.CreatePayoutReq) (*pb.CreatePayo
 	// 并同步驱动滑动窗口熔断统计与日/月限额累计
 	stdStatus, normErr := normalizeUpstreamError(l.ctx, l.svcCtx, in.ChannelCode, 2, rawCode, stdStatus, adapterErr)
 	healthy := isChannelCallHealthy(callErr, stdStatus, normErr)
-	recordCircuitOutcome(l.ctx, l.Logger, l.svcCtx, 2, in.ChannelCode, in.AccountCode, healthy, upstreamMs)
+	recordCircuitOutcome(l.ctx, l.Logger, l.svcCtx, 2, in.ChannelCode, in.AccountCode, in.MethodCode, in.Currency, healthy, upstreamMs)
 	recordAcceptedQuotaUsage(l.ctx, l.Logger, l.svcCtx, in.AccountCode, 2, in.MethodCode, in.CountryCode, in.Currency, in.ProductId, in.ProductCode, stdStatus, amt)
 
 	t4 := time.Now().UTC()

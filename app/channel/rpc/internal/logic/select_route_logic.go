@@ -95,6 +95,12 @@ func (l *SelectRouteLogic) evaluateRouteCore(in *pb.SelectRouteReq, evalTime tim
 		return router.RouteSimulationResult{}, 0, status.Errorf(codes.InvalidArgument, "invalid amount %q", in.Amount)
 	}
 
+	if l.svcCtx.CircuitBreaker != nil {
+		if err := l.svcCtx.CircuitBreaker.SyncFromStore(l.ctx); err != nil {
+			l.Errorf("load shared circuit states: %v", err)
+		}
+	}
+
 	// 1. 解析币种最小单位小数位（默认 2，如 JPY=0 / KWD=3）
 	minorUnit := int32(2)
 	if l.svcCtx.CurrencyModel != nil {
@@ -199,61 +205,23 @@ func (l *SelectRouteLogic) evaluateRouteCore(in *pb.SelectRouteReq, evalTime tim
 			}
 		}
 
-		// 3.2 滑动窗口自动熔断与实时观测指标（dryRun=true 时只读 Snapshot，避免消耗半开探活配额）
+		// 3.2 滑动窗口熔断与实时指标，模拟演练不消耗半开名额。
 		succRate := decimal.NewFromInt(1)
 		var sampleCount, avgLatencyMs, consecFails int64
 		var circuitDegradeWeight *int64
 		circuitOpen := false
 		circuitReason := ""
 		if l.svcCtx.CircuitBreaker != nil {
-			snap := l.svcCtx.CircuitBreaker.Snapshot(int64(in.BizType), ch.ChannelCode, acc.Id)
+			snap := l.svcCtx.CircuitBreaker.Snapshot(int64(in.BizType), ch.ChannelCode, acc.Id, prod.MethodCode, prod.Currency)
 			sampleCount = snap.SampleCount
 			avgLatencyMs = snap.AvgLatencyMs
 			consecFails = snap.ConsecFails
 			if snap.SampleCount > 0 {
 				succRate = snap.SuccessRate
 			}
-			if dryRun {
-				if snap.State == governor.CircuitOpen && snap.ActionType == governor.CircuitActionOpen {
-					circuitOpen = true
-					circuitReason = snap.Reason
-				} else if (snap.State == governor.CircuitOpen || snap.State == governor.CircuitHalfOpen) && snap.ActionType == governor.CircuitActionDegrade {
-					w := snap.DegradeWeight
-					circuitDegradeWeight = &w
-				}
-			} else {
-				cDec := l.svcCtx.CircuitBreaker.Evaluate(int64(in.BizType), ch.ChannelCode, acc.Id)
-				if cDec.Transition != nil && l.svcCtx.AuditLogModel != nil {
-					trSnap, _ := json.Marshal(map[string]any{
-						"biz_type":           cDec.Transition.BizType,
-						"channel_code":       cDec.Transition.ChannelCode,
-						"channel_account_id": cDec.Transition.AccountID,
-						"currency":           currency,
-						"from_state":         cDec.Transition.FromState,
-						"to_state":           cDec.Transition.ToState,
-						"rule_code":          cDec.Transition.RuleCode,
-						"success_rate":       cDec.Transition.SuccessRate.String(),
-						"sample_count":       cDec.Transition.SampleCount,
-					})
-					_, _ = l.svcCtx.AuditLogModel.Insert(l.ctx, &model.TChannelAuditLog{
-						TargetType:    5,
-						TargetId:      acc.Id,
-						ChannelCode:   ch.ChannelCode,
-						Action:        "CIRCUIT_HALF_OPEN",
-						AfterData:     nullString(string(trSnap)),
-						TriggerSource: 1, // 1: 系统自动触发
-						Reason:        cDec.Transition.Reason,
-					})
-				}
-				if cDec.Blocked {
-					circuitOpen = true
-					circuitReason = cDec.Reason
-				}
-				if cDec.DegradeWeight != nil {
-					w := *cDec.DegradeWeight
-					circuitDegradeWeight = &w
-				}
-			}
+			dec := l.svcCtx.CircuitBreaker.Inspect(int64(in.BizType), ch.ChannelCode, acc.Id, prod.MethodCode, prod.Currency)
+			circuitOpen, circuitReason = dec.Blocked, dec.Reason
+			circuitDegradeWeight = dec.DegradeWeight
 		}
 
 		// 3.3 账号与产品日/月限额实时校验
@@ -511,6 +479,13 @@ func (l *SelectRouteLogic) evaluateRouteCore(in *pb.SelectRouteReq, evalTime tim
 		CardBIN:         cardBIN,
 		ExcludeChannels: in.ExcludeChannels,
 	}, pool, policies, rules, routePolicies, groupBindings, l.svcCtx.DispatchState, dryRun)
+
+	if !dryRun && l.svcCtx.CircuitBreaker != nil {
+		simRes.Candidates = router.AdmitCircuitCandidates(l.svcCtx.CircuitBreaker, int64(in.BizType), pool, simRes.Candidates,
+			func(accountCode string, transition governor.CircuitTransition) {
+				recordCircuitTransition(l.ctx, l.Logger, l.svcCtx, accountCode, transition)
+			})
+	}
 
 	// 若本次为级联容灾切备选路（ExcludeChannels 非空）且成功命中备通道，写入路由切换事件留痕
 	if !dryRun && len(in.ExcludeChannels) > 0 && len(simRes.Candidates) > 0 && l.svcCtx.AuditLogModel != nil {

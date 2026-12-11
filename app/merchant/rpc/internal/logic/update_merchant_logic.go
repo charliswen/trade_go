@@ -54,11 +54,16 @@ func (l *UpdateMerchantLogic) UpdateMerchant(in *pb.UpdateMerchantReq) (*pb.Upda
 		return nil, status.Errorf(codes.Internal, "query merchant failed: %v", err)
 	}
 
-	var desiredCurrencies []string
+	switches := domain.BusinessPermissions{Payin: in.PayinEnabled, Payout: in.PayoutEnabled, Withdraw: in.WithdrawEnabled}
+	explicitPermissions := in.UpdateCurrencies && len(in.CurrencyPermissions) > 0
+	var desiredCurrencies []domain.CurrencyPermission
 	if in.UpdateCurrencies {
-		desiredCurrencies, err = domain.NormalizeCurrencies(in.Currencies)
+		desiredCurrencies, err = resolveCurrencyPermissions(in.CurrencyPermissions, in.Currencies, switches)
 		if err != nil {
 			return nil, status.Error(codes.InvalidArgument, err.Error())
+		}
+		if explicitPermissions {
+			switches = domain.AggregateCurrencyPermissions(desiredCurrencies)
 		}
 	}
 
@@ -80,12 +85,27 @@ func (l *UpdateMerchantLogic) UpdateMerchant(in *pb.UpdateMerchantReq) (*pb.Upda
 	}
 	countryCode := strings.ToUpper(strings.TrimSpace(in.CountryCode))
 
-	newPayin := boolToInt64(in.PayinEnabled)
-	newPayout := boolToInt64(in.PayoutEnabled)
-	newWithdraw := boolToInt64(in.WithdrawEnabled)
+	newPayin := boolToInt64(switches.Payin)
+	newPayout := boolToInt64(switches.Payout)
+	newWithdraw := boolToInt64(switches.Withdraw)
 	newRisk := int64(in.RiskLevel)
 
 	err = l.svcCtx.DB.TransactCtx(l.ctx, func(ctx context.Context, session sqlx.Session) error {
+		beforePayin, beforePayout, beforeWithdraw, beforeRisk := current.PayinEnabled, current.PayoutEnabled, current.Withdraw, current.RiskLevel
+		if explicitPermissions {
+			// 与币种同步一起锁定主表，避免并发编辑让审计前值来自旧缓存。
+			var before struct {
+				Payin    int64 `db:"payin_enabled"`
+				Payout   int64 `db:"payout_enabled"`
+				Withdraw int64 `db:"withdraw"`
+				Risk     int64 `db:"risk_level"`
+			}
+			if err := session.QueryRowCtx(ctx, &before,
+				"SELECT payin_enabled, payout_enabled, withdraw, risk_level FROM t_merchant WHERE id = ? FOR UPDATE", current.Id); err != nil {
+				return err
+			}
+			beforePayin, beforePayout, beforeWithdraw, beforeRisk = before.Payin, before.Payout, before.Withdraw, before.Risk
+		}
 		const updateSQL = `UPDATE t_merchant SET
 			merchant_name = ?, business_type = ?, country_code = ?, timezone = ?, locale = ?,
 			email = ?, phone_code = ?, phone = ?,
@@ -102,10 +122,13 @@ func (l *UpdateMerchantLogic) UpdateMerchant(in *pb.UpdateMerchantReq) (*pb.Upda
 
 		changedFields := make([]string, 0, 8)
 		if in.UpdateCurrencies {
-			if err := syncMerchantCurrenciesTx(ctx, session, current.Id, desiredCurrencies); err != nil {
+			if err := syncMerchantCurrenciesTx(ctx, session, current.Id, desiredCurrencies, explicitPermissions, in.OperatorId); err != nil {
 				return err
 			}
 			changedFields = append(changedFields, "currencies")
+			if explicitPermissions {
+				changedFields = append(changedFields, "currency_permissions")
+			}
 		}
 		if in.UpdateGroups {
 			if err := syncMerchantGroupsTx(ctx, session, current.Id, desiredGroups); err != nil {
@@ -121,24 +144,18 @@ func (l *UpdateMerchantLogic) UpdateMerchant(in *pb.UpdateMerchantReq) (*pb.Upda
 			after  int64
 		}
 		deltas := []auditDelta{
-			{field: "payin_enabled", before: current.PayinEnabled, after: newPayin},
-			{field: "payout_enabled", before: current.PayoutEnabled, after: newPayout},
-			{field: "withdraw", before: current.Withdraw, after: newWithdraw},
-			{field: "risk_level", before: current.RiskLevel, after: newRisk},
+			{field: "payin_enabled", before: beforePayin, after: newPayin},
+			{field: "payout_enabled", before: beforePayout, after: newPayout},
+			{field: "withdraw", before: beforeWithdraw, after: newWithdraw},
+			{field: "risk_level", before: beforeRisk, after: newRisk},
 		}
 		for _, d := range deltas {
 			if d.before == d.after {
 				continue
 			}
 			changedFields = append(changedFields, d.field)
-			if _, err := session.ExecCtx(ctx,
-				`INSERT INTO t_merchant_status_log
-					(target_type, target_id, merchant_id, field_name, before_value, after_value, trigger_type, operator_id, reason)
-				 VALUES (1, ?, ?, ?, ?, ?, 2, ?, 'update merchant config')`,
-				current.Id, current.Id, d.field,
-				strconv.FormatInt(d.before, 10), strconv.FormatInt(d.after, 10),
-				in.OperatorId,
-			); err != nil {
+			if err := insertMerchantConfigAuditTx(ctx, session, current.Id, in.OperatorId, d.field,
+				strconv.FormatInt(d.before, 10), strconv.FormatInt(d.after, 10)); err != nil {
 				return err
 			}
 		}
@@ -169,40 +186,6 @@ func (l *UpdateMerchantLogic) UpdateMerchant(in *pb.UpdateMerchantReq) (*pb.Upda
 		return nil, err
 	}
 	return &pb.UpdateMerchantResp{Merchant: info}, nil
-}
-
-// syncMerchantCurrenciesTx 在事务内以软停用方式差量同步商户开通币种。
-func syncMerchantCurrenciesTx(ctx context.Context, session sqlx.Session, merchantID int64, desired []string) error {
-	var existing []string
-	if err := session.QueryRowsCtx(ctx, &existing,
-		"SELECT `currency` FROM `t_merchant_currency` WHERE `merchant_id` = ? AND `status` = 1", merchantID); err != nil {
-		return err
-	}
-	for _, ccy := range desired {
-		if _, err := session.ExecCtx(ctx,
-			"INSERT INTO t_merchant_currency (merchant_id, currency, status) VALUES (?, ?, 1) ON DUPLICATE KEY UPDATE status = 1",
-			merchantID, ccy); err != nil {
-			return err
-		}
-	}
-	_, toDisable := domain.DiffStrings(existing, desired)
-	if len(toDisable) > 0 {
-		sqlStr, args, err := dbx.Builder().
-			Update("`t_merchant_currency`").
-			Set("status", 2).
-			Where(sq.And{
-				sq.Eq{"merchant_id": merchantID},
-				sq.Eq{"currency": toDisable},
-			}).
-			ToSql()
-		if err != nil {
-			return err
-		}
-		if _, err := session.ExecCtx(ctx, sqlStr, args...); err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 // syncMerchantGroupsTx 在事务内差量增删商户-分组关联记录。

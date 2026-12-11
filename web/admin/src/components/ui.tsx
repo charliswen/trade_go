@@ -7,6 +7,7 @@ import {
   type ButtonHTMLAttributes,
   type HTMLAttributes,
   type InputHTMLAttributes,
+  type LabelHTMLAttributes,
   type ReactNode,
   type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
@@ -105,7 +106,7 @@ export function Label({
   className,
   children,
   ...props
-}: HTMLAttributes<HTMLLabelElement> & { required?: boolean }) {
+}: LabelHTMLAttributes<HTMLLabelElement> & { required?: boolean }) {
   return (
     <label className={cn('block text-xs font-semibold text-apple-ink-muted-80 mb-1.5', className)} {...props}>
       {children}
@@ -162,6 +163,7 @@ export function Select({ className, ...props }: SelectHTMLAttributes<HTMLSelectE
 }
 
 export function CountrySelect({
+  id,
   value,
   onChange,
   emptyLabel,
@@ -171,6 +173,7 @@ export function CountrySelect({
   required,
   className,
 }: {
+  id?: string;
   value: string;
   onChange: (code: string) => void;
   emptyLabel?: string;
@@ -212,6 +215,7 @@ export function CountrySelect({
 
   return (
     <Select
+      id={id}
       value={normalizedValue}
       onChange={(e) => onChange(e.target.value)}
       disabled={disabled}
@@ -240,6 +244,8 @@ export function CurrencyMultiSelect({
   options,
   placeholder = '请选择支持币种',
   disabled = false,
+  minSelected = 0,
+  label = '支持币种',
   className,
 }: {
   value: readonly string[];
@@ -247,6 +253,8 @@ export function CurrencyMultiSelect({
   options: readonly CurrencyOption[];
   placeholder?: string;
   disabled?: boolean;
+  minSelected?: number;
+  label?: string;
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -327,7 +335,7 @@ export function CurrencyMultiSelect({
   };
 
   const toggleCode = (code: string) => {
-    if (disabled) return;
+    if (disabled || (selectedSet.has(code) && selectedCodes.length <= minSelected)) return;
     markElementFormDirty(containerRef.current);
     if (selectedSet.has(code)) {
       onChange(selectedCodes.filter((c) => c !== code));
@@ -337,7 +345,7 @@ export function CurrencyMultiSelect({
   };
 
   const removeCode = (code: string) => {
-    if (disabled) return;
+    if (disabled || selectedCodes.length <= minSelected) return;
     markElementFormDirty(containerRef.current);
     onChange(selectedCodes.filter((c) => c !== code));
   };
@@ -349,7 +357,7 @@ export function CurrencyMultiSelect({
   };
 
   const handleClear = () => {
-    if (disabled) return;
+    if (disabled || minSelected > 0) return;
     markElementFormDirty(containerRef.current);
     onChange([]);
   };
@@ -360,9 +368,11 @@ export function CurrencyMultiSelect({
         role="button"
         tabIndex={disabled ? -1 : 0}
         aria-expanded={open}
+        aria-label={label}
         aria-disabled={disabled}
         onClick={toggleOpen}
         onKeyDown={(e) => {
+          if (e.target !== e.currentTarget) return;
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
             toggleOpen();
@@ -384,7 +394,7 @@ export function CurrencyMultiSelect({
                 className="inline-flex items-center gap-1 rounded-apple-xs bg-apple-canvas-parchment border border-apple-hairline px-1.5 py-0.5 text-xs font-mono font-medium text-apple-ink"
               >
                 {code}
-                {!disabled && (
+                {!disabled && selectedCodes.length > minSelected && (
                   <button
                     type="button"
                     aria-label={`移除 ${code}`}
@@ -410,12 +420,13 @@ export function CurrencyMultiSelect({
       </div>
 
       {open && !disabled && (
-        <div className="absolute left-0 right-0 z-30 mt-1 rounded-apple-lg border border-apple-hairline bg-apple-canvas shadow-[0_12px_32px_rgba(0,0,0,0.08)] overflow-hidden">
+        <div className="absolute left-0 right-0 z-30 mt-apple-xxs rounded-apple-lg border border-apple-hairline bg-apple-canvas overflow-hidden">
           <div className="p-2 border-b border-apple-divider-soft space-y-1.5">
             <div className="relative">
               <Search className="h-3.5 w-3.5 text-apple-ink-muted-48 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
+                aria-label="搜索币种编码或名称"
                 data-dirty-ignore="true"
                 value={keyword}
                 onChange={(e) => setKeyword(e.target.value)}
@@ -433,13 +444,13 @@ export function CurrencyMultiSelect({
                 >
                   全选
                 </button>
-                <button
+                {minSelected === 0 && <button
                   type="button"
                   onClick={handleClear}
                   className="text-apple-ink-muted-48 hover:text-apple-ink cursor-pointer"
                 >
                   清空
-                </button>
+                </button>}
               </div>
             </div>
           </div>
@@ -454,6 +465,8 @@ export function CurrencyMultiSelect({
                   <button
                     key={opt.code}
                     type="button"
+                    aria-pressed={checked}
+                    disabled={checked && selectedCodes.length <= minSelected}
                     onClick={() => toggleCode(opt.code)}
                     className={cn(
                       'w-full flex items-center justify-between gap-2 rounded-apple-sm px-2.5 py-1.5 text-xs text-left transition-colors cursor-pointer',

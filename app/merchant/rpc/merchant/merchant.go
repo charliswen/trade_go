@@ -60,12 +60,15 @@ type (
 	ListMerchantUsersResp           = pb.ListMerchantUsersResp
 	ListMerchantsReq                = pb.ListMerchantsReq
 	ListMerchantsResp               = pb.ListMerchantsResp
+	GetMerchantSummaryReq           = pb.GetMerchantSummaryReq
+	GetMerchantSummaryResp          = pb.GetMerchantSummaryResp
 	ListReferrersReq                = pb.ListReferrersReq
 	ListReferrersResp               = pb.ListReferrersResp
 	MerchantAppInfo                 = pb.MerchantAppInfo
 	MerchantBatchTaskInfo           = pb.MerchantBatchTaskInfo
 	MerchantBatchTaskItemInfo       = pb.MerchantBatchTaskItemInfo
 	MerchantConfigTemplateInfo      = pb.MerchantConfigTemplateInfo
+	MerchantCurrencyPermission      = pb.MerchantCurrencyPermission
 	MerchantCurrencyConfig          = pb.MerchantCurrencyConfig
 	MerchantGroupBrief              = pb.MerchantGroupBrief
 	MerchantGroupInfo               = pb.MerchantGroupInfo
@@ -107,6 +110,7 @@ type (
 		CreateMerchant(ctx context.Context, in *CreateMerchantReq, opts ...grpc.CallOption) (*CreateMerchantResp, error)
 		GetMerchant(ctx context.Context, in *GetMerchantReq, opts ...grpc.CallOption) (*GetMerchantResp, error)
 		ListMerchants(ctx context.Context, in *ListMerchantsReq, opts ...grpc.CallOption) (*ListMerchantsResp, error)
+		GetMerchantSummary(ctx context.Context, in *GetMerchantSummaryReq, opts ...grpc.CallOption) (*GetMerchantSummaryResp, error)
 		UpdateMerchantStatus(ctx context.Context, in *UpdateMerchantStatusReq, opts ...grpc.CallOption) (*UpdateMerchantStatusResp, error)
 		BindReferrer(ctx context.Context, in *BindReferrerReq, opts ...grpc.CallOption) (*BindReferrerResp, error)
 		UnbindReferrer(ctx context.Context, in *UnbindReferrerReq, opts ...grpc.CallOption) (*UnbindReferrerResp, error)
@@ -166,6 +170,11 @@ func (m *defaultMerchant) GetMerchant(ctx context.Context, in *GetMerchantReq, o
 func (m *defaultMerchant) ListMerchants(ctx context.Context, in *ListMerchantsReq, opts ...grpc.CallOption) (*ListMerchantsResp, error) {
 	client := pb.NewMerchantClient(m.cli.Conn())
 	return client.ListMerchants(ctx, in, opts...)
+}
+
+func (m *defaultMerchant) GetMerchantSummary(ctx context.Context, in *GetMerchantSummaryReq, opts ...grpc.CallOption) (*GetMerchantSummaryResp, error) {
+	client := pb.NewMerchantClient(m.cli.Conn())
+	return client.GetMerchantSummary(ctx, in, opts...)
 }
 
 func (m *defaultMerchant) UpdateMerchantStatus(ctx context.Context, in *UpdateMerchantStatusReq, opts ...grpc.CallOption) (*UpdateMerchantStatusResp, error) {

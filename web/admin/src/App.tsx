@@ -16,6 +16,7 @@ import { FinanceOperationsPage } from '@/pages/FinanceOperationsPage';
 import { FinanceSettlementPage } from '@/pages/FinanceSettlementPage';
 import { IMPage } from '@/pages/IMPage';
 import { MerchantCreatePage } from '@/pages/MerchantCreatePage';
+import { MerchantDetailPage } from '@/pages/MerchantDetailPage';
 import { MerchantGroupRoutingPage } from '@/pages/MerchantGroupRoutingPage';
 import { MerchantsPage } from '@/pages/MerchantsPage';
 import { MerchantTemplatesPage } from '@/pages/MerchantTemplatesPage';
@@ -35,6 +36,7 @@ const routeTree = (
     <Route path="/merchants/groups/routing" element={<MerchantGroupRoutingPage />} />
     <Route path="/merchants/referrers" element={<ReferrersPage />} />
     <Route path="/merchants/templates" element={<MerchantTemplatesPage />} />
+    <Route path="/merchants/:id" element={<MerchantDetailPage />} />
     <Route path="/access" element={<AccessSecurityPage />} />
 
     {/* 交易与售后 */}

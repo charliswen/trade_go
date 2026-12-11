@@ -1,6 +1,6 @@
 # trade_go 跨条线 Proto 与异步事件契约规范（v1 冻结版）
 
-> **适用范围**：开发 A（交易履约与资金清算线：`gateway` / `payin` / `payout` / `ledger` / `webhook` / `notify`）与开发 B（商户生态、渠道路由与运营治理线：`merchant` / `portal` / `channel` / `ops` / `risk` / `analytics` / `im`）之间的 **4 组唯一交界面**。  
+> **适用范围**：开发 A（交易履约与资金清算线：`gateway` / `payin` / `payout` / `ledger` / `webhook` / `notify`）与开发 B（商户生态、渠道路由与运营治理线：`merchant` / `portal` / `channel` / `ops` / `risk` / `analytics` / `im`）之间的 **4 组唯一交界面**。
 > **变更红线**：跨条线严禁直连对方数据库，严禁修改/复用已占用的 Proto Tag 与枚举值；所有扩展必须严格向后兼容（只增不删、新增字段允许零值降级）。
 
 ---

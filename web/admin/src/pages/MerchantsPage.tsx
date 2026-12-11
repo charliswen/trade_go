@@ -1,660 +1,316 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { formatDateTime } from '@trade/shared';
-import {
-  Building2,
-  Check,
-  Copy,
-  FolderKanban,
-  Plus,
-  RefreshCw,
-  RotateCcw,
-  Search,
-  ShieldCheck,
-  SlidersHorizontal,
-} from 'lucide-react';
-import {
-  adminApi,
-  type MerchantGroupInfo,
-  type MerchantInfo,
-} from '@/lib/api';
-import {
-  Alert,
-  Badge,
-  Button,
-  Card,
-  Input,
-  PageHeader,
-  PaginationBar,
-  Select,
-} from '@/components/ui';
-import { cn } from '@/lib/cn';
-import {
-  copyToClipboard,
-  FALLBACK_CURRENCIES,
-  MERCHANT_STATUS_META,
-  MERCHANT_TYPE_META,
-} from '@/components/merchants/constants';
-import {
-  CredentialModal,
-  type CredentialDisplayItem,
-} from '@/components/merchants/CredentialModal';
+import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Building2, FolderKanban, Plus, RefreshCw, RotateCcw, ShieldCheck, Wallet } from 'lucide-react';
+import { Alert, Badge, Button, Card, Input, PageHeader, PaginationBar, Select } from '@/components/ui';
 import { MerchantAuditLogsPanel } from '@/components/merchants/MerchantAuditLogsPanel';
-import { MerchantDetailDrawer } from '@/components/merchants/MerchantDetailDrawer';
 import { MerchantGroupsDrawer } from '@/components/merchants/MerchantGroupsDrawer';
+import { MerchantOverviewStats } from '@/components/merchants/MerchantOverviewStats';
+import { MerchantOverviewTable } from '@/components/merchants/MerchantOverviewTable';
+import { MerchantStatusModal, MERCHANT_STATUS_ORDER } from '@/components/merchants/MerchantStatusModal';
+import { FALLBACK_CURRENCIES, MERCHANT_STATUS_META } from '@/components/merchants/constants';
+import { adminApi, type ListMerchantsOverviewResp, type MerchantGroupInfo, type MerchantInfo } from '@/lib/api';
+import { cn } from '@/lib/cn';
+
+const DEFAULT_FILTERS = {
+  keyword: '',
+  merchantType: 0,
+  status: 0,
+  groupId: 0,
+  currency: '',
+  agentPath: '',
+};
+
+const SOURCE_LABELS: Record<string, string> = {
+  merchant_summary: '商户统计',
+  ledger: '账务',
+  payin: '代收',
+  payout: '代付',
+  channel: '通道',
+};
+
+const VIEWS = [
+  { key: 'list', label: '商户档案列表', icon: Building2 },
+  { key: 'logs', label: '全局操作审计日志', icon: ShieldCheck },
+] as const;
 
 export function MerchantsPage() {
   const navigate = useNavigate();
-  const [viewMode, setViewMode] = useState<'list' | 'logs'>('list');
-  // 筛选与分页条件
+  const [view, setView] = useState<'list' | 'logs'>('list');
   const [keywordInput, setKeywordInput] = useState('');
-  const [debouncedKeyword, setDebouncedKeyword] = useState('');
-  const [merchantType, setMerchantType] = useState<number>(0);
-  const [statusFilter, setStatusFilter] = useState<number>(0);
-  const [groupId, setGroupId] = useState<number>(0);
-  const [currency, setCurrency] = useState<string>('');
-  const [agentPathId, setAgentPathId] = useState<number>(0);
-  const [page, setPage] = useState<number>(1);
-  const [pageSize, setPageSize] = useState<number>(20);
+  const [filters, setFilters] = useState(DEFAULT_FILTERS);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
+  const [overviewVersion, setOverviewVersion] = useState(0);
+  const [referenceVersion, setReferenceVersion] = useState(0);
 
-  // 主列表状态
-  const [items, setItems] = useState<MerchantInfo[]>([]);
-  const [total, setTotal] = useState<number>(0);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string>('');
-  const [copiedNo, setCopiedNo] = useState<string>('');
-
-  // 引用字典数据（分组、代理线、币种）
+  const [overview, setOverview] = useState<ListMerchantsOverviewResp>();
+  const [loading, setLoading] = useState(true);
+  const [loadingReferences, setLoadingReferences] = useState(true);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [groups, setGroups] = useState<MerchantGroupInfo[]>([]);
   const [agents, setAgents] = useState<MerchantInfo[]>([]);
-  const [currencyOptions, setCurrencyOptions] = useState<string[]>(FALLBACK_CURRENCIES);
+  const [currencyOptions, setCurrencyOptions] = useState(FALLBACK_CURRENCIES);
 
-  // 弹窗与抽屉状态
   const [showGroupsDrawer, setShowGroupsDrawer] = useState(false);
-  const [selectedMerchantId, setSelectedMerchantId] = useState<number | null>(null);
-  const [credentialModal, setCredentialModal] = useState<{
-    open: boolean;
-    title: string;
-    subtitle?: string;
-    items: CredentialDisplayItem[];
-  }>({ open: false, title: '', items: [] });
+  const [statusMerchant, setStatusMerchant] = useState<MerchantInfo | null>(null);
 
-  // 搜索防抖
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setDebouncedKeyword(keywordInput.trim());
-      setPage(1);
-    }, 300);
-    return () => window.clearTimeout(timer);
-  }, [keywordInput]);
-
-  const loadReferenceData = useCallback(async () => {
-    const [groupRes, agentRes, curRes] = await Promise.allSettled([
-      adminApi.listMerchantGroups({ page: 1, page_size: 100 }),
-      adminApi.listMerchants({ merchant_type: 1, page: 1, page_size: 100 }),
-      adminApi.listCurrencies({ status: 1 }),
-    ]);
-
-    if (groupRes.status === 'fulfilled') {
-      setGroups(groupRes.value.items ?? []);
-    }
-    if (agentRes.status === 'fulfilled') {
-      setAgents(agentRes.value.items ?? []);
-    }
-    if (curRes.status === 'fulfilled') {
-      const apiCodes = (curRes.value.items ?? []).map((c) => c.code).filter(Boolean);
-      setCurrencyOptions(Array.from(new Set([...apiCodes, ...FALLBACK_CURRENCIES])));
-    }
-  }, []);
-
-  const loadMerchants = useCallback(async () => {
-    setLoading(true);
-    setError('');
-    try {
-      const res = await adminApi.listMerchants({
-        page,
-        page_size: pageSize,
-        merchant_type: merchantType || undefined,
-        status: statusFilter || undefined,
-        group_id: groupId || undefined,
-        currency: currency || undefined,
-        agent_path_id: agentPathId || undefined,
-        keyword: debouncedKeyword || undefined,
-      });
-      setItems(res.items ?? []);
-      setTotal(res.total ?? 0);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : '加载商户列表失败');
-    } finally {
-      setLoading(false);
-    }
-  }, [page, pageSize, merchantType, statusFilter, groupId, currency, agentPathId, debouncedKeyword]);
-
-  useEffect(() => {
-    void loadReferenceData();
-  }, [loadReferenceData]);
-
-  useEffect(() => {
-    void loadMerchants();
-  }, [loadMerchants]);
-
-  const hasActiveFilters = Boolean(
-    keywordInput.trim() || merchantType || statusFilter || groupId || currency || agentPathId,
-  );
-
-  const resetFilters = () => {
-    setKeywordInput('');
-    setDebouncedKeyword('');
-    setMerchantType(0);
-    setStatusFilter(0);
-    setGroupId(0);
-    setCurrency('');
-    setAgentPathId(0);
+  const setListFilters = (update: Partial<typeof DEFAULT_FILTERS>) => {
+    setFilters((current) => ({ ...current, ...update }));
     setPage(1);
   };
 
-  const handleCopyNo = async (e: React.MouseEvent, no: string) => {
-    e.stopPropagation();
-    const ok = await copyToClipboard(no);
-    if (ok) {
-      setCopiedNo(no);
-      window.setTimeout(() => {
-        setCopiedNo((prev) => (prev === no ? '' : prev));
-      }, 1500);
-    }
+  useEffect(() => {
+    const keyword = keywordInput.trim();
+    if (keyword === filters.keyword) return;
+    const timer = window.setTimeout(() => {
+      setFilters((current) => ({ ...current, keyword }));
+      setPage(1);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [keywordInput, filters.keyword]);
+
+  useEffect(() => {
+    let ignore = false;
+    setLoadingReferences(true);
+    void Promise.allSettled([
+      adminApi.listMerchantGroups({ page: 1, page_size: 100 }),
+      adminApi.listMerchants({ merchant_type: 1, page: 1, page_size: 100 }),
+      adminApi.listCurrencies({ status: 1 }),
+    ]).then(([groupResult, agentResult, currencyResult]) => {
+      if (ignore) return;
+      if (groupResult.status === 'fulfilled') setGroups(groupResult.value.items ?? []);
+      if (agentResult.status === 'fulfilled') setAgents(agentResult.value.items ?? []);
+      if (currencyResult.status === 'fulfilled') {
+        const codes = (currencyResult.value.items ?? []).map(({ code }) => code).filter(Boolean);
+        setCurrencyOptions(codes.length ? [...new Set(codes)] : FALLBACK_CURRENCIES);
+      }
+      setLoadingReferences(false);
+    });
+    return () => { ignore = true; };
+  }, [referenceVersion]);
+
+  useEffect(() => {
+    let ignore = false;
+    setLoading(true);
+    setError('');
+    const agentScope = filters.agentPath === 'DIRECT'
+      ? { direct_only: true }
+      : filters.agentPath ? { agent_path_id: Number(filters.agentPath) } : {};
+
+    void adminApi.listMerchantsOverview({
+      page,
+      page_size: pageSize,
+      merchant_type: filters.merchantType || undefined,
+      status: filters.status || undefined,
+      group_id: filters.groupId || undefined,
+      currency: filters.currency || undefined,
+      keyword: filters.keyword || undefined,
+      ...agentScope,
+    }).then((result) => {
+      if (ignore) return;
+      setOverview(result);
+      const lastPage = Math.max(1, Math.ceil(result.total / pageSize));
+      if (page > lastPage) setPage(lastPage);
+    }).catch((err: unknown) => {
+      if (ignore) return;
+      setOverview(undefined);
+      setError(err instanceof Error ? err.message : '加载商户列表失败');
+    }).finally(() => {
+      if (!ignore) setLoading(false);
+    });
+
+    return () => { ignore = true; };
+  }, [page, pageSize, filters, overviewVersion]);
+
+  const refreshAll = () => {
+    setOverviewVersion((current) => current + 1);
+    setReferenceVersion((current) => current + 1);
   };
 
-  const visibleItems = items.filter((m) => m.merchant_type !== 3);
-  const displayTotal =
-    merchantType === 0 ? Math.max(0, total - (items.length - visibleItems.length)) : total;
+  const resetFilters = () => {
+    setKeywordInput('');
+    setFilters(DEFAULT_FILTERS);
+    setPage(1);
+  };
+
+  const items = overview?.items ?? [];
+  const summary = overview?.summary;
+  const degradedSources = overview?.degraded_sources ?? [];
+  const summaryReady = Boolean(summary) && !degradedSources.includes('merchant_summary');
+  const pendingKybId = summaryReady ? summary?.first_pending_kyb_merchant_id ?? 0 : 0;
+  const refreshing = loading || loadingReferences;
 
   return (
-    <div className="space-y-5 py-6">
+    <div className="space-y-apple-lg py-apple-lg">
       <PageHeader
-        eyebrow={
-          <Badge tone="cyan" dot>
-            Downstream Merchants · {displayTotal}
-          </Badge>
-        }
-        title="下游商户 / 代理"
-        subtitle="管理商户主体入驻、代理层级、开通币种、商户分组及门户安全策略"
-        actions={
-          <>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => setShowGroupsDrawer(true)}
-            >
-              <FolderKanban className="h-3.5 w-3.5" />
-              商户分组管理
-              <Badge tone="slate" className="ml-0.5 px-1.5 py-0 text-[10px]">
-                {groups.length}
-              </Badge>
+        eyebrow={<Badge tone="indigo" dot>DOWNSTREAM MERCHANTS &amp; AGENTS</Badge>}
+        title="商户列表"
+        subtitle="统一管理下游商户与代理入驻、账户余额、业务开关、KYB 合规审核、收付费率与 API 密钥；点击行打开商户全景工作台。"
+        className="gap-apple-sm"
+        actions={(
+          <div className="flex flex-wrap items-center gap-apple-xs">
+            <Button type="button" variant="secondary" size="sm" onClick={() => setShowGroupsDrawer(true)}>
+              <FolderKanban className="size-apple-md" aria-hidden="true" />商户组管理 ({groups.length})
             </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => {
-                void loadMerchants();
-                void loadReferenceData();
-              }}
-              disabled={loading}
-            >
-              <RefreshCw className={cn('h-3.5 w-3.5', loading && 'animate-spin')} />
-              刷新
+            <Button type="button" variant="secondary" size="sm" onClick={() => navigate('/finance/operations')}>
+              <Wallet className="size-apple-md" aria-hidden="true" />资金调拨
             </Button>
-            <Link to="/merchants/new">
-              <Button size="sm">
-                <Plus className="h-3.5 w-3.5" />
-                新增商户 / 代理
-              </Button>
-            </Link>
-          </>
-        }
+            <Button type="button" variant="secondary" size="sm" disabled={refreshing} onClick={refreshAll}>
+              <RefreshCw className={cn('size-apple-md', refreshing && 'motion-safe:animate-spin')} aria-hidden="true" />刷新
+            </Button>
+            <Button type="button" size="sm" onClick={() => navigate('/merchants/new')}>
+              <Plus className="size-apple-md" aria-hidden="true" />新增商户 / 代理
+            </Button>
+          </div>
+        )}
       />
 
+      {degradedSources.length > 0 && (
+        <Alert tone="amber" className="px-apple-md py-apple-xs text-apple-fine-print">
+          部分数据暂不可用或已回退（{degradedSources.map((source) => SOURCE_LABELS[source] ?? source).join('、')}），商户档案仍可查看。
+        </Alert>
+      )}
       {error && <Alert tone="red">{error}</Alert>}
+      {notice && <Alert tone="green">{notice}</Alert>}
 
-      {/* 页面视图切换：商户档案列表 / 全局审计日志 */}
-      <div className="flex gap-1.5 rounded-xl border border-slate-200 bg-white p-1.5 shadow-2xs w-fit">
-        <button
-          type="button"
-          onClick={() => setViewMode('list')}
-          className={cn(
-            'inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-medium transition-all cursor-pointer',
-            viewMode === 'list'
-              ? 'bg-slate-900 text-white shadow-xs'
-              : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
-          )}
-        >
-          <Building2 className="h-3.5 w-3.5" />
-          <span>商户档案列表</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setViewMode('logs')}
-          className={cn(
-            'inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-medium transition-all cursor-pointer',
-            viewMode === 'logs'
-              ? 'bg-slate-900 text-white shadow-xs'
-              : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
-          )}
-        >
-          <ShieldCheck className="h-3.5 w-3.5" />
-          <span>全局审计日志</span>
-        </button>
+      <MerchantOverviewStats
+        summary={summary}
+        summaryReady={summaryReady}
+        onFilterFrozen={() => {
+          setView('list');
+          setListFilters({ status: 3 });
+        }}
+        onReviewKyb={() => navigate(pendingKybId > 0 ? `/merchants/${pendingKybId}?tab=kyb` : '/merchants/templates?tab=kyb')}
+      />
+
+      <div
+        role="group"
+        aria-label="商户列表视图"
+        className="inline-flex flex-wrap items-center gap-apple-xxs rounded-apple-pill bg-apple-canvas-parchment p-apple-xxs"
+      >
+        {VIEWS.map(({ key, label, icon: Icon }) => (
+          <Button
+            key={key}
+            type="button"
+            size="sm"
+            variant={key === view ? 'primary' : 'ghost'}
+            aria-pressed={key === view}
+            onClick={() => setView(key)}
+          >
+            <Icon className="size-apple-md" aria-hidden="true" />{label}
+          </Button>
+        ))}
       </div>
 
-      {viewMode === 'logs' ? (
-        <MerchantAuditLogsPanel merchants={items} />
-      ) : (
+      {view === 'logs' ? <MerchantAuditLogsPanel merchants={items.map(({ merchant }) => merchant)} /> : (
         <>
-          {/* 组合筛选栏 */}
-      <Card className="p-4">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
-          <div className="relative lg:col-span-2">
-            <Search className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <Input
-              placeholder="搜索商户号 / 名称 / 邮箱..."
-              value={keywordInput}
-              onChange={(e) => setKeywordInput(e.target.value)}
-              className="pl-8"
-            />
-          </div>
-
-          <Select
-            value={merchantType}
-            onChange={(e) => {
-              setMerchantType(Number(e.target.value));
-              setPage(1);
-            }}
-          >
-            <option value={0}>主体类型：全部</option>
-            <option value={2}>商户</option>
-            <option value={1}>代理</option>
-          </Select>
-
-          <Select
-            value={statusFilter}
-            onChange={(e) => {
-              setStatusFilter(Number(e.target.value));
-              setPage(1);
-            }}
-          >
-            <option value={0}>状态：全部</option>
-            <option value={1}>正常</option>
-            <option value={2}>禁用</option>
-            <option value={3}>冻结</option>
-            <option value={5}>观察</option>
-            <option value={6}>限流</option>
-            <option value={4}>注销</option>
-          </Select>
-
-          <Select
-            value={groupId}
-            onChange={(e) => {
-              setGroupId(Number(e.target.value));
-              setPage(1);
-            }}
-          >
-            <option value={0}>分组：全部</option>
-            {groups.map((g) => (
-              <option key={g.id} value={g.id}>
-                {g.group_name} ({g.group_code})
-              </option>
-            ))}
-          </Select>
-
-          <Select
-            value={currency}
-            onChange={(e) => {
-              setCurrency(e.target.value);
-              setPage(1);
-            }}
-          >
-            <option value="">币种：全部</option>
-            {currencyOptions.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </Select>
-        </div>
-
-        {(agents.length > 0 || hasActiveFilters) && (
-          <div className="mt-2.5 pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <span className="inline-flex items-center gap-1 text-xs text-slate-500">
-                <SlidersHorizontal className="h-3.5 w-3.5" />
-                代理线筛选：
-              </span>
+          <Card className="space-y-apple-xs p-apple-md">
+            <div className="grid grid-cols-1 gap-apple-xs sm:grid-cols-2 lg:grid-cols-6">
+              <Input
+                type="search"
+                aria-label="搜索商户号、名称或邮箱"
+                placeholder="搜索商户号 / 名称 / 邮箱..."
+                className="min-w-0 rounded-apple-pill px-apple-sm text-apple-caption"
+                value={keywordInput}
+                onChange={(event) => setKeywordInput(event.target.value)}
+              />
               <Select
-                value={agentPathId}
-                onChange={(e) => {
-                  setAgentPathId(Number(e.target.value));
-                  setPage(1);
-                }}
-                className="h-8 w-56 text-xs"
+                aria-label="主体类型"
+                value={filters.merchantType}
+                onChange={(event) => setListFilters({ merchantType: Number(event.target.value) })}
               >
-                <option value={0}>全部代理层级</option>
-                {agents.map((ag) => (
-                  <option key={ag.id} value={ag.id}>
-                    {ag.merchant_no} · {ag.merchant_name}
-                  </option>
+                <option value={0}>主体类型：全部</option>
+                <option value={2}>普通商户</option>
+                <option value={1}>代理商</option>
+              </Select>
+              <Select
+                aria-label="商户状态"
+                value={filters.status}
+                onChange={(event) => setListFilters({ status: Number(event.target.value) })}
+              >
+                <option value={0}>状态：全部</option>
+                {MERCHANT_STATUS_ORDER.map((value) => (
+                  <option key={value} value={value}>{MERCHANT_STATUS_META[value].label}</option>
+                ))}
+              </Select>
+              <Select
+                aria-label="分组"
+                value={filters.groupId}
+                onChange={(event) => setListFilters({ groupId: Number(event.target.value) })}
+              >
+                <option value={0}>分组：全部</option>
+                {groups.map((group) => <option key={group.id} value={group.id}>{group.group_name}</option>)}
+              </Select>
+              <Select
+                aria-label="开通币种"
+                value={filters.currency}
+                onChange={(event) => setListFilters({ currency: event.target.value })}
+              >
+                <option value="">开通币种：全部</option>
+                {currencyOptions.map((code) => <option key={code} value={code}>{code}</option>)}
+              </Select>
+              <Select
+                aria-label="代理线"
+                value={filters.agentPath}
+                onChange={(event) => setListFilters({ agentPath: event.target.value })}
+              >
+                <option value="">代理线：全部</option>
+                <option value="DIRECT">直属平台</option>
+                {agents.map((agent) => (
+                  <option key={agent.id} value={String(agent.id)}>{agent.merchant_no} · {agent.merchant_name}</option>
                 ))}
               </Select>
             </div>
-
-            {hasActiveFilters && (
-              <Button variant="ghost" size="sm" onClick={resetFilters}>
-                <RotateCcw className="h-3.5 w-3.5" />
-                重置筛选
+            <div className="flex flex-wrap items-center justify-between gap-apple-xs text-apple-fine-print text-apple-ink-muted-48">
+              <span>点击任意商户行，打开该商户的基础配置页</span>
+              <Button type="button" variant="secondary" size="sm" onClick={resetFilters}>
+                <RotateCcw className="size-apple-sm" aria-hidden="true" />重置筛选
               </Button>
-            )}
-          </div>
-        )}
-      </Card>
+            </div>
+          </Card>
 
-      {/* 商户主表 */}
-      <Card className="overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm text-left">
-            <thead className="bg-slate-50/90 border-b border-slate-200 text-xs font-medium text-slate-500">
-              <tr>
-                <th className="px-4 py-3">商户号 / 主体名称</th>
-                <th className="px-4 py-3">类型 / 国家</th>
-                <th className="px-4 py-3">上级代理</th>
-                <th className="px-4 py-3">所属分组</th>
-                <th className="px-4 py-3">开通币种</th>
-                <th className="px-4 py-3">业务能力</th>
-                <th className="px-4 py-3">状态</th>
-                <th className="px-4 py-3">创建时间</th>
-                <th className="px-4 py-3 text-right">操作</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {loading ? (
-                <tr>
-                  <td colSpan={9} className="px-4 py-12 text-center text-slate-500">
-                    加载商户数据中...
-                  </td>
-                </tr>
-              ) : visibleItems.length === 0 ? (
-                <tr>
-                  <td colSpan={9} className="px-4 py-12 text-center text-slate-500">
-                    <div className="flex flex-col items-center gap-2">
-                      <Building2 className="h-7 w-7 text-slate-300" />
-                      <span>暂无符合条件的商户数据</span>
-                      {hasActiveFilters && (
-                        <Button variant="secondary" size="sm" onClick={resetFilters}>
-                          清空筛选条件
-                        </Button>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ) : (
-                visibleItems.map((m) => {
-                  const mType = m.merchant_type ?? 2;
-                  const typeMeta = MERCHANT_TYPE_META[mType] ?? {
-                    label: `类型 ${mType}`,
-                    tone: 'slate' as const,
-                  };
-                  const st = m.status ?? 1;
-                  const stMeta = MERCHANT_STATUS_META[st] ?? {
-                    label: `状态 ${st}`,
-                    tone: 'slate' as const,
-                  };
-                  const mCurrencies = m.currencies ?? [];
-                  const mGroups = m.groups ?? [];
-                  const payin = Boolean(m.payin_enabled);
-                  const payout = Boolean(m.payout_enabled);
-                  const withdraw = Boolean(m.withdraw_enabled);
-
-                  return (
-                    <tr
-                      key={m.id}
-                      onClick={() => setSelectedMerchantId(m.id)}
-                      className="hover:bg-slate-50/90 transition-colors cursor-pointer group"
-                    >
-                      <td className="px-4 py-3.5">
-                        <div className="flex items-center gap-1.5">
-                          <span className="font-mono text-xs font-semibold text-sky-700">
-                            {m.merchant_no}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={(e) => void handleCopyNo(e, m.merchant_no)}
-                            title="复制商户号"
-                            className="p-1 rounded text-slate-400 hover:text-slate-700 hover:bg-slate-100 opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
-                          >
-                            {copiedNo === m.merchant_no ? (
-                              <Check className="h-3 w-3 text-emerald-600" />
-                            ) : (
-                              <Copy className="h-3 w-3" />
-                            )}
-                          </button>
-                        </div>
-                        <div className="font-medium text-slate-900 mt-0.5 max-w-[200px] truncate">
-                          {m.merchant_name}
-                        </div>
-                        {m.email && (
-                          <div className="text-[11px] text-slate-400 truncate max-w-[200px]">
-                            {m.email}
-                          </div>
-                        )}
-                      </td>
-
-                      <td className="px-4 py-3.5">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <Badge tone={typeMeta.tone}>{typeMeta.label}</Badge>
-                          {m.country_code && <Badge tone="slate">{m.country_code}</Badge>}
-                        </div>
-                        {m.business_type && (
-                          <div className="text-[11px] font-mono text-slate-400 mt-1">
-                            {m.business_type}
-                          </div>
-                        )}
-                      </td>
-
-                      <td className="px-4 py-3.5 text-xs">
-                        {m.agent_no ? (
-                          <div>
-                            <div className="font-mono text-slate-700">{m.agent_no}</div>
-                            {m.agent_name && (
-                              <div className="text-[11px] text-slate-400 truncate max-w-[140px]">
-                                {m.agent_name}
-                              </div>
-                            )}
-                          </div>
-                        ) : (
-                          <span className="text-slate-400">直属平台</span>
-                        )}
-                      </td>
-
-                      <td className="px-4 py-3.5">
-                        {mGroups.length === 0 ? (
-                          <span className="text-xs text-slate-400">-</span>
-                        ) : (
-                          <div className="flex flex-wrap gap-1 max-w-[160px]">
-                            {mGroups.slice(0, 2).map((g) => (
-                              <Badge key={g.id} tone="indigo" className="text-[11px] px-2 py-0">
-                                {g.group_name}
-                              </Badge>
-                            ))}
-                            {mGroups.length > 2 && (
-                              <Badge tone="slate" className="text-[11px] px-1.5 py-0">
-                                +{mGroups.length - 2}
-                              </Badge>
-                            )}
-                          </div>
-                        )}
-                      </td>
-
-                      <td className="px-4 py-3.5">
-                        {mCurrencies.length === 0 ? (
-                          <span className="text-xs text-slate-400">-</span>
-                        ) : (
-                          <div className="flex flex-wrap gap-1 max-w-[150px]">
-                            {mCurrencies.slice(0, 3).map((cur) => (
-                              <span
-                                key={cur}
-                                className="inline-flex items-center rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-mono font-medium text-slate-700"
-                              >
-                                {cur}
-                              </span>
-                            ))}
-                            {mCurrencies.length > 3 && (
-                              <span className="inline-flex items-center rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-mono text-slate-500">
-                                +{mCurrencies.length - 3}
-                              </span>
-                            )}
-                          </div>
-                        )}
-                      </td>
-
-                      <td className="px-4 py-3.5">
-                        <div className="flex items-center gap-1 text-[11px] font-medium">
-                          <span
-                            title={payin ? '已开通代收' : '未开通代收'}
-                            className={cn(
-                              'px-1.5 py-0.5 rounded border',
-                              payin
-                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                : 'bg-slate-50 text-slate-400 border-slate-200',
-                            )}
-                          >
-                            收
-                          </span>
-                          <span
-                            title={payout ? '已开通代付' : '未开通代付'}
-                            className={cn(
-                              'px-1.5 py-0.5 rounded border',
-                              payout
-                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                : 'bg-slate-50 text-slate-400 border-slate-200',
-                            )}
-                          >
-                            付
-                          </span>
-                          <span
-                            title={withdraw ? '允许提现' : '禁止提现'}
-                            className={cn(
-                              'px-1.5 py-0.5 rounded border',
-                              withdraw
-                                ? 'bg-sky-50 text-sky-700 border-sky-200'
-                                : 'bg-slate-50 text-slate-400 border-slate-200',
-                            )}
-                          >
-                            提
-                          </span>
-                        </div>
-                      </td>
-
-                      <td className="px-4 py-3.5">
-                        <div className="flex items-center gap-1.5">
-                          <Badge tone={stMeta.tone} dot>
-                            {stMeta.label}
-                          </Badge>
-                          {Boolean(m.enable_ip_whitelist) && (
-                            <span title="已启用后台登录 IP 白名单">
-                              <ShieldCheck className="h-3.5 w-3.5 text-indigo-600" />
-                            </span>
-                          )}
-                        </div>
-                      </td>
-
-                      <td className="px-4 py-3.5 text-xs font-mono text-slate-500 whitespace-nowrap">
-                        {formatDateTime(m.created_at)}
-                      </td>
-
-                      <td className="px-4 py-3.5 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center gap-1.5">
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              navigate(`/access?merchant_id=${m.id}`);
-                            }}
-                          >
-                            接入配置
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="secondary"
-                            size="sm"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setSelectedMerchantId(m.id);
-                            }}
-                          >
-                            工作台
-                          </Button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        {/* 底部分页栏 */}
-        <PaginationBar
-          total={displayTotal}
-          page={page}
-          pageSize={pageSize}
-          loading={loading}
-          unit="条记录"
-          onPageChange={setPage}
-          onPageSizeChange={(nextSize) => {
-            setPageSize(nextSize);
-            setPage(1);
-          }}
-        />
-      </Card>
+          <Card className="overflow-hidden">
+            <MerchantOverviewTable
+              items={items}
+              loading={loading}
+              currency={filters.currency}
+              error={Boolean(error)}
+              onOpen={(id) => navigate(`/merchants/${id}`)}
+              onConfigureAccess={(id) => navigate(`/access?merchant_id=${id}`)}
+              onChangeStatus={(merchant) => {
+                setNotice('');
+                setStatusMerchant(merchant);
+              }}
+            />
+            <PaginationBar
+              total={overview?.total ?? 0}
+              page={page}
+              pageSize={pageSize}
+              loading={loading}
+              unit="条记录"
+              onPageChange={setPage}
+              onPageSizeChange={(nextSize) => {
+                setPageSize(nextSize);
+                setPage(1);
+              }}
+            />
+          </Card>
         </>
       )}
 
-      {/* 商户详情多标签运维工作台 */}
-      <MerchantDetailDrawer
-        merchantId={selectedMerchantId}
-        onClose={() => setSelectedMerchantId(null)}
-        groups={groups}
-        currencies={currencyOptions}
-        onUpdated={() => {
-          void loadMerchants();
-          void loadReferenceData();
-        }}
-        onShowCredential={(payload) =>
-          setCredentialModal({
-            open: true,
-            title: payload.title,
-            subtitle: payload.subtitle,
-            items: payload.items,
-          })
-        }
-      />
-
-      <MerchantGroupsDrawer
-        open={showGroupsDrawer}
-        onClose={() => setShowGroupsDrawer(false)}
-        onChanged={() => {
-          void loadReferenceData();
-          void loadMerchants();
-        }}
-      />
-
-      <CredentialModal
-        open={credentialModal.open}
-        onClose={() => setCredentialModal((prev) => ({ ...prev, open: false }))}
-        title={credentialModal.title}
-        subtitle={credentialModal.subtitle}
-        items={credentialModal.items}
-      />
+      <MerchantGroupsDrawer open={showGroupsDrawer} onClose={() => setShowGroupsDrawer(false)} onChanged={refreshAll} />
+      {statusMerchant && (
+        <MerchantStatusModal
+          merchant={statusMerchant}
+          onClose={() => setStatusMerchant(null)}
+          onSaved={(message) => {
+            setStatusMerchant(null);
+            setNotice(message);
+            setOverviewVersion((current) => current + 1);
+          }}
+        />
+      )}
     </div>
   );
 }

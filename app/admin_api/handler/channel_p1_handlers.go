@@ -151,60 +151,6 @@ func deleteCircuitRuleHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	}
 }
 
-// listCircuitStatesHandler 查询实时熔断状态看板快照（GET /v1/channels/circuit-states）。
-func listCircuitStatesHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		q := r.URL.Query()
-		resp, err := svcCtx.ChannelRpc.ListCircuitStates(r.Context(), &chpb.ListCircuitStatesReq{
-			BizType:     int32(parseInt64(q.Get("biz_type"), 0)),
-			ChannelCode: q.Get("channel_code"),
-			State:       q.Get("state"),
-		})
-		if err != nil {
-			writeChannelRPCError(w, r, "failed to list circuit states", err)
-			return
-		}
-		writeJSON(w, http.StatusOK, resp)
-	}
-}
-
-// setCircuitStateHandler 手动切换通道熔断状态（CLOSED / OPEN / HALF_OPEN，POST /v1/channels/circuit-states）。
-func setCircuitStateHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		ac, _ := adminauth.FromContext(r.Context())
-		var body struct {
-			BizType              int32  `json:"biz_type"`
-			ChannelCode          string `json:"channel_code"`
-			ChannelAccountId     uint64 `json:"channel_account_id"`
-			TargetState          string `json:"target_state"`
-			CooldownSeconds      int64  `json:"cooldown_seconds"`
-			HalfOpenProbes       int64  `json:"half_open_probes"`
-			RecoverAccountStatus bool   `json:"recover_account_status"`
-			Reason               string `json:"reason"`
-		}
-		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-			errx.WriteError(w, r, errx.BadRequest("invalid set circuit state body"))
-			return
-		}
-		resp, err := svcCtx.ChannelRpc.SetCircuitState(r.Context(), &chpb.SetCircuitStateReq{
-			BizType:              body.BizType,
-			ChannelCode:          body.ChannelCode,
-			ChannelAccountId:     body.ChannelAccountId,
-			TargetState:          body.TargetState,
-			CooldownSeconds:      body.CooldownSeconds,
-			HalfOpenProbes:       body.HalfOpenProbes,
-			RecoverAccountStatus: body.RecoverAccountStatus,
-			OperatorId:           operatorAccountID(ac),
-			Reason:               body.Reason,
-		})
-		if err != nil {
-			writeChannelRPCError(w, r, "failed to set circuit state", err)
-			return
-		}
-		writeJSON(w, http.StatusOK, resp)
-	}
-}
-
 // listRoutingEventsHandler 查询通道容灾切换与熔断迁移事件（GET /v1/channels/routing-events）。
 func listRoutingEventsHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {

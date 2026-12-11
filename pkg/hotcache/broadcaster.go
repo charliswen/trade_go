@@ -139,14 +139,33 @@ func (m *Manager) ApplyLocal(evt InvalidationEvent) {
 
 // NotifyChange 先立即淘汰本机 L1 缓存，再通过 Broadcaster 向集群内所有其他副本广播失效事件。
 func (m *Manager) NotifyChange(ctx context.Context, scope, key, reason string) error {
-	evt := InvalidationEvent{
+	if m == nil {
+		return nil
+	}
+	evt := m.changeEvent(scope, key, reason)
+	m.ApplyLocal(evt)
+	return m.publish(ctx, evt)
+}
+
+// BroadcastChange 仅通知其他副本，适用于已直接修改本机状态的操作。
+func (m *Manager) BroadcastChange(ctx context.Context, scope, key, reason string) error {
+	if m == nil {
+		return nil
+	}
+	return m.publish(ctx, m.changeEvent(scope, key, reason))
+}
+
+func (m *Manager) changeEvent(scope, key, reason string) InvalidationEvent {
+	return InvalidationEvent{
 		SenderID: m.instanceID,
 		Scope:    strings.ToLower(strings.TrimSpace(scope)),
 		Key:      strings.TrimSpace(key),
 		Reason:   reason,
 		AtUnixMs: time.Now().UTC().UnixMilli(),
 	}
-	m.ApplyLocal(evt)
+}
+
+func (m *Manager) publish(ctx context.Context, evt InvalidationEvent) error {
 	if m.broadcaster != nil {
 		return m.broadcaster.Publish(ctx, evt)
 	}

@@ -23,11 +23,6 @@ type merchantBriefRow struct {
 	MerchantName string `db:"merchant_name"`
 }
 
-type merchantCurrencyRow struct {
-	MerchantId int64  `db:"merchant_id"`
-	Currency   string `db:"currency"`
-}
-
 type merchantGroupRow struct {
 	MerchantId int64  `db:"merchant_id"`
 	GroupId    int64  `db:"group_id"`
@@ -35,7 +30,12 @@ type merchantGroupRow struct {
 	GroupName  string `db:"group_name"`
 }
 
-// enrichMerchantInfos 批量为商户列表回填直属上级代理编号/名称、已开通币种及所属启用分组，消除 N+1 查询。
+type merchantKYBStatusRow struct {
+	MerchantID uint64 `db:"merchant_id"`
+	Status     int32  `db:"kyb_status"`
+}
+
+// enrichMerchantInfos 批量回填直属代理、开通币种、启用分组和 KYB 状态，避免逐户查库。
 func enrichMerchantInfos(ctx context.Context, db sqlx.SqlConn, items []*pb.MerchantInfo) error {
 	if db == nil || len(items) == 0 {
 		return nil
@@ -80,27 +80,37 @@ func enrichMerchantInfos(ctx context.Context, db sqlx.SqlConn, items []*pb.Merch
 		}
 	}
 
-	// 2. 批量查询商户已开通且启用的币种。
+	// 2. 批量查询启用和停用币种，兼容状态快照与原有的启用权限列表。
 	ccySQL, ccyArgs, err := dbx.Builder().
-		Select("`merchant_id`", "`currency`").
+		Select("`merchant_id`", "`currency`", "`payin_enabled`", "`payout_enabled`", "`withdraw_enabled`", "`status`").
 		From("`t_merchant_currency`").
-		Where(sq.And{
-			sq.Eq{"merchant_id": merchantIDs},
-			sq.Eq{"status": 1},
-		}).
+		Where(sq.Eq{"merchant_id": merchantIDs}).
 		OrderBy("`id` ASC").
 		ToSql()
 	if err != nil {
 		return status.Errorf(codes.Internal, "build merchant currency query failed: %v", err)
 	}
-	var ccyRows []merchantCurrencyRow
+	var ccyRows []struct {
+		merchantCurrencyRow
+		Status int32 `db:"status"`
+	}
 	if err := db.QueryRowsCtx(ctx, &ccyRows, ccySQL, ccyArgs...); err != nil {
 		return status.Errorf(codes.Internal, "query merchant currencies failed: %v", err)
 	}
-	ccyMap := make(map[uint64][]string, len(merchantIDs))
+	ccyMap := make(map[uint64][]*pb.MerchantCurrencyPermission, len(merchantIDs))
+	configMap := make(map[uint64][]*pb.MerchantCurrencyConfig, len(merchantIDs))
 	for _, r := range ccyRows {
 		mid := uint64(r.MerchantId)
-		ccyMap[mid] = append(ccyMap[mid], r.Currency)
+		p := r.businessPermissions()
+		configMap[mid] = append(configMap[mid], &pb.MerchantCurrencyConfig{
+			Currency: r.Currency, PayinEnabled: p.Payin, PayoutEnabled: p.Payout, WithdrawEnabled: p.Withdraw, Status: r.Status,
+		})
+		if r.Status != 1 {
+			continue
+		}
+		ccyMap[mid] = append(ccyMap[mid], &pb.MerchantCurrencyPermission{
+			Currency: r.Currency, PayinEnabled: p.Payin, PayoutEnabled: p.Payout, WithdrawEnabled: p.Withdraw,
+		})
 	}
 
 	// 3. 批量查询商户所属启用分组。
@@ -131,6 +141,23 @@ func enrichMerchantInfos(ctx context.Context, db sqlx.SqlConn, items []*pb.Merch
 		})
 	}
 
+	kybSQL, kybArgs, err := dbx.Builder().
+		Select("merchant_id", "kyb_status").
+		From("t_merchant_kyb").
+		Where(sq.Eq{"merchant_id": merchantIDs}).
+		ToSql()
+	if err != nil {
+		return status.Errorf(codes.Internal, "build merchant KYB query failed: %v", err)
+	}
+	var kybRows []merchantKYBStatusRow
+	if err := db.QueryRowsCtx(ctx, &kybRows, kybSQL, kybArgs...); err != nil {
+		return status.Errorf(codes.Internal, "query merchant KYB statuses failed: %v", err)
+	}
+	kybMap := make(map[uint64]int32, len(kybRows))
+	for _, r := range kybRows {
+		kybMap[r.MerchantID] = r.Status
+	}
+
 	for _, item := range items {
 		if item == nil {
 			continue
@@ -139,12 +166,17 @@ func enrichMerchantInfos(ctx context.Context, db sqlx.SqlConn, items []*pb.Merch
 			item.AgentNo = ag.MerchantNo
 			item.AgentName = ag.MerchantName
 		}
-		if ccys := ccyMap[item.Id]; len(ccys) > 0 {
-			item.Currencies = ccys
+		item.CurrencyPermissions, item.CurrencyConfigs = ccyMap[item.Id], configMap[item.Id]
+		if len(item.CurrencyPermissions) > 0 {
+			item.Currencies = make([]string, 0, len(item.CurrencyPermissions))
+			for _, p := range item.CurrencyPermissions {
+				item.Currencies = append(item.Currencies, p.Currency)
+			}
 		}
 		if grps := grpMap[item.Id]; len(grps) > 0 {
 			item.Groups = grps
 		}
+		item.KybStatus = kybMap[item.Id]
 	}
 	return nil
 }

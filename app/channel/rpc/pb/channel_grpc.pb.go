@@ -36,10 +36,6 @@ const (
 	Channel_ListChannelPolicies_FullMethodName        = "/channel.Channel/ListChannelPolicies"
 	Channel_BatchAssignChannelPolicies_FullMethodName = "/channel.Channel/BatchAssignChannelPolicies"
 	Channel_ClearChannelPolicies_FullMethodName       = "/channel.Channel/ClearChannelPolicies"
-	Channel_ListChannelDomains_FullMethodName         = "/channel.Channel/ListChannelDomains"
-	Channel_UpsertChannelDomain_FullMethodName        = "/channel.Channel/UpsertChannelDomain"
-	Channel_DeleteChannelDomain_FullMethodName        = "/channel.Channel/DeleteChannelDomain"
-	Channel_CheckChannelDomain_FullMethodName         = "/channel.Channel/CheckChannelDomain"
 	Channel_ListCircuitRules_FullMethodName           = "/channel.Channel/ListCircuitRules"
 	Channel_UpsertCircuitRule_FullMethodName          = "/channel.Channel/UpsertCircuitRule"
 	Channel_DeleteCircuitRule_FullMethodName          = "/channel.Channel/DeleteCircuitRule"
@@ -116,10 +112,6 @@ type ChannelClient interface {
 	ListChannelPolicies(ctx context.Context, in *ListChannelPoliciesReq, opts ...grpc.CallOption) (*ListChannelPoliciesResp, error)
 	BatchAssignChannelPolicies(ctx context.Context, in *BatchAssignChannelPoliciesReq, opts ...grpc.CallOption) (*BatchAssignChannelPoliciesResp, error)
 	ClearChannelPolicies(ctx context.Context, in *ClearChannelPoliciesReq, opts ...grpc.CallOption) (*ClearChannelPoliciesResp, error)
-	ListChannelDomains(ctx context.Context, in *ListChannelDomainsReq, opts ...grpc.CallOption) (*ListChannelDomainsResp, error)
-	UpsertChannelDomain(ctx context.Context, in *UpsertChannelDomainReq, opts ...grpc.CallOption) (*UpsertChannelDomainResp, error)
-	DeleteChannelDomain(ctx context.Context, in *DeleteChannelDomainReq, opts ...grpc.CallOption) (*DeleteChannelDomainResp, error)
-	CheckChannelDomain(ctx context.Context, in *CheckChannelDomainReq, opts ...grpc.CallOption) (*CheckChannelDomainResp, error)
 	ListCircuitRules(ctx context.Context, in *ListCircuitRulesReq, opts ...grpc.CallOption) (*ListCircuitRulesResp, error)
 	UpsertCircuitRule(ctx context.Context, in *UpsertCircuitRuleReq, opts ...grpc.CallOption) (*UpsertCircuitRuleResp, error)
 	DeleteCircuitRule(ctx context.Context, in *DeleteCircuitRuleReq, opts ...grpc.CallOption) (*DeleteCircuitRuleResp, error)
@@ -347,46 +339,6 @@ func (c *channelClient) ClearChannelPolicies(ctx context.Context, in *ClearChann
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ClearChannelPoliciesResp)
 	err := c.cc.Invoke(ctx, Channel_ClearChannelPolicies_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (c *channelClient) ListChannelDomains(ctx context.Context, in *ListChannelDomainsReq, opts ...grpc.CallOption) (*ListChannelDomainsResp, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(ListChannelDomainsResp)
-	err := c.cc.Invoke(ctx, Channel_ListChannelDomains_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (c *channelClient) UpsertChannelDomain(ctx context.Context, in *UpsertChannelDomainReq, opts ...grpc.CallOption) (*UpsertChannelDomainResp, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(UpsertChannelDomainResp)
-	err := c.cc.Invoke(ctx, Channel_UpsertChannelDomain_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (c *channelClient) DeleteChannelDomain(ctx context.Context, in *DeleteChannelDomainReq, opts ...grpc.CallOption) (*DeleteChannelDomainResp, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(DeleteChannelDomainResp)
-	err := c.cc.Invoke(ctx, Channel_DeleteChannelDomain_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (c *channelClient) CheckChannelDomain(ctx context.Context, in *CheckChannelDomainReq, opts ...grpc.CallOption) (*CheckChannelDomainResp, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(CheckChannelDomainResp)
-	err := c.cc.Invoke(ctx, Channel_CheckChannelDomain_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -944,10 +896,6 @@ type ChannelServer interface {
 	ListChannelPolicies(context.Context, *ListChannelPoliciesReq) (*ListChannelPoliciesResp, error)
 	BatchAssignChannelPolicies(context.Context, *BatchAssignChannelPoliciesReq) (*BatchAssignChannelPoliciesResp, error)
 	ClearChannelPolicies(context.Context, *ClearChannelPoliciesReq) (*ClearChannelPoliciesResp, error)
-	ListChannelDomains(context.Context, *ListChannelDomainsReq) (*ListChannelDomainsResp, error)
-	UpsertChannelDomain(context.Context, *UpsertChannelDomainReq) (*UpsertChannelDomainResp, error)
-	DeleteChannelDomain(context.Context, *DeleteChannelDomainReq) (*DeleteChannelDomainResp, error)
-	CheckChannelDomain(context.Context, *CheckChannelDomainReq) (*CheckChannelDomainResp, error)
 	ListCircuitRules(context.Context, *ListCircuitRulesReq) (*ListCircuitRulesResp, error)
 	UpsertCircuitRule(context.Context, *UpsertCircuitRuleReq) (*UpsertCircuitRuleResp, error)
 	DeleteCircuitRule(context.Context, *DeleteCircuitRuleReq) (*DeleteCircuitRuleResp, error)
@@ -1061,18 +1009,6 @@ func (UnimplementedChannelServer) BatchAssignChannelPolicies(context.Context, *B
 }
 func (UnimplementedChannelServer) ClearChannelPolicies(context.Context, *ClearChannelPoliciesReq) (*ClearChannelPoliciesResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method ClearChannelPolicies not implemented")
-}
-func (UnimplementedChannelServer) ListChannelDomains(context.Context, *ListChannelDomainsReq) (*ListChannelDomainsResp, error) {
-	return nil, status.Error(codes.Unimplemented, "method ListChannelDomains not implemented")
-}
-func (UnimplementedChannelServer) UpsertChannelDomain(context.Context, *UpsertChannelDomainReq) (*UpsertChannelDomainResp, error) {
-	return nil, status.Error(codes.Unimplemented, "method UpsertChannelDomain not implemented")
-}
-func (UnimplementedChannelServer) DeleteChannelDomain(context.Context, *DeleteChannelDomainReq) (*DeleteChannelDomainResp, error) {
-	return nil, status.Error(codes.Unimplemented, "method DeleteChannelDomain not implemented")
-}
-func (UnimplementedChannelServer) CheckChannelDomain(context.Context, *CheckChannelDomainReq) (*CheckChannelDomainResp, error) {
-	return nil, status.Error(codes.Unimplemented, "method CheckChannelDomain not implemented")
 }
 func (UnimplementedChannelServer) ListCircuitRules(context.Context, *ListCircuitRulesReq) (*ListCircuitRulesResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListCircuitRules not implemented")
@@ -1556,78 +1492,6 @@ func _Channel_ClearChannelPolicies_Handler(srv interface{}, ctx context.Context,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(ChannelServer).ClearChannelPolicies(ctx, req.(*ClearChannelPoliciesReq))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
-func _Channel_ListChannelDomains_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(ListChannelDomainsReq)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(ChannelServer).ListChannelDomains(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: Channel_ListChannelDomains_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(ChannelServer).ListChannelDomains(ctx, req.(*ListChannelDomainsReq))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
-func _Channel_UpsertChannelDomain_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(UpsertChannelDomainReq)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(ChannelServer).UpsertChannelDomain(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: Channel_UpsertChannelDomain_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(ChannelServer).UpsertChannelDomain(ctx, req.(*UpsertChannelDomainReq))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
-func _Channel_DeleteChannelDomain_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(DeleteChannelDomainReq)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(ChannelServer).DeleteChannelDomain(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: Channel_DeleteChannelDomain_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(ChannelServer).DeleteChannelDomain(ctx, req.(*DeleteChannelDomainReq))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
-func _Channel_CheckChannelDomain_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(CheckChannelDomainReq)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(ChannelServer).CheckChannelDomain(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: Channel_CheckChannelDomain_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(ChannelServer).CheckChannelDomain(ctx, req.(*CheckChannelDomainReq))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -2660,22 +2524,6 @@ var Channel_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ClearChannelPolicies",
 			Handler:    _Channel_ClearChannelPolicies_Handler,
-		},
-		{
-			MethodName: "ListChannelDomains",
-			Handler:    _Channel_ListChannelDomains_Handler,
-		},
-		{
-			MethodName: "UpsertChannelDomain",
-			Handler:    _Channel_UpsertChannelDomain_Handler,
-		},
-		{
-			MethodName: "DeleteChannelDomain",
-			Handler:    _Channel_DeleteChannelDomain_Handler,
-		},
-		{
-			MethodName: "CheckChannelDomain",
-			Handler:    _Channel_CheckChannelDomain_Handler,
 		},
 		{
 			MethodName: "ListCircuitRules",

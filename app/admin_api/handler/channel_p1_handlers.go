@@ -132,50 +132,6 @@ func deleteCardBinHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	}
 }
 
-// deleteChannelDomainHandler 删除通道域名池记录（DELETE /v1/channels/domains/:id）。
-func deleteChannelDomainHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		ac, _ := adminauth.FromContext(r.Context())
-		id := uint64(parseInt64(pathvar.Vars(r)["id"], 0))
-		resp, err := svcCtx.ChannelRpc.DeleteChannelDomain(r.Context(), &chpb.DeleteChannelDomainReq{
-			Id:         id,
-			DomainName: r.URL.Query().Get("domain_name"),
-			Reason:     r.URL.Query().Get("reason"),
-			OperatorId: operatorAccountID(ac),
-		})
-		if err != nil {
-			writeChannelRPCError(w, r, "failed to delete channel domain", err)
-			return
-		}
-		writeJSON(w, http.StatusOK, resp)
-	}
-}
-
-// checkChannelDomainHandler 对指定域名执行 DNS、TLS 证书到期与 HTTPS 连通性探活（POST /v1/channels/domains/check）。
-func checkChannelDomainHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		var body struct {
-			Id         uint64 `json:"id"`
-			DomainName string `json:"domain_name"`
-			DomainUrl  string `json:"domain_url"`
-		}
-		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-			errx.WriteError(w, r, errx.BadRequest("invalid check channel domain body"))
-			return
-		}
-		resp, err := svcCtx.ChannelRpc.CheckChannelDomain(r.Context(), &chpb.CheckChannelDomainReq{
-			Id:         body.Id,
-			DomainName: body.DomainName,
-			DomainUrl:  body.DomainUrl,
-		})
-		if err != nil {
-			writeChannelRPCError(w, r, "failed to check channel domain", err)
-			return
-		}
-		writeJSON(w, http.StatusOK, resp)
-	}
-}
-
 // deleteCircuitRuleHandler 删除指定熔断规则（DELETE /v1/channels/circuit-rules/:code）。
 func deleteCircuitRuleHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {

@@ -74,6 +74,11 @@ const (
 	IMBotManage      = "acquiring.im.bot_manage"
 	IMGroupManage    = "acquiring.im.group_manage"
 	IMTemplateManage = "acquiring.im.template_manage"
+
+	// 2.11 平台运维与全局配置（域名池 / 全局参数 / 运维审计）
+	OpsView         = "acquiring.ops.view"
+	OpsDomainManage = "acquiring.ops.domain_manage"
+	OpsConfigManage = "acquiring.ops.config_manage"
 )
 
 // Catalog 为同步至 platform_admin（POST /internal/v1/permissions/sync）的权威权限清单。
@@ -125,7 +130,7 @@ var Catalog = []platformclient.PermissionItem{
 	// 渠道、路由与代理池管理
 	{Code: ChannelView, Name: "查看通道/MID/余额/银行/报文与耗时", Module: "收单-渠道路由"},
 	{Code: ChannelManage, Name: "维护通道/MID/能力/成本/模板/银行/错误码", Module: "收单-渠道路由"},
-	{Code: ChannelPoolManage, Name: "管理通道域名池与网络出口代理池", Module: "收单-渠道路由"},
+	{Code: ChannelPoolManage, Name: "管理通道网络出口代理池", Module: "收单-渠道路由"},
 	{Code: ChannelRouteManage, Name: "管理智能路由/熔断/分时段/商户锁通道", Module: "收单-渠道路由"},
 	{Code: ChannelBalanceRefresh, Name: "手动刷新上游渠道余额", Module: "收单-渠道路由"},
 
@@ -145,6 +150,11 @@ var Catalog = []platformclient.PermissionItem{
 	{Code: IMBotManage, Name: "管理Telegram/Lark机器人凭证与代理", Module: "收单-IM群管理"},
 	{Code: IMGroupManage, Name: "管理运营告警群/商户群开关与白名单", Module: "收单-IM群管理"},
 	{Code: IMTemplateManage, Name: "管理多语言IM消息与交互卡片模板", Module: "收单-IM群管理"},
+
+	// 平台运维与全局配置
+	{Code: OpsView, Name: "查看平台域名池/全局参数/运维审计日志", Module: "收单-平台运维"},
+	{Code: OpsDomainManage, Name: "管理平台五类域名池/主域切换与批量探活", Module: "收单-平台运维"},
+	{Code: OpsConfigManage, Name: "管理平台全局KV参数与功能开关", Module: "收单-平台运维"},
 }
 
 var catalogIndex = func() map[string]struct{} {

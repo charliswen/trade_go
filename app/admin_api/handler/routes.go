@@ -53,6 +53,7 @@ func BuildRouteSpecs(svcCtx *svc.ServiceContext) []RouteSpec {
 		riskRoutes(svcCtx),
 		notifyRoutes(svcCtx),
 		imRoutes(svcCtx),
+		opsRoutes(svcCtx),
 	}
 	total := 0
 	for _, g := range groups {

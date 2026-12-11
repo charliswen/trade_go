@@ -108,26 +108,6 @@ func (s *ChannelServer) ClearChannelPolicies(ctx context.Context, in *pb.ClearCh
 	return l.ClearChannelPolicies(in)
 }
 
-func (s *ChannelServer) ListChannelDomains(ctx context.Context, in *pb.ListChannelDomainsReq) (*pb.ListChannelDomainsResp, error) {
-	l := logic.NewListChannelDomainsLogic(ctx, s.svcCtx)
-	return l.ListChannelDomains(in)
-}
-
-func (s *ChannelServer) UpsertChannelDomain(ctx context.Context, in *pb.UpsertChannelDomainReq) (*pb.UpsertChannelDomainResp, error) {
-	l := logic.NewUpsertChannelDomainLogic(ctx, s.svcCtx)
-	return l.UpsertChannelDomain(in)
-}
-
-func (s *ChannelServer) DeleteChannelDomain(ctx context.Context, in *pb.DeleteChannelDomainReq) (*pb.DeleteChannelDomainResp, error) {
-	l := logic.NewDeleteChannelDomainLogic(ctx, s.svcCtx)
-	return l.DeleteChannelDomain(in)
-}
-
-func (s *ChannelServer) CheckChannelDomain(ctx context.Context, in *pb.CheckChannelDomainReq) (*pb.CheckChannelDomainResp, error) {
-	l := logic.NewCheckChannelDomainLogic(ctx, s.svcCtx)
-	return l.CheckChannelDomain(in)
-}
-
 func (s *ChannelServer) ListCircuitRules(ctx context.Context, in *pb.ListCircuitRulesReq) (*pb.ListCircuitRulesResp, error) {
 	l := logic.NewListCircuitRulesLogic(ctx, s.svcCtx)
 	return l.ListCircuitRules(in)

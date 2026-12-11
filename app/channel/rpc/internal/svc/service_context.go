@@ -8,6 +8,7 @@ import (
 
 	zredis "github.com/zeromicro/go-zero/core/stores/redis"
 	"github.com/zeromicro/go-zero/core/stores/sqlx"
+	"github.com/zeromicro/go-zero/zrpc"
 
 	"trade_go/app/channel/adapter"
 	"trade_go/app/channel/adapter/impls"
@@ -15,6 +16,7 @@ import (
 	"trade_go/app/channel/model"
 	"trade_go/app/channel/router"
 	"trade_go/app/channel/rpc/internal/config"
+	"trade_go/app/ops/rpc/ops"
 	"trade_go/pkg/crypto"
 	"trade_go/pkg/hotcache"
 	"trade_go/pkg/idgen"
@@ -37,7 +39,7 @@ type ServiceContext struct {
 	AccountModel            model.TChannelAccountModel        // 通道子商户 MID Model
 	ProductModel            model.TChannelProductModel        // 通道产品 Model
 	PolicyModel             model.TMerchantChannelPolicyModel // 多主体通道产品策略 Model（商户/商户组/代理）
-	DomainPoolModel         model.TChannelDomainPoolModel     // 通道域名池配置 Model（支持热更新）
+	OpsRpc                  ops.Ops                           // 平台运维配置域 RPC 客户端（解析五类默认兜底域名，可为空降级）
 	CircuitRuleModel        model.TChannelCircuitRuleModel    // 通道自动熔断规则 Model
 	ScheduleModel           model.TChannelScheduleModel       // 通道定时维护/营业窗口 Model
 	RouteRuleModel          model.TRouteRuleModel             // 路由规则主表 Model
@@ -110,11 +112,18 @@ func NewServiceContext(c config.Config) *ServiceContext {
 		broadcaster = hotcache.NewRedisPubSubBroadcaster(addrs, node.Pass, c.HotCache.PubSubChannel)
 	}
 
+	var opsCli ops.Ops
+	if len(c.OpsRpc.Endpoints) > 0 || strings.TrimSpace(c.OpsRpc.Target) != "" {
+		if zcli, zErr := zrpc.NewClient(c.OpsRpc); zErr == nil {
+			opsCli = ops.NewOps(zcli)
+		}
+	}
+
 	cachedLoader := adapter.NewCachedCredentialLoader(dbLoader, accountTTL)
 	cacheMgr := hotcache.NewManager(broadcaster)
-	configCache := NewChannelConfigCache(conn, l2Store, cacheMgr, cachedLoader, ruleTTL, redisTTL)
+	configCache := NewChannelConfigCache(conn, l2Store, cacheMgr, cachedLoader, opsCli, ruleTTL, redisTTL)
 	dbLoader.SetConfigCache(configCache)
-	// 启动后台 Pub/Sub 热更新订阅，任一副本修改通道配置、域名池或成本规则后本机毫秒级失效 L1
+	// 启动后台 Pub/Sub 热更新订阅，任一副本或 ops_rpc 修改通道配置/域名池后本机毫秒级失效 L1
 	cacheMgr.Start(context.Background())
 
 	cb := governor.NewCircuitBreaker(nil)
@@ -147,7 +156,7 @@ func NewServiceContext(c config.Config) *ServiceContext {
 		AccountModel:            accountModel,
 		ProductModel:            model.NewTChannelProductModel(conn, c.Cache),
 		PolicyModel:             model.NewTMerchantChannelPolicyModel(conn, c.Cache),
-		DomainPoolModel:         model.NewTChannelDomainPoolModel(conn, c.Cache),
+		OpsRpc:                  opsCli,
 		CircuitRuleModel:        model.NewTChannelCircuitRuleModel(conn, c.Cache),
 		ScheduleModel:           model.NewTChannelScheduleModel(conn, c.Cache),
 		RouteRuleModel:          model.NewTRouteRuleModel(conn, c.Cache),

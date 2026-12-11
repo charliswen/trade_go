@@ -1,5 +1,5 @@
 -- ============================================================================
--- trade_channel 基线建表脚本（23 张表）
+-- trade_channel 基线建表脚本（23 张表，平台域名池已拆出至独立库 trade_ops）
 -- 说明：渠道域数据库（币种、支付方式、上游通道/MID、成本定价、熔断排班、报文日志与 Outbox）
 -- 说明：已汇总所有历史增量迁移脚本，新环境直接导入本文件即可完成初始化。
 -- ============================================================================
@@ -237,21 +237,6 @@ CREATE TABLE IF NOT EXISTS `t_channel_cost_rule` (
   KEY `idx_product_scene_status` (`channel_product_id`,`fee_scene`,`status`,`priority`),
   KEY `idx_channel_scene_eff` (`channel_code`,`biz_type`,`fee_scene`,`effective_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='上游通道成本与返佣规则表';
-
-CREATE TABLE IF NOT EXISTS `t_channel_domain_pool` (
-  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT COMMENT '域名ID',
-  `domain_name` varchar(128) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '域名名称',
-  `domain_type` tinyint(4) NOT NULL COMMENT '域名类型(1:异步回调callback; 2:同步跳转return; 3:收银台checkout; 4:商户API网关gateway; 5:登录域名login)',
-  `domain_url` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '完整域名(含https://)',
-  `country_code` char(2) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '适用国家码(空表示通用)',
-  `status` tinyint(4) NOT NULL DEFAULT '1' COMMENT '状态(1:启用; 2:停用)',
-  `remark` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '备注',
-  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间(UTC)',
-  `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间(UTC)',
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_domain_name` (`domain_name`),
-  KEY `idx_type_country_status` (`domain_type`,`country_code`,`status`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='通道域名池配置表';
 
 CREATE TABLE IF NOT EXISTS `t_channel_error_mapping` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT COMMENT '主键ID',

@@ -20,6 +20,7 @@ type Config struct {
 	NotifyRpc        zrpc.RpcClientConf     // 通知域 RPC 客户端
 	ImRpc            zrpc.RpcClientConf     // IM 群机器人域 RPC 客户端
 	AnalyticsRpc     zrpc.RpcClientConf     // 统计报表域 RPC 客户端
+	OpsRpc           zrpc.RpcClientConf     // 平台运维与全局配置域 RPC 客户端
 }
 
 // GatewayAuthConfig 配置入站网关签名校验参数。

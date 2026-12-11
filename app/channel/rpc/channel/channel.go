@@ -28,7 +28,6 @@ type (
 	ChannelBankInfo                = pb.ChannelBankInfo
 	ChannelCapabilities            = pb.ChannelCapabilities
 	ChannelCostRuleInfo            = pb.ChannelCostRuleInfo
-	ChannelDomainInfo              = pb.ChannelDomainInfo
 	ChannelErrorMappingInfo        = pb.ChannelErrorMappingInfo
 	ChannelInfo                    = pb.ChannelInfo
 	ChannelPolicyInfo              = pb.ChannelPolicyInfo
@@ -36,8 +35,6 @@ type (
 	ChannelProxyInfo               = pb.ChannelProxyInfo
 	ChannelScheduleInfo            = pb.ChannelScheduleInfo
 	ChannelTradeLogInfo            = pb.ChannelTradeLogInfo
-	CheckChannelDomainReq          = pb.CheckChannelDomainReq
-	CheckChannelDomainResp         = pb.CheckChannelDomainResp
 	CircuitRuleInfo                = pb.CircuitRuleInfo
 	CircuitStateInfo               = pb.CircuitStateInfo
 	ClearChannelPoliciesReq        = pb.ClearChannelPoliciesReq
@@ -57,8 +54,6 @@ type (
 	DeleteChannelBankResp          = pb.DeleteChannelBankResp
 	DeleteChannelCostRuleReq       = pb.DeleteChannelCostRuleReq
 	DeleteChannelCostRuleResp      = pb.DeleteChannelCostRuleResp
-	DeleteChannelDomainReq         = pb.DeleteChannelDomainReq
-	DeleteChannelDomainResp        = pb.DeleteChannelDomainResp
 	DeleteChannelProxyReq          = pb.DeleteChannelProxyReq
 	DeleteChannelProxyResp         = pb.DeleteChannelProxyResp
 	DeleteChannelScheduleReq       = pb.DeleteChannelScheduleReq
@@ -91,8 +86,6 @@ type (
 	ListChannelBanksResp           = pb.ListChannelBanksResp
 	ListChannelCostRulesReq        = pb.ListChannelCostRulesReq
 	ListChannelCostRulesResp       = pb.ListChannelCostRulesResp
-	ListChannelDomainsReq          = pb.ListChannelDomainsReq
-	ListChannelDomainsResp         = pb.ListChannelDomainsResp
 	ListChannelPoliciesReq         = pb.ListChannelPoliciesReq
 	ListChannelPoliciesResp        = pb.ListChannelPoliciesResp
 	ListChannelProductsReq         = pb.ListChannelProductsReq
@@ -177,8 +170,6 @@ type (
 	UpsertChannelBankResp          = pb.UpsertChannelBankResp
 	UpsertChannelCostRuleReq       = pb.UpsertChannelCostRuleReq
 	UpsertChannelCostRuleResp      = pb.UpsertChannelCostRuleResp
-	UpsertChannelDomainReq         = pb.UpsertChannelDomainReq
-	UpsertChannelDomainResp        = pb.UpsertChannelDomainResp
 	UpsertChannelProductReq        = pb.UpsertChannelProductReq
 	UpsertChannelProductResp       = pb.UpsertChannelProductResp
 	UpsertChannelProxyReq          = pb.UpsertChannelProxyReq
@@ -216,10 +207,6 @@ type (
 		ListChannelPolicies(ctx context.Context, in *ListChannelPoliciesReq, opts ...grpc.CallOption) (*ListChannelPoliciesResp, error)
 		BatchAssignChannelPolicies(ctx context.Context, in *BatchAssignChannelPoliciesReq, opts ...grpc.CallOption) (*BatchAssignChannelPoliciesResp, error)
 		ClearChannelPolicies(ctx context.Context, in *ClearChannelPoliciesReq, opts ...grpc.CallOption) (*ClearChannelPoliciesResp, error)
-		ListChannelDomains(ctx context.Context, in *ListChannelDomainsReq, opts ...grpc.CallOption) (*ListChannelDomainsResp, error)
-		UpsertChannelDomain(ctx context.Context, in *UpsertChannelDomainReq, opts ...grpc.CallOption) (*UpsertChannelDomainResp, error)
-		DeleteChannelDomain(ctx context.Context, in *DeleteChannelDomainReq, opts ...grpc.CallOption) (*DeleteChannelDomainResp, error)
-		CheckChannelDomain(ctx context.Context, in *CheckChannelDomainReq, opts ...grpc.CallOption) (*CheckChannelDomainResp, error)
 		ListCircuitRules(ctx context.Context, in *ListCircuitRulesReq, opts ...grpc.CallOption) (*ListCircuitRulesResp, error)
 		UpsertCircuitRule(ctx context.Context, in *UpsertCircuitRuleReq, opts ...grpc.CallOption) (*UpsertCircuitRuleResp, error)
 		DeleteCircuitRule(ctx context.Context, in *DeleteCircuitRuleReq, opts ...grpc.CallOption) (*DeleteCircuitRuleResp, error)
@@ -369,26 +356,6 @@ func (m *defaultChannel) BatchAssignChannelPolicies(ctx context.Context, in *Bat
 func (m *defaultChannel) ClearChannelPolicies(ctx context.Context, in *ClearChannelPoliciesReq, opts ...grpc.CallOption) (*ClearChannelPoliciesResp, error) {
 	client := pb.NewChannelClient(m.cli.Conn())
 	return client.ClearChannelPolicies(ctx, in, opts...)
-}
-
-func (m *defaultChannel) ListChannelDomains(ctx context.Context, in *ListChannelDomainsReq, opts ...grpc.CallOption) (*ListChannelDomainsResp, error) {
-	client := pb.NewChannelClient(m.cli.Conn())
-	return client.ListChannelDomains(ctx, in, opts...)
-}
-
-func (m *defaultChannel) UpsertChannelDomain(ctx context.Context, in *UpsertChannelDomainReq, opts ...grpc.CallOption) (*UpsertChannelDomainResp, error) {
-	client := pb.NewChannelClient(m.cli.Conn())
-	return client.UpsertChannelDomain(ctx, in, opts...)
-}
-
-func (m *defaultChannel) DeleteChannelDomain(ctx context.Context, in *DeleteChannelDomainReq, opts ...grpc.CallOption) (*DeleteChannelDomainResp, error) {
-	client := pb.NewChannelClient(m.cli.Conn())
-	return client.DeleteChannelDomain(ctx, in, opts...)
-}
-
-func (m *defaultChannel) CheckChannelDomain(ctx context.Context, in *CheckChannelDomainReq, opts ...grpc.CallOption) (*CheckChannelDomainResp, error) {
-	client := pb.NewChannelClient(m.cli.Conn())
-	return client.CheckChannelDomain(ctx, in, opts...)
 }
 
 func (m *defaultChannel) ListCircuitRules(ctx context.Context, in *ListCircuitRulesReq, opts ...grpc.CallOption) (*ListCircuitRulesResp, error) {

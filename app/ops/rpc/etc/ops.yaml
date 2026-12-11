@@ -1,0 +1,22 @@
+Name: ops.rpc
+ListenOn: 127.0.0.1:19010
+Mode: dev
+
+DB:
+  # 启动时请通过本地覆盖配置或环境变量替换为实际连接串
+  DataSource: "root:change_me@tcp(127.0.0.1:3306)/trade_ops?charset=utf8mb4&parseTime=true&loc=UTC"
+
+Cache:
+  - Host: 127.0.0.1:16379
+    Type: node
+
+HotCache:
+  L1TTLSeconds: 30
+  L2TTLSeconds: 300
+  PubSubChannel: "ops:config:invalidate"
+  ChannelPubSubChannel: "channel:config:invalidate"
+
+Probe:
+  TimeoutMs: 6000
+  SSLWarnDays: 30
+  AllowPrivateNetworkInDev: false

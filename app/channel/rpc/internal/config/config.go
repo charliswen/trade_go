@@ -27,6 +27,7 @@ type Config struct {
 		DataSource string // trade_channel MySQL DSN
 	}
 	Cache                     cache.CacheConf      // Redis 行缓存与热更新 Pub/Sub 节点配置
+	OpsRpc                    zrpc.RpcClientConf   `json:",optional"`     // 平台运维配置域 RPC 客户端（用于解析五类兜底域名池）
 	CredentialCrypto          CredentialCryptoConf `json:",optional"`     // 通道子商户凭据加解密主密钥环
 	HotCache                  HotCacheConf         `json:",optional"`     // 二级缓存与跨副本热更新参数
 	LatencyTimeoutThresholdMs int64                `json:",default=5000"` // 上游耗时超过该毫秒数时在报文日志中标记 is_timeout=1

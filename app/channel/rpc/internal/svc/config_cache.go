@@ -10,6 +10,8 @@ import (
 
 	"trade_go/app/channel/adapter"
 	"trade_go/app/channel/model"
+	"trade_go/app/ops/rpc/ops"
+	opspb "trade_go/app/ops/rpc/pb"
 	"trade_go/pkg/hotcache"
 )
 
@@ -22,7 +24,7 @@ const (
 	CacheScopeErrorMapping = "error_mapping" // 上游错误码映射（t_channel_error_mapping）
 	CacheScopeBankMapping  = "bank_mapping"  // 通道银行编码映射（t_channel_bank）
 	CacheScopeRoute        = "route"         // 路由规则与目标权重（t_route_rule + t_route_rule_target）
-	CacheScopeDomain       = "domain"        // 全局/分国家域名池配置（t_channel_domain_pool）
+	CacheScopeDomain       = "domain"        // 平台域名池兜底配置（由 ops-rpc 托管并广播热更新）
 	CacheScopePolicy       = "policy"        // 多主体（商户/商户组/代理）通道产品策略（t_merchant_channel_policy）
 	CacheScopeCircuitRule  = "circuit_rule"  // 通道自动熔断规则（t_channel_circuit_rule）
 	CacheScopeSchedule     = "schedule"      // 通道定时维护/营业窗口（t_channel_schedule）
@@ -47,6 +49,7 @@ type RoutePolicyWithRules struct {
 // 「L1 进程内缓存 + SingleFlight + L2 Redis + Pub/Sub 跨副本热更新」。
 type ChannelConfigCache struct {
 	db            sqlx.SqlConn
+	opsRpc        ops.Ops
 	manager       *hotcache.Manager
 	credLoader    *adapter.CachedCredentialLoader
 	costRules     *hotcache.Cache[[]model.TChannelCostRule]
@@ -56,7 +59,7 @@ type ChannelConfigCache struct {
 	routeRules    *hotcache.Cache[[]RouteRuleWithTargets]
 	routePolicies *hotcache.Cache[[]RoutePolicyWithRules]
 	routeBindings *hotcache.Cache[[]model.TRoutePolicyBinding]
-	domains       *hotcache.Cache[[]model.TChannelDomainPool]
+	domains       *hotcache.Cache[EffectiveDomains]
 	policies      *hotcache.Cache[[]model.TMerchantChannelPolicy]
 	circuitRules  *hotcache.Cache[[]model.TChannelCircuitRule]
 	schedules     *hotcache.Cache[[]model.TChannelSchedule]
@@ -69,6 +72,7 @@ func NewChannelConfigCache(
 	l2 hotcache.L2Store,
 	manager *hotcache.Manager,
 	credLoader *adapter.CachedCredentialLoader,
+	opsRpc ops.Ops,
 	ruleL1TTL, l2TTL time.Duration,
 ) *ChannelConfigCache {
 	if ruleL1TTL <= 0 {
@@ -80,6 +84,7 @@ func NewChannelConfigCache(
 
 	cc := &ChannelConfigCache{
 		db:         db,
+		opsRpc:     opsRpc,
 		manager:    manager,
 		credLoader: credLoader,
 		costRules: hotcache.New[[]model.TChannelCostRule](hotcache.Options{
@@ -124,10 +129,10 @@ func NewChannelConfigCache(
 			L2Prefix: "hotcache:channel:rbinding:",
 			L2:       l2,
 		}),
-		domains: hotcache.New[[]model.TChannelDomainPool](hotcache.Options{
+		domains: hotcache.New[EffectiveDomains](hotcache.Options{
 			L1TTL:    minTTL(ruleL1TTL, 30*time.Second),
 			L2TTL:    minTTL(l2TTL, 3*time.Minute),
-			L2Prefix: "hotcache:channel:domain:",
+			L2Prefix: "hotcache:channel:opsdomain:",
 			L2:       l2,
 		}),
 		policies: hotcache.New[[]model.TMerchantChannelPolicy](hotcache.Options{
@@ -419,84 +424,51 @@ func (c *ChannelConfigCache) InvalidateRouteBindings(ctx context.Context, bizTyp
 	return c.notify(ctx, CacheScopeRouteBinding, "", reason)
 }
 
-// GetActiveDomains 获取所有启用中的域名池记录（带 L1 + SingleFlight + L2 Redis 热更新缓存）。
-func (c *ChannelConfigCache) GetActiveDomains(ctx context.Context) ([]model.TChannelDomainPool, error) {
-	if c == nil || c.domains == nil {
-		return nil, nil
-	}
-	return c.domains.GetOrLoad(ctx, "active", func(loadCtx context.Context) ([]model.TChannelDomainPool, error) {
-		var rows []model.TChannelDomainPool
-		const q = "SELECT `id`,`domain_name`,`domain_type`,`domain_url`,`country_code`,`status`,`remark`,`created_at`,`updated_at` " +
-			"FROM `t_channel_domain_pool` WHERE `status` = 1 ORDER BY `id` ASC"
-		if err := c.db.QueryRowsCtx(loadCtx, &rows, q); err != nil {
-			return nil, err
-		}
-		return rows, nil
-	})
-}
-
-// EffectiveDomains 表示从数据库域名池（t_channel_domain_pool）热更新解析出的五类兜底域名。
+// EffectiveDomains 表示从平台运维域（ops-rpc / trade_ops.t_ops_domain）热更新解析出的五类兜底域名。
 type EffectiveDomains struct {
-	CallbackDomain string // 异步回调域名（domain_type=1）
-	ReturnDomain   string // 同步跳转域名（domain_type=2）
-	CheckoutDomain string // 收银台域名（domain_type=3）
-	GatewayDomain  string // 商户 API 网关域名（domain_type=4）
-	LoginDomain    string // 商户/代理登录域名（domain_type=5）
+	CallbackDomain string `json:"callback_domain"` // 异步回调域名（domain_type=1）
+	ReturnDomain   string `json:"return_domain"`   // 同步跳转域名（domain_type=2）
+	CheckoutDomain string `json:"checkout_domain"` // 收银台域名（domain_type=3）
+	GatewayDomain  string `json:"gateway_domain"`  // 商户 API 网关域名（domain_type=4）
+	LoginDomain    string `json:"login_domain"`    // 商户/代理登录域名（domain_type=5）
 }
 
-// ResolveDefaultDomains 从数据库域名池热更缓存解析兜底域名（单一配置源，无需 YAML 与重启），优先级：
-// 1. 启用中的指定国家专属域名（country_code == country）；
-// 2. 启用中的全局通用域名（country_code == ""）。
+// ResolveDefaultDomains 通过 ops-rpc 及本地/Redis 二级热更缓存解析五类兜底域名（零重启即时生效）。
+// 若 OpsRpc 未配置或暂不可用，自动降级返回空结构体，由通道/账号自身配置兜底，不阻断交易主链路。
 func (c *ChannelConfigCache) ResolveDefaultDomains(ctx context.Context, countryCode string) EffectiveDomains {
-	var out EffectiveDomains
-	if c == nil {
-		return out
+	if c == nil || c.domains == nil || c.opsRpc == nil {
+		return EffectiveDomains{}
 	}
-	rows, err := c.GetActiveDomains(ctx)
-	if err != nil || len(rows) == 0 {
-		return out
-	}
-
 	country := strings.ToUpper(strings.TrimSpace(countryCode))
-	var (
-		globalByType  = make(map[int64]string, 5)
-		countryByType = make(map[int64]string, 5)
-	)
-	for _, r := range rows {
-		u := normalizeDomain(r.DomainUrl)
-		if u == "" {
-			continue
-		}
-		rc := strings.ToUpper(strings.TrimSpace(r.CountryCode))
-		if rc == "" {
-			if _, exists := globalByType[r.DomainType]; !exists {
-				globalByType[r.DomainType] = u
-			}
-		} else if country != "" && rc == country {
-			if _, exists := countryByType[r.DomainType]; !exists {
-				countryByType[r.DomainType] = u
-			}
-		}
+	key := "GLOBAL"
+	if country != "" {
+		key = country
 	}
-
-	pick := func(domainType int64) string {
-		if u := countryByType[domainType]; u != "" {
-			return u
+	eff, err := c.domains.GetOrLoad(ctx, key, func(loadCtx context.Context) (EffectiveDomains, error) {
+		resp, rpcErr := c.opsRpc.ResolveDefaultDomains(loadCtx, &opspb.ResolveDefaultDomainsReq{
+			CountryCode: country,
+		})
+		if rpcErr != nil {
+			return EffectiveDomains{}, rpcErr
 		}
-		return globalByType[domainType]
+		return EffectiveDomains{
+			CallbackDomain: normalizeDomain(resp.GetCallbackDomain()),
+			ReturnDomain:   normalizeDomain(resp.GetReturnDomain()),
+			CheckoutDomain: normalizeDomain(resp.GetCheckoutDomain()),
+			GatewayDomain:  normalizeDomain(resp.GetGatewayDomain()),
+			LoginDomain:    normalizeDomain(resp.GetLoginDomain()),
+		}, nil
+	})
+	if err != nil {
+		return EffectiveDomains{}
 	}
-	out.CallbackDomain = pick(1)
-	out.ReturnDomain = pick(2)
-	out.CheckoutDomain = pick(3)
-	out.GatewayDomain = pick(4)
-	out.LoginDomain = pick(5)
-	return out
+	return eff
 }
 
-// InvalidateDomains 淘汰域名池二级缓存并联动淘汰全集群通道/账号 L1 凭据缓存（实现零重启即时生效）。
+// InvalidateDomains 淘汰本机域名池缓存并联动淘汰全集群通道/账号 L1 凭据缓存。
 func (c *ChannelConfigCache) InvalidateDomains(ctx context.Context, reason string) error {
 	if c != nil && c.domains != nil {
-		_ = c.domains.Delete(ctx, "active")
+		_ = c.domains.Delete(ctx, "GLOBAL")
 	}
 	_ = c.notify(ctx, CacheScopeDomain, "", reason)
 	return c.notify(ctx, CacheScopeChannel, "", reason)

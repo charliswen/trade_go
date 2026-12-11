@@ -358,43 +358,6 @@ message ClearChannelPoliciesResp {
   int64 deleted_count = 1;
 }
 
-// 通道域名池配置项（对应 t_channel_domain_pool，支持按国家与全局通用热更新，无需重启服务）。
-message ChannelDomainInfo {
-  uint64 id = 1;
-  string domain_name = 2;
-  int32 domain_type = 3;   // 1:异步回调callback; 2:同步跳转return; 3:收银台checkout; 4:商户API网关gateway; 5:登录域名login
-  string domain_url = 4;   // 完整域名（含 https://）
-  string country_code = 5; // 适用国家码（空表示全局默认兜底）
-  int32 status = 6;        // 1:启用; 2:停用
-  string remark = 7;
-  string created_at = 8;
-}
-
-message ListChannelDomainsReq {
-  int32 domain_type = 1;   // 0:全部; 1:callback; 2:return; 3:checkout; 4:gateway; 5:login
-  string country_code = 2; // 可选按国家筛选
-  int32 status = 3;        // 0:全部; 1:启用; 2:停用
-}
-
-message ListChannelDomainsResp {
-  repeated ChannelDomainInfo items = 1;
-}
-
-// 新增或更新全局/分国家域名池配置，写库后自动触发全集群多副本毫秒级热更新（无需重启服务）。
-message UpsertChannelDomainReq {
-  string domain_name = 1;
-  int32 domain_type = 2;   // 1:callback; 2:return; 3:checkout; 4:gateway; 5:login
-  string domain_url = 3;   // 完整域名（含 http:// 或 https://）
-  string country_code = 4; // 空串表示全局默认兜底域名；填写 2 位国家码表示该国专属兜底
-  int32 status = 5;        // 1:启用; 2:停用
-  string remark = 6;
-  uint64 operator_id = 7;
-}
-
-message UpsertChannelDomainResp {
-  ChannelDomainInfo domain = 1;
-}
-
 // Coarse-grained standard payin dispatch RPC called by payin-rpc.
 message CreatePayinReq {
   string trace_id = 1;
@@ -1773,37 +1736,6 @@ message DeleteCardBinResp {
   bool deleted = 1;
 }
 
-message DeleteChannelDomainReq {
-  uint64 id = 1;
-  string domain_name = 2;
-  uint64 operator_id = 3;
-  string reason = 4;
-}
-
-message DeleteChannelDomainResp {
-  bool deleted = 1;
-}
-
-message CheckChannelDomainReq {
-  uint64 id = 1;
-  string domain_name = 2;
-  string domain_url = 3; // 可选：直接传入待探测的 https:// 域名
-}
-
-message CheckChannelDomainResp {
-  string domain_url = 1;
-  bool dns_ok = 2;
-  repeated string resolved_ips = 3;
-  bool tls_ok = 4;
-  string tls_issuer = 5;
-  string tls_expires_at = 6;
-  int64 tls_days_remaining = 7;
-  bool https_ok = 8;
-  int32 http_status = 9;
-  int64 latency_ms = 10;
-  string error_msg = 11;
-}
-
 message CircuitStateInfo {
   int32 biz_type = 1;
   string channel_code = 2;
@@ -1993,10 +1925,6 @@ service Channel {
   rpc ListChannelPolicies(ListChannelPoliciesReq) returns (ListChannelPoliciesResp);
   rpc BatchAssignChannelPolicies(BatchAssignChannelPoliciesReq) returns (BatchAssignChannelPoliciesResp);
   rpc ClearChannelPolicies(ClearChannelPoliciesReq) returns (ClearChannelPoliciesResp);
-  rpc ListChannelDomains(ListChannelDomainsReq) returns (ListChannelDomainsResp);
-  rpc UpsertChannelDomain(UpsertChannelDomainReq) returns (UpsertChannelDomainResp);
-  rpc DeleteChannelDomain(DeleteChannelDomainReq) returns (DeleteChannelDomainResp);
-  rpc CheckChannelDomain(CheckChannelDomainReq) returns (CheckChannelDomainResp);
   rpc ListCircuitRules(ListCircuitRulesReq) returns (ListCircuitRulesResp);
   rpc UpsertCircuitRule(UpsertCircuitRuleReq) returns (UpsertCircuitRuleResp);
   rpc DeleteCircuitRule(DeleteCircuitRuleReq) returns (DeleteCircuitRuleResp);

@@ -10,4 +10,10 @@ Cache:
   - Host: 127.0.0.1:16379
     Type: node
 
+OpsRpc:
+  Endpoints:
+    - 127.0.0.1:19010
+  NonBlock: true
+  Timeout: 3000
+
 LatencyTimeoutThresholdMs: 5000

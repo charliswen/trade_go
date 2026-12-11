@@ -15,6 +15,7 @@ import (
 	"trade_go/app/ledger/rpc/ledger"
 	"trade_go/app/merchant/rpc/merchant"
 	"trade_go/app/notify/rpc/notify"
+	"trade_go/app/ops/rpc/ops"
 	"trade_go/app/payin/rpc/payin"
 	"trade_go/app/payout/rpc/payout"
 	"trade_go/app/risk/rpc/risk"
@@ -38,6 +39,7 @@ type ServiceContext struct {
 	NotifyRpc      notify.Notify
 	ImRpc          im.Im
 	AnalyticsRpc   analytics.Analytics
+	OpsRpc         ops.Ops
 }
 
 // ValidateSecurityConfig 在生产模式（Mode == "pro"）下强校验网关验签密钥与内部平台调用密钥，
@@ -112,6 +114,7 @@ func NewServiceContext(c config.Config) *ServiceContext {
 	notifyZRPC := zrpc.MustNewClient(c.NotifyRpc)
 	imZRPC := zrpc.MustNewClient(c.ImRpc)
 	analyticsZRPC := zrpc.MustNewClient(c.AnalyticsRpc)
+	opsZRPC := zrpc.MustNewClient(c.OpsRpc)
 
 	probe := health.NewProbe(c.Name, 2*time.Second)
 	probe.Register("merchant_rpc", health.ZRPCClientChecker("merchant_rpc", merchantZRPC))
@@ -123,6 +126,7 @@ func NewServiceContext(c config.Config) *ServiceContext {
 	probe.Register("notify_rpc", health.ZRPCClientChecker("notify_rpc", notifyZRPC))
 	probe.Register("im_rpc", health.ZRPCClientChecker("im_rpc", imZRPC))
 	probe.Register("analytics_rpc", health.ZRPCClientChecker("analytics_rpc", analyticsZRPC))
+	probe.Register("ops_rpc", health.ZRPCClientChecker("ops_rpc", opsZRPC))
 
 	return &ServiceContext{
 		Config:         c,
@@ -138,5 +142,6 @@ func NewServiceContext(c config.Config) *ServiceContext {
 		NotifyRpc:      notify.NewNotify(notifyZRPC),
 		ImRpc:          im.NewIm(imZRPC),
 		AnalyticsRpc:   analytics.NewAnalytics(analyticsZRPC),
+		OpsRpc:         ops.NewOps(opsZRPC),
 	}
 }

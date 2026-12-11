@@ -30,15 +30,17 @@ func channelRoutes(svcCtx *svc.ServiceContext) []RouteSpec {
 		{Method: http.MethodGet, Path: "/v1/channels/policies", Auth: AuthPerm, Perms: []string{perm.ChannelView}, Handler: listChannelPoliciesHandler(svcCtx)},
 		{Method: http.MethodPost, Path: "/v1/channels/policies/batch", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: batchAssignChannelPoliciesHandler(svcCtx)},
 		{Method: http.MethodPost, Path: "/v1/channels/policies/clear", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: clearChannelPoliciesHandler(svcCtx)},
-		{Method: http.MethodGet, Path: "/v1/channels/domains", Auth: AuthPerm, Perms: []string{perm.ChannelView}, Handler: listChannelDomainsHandler(svcCtx)},
-		{Method: http.MethodPost, Path: "/v1/channels/domains", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: upsertChannelDomainHandler(svcCtx)},
 		{Method: http.MethodGet, Path: "/v1/channels/circuit-rules", Auth: AuthPerm, Perms: []string{perm.ChannelView}, Handler: listCircuitRulesHandler(svcCtx)},
 		{Method: http.MethodPost, Path: "/v1/channels/circuit-rules", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: upsertCircuitRuleHandler(svcCtx)},
+		{Method: http.MethodDelete, Path: "/v1/channels/circuit-rules/:code", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: deleteCircuitRuleHandler(svcCtx)},
 		{Method: http.MethodPost, Path: "/v1/channels/circuit-rules/reset", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: resetCircuitStateHandler(svcCtx)},
 		{Method: http.MethodGet, Path: "/v1/channels/circuit-states", Auth: AuthPerm, Perms: []string{perm.ChannelView}, Handler: listCircuitStatesHandler(svcCtx)},
 		{Method: http.MethodPost, Path: "/v1/channels/circuit-states/transition", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: setCircuitStateHandler(svcCtx)},
+		{Method: http.MethodGet, Path: "/v1/channels/circuit-config", Auth: AuthPerm, Perms: []string{perm.ChannelView}, Handler: getGlobalCircuitConfigHandler(svcCtx)},
+		{Method: http.MethodPut, Path: "/v1/channels/circuit-config", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: saveGlobalCircuitConfigHandler(svcCtx)},
 		{Method: http.MethodGet, Path: "/v1/channels/circuit-config/global", Auth: AuthPerm, Perms: []string{perm.ChannelView}, Handler: getGlobalCircuitConfigHandler(svcCtx)},
 		{Method: http.MethodPost, Path: "/v1/channels/circuit-config/global", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: saveGlobalCircuitConfigHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/channels/circuit-states", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: setCircuitStateHandler(svcCtx)},
 		{Method: http.MethodGet, Path: "/v1/channels/schedules", Auth: AuthPerm, Perms: []string{perm.ChannelView}, Handler: listChannelSchedulesHandler(svcCtx)},
 		{Method: http.MethodPost, Path: "/v1/channels/schedules", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: upsertChannelScheduleHandler(svcCtx)},
 		{Method: http.MethodDelete, Path: "/v1/channels/schedules/:code", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: deleteChannelScheduleHandler(svcCtx)},
@@ -65,12 +67,20 @@ func channelRoutes(svcCtx *svc.ServiceContext) []RouteSpec {
 		{Method: http.MethodPost, Path: "/v1/channels/cost-rules/estimate", Auth: AuthPerm, Perms: []string{perm.ChannelView}, Handler: estimateChannelCostHandler(svcCtx)},
 		{Method: http.MethodGet, Path: "/v1/channels/balances", Auth: AuthPerm, Perms: []string{perm.ChannelView}, Handler: listChannelBalancesHandler(svcCtx)},
 		{Method: http.MethodPost, Path: "/v1/channels/balances/refresh", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: refreshChannelBalanceHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/channels/balances/refresh-all", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: refreshAllChannelBalancesHandler(svcCtx)},
 		{Method: http.MethodPost, Path: "/v1/channels/balances/alert", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: updateChannelBalanceAlertHandler(svcCtx)},
 		{Method: http.MethodGet, Path: "/v1/channels/trade-logs", Auth: AuthPerm, Perms: []string{perm.ChannelView}, Handler: listChannelTradeLogsHandler(svcCtx)},
 		{Method: http.MethodGet, Path: "/v1/channels/audit-logs", Auth: AuthPerm, Perms: []string{perm.ChannelView}, Handler: listChannelAuditLogsHandler(svcCtx)},
+		{Method: http.MethodGet, Path: "/v1/channels/routing-events", Auth: AuthPerm, Perms: []string{perm.ChannelView}, Handler: listRoutingEventsHandler(svcCtx)},
+		{Method: http.MethodGet, Path: "/v1/channels/cost-change-logs", Auth: AuthPerm, Perms: []string{perm.ChannelView}, Handler: listCostChangeLogsHandler(svcCtx)},
 		{Method: http.MethodGet, Path: "/v1/channels/proxies", Auth: AuthPerm, Perms: []string{perm.ChannelView}, Handler: listChannelProxiesHandler(svcCtx)},
 		{Method: http.MethodPost, Path: "/v1/channels/proxies", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: upsertChannelProxyHandler(svcCtx)},
 		{Method: http.MethodDelete, Path: "/v1/channels/proxies/:name", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: deleteChannelProxyHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/channels/proxies/test", Auth: AuthPerm, Perms: []string{perm.ChannelView}, Handler: testChannelProxyHandler(svcCtx)},
+		{Method: http.MethodGet, Path: "/v1/channels/card-bins", Auth: AuthPerm, Perms: []string{perm.ChannelView}, Handler: listCardBinsHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/channels/card-bins", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: upsertCardBinHandler(svcCtx)},
+		{Method: http.MethodDelete, Path: "/v1/channels/card-bins/:id", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: deleteCardBinHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/dictionaries/payment-methods", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: upsertPaymentMethodHandler(svcCtx)},
 
 		// 通道直连拨测与商户全链路测试
 		{Method: http.MethodPost, Path: "/v1/channels/test/payin", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: testChannelPayinHandler(svcCtx)},
@@ -176,13 +186,18 @@ func upsertChannelHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	}
 }
 
-// listChannelAccountsHandler 查询通道子商户（MID）列表（GET /v1/channels/accounts），严禁返回明文凭据。
+// listChannelAccountsHandler 查询通道子商户（MID）列表（GET /v1/channels/accounts），支持多维筛选、分页及余额/额度聚合，严禁返回明文凭据。
 func listChannelAccountsHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
 		resp, err := svcCtx.ChannelRpc.ListChannelAccounts(r.Context(), &chpb.ListChannelAccountsReq{
 			ChannelCode: q.Get("channel_code"),
 			Status:      int32(parseInt64(q.Get("status"), 0)),
+			Currency:    q.Get("currency"),
+			AdapterCode: q.Get("adapter_code"),
+			Keyword:     q.Get("keyword"),
+			Page:        parseInt64(q.Get("page"), 0),
+			PageSize:    parseInt64(q.Get("page_size"), 0),
 		})
 		if err != nil {
 			writeChannelRPCError(w, r, "failed to list channel accounts", err)
@@ -198,31 +213,32 @@ func upsertChannelAccountHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ac, _ := adminauth.FromContext(r.Context())
 		var body struct {
-			AccountCode        string          `json:"account_code"`
-			ChannelCode        string          `json:"channel_code"`
-			AccountName        string          `json:"account_name"`
-			Mid                string          `json:"mid"`
-			Config             json.RawMessage `json:"config"`
-			ConfigJson         string          `json:"config_json"`
-			EgressProxy        string          `json:"egress_proxy"`
-			SettlementCurrency string          `json:"settlement_currency"`
-			DailyLimit         string          `json:"daily_limit"`
-			MonthlyLimit       string          `json:"monthly_limit"`
-			LimitCurrency      string          `json:"limit_currency"`
-			LimitTimezone      string          `json:"limit_timezone"`
-			Weight                int64           `json:"weight"`
-			Status                int32           `json:"status"`
-			Remark                string          `json:"remark"`
-			ProxyPoolId           uint64          `json:"proxy_pool_id"`
-			PollingMin            string          `json:"polling_min"`
-			PollingMax            string          `json:"polling_max"`
-			PollingRoundLimit     string          `json:"polling_round_limit"`
-			PollingForceDrain      bool   `json:"polling_force_drain"`
-			LinkedPayoutAccountId  uint64 `json:"linked_payout_account_id"`
-			SyncOrderEnabled       *bool  `json:"sync_order_enabled"`
-			SyncOrderIntervalSec   *int32 `json:"sync_order_interval_sec"`
-			SyncBalanceEnabled     *bool  `json:"sync_balance_enabled"`
-			SyncBalanceIntervalSec *int32 `json:"sync_balance_interval_sec"`
+			AccountCode            string          `json:"account_code"`
+			ChannelCode            string          `json:"channel_code"`
+			AccountName            string          `json:"account_name"`
+			Mid                    string          `json:"mid"`
+			Config                 json.RawMessage `json:"config"`
+			ConfigJson             string          `json:"config_json"`
+			EgressProxy            string          `json:"egress_proxy"`
+			SettlementCurrency     string          `json:"settlement_currency"`
+			SettleCycle            string          `json:"settle_cycle"`
+			DailyLimit             string          `json:"daily_limit"`
+			MonthlyLimit           string          `json:"monthly_limit"`
+			LimitCurrency          string          `json:"limit_currency"`
+			LimitTimezone          string          `json:"limit_timezone"`
+			Weight                 int64           `json:"weight"`
+			Status                 int32           `json:"status"`
+			Remark                 string          `json:"remark"`
+			ProxyPoolId            uint64          `json:"proxy_pool_id"`
+			PollingMin             string          `json:"polling_min"`
+			PollingMax             string          `json:"polling_max"`
+			PollingRoundLimit      string          `json:"polling_round_limit"`
+			PollingForceDrain      bool            `json:"polling_force_drain"`
+			LinkedPayoutAccountId  uint64          `json:"linked_payout_account_id"`
+			SyncOrderEnabled       *bool           `json:"sync_order_enabled"`
+			SyncOrderIntervalSec   *int32          `json:"sync_order_interval_sec"`
+			SyncBalanceEnabled     *bool           `json:"sync_balance_enabled"`
+			SyncBalanceIntervalSec *int32          `json:"sync_balance_interval_sec"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 			errx.WriteError(w, r, errx.BadRequest("invalid upsert channel account body"))
@@ -233,25 +249,26 @@ func upsertChannelAccountHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 			cfgJSON = string(body.Config)
 		}
 		resp, err := svcCtx.ChannelRpc.UpsertChannelAccount(r.Context(), &chpb.UpsertChannelAccountReq{
-			AccountCode:           body.AccountCode,
-			ChannelCode:           body.ChannelCode,
-			AccountName:           body.AccountName,
-			Mid:                   body.Mid,
-			ConfigJson:            cfgJSON,
-			EgressProxy:           body.EgressProxy,
-			SettlementCurrency:    body.SettlementCurrency,
-			DailyLimit:            body.DailyLimit,
-			MonthlyLimit:          body.MonthlyLimit,
-			LimitCurrency:         body.LimitCurrency,
-			LimitTimezone:         body.LimitTimezone,
-			Weight:                body.Weight,
-			Status:                body.Status,
-			Remark:                body.Remark,
-			OperatorId:            operatorAccountID(ac),
-			ProxyPoolId:           body.ProxyPoolId,
-			PollingMin:            body.PollingMin,
-			PollingMax:            body.PollingMax,
-			PollingRoundLimit:     body.PollingRoundLimit,
+			AccountCode:            body.AccountCode,
+			ChannelCode:            body.ChannelCode,
+			AccountName:            body.AccountName,
+			Mid:                    body.Mid,
+			ConfigJson:             cfgJSON,
+			EgressProxy:            body.EgressProxy,
+			SettlementCurrency:     body.SettlementCurrency,
+			SettleCycle:            body.SettleCycle,
+			DailyLimit:             body.DailyLimit,
+			MonthlyLimit:           body.MonthlyLimit,
+			LimitCurrency:          body.LimitCurrency,
+			LimitTimezone:          body.LimitTimezone,
+			Weight:                 body.Weight,
+			Status:                 body.Status,
+			Remark:                 body.Remark,
+			OperatorId:             operatorAccountID(ac),
+			ProxyPoolId:            body.ProxyPoolId,
+			PollingMin:             body.PollingMin,
+			PollingMax:             body.PollingMax,
+			PollingRoundLimit:      body.PollingRoundLimit,
 			PollingForceDrain:      body.PollingForceDrain,
 			LinkedPayoutAccountId:  body.LinkedPayoutAccountId,
 			SyncOrderEnabled:       body.SyncOrderEnabled,
@@ -298,6 +315,8 @@ func saveChannelAccountSetupHandler(svcCtx *svc.ServiceContext) http.HandlerFunc
 			ConfigJson              string          `json:"config_json"`
 			EgressProxy             string          `json:"egress_proxy"`
 			SettlementCurrency      string          `json:"settlement_currency"`
+			SettleCycle             string          `json:"settle_cycle"`
+			ChangeReason            string          `json:"change_reason"`
 			DailyLimit              string          `json:"daily_limit"`
 			MonthlyLimit            string          `json:"monthly_limit"`
 			LimitCurrency           string          `json:"limit_currency"`
@@ -316,6 +335,18 @@ func saveChannelAccountSetupHandler(svcCtx *svc.ServiceContext) http.HandlerFunc
 			SyncBalanceEnabled      *bool           `json:"sync_balance_enabled"`
 			SyncBalanceIntervalSec  *int32          `json:"sync_balance_interval_sec"`
 			DisableUnlistedProducts bool            `json:"disable_unlisted_products"`
+			DisableUnlistedBizType  int32           `json:"disable_unlisted_biz_type"`
+			ChannelName             string          `json:"channel_name"`
+			AdapterCode             string          `json:"adapter_code"`
+			ChannelType             int32           `json:"channel_type"`
+			Env                     int32           `json:"env"`
+			ApiBaseUrl              string          `json:"api_base_url"`
+			CallbackDomain          string          `json:"callback_domain"`
+			ReturnDomain            string          `json:"return_domain"`
+			CheckoutDomain          string          `json:"checkout_domain"`
+			WebhookIpWhitelist      string          `json:"webhook_ip_whitelist"`
+			SupportedCountries      []string        `json:"supported_countries"`
+			SupportedCurrencies     []string        `json:"supported_currencies"`
 			Products                []struct {
 				ProductCode       string `json:"product_code"`
 				ProductName       string `json:"product_name"`
@@ -334,6 +365,7 @@ func saveChannelAccountSetupHandler(svcCtx *svc.ServiceContext) http.HandlerFunc
 				SupportRefund     bool   `json:"support_refund"`
 				SettleDays        int32  `json:"settle_days"`
 				Priority          int32  `json:"priority"`
+				Weight            int64  `json:"weight"`
 				Status            int32  `json:"status"`
 				CostCalcMode      int32  `json:"cost_calc_mode"`
 				CostRate          string `json:"cost_rate"`
@@ -402,6 +434,7 @@ func saveChannelAccountSetupHandler(svcCtx *svc.ServiceContext) http.HandlerFunc
 				SupportRefund:     p.SupportRefund,
 				SettleDays:        p.SettleDays,
 				Priority:          p.Priority,
+				Weight:            p.Weight,
 				Status:            p.Status,
 				CostCalcMode:      p.CostCalcMode,
 				CostRate:          p.CostRate,
@@ -428,6 +461,8 @@ func saveChannelAccountSetupHandler(svcCtx *svc.ServiceContext) http.HandlerFunc
 			ConfigJson:              cfgJSON,
 			EgressProxy:             body.EgressProxy,
 			SettlementCurrency:      body.SettlementCurrency,
+			SettleCycle:             body.SettleCycle,
+			ChangeReason:            body.ChangeReason,
 			DailyLimit:              body.DailyLimit,
 			MonthlyLimit:            body.MonthlyLimit,
 			LimitCurrency:           body.LimitCurrency,
@@ -437,6 +472,18 @@ func saveChannelAccountSetupHandler(svcCtx *svc.ServiceContext) http.HandlerFunc
 			Remark:                  body.Remark,
 			Products:                prods,
 			DisableUnlistedProducts: body.DisableUnlistedProducts,
+			DisableUnlistedBizType:  body.DisableUnlistedBizType,
+			ChannelName:             body.ChannelName,
+			AdapterCode:             body.AdapterCode,
+			ChannelType:             body.ChannelType,
+			Env:                     body.Env,
+			ApiBaseUrl:              body.ApiBaseUrl,
+			CallbackDomain:          body.CallbackDomain,
+			ReturnDomain:            body.ReturnDomain,
+			CheckoutDomain:          body.CheckoutDomain,
+			WebhookIpWhitelist:      body.WebhookIpWhitelist,
+			SupportedCountries:      body.SupportedCountries,
+			SupportedCurrencies:     body.SupportedCurrencies,
 			OperatorId:              operatorAccountID(ac),
 			ProxyPoolId:             body.ProxyPoolId,
 			PollingMin:              body.PollingMin,
@@ -501,6 +548,7 @@ func upsertChannelProductHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 			SupportRefund     bool   `json:"support_refund"`
 			SettleDays        int32  `json:"settle_days"`
 			Priority          int32  `json:"priority"`
+			Weight            int64  `json:"weight"`
 			Status            int32  `json:"status"`
 			Remark            string `json:"remark"`
 		}
@@ -527,6 +575,7 @@ func upsertChannelProductHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 			SupportRefund:     body.SupportRefund,
 			SettleDays:        body.SettleDays,
 			Priority:          body.Priority,
+			Weight:            body.Weight,
 			Status:            body.Status,
 			Remark:            body.Remark,
 			OperatorId:        operatorAccountID(ac),
@@ -632,56 +681,6 @@ func clearChannelPoliciesHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 		})
 		if err != nil {
 			writeChannelRPCError(w, r, "failed to clear channel policies", err)
-			return
-		}
-		writeJSON(w, http.StatusOK, resp)
-	}
-}
-
-// listChannelDomainsHandler 查询通道全局/分国家域名池列表（GET /v1/channels/domains）。
-func listChannelDomainsHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		q := r.URL.Query()
-		resp, err := svcCtx.ChannelRpc.ListChannelDomains(r.Context(), &chpb.ListChannelDomainsReq{
-			DomainType:  int32(parseInt64(q.Get("domain_type"), 0)),
-			CountryCode: q.Get("country_code"),
-			Status:      int32(parseInt64(q.Get("status"), 0)),
-		})
-		if err != nil {
-			writeChannelRPCError(w, r, "failed to list channel domains", err)
-			return
-		}
-		writeJSON(w, http.StatusOK, resp)
-	}
-}
-
-// upsertChannelDomainHandler 新增或更新全局/分国家兜底域名配置（POST /v1/channels/domains），落库即热更新生效。
-func upsertChannelDomainHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		ac, _ := adminauth.FromContext(r.Context())
-		var body struct {
-			DomainName  string `json:"domain_name"`
-			DomainType  int32  `json:"domain_type"`
-			DomainUrl   string `json:"domain_url"`
-			CountryCode string `json:"country_code"`
-			Status      int32  `json:"status"`
-			Remark      string `json:"remark"`
-		}
-		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-			errx.WriteError(w, r, errx.BadRequest("invalid upsert channel domain body"))
-			return
-		}
-		resp, err := svcCtx.ChannelRpc.UpsertChannelDomain(r.Context(), &chpb.UpsertChannelDomainReq{
-			DomainName:  body.DomainName,
-			DomainType:  body.DomainType,
-			DomainUrl:   body.DomainUrl,
-			CountryCode: body.CountryCode,
-			Status:      body.Status,
-			Remark:      body.Remark,
-			OperatorId:  operatorAccountID(ac),
-		})
-		if err != nil {
-			writeChannelRPCError(w, r, "failed to upsert channel domain", err)
 			return
 		}
 		writeJSON(w, http.StatusOK, resp)

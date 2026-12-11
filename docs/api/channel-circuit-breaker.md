@@ -5,15 +5,17 @@
 | HTTP | 权限 | Channel RPC |
 | --- | --- | --- |
 | `GET /v1/channels/circuit-states` | `perm.ChannelView` | `ListCircuitStates(ListCircuitStatesReq) → ListCircuitStatesResp` |
-| `POST /v1/channels/circuit-states/transition` | `perm.ChannelManage` | `SetCircuitState(SetCircuitStateReq) → SetCircuitStateResp` |
-| `GET /v1/channels/circuit-config/global` | `perm.ChannelView` | `GetGlobalCircuitConfig(GetGlobalCircuitConfigReq) → GetGlobalCircuitConfigResp` |
-| `POST /v1/channels/circuit-config/global` | `perm.ChannelManage` | `SaveGlobalCircuitConfig(SaveGlobalCircuitConfigReq) → SaveGlobalCircuitConfigResp` |
+| `POST /v1/channels/circuit-states`（兼容 `/transition`） | `perm.ChannelManage` | `SetCircuitState(SetCircuitStateReq) → SetCircuitStateResp` |
+| `GET /v1/channels/circuit-config`（兼容 `GET .../global`） | `perm.ChannelView` | `GetGlobalCircuitConfig(GetGlobalCircuitConfigReq) → GetGlobalCircuitConfigResp` |
+| `PUT /v1/channels/circuit-config`（兼容 `POST .../global`） | `perm.ChannelManage` | `SaveGlobalCircuitConfig(SaveGlobalCircuitConfigReq) → SaveGlobalCircuitConfigResp` |
 
 以下示例是 Admin HTTP JSON。ID、计数与毫秒数为 JSON 整数。成功率和限额比例为十进制字符串。时间为 UTC RFC 3339。监控行中数值为零、布尔值为 false 或空时间的字段可能省略。顶层汇总和全局配置会保留零值。
 
 ## 实时监控
 
 `GET /v1/channels/circuit-states?biz_type=1&currency=USD&state=HALF_OPEN&keyword=card`
+
+也可使用 `channel_code`、`method_code` 筛选。每个产品分组优先使用精确四维状态，无活跃四维状态时回退到旧 MID 或通道级人工状态。响应保留旧版字段，如 `cooldown_remaining_sec` 和 `half_open_target`，以及页面使用的 `cooldown_left_sec` 和 `half_open_total`。
 
 四个筛选均可省略。 `biz_type` 为 0 不限制、1 代收、2 代付。 `state` 为 `CLOSED`、`HALF_OPEN` 或 `OPEN`。 `keyword` 匹配通道编码或名称、适配器、账号编码或名称、上游 MID、支付方式或币种。汇总对应过滤后的行。
 
@@ -60,11 +62,11 @@
 }
 ```
 
-成功率取值 0–1。无样本时成功率为 `"1"`，渲染可用 `sample_count` 判断是否展示实测值。 `daily_used_pct` 是百分数，可能超过 100。优先汇总本维度所有有日限额的产品，只有没有此类产品时才回退账号限额。无日限额时返回 `"-1"`，`has_daily_limit` 为 false。列表以配置过的非禁用产品为准。滑窗与自动状态在处理该 RPC 的副本内实时读取，人工状态通过 Redis Pub/Sub 同步到在线副本。
+成功率取值 0–1。无样本时成功率为 `"1"`，渲染可用 `sample_count` 判断是否展示实测值。 `daily_used_pct` 是百分数，可能超过 100。优先汇总本维度所有有日限额的产品，只有没有此类产品时才回退账号限额。无日限额时返回 `"-1"`，`has_daily_limit` 为 false。列表以配置过的非禁用产品为准。滑窗样本保留在处理 RPC 的副本内。自动与人工熔断的活动状态保存到 Redis，人工切换也通过 Pub/Sub 通知在线副本。
 
 ## 人工切换
 
-`POST /v1/channels/circuit-states/transition`
+`POST /v1/channels/circuit-states`，旧页面也可继续使用 `/transition`。
 
 ```json
 {
@@ -83,13 +85,13 @@
 {"previous_state": "HALF_OPEN", "current_state": "CLOSED"}
 ```
 
-前六个字段必填。仅在切换到 `CLOSED` 且 `recover_account_status=true` 时尝试将降级账号从状态 2 恢复到 1，其他状态不改。 `reason` 可省略。 HTTP 从认证上下文获取操作人。 RPC 客户端通过 `operator_id` 传递操作人。审计动作依次为 `CIRCUIT_OPEN`、`CIRCUIT_HALF_OPEN`、`CIRCUIT_RECOVER`，包含四维标识与状态变化。
+四维操作要求同时提供 `method_code` 和 `currency`，并指定 MID。旧调用可省略两项，按 MID 或仅 `channel_code` 切换状态，也可传 `cooldown_seconds` 和 `half_open_probes` 覆盖阈值。仅在切换到 `CLOSED` 且 `recover_account_status=true` 时尝试将降级账号从状态 2 恢复到 1，其他状态不改。 `reason` 可省略。 HTTP 从认证上下文获取操作人。 RPC 客户端通过 `operator_id` 传递操作人。审计动作依次为 `CIRCUIT_OPEN`、`CIRCUIT_HALF_OPEN`、`CIRCUIT_RECOVER`，包含四维标识与状态变化。
 
 ## 全局默认阈值
 
 GET 响应为 `{"config": {...}}`。未保存时返回以下默认值，且 `updated_at` 为空字符串。
 
-POST 接收平铺八项阈值，成功也返回 `{"config": {...}}`，其中含服务端写入的 `updated_at`。 RPC 保存请求为 `{"config": {...}, "operator_id": 123}`。
+PUT（旧入口为 POST）接收平铺八项阈值，成功也返回 `{"config": {...}}`，其中含服务端写入的 `updated_at`。 RPC 保存请求为 `{"config": {...}, "operator_id": 123}`。
 
 ```json
 {

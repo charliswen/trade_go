@@ -92,6 +92,7 @@ type validatedSetupProduct struct {
 	supportRefund     int64
 	settleDays        int64
 	priority          int64
+	weight            int64
 	status            int64
 	remark            string
 	syncAllCostScenes bool
@@ -124,9 +125,40 @@ func (l *SaveChannelAccountSetupLogic) SaveChannelAccountSetup(in *pb.SaveChanne
 	ch, err := l.svcCtx.ChannelModel.FindOneByChannelCode(l.ctx, chCode)
 	if err != nil {
 		if errors.Is(err, model.ErrNotFound) {
-			return nil, status.Errorf(codes.NotFound, "channel %q not found", chCode)
+			// 支持一页式新建：当 t_channel 尚未建档且传入了 adapter_code 时，自动先创建通道主档案再继续保存商户与产品
+			if strings.TrimSpace(in.AdapterCode) == "" {
+				return nil, status.Errorf(codes.NotFound, "channel %q not found", chCode)
+			}
+			chName := strings.TrimSpace(in.ChannelName)
+			if chName == "" {
+				chName = acctName
+			}
+			upLogic := NewUpsertChannelLogic(l.ctx, l.svcCtx)
+			if _, upErr := upLogic.UpsertChannel(&pb.UpsertChannelReq{
+				ChannelCode:         chCode,
+				ChannelName:         chName,
+				ChannelType:         in.ChannelType,
+				AdapterCode:         in.AdapterCode,
+				SupportedCountries:  in.SupportedCountries,
+				SupportedCurrencies: in.SupportedCurrencies,
+				Env:                 in.Env,
+				ApiBaseUrl:          in.ApiBaseUrl,
+				CallbackDomain:      in.CallbackDomain,
+				ReturnDomain:        in.ReturnDomain,
+				CheckoutDomain:      in.CheckoutDomain,
+				WebhookIpWhitelist:  in.WebhookIpWhitelist,
+				Status:              1,
+				OperatorId:          in.OperatorId,
+			}); upErr != nil {
+				return nil, upErr
+			}
+			ch, err = l.svcCtx.ChannelModel.FindOneByChannelCode(l.ctx, chCode)
+			if err != nil {
+				return nil, status.Errorf(codes.Internal, "reload newly created channel %q failed: %v", chCode, err)
+			}
+		} else {
+			return nil, status.Errorf(codes.Internal, "load channel %q failed: %v", chCode, err)
 		}
-		return nil, status.Errorf(codes.Internal, "load channel %q failed: %v", chCode, err)
 	}
 	adp, ok := l.svcCtx.Adapters.Get(ch.AdapterCode)
 	if !ok {
@@ -257,7 +289,7 @@ func (l *SaveChannelAccountSetupLogic) SaveChannelAccountSetup(in *pb.SaveChanne
 	}
 	limitTZ := strings.TrimSpace(in.LimitTimezone)
 	if limitTZ == "" {
-		limitTZ = "UTC"
+		limitTZ = "Local" // 统一默认按服务器时间切日
 	}
 	weight := in.Weight
 	if weight <= 0 {
@@ -278,6 +310,15 @@ func (l *SaveChannelAccountSetupLogic) SaveChannelAccountSetup(in *pb.SaveChanne
 	syncOrderEnabled, syncOrderInterval := resolveAccountSyncPolicy(in.SyncOrderEnabled, in.SyncOrderIntervalSec, existingOrderEnabled, existingOrderInterval, existingAcc == nil)
 	syncBalEnabled, syncBalInterval := resolveAccountSyncPolicy(in.SyncBalanceEnabled, in.SyncBalanceIntervalSec, existingBalEnabled, existingBalInterval, existingAcc == nil)
 
+	settleCycle := strings.ToUpper(strings.TrimSpace(in.SettleCycle))
+	if settleCycle == "" {
+		if existingAcc != nil && strings.TrimSpace(existingAcc.SettleCycle) != "" {
+			settleCycle = existingAcc.SettleCycle
+		} else {
+			settleCycle = "T+1"
+		}
+	}
+
 	accRow := &model.TChannelAccount{
 		AccountCode:            acctCode,
 		ChannelId:              ch.Id,
@@ -289,6 +330,7 @@ func (l *SaveChannelAccountSetupLogic) SaveChannelAccountSetup(in *pb.SaveChanne
 		EgressProxy:            strings.TrimSpace(in.EgressProxy),
 		ProxyPoolId:            int64(in.ProxyPoolId),
 		SettlementCurrency:     payutil.NormalizeCurrencyCode(in.SettlementCurrency),
+		SettleCycle:            settleCycle,
 		DailyLimit:             dailyLimit,
 		MonthlyLimit:           monthlyLimit,
 		LimitCurrency:          limitCurrency,
@@ -368,6 +410,7 @@ func (l *SaveChannelAccountSetupLogic) SaveChannelAccountSetup(in *pb.SaveChanne
 			SupportRefund:     vp.supportRefund,
 			SettleDays:        vp.settleDays,
 			Priority:          vp.priority,
+			Weight:            vp.weight,
 			Status:            vp.status,
 			Remark:            vp.remark,
 		}
@@ -388,12 +431,20 @@ func (l *SaveChannelAccountSetupLogic) SaveChannelAccountSetup(in *pb.SaveChanne
 		}
 		dirtyDims[prodDim{prodRow.BizType, prodRow.CountryCode, prodRow.Currency}] = struct{}{}
 
+		changeReason := strings.TrimSpace(in.ChangeReason)
+		resolveCostReason := func(fallback string) string {
+			if changeReason != "" {
+				return changeReason
+			}
+			return fallback
+		}
+
 		// 同步落库 1~8 类动态通道成本/返佣规则（若启用 syncAllCostScenes 则按全量列表增/改/软停用）
 		if vp.syncAllCostScenes {
 			for scene := governor.FeeSceneSuccessTx; scene <= governor.FeeSceneRebate; scene++ {
 				cr, ok := vp.costRules[scene]
 				if ok {
-					touched, rErr := syncProductCostRule(l.ctx, l.svcCtx, ch, accRow.Id, prodRow.Id, vp.bizType, cr.ruleCode, true, cr.spec, effNow, int64(in.OperatorId), cr.remark)
+					touched, rErr := syncProductCostRule(l.ctx, l.svcCtx, ch, accRow.Id, prodRow.Id, vp.bizType, cr.ruleCode, true, cr.spec, effNow, int64(in.OperatorId), resolveCostReason(cr.remark))
 					if rErr != nil {
 						return nil, rErr
 					}
@@ -404,7 +455,7 @@ func (l *SaveChannelAccountSetupLogic) SaveChannelAccountSetup(in *pb.SaveChanne
 					prefix := setupCostRulePrefixByScene[scene]
 					ruleCode := buildPrefixedProductCode(prefix, vp.productCode)
 					rmk := setupCostSceneRemarkByScene[scene]
-					touched, rErr := syncProductCostRule(l.ctx, l.svcCtx, ch, accRow.Id, prodRow.Id, vp.bizType, ruleCode, false, governor.CostRuleSpec{}, effNow, int64(in.OperatorId), rmk)
+					touched, rErr := syncProductCostRule(l.ctx, l.svcCtx, ch, accRow.Id, prodRow.Id, vp.bizType, ruleCode, false, governor.CostRuleSpec{}, effNow, int64(in.OperatorId), resolveCostReason(rmk))
 					if rErr != nil {
 						return nil, rErr
 					}
@@ -415,7 +466,7 @@ func (l *SaveChannelAccountSetupLogic) SaveChannelAccountSetup(in *pb.SaveChanne
 			}
 		} else {
 			if vp.hasCost {
-				touched, rErr := syncProductCostRule(l.ctx, l.svcCtx, ch, accRow.Id, prodRow.Id, vp.bizType, vp.costRuleCode, true, vp.costSpec, effNow, int64(in.OperatorId), "account setup default cost")
+				touched, rErr := syncProductCostRule(l.ctx, l.svcCtx, ch, accRow.Id, prodRow.Id, vp.bizType, vp.costRuleCode, true, vp.costSpec, effNow, int64(in.OperatorId), resolveCostReason("account setup default cost"))
 				if rErr != nil {
 					return nil, rErr
 				}
@@ -423,12 +474,12 @@ func (l *SaveChannelAccountSetupLogic) SaveChannelAccountSetup(in *pb.SaveChanne
 					costTouched = true
 				}
 			}
-			if touched, rErr := syncProductCostRule(l.ctx, l.svcCtx, ch, accRow.Id, prodRow.Id, vp.bizType, vp.failRuleCode, vp.hasFailCost, vp.failCostSpec, effNow, int64(in.OperatorId), "account setup failed tx fee"); rErr != nil {
+			if touched, rErr := syncProductCostRule(l.ctx, l.svcCtx, ch, accRow.Id, prodRow.Id, vp.bizType, vp.failRuleCode, vp.hasFailCost, vp.failCostSpec, effNow, int64(in.OperatorId), resolveCostReason("account setup failed tx fee")); rErr != nil {
 				return nil, rErr
 			} else if touched {
 				costTouched = true
 			}
-			if touched, rErr := syncProductCostRule(l.ctx, l.svcCtx, ch, accRow.Id, prodRow.Id, vp.bizType, vp.rebateRuleCode, vp.hasRebate, vp.rebateSpec, effNow, int64(in.OperatorId), "account setup upstream rebate"); rErr != nil {
+			if touched, rErr := syncProductCostRule(l.ctx, l.svcCtx, ch, accRow.Id, prodRow.Id, vp.bizType, vp.rebateRuleCode, vp.hasRebate, vp.rebateSpec, effNow, int64(in.OperatorId), resolveCostReason("account setup upstream rebate")); rErr != nil {
 				return nil, rErr
 			} else if touched {
 				costTouched = true
@@ -441,18 +492,41 @@ func (l *SaveChannelAccountSetupLogic) SaveChannelAccountSetup(in *pb.SaveChanne
 		}
 	}
 
-	// 5. 若运营勾选了“停用未列出方式”，将本次取消勾选的历史产品软停用（status=3，不物理删除）
+	// 5. 若运营勾选了“停用未列出方式”，按业务方向隔离将本次取消勾选的历史产品软停用（status=3，不物理删除），
+	// 防止仅保存代收 Tab 时误停用代付方向已配置产品（反之亦然）。
 	var disabledCount int64
 	if in.DisableUnlistedProducts {
+		// 确定本次软停用的业务方向边界：显式指定 > 仅提交单一方向时自动锁定该方向 > 全部方向
+		scopedBiz := int64(in.DisableUnlistedBizType)
+		if scopedBiz == 0 && len(validated) > 0 {
+			hasPayin, hasPayout := false, false
+			for _, vp := range validated {
+				if vp.bizType == 1 {
+					hasPayin = true
+				} else if vp.bizType == 2 {
+					hasPayout = true
+				}
+			}
+			if hasPayin && !hasPayout {
+				scopedBiz = 1
+			} else if hasPayout && !hasPayin {
+				scopedBiz = 2
+			}
+		}
+		qWhere := sq.And{sq.Eq{"channel_account_id": accRow.Id}}
+		if scopedBiz == 1 || scopedBiz == 2 {
+			qWhere = append(qWhere, sq.Eq{"biz_type": scopedBiz})
+		}
+
 		qSQL, qArgs, qErr := sq.Select(
 			"`id`", "`product_code`", "`product_name`", "`channel_id`", "`channel_code`",
 			"`channel_account_id`", "`account_code`", "`biz_type`", "`method_code`",
 			"`country_code`", "`currency`", "`channel_method_code`", "`integration_mode`",
 			"`defer_pay`", "`min_amount`", "`max_amount`", "`daily_limit`", "`fixed_amounts`",
 			"`support_3ds`", "`support_preauth`", "`support_refund`", "`settle_days`",
-			"`priority`", "`status`", "`remark`", "`created_at`", "`updated_at`",
+			"`priority`", "`weight`", "`status`", "`remark`", "`created_at`", "`updated_at`",
 		).From("`t_channel_product`").
-			Where(sq.Eq{"channel_account_id": accRow.Id}).
+			Where(qWhere).
 			ToSql()
 		if qErr == nil {
 			var allProds []model.TChannelProduct
@@ -616,6 +690,10 @@ func validateSetupProductItem(
 	if priority <= 0 {
 		priority = 100
 	}
+	prodWeight := p.Weight
+	if prodWeight <= 0 {
+		prodWeight = 100
+	}
 
 	out = validatedSetupProduct{
 		productCode:       productCode,
@@ -635,6 +713,7 @@ func validateSetupProductItem(
 		supportRefund:     boolToInt64(p.SupportRefund),
 		settleDays:        settleDays,
 		priority:          priority,
+		weight:            prodWeight,
 		status:            st,
 		remark:            strings.TrimSpace(p.Remark),
 	}

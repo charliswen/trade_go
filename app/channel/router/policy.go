@@ -385,11 +385,13 @@ func EvaluateRouteWithPolicy(
 				ProductID:                c.ProductID,
 				ProductCode:              c.ProductCode,
 				ProductName:              c.ProductName,
+				AccountID:                c.AccountID,
 				ChannelCode:              c.ChannelCode,
 				AccountCode:              c.AccountCode,
 				AdapterCode:              c.AdapterCode,
 				CallbackDomain:           c.CallbackDomain,
 				ReturnDomain:             c.ReturnDomain,
+				CheckoutDomain:           c.CheckoutDomain,
 				SupportPartialAutoRefund: c.SupportPartialAutoRefund,
 				AllowFailover:            allowFailover,
 				MaxFailoverRetries:       maxRetries,
@@ -782,7 +784,8 @@ func resolveWinningRule(
 	standaloneRules []RouteRuleSpec,
 	boundPolicy, defaultPolicy *RoutePolicySpec,
 ) (hitSource string, hitPolicy *RoutePolicySpec, matchedRule *RouteRuleSpec) {
-	// ① 商户专属产品路由（TargetType=3）
+	// ① 应用级专属路由（TargetType=4） > 商户专属路由（TargetType=3） > 商户组专属路由（TargetType=2）
+	var appOnly []RouteRuleSpec
 	var merchantOnly []RouteRuleSpec
 	var groupOnly []RouteRuleSpec
 	var legacyGlobal []RouteRuleSpec
@@ -791,6 +794,8 @@ func resolveWinningRule(
 			continue
 		}
 		switch r.TargetType {
+		case 4:
+			appOnly = append(appOnly, r)
 		case 3:
 			merchantOnly = append(merchantOnly, r)
 		case 2:
@@ -800,6 +805,9 @@ func resolveWinningRule(
 		}
 	}
 
+	if r := findBestRule(in, method, country, currency, cardBIN, appOnly); r != nil {
+		return "APP_RULE", nil, r
+	}
 	if r := findBestRule(in, method, country, currency, cardBIN, merchantOnly); r != nil {
 		return "MERCHANT_RULE", nil, r
 	}
@@ -809,13 +817,13 @@ func resolveWinningRule(
 	}
 	// ③ 商户组绑定的路由策略模板（按业务方向 + 币种）
 	if boundPolicy != nil {
-		if r := findBestPolicyRule(method, country, currency, cardBIN, in.Amount, boundPolicy.Rules); r != nil {
+		if r := findBestPolicyRule(method, country, currency, in.MCC, cardBIN, in.Amount, boundPolicy.Rules); r != nil {
 			return "GROUP_POLICY", boundPolicy, r
 		}
 	}
 	// ④ 币种默认兜底策略模板
 	if defaultPolicy != nil {
-		if r := findBestPolicyRule(method, country, currency, cardBIN, in.Amount, defaultPolicy.Rules); r != nil {
+		if r := findBestPolicyRule(method, country, currency, in.MCC, cardBIN, in.Amount, defaultPolicy.Rules); r != nil {
 			return "DEFAULT_POLICY", defaultPolicy, r
 		}
 	}
@@ -830,9 +838,10 @@ func resolveWinningRule(
 	return "PRODUCT_DEFAULT", defaultPolicy, nil
 }
 
-func findBestPolicyRule(method, country, currency, cardBIN string, amount decimal.Decimal, rules []RouteRuleSpec) *RouteRuleSpec {
+func findBestPolicyRule(method, country, currency, mcc, cardBIN string, amount decimal.Decimal, rules []RouteRuleSpec) *RouteRuleSpec {
 	var best *RouteRuleSpec
 	bestScore := -1
+	inMCC := strings.TrimSpace(mcc)
 	for i := range rules {
 		r := &rules[i]
 		if r.MethodCode != "" && method != "" && !strings.EqualFold(r.MethodCode, method) {
@@ -844,13 +853,16 @@ func findBestPolicyRule(method, country, currency, cardBIN string, amount decima
 		if r.Currency != "" && currency != "" && !strings.EqualFold(r.Currency, currency) {
 			continue
 		}
+		if r.MCC != "" && !strings.EqualFold(strings.TrimSpace(r.MCC), inMCC) {
+			continue
+		}
 		if r.CardBINPrefix != "" && !strings.HasPrefix(cardBIN, strings.TrimSpace(r.CardBINPrefix)) {
 			continue
 		}
 		if !amountInRange(amount, r.MinAmount, r.MaxAmount, "") {
 			continue
 		}
-		// 越具体的条件（如填了金额分段、具体支付方式、卡 BIN）特异性分越高
+		// 越具体的条件（如填了金额分段、具体支付方式、MCC、卡 BIN）特异性分越高
 		score := 0
 		if r.MethodCode != "" {
 			score += 10
@@ -860,6 +872,9 @@ func findBestPolicyRule(method, country, currency, cardBIN string, amount decima
 		}
 		if r.CountryCode != "" {
 			score += 3
+		}
+		if r.MCC != "" {
+			score += 2
 		}
 		if r.CardBINPrefix != "" {
 			score += 2

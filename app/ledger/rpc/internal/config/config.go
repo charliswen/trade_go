@@ -12,7 +12,8 @@ type Config struct {
 	DB struct {
 		DataSource string // trade_ledger MySQL DSN
 	}
-	Cache       cache.CacheConf // Redis 行缓存配置
+	Cache       cache.CacheConf    // Redis 行缓存配置
+	MerchantRpc zrpc.RpcClientConf `json:",optional"` // 可选：商户域 RPC（提现前校验商户状态与分币种提现权限）
 	HolidaySync struct {
 		BaseURL   string `json:",default=https://date.nager.at"` // Nager.Date 节假日源根地址（支持内网 Docker 私有化部署）
 		TimeoutMs int    `json:",default=10000"`                 // 上游拉取 HTTP 超时时间（毫秒）

@@ -166,7 +166,7 @@ func recordCircuitOutcome(
 		}
 		// 配置暂时不可用时仍上报结果，避免半开名额耗尽后无法收敛。
 	}
-	tr := svcCtx.CircuitBreaker.RecordOutcome(bizType, chCode, accountID, methodCode, currency, healthy, latencyMs, specs)
+	tr := svcCtx.CircuitBreaker.RecordOutcomeForDimensions(bizType, chCode, accountID, methodCode, currency, healthy, latencyMs, specs)
 	recordCircuitTransition(ctx, logger, svcCtx, accountCode, tr)
 }
 
@@ -237,7 +237,8 @@ func recordCircuitTransition(ctx context.Context, logger logx.Logger, svcCtx *sv
 	}
 }
 
-// recordAcceptedQuotaUsage 在通道受理（PENDING/SUCCESS/PARTIAL_SUCCESS）后按子商户账号时区实时累加账号与产品已用限额。
+// recordAcceptedQuotaUsage 在通道受理（PENDING/SUCCESS/PARTIAL_SUCCESS）后按子商户账号时区实时累加账号与产品已用限额；
+// 当调用方透传了路由命中的 productID / productCode 时，严格按精确产品 ID 累加，避免同方式多限额档位重叠时记错产品额度。
 func recordAcceptedQuotaUsage(
 	ctx context.Context,
 	logger logx.Logger,
@@ -245,6 +246,8 @@ func recordAcceptedQuotaUsage(
 	accountCode string,
 	bizType int64,
 	methodCode, countryCode, currency string,
+	productID uint64,
+	productCode string,
 	status adapter.StandardStatus,
 	amount decimal.Decimal,
 ) {
@@ -270,6 +273,28 @@ func recordAcceptedQuotaUsage(
 		if err := svcCtx.QuotaTracker.RecordUsage(ctx, governor.QuotaScopeAccount, acc.Id, acc.LimitTimezone, amount); err != nil && logger != nil {
 			logger.Errorf("record channel account quota usage failed: account=%s err=%v", accCode, err)
 		}
+	}
+
+	// 优先按路由选中的精确产品 ID / 编码累加产品日限额，防止同方式多档位区间重叠导致误记
+	var exactProd *model.TChannelProduct
+	if svcCtx.ProductModel != nil {
+		if productID > 0 {
+			if p, pErr := svcCtx.ProductModel.FindOne(ctx, int64(productID)); pErr == nil && p != nil {
+				exactProd = p
+			}
+		} else if pc := strings.TrimSpace(productCode); pc != "" {
+			if p, pErr := svcCtx.ProductModel.FindOneByProductCode(ctx, pc); pErr == nil && p != nil {
+				exactProd = p
+			}
+		}
+	}
+	if exactProd != nil {
+		if exactProd.DailyLimit.IsPositive() {
+			if err := svcCtx.QuotaTracker.RecordUsage(ctx, governor.QuotaScopeProduct, exactProd.Id, acc.LimitTimezone, amount); err != nil && logger != nil {
+				logger.Errorf("record channel product quota usage failed: product=%s err=%v", exactProd.ProductCode, err)
+			}
+		}
+		return
 	}
 
 	mCode := strings.ToUpper(strings.TrimSpace(methodCode))

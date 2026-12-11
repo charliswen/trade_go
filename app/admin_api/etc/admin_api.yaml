@@ -73,3 +73,9 @@ AnalyticsRpc:
     - 127.0.0.1:19009
   NonBlock: true
   Timeout: 10000
+
+OpsRpc:
+  Endpoints:
+    - 127.0.0.1:19010
+  NonBlock: true
+  Timeout: 10000

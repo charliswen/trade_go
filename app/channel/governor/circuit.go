@@ -1,7 +1,9 @@
 package governor
 
 import (
+	"context"
 	"fmt"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -62,7 +64,7 @@ type CircuitDecision struct {
 	DegradeWeight *int64 // 非 nil 时表示当前处于降权熔断状态
 	RuleCode      string
 	Reason        string
-	Transition    CircuitTransition // 本次放行时实际进入半开的事件
+	Transition    *CircuitTransition // 本次放行时实际进入半开的事件
 }
 
 // CircuitTransition 表示一次调用结果上报或人工恢复触发的熔断状态迁移事件（用于审计日志与 Outbox 告警）。
@@ -88,29 +90,31 @@ type CircuitTransition struct {
 
 // CircuitStatusSnapshot 描述单个通道账号当前的熔断器观测快照。
 type CircuitStatusSnapshot struct {
-	BizType         int64
-	ChannelCode     string
-	AccountID       int64
-	MethodCode      string
-	Currency        string
-	State           CircuitState
-	RuleCode        string
-	ActionType      int64
-	DegradeWeight   int64
-	Reason          string
-	ConsecFails     int64
-	SampleCount     int64
-	SuccessRate     decimal.Decimal
-	AvgLatencyMs    int64
-	OpenedAt        *time.Time
-	CooldownUntil   *time.Time
-	HalfOpenPassed  int64
-	HalfOpenDone    int64
-	HalfOpenTotal   int64
-	CooldownLeftSec int64
-	SuccessCount    int64
-	LastEvent       string
-	UpdatedAt       time.Time
+	BizType           int64
+	ChannelCode       string
+	AccountID         int64
+	MethodCode        string
+	Currency          string
+	State             CircuitState
+	RuleCode          string
+	ActionType        int64
+	DegradeWeight     int64
+	Reason            string
+	ConsecFails       int64
+	SampleCount       int64
+	SuccessRate       decimal.Decimal
+	AvgLatencyMs      int64
+	OpenedAt          *time.Time
+	CooldownUntil     *time.Time
+	HalfOpenPassed    int64
+	HalfOpenDone      int64
+	HalfOpenTotal     int64
+	CooldownLeftSec   int64
+	CooldownRemainSec int64 // 旧看板读取的冷却剩余秒数
+	HalfOpenTarget    int64 // 旧看板读取的半开目标笔数
+	SuccessCount      int64
+	LastEvent         string
+	UpdatedAt         time.Time
 }
 
 type circuitSample struct {
@@ -148,6 +152,8 @@ type circuitBucket struct {
 	lastEvent       string
 	consecFails     int64
 	samples         []circuitSample
+	stateChangedAt  time.Time
+	shared          bool // 当前状态曾成功写入或从共享存储加载
 }
 
 // CircuitBreaker 维护多通道、多账号的并发安全滑动窗口熔断状态机（全链路零 float64）。
@@ -155,6 +161,7 @@ type CircuitBreaker struct {
 	mu      sync.Mutex
 	buckets map[circuitKey]*circuitBucket
 	nowFn   func() time.Time
+	store   CircuitStateStore
 }
 
 // NewCircuitBreaker 创建并发安全的通道滑动窗口熔断器实例。
@@ -166,6 +173,13 @@ func NewCircuitBreaker(nowFn func() time.Time) *CircuitBreaker {
 		buckets: make(map[circuitKey]*circuitBucket),
 		nowFn:   nowFn,
 	}
+}
+
+// SetStateStore 注入共享状态存储，不同步滑窗样本。
+func (cb *CircuitBreaker) SetStateStore(store CircuitStateStore) {
+	cb.mu.Lock()
+	defer cb.mu.Unlock()
+	cb.store = store
 }
 
 // ValidateCircuitRuleSpec 校验熔断规则配置合法性。
@@ -229,20 +243,22 @@ func MatchCircuitRule(rules []CircuitRuleSpec, bizType int64, channelCode string
 }
 
 // Evaluate 检查熔断裁决，并在放行时占用一次半开探活名额。
-func (cb *CircuitBreaker) Evaluate(bizType int64, channelCode string, accountID int64, methodCode, currency string) CircuitDecision {
-	key := makeCircuitKey(bizType, channelCode, accountID, methodCode, currency)
+func (cb *CircuitBreaker) Evaluate(bizType int64, channelCode string, accountID int64, dimensions ...string) CircuitDecision {
+	key := circuitKeyForDimensions(bizType, channelCode, accountID, dimensions)
 	cb.mu.Lock()
 	defer cb.mu.Unlock()
 
-	b := cb.buckets[key]
+	key, b := cb.activeBucket(key, true)
 	if b == nil || b.state == CircuitClosed {
 		return CircuitDecision{State: CircuitClosed}
 	}
 	now := cb.nowFn().UTC()
-	var transition CircuitTransition
+	var transition *CircuitTransition
 	if b.visibleState(now) == CircuitHalfOpen && b.state == CircuitOpen {
 		b.setState(CircuitHalfOpen, now, "冷却结束，开始半开探测")
-		transition = b.transition(key, CircuitOpen, now)
+		tr := b.transition(key, CircuitOpen, now)
+		transition = &tr
+		cb.persistState(key, b)
 	}
 	d := b.decision(now)
 	d.Transition = transition
@@ -253,11 +269,11 @@ func (cb *CircuitBreaker) Evaluate(bizType int64, channelCode string, accountID 
 }
 
 // Inspect 返回选路预览，不修改状态或消耗半开名额。
-func (cb *CircuitBreaker) Inspect(bizType int64, channelCode string, accountID int64, methodCode, currency string) CircuitDecision {
-	key := makeCircuitKey(bizType, channelCode, accountID, methodCode, currency)
+func (cb *CircuitBreaker) Inspect(bizType int64, channelCode string, accountID int64, dimensions ...string) CircuitDecision {
+	key := circuitKeyForDimensions(bizType, channelCode, accountID, dimensions)
 	cb.mu.Lock()
 	defer cb.mu.Unlock()
-	if b := cb.buckets[key]; b != nil {
+	if _, b := cb.activeBucket(key, false); b != nil {
 		return b.decision(cb.nowFn().UTC())
 	}
 	return CircuitDecision{State: CircuitClosed}
@@ -287,14 +303,48 @@ func (b *circuitBucket) decision(now time.Time) CircuitDecision {
 }
 
 // RecordOutcome 将上游调用结果记入滑窗，按超时阈值、异常率或探测结果推进状态机。
-func (cb *CircuitBreaker) RecordOutcome(bizType int64, channelCode string, accountID int64, methodCode, currency string,
+func (cb *CircuitBreaker) RecordOutcome(bizType int64, channelCode string, accountID int64, args ...any) CircuitTransition {
+	var method, currency string
+	if len(args) == 5 {
+		method, _ = args[0].(string)
+		currency, _ = args[1].(string)
+		args = args[2:]
+	}
+	if len(args) != 3 {
+		return CircuitTransition{}
+	}
+	success, ok := args[0].(bool)
+	rules, rulesOK := args[2].([]CircuitRuleSpec)
+	if !ok || (!rulesOK && args[2] != nil) {
+		return CircuitTransition{}
+	}
+	var latency int64
+	switch ms := args[1].(type) {
+	case int:
+		latency = int64(ms)
+	case int64:
+		latency = ms
+	default:
+		return CircuitTransition{}
+	}
+	return cb.RecordOutcomeForDimensions(bizType, channelCode, accountID, method, currency, success, latency, rules)
+}
+
+// RecordOutcomeForDimensions 是交易链路的类型安全四维反馈入口。
+func (cb *CircuitBreaker) RecordOutcomeForDimensions(bizType int64, channelCode string, accountID int64, methodCode, currency string,
 	success bool, latencyMs int64, rules []CircuitRuleSpec) (result CircuitTransition) {
 	rule := MatchCircuitRule(rules, bizType, channelCode, accountID)
 	key := makeCircuitKey(bizType, channelCode, accountID, methodCode, currency)
 	cb.mu.Lock()
 	defer cb.mu.Unlock()
 
+	key, _ = cb.activeBucket(key, true)
 	b := cb.getOrCreate(key)
+	defer func() {
+		if result.Changed {
+			cb.persistState(key, b)
+		}
+	}()
 	now := cb.nowFn().UTC()
 	// 选路与反馈可能落在不同副本，反馈也能结束本机的自动冷却。
 	if b.state == CircuitOpen && b.visibleState(now) == CircuitHalfOpen {
@@ -385,19 +435,50 @@ func (cb *CircuitBreaker) RecordOutcome(bizType int64, channelCode string, accou
 // SetState 人工切换指定四维 bucket，恢复时丢弃旧样本但保留操作说明。
 func (cb *CircuitBreaker) SetState(bizType int64, channelCode string, accountID int64, methodCode, currency string,
 	targetState CircuitState, cooldownSec, halfOpenProbes int64, recoverRate decimal.Decimal, reason string) CircuitTransition {
+	return cb.setState(bizType, channelCode, accountID, methodCode, currency, targetState, cooldownSec, halfOpenProbes, recoverRate, reason, true)
+}
+
+// ForceState 保留旧版通道/MID 手动覆盖，带方式与币种时只覆盖该四维状态。
+func (cb *CircuitBreaker) ForceState(bizType int64, channelCode string, accountID int64, target CircuitState,
+	cooldownSec, halfOpenProbes int64, reason string, dimensions ...string) CircuitTransition {
+	key := circuitKeyForDimensions(bizType, channelCode, accountID, dimensions)
+	if cooldownSec <= 0 {
+		cooldownSec = 300
+	}
+	if halfOpenProbes <= 0 {
+		halfOpenProbes = 3
+	}
+	return cb.SetState(bizType, channelCode, accountID, key.methodCode, key.currency, target, cooldownSec, halfOpenProbes, decimal.Zero, strings.TrimSpace(reason))
+}
+
+func (cb *CircuitBreaker) setState(bizType int64, channelCode string, accountID int64, methodCode, currency string,
+	targetState CircuitState, cooldownSec, halfOpenProbes int64, recoverRate decimal.Decimal, reason string, persist bool) CircuitTransition {
 	key := makeCircuitKey(bizType, channelCode, accountID, methodCode, currency)
 	cb.mu.Lock()
 	defer cb.mu.Unlock()
 	if targetState != CircuitOpen && targetState != CircuitHalfOpen && targetState != CircuitClosed {
 		return CircuitTransition{}
 	}
+	if persist {
+		cb.refreshSharedKey(key)
+	}
 	b := cb.getOrCreate(key)
+	if persist {
+		defer cb.persistState(key, b)
+	}
 	now := cb.nowFn().UTC()
 	if targetState == CircuitClosed {
-		return b.close(key, now, reason)
+		tr := b.close(key, now, reason)
+		if key.methodCode == "" && key.currency == "" {
+			delete(cb.buckets, key)
+		}
+		return tr
 	}
 	from := b.visibleState(now)
 	b.ruleCode, b.actionType, b.degradeWeight = "", CircuitActionOpen, 0
+	if key.methodCode == "" && key.currency == "" {
+		b.ruleCode = "MANUAL_OVERRIDE"
+	}
 	b.cooldownSeconds, b.halfOpenTarget = max(0, cooldownSec), max(1, halfOpenProbes)
 	b.autoRecover, b.notifyEnabled, b.recoverRate = true, true, recoverRate
 	b.setState(targetState, now, reason)
@@ -405,8 +486,24 @@ func (cb *CircuitBreaker) SetState(bizType int64, channelCode string, accountID 
 }
 
 // Reset 恢复指定四维 bucket。方式与币种同时留空时清除该 MID 的全部统计。
-func (cb *CircuitBreaker) Reset(bizType int64, channelCode string, accountID int64, methodCode, currency, reason string) CircuitTransition {
+func (cb *CircuitBreaker) Reset(bizType int64, channelCode string, accountID int64, dimensionsAndReason ...string) CircuitTransition {
+	var method, currency, reason string
+	switch len(dimensionsAndReason) {
+	case 1:
+		reason = dimensionsAndReason[0]
+	case 3:
+		method, currency, reason = dimensionsAndReason[0], dimensionsAndReason[1], dimensionsAndReason[2]
+	default:
+		return CircuitTransition{}
+	}
+	return cb.reset(bizType, channelCode, accountID, method, currency, reason, true)
+}
+
+func (cb *CircuitBreaker) reset(bizType int64, channelCode string, accountID int64, methodCode, currency, reason string, persist bool) CircuitTransition {
 	key := makeCircuitKey(bizType, channelCode, accountID, methodCode, currency)
+	if persist && key.methodCode == "" && key.currency == "" {
+		_ = cb.SyncFromStore(context.Background())
+	}
 	cb.mu.Lock()
 	defer cb.mu.Unlock()
 	now := cb.nowFn().UTC()
@@ -414,15 +511,26 @@ func (cb *CircuitBreaker) Reset(bizType int64, channelCode string, accountID int
 		reason = "人工恢复熔断状态"
 	}
 	if key.methodCode != "" || key.currency != "" {
-		if b := cb.buckets[key]; b != nil {
-			return b.close(key, now, reason)
+		if persist {
+			cb.refreshSharedKey(key)
 		}
-		return CircuitTransition{}
+		b := cb.getOrCreate(key)
+		tr := b.close(key, now, reason)
+		if persist {
+			cb.persistState(key, b)
+		}
+		return tr
 	}
 	var result CircuitTransition
 	for k, b := range cb.buckets {
 		if k.bizType == key.bizType && k.accountID == key.accountID && k.channelCode == key.channelCode {
 			tr := b.close(k, now, reason)
+			if persist {
+				cb.persistState(k, b)
+			}
+			if k.methodCode == "" && k.currency == "" {
+				delete(cb.buckets, k)
+			}
 			if tr.Changed && (!result.Changed || tr.FromState == CircuitOpen) {
 				result = tr
 			}
@@ -432,11 +540,50 @@ func (cb *CircuitBreaker) Reset(bizType int64, channelCode string, accountID int
 }
 
 // Snapshot 返回当前时刻有效的滑窗指标与预计冷却状态，不消耗探活名额。
-func (cb *CircuitBreaker) Snapshot(bizType int64, channelCode string, accountID int64, methodCode, currency string) CircuitStatusSnapshot {
-	key := makeCircuitKey(bizType, channelCode, accountID, methodCode, currency)
+func (cb *CircuitBreaker) Snapshot(bizType int64, channelCode string, accountID int64, dimensions ...string) CircuitStatusSnapshot {
+	key := circuitKeyForDimensions(bizType, channelCode, accountID, dimensions)
 	cb.mu.Lock()
 	defer cb.mu.Unlock()
-	b := cb.buckets[key]
+	_, b := cb.activeBucket(key, false)
+	return buildCircuitSnapshot(key, b, cb.nowFn().UTC())
+}
+
+// ListSnapshots 返回本机与共享存储观测到的状态，兼容旧调用方的三项筛选。
+func (cb *CircuitBreaker) ListSnapshots(bizType int64, channelCode, state string) []CircuitStatusSnapshot {
+	_ = cb.SyncFromStore(context.Background())
+	ch, state := normalizeCircuitDimension(channelCode), normalizeCircuitDimension(state)
+	cb.mu.Lock()
+	defer cb.mu.Unlock()
+	now := cb.nowFn().UTC()
+	out := make([]CircuitStatusSnapshot, 0, len(cb.buckets))
+	for key, b := range cb.buckets {
+		if bizType != 0 && key.bizType != bizType || ch != "" && key.channelCode != ch {
+			continue
+		}
+		snap := buildCircuitSnapshot(key, b, now)
+		if state == "" || string(snap.State) == state {
+			out = append(out, snap)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool {
+		a, b := out[i], out[j]
+		switch {
+		case a.BizType != b.BizType:
+			return a.BizType < b.BizType
+		case a.ChannelCode != b.ChannelCode:
+			return a.ChannelCode < b.ChannelCode
+		case a.AccountID != b.AccountID:
+			return a.AccountID < b.AccountID
+		case a.MethodCode != b.MethodCode:
+			return a.MethodCode < b.MethodCode
+		default:
+			return a.Currency < b.Currency
+		}
+	})
+	return out
+}
+
+func buildCircuitSnapshot(key circuitKey, b *circuitBucket, now time.Time) CircuitStatusSnapshot {
 	s := CircuitStatusSnapshot{
 		BizType: key.bizType, ChannelCode: key.channelCode, AccountID: key.accountID, MethodCode: key.methodCode,
 		Currency: key.currency, State: CircuitClosed, SuccessRate: decimal.NewFromInt(1), LastEvent: "持续健康运行",
@@ -444,7 +591,6 @@ func (cb *CircuitBreaker) Snapshot(bizType int64, channelCode string, accountID 
 	if b == nil {
 		return s
 	}
-	now := cb.nowFn().UTC()
 	s.State, s.LastEvent, s.UpdatedAt = b.visibleState(now), b.lastEvent, b.updatedAt
 	s.RuleCode, s.ActionType, s.DegradeWeight, s.Reason = b.ruleCode, b.actionType, b.degradeWeight, b.reason
 	s.ConsecFails = b.consecFails
@@ -467,6 +613,7 @@ func (cb *CircuitBreaker) Snapshot(bizType int64, channelCode string, accountID 
 			s.LastEvent, s.UpdatedAt = "冷却结束，等待半开探测", b.cooldownUntil
 		}
 	}
+	s.CooldownRemainSec, s.HalfOpenTarget = s.CooldownLeftSec, b.halfOpenTarget
 	return s
 }
 
@@ -487,7 +634,7 @@ func (b *circuitBucket) visibleState(now time.Time) CircuitState {
 }
 
 func (b *circuitBucket) setState(to CircuitState, now time.Time, reason string) {
-	b.state, b.updatedAt, b.lastEvent, b.reason = to, now, reason, reason
+	b.state, b.updatedAt, b.stateChangedAt, b.lastEvent, b.reason = to, now, now, reason, reason
 	b.halfOpenIssued, b.halfOpenDone, b.halfOpenPassed = 0, 0, 0
 	b.cooldownUntil = time.Time{}
 	switch to {
@@ -527,6 +674,44 @@ func (b *circuitBucket) windowSamples(now time.Time) []circuitSample {
 		i++
 	}
 	return b.samples[i:]
+}
+
+// activeBucket 优先使用命中的精确状态，依次回退到旧 MID 和通道级人工覆盖。
+func (cb *CircuitBreaker) activeBucket(key circuitKey, refresh bool) (circuitKey, *circuitBucket) {
+	keys := [3]circuitKey{key}
+	count := 1
+	if key.methodCode != "" || key.currency != "" {
+		keys[count] = makeCircuitKey(key.bizType, key.channelCode, key.accountID, "", "")
+		count++
+	}
+	if key.accountID != 0 && key.channelCode != "" {
+		keys[count] = makeCircuitKey(key.bizType, key.channelCode, 0, "", "")
+		count++
+	}
+	if refresh && cb.store != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+		defer cancel()
+		for _, k := range keys[:count] {
+			cb.loadSharedKey(ctx, k)
+			if b := cb.buckets[k]; b != nil && b.state != CircuitClosed {
+				return k, b
+			}
+		}
+	} else {
+		for _, k := range keys[:count] {
+			if b := cb.buckets[k]; b != nil && b.state != CircuitClosed {
+				return k, b
+			}
+		}
+	}
+	return key, cb.buckets[key]
+}
+
+func circuitKeyForDimensions(bizType int64, channelCode string, accountID int64, dimensions []string) circuitKey {
+	if len(dimensions) == 2 {
+		return makeCircuitKey(bizType, channelCode, accountID, dimensions[0], dimensions[1])
+	}
+	return makeCircuitKey(bizType, channelCode, accountID, "", "")
 }
 
 func makeCircuitKey(bizType int64, channelCode string, accountID int64, methodCode, currency string) circuitKey {

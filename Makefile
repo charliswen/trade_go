@@ -3,7 +3,7 @@ GO ?= /usr/local/go/bin/go
 GOCTL ?= /opt/homebrew/bin/goctl
 STYLE := go_zero
 
-DATABASES := trade_merchant trade_channel trade_ledger trade_payin trade_payout trade_risk trade_notify trade_im trade_analytics
+DATABASES := trade_merchant trade_channel trade_ledger trade_payin trade_payout trade_risk trade_notify trade_im trade_analytics trade_ops
 
 .PHONY: help tidy test vet fmt build-all build-admin-api run-admin-api gen-model gen-all-models gen-rpc up down
 
@@ -46,6 +46,7 @@ build-all: build-admin-api
 	$(GO) build -o bin/notify_rpc ./app/notify/rpc
 	$(GO) build -o bin/im_rpc ./app/im/rpc
 	$(GO) build -o bin/analytics_rpc ./app/analytics/rpc
+	$(GO) build -o bin/ops_rpc ./app/ops/rpc
 
 build-admin-api:
 	@mkdir -p bin

@@ -5,12 +5,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/zeromicro/go-zero/rest/router"
+
 	"trade_go/app/admin_api/handler"
 	"trade_go/app/admin_api/svc"
 	"trade_go/pkg/health"
 )
 
-// TestRegisteredRouteSpecsValid 验证 admin_api 正式路由表完全满足启动期安全不变量。
+// TestRegisteredRouteSpecsValid 验证 admin_api 正式路由表完全满足启动期安全不变量且可无冲突挂载至 go-zero 路由器。
 func TestRegisteredRouteSpecsValid(t *testing.T) {
 	svcCtx := &svc.ServiceContext{
 		HealthProbe: health.NewProbe("trade-admin-api-test", time.Second),
@@ -18,6 +20,12 @@ func TestRegisteredRouteSpecsValid(t *testing.T) {
 	specs := handler.BuildRouteSpecs(svcCtx)
 	if err := handler.ValidateRouteSpecs(specs); err != nil {
 		t.Fatalf("official route specs failed validation: %v", err)
+	}
+	rt := router.NewRouter()
+	for _, sp := range specs {
+		if err := rt.Handle(sp.Method, sp.Path, sp.Handler); err != nil {
+			t.Fatalf("route conflict detected for %s %s: %v", sp.Method, sp.Path, err)
+		}
 	}
 }
 

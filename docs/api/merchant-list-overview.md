@@ -124,7 +124,9 @@
 
 `Merchant.ListMerchants` 保留原分页请求和响应，新增 `bool direct_only = 14` 和 `bool exclude_referrer = 15`。`MerchantInfo` 新增 `int32 kyb_status = 29`，批量从 KYB 表回填。0 表示未提交（含无记录），1 审核中，2 已通过，3 已驳回，4 待复审。完整档案字段和 Protobuf 类型见 [merchant.proto](../../app/merchant/rpc/merchant.proto)。
 
-`MerchantInfo.currency_permissions` 和 `GetMerchantResp.currency_permissions` 只返回启用币种，顺序与 `currencies` 一致。已有库需先在暂停商户配置写入时执行[增量迁移](../../sql/migrations/20261211_merchant_currency_permissions.sql)，让存量币种继承迁移时的商户总开关。
+`MerchantInfo.currency_permissions`（字段 31）和 `GetMerchantResp.currency_permissions` 只返回启用币种，顺序与 `currencies` 一致。`MerchantInfo.currency_configs`（冻结字段 29）返回相同的真实业务开关并附带状态（1 启用，2 停用），包含已停用的币种。`MerchantInfo.kyb_status` 使用字段 30。`VerifyMerchantAccess` 指定 `currency` 时按该币种的实际开关判断，未指定时沿用商户总开关。
+
+已有库需先在暂停商户配置写入时执行[增量迁移](../../sql/migrations/20261211_merchant_currency_permissions.sql)，让存量币种继承迁移时的商户总开关。
 
 `POST /v1/merchants` 和 `PUT /v1/merchants/:id` 都接受可选的 `currency_permissions` 数组，字段同概览响应。币种编码去掉两端空白后转为大写，重复编码保留第一条。缺省开关视为关闭。
 

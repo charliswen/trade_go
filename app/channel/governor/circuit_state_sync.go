@@ -3,6 +3,7 @@ package governor
 import (
 	"context"
 	"encoding/json"
+	"strings"
 
 	"github.com/shopspring/decimal"
 	"github.com/zeromicro/go-zero/core/logx"
@@ -30,11 +31,15 @@ type CircuitStateCommand struct {
 
 // Apply 将人工操作应用到本机，不产生审计或二次广播。
 func (cmd CircuitStateCommand) Apply(cb *CircuitBreaker) CircuitTransition {
+	return cmd.apply(cb, true)
+}
+
+func (cmd CircuitStateCommand) apply(cb *CircuitBreaker, persist bool) CircuitTransition {
 	if cmd.Reset {
-		return cb.Reset(cmd.BizType, cmd.ChannelCode, cmd.AccountID, cmd.MethodCode, cmd.Currency, cmd.Reason)
+		return cb.reset(cmd.BizType, cmd.ChannelCode, cmd.AccountID, cmd.MethodCode, cmd.Currency, cmd.Reason, persist)
 	}
-	return cb.SetState(cmd.BizType, cmd.ChannelCode, cmd.AccountID, cmd.MethodCode, cmd.Currency,
-		cmd.State, cmd.CooldownSeconds, cmd.HalfOpenProbes, cmd.RecoverRate, cmd.Reason)
+	return cb.setState(cmd.BizType, cmd.ChannelCode, cmd.AccountID, cmd.MethodCode, cmd.Currency,
+		cmd.State, cmd.CooldownSeconds, cmd.HalfOpenProbes, cmd.RecoverRate, cmd.Reason, persist)
 }
 
 // BroadcastCircuitState 通知其他副本应用已在本机执行的人工状态切换。
@@ -64,7 +69,19 @@ func (l circuitStateListener) DeleteLocal(key string) {
 	if cmd.BizType != 1 && cmd.BizType != 2 {
 		return
 	}
-	cmd.Apply(l.breaker)
+	// 共享存储可用时以最新记录为准，延迟到达的广播不能重新打开熔断。
+	cb := l.breaker
+	cb.mu.Lock()
+	store := cb.store
+	cb.mu.Unlock()
+	_, dimensional := store.(DimensionalCircuitStateStore)
+	if store != nil && (strings.TrimSpace(cmd.MethodCode) == "" || dimensional) {
+		if err := cb.SyncFromStore(context.Background()); err == nil {
+			return
+		}
+	}
+	// 无共享存储或发生故障时，广播只更新本地状态，不回写。
+	cmd.apply(cb, false)
 }
 
 // ClearLocal 忽略通用缓存失效，不清除正在保护交易的熔断状态。

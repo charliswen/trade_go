@@ -67,6 +67,7 @@ type (
 		SupportRefund     int64           `db:"support_refund"`      // 是否支持原路退款(0:否; 1:是)
 		SettleDays        int64           `db:"settle_days"`         // 上游对我方结算周期(天)
 		Priority          int64           `db:"priority"`            // 同方式多产品优先顺序(越小越优先)
+		Weight            int64           `db:"weight"`              // 产品级默认路由权重(越大占比越高)
 		Status            int64           `db:"status"`              // 状态(1:启用; 2:维护暂停; 3:禁用)
 		Remark            string          `db:"remark"`              // 备注
 		CreatedAt         time.Time       `db:"created_at"`          // 创建时间(UTC)
@@ -137,8 +138,8 @@ func (m *defaultTChannelProductModel) Insert(ctx context.Context, data *TChannel
 	tChannelProductIdKey := fmt.Sprintf("%s%v", cacheTChannelProductIdPrefix, data.Id)
 	tChannelProductProductCodeKey := fmt.Sprintf("%s%v", cacheTChannelProductProductCodePrefix, data.ProductCode)
 	ret, err := m.ExecCtx(ctx, func(ctx context.Context, conn sqlx.SqlConn) (result sql.Result, err error) {
-		query := fmt.Sprintf("insert into %s (%s) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", m.table, tChannelProductRowsExpectAutoSet)
-		return conn.ExecCtx(ctx, query, data.ProductCode, data.ProductName, data.ChannelId, data.ChannelCode, data.ChannelAccountId, data.AccountCode, data.BizType, data.MethodCode, data.CountryCode, data.Currency, data.ChannelMethodCode, data.IntegrationMode, data.DeferPay, data.MinAmount, data.MaxAmount, data.DailyLimit, data.FixedAmounts, data.Support3Ds, data.SupportPreauth, data.SupportRefund, data.SettleDays, data.Priority, data.Status, data.Remark)
+		query := fmt.Sprintf("insert into %s (%s) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", m.table, tChannelProductRowsExpectAutoSet)
+		return conn.ExecCtx(ctx, query, data.ProductCode, data.ProductName, data.ChannelId, data.ChannelCode, data.ChannelAccountId, data.AccountCode, data.BizType, data.MethodCode, data.CountryCode, data.Currency, data.ChannelMethodCode, data.IntegrationMode, data.DeferPay, data.MinAmount, data.MaxAmount, data.DailyLimit, data.FixedAmounts, data.Support3Ds, data.SupportPreauth, data.SupportRefund, data.SettleDays, data.Priority, data.Weight, data.Status, data.Remark)
 	}, tChannelProductIdKey, tChannelProductProductCodeKey)
 	return ret, err
 }
@@ -153,7 +154,7 @@ func (m *defaultTChannelProductModel) Update(ctx context.Context, newData *TChan
 	tChannelProductProductCodeKey := fmt.Sprintf("%s%v", cacheTChannelProductProductCodePrefix, data.ProductCode)
 	_, err = m.ExecCtx(ctx, func(ctx context.Context, conn sqlx.SqlConn) (result sql.Result, err error) {
 		query := fmt.Sprintf("update %s set %s where `id` = ?", m.table, tChannelProductRowsWithPlaceHolder)
-		return conn.ExecCtx(ctx, query, newData.ProductCode, newData.ProductName, newData.ChannelId, newData.ChannelCode, newData.ChannelAccountId, newData.AccountCode, newData.BizType, newData.MethodCode, newData.CountryCode, newData.Currency, newData.ChannelMethodCode, newData.IntegrationMode, newData.DeferPay, newData.MinAmount, newData.MaxAmount, newData.DailyLimit, newData.FixedAmounts, newData.Support3Ds, newData.SupportPreauth, newData.SupportRefund, newData.SettleDays, newData.Priority, newData.Status, newData.Remark, newData.Id)
+		return conn.ExecCtx(ctx, query, newData.ProductCode, newData.ProductName, newData.ChannelId, newData.ChannelCode, newData.ChannelAccountId, newData.AccountCode, newData.BizType, newData.MethodCode, newData.CountryCode, newData.Currency, newData.ChannelMethodCode, newData.IntegrationMode, newData.DeferPay, newData.MinAmount, newData.MaxAmount, newData.DailyLimit, newData.FixedAmounts, newData.Support3Ds, newData.SupportPreauth, newData.SupportRefund, newData.SettleDays, newData.Priority, newData.Weight, newData.Status, newData.Remark, newData.Id)
 	}, tChannelProductIdKey, tChannelProductProductCodeKey)
 	return err
 }

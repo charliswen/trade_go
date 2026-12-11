@@ -16,6 +16,7 @@ import (
 
 	chpb "trade_go/app/channel/rpc/pb"
 	ledgerpb "trade_go/app/ledger/rpc/pb"
+	merchantpb "trade_go/app/merchant/rpc/pb"
 	notifypb "trade_go/app/notify/rpc/pb"
 	"trade_go/app/payout/fee"
 	"trade_go/app/payout/model"
@@ -215,7 +216,25 @@ func recordCreateFail(ctx context.Context, svcCtx *svc.ServiceContext, rec *mode
 	rec.FailReason = truncateStr(rec.FailReason, 500)
 	if _, err := svcCtx.CreateFailModel.Insert(ctx, rec); err != nil {
 		logx.WithContext(ctx).Infof("record t_payout_create_fail skipped key=%s: %v", rec.IdempotentKey, err)
+		return
 	}
+	writePayoutOutbox(ctx, svcCtx, outbox.TopicPayoutCreateFailed, rec.FailNo, map[string]any{
+		"fail_no":           rec.FailNo,
+		"biz_type":          2,
+		"merchant_id":       rec.MerchantId,
+		"merchant_no":       rec.MerchantNo,
+		"merchant_order_no": rec.MerchantOrderNo,
+		"order_no":          rec.OrderNo,
+		"channel_code":      rec.ChannelCode,
+		"method_code":       rec.MethodCode,
+		"currency":          rec.Currency,
+		"amount":            rec.Amount.String(),
+		"fail_stage":        rec.FailStage,
+		"std_error_code":    rec.StdErrorCode,
+		"raw_error_code":    rec.RawErrorCode,
+		"fail_reason":       rec.FailReason,
+		"occurred_at":       time.Now().UTC().Format(time.RFC3339Nano),
+	})
 }
 
 // dispatchPayoutToChannel 在资金已冻结（freeze_no 非空）前提下，按路由候选向 channel-rpc 派发代付：
@@ -224,16 +243,37 @@ func recordCreateFail(ctx context.Context, svcCtx *svc.ServiceContext, rec *mode
 //   - 若遇到网络超时 / RPC 错误 / UNKNOWN -> 严格保持 PROCESSING(3)，严禁解冻退回！
 func dispatchPayoutToChannel(ctx context.Context, svcCtx *svc.ServiceContext, order *model.TPayoutOrder, candidates []*chpb.RouteCandidate, traceID string, t1UnixMs int64) error {
 	if len(candidates) == 0 {
-		// 审批通过后重新选路兜底
+		// 审批通过后重新选路兜底：先回查商户分组/代理链/MCC，确保分组策略与行业规则一致生效
+		var (
+			groupIDs   []uint64
+			agentChain []uint64
+			mcc        string
+		)
+		if svcCtx.MerchantRpc != nil {
+			if acc, mErr := svcCtx.MerchantRpc.VerifyMerchantAccess(ctx, &merchantpb.VerifyMerchantAccessReq{
+				MerchantId: uint64(order.MerchantId),
+				AppId:      uint64(order.AppId),
+				BizType:    2,
+				Currency:   order.Currency,
+			}); mErr == nil && acc != nil {
+				groupIDs = acc.GroupIds
+				agentChain = acc.AgentChain
+				mcc = strings.TrimSpace(acc.Mcc)
+			}
+		}
 		routeResp, err := svcCtx.ChannelRpc.SelectRoute(ctx, &chpb.SelectRouteReq{
 			TraceId:      traceID,
 			BizType:      2, // 2: 代付
 			MerchantId:   uint64(order.MerchantId),
+			AppId:        uint64(order.AppId),
 			BusinessType: order.BusinessType,
 			MethodCode:   order.MethodCode,
 			CountryCode:  order.CountryCode,
 			Currency:     order.Currency,
-			Amount:       order.PayeeReceiveAmount.String(),
+			Amount:       order.ApplyAmount.String(),
+			Mcc:          mcc,
+			GroupIds:     groupIDs,
+			AgentChain:   agentChain,
 		})
 		if err != nil || routeResp == nil || len(routeResp.Candidates) == 0 {
 			// 尚未调用上游任何渠道，路由为空可安全判失败并解冻
@@ -267,6 +307,7 @@ func dispatchPayoutToChannel(ctx context.Context, svcCtx *svc.ServiceContext, or
 			_ = svcCtx.OrderModel.Update(ctx, order)
 		}
 
+		// 安全红线：严禁将商户 notify_url 透传给上游通道，NotifyUrl 留空由 channel-rpc 自动注入平台 https://{callback_domain}/webhook/{token}
 		chResp, callErr := svcCtx.ChannelRpc.CreatePayout(ctx, &chpb.CreatePayoutReq{
 			TraceId:     traceID,
 			OrderNo:     order.OrderNo,
@@ -281,8 +322,18 @@ func dispatchPayoutToChannel(ctx context.Context, svcCtx *svc.ServiceContext, or
 			BankCode:    order.BankCode,
 			AccountNo:   order.PayeeAccount,
 			AccountName: order.PayeeName,
-			NotifyUrl:   order.NotifyUrl,
+			NotifyUrl:   "",
 			T1UnixMs:    t1UnixMs,
+			ProductId:   cand.ProductId,
+			ProductCode: cand.ProductCode,
+			PayeeType:   order.PayeeType,
+			BankName:    order.BankName,
+			BankBranch:  order.BankBranch,
+			SwiftBic:    order.SwiftBic,
+			RoutingNo:   order.RoutingNo,
+			PayeePhone:  order.PayeePhone,
+			PayeeEmail:  order.PayeeEmail,
+			ExtraJson:   order.ExtraParam,
 		})
 		lastResp = chResp
 		lastErr = callErr
@@ -310,13 +361,17 @@ func dispatchPayoutToChannel(ctx context.Context, svcCtx *svc.ServiceContext, or
 			if chResp.Unclaimed && (std == "PENDING" || std == "PROCESSING") {
 				targetStd = "UNCLAIMED"
 			}
+			succAmt := strings.TrimSpace(chResp.SuccessAmount)
+			if succAmt == "" && std == "SUCCESS" {
+				succAmt = order.ApplyAmount.String()
+			}
 			_, _, err := applyPayoutTransition(ctx, svcCtx, order, payoutTransitionInput{
 				TraceID:        traceID,
 				EventType:      statemachine.EventUpstreamSubmit,
 				OperatorType:   1,
 				ChannelOrderNo: chResp.ChannelOrderNo,
 				StandardStatus: targetStd,
-				SuccessAmount:  order.ApplyAmount.String(),
+				SuccessAmount:  succAmt,
 				ChannelLogID:   chResp.ChannelLogId,
 				IsUnclaimed:    chResp.Unclaimed,
 				DrawToken:      chResp.ClaimToken,
@@ -651,16 +706,29 @@ func applyPayoutTransition(ctx context.Context, svcCtx *svc.ServiceContext, orde
 			writePayoutOutbox(ctx, svcCtx, topic, order.OrderNo, map[string]any{
 				"order_no":              order.OrderNo,
 				"merchant_id":           order.MerchantId,
+				"merchant_no":           order.MerchantNo,
+				"app_id":                order.AppId,
 				"merchant_order_no":     order.MerchantOrderNo,
 				"channel_code":          order.ChannelCode,
+				"account_code":          order.AccountCode,
+				"channel_product_id":    order.ChannelProductId,
+				"method_code":           order.MethodCode,
+				"country_code":          order.CountryCode,
 				"currency":              order.Currency,
 				"apply_amount":          order.ApplyAmount.String(),
 				"success_amount":        order.SuccessAmount.String(),
 				"failed_amount":         order.FailedAmount.String(),
 				"merchant_fee":          order.MerchantFee.String(),
+				"channel_cost_fee":      order.ChannelCostFee.String(),
+				"agent_commission":      order.AgentCommission.String(),
+				"channel_rebate":        order.ChannelRebate.String(),
+				"platform_profit":       order.PlatformProfit.String(),
 				"status":                statemachine.OrderStatusName(curStatus),
+				"std_error_code":        order.StdErrorCode,
 				"ledger_journal_no":     order.LedgerJournalNo,
 				"pending_refund_amount": order.PendingRefundAmount.String(),
+				"trace_id":              in.TraceID,
+				"occurred_at":           time.Now().UTC().Format(time.RFC3339Nano),
 			})
 		}
 		if int32(order.NotifyStatus) == statemachine.NotifyStatusNone && strings.TrimSpace(order.NotifyUrl) != "" && svcCtx.NotifyRpc != nil {

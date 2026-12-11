@@ -82,6 +82,7 @@ func (l *SyncPayinOrderLogic) SyncPayinOrder(in *pb.SyncPayinOrderReq) (*pb.Sync
 		OperatorID:     in.OperatorId,
 		ChannelOrderNo: qResp.ChannelOrderNo,
 		StandardStatus: qResp.StandardStatus,
+		PaidAmount:     qResp.PaidAmount,
 		ChannelLogID:   qResp.ChannelLogId,
 		StdErrorCode:   qResp.StdCode,
 		RawErrorCode:   qResp.RawCode,

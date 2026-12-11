@@ -1,0 +1,245 @@
+syntax = "proto3";
+
+package ops;
+
+option go_package = "./pb";
+
+// Ops 提供平台运维与全局配置域能力：五类域名池管理、SSRF 安全探活、全局 KV 参数与合规审计日志。
+service Ops {
+  // 平台域名池管理
+  rpc ListDomains(ListDomainsReq) returns (ListDomainsResp);
+  rpc UpsertDomain(UpsertDomainReq) returns (UpsertDomainResp);
+  rpc SetDefaultDomain(SetDefaultDomainReq) returns (SetDefaultDomainResp);
+  rpc DeleteDomain(DeleteDomainReq) returns (DeleteDomainResp);
+  rpc CheckDomain(CheckDomainReq) returns (CheckDomainResp);
+  rpc CheckAllDomains(CheckAllDomainsReq) returns (CheckAllDomainsResp);
+  rpc ResolveDefaultDomains(ResolveDefaultDomainsReq) returns (ResolveDefaultDomainsResp);
+
+  // 平台全局 KV 参数配置
+  rpc ListConfigs(ListConfigsReq) returns (ListConfigsResp);
+  rpc GetConfig(GetConfigReq) returns (GetConfigResp);
+  rpc UpsertConfig(UpsertConfigReq) returns (UpsertConfigResp);
+
+  // 平台运维审计日志
+  rpc ListOpsAuditLogs(ListOpsAuditLogsReq) returns (ListOpsAuditLogsResp);
+}
+
+message DomainInfo {
+  int64 id = 1;
+  string domain_name = 2;
+  int32 domain_type = 3;      // 1:CALLBACK 2:RETURN 3:CHECKOUT 4:GATEWAY 5:LOGIN
+  string domain_url = 4;
+  string country_code = 5;
+  string region = 6;
+  bool is_default = 7;
+  string cname_target = 8;
+  bool dns_verified = 9;
+  string ssl_mode = 10;       // AUTO / CUSTOM
+  string ssl_cert_pem = 11;
+  bool has_ssl_key = 12;      // 仅标识是否已托管私钥，绝不回传明文私钥
+  string ssl_issuer = 13;
+  string ssl_expires_at = 14;
+  int32 ssl_days_left = 15;
+  int32 latency_ms = 16;
+  int32 last_check_status = 17; // 0:未探测 1:健康 2:告警 3:异常
+  string last_check_error = 18;
+  string last_check_at = 19;
+  int32 status = 20;            // 1:启用 2:停用
+  string remark = 21;
+  string created_at = 22;
+  string updated_at = 23;
+}
+
+message DomainKpiSummary {
+  int64 total = 1;
+  int64 active_count = 2;
+  int64 ssl_warn_count = 3;
+  int64 unverified_count = 4;
+}
+
+message ListDomainsReq {
+  int32 domain_type = 1;
+  string country_code = 2;
+  string region = 3;
+  int32 status = 4;
+  string ssl_status = 5; // "" | OK | WARN | UNVERIFIED
+  string keyword = 6;
+  int32 page = 7;
+  int32 page_size = 8;
+}
+
+message ListDomainsResp {
+  repeated DomainInfo items = 1;
+  int64 total = 2;
+  DomainKpiSummary summary = 3;
+}
+
+message UpsertDomainReq {
+  int64 id = 1;
+  string domain_name = 2;
+  int32 domain_type = 3;
+  string domain_url = 4;
+  string country_code = 5;
+  string region = 6;
+  bool is_default = 7;
+  string cname_target = 8;
+  string ssl_mode = 9;
+  string ssl_cert_pem = 10;
+  string ssl_key_pem = 11;
+  bool clear_ssl_key = 12;
+  int32 status = 13;
+  string remark = 14;
+  string operator = 15;
+}
+
+message UpsertDomainResp {
+  DomainInfo domain = 1;
+}
+
+message SetDefaultDomainReq {
+  int64 id = 1;
+  string operator = 2;
+}
+
+message SetDefaultDomainResp {
+  DomainInfo domain = 1;
+}
+
+message DeleteDomainReq {
+  int64 id = 1;
+  string operator = 2;
+}
+
+message DeleteDomainResp {
+  bool deleted = 1;
+}
+
+message CheckDomainReq {
+  int64 id = 1;
+  string domain_url = 2;
+  string cname_target = 3;
+  string operator = 4;
+}
+
+message CheckDomainResp {
+  int64 id = 1;
+  string domain_url = 2;
+  bool reachable = 3;
+  bool dns_verified = 4;
+  string resolved_cname = 5;
+  repeated string resolved_ips = 6;
+  int32 http_status = 7;
+  int32 latency_ms = 8;
+  bool tls_valid = 9;
+  string ssl_issuer = 10;
+  string ssl_expires_at = 11;
+  int32 ssl_days_left = 12;
+  int32 check_status = 13; // 1:健康 2:告警 3:异常
+  string message = 14;
+  string checked_at = 15;
+}
+
+message CheckAllDomainsReq {
+  int32 domain_type = 1;
+  bool include_disabled = 2;
+  string operator = 3;
+}
+
+message CheckAllDomainsResp {
+  int32 checked_count = 1;
+  int32 healthy_count = 2;
+  int32 warn_count = 3;
+  int32 failed_count = 4;
+  repeated CheckDomainResp results = 5;
+}
+
+message ResolveDefaultDomainsReq {
+  string country_code = 1;
+}
+
+message ResolveDefaultDomainsResp {
+  string callback_domain = 1;
+  string return_domain = 2;
+  string checkout_domain = 3;
+  string gateway_domain = 4;
+  string login_domain = 5;
+}
+
+message OpsConfigInfo {
+  int64 id = 1;
+  string config_group = 2;
+  string config_key = 3;
+  string config_value = 4;
+  string value_type = 5;
+  bool is_secret = 6;
+  int32 status = 7;
+  int32 version = 8;
+  string description = 9;
+  string updated_by = 10;
+  string created_at = 11;
+  string updated_at = 12;
+}
+
+message ListConfigsReq {
+  string config_group = 1;
+  string keyword = 2;
+  int32 status = 3;
+  int32 page = 4;
+  int32 page_size = 5;
+}
+
+message ListConfigsResp {
+  repeated OpsConfigInfo items = 1;
+  int64 total = 2;
+}
+
+message GetConfigReq {
+  string config_key = 1;
+  bool decrypt_secret = 2;
+}
+
+message GetConfigResp {
+  bool found = 1;
+  OpsConfigInfo config = 2;
+}
+
+message UpsertConfigReq {
+  string config_group = 1;
+  string config_key = 2;
+  string config_value = 3;
+  string value_type = 4;
+  bool is_secret = 5;
+  int32 status = 6;
+  string description = 7;
+  string operator = 8;
+}
+
+message UpsertConfigResp {
+  OpsConfigInfo config = 1;
+}
+
+message OpsAuditLogInfo {
+  int64 id = 1;
+  string action = 2;
+  string target_type = 3;
+  string target_id = 4;
+  string operator = 5;
+  string reason = 6;
+  string before_json = 7;
+  string after_json = 8;
+  string created_at = 9;
+}
+
+message ListOpsAuditLogsReq {
+  string action = 1;
+  string target_type = 2;
+  string target_id = 3;
+  string operator = 4;
+  int32 page = 5;
+  int32 page_size = 6;
+}
+
+message ListOpsAuditLogsResp {
+  repeated OpsAuditLogInfo items = 1;
+  int64 total = 2;
+}

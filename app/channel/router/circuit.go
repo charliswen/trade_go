@@ -30,8 +30,8 @@ func AdmitCircuitCandidates(breaker *governor.CircuitBreaker, bizType int64, poo
 		if !ok {
 			dec = breaker.Evaluate(bizType, p.ChannelCode, p.AccountID, p.MethodCode, p.Currency)
 			admitted[k] = dec
-			if onTransition != nil {
-				onTransition(p.AccountCode, dec.Transition)
+			if onTransition != nil && dec.Transition != nil {
+				onTransition(p.AccountCode, *dec.Transition)
 			}
 		}
 		if dec.Blocked || (ok && dec.ProbeLimited) {

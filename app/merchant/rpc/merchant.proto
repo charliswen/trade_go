@@ -11,6 +11,15 @@ message MerchantGroupBrief {
   string group_name = 3; // 分组名称
 }
 
+// 商户分币种业务权限配置（对应按币种隔离的代收/代付/提现权限开关）。
+message MerchantCurrencyConfig {
+  string currency = 1;       // ISO 4217 币种码（如 USD / BRL / EUR）
+  bool payin_enabled = 2;    // 该币种代收权限开关
+  bool payout_enabled = 3;   // 该币种代付权限开关
+  bool withdraw_enabled = 4; // 该币种提现权限开关
+  int32 status = 5;          // 1:启用; 2:停用
+}
+
 // 商户基础信息及聚合展示字段。
 message MerchantInfo {
   uint64 id = 1;
@@ -39,10 +48,11 @@ message MerchantInfo {
   string create_ip = 24;                   // 创建来源 IP
   string agent_no = 25;                    // 直属上级代理商户号（展示聚合）
   string agent_name = 26;                  // 直属上级代理名称（展示聚合）
-  repeated string currencies = 27;         // 已开通启用币种列表（展示聚合）
-  repeated MerchantGroupBrief groups = 28; // 所属启用商户组列表（展示聚合）
-  int32 kyb_status = 29; // 0:未提交; 1:审核中; 2:已通过; 3:已驳回; 4:待复审
-  repeated MerchantCurrencyPermission currency_permissions = 30; // 已开通币种的业务权限
+  repeated string currencies = 27;                      // 已开通启用币种列表（展示聚合）
+  repeated MerchantGroupBrief groups = 28;              // 所属启用商户组列表（展示聚合）
+  repeated MerchantCurrencyConfig currency_configs = 29; // 分币种代收/代付/提现权限配置
+  int32 kyb_status = 30; // 0:未提交; 1:审核中; 2:已通过; 3:已驳回; 4:待复审
+  repeated MerchantCurrencyPermission currency_permissions = 31; // 已启用币种的业务权限
 }
 
 // 商户初始主账号一次性凭证（仅开户瞬间返回，严禁落日志）。
@@ -176,20 +186,27 @@ message UnbindReferrerResp {
   bool ok = 1;
 }
 
-// 供 gateway / payin / payout 校验商户基础状态、业务开关与应用归属。
+// 供 gateway / payin / payout / ledger 校验商户基础状态、分币种业务开关与应用归属。
 message VerifyMerchantAccessReq {
   uint64 merchant_id = 1;
   string merchant_no = 2;
   uint64 app_id = 3;
-  int32 biz_type = 4; // 1:代收; 2:代付
+  int32 biz_type = 4;  // 1:代收; 2:代付; 3:提现
+  string currency = 5; // 可选：交易/提现币种（非空时同时校验商户开通币种及分币种权限）
+  string app_no = 6;   // 可选：字符串应用编码（与 app_id 二选一兼容）
 }
 
 message VerifyMerchantAccessResp {
   bool allowed = 1;
   string deny_reason = 2;
   MerchantInfo merchant = 3;
-  repeated uint64 group_ids = 4;   // 商户所属启用中的商户组 ID 列表（供 channel-rpc.SelectRoute 分组策略使用）
-  repeated uint64 agent_chain = 5; // 商户上级代理链（由近及远，供 channel-rpc.SelectRoute 代理继承使用）
+  repeated uint64 group_ids = 4;            // 商户所属启用中的商户组 ID 列表（供 channel-rpc.SelectRoute 分组策略使用）
+  repeated uint64 agent_chain = 5;          // 商户上级代理链（由近及远，供 channel-rpc.SelectRoute 代理继承使用）
+  string mcc = 6;                           // 生效 MCC（优先取应用 MCC，空则回退取 KYB MCC）
+  string billing_descriptor = 7;            // 生效账单描述（优先取应用账单描述）
+  uint64 resolved_app_id = 8;               // 解析后的应用主键 ID
+  int32 kyb_status = 9;                     // 商户 KYB 审核状态（1:待提交 2:审核中 3:已通过 4:已驳回）
+  MerchantCurrencyConfig currency_config = 10; // 当前请求币种的生效权限配置
 }
 
 message ReferrerBindingInfo {
@@ -281,6 +298,12 @@ message MerchantGroupInfo {
   int64 merchant_count = 6; // 关联商户数量
   string created_at = 7;
   string updated_at = 8;
+  int32 priority = 9;                   // 分组优先级（数值越大越优先，供多组归属冲突仲裁）
+  string risk_level = 10;               // 分组风险等级标签（LOW / MEDIUM / HIGH）
+  string login_domain = 11;             // 可选：分组专属登录域名覆写
+  string gateway_domain = 12;           // 可选：分组专属 API 网关域名覆写
+  repeated string checkout_domains = 13; // 可选：分组专属收银台域名列表覆写
+  string callback_domain = 14;          // 可选：分组专属回调域名覆写
 }
 
 // 分页查询商户分组请求。
@@ -444,6 +467,7 @@ message MerchantAppInfo {
   string remark = 10;
   string created_at = 11;
   string updated_at = 12;
+  repeated string allowed_currencies = 13; // 该应用允许交易的币种白名单（空表示继承商户全部启用币种）
 }
 
 // 查询商户应用/站点列表请求。
@@ -470,6 +494,7 @@ message UpsertMerchantAppReq {
   int32 status = 9; // 1:正常; 2:禁用; 3:审核中
   string remark = 10;
   uint64 operator_id = 11;
+  repeated string allowed_currencies = 12; // 该应用允许交易的币种白名单
 }
 
 // 新增或更新商户应用/站点响应。
@@ -686,6 +711,7 @@ message MerchantConfigTemplateInfo {
   uint64 updated_by = 10;
   string created_at = 11;
   string updated_at = 12;
+  repeated string allowed_currencies = 13; // 该应用允许交易的币种白名单（空表示继承商户全部启用币种）
 }
 
 message ListMerchantTemplatesReq {

@@ -1,5 +1,5 @@
 -- ============================================================================
--- trade_channel 基线建表脚本（23 张表）
+-- trade_channel 基线建表脚本（23 张表，平台域名池已拆出至独立库 trade_ops）
 -- 说明：渠道域数据库（币种、支付方式、上游通道/MID、成本定价、熔断排班、报文日志与 Outbox）
 -- 说明：已汇总所有历史增量迁移脚本，新环境直接导入本文件即可完成初始化。
 -- ============================================================================
@@ -44,7 +44,7 @@ CREATE TABLE IF NOT EXISTS `t_channel` (
   `webhook_ip_whitelist` text COLLATE utf8mb4_unicode_ci COMMENT '上游回调来源IP白名单(逗号/换行分隔, 支持CIDR)',
   `timeout_ms` int(11) unsigned NOT NULL DEFAULT '15000' COMMENT '上游请求超时时间(ms)',
   `support_partial_auto_refund` tinyint(1) NOT NULL DEFAULT '0' COMMENT '代付部分成功是否支持上游自动退回(0:否/人工核实退; 1:是)',
-  `sync_order` tinyint(1) NOT NULL DEFAULT '0' COMMENT '是否需要定时主动同步订单状态(0:否; 1:是)',
+  `sync_order` tinyint(1) NOT NULL DEFAULT '0' COMMENT '[已废弃, 统一以t_channel_account.sync_order_enabled为准]是否需要定时主动同步订单状态(0:否; 1:是)',
   `check_bill` tinyint(1) NOT NULL DEFAULT '0' COMMENT '是否启用上游对账文件下载(0:否; 1:是)',
   `check_bill_time` varchar(8) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '00:00' COMMENT '对账单日切时间(HH:mm)',
   `status` tinyint(4) NOT NULL DEFAULT '3' COMMENT '状态(1:启用; 2:维护中; 3:禁用/默认关闭)',
@@ -71,6 +71,7 @@ CREATE TABLE IF NOT EXISTS `t_channel_account` (
   `domain_pool_id` bigint(20) unsigned NOT NULL DEFAULT '0' COMMENT '关联域名池ID(0表示使用通道默认域名)',
   `proxy_pool_id` bigint(20) unsigned NOT NULL DEFAULT '0' COMMENT '关联网络代理池ID(0表示直连或使用egress_proxy)',
   `settlement_currency` varchar(16) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '上游结算给平台的币种',
+  `settle_cycle` varchar(16) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'T+1' COMMENT '上游对我方结算周期(如D0/T+1/T+2)',
   `daily_limit` decimal(20,6) NOT NULL DEFAULT '0.000000' COMMENT '日交易限额(0表示不限)',
   `monthly_limit` decimal(20,6) NOT NULL DEFAULT '0.000000' COMMENT '月交易限额(0表示不限)',
   `limit_currency` varchar(16) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'USD' COMMENT '日/月限额统计币种',
@@ -239,21 +240,6 @@ CREATE TABLE IF NOT EXISTS `t_channel_cost_rule` (
   KEY `idx_channel_scene_eff` (`channel_code`,`biz_type`,`fee_scene`,`effective_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='上游通道成本与返佣规则表';
 
-CREATE TABLE IF NOT EXISTS `t_channel_domain_pool` (
-  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT COMMENT '域名ID',
-  `domain_name` varchar(128) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '域名名称',
-  `domain_type` tinyint(4) NOT NULL COMMENT '域名类型(1:异步回调callback; 2:同步跳转return; 3:收银台checkout; 4:商户API网关gateway; 5:登录域名login)',
-  `domain_url` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '完整域名(含https://)',
-  `country_code` char(2) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '适用国家码(空表示通用)',
-  `status` tinyint(4) NOT NULL DEFAULT '1' COMMENT '状态(1:启用; 2:停用)',
-  `remark` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '备注',
-  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间(UTC)',
-  `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间(UTC)',
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_domain_name` (`domain_name`),
-  KEY `idx_type_country_status` (`domain_type`,`country_code`,`status`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='通道域名池配置表';
-
 CREATE TABLE IF NOT EXISTS `t_channel_error_mapping` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT COMMENT '主键ID',
   `channel_code` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '上游通道编码',
@@ -378,6 +364,7 @@ CREATE TABLE IF NOT EXISTS `t_channel_product` (
   `support_refund` tinyint(1) NOT NULL DEFAULT '0' COMMENT '是否支持原路退款(0:否; 1:是)',
   `settle_days` int(11) unsigned NOT NULL DEFAULT '1' COMMENT '上游对我方结算周期(天)',
   `priority` int(11) NOT NULL DEFAULT '100' COMMENT '同方式多产品优先顺序(越小越优先)',
+  `weight` int(11) unsigned NOT NULL DEFAULT '100' COMMENT '产品级默认路由权重(越大占比越高)',
   `status` tinyint(4) NOT NULL DEFAULT '1' COMMENT '状态(1:启用; 2:维护暂停; 3:禁用)',
   `remark` varchar(512) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '备注',
   `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间(UTC)',

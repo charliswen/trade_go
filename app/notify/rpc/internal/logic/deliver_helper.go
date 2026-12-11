@@ -10,6 +10,7 @@ import (
 	"trade_go/app/notify/dispatcher"
 	"trade_go/app/notify/model"
 	"trade_go/app/notify/rpc/internal/svc"
+	"trade_go/pkg/outbox"
 )
 
 // DeliverWebhookTask 执行一次商户 Webhook 实际 HTTP 投递，写入 t_notify_webhook_log 投递明细，
@@ -91,11 +92,13 @@ func DeliverWebhookTask(ctx context.Context, svcCtx *svc.ServiceContext, task *m
 	task.LastResponseBody = truncateStr(res.ResponseBody, 500)
 	task.LastError = truncateStr(res.ErrorMsg, 500)
 
+	enteredDeadLetter := false
 	if res.IsSuccess {
 		task.Status = int64(dispatcher.TaskStatusSucceeded)
 		task.SucceededAt = sql.NullTime{Time: now, Valid: true}
 	} else if !isManual && task.RetryCount >= task.MaxRetryCount {
 		task.Status = int64(dispatcher.TaskStatusDeadLetter)
+		enteredDeadLetter = true
 	} else if isManual && task.Status == int64(dispatcher.TaskStatusDeadLetter) {
 		// 人工补发死信任务失败时保持死信态，避免无限进入自动重试
 		task.Status = int64(dispatcher.TaskStatusDeadLetter)
@@ -106,6 +109,20 @@ func DeliverWebhookTask(ctx context.Context, svcCtx *svc.ServiceContext, task *m
 
 	if err := svcCtx.WebhookTaskModel.Update(ctx, task); err != nil {
 		logx.WithContext(ctx).Errorf("update t_notify_webhook_task failed notify_no=%s: %v", task.NotifyNo, err)
+	}
+	if enteredDeadLetter && svcCtx.DB != nil && svcCtx.IDGen != nil {
+		_ = outbox.InsertSessionTx(ctx, svcCtx.DB, svcCtx.IDGen.Next("EV"), outbox.TopicNotifyWebhookDeadLetter, task.NotifyNo, map[string]any{
+			"notify_no":        task.NotifyNo,
+			"order_no":         task.OrderNo,
+			"merchant_id":      task.MerchantId,
+			"event_type":       task.EventType,
+			"notify_url":       task.NotifyUrl,
+			"last_http_status": task.LastHttpStatus,
+			"last_error":       task.LastError,
+			"retry_count":      task.RetryCount,
+			"trace_id":         traceID,
+			"occurred_at":      now.UTC().Format(time.RFC3339Nano),
+		})
 	}
 	return res
 }

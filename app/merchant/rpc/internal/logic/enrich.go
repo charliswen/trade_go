@@ -80,27 +80,34 @@ func enrichMerchantInfos(ctx context.Context, db sqlx.SqlConn, items []*pb.Merch
 		}
 	}
 
-	// 2. 批量查询商户已开通且启用的币种及各项业务权限。
+	// 2. 批量查询启用和停用币种，兼容状态快照与原有的启用权限列表。
 	ccySQL, ccyArgs, err := dbx.Builder().
-		Select("`merchant_id`", "`currency`", "`payin_enabled`", "`payout_enabled`", "`withdraw_enabled`").
+		Select("`merchant_id`", "`currency`", "`payin_enabled`", "`payout_enabled`", "`withdraw_enabled`", "`status`").
 		From("`t_merchant_currency`").
-		Where(sq.And{
-			sq.Eq{"merchant_id": merchantIDs},
-			sq.Eq{"status": 1},
-		}).
+		Where(sq.Eq{"merchant_id": merchantIDs}).
 		OrderBy("`id` ASC").
 		ToSql()
 	if err != nil {
 		return status.Errorf(codes.Internal, "build merchant currency query failed: %v", err)
 	}
-	var ccyRows []merchantCurrencyRow
+	var ccyRows []struct {
+		merchantCurrencyRow
+		Status int32 `db:"status"`
+	}
 	if err := db.QueryRowsCtx(ctx, &ccyRows, ccySQL, ccyArgs...); err != nil {
 		return status.Errorf(codes.Internal, "query merchant currencies failed: %v", err)
 	}
 	ccyMap := make(map[uint64][]*pb.MerchantCurrencyPermission, len(merchantIDs))
+	configMap := make(map[uint64][]*pb.MerchantCurrencyConfig, len(merchantIDs))
 	for _, r := range ccyRows {
 		mid := uint64(r.MerchantId)
 		p := r.businessPermissions()
+		configMap[mid] = append(configMap[mid], &pb.MerchantCurrencyConfig{
+			Currency: r.Currency, PayinEnabled: p.Payin, PayoutEnabled: p.Payout, WithdrawEnabled: p.Withdraw, Status: r.Status,
+		})
+		if r.Status != 1 {
+			continue
+		}
 		ccyMap[mid] = append(ccyMap[mid], &pb.MerchantCurrencyPermission{
 			Currency: r.Currency, PayinEnabled: p.Payin, PayoutEnabled: p.Payout, WithdrawEnabled: p.Withdraw,
 		})
@@ -159,7 +166,7 @@ func enrichMerchantInfos(ctx context.Context, db sqlx.SqlConn, items []*pb.Merch
 			item.AgentNo = ag.MerchantNo
 			item.AgentName = ag.MerchantName
 		}
-		item.CurrencyPermissions = ccyMap[item.Id]
+		item.CurrencyPermissions, item.CurrencyConfigs = ccyMap[item.Id], configMap[item.Id]
 		if len(item.CurrencyPermissions) > 0 {
 			item.Currencies = make([]string, 0, len(item.CurrencyPermissions))
 			for _, p := range item.CurrencyPermissions {

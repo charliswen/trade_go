@@ -135,15 +135,17 @@ func MatchesScopeCSV(scopeCSV, target string) bool {
 	return false
 }
 
-// RouteInput 描述一次路由选路请求的交易上下文（含商户组与由近及远的代理链）。
+// RouteInput 描述一次路由选路请求的交易上下文（含商户组、代理链、应用 ID 与行业 MCC）。
 type RouteInput struct {
 	BizType         int32
 	MerchantID      uint64
+	AppID           uint64   // 商户应用 ID（用于 TargetType=4 应用级路由规则匹配）
 	GroupIDs        []uint64 // 商户所属商户组 ID 列表
 	AgentChain      []uint64 // 上级代理链（按从直属代理到顶层代理顺序排列）
 	MethodCode      string
 	CountryCode     string
 	Currency        string
+	MCC             string // 商户行业 MCC（用于按行业分流规则匹配）
 	Amount          decimal.Decimal
 	CardBIN         string
 	ExcludeChannels []string
@@ -174,6 +176,7 @@ type ProductCandidate struct {
 	AdapterCode              string
 	CallbackDomain           string
 	ReturnDomain             string
+	CheckoutDomain           string
 	SupportPartialAutoRefund bool
 	SupportedCountriesCSV    string
 	SupportedCurrenciesCSV   string
@@ -245,6 +248,7 @@ type RouteRuleSpec struct {
 	MethodCode      string
 	CountryCode     string
 	Currency        string
+	MCC             string // 行业 MCC 匹配（空表示不限）
 	CardBINPrefix   string
 	MinAmount       decimal.Decimal
 	MaxAmount       decimal.Decimal
@@ -261,11 +265,13 @@ type SelectedCandidate struct {
 	ProductID                int64
 	ProductCode              string
 	ProductName              string
+	AccountID                int64
 	ChannelCode              string
 	AccountCode              string
 	AdapterCode              string
 	CallbackDomain           string
 	ReturnDomain             string
+	CheckoutDomain           string
 	SupportPartialAutoRefund bool
 	AllowFailover            bool
 	MaxFailoverRetries       int32  // 最多自动切备次数（<=0 表示不限制或按候选池长度）
@@ -494,11 +500,13 @@ func EvaluateRoute(
 				ProductID:                c.ProductID,
 				ProductCode:              c.ProductCode,
 				ProductName:              c.ProductName,
+				AccountID:                c.AccountID,
 				ChannelCode:              c.ChannelCode,
 				AccountCode:              c.AccountCode,
 				AdapterCode:              c.AdapterCode,
 				CallbackDomain:           c.CallbackDomain,
 				ReturnDomain:             c.ReturnDomain,
+				CheckoutDomain:           c.CheckoutDomain,
 				SupportPartialAutoRefund: c.SupportPartialAutoRefund,
 				AllowFailover:            allowFailover,
 				EffectiveWeight:          weight,
@@ -665,6 +673,8 @@ func buildPolicyTiers(in RouteInput, applicable []MerchantPolicy) []policyTier {
 	return tiers
 }
 
+// amountInRange 校验交易金额是否满足产品的单笔限额与固定面额白名单约束：
+// 当同时配置单笔区间 [minAmt, maxAmt] 与固定面额 fixedCSV 时，采用交集语义（须落入区间且命中任一固定面额）。
 func amountInRange(amount, minAmt, maxAmt decimal.Decimal, fixedCSV string) bool {
 	if amount.LessThanOrEqual(decimal.Zero) {
 		return true
@@ -713,9 +723,10 @@ func findBestRule(in RouteInput, method, country, currency, cardBIN string, rule
 	}
 
 	var best *RouteRuleSpec
+	inMCC := strings.TrimSpace(in.MCC)
 	for i := range rules {
 		r := &rules[i]
-		// 支持全局默认(1)、商户分组(2)与指定商户(3)
+		// 支持全局默认(1)、商户分组(2)、指定商户(3)与指定应用 App(4)
 		switch r.TargetType {
 		case 1:
 		case 2:
@@ -724,6 +735,10 @@ func findBestRule(in RouteInput, method, country, currency, cardBIN string, rule
 			}
 		case 3:
 			if uint64(r.TargetID) != in.MerchantID {
+				continue
+			}
+		case 4:
+			if in.AppID == 0 || uint64(r.TargetID) != in.AppID {
 				continue
 			}
 		default:
@@ -736,6 +751,9 @@ func findBestRule(in RouteInput, method, country, currency, cardBIN string, rule
 			continue
 		}
 		if r.Currency != "" && currency != "" && !strings.EqualFold(r.Currency, currency) {
+			continue
+		}
+		if r.MCC != "" && !strings.EqualFold(strings.TrimSpace(r.MCC), inMCC) {
 			continue
 		}
 		if r.CardBINPrefix != "" && !strings.HasPrefix(cardBIN, strings.TrimSpace(r.CardBINPrefix)) {

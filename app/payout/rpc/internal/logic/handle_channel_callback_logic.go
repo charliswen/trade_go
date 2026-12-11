@@ -62,14 +62,22 @@ func (l *HandleChannelCallbackLogic) HandleChannelCallback(in *pb.HandleChannelC
 		return nil, status.Errorf(codes.Internal, "query payout order for callback: %v", err)
 	}
 
+	targetStd := in.StandardStatus
+	upperStd := strings.ToUpper(strings.TrimSpace(targetStd))
+	if in.Unclaimed && (upperStd == "PENDING" || upperStd == "PROCESSING") {
+		targetStd = "UNCLAIMED"
+	}
 	transitioned, curStatus, err := applyPayoutTransition(l.ctx, l.svcCtx, order, payoutTransitionInput{
 		TraceID:        strings.TrimSpace(in.TraceId),
 		EventType:      statemachine.EventUpstreamNotify,
 		OperatorType:   2, // 2: 上游回调
 		ChannelOrderNo: chOrderNo,
-		StandardStatus: in.StandardStatus,
+		StandardStatus: targetStd,
 		SuccessAmount:  in.SuccessAmount,
 		ChannelLogID:   in.ChannelLogId,
+		IsUnclaimed:    in.Unclaimed,
+		DrawToken:      in.ClaimToken,
+		DrawURL:        in.ClaimUrl,
 		StdErrorCode:   in.StdErrorCode,
 		RawErrorCode:   in.RawErrorCode,
 		FailReason:     in.FailReason,

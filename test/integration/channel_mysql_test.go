@@ -69,7 +69,6 @@ func TestChannelRPCEndToEndWithMySQL(t *testing.T) {
 		_, _ = db.Exec("DELETE FROM t_channel_error_mapping WHERE channel_code LIKE 'IT_SBX_%'")
 		_, _ = db.Exec("DELETE FROM t_channel_bank WHERE channel_code LIKE 'IT_SBX_%'")
 		_, _ = db.Exec("DELETE FROM t_merchant_channel_policy WHERE target_id IN (8801, 8802, 7701, 990002, 990003)")
-		_, _ = db.Exec("DELETE FROM t_channel_domain_pool WHERE domain_name LIKE 'IT_DOM_%'")
 		_, _ = db.Exec("DELETE FROM t_channel_cost_rule WHERE rule_code LIKE 'DEFAULT_IT_PP_%'")
 		_, _ = db.Exec("DELETE FROM t_channel_product WHERE product_code LIKE 'IT_PROD_%' OR product_code LIKE 'IT_PP_%'")
 		_, _ = db.Exec("DELETE FROM t_channel_account WHERE account_code LIKE 'IT_SBX_%' OR account_code LIKE 'IT_PP_%'")
@@ -555,40 +554,7 @@ HotCache:
 		t.Fatalf("QueryBalance failed: resp=%+v err=%v", balResp, err)
 	}
 
-	// 9. 验证数据库域名池零重启热更新（v1 -> v2 在不重启 channel_rpc 情况下毫秒级生效）
-	domName := "IT_DOM_CHK_" + runTag
-	if _, err := cli.UpsertChannelDomain(ctx, &pb.UpsertChannelDomainReq{
-		DomainName: domName, DomainType: 3, DomainUrl: "https://db-hot-v1.tradego.test", Status: 1, OperatorId: 1001,
-	}); err != nil {
-		t.Fatalf("UpsertChannelDomain v1 failed: %v", err)
-	}
-	domList, err := cli.ListChannelDomains(ctx, &pb.ListChannelDomainsReq{DomainType: 3, Status: 1})
-	if err != nil || len(domList.Items) == 0 {
-		t.Fatalf("ListChannelDomains failed: resp=%+v err=%v", domList, err)
-	}
-	piHot1, err := cli.CreatePayin(ctx, &pb.CreatePayinReq{
-		TraceId: "tr-hot-1", OrderNo: "PI_CH_HOT_01", MerchantId: 990001,
-		ChannelCode: chLatam, AccountCode: acctLatam, MethodCode: "PIX",
-		CountryCode: "BR", Currency: "BRL", MinorUnit: 2, Amount: "88.00",
-	})
-	if err != nil || piHot1.PayUrl != "https://db-hot-v1.tradego.test/sandbox/payin/PI_CH_HOT_01" {
-		t.Fatalf("expected DB hot domain v1 immediately without restart, got resp=%+v err=%v", piHot1, err)
-	}
-
-	// 再次修改域名为 v2，验证无需重启再次即时切换
-	if _, err := cli.UpsertChannelDomain(ctx, &pb.UpsertChannelDomainReq{
-		DomainName: domName, DomainType: 3, DomainUrl: "https://db-hot-v2.tradego.test", Status: 1, OperatorId: 1001,
-	}); err != nil {
-		t.Fatalf("UpsertChannelDomain v2 failed: %v", err)
-	}
-	piHot2, err := cli.CreatePayin(ctx, &pb.CreatePayinReq{
-		TraceId: "tr-hot-2", OrderNo: "PI_CH_HOT_02", MerchantId: 990001,
-		ChannelCode: chLatam, AccountCode: acctLatam, MethodCode: "PIX",
-		CountryCode: "BR", Currency: "BRL", MinorUnit: 2, Amount: "99.00",
-	})
-	if err != nil || piHot2.PayUrl != "https://db-hot-v2.tradego.test/sandbox/payin/PI_CH_HOT_02" {
-		t.Fatalf("expected DB hot domain v2 immediately without restart, got resp=%+v err=%v", piHot2, err)
-	}
+	// 9. 注：平台域名池管理已拆出至独立模块 app/ops/rpc（trade_ops.t_ops_domain），此处不再调用旧 channel 域名接口。
 
 	// 10. 验证 P0 治理闭环：定时维护热拦截 -> 路由规则排序 -> 熔断规则与人工恢复 -> 错误码映射 -> 代付银行码自动转换
 	// (a) 创建覆盖当前时刻的一次性维护窗口锁定 pSmallResp.Id -> SelectRoute 自动摘除该产品，删除后即时恢复

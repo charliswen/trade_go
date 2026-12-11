@@ -88,7 +88,12 @@ func (w *RelayWorker) RunOnce(ctx context.Context) (int, error) {
 			return 0, ctx.Err()
 		}
 		pubCtx, cancel := context.WithTimeout(ctx, w.cfg.PublishTimeout)
-		pubErr := w.publisher.Publish(pubCtx, ev.Topic, ev.EventKey, []byte(ev.Payload))
+		var pubErr error
+		if ep, ok := w.publisher.(EnvelopePublisher); ok {
+			pubErr = ep.PublishEvent(pubCtx, ev)
+		} else {
+			pubErr = w.publisher.Publish(pubCtx, ev.Topic, ev.EventKey, []byte(ev.Payload))
+		}
 		cancel()
 
 		if pubErr == nil {

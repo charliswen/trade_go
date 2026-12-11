@@ -143,15 +143,29 @@ message ChannelAccountInfo {
   int32 sync_order_interval_sec = 26;   // 定时同步订单状态间隔秒数（0=按系统默认）
   bool sync_balance_enabled = 27;       // 是否开启定时同步通道余额
   int32 sync_balance_interval_sec = 28; // 定时同步通道余额间隔秒数（0=按系统默认）
+  string settle_cycle = 29;             // 上游对我方结算周期（如 D0/T+1/T+2）
+  string adapter_code = 30;             // 聚合展示：所属通道适配器编码
+  string channel_name = 31;             // 聚合展示：所属通道名称
+  string daily_used_amount = 32;        // 聚合展示：今日已用限额
+  string daily_used_pct = 33;           // 聚合展示：今日限额使用率（0~100，两位小数）
+  int32 active_product_count = 34;      // 聚合展示：启用中的产品档位数
+  repeated string active_currencies = 35; // 聚合展示：已开通启用产品的币种列表
+  string available_balance_summary = 36;  // 聚合展示：可用余额摘要（如 "USD 12000.00 / BRL 5000.00"）
 }
 
 message ListChannelAccountsReq {
   string channel_code = 1;
   int32 status = 2;
+  string currency = 3;     // 可选：按开通产品币种或结算币种筛选
+  string adapter_code = 4; // 可选：按所属通道适配器编码筛选
+  string keyword = 5;      // 可选：按 account_code / account_name / channel_code / mid 模糊检索
+  int64 page = 6;          // 可选：分页页码（<=0 时返回全量，兼容既有调用方）
+  int64 page_size = 7;     // 可选：每页条数
 }
 
 message ListChannelAccountsResp {
   repeated ChannelAccountInfo items = 1;
+  int64 total = 2;
 }
 
 // 新增或更新通道子商户 MID 配置：
@@ -183,6 +197,7 @@ message UpsertChannelAccountReq {
   optional int32 sync_order_interval_sec = 23;
   optional bool sync_balance_enabled = 24;
   optional int32 sync_balance_interval_sec = 25;
+  string settle_cycle = 26;             // 上游对我方结算周期（如 D0/T+1/T+2）
 }
 
 message UpsertChannelAccountResp {
@@ -216,6 +231,7 @@ message ChannelProductInfo {
   string remark = 23;
   string created_at = 24;
   string daily_limit = 25;
+  int64 weight = 26; // 产品级默认路由权重（越大占比越高，默认 100）
 }
 
 message ListChannelProductsReq {
@@ -255,6 +271,7 @@ message UpsertChannelProductReq {
   string product_name = 19; // 通道产品名称（如 PIX小额通道 / PIX大额通道）
   int32 priority = 20;      // 同方式多产品优先顺序（越小越优先，默认 100）
   string daily_limit = 21;  // 产品单日累计交易限额（0=不限）
+  int64 weight = 22;        // 产品级默认路由权重（越大占比越高，默认 100）
 }
 
 message UpsertChannelProductResp {
@@ -341,43 +358,6 @@ message ClearChannelPoliciesResp {
   int64 deleted_count = 1;
 }
 
-// 通道域名池配置项（对应 t_channel_domain_pool，支持按国家与全局通用热更新，无需重启服务）。
-message ChannelDomainInfo {
-  uint64 id = 1;
-  string domain_name = 2;
-  int32 domain_type = 3;   // 1:异步回调callback; 2:同步跳转return; 3:收银台checkout; 4:商户API网关gateway; 5:登录域名login
-  string domain_url = 4;   // 完整域名（含 https://）
-  string country_code = 5; // 适用国家码（空表示全局默认兜底）
-  int32 status = 6;        // 1:启用; 2:停用
-  string remark = 7;
-  string created_at = 8;
-}
-
-message ListChannelDomainsReq {
-  int32 domain_type = 1;   // 0:全部; 1:callback; 2:return; 3:checkout; 4:gateway; 5:login
-  string country_code = 2; // 可选按国家筛选
-  int32 status = 3;        // 0:全部; 1:启用; 2:停用
-}
-
-message ListChannelDomainsResp {
-  repeated ChannelDomainInfo items = 1;
-}
-
-// 新增或更新全局/分国家域名池配置，写库后自动触发全集群多副本毫秒级热更新（无需重启服务）。
-message UpsertChannelDomainReq {
-  string domain_name = 1;
-  int32 domain_type = 2;   // 1:callback; 2:return; 3:checkout; 4:gateway; 5:login
-  string domain_url = 3;   // 完整域名（含 http:// 或 https://）
-  string country_code = 4; // 空串表示全局默认兜底域名；填写 2 位国家码表示该国专属兜底
-  int32 status = 5;        // 1:启用; 2:停用
-  string remark = 6;
-  uint64 operator_id = 7;
-}
-
-message UpsertChannelDomainResp {
-  ChannelDomainInfo domain = 1;
-}
-
 // Coarse-grained standard payin dispatch RPC called by payin-rpc.
 message CreatePayinReq {
   string trace_id = 1;
@@ -392,8 +372,18 @@ message CreatePayinReq {
   string amount = 10; // decimal string, never float
   string client_ip = 11;
   string return_url = 12;
-  string notify_url = 13;
+  string notify_url = 13; // 注意：仅允许传入平台内部覆写回调地址；常规下单必须留空，由 channel_rpc 自动注入平台 https://{callback_domain}/webhook/{token}
   int64 t1_unix_ms = 14;
+  uint64 product_id = 15;   // 可选：路由选中的通道产品 ID（用于精确累加产品日限额）
+  string product_code = 16; // 可选：路由选中的通道产品编码
+  bool force_3ds = 17;      // 风控决策为 CHALLENGE_3DS 时置 true，要求上游强制发起 3DS 鉴权
+  bool exempt_3ds = 18;     // 风控决策为 EXEMPT_TRA 时置 true，申请 3DS TRA 免密
+  string payer_name = 19;
+  string payer_email = 20;
+  string payer_phone = 21;
+  string subject = 22;
+  string billing_descriptor = 23;
+  string extra_json = 24;
 }
 
 message CreatePayinResp {
@@ -426,8 +416,18 @@ message CreatePayoutReq {
   string bank_code = 11;
   string account_no = 12;
   string account_name = 13;
-  string notify_url = 14;
+  string notify_url = 14; // 注意：常规代付必须留空，由 channel_rpc 自动注入平台 https://{callback_domain}/webhook/{token}
   int64 t1_unix_ms = 15;
+  uint64 product_id = 16;   // 可选：路由选中的通道产品 ID（用于精确累加产品日限额）
+  string product_code = 17; // 可选：路由选中的通道产品编码
+  string payee_type = 18;
+  string bank_name = 19;
+  string bank_branch = 20;
+  string swift_bic = 21;
+  string routing_no = 22;
+  string payee_phone = 23;
+  string payee_email = 24;
+  string extra_json = 25;
 }
 
 message CreatePayoutResp {
@@ -448,6 +448,8 @@ message CreatePayoutResp {
   bool allow_failover = 15;    // 是否允许级联切备通道
   string i18n_key = 16;        // 多语言错误提示 Key
   string mapped_bank_code = 17; // 经 t_channel_bank 自动转换后的上游银行码
+  string success_amount = 18;   // 同步返回 PARTIAL_SUCCESS / SUCCESS 时的实际成功金额（decimal 字符串）
+  string failed_amount = 19;    // 同步返回 PARTIAL_SUCCESS 时的失败金额（decimal 字符串）
 }
 
 // Callback parsing RPC called by webhook edge gateway.
@@ -476,9 +478,16 @@ message ParseCallbackResp {
   bool is_confirm = 11;
   string claim_token = 12;
   string bank_reference_no = 13;
-  int32 biz_type = 14;      // 识别出的业务类型（1:payin; 2:payout; 3:refund; 4:dispute），供 /webhook/{token} 自动分发
-  string channel_code = 15; // 通过 Token 或编码解析得到的通道编码
-  string account_code = 16; // 通过 Token 或编码解析得到的子商户账号编码
+  int32 biz_type = 14;       // 识别出的业务类型（1:payin; 2:payout; 3:refund; 4:dispute），供 /webhook/{token} 自动分发
+  string channel_code = 15;  // 通过 Token 或编码解析得到的通道编码
+  string account_code = 16;  // 通过 Token 或编码解析得到的子商户账号编码
+  string raw_code = 17;      // 上游回调携带的原始错误/状态码
+  string std_code = 18;      // 经 t_channel_error_mapping 归一化后的平台标准错误码
+  string fail_reason = 19;   // 上游回调携带的失败原因描述
+  int32 error_category = 20; // 错误归因(1:用户; 2:风控; 3:通道; 4:商户参数)
+  bool is_final_fail = 21;   // 是否明确终态失败（为 false 时代付严禁直接退资）
+  string claim_url = 22;     // 可选：代付待领取链接
+  bool unclaimed = 23;       // 可选：代付是否待领取态
 }
 
 // 智能路由选通道请求（供 payin-rpc / payout-rpc 下单前选路）。
@@ -495,6 +504,8 @@ message SelectRouteReq {
   repeated string exclude_channels = 10; // 级联重试时排除已失败通道或产品编码
   repeated uint64 group_ids = 11;        // 商户所属商户组 ID 列表（用于分组策略匹配）
   repeated uint64 agent_chain = 12;      // 商户上级代理链（按从直属代理到顶层代理顺序，用于代理继承）
+  uint64 app_id = 13;                    // 可选：商户应用 ID（用于 TargetType=4 应用级路由规则匹配）
+  string mcc = 14;                       // 可选：商户行业 MCC（用于按行业分流路由规则匹配）
 }
 
 message RouteCandidate {
@@ -514,6 +525,8 @@ message RouteCandidate {
   int32 max_failover_retries = 14; // 最多自动切备次数（<=0 表示不额外限制或禁止切换）
   string matched_policy_code = 15; // 命中的路由策略模板编码
   string matched_rule_code = 16;   // 命中的路由规则编码
+  string checkout_domain = 17;     // 生效收银台域名（通道专属 -> ops-rpc 平台兜底）
+  uint64 channel_account_id = 18;  // 命中的通道子商户账号 ID（供 EstimateChannelCost 精确匹配账号级成本）
 }
 
 message SelectRouteResp {
@@ -543,6 +556,8 @@ message QueryPayinResp {
   bool is_final_fail = 8;
   bool allow_failover = 9;
   string i18n_key = 10;
+  string paid_amount = 11; // 上游实际入账金额（decimal 字符串，用于识别少付/超付）
+  string currency = 12;    // 上游返回币种
 }
 
 // 上游代收退款派发请求。
@@ -860,68 +875,6 @@ message SaveGlobalCircuitConfigReq {
 }
 message SaveGlobalCircuitConfigResp {
   GlobalCircuitConfig config = 1;
-}
-
-// 同一方向、MID、支付方式和币种的所有产品共用一条实时状态。
-message CircuitMonitorItem {
-  int32 biz_type = 1;
-  string channel_code = 2;
-  string channel_name = 3;
-  string adapter_code = 4;
-  uint64 channel_account_id = 5;
-  string account_code = 6;
-  string account_name = 7;
-  string mid = 8;
-  int32 account_status = 9;
-  string method_code = 10;
-  string currency = 11;
-  int64 product_count = 12;
-  string state = 13;
-  string success_rate = 14;
-  int64 sample_count = 15;
-  int64 consec_fails = 16;
-  int64 avg_latency_ms = 17;
-  int64 cooldown_left_sec = 18;
-  int64 half_open_done = 19;
-  int64 half_open_total = 20;
-  string last_event = 21;
-  string updated_at = 22;
-  string matched_rule_code = 23;
-  string matched_rule_name = 24;
-  string daily_used_pct = 25; // 百分数，例如 "62.5"；未设限额时为 "-1"
-  bool has_daily_limit = 26;
-}
-
-message ListCircuitStatesReq {
-  int32 biz_type = 1;
-  string currency = 2;
-  string state = 3;
-  string keyword = 4;
-}
-message ListCircuitStatesResp {
-  repeated CircuitMonitorItem items = 1;
-  int64 total_count = 2;
-  int64 closed_count = 3;
-  int64 half_open_count = 4;
-  int64 open_count = 5;
-  string weighted_success_rate = 6;
-  GlobalCircuitConfig global_config = 7;
-}
-
-message SetCircuitStateReq {
-  int32 biz_type = 1;
-  string channel_code = 2;
-  uint64 channel_account_id = 3;
-  string method_code = 4;
-  string currency = 5;
-  string target_state = 6;
-  bool recover_account_status = 7;
-  string reason = 8;
-  uint64 operator_id = 9;
-}
-message SetCircuitStateResp {
-  string previous_state = 1;
-  string current_state = 2;
 }
 
 message ChannelScheduleInfo {
@@ -1242,6 +1195,8 @@ message SimulateRouteReq {
   string amount = 8;
   string sim_time = 9; // 可选 HH:mm 模拟服务器时间，用于测试营业/维护窗口
   string card_bin = 10;
+  uint64 app_id = 11;  // 可选：模拟应用 ID（TargetType=4）
+  string mcc = 12;     // 可选：模拟商户 MCC
 }
 
 message SimulateRouteResp {
@@ -1550,6 +1505,10 @@ message ChannelTradeLogInfo {
   string std_code = 25;
   string error_msg = 26;
   string created_at = 27;
+  string t1_at = 28; // T1:商户请求到达时间（RFC3339Nano UTC）
+  string t2_at = 29; // T2:平台请求上游时间（RFC3339Nano UTC）
+  string t3_at = 30; // T3:上游响应到达时间（RFC3339Nano UTC）
+  string t4_at = 31; // T4:平台订单创建完成时间（RFC3339Nano UTC）
 }
 
 message ListChannelTradeLogsReq {
@@ -1563,6 +1522,9 @@ message ListChannelTradeLogsReq {
   bool only_timeout = 8;
   int64 page = 9;
   int64 page_size = 10;
+  int32 verify_status = 11; // 0:全部; 1:通过; 2:IP拒绝; 3:验签失败; 4:重复回调
+  string start_time = 12;   // 起始时间（RFC3339 / YYYY-MM-DD HH:mm:ss UTC）
+  string end_time = 13;     // 截止时间（RFC3339 / YYYY-MM-DD HH:mm:ss UTC）
 }
 
 message ListChannelTradeLogsResp {
@@ -1697,6 +1659,7 @@ message AccountSetupProductItem {
   string schedule_timezone = 33;   // 每日启用时间所属 IANA 时区
   repeated AccountSetupCostRuleItem cost_rules = 34; // 1~8 类动态通道费用明细
   bool sync_cost_rules = 35;       // 为 true 时以 cost_rules 为全量真相，同步增/改/软停用 1~8 类产品成本规则
+  int64 weight = 36;               // 产品级默认路由权重（越大占比越高，默认 100）
 }
 
 // 拉取一页式商户配置详情（传 account_code 回显已有商户及全部产品/基础成本；仅传 channel_code 拉取新建表单模板）。
@@ -1742,6 +1705,288 @@ message SaveChannelAccountSetupReq {
   optional int32 sync_order_interval_sec = 25;
   optional bool sync_balance_enabled = 26;
   optional int32 sync_balance_interval_sec = 27;
+  string settle_cycle = 28;                       // 上游对我方结算周期（如 D0/T+1/T+2）
+  string change_reason = 29;                      // 本次配置/成本调整原因（写入审计日志）
+  // 可选：当 channel_code 尚未建档且填写了 adapter_code 时，支持单接口自动创建通道主表（t_channel）与商户子账号
+  string channel_name = 30;
+  string adapter_code = 31;
+  int32 channel_type = 32;
+  int32 env = 33;
+  string api_base_url = 34;
+  string callback_domain = 35;
+  string return_domain = 36;
+  string checkout_domain = 37;
+  string webhook_ip_whitelist = 38;
+  repeated string supported_countries = 39;
+  repeated string supported_currencies = 40;
+  int32 disable_unlisted_biz_type = 41; // 停用未列出产品的方向隔离（0:自动按本次提交产品的 biz_type 隔离; 1:仅代收; 2:仅代付; -1:全部方向）
+}
+
+// --- P1 运维闭环：支付方式写接口、卡 BIN CRUD、熔断实时看板与操控、切换/成本变更日志、域名/代理探活与批量刷新余额 ---
+
+message UpsertPaymentMethodReq {
+  string method_code = 1;
+  int32 category = 2; // 1:银行卡; 2:电子钱包; 3:实时转账; 4:虚拟账户VA; 5:便利店/现金; 6:网银
+  string name = 3;
+  string i18n_key = 4;
+  string logo_url = 5;
+  bool support_payin = 6;
+  bool support_payout = 7;
+  bool support_refund = 8;
+  bool support_preauth = 9;
+  bool support_3ds = 10;
+  int32 status = 11; // 1:启用; 2:禁用
+  int32 sort = 12;
+  string remark = 13;
+  uint64 operator_id = 14;
+}
+
+message UpsertPaymentMethodResp {
+  PaymentMethodInfo method = 1;
+}
+
+message CardBinInfo {
+  uint64 id = 1;
+  string bin = 2;          // 6~8 位发卡行 BIN（PCI 规范严禁超 8 位）
+  string card_scheme = 3;  // VISA / MASTERCARD / AMEX / UNIONPAY / JCB / DISCOVER
+  int32 card_type = 4;     // 1:借记卡; 2:信用卡; 3:预付卡
+  bool is_commercial = 5;  // 是否商务卡
+  string issuer_name = 6;
+  string issuer_country = 7; // ISO 2 位国家码
+  string card_currency = 8;  // ISO 3 位币种码
+  string created_at = 9;
+}
+
+message ListCardBinsReq {
+  string bin_prefix = 1;
+  string card_scheme = 2;
+  string issuer_country = 3;
+  int32 card_type = 4; // 0:全部; 1:借记; 2:信用; 3:预付
+  int64 page = 5;
+  int64 page_size = 6;
+}
+
+message ListCardBinsResp {
+  int64 total = 1;
+  repeated CardBinInfo items = 2;
+}
+
+message UpsertCardBinReq {
+  string bin = 1;
+  string card_scheme = 2;
+  int32 card_type = 3;
+  bool is_commercial = 4;
+  string issuer_name = 5;
+  string issuer_country = 6;
+  string card_currency = 7;
+  uint64 operator_id = 8;
+}
+
+message UpsertCardBinResp {
+  CardBinInfo card_bin = 1;
+}
+
+message DeleteCardBinReq {
+  uint64 id = 1;
+  string bin = 2;
+  uint64 operator_id = 3;
+}
+
+message DeleteCardBinResp {
+  bool deleted = 1;
+}
+
+message CircuitStateInfo {
+  int32 biz_type = 1;
+  string channel_code = 2;
+  uint64 channel_account_id = 3;
+  string state = 4; // CLOSED / OPEN / HALF_OPEN
+  string rule_code = 5;
+  int32 action_type = 6;
+  int64 degrade_weight = 7;
+  string reason = 8;
+  int64 consec_fails = 9;
+  int64 sample_count = 10;
+  string success_rate = 11;
+  int64 avg_latency_ms = 12;
+  string opened_at = 13;
+  string cooldown_until = 14;
+  int64 cooldown_remaining_sec = 15;
+  int64 half_open_passed = 16;
+  int64 half_open_target = 17;
+  string channel_name = 18;
+  string adapter_code = 19;
+  string account_code = 20;
+  string account_name = 21;
+  string mid = 22;
+  int32 account_status = 23;
+  string method_code = 24;
+  string currency = 25;
+  int64 product_count = 26;
+  int64 cooldown_left_sec = 27;
+  int64 half_open_done = 28;
+  int64 half_open_total = 29;
+  string last_event = 30;
+  string updated_at = 31;
+  string matched_rule_code = 32;
+  string matched_rule_name = 33;
+  string daily_used_pct = 34; // 百分数，例如 "62.5"；未设限额时为 "-1"
+  bool has_daily_limit = 35;
+}
+
+message ListCircuitStatesReq {
+  int32 biz_type = 1; // 0:全部; 1:代收; 2:代付
+  string channel_code = 2;
+  string state = 3;   // 空:全部; CLOSED / OPEN / HALF_OPEN
+  string currency = 4;
+  string keyword = 5;
+  string method_code = 6;
+}
+
+message ListCircuitStatesResp {
+  repeated CircuitStateInfo items = 1;
+  int64 total_count = 2;
+  int64 closed_count = 3;
+  int64 half_open_count = 4;
+  int64 open_count = 5;
+  string weighted_success_rate = 6;
+  GlobalCircuitConfig global_config = 7;
+}
+
+message SetCircuitStateReq {
+  int32 biz_type = 1; // 1:代收; 2:代付
+  string channel_code = 2;
+  uint64 channel_account_id = 3;
+  string target_state = 4;       // CLOSED / OPEN / HALF_OPEN
+  int64 cooldown_seconds = 5;    // OPEN 时冷却时长（默认 300s）
+  int64 half_open_probes = 6;    // HALF_OPEN 时探活放行笔数（默认 3）
+  bool recover_account_status = 7;
+  uint64 operator_id = 8;
+  string reason = 9;
+  string method_code = 10;
+  string currency = 11;
+}
+
+message SetCircuitStateResp {
+  string previous_state = 1;
+  string current_state = 2;
+}
+
+message DeleteCircuitRuleReq {
+  uint64 id = 1;
+  string rule_code = 2;
+  uint64 operator_id = 3;
+  string reason = 4;
+}
+
+message DeleteCircuitRuleResp {
+  bool deleted = 1;
+}
+
+message RoutingEventInfo {
+  uint64 id = 1;
+  string event_type = 2; // CIRCUIT_OPEN / CIRCUIT_HALF_OPEN / CIRCUIT_RECOVER / ROUTE_FAILOVER / SCHEDULE_SWITCH 等
+  string channel_code = 3;
+  uint64 target_id = 4;
+  int32 target_type = 5;
+  int32 trigger_source = 6; // 1:系统自动; 2:运营人工; 3:定时任务
+  uint64 operator_id = 7;
+  string reason = 8;
+  string before_data = 9;
+  string after_data = 10;
+  string created_at = 11;
+}
+
+message ListRoutingEventsReq {
+  string channel_code = 1;
+  string event_type = 2;
+  string currency = 3;
+  int32 trigger_source = 4;
+  string start_time = 5;
+  string end_time = 6;
+  int64 page = 7;
+  int64 page_size = 8;
+}
+
+message ListRoutingEventsResp {
+  int64 total = 1;
+  repeated RoutingEventInfo items = 2;
+}
+
+message CostChangeLogInfo {
+  uint64 id = 1;
+  uint64 rule_id = 2;
+  string rule_code = 3;
+  string channel_code = 4;
+  int32 biz_type = 5;
+  int32 fee_scene = 6;
+  string currency = 7;
+  string action = 8;           // CREATE / UPDATE / DELETE
+  string change_direction = 9; // UP / DOWN / CREATE / DELETE / MODIFIED
+  string before_rate = 10;
+  string after_rate = 11;
+  string before_fixed_fee = 12;
+  string after_fixed_fee = 13;
+  string before_data = 14;
+  string after_data = 15;
+  uint64 operator_id = 16;
+  string reason = 17;
+  string created_at = 18;
+}
+
+message ListCostChangeLogsReq {
+  string channel_code = 1;
+  string currency = 2;
+  int32 biz_type = 3;
+  int32 fee_scene = 4;
+  string change_direction = 5; // UP / DOWN / CREATE / DELETE / MODIFIED
+  uint64 operator_id = 6;
+  string start_time = 7;
+  string end_time = 8;
+  int64 page = 9;
+  int64 page_size = 10;
+}
+
+message ListCostChangeLogsResp {
+  int64 total = 1;
+  repeated CostChangeLogInfo items = 2;
+}
+
+message TestChannelProxyReq {
+  string proxy_name = 1;
+  uint64 id = 2;
+  int32 timeout_ms = 3; // 探活超时（默认 5000ms，上限 15000ms）
+}
+
+message TestChannelProxyResp {
+  string proxy_name = 1;
+  string endpoint = 2;
+  bool reachable = 3;
+  int64 latency_ms = 4;
+  string error_msg = 5;
+}
+
+message RefreshAllChannelBalancesReq {
+  string channel_code = 1; // 可选：仅刷新指定通道
+  string currency = 2;     // 可选：仅刷新指定币种
+  uint64 operator_id = 3;
+}
+
+message RefreshBalanceItemResult {
+  string channel_code = 1;
+  string account_code = 2;
+  string currency = 3;
+  bool success = 4;
+  string available = 5;
+  string error_msg = 6;
+}
+
+message RefreshAllChannelBalancesResp {
+  int64 total = 1;
+  int64 succeeded = 2;
+  int64 failed = 3;
+  int64 skipped = 4;
+  repeated RefreshBalanceItemResult results = 5;
 }
 
 message SaveChannelAccountSetupResp {
@@ -1754,6 +1999,10 @@ message SaveChannelAccountSetupResp {
 service Channel {
   rpc ListCurrencies(ListCurrenciesReq) returns (ListCurrenciesResp);
   rpc ListPaymentMethods(ListPaymentMethodsReq) returns (ListPaymentMethodsResp);
+  rpc UpsertPaymentMethod(UpsertPaymentMethodReq) returns (UpsertPaymentMethodResp);
+  rpc ListCardBins(ListCardBinsReq) returns (ListCardBinsResp);
+  rpc UpsertCardBin(UpsertCardBinReq) returns (UpsertCardBinResp);
+  rpc DeleteCardBin(DeleteCardBinReq) returns (DeleteCardBinResp);
   rpc ListChannels(ListChannelsReq) returns (ListChannelsResp);
   rpc UpsertChannel(UpsertChannelReq) returns (UpsertChannelResp);
   rpc ListChannelAccounts(ListChannelAccountsReq) returns (ListChannelAccountsResp);
@@ -1765,10 +2014,9 @@ service Channel {
   rpc ListChannelPolicies(ListChannelPoliciesReq) returns (ListChannelPoliciesResp);
   rpc BatchAssignChannelPolicies(BatchAssignChannelPoliciesReq) returns (BatchAssignChannelPoliciesResp);
   rpc ClearChannelPolicies(ClearChannelPoliciesReq) returns (ClearChannelPoliciesResp);
-  rpc ListChannelDomains(ListChannelDomainsReq) returns (ListChannelDomainsResp);
-  rpc UpsertChannelDomain(UpsertChannelDomainReq) returns (UpsertChannelDomainResp);
   rpc ListCircuitRules(ListCircuitRulesReq) returns (ListCircuitRulesResp);
   rpc UpsertCircuitRule(UpsertCircuitRuleReq) returns (UpsertCircuitRuleResp);
+  rpc DeleteCircuitRule(DeleteCircuitRuleReq) returns (DeleteCircuitRuleResp);
   rpc ResetCircuitState(ResetCircuitStateReq) returns (ResetCircuitStateResp);
   rpc GetGlobalCircuitConfig(GetGlobalCircuitConfigReq) returns (GetGlobalCircuitConfigResp);
   rpc SaveGlobalCircuitConfig(SaveGlobalCircuitConfigReq) returns (SaveGlobalCircuitConfigResp);
@@ -1800,11 +2048,15 @@ service Channel {
   rpc EstimateChannelCost(EstimateChannelCostReq) returns (EstimateChannelCostResp);
   rpc ListChannelBalances(ListChannelBalancesReq) returns (ListChannelBalancesResp);
   rpc UpdateChannelBalanceAlert(UpdateChannelBalanceAlertReq) returns (UpdateChannelBalanceAlertResp);
+  rpc RefreshAllChannelBalances(RefreshAllChannelBalancesReq) returns (RefreshAllChannelBalancesResp);
   rpc ListChannelTradeLogs(ListChannelTradeLogsReq) returns (ListChannelTradeLogsResp);
   rpc ListChannelAuditLogs(ListChannelAuditLogsReq) returns (ListChannelAuditLogsResp);
+  rpc ListRoutingEvents(ListRoutingEventsReq) returns (ListRoutingEventsResp);
+  rpc ListCostChangeLogs(ListCostChangeLogsReq) returns (ListCostChangeLogsResp);
   rpc ListChannelProxies(ListChannelProxiesReq) returns (ListChannelProxiesResp);
   rpc UpsertChannelProxy(UpsertChannelProxyReq) returns (UpsertChannelProxyResp);
   rpc DeleteChannelProxy(DeleteChannelProxyReq) returns (DeleteChannelProxyResp);
+  rpc TestChannelProxy(TestChannelProxyReq) returns (TestChannelProxyResp);
   rpc ListAdapterMetadata(ListAdapterMetadataReq) returns (ListAdapterMetadataResp);
   rpc SelectRoute(SelectRouteReq) returns (SelectRouteResp);
   rpc CreatePayin(CreatePayinReq) returns (CreatePayinResp);

@@ -147,6 +147,7 @@ func listCircuitStatesHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 		}
 		resp, err := svcCtx.ChannelRpc.ListCircuitStates(r.Context(), &chpb.ListCircuitStatesReq{
 			BizType: int32(bizType), Currency: q.Get("currency"), State: q.Get("state"), Keyword: q.Get("keyword"),
+			ChannelCode: q.Get("channel_code"), MethodCode: q.Get("method_code"),
 		})
 		if err != nil {
 			writeChannelRPCError(w, r, "failed to list circuit states", err)
@@ -154,7 +155,7 @@ func listCircuitStatesHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 		}
 		items := resp.GetItems()
 		if items == nil {
-			items = []*chpb.CircuitMonitorItem{}
+			items = []*chpb.CircuitStateInfo{}
 		}
 		writeJSON(w, http.StatusOK, map[string]any{
 			"items": items, "total_count": resp.GetTotalCount(), "closed_count": resp.GetClosedCount(),
@@ -845,6 +846,8 @@ func simulateRouteHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 		Amount      string   `json:"amount"`
 		SimTime     string   `json:"sim_time"`
 		CardBin     string   `json:"card_bin"`
+		AppID       uint64   `json:"app_id"`
+		MCC         string   `json:"mcc"`
 	}
 	return func(w http.ResponseWriter, r *http.Request) {
 		var req reqBody
@@ -876,6 +879,8 @@ func simulateRouteHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 			Amount:      req.Amount,
 			SimTime:     req.SimTime,
 			CardBin:     req.CardBin,
+			AppId:       req.AppID,
+			Mcc:         req.MCC,
 		})
 		if err != nil {
 			writeChannelRPCError(w, r, "failed to simulate route", err)

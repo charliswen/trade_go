@@ -134,6 +134,10 @@ func (l *UpsertChannelProductLogic) UpsertChannelProduct(in *pb.UpsertChannelPro
 	if priority <= 0 {
 		priority = 100
 	}
+	weight := in.Weight
+	if weight <= 0 {
+		weight = 100
+	}
 	productName := strings.TrimSpace(in.ProductName)
 	if productName == "" {
 		productName = productCode
@@ -172,6 +176,7 @@ func (l *UpsertChannelProductLogic) UpsertChannelProduct(in *pb.UpsertChannelPro
 		SupportRefund:     boolToInt64(in.SupportRefund),
 		SettleDays:        settleDays,
 		Priority:          priority,
+		Weight:            weight,
 		Status:            st,
 		Remark:            strings.TrimSpace(in.Remark),
 	}
@@ -257,6 +262,7 @@ func buildChannelProductInfo(row *model.TChannelProduct) *pb.ChannelProductInfo 
 		SupportRefund:     row.SupportRefund == 1,
 		SettleDays:        int32(row.SettleDays),
 		Priority:          int32(row.Priority),
+		Weight:            row.Weight,
 		Status:            int32(row.Status),
 		Remark:            row.Remark,
 		CreatedAt:         row.CreatedAt.UTC().Format(time.RFC3339),

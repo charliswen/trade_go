@@ -40,10 +40,14 @@ func (l *SetCircuitStateLogic) SetCircuitState(in *pb.SetCircuitStateReq) (*pb.S
 	if !validCircuitState(state) {
 		return nil, status.Error(codes.InvalidArgument, "target_state must be OPEN, HALF_OPEN or CLOSED")
 	}
-	if ch == "" || method == "" || currency == "" || in.ChannelAccountId == 0 ||
+	if (method == "") != (currency == "") || (ch == "" && in.ChannelAccountId == 0) ||
+		(method != "" && in.ChannelAccountId == 0) ||
 		in.ChannelAccountId > math.MaxInt64 || in.OperatorId > math.MaxInt64 ||
 		utf8.RuneCountInString(method) > 32 || utf8.RuneCountInString(currency) > 16 {
-		return nil, status.Error(codes.InvalidArgument, "valid channel_code, channel_account_id, method_code and currency are required")
+		return nil, status.Error(codes.InvalidArgument, "valid channel scope and paired method_code and currency are required")
+	}
+	if in.CooldownSeconds < 0 || in.HalfOpenProbes < 0 {
+		return nil, status.Error(codes.InvalidArgument, "cooldown_seconds and half_open_probes must be nonnegative")
 	}
 	reason := strings.TrimSpace(in.Reason)
 	if utf8.RuneCountInString(reason) > 512 {
@@ -53,24 +57,56 @@ func (l *SetCircuitStateLogic) SetCircuitState(in *pb.SetCircuitStateReq) (*pb.S
 		reason = "人工切换熔断状态至 " + string(state)
 	}
 	accountID := int64(in.ChannelAccountId)
-	acc, err := l.svcCtx.AccountModel.FindOne(l.ctx, accountID)
-	if errors.Is(err, model.ErrNotFound) || err == nil && normalizeCircuitFilter(acc.ChannelCode) != ch {
-		return nil, status.Error(codes.NotFound, "channel account not found for channel_code")
+	var acc *model.TChannelAccount
+	var accountCode string
+	if accountID > 0 && l.svcCtx.AccountModel != nil {
+		loaded, err := l.svcCtx.AccountModel.FindOne(l.ctx, accountID)
+		switch {
+		case errors.Is(err, model.ErrNotFound):
+			return nil, status.Error(codes.NotFound, "channel account not found")
+		case err != nil:
+			return nil, status.Errorf(codes.Internal, "load channel account: %v", err)
+		}
+		acc = loaded
+		actualChannel := normalizeCircuitFilter(acc.ChannelCode)
+		if ch != "" && ch != actualChannel {
+			return nil, status.Error(codes.NotFound, "channel account not found for channel_code")
+		}
+		ch, accountCode = actualChannel, acc.AccountCode
+	} else if ch == "" || method != "" {
+		return nil, status.Error(codes.FailedPrecondition, "channel account lookup is unavailable")
 	}
-	if err != nil {
-		return nil, status.Errorf(codes.Internal, "load channel account: %v", err)
-	}
-	specs, err := loadCircuitSpecs(l.ctx, l.svcCtx.ConfigCache, int64(in.BizType))
-	if err != nil {
-		return nil, status.Errorf(codes.Internal, "load matched circuit rules: %v", err)
+
+	var specs []governor.CircuitRuleSpec
+	if l.svcCtx.ConfigCache != nil {
+		var err error
+		specs, err = loadCircuitSpecs(l.ctx, l.svcCtx.ConfigCache, int64(in.BizType))
+		if err != nil {
+			return nil, status.Errorf(codes.Internal, "load matched circuit rules: %v", err)
+		}
 	}
 	rule := governor.MatchCircuitRule(specs, int64(in.BizType), ch, accountID)
 	if rule == nil {
 		fallback := defaultGlobalCircuitSpec()
 		rule = &fallback
 	}
+	cooldown, probes := rule.CooldownSeconds, rule.HalfOpenProbes
+	if method == "" {
+		// 旧维度保留原有的人工覆盖参数及默认值。
+		cooldown, probes = 300, 3
+	}
+	if in.CooldownSeconds > 0 {
+		cooldown = in.CooldownSeconds
+	}
+	if in.HalfOpenProbes > 0 {
+		probes = in.HalfOpenProbes
+	}
+	if l.svcCtx.CircuitBreaker == nil {
+		return nil, status.Error(codes.FailedPrecondition, "channel circuit breaker is unavailable")
+	}
 	recoverAccount := false
-	if state == governor.CircuitClosed && in.RecoverAccountStatus && acc.Status == 2 {
+	if state == governor.CircuitClosed && in.RecoverAccountStatus && acc != nil && acc.Status == 2 {
+		var err error
 		recoverAccount, err = l.svcCtx.AccountModel.RecoverCircuitStatus(l.ctx, acc)
 		if err != nil {
 			return nil, status.Errorf(codes.Internal, "recover channel account status: %v", err)
@@ -83,7 +119,7 @@ func (l *SetCircuitStateLogic) SetCircuitState(in *pb.SetCircuitStateReq) (*pb.S
 	}
 	cmd := governor.CircuitStateCommand{
 		BizType: int64(in.BizType), ChannelCode: ch, AccountID: accountID, MethodCode: method, Currency: currency,
-		State: state, CooldownSeconds: rule.CooldownSeconds, HalfOpenProbes: rule.HalfOpenProbes,
+		State: state, CooldownSeconds: cooldown, HalfOpenProbes: probes,
 		RecoverRate: rule.RecoverRate, Reason: reason,
 	}
 	tr := cmd.Apply(l.svcCtx.CircuitBreaker)
@@ -91,14 +127,17 @@ func (l *SetCircuitStateLogic) SetCircuitState(in *pb.SetCircuitStateReq) (*pb.S
 	if err := governor.BroadcastCircuitState(l.ctx, l.svcCtx.CacheManager, cmd); err != nil {
 		l.Errorf("broadcast manual circuit state: %v", err)
 	}
-	data := circuitAuditData(tr, acc.AccountCode)
+	data := circuitAuditData(tr, accountCode)
 	data["recover_account_status"] = recoverAccount
+	data["cooldown_seconds"], data["half_open_probes"] = cooldown, probes
 	after, _ := json.Marshal(data)
-	if _, err := l.svcCtx.AuditLogModel.Insert(l.ctx, &model.TChannelAuditLog{
-		TargetType: 5, TargetId: accountID, ChannelCode: ch, Action: circuitAuditAction(state),
-		AfterData: nullString(string(after)), TriggerSource: 2, OperatorId: int64(in.OperatorId), Reason: reason,
-	}); err != nil {
-		l.Errorf("audit manual circuit state: %v", err)
+	if l.svcCtx.AuditLogModel != nil {
+		if _, err := l.svcCtx.AuditLogModel.Insert(l.ctx, &model.TChannelAuditLog{
+			TargetType: 5, TargetId: accountID, ChannelCode: ch, Action: circuitAuditAction(state),
+			AfterData: nullString(string(after)), TriggerSource: 2, OperatorId: int64(in.OperatorId), Reason: reason,
+		}); err != nil {
+			l.Errorf("audit manual circuit state: %v", err)
+		}
 	}
 	return &pb.SetCircuitStateResp{PreviousState: string(tr.FromState), CurrentState: string(tr.ToState)}, nil
 }

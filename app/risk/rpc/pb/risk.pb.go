@@ -21,6 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// 事前风控统一评估请求（payin / payout 下单前同步调用，SLA <= 1000ms，调用端超时 1500ms）。
 type EvaluateTransactionReq struct {
 	state           protoimpl.MessageState `protogen:"open.v1"`
 	TraceId         string                 `protobuf:"bytes,1,opt,name=trace_id,json=traceId,proto3" json:"trace_id,omitempty"`
@@ -35,7 +36,20 @@ type EvaluateTransactionReq struct {
 	DeviceId        string                 `protobuf:"bytes,10,opt,name=device_id,json=deviceId,proto3" json:"device_id,omitempty"`
 	CardFingerprint string                 `protobuf:"bytes,11,opt,name=card_fingerprint,json=cardFingerprint,proto3" json:"card_fingerprint,omitempty"`
 	EmailHash       string                 `protobuf:"bytes,12,opt,name=email_hash,json=emailHash,proto3" json:"email_hash,omitempty"`
-	PayoutAccount   string                 `protobuf:"bytes,13,opt,name=payout_account,json=payoutAccount,proto3" json:"payout_account,omitempty"`
+	PayoutAccount   string                 `protobuf:"bytes,13,opt,name=payout_account,json=payoutAccount,proto3" json:"payout_account,omitempty"` // 已废弃：请改用 bank_account_hash（PCI/隐私合规范要求禁止跨服务传明文收款账号）
+	AppId           uint64                 `protobuf:"varint,14,opt,name=app_id,json=appId,proto3" json:"app_id,omitempty"`
+	MerchantOrderNo string                 `protobuf:"bytes,15,opt,name=merchant_order_no,json=merchantOrderNo,proto3" json:"merchant_order_no,omitempty"`
+	GroupIds        []uint64               `protobuf:"varint,16,rep,packed,name=group_ids,json=groupIds,proto3" json:"group_ids,omitempty"`                // 商户所属商户组 ID（用于分组级风控规则匹配）
+	MemberId        string                 `protobuf:"bytes,17,opt,name=member_id,json=memberId,proto3" json:"member_id,omitempty"`                        // 商户侧终端会员 ID（用于 merchant_member 频次限流）
+	CardBin         string                 `protobuf:"bytes,18,opt,name=card_bin,json=cardBin,proto3" json:"card_bin,omitempty"`                           // 卡 BIN 前 6~8 位
+	CardLast4       string                 `protobuf:"bytes,19,opt,name=card_last4,json=cardLast4,proto3" json:"card_last4,omitempty"`                     // 卡号后 4 位（仅脱敏统计）
+	CardBrand       string                 `protobuf:"bytes,20,opt,name=card_brand,json=cardBrand,proto3" json:"card_brand,omitempty"`                     // 卡组织（VISA / MASTERCARD 等）
+	IssuerCountry   string                 `protobuf:"bytes,21,opt,name=issuer_country,json=issuerCountry,proto3" json:"issuer_country,omitempty"`         // 发卡行国家码
+	BankCode        string                 `protobuf:"bytes,22,opt,name=bank_code,json=bankCode,proto3" json:"bank_code,omitempty"`                        // 代付收款银行码
+	BankAccountHash string                 `protobuf:"bytes,23,opt,name=bank_account_hash,json=bankAccountHash,proto3" json:"bank_account_hash,omitempty"` // 代付收款账号 SHA-256 哈希
+	PayeeNameHash   string                 `protobuf:"bytes,24,opt,name=payee_name_hash,json=payeeNameHash,proto3" json:"payee_name_hash,omitempty"`       // 代付收款人姓名 SHA-256 哈希
+	PhoneHash       string                 `protobuf:"bytes,25,opt,name=phone_hash,json=phoneHash,proto3" json:"phone_hash,omitempty"`                     // 手机号 SHA-256 哈希
+	OrderFrom       int32                  `protobuf:"varint,26,opt,name=order_from,json=orderFrom,proto3" json:"order_from,omitempty"`                    // 订单来源（1:API网关 2:商户后台 3:运营后台 4:测试网关）
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
@@ -161,14 +175,112 @@ func (x *EvaluateTransactionReq) GetPayoutAccount() string {
 	return ""
 }
 
+func (x *EvaluateTransactionReq) GetAppId() uint64 {
+	if x != nil {
+		return x.AppId
+	}
+	return 0
+}
+
+func (x *EvaluateTransactionReq) GetMerchantOrderNo() string {
+	if x != nil {
+		return x.MerchantOrderNo
+	}
+	return ""
+}
+
+func (x *EvaluateTransactionReq) GetGroupIds() []uint64 {
+	if x != nil {
+		return x.GroupIds
+	}
+	return nil
+}
+
+func (x *EvaluateTransactionReq) GetMemberId() string {
+	if x != nil {
+		return x.MemberId
+	}
+	return ""
+}
+
+func (x *EvaluateTransactionReq) GetCardBin() string {
+	if x != nil {
+		return x.CardBin
+	}
+	return ""
+}
+
+func (x *EvaluateTransactionReq) GetCardLast4() string {
+	if x != nil {
+		return x.CardLast4
+	}
+	return ""
+}
+
+func (x *EvaluateTransactionReq) GetCardBrand() string {
+	if x != nil {
+		return x.CardBrand
+	}
+	return ""
+}
+
+func (x *EvaluateTransactionReq) GetIssuerCountry() string {
+	if x != nil {
+		return x.IssuerCountry
+	}
+	return ""
+}
+
+func (x *EvaluateTransactionReq) GetBankCode() string {
+	if x != nil {
+		return x.BankCode
+	}
+	return ""
+}
+
+func (x *EvaluateTransactionReq) GetBankAccountHash() string {
+	if x != nil {
+		return x.BankAccountHash
+	}
+	return ""
+}
+
+func (x *EvaluateTransactionReq) GetPayeeNameHash() string {
+	if x != nil {
+		return x.PayeeNameHash
+	}
+	return ""
+}
+
+func (x *EvaluateTransactionReq) GetPhoneHash() string {
+	if x != nil {
+		return x.PhoneHash
+	}
+	return ""
+}
+
+func (x *EvaluateTransactionReq) GetOrderFrom() int32 {
+	if x != nil {
+		return x.OrderFrom
+	}
+	return 0
+}
+
+// 事前风控统一评估响应（decision 枚举全仓统一为 1:放行 2:强3DS 3:人工复核 4:拦截）。
 type EvaluateTransactionResp struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	EvalNo        string                 `protobuf:"bytes,1,opt,name=eval_no,json=evalNo,proto3" json:"eval_no,omitempty"`
 	FinalScore    int32                  `protobuf:"varint,2,opt,name=final_score,json=finalScore,proto3" json:"final_score,omitempty"` // 0-99
 	RiskLevel     int32                  `protobuf:"varint,3,opt,name=risk_level,json=riskLevel,proto3" json:"risk_level,omitempty"`    // 1:低; 2:中; 3:高; 4:极高
-	Decision      int32                  `protobuf:"varint,4,opt,name=decision,proto3" json:"decision,omitempty"`                       // 1:放行; 2:强3DS; 3:人工复核; 4:拦截
+	Decision      int32                  `protobuf:"varint,4,opt,name=decision,proto3" json:"decision,omitempty"`                       // 1:ALLOW(放行); 2:CHALLENGE_3DS(强3DS); 3:MANUAL_REVIEW(人工复核); 4:REJECT(拦截)
 	IsDegraded    bool                   `protobuf:"varint,5,opt,name=is_degraded,json=isDegraded,proto3" json:"is_degraded,omitempty"`
 	DegradeReason string                 `protobuf:"bytes,6,opt,name=degrade_reason,json=degradeReason,proto3" json:"degrade_reason,omitempty"`
+	StdErrorCode  string                 `protobuf:"bytes,7,opt,name=std_error_code,json=stdErrorCode,proto3" json:"std_error_code,omitempty"`    // 拦截时的标准风控错误码（如 RISK_BLOCKED / RISK_BLACKLIST）
+	RejectReason  string                 `protobuf:"bytes,8,opt,name=reject_reason,json=rejectReason,proto3" json:"reject_reason,omitempty"`      // 拦截/复核原因说明
+	HitRuleCodes  []string               `protobuf:"bytes,9,rep,name=hit_rule_codes,json=hitRuleCodes,proto3" json:"hit_rule_codes,omitempty"`    // 命中的风控规则编码集合
+	ScaAction     int32                  `protobuf:"varint,10,opt,name=sca_action,json=scaAction,proto3" json:"sca_action,omitempty"`             // 0:NONE; 1:FORCE_3DS; 2:EXEMPT_TRA
+	ConfirmReason int32                  `protobuf:"varint,11,opt,name=confirm_reason,json=confirmReason,proto3" json:"confirm_reason,omitempty"` // 代付人工复核原因码（3:风控人工复核）
+	ShadowOnly    bool                   `protobuf:"varint,12,opt,name=shadow_only,json=shadowOnly,proto3" json:"shadow_only,omitempty"`          // 是否仅影子模式观察（为 true 时调用方不阻断主流程）
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -243,6 +355,48 @@ func (x *EvaluateTransactionResp) GetDegradeReason() string {
 		return x.DegradeReason
 	}
 	return ""
+}
+
+func (x *EvaluateTransactionResp) GetStdErrorCode() string {
+	if x != nil {
+		return x.StdErrorCode
+	}
+	return ""
+}
+
+func (x *EvaluateTransactionResp) GetRejectReason() string {
+	if x != nil {
+		return x.RejectReason
+	}
+	return ""
+}
+
+func (x *EvaluateTransactionResp) GetHitRuleCodes() []string {
+	if x != nil {
+		return x.HitRuleCodes
+	}
+	return nil
+}
+
+func (x *EvaluateTransactionResp) GetScaAction() int32 {
+	if x != nil {
+		return x.ScaAction
+	}
+	return 0
+}
+
+func (x *EvaluateTransactionResp) GetConfirmReason() int32 {
+	if x != nil {
+		return x.ConfirmReason
+	}
+	return 0
+}
+
+func (x *EvaluateTransactionResp) GetShadowOnly() bool {
+	if x != nil {
+		return x.ShadowOnly
+	}
+	return false
 }
 
 type NameListItem struct {
@@ -870,19 +1024,24 @@ func (x *UpsertNameListResp) GetId() uint64 {
 	return 0
 }
 
-// 上报运行期预警信号（连续创建失败、上游拉单超时、退款转争议、余额低水位）。
+// 上报运行期预警信号（枚举与 trade_risk.t_alert_rule.alert_scene 严格对齐）。
 type ReportAlertSignalReq struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	TraceId       string                 `protobuf:"bytes,1,opt,name=trace_id,json=traceId,proto3" json:"trace_id,omitempty"`
-	AlertScene    int32                  `protobuf:"varint,2,opt,name=alert_scene,json=alertScene,proto3" json:"alert_scene,omitempty"` // 1:创建失败; 2:通道耗时超时; 3:余额预警; 4:拒付率红线; 5:退款转争议
-	BizType       int32                  `protobuf:"varint,3,opt,name=biz_type,json=bizType,proto3" json:"biz_type,omitempty"`
-	ChannelCode   string                 `protobuf:"bytes,4,opt,name=channel_code,json=channelCode,proto3" json:"channel_code,omitempty"`
-	MerchantId    uint64                 `protobuf:"varint,5,opt,name=merchant_id,json=merchantId,proto3" json:"merchant_id,omitempty"`
-	BizRefNo      string                 `protobuf:"bytes,6,opt,name=biz_ref_no,json=bizRefNo,proto3" json:"biz_ref_no,omitempty"`
-	MetricValue   string                 `protobuf:"bytes,7,opt,name=metric_value,json=metricValue,proto3" json:"metric_value,omitempty"`
-	Detail        string                 `protobuf:"bytes,8,opt,name=detail,proto3" json:"detail,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	TraceId        string                 `protobuf:"bytes,1,opt,name=trace_id,json=traceId,proto3" json:"trace_id,omitempty"`
+	AlertScene     int32                  `protobuf:"varint,2,opt,name=alert_scene,json=alertScene,proto3" json:"alert_scene,omitempty"` // 1:连续创建失败; 2:上游拉单超时; 3:订单卡单超时; 4:拒付率红线; 5:退款转争议; 6:通道自动熔断; 7:余额低水位; 8:回调死信
+	BizType        int32                  `protobuf:"varint,3,opt,name=biz_type,json=bizType,proto3" json:"biz_type,omitempty"`
+	ChannelCode    string                 `protobuf:"bytes,4,opt,name=channel_code,json=channelCode,proto3" json:"channel_code,omitempty"`
+	MerchantId     uint64                 `protobuf:"varint,5,opt,name=merchant_id,json=merchantId,proto3" json:"merchant_id,omitempty"`
+	BizRefNo       string                 `protobuf:"bytes,6,opt,name=biz_ref_no,json=bizRefNo,proto3" json:"biz_ref_no,omitempty"`
+	MetricValue    string                 `protobuf:"bytes,7,opt,name=metric_value,json=metricValue,proto3" json:"metric_value,omitempty"`
+	Detail         string                 `protobuf:"bytes,8,opt,name=detail,proto3" json:"detail,omitempty"`
+	IdempotencyKey string                 `protobuf:"bytes,9,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`     // 防重复上报幂等键（建议与 event_id 一致）
+	AccountCode    string                 `protobuf:"bytes,10,opt,name=account_code,json=accountCode,proto3" json:"account_code,omitempty"`             // 通道子商户账号编码
+	Currency       string                 `protobuf:"bytes,11,opt,name=currency,proto3" json:"currency,omitempty"`                                      // 关联币种
+	LatencyMs      int64                  `protobuf:"varint,12,opt,name=latency_ms,json=latencyMs,proto3" json:"latency_ms,omitempty"`                  // 耗时指标（毫秒）
+	OccurredAtUnix int64                  `protobuf:"varint,13,opt,name=occurred_at_unix,json=occurredAtUnix,proto3" json:"occurred_at_unix,omitempty"` // 信号发生 UTC 秒级时间戳
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *ReportAlertSignalReq) Reset() {
@@ -971,6 +1130,41 @@ func (x *ReportAlertSignalReq) GetDetail() string {
 	return ""
 }
 
+func (x *ReportAlertSignalReq) GetIdempotencyKey() string {
+	if x != nil {
+		return x.IdempotencyKey
+	}
+	return ""
+}
+
+func (x *ReportAlertSignalReq) GetAccountCode() string {
+	if x != nil {
+		return x.AccountCode
+	}
+	return ""
+}
+
+func (x *ReportAlertSignalReq) GetCurrency() string {
+	if x != nil {
+		return x.Currency
+	}
+	return ""
+}
+
+func (x *ReportAlertSignalReq) GetLatencyMs() int64 {
+	if x != nil {
+		return x.LatencyMs
+	}
+	return 0
+}
+
+func (x *ReportAlertSignalReq) GetOccurredAtUnix() int64 {
+	if x != nil {
+		return x.OccurredAtUnix
+	}
+	return 0
+}
+
 type ReportAlertSignalResp struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Triggered     bool                   `protobuf:"varint,1,opt,name=triggered,proto3" json:"triggered,omitempty"`
@@ -1027,7 +1221,7 @@ var File_app_risk_rpc_risk_proto protoreflect.FileDescriptor
 
 const file_app_risk_rpc_risk_proto_rawDesc = "" +
 	"\n" +
-	"\x17app/risk/rpc/risk.proto\x12\x04risk\"\xad\x03\n" +
+	"\x17app/risk/rpc/risk.proto\x12\x04risk\"\xd9\x06\n" +
 	"\x16EvaluateTransactionReq\x12\x19\n" +
 	"\btrace_id\x18\x01 \x01(\tR\atraceId\x12\x19\n" +
 	"\bbiz_type\x18\x02 \x01(\x05R\abizType\x12\x19\n" +
@@ -1045,7 +1239,24 @@ const file_app_risk_rpc_risk_proto_rawDesc = "" +
 	"\x10card_fingerprint\x18\v \x01(\tR\x0fcardFingerprint\x12\x1d\n" +
 	"\n" +
 	"email_hash\x18\f \x01(\tR\temailHash\x12%\n" +
-	"\x0epayout_account\x18\r \x01(\tR\rpayoutAccount\"\xd6\x01\n" +
+	"\x0epayout_account\x18\r \x01(\tR\rpayoutAccount\x12\x15\n" +
+	"\x06app_id\x18\x0e \x01(\x04R\x05appId\x12*\n" +
+	"\x11merchant_order_no\x18\x0f \x01(\tR\x0fmerchantOrderNo\x12\x1b\n" +
+	"\tgroup_ids\x18\x10 \x03(\x04R\bgroupIds\x12\x1b\n" +
+	"\tmember_id\x18\x11 \x01(\tR\bmemberId\x12\x19\n" +
+	"\bcard_bin\x18\x12 \x01(\tR\acardBin\x12\x1d\n" +
+	"\n" +
+	"card_last4\x18\x13 \x01(\tR\tcardLast4\x12\x1d\n" +
+	"\n" +
+	"card_brand\x18\x14 \x01(\tR\tcardBrand\x12%\n" +
+	"\x0eissuer_country\x18\x15 \x01(\tR\rissuerCountry\x12\x1b\n" +
+	"\tbank_code\x18\x16 \x01(\tR\bbankCode\x12*\n" +
+	"\x11bank_account_hash\x18\x17 \x01(\tR\x0fbankAccountHash\x12&\n" +
+	"\x0fpayee_name_hash\x18\x18 \x01(\tR\rpayeeNameHash\x12\x1d\n" +
+	"\n" +
+	"phone_hash\x18\x19 \x01(\tR\tphoneHash\x12\x1d\n" +
+	"\n" +
+	"order_from\x18\x1a \x01(\x05R\torderFrom\"\xae\x03\n" +
 	"\x17EvaluateTransactionResp\x12\x17\n" +
 	"\aeval_no\x18\x01 \x01(\tR\x06evalNo\x12\x1f\n" +
 	"\vfinal_score\x18\x02 \x01(\x05R\n" +
@@ -1055,7 +1266,16 @@ const file_app_risk_rpc_risk_proto_rawDesc = "" +
 	"\bdecision\x18\x04 \x01(\x05R\bdecision\x12\x1f\n" +
 	"\vis_degraded\x18\x05 \x01(\bR\n" +
 	"isDegraded\x12%\n" +
-	"\x0edegrade_reason\x18\x06 \x01(\tR\rdegradeReason\"\x8a\x02\n" +
+	"\x0edegrade_reason\x18\x06 \x01(\tR\rdegradeReason\x12$\n" +
+	"\x0estd_error_code\x18\a \x01(\tR\fstdErrorCode\x12#\n" +
+	"\rreject_reason\x18\b \x01(\tR\frejectReason\x12$\n" +
+	"\x0ehit_rule_codes\x18\t \x03(\tR\fhitRuleCodes\x12\x1d\n" +
+	"\n" +
+	"sca_action\x18\n" +
+	" \x01(\x05R\tscaAction\x12%\n" +
+	"\x0econfirm_reason\x18\v \x01(\x05R\rconfirmReason\x12\x1f\n" +
+	"\vshadow_only\x18\f \x01(\bR\n" +
+	"shadowOnly\"\x8a\x02\n" +
 	"\fNameListItem\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x1b\n" +
 	"\tlist_type\x18\x02 \x01(\x05R\blistType\x12\x1f\n" +
@@ -1116,7 +1336,7 @@ const file_app_risk_rpc_risk_proto_rawDesc = "" +
 	"\voperator_id\x18\t \x01(\x04R\n" +
 	"operatorId\"$\n" +
 	"\x12UpsertNameListResp\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\x04R\x02id\"\x8a\x02\n" +
+	"\x02id\x18\x01 \x01(\x04R\x02id\"\xbb\x03\n" +
 	"\x14ReportAlertSignalReq\x12\x19\n" +
 	"\btrace_id\x18\x01 \x01(\tR\atraceId\x12\x1f\n" +
 	"\valert_scene\x18\x02 \x01(\x05R\n" +
@@ -1128,7 +1348,14 @@ const file_app_risk_rpc_risk_proto_rawDesc = "" +
 	"\n" +
 	"biz_ref_no\x18\x06 \x01(\tR\bbizRefNo\x12!\n" +
 	"\fmetric_value\x18\a \x01(\tR\vmetricValue\x12\x16\n" +
-	"\x06detail\x18\b \x01(\tR\x06detail\"P\n" +
+	"\x06detail\x18\b \x01(\tR\x06detail\x12'\n" +
+	"\x0fidempotency_key\x18\t \x01(\tR\x0eidempotencyKey\x12!\n" +
+	"\faccount_code\x18\n" +
+	" \x01(\tR\vaccountCode\x12\x1a\n" +
+	"\bcurrency\x18\v \x01(\tR\bcurrency\x12\x1d\n" +
+	"\n" +
+	"latency_ms\x18\f \x01(\x03R\tlatencyMs\x12(\n" +
+	"\x10occurred_at_unix\x18\r \x01(\x03R\x0eoccurredAtUnix\"P\n" +
 	"\x15ReportAlertSignalResp\x12\x1c\n" +
 	"\ttriggered\x18\x01 \x01(\bR\ttriggered\x12\x19\n" +
 	"\balert_no\x18\x02 \x01(\tR\aalertNo2\xf4\x02\n" +

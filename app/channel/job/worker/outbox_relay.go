@@ -25,10 +25,10 @@ type RedisStreamPublisher struct {
 	ownsClient bool
 }
 
-// NewRedisStreamPublisher 创建连接到指定 Redis 地址的 Stream Outbox 投递器。
+// NewRedisStreamPublisher 创建连接到指定 Redis 地址的 Stream Outbox 投递器（统一使用 trade:outbox: 前缀）。
 func NewRedisStreamPublisher(addrs []string, pass, prefix string) *RedisStreamPublisher {
 	if strings.TrimSpace(prefix) == "" {
-		prefix = "outbox:"
+		prefix = outbox.DefaultStreamPrefix
 	}
 	var client goredis.UniversalClient
 	if len(addrs) > 1 {
@@ -48,19 +48,23 @@ func NewRedisStreamPublisher(addrs []string, pass, prefix string) *RedisStreamPu
 	}
 }
 
-// Publish 将单条 Outbox 事件追加至 `outbox:<topic>` Redis Stream。
+// Publish 将单条 Outbox 事件追加至 `<prefix><topic>` Redis Stream。
 func (p *RedisStreamPublisher) Publish(ctx context.Context, topic, key string, payload []byte) error {
-	stream := p.prefix + strings.TrimSpace(topic)
+	return p.PublishEvent(ctx, outbox.Event{
+		Topic:    topic,
+		EventKey: key,
+		Payload:  string(payload),
+	})
+}
+
+// PublishEvent 以全仓统一信封格式（含 event_id / schema_version / source_service / occurred_at）投递至 Redis Stream。
+func (p *RedisStreamPublisher) PublishEvent(ctx context.Context, ev outbox.Event) error {
+	stream := p.prefix + strings.TrimSpace(ev.Topic)
 	return p.client.XAdd(ctx, &goredis.XAddArgs{
 		Stream: stream,
 		MaxLen: p.maxLen,
 		Approx: true,
-		Values: map[string]any{
-			"topic":        topic,
-			"event_key":    key,
-			"payload":      string(payload),
-			"published_at": time.Now().UTC().Format(time.RFC3339Nano),
-		},
+		Values: outbox.BuildStreamValues(ev, "channel_job", time.Now().UTC()),
 	}).Err()
 }
 

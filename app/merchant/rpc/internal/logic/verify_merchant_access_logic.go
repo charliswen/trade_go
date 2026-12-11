@@ -18,7 +18,7 @@ import (
 
 // VerifyMerchantAccessLogic 供 gateway / payin-rpc / payout-rpc 在交易入口统一校验商户准入资格：
 // 1. 校验商户是否存在、主体状态是否允许交易（仅 1:正常 与 5:风险观察 放行）；
-// 2. 按 biz_type 校验代收（payin_enabled）或代付（payout_enabled）总开关；
+// 2. 优先校验分币种业务开关，未指定币种时校验商户总开关；
 // 3. 若指定 app_id，校验应用归属该商户且处于启用态；
 // 4. 顺手聚合返回商户所属启用分组 group_ids 与由近及远的上级代理链 agent_chain，供 channel-rpc.SelectRoute 直接透传。
 type VerifyMerchantAccessLogic struct {
@@ -79,29 +79,70 @@ func (l *VerifyMerchantAccessLogic) VerifyMerchantAccess(in *pb.VerifyMerchantAc
 		return deny("MERCHANT_STATUS_RESTRICTED"), nil
 	}
 
-	switch in.BizType {
-	case 1:
-		if m.PayinEnabled != 1 {
-			return deny("PAYIN_DISABLED"), nil
-		}
-	case 2:
-		if m.PayoutEnabled != 1 {
-			return deny("PAYOUT_DISABLED"), nil
-		}
-	case 0:
-		// 仅检查商户基础主体状态
-	default:
+	if in.BizType < 0 || in.BizType > 3 {
 		return nil, status.Errorf(codes.InvalidArgument, "unsupported biz_type %d", in.BizType)
 	}
 
-	// 若传入 app_id，必须校验归属当前商户且处于启用态
-	if in.AppId > 0 {
-		app, aErr := l.svcCtx.AppModel.FindOne(l.ctx, int64(in.AppId))
+	// 指定币种时以真实分币种权限为准，旧调用方未传币种才检查商户总开关。
+	payin, payout, withdraw := m.PayinEnabled == 1, m.PayoutEnabled == 1, m.Withdraw == 1
+	var ccyCfg *pb.MerchantCurrencyConfig
+	if ccy := strings.ToUpper(strings.TrimSpace(in.Currency)); ccy != "" {
+		if l.svcCtx.CurrencyModel == nil {
+			return nil, status.Error(codes.FailedPrecondition, "merchant currency model is unavailable")
+		}
+		mc, cErr := l.svcCtx.CurrencyModel.FindOneByMerchantIdCurrency(l.ctx, m.Id, ccy)
+		if cErr != nil {
+			if errors.Is(cErr, model.ErrNotFound) {
+				return deny("CURRENCY_NOT_ENABLED"), nil
+			}
+			return nil, status.Errorf(codes.Internal, "query merchant currency %s failed: %v", ccy, cErr)
+		}
+		payin, payout, withdraw = mc.PayinEnabled == 1, mc.PayoutEnabled == 1, mc.WithdrawEnabled == 1
+		ccyCfg = &pb.MerchantCurrencyConfig{
+			Currency: ccy, PayinEnabled: payin, PayoutEnabled: payout, WithdrawEnabled: withdraw, Status: int32(mc.Status),
+		}
+		if mc.Status != 1 {
+			resp := deny("CURRENCY_DISABLED")
+			resp.CurrencyConfig = ccyCfg
+			return resp, nil
+		}
+	}
+	reason := ""
+	switch {
+	case in.BizType == 1 && !payin:
+		reason = "PAYIN_DISABLED"
+	case in.BizType == 2 && !payout:
+		reason = "PAYOUT_DISABLED"
+	case in.BizType == 3 && !withdraw:
+		reason = "WITHDRAW_DISABLED"
+	}
+	if reason != "" {
+		resp := deny(reason)
+		resp.CurrencyConfig = ccyCfg
+		return resp, nil
+	}
+
+	// 若传入 app_id 或 app_no，校验应用归属当前商户、处于启用态并提取 MCC / 账单描述
+	var (
+		resolvedAppID     uint64
+		effectiveMCC      string
+		billingDescriptor string
+	)
+	if in.AppId > 0 || strings.TrimSpace(in.AppNo) != "" {
+		var (
+			app  *model.TMerchantApp
+			aErr error
+		)
+		if in.AppId > 0 {
+			app, aErr = l.svcCtx.AppModel.FindOne(l.ctx, int64(in.AppId))
+		} else {
+			app, aErr = l.svcCtx.AppModel.FindOneByAppNo(l.ctx, strings.TrimSpace(in.AppNo))
+		}
 		if aErr != nil {
 			if errors.Is(aErr, model.ErrNotFound) {
 				return deny("APP_NOT_FOUND"), nil
 			}
-			return nil, status.Errorf(codes.Internal, "query merchant app %d failed: %v", in.AppId, aErr)
+			return nil, status.Errorf(codes.Internal, "query merchant app failed: %v", aErr)
 		}
 		if app.MerchantId != m.Id {
 			return deny("APP_MERCHANT_MISMATCH"), nil
@@ -109,13 +150,33 @@ func (l *VerifyMerchantAccessLogic) VerifyMerchantAccess(in *pb.VerifyMerchantAc
 		if app.Status != 1 {
 			return deny("APP_DISABLED"), nil
 		}
+		resolvedAppID = uint64(app.Id)
+		effectiveMCC = strings.TrimSpace(app.Mcc)
+		billingDescriptor = strings.TrimSpace(app.BillingDescriptor)
 	}
 
+	// 读取商户 KYB 审核状态，并在应用未设置 MCC 时回退使用 KYB MCC
+	var kybStatus int32
+	if l.svcCtx.KybModel != nil {
+		if kyb, kErr := l.svcCtx.KybModel.FindOneByMerchantId(l.ctx, m.Id); kErr == nil && kyb != nil {
+			kybStatus = int32(kyb.KybStatus)
+			if effectiveMCC == "" {
+				effectiveMCC = strings.TrimSpace(kyb.Mcc)
+			}
+		}
+	}
+
+	info.KybStatus = kybStatus
 	return &pb.VerifyMerchantAccessResp{
-		Allowed:    true,
-		Merchant:   info,
-		GroupIds:   groupIDs,
-		AgentChain: agentChain,
+		Allowed:           true,
+		Merchant:          info,
+		GroupIds:          groupIDs,
+		AgentChain:        agentChain,
+		Mcc:               effectiveMCC,
+		BillingDescriptor: billingDescriptor,
+		ResolvedAppId:     resolvedAppID,
+		KybStatus:         kybStatus,
+		CurrencyConfig:    ccyCfg,
 	}, nil
 }
 

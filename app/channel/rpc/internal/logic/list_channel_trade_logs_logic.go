@@ -2,6 +2,7 @@ package logic
 
 import (
 	"context"
+	"database/sql"
 	"strings"
 	"time"
 
@@ -78,6 +79,26 @@ func (l *ListChannelTradeLogsLogic) ListChannelTradeLogs(in *pb.ListChannelTrade
 	if in.OnlyTimeout {
 		where = append(where, "`is_timeout` = 1")
 	}
+	if in.VerifyStatus > 0 {
+		where = append(where, "`verify_status` = ?")
+		args = append(args, in.VerifyStatus)
+	}
+	if st := strings.TrimSpace(in.StartTime); st != "" {
+		t, err := parseFlexibleTime(st)
+		if err != nil {
+			return nil, status.Errorf(codes.InvalidArgument, "invalid start_time %q: %v", st, err)
+		}
+		where = append(where, "`created_at` >= ?")
+		args = append(args, t)
+	}
+	if et := strings.TrimSpace(in.EndTime); et != "" {
+		t, err := parseFlexibleTime(et)
+		if err != nil {
+			return nil, status.Errorf(codes.InvalidArgument, "invalid end_time %q: %v", et, err)
+		}
+		where = append(where, "`created_at` <= ?")
+		args = append(args, t)
+	}
 
 	table := "`t_channel_payin_log`"
 	if bizType == 2 {
@@ -137,6 +158,10 @@ func (l *ListChannelTradeLogsLogic) ListChannelTradeLogs(in *pb.ListChannelTrade
 				StdCode:        r.StdCode,
 				ErrorMsg:       r.ErrorMsg,
 				CreatedAt:      r.CreatedAt.UTC().Format(time.RFC3339),
+				T1At:           formatNullTimeNano(r.T1At),
+				T2At:           formatNullTimeNano(r.T2At),
+				T3At:           formatNullTimeNano(r.T3At),
+				T4At:           formatNullTimeNano(r.T4At),
 			})
 		}
 	} else {
@@ -173,9 +198,36 @@ func (l *ListChannelTradeLogsLogic) ListChannelTradeLogs(in *pb.ListChannelTrade
 				StdCode:        r.StdCode,
 				ErrorMsg:       r.ErrorMsg,
 				CreatedAt:      r.CreatedAt.UTC().Format(time.RFC3339),
+				T1At:           formatNullTimeNano(r.T1At),
+				T2At:           formatNullTimeNano(r.T2At),
+				T3At:           formatNullTimeNano(r.T3At),
+				T4At:           formatNullTimeNano(r.T4At),
 			})
 		}
 	}
 
 	return &pb.ListChannelTradeLogsResp{Total: total, Items: items}, nil
+}
+
+func formatNullTimeNano(nt sql.NullTime) string {
+	if !nt.Valid || nt.Time.IsZero() {
+		return ""
+	}
+	return nt.Time.UTC().Format(time.RFC3339Nano)
+}
+
+// parseFlexibleTime 解析后台查询传入的 RFC3339 或 YYYY-MM-DD HH:mm:ss / YYYY-MM-DD 格式时间（统一转为 UTC）。
+func parseFlexibleTime(raw string) (time.Time, error) {
+	s := strings.TrimSpace(raw)
+	for _, layout := range []string{
+		time.RFC3339Nano,
+		time.RFC3339,
+		"2006-01-02 15:04:05",
+		"2006-01-02",
+	} {
+		if t, err := time.Parse(layout, s); err == nil {
+			return t.UTC(), nil
+		}
+	}
+	return time.Time{}, status.Errorf(codes.InvalidArgument, "unsupported time format %q", raw)
 }

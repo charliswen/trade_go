@@ -360,7 +360,8 @@ func MaskPayload(contentType string, raw []byte) string {
 	return MaskJSONBytes(raw)
 }
 
-// MaskJSONBytes 对 JSON 报文递归脱敏敏感键并压缩超长字段（如回执 Base64），非 JSON 报文则做长度截断保护。
+// MaskJSONBytes 对 JSON 报文（对象或数组）递归脱敏敏感键与纯文本 Luhn PAN，并压缩超长字段（如回执 Base64）；
+// 非 JSON 原始文本同样执行 Luhn PAN 扫描脱敏后再做长度截断保护。
 func MaskJSONBytes(raw []byte) string {
 	trimmed := bytes.TrimSpace(raw)
 	if len(trimmed) == 0 {
@@ -368,15 +369,23 @@ func MaskJSONBytes(raw []byte) string {
 	}
 	dec := json.NewDecoder(bytes.NewReader(trimmed))
 	dec.UseNumber()
-	var obj map[string]any
-	if err := dec.Decode(&obj); err == nil && obj != nil {
-		sanitized := mask.SanitizeMap(obj)
-		truncateLargeStrings(sanitized, 512)
-		if b, mErr := json.Marshal(sanitized); mErr == nil {
-			return TruncateForLog(string(b), DefaultLogPayloadLimit)
+	var anyVal any
+	if err := dec.Decode(&anyVal); err == nil && anyVal != nil {
+		switch typed := anyVal.(type) {
+		case map[string]any:
+			sanitized := mask.SanitizeMap(typed)
+			truncateLargeStrings(sanitized, 512)
+			if b, mErr := json.Marshal(sanitized); mErr == nil {
+				return TruncateForLog(string(b), DefaultLogPayloadLimit)
+			}
+		case []any:
+			sanitized := mask.SanitizeSlice(typed)
+			if b, mErr := json.Marshal(sanitized); mErr == nil {
+				return TruncateForLog(string(b), DefaultLogPayloadLimit)
+			}
 		}
 	}
-	return TruncateForLog(string(trimmed), DefaultLogPayloadLimit)
+	return TruncateForLog(mask.SanitizeTextPAN(string(trimmed)), DefaultLogPayloadLimit)
 }
 
 // TruncateForLog 对超过 maxLen 字节的日志文本执行截断并附带原始字节长度。

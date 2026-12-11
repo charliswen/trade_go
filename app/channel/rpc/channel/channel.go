@@ -14,6 +14,7 @@ import (
 )
 
 type (
+	AccountSetupCostRuleItem       = pb.AccountSetupCostRuleItem
 	AccountSetupProductItem        = pb.AccountSetupProductItem
 	AdapterMetadataInfo            = pb.AdapterMetadataInfo
 	BatchAssignChannelPoliciesReq  = pb.BatchAssignChannelPoliciesReq

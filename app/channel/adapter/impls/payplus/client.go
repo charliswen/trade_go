@@ -12,7 +12,6 @@ import (
 
 	"trade_go/app/channel/adapter"
 	"trade_go/pkg/httpx"
-	"trade_go/pkg/mask"
 )
 
 type payinAPIResult struct {
@@ -253,18 +252,7 @@ func parseJSONInt(raw json.RawMessage) int {
 	return n
 }
 
+// sanitizeJSONBytes 统一复用 httpx.MaskJSONBytes，对 JSON 敏感键与非 JSON 文本中的明文 Luhn PAN 执行 PCI 脱敏及长度截断。
 func sanitizeJSONBytes(raw []byte) string {
-	if len(raw) == 0 {
-		return ""
-	}
-	var m map[string]any
-	if err := json.Unmarshal(raw, &m); err != nil {
-		return string(raw)
-	}
-	clean := mask.SanitizeMap(m)
-	b, err := json.Marshal(clean)
-	if err != nil {
-		return ""
-	}
-	return string(b)
+	return httpx.MaskJSONBytes(raw)
 }

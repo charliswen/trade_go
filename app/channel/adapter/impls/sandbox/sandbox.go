@@ -17,6 +17,7 @@ import (
 	"github.com/shopspring/decimal"
 
 	"trade_go/app/channel/adapter"
+	"trade_go/pkg/httpx"
 	"trade_go/pkg/payutil"
 )
 
@@ -260,7 +261,7 @@ func (a *Adapter) ParseCallback(_ context.Context, cred adapter.AccountCredentia
 			VerifyStatus:     adapter.VerifyIPRejected,
 			AckHTTPStatus:    http.StatusForbidden,
 			AckBody:          "FORBIDDEN",
-			MaskedRawPayload: string(req.RawBody),
+			MaskedRawPayload: httpx.MaskJSONBytes(req.RawBody),
 		}, fmt.Errorf("%w: source ip %q", adapter.ErrWebhookIPDenied, req.SourceIP)
 	}
 
@@ -270,7 +271,7 @@ func (a *Adapter) ParseCallback(_ context.Context, cred adapter.AccountCredentia
 			VerifyStatus:     adapter.VerifySignFailed,
 			AckHTTPStatus:    http.StatusBadRequest,
 			AckBody:          "INVALID_PAYLOAD",
-			MaskedRawPayload: string(req.RawBody),
+			MaskedRawPayload: httpx.MaskJSONBytes(req.RawBody),
 		}, fmt.Errorf("%w: %v", adapter.ErrInvalidRequest, err)
 	}
 
@@ -366,7 +367,7 @@ func (a *Adapter) ParseCallback(_ context.Context, cred adapter.AccountCredentia
 		AckContentType:   "text/plain; charset=utf-8",
 		RawCode:          firstNonEmpty(p.RawCode, string(stdStatus)),
 		RawMessage:       strings.TrimSpace(p.RawMessage),
-		MaskedRawPayload: string(req.RawBody),
+		MaskedRawPayload: httpx.MaskJSONBytes(req.RawBody),
 	}, nil
 }
 

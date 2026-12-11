@@ -29,6 +29,12 @@ type CredentialLoader interface {
 	LoadAccount(ctx context.Context, code string, checkStatus bool) (*ResolvedAccount, error)
 }
 
+// TokenCredentialLoader 为可选扩展接口，支持仅凭公网 /webhook/{token} 路径中的随机 Token 反查唯一通道配置，
+// 避免在回调 URL 中暴露通道或适配器编码。
+type TokenCredentialLoader interface {
+	LoadAccountByToken(ctx context.Context, token string, checkStatus bool) (*ResolvedAccount, error)
+}
+
 // Dispatcher 是上游通道的统一调度门面（对标 trade 的 ChannelLoader）。
 // 业务调用方只需传入自定义通道编码（account_code 或 channel_code），Dispatcher 自动完成：
 // 加载通道与账号配置 -> 校验启停状态 -> 解密密钥 -> 查找 adapter_code 对应适配器 -> 执行目标接口。
@@ -81,6 +87,30 @@ func (d *Dispatcher) Resolve(ctx context.Context, code string, checkStatus bool)
 	adp, ok := d.registry.Get(resolved.AdapterCode)
 	if !ok {
 		return nil, AccountCredentials{}, fmt.Errorf("%w: adapter_code=%q for code=%q", ErrAdapterNotFound, resolved.AdapterCode, trimmed)
+	}
+	return adp, resolved.Credentials, nil
+}
+
+// ResolveByToken 仅凭回调路径防猜测随机 Token 反查通道配置并定位对应的 ChannelAdapter 实例。
+func (d *Dispatcher) ResolveByToken(ctx context.Context, token string, checkStatus bool) (ChannelAdapter, AccountCredentials, error) {
+	if d == nil || d.registry == nil {
+		return nil, AccountCredentials{}, fmt.Errorf("%w: dispatcher registry is nil", ErrAdapterNotFound)
+	}
+	trimmed := strings.TrimSpace(token)
+	if trimmed == "" {
+		return nil, AccountCredentials{}, fmt.Errorf("%w: empty callback token", ErrInvalidRequest)
+	}
+	tokLoader, ok := d.loader.(TokenCredentialLoader)
+	if !ok || tokLoader == nil {
+		return nil, AccountCredentials{}, fmt.Errorf("%w: credential loader does not support token lookup", ErrNotSupported)
+	}
+	resolved, err := tokLoader.LoadAccountByToken(ctx, trimmed, checkStatus)
+	if err != nil {
+		return nil, AccountCredentials{}, err
+	}
+	adp, ok := d.registry.Get(resolved.AdapterCode)
+	if !ok {
+		return nil, AccountCredentials{}, fmt.Errorf("%w: adapter_code=%q for token lookup", ErrAdapterNotFound, resolved.AdapterCode)
 	}
 	return adp, resolved.Credentials, nil
 }
@@ -195,13 +225,25 @@ func (d *Dispatcher) GetPayoutReceipt(ctx context.Context, code string, req Payo
 	return adp.GetPayoutReceipt(ctx, cred, req)
 }
 
-// ParseCallback 仅凭自定义通道编码自动加载配置并解析上游异步通知：
+// ParseCallback 自动加载通道配置并解析上游异步通知：
+// - 支持两种解析入口：显式传入自定义通道/账号编码（兼容旧路由），或 code 为空时仅凭 req.CallbackToken 反查（/webhook/{token}）；
 // 在调用具体适配器前，框架层统一强制执行：
 // 1. 回调路径防猜测 Token 常量时间比对（只要通道配置了 CallbackToken 就强制校验，空值一律 fail-closed 拦截）；
 // 2. 回调来源 IP 白名单校验（只要通道配置了 WebhookIPWhitelist 就必检）；
 // 避免任一上游适配器遗漏基础安全校验导致伪造回调穿透。
 func (d *Dispatcher) ParseCallback(ctx context.Context, code string, req CallbackRequest) (*CallbackResult, error) {
-	adp, cred, err := d.Resolve(ctx, code, false)
+	var (
+		adp  ChannelAdapter
+		cred AccountCredentials
+		err  error
+	)
+	if strings.TrimSpace(code) != "" {
+		adp, cred, err = d.Resolve(ctx, code, false)
+	} else if strings.TrimSpace(req.CallbackToken) != "" {
+		adp, cred, err = d.ResolveByToken(ctx, req.CallbackToken, false)
+	} else {
+		return nil, fmt.Errorf("%w: channel code or callback token is required", ErrInvalidRequest)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -215,6 +257,8 @@ func (d *Dispatcher) ParseCallback(ctx context.Context, code string, req Callbac
 				AckBody:          "FORBIDDEN",
 				AckContentType:   "text/plain; charset=utf-8",
 				MaskedRawPayload: httpx.MaskJSONBytes(req.RawBody),
+				ChannelCode:      cred.ChannelCode,
+				AccountCode:      cred.AccountCode,
 			}, fmt.Errorf("%w: callback token mismatch for channel %q", ErrWebhookSignInvalid, cred.ChannelCode)
 		}
 	}
@@ -226,9 +270,28 @@ func (d *Dispatcher) ParseCallback(ctx context.Context, code string, req Callbac
 			AckBody:          "FORBIDDEN",
 			AckContentType:   "text/plain; charset=utf-8",
 			MaskedRawPayload: httpx.MaskJSONBytes(req.RawBody),
+			ChannelCode:      cred.ChannelCode,
+			AccountCode:      cred.AccountCode,
 		}, fmt.Errorf("%w: source ip %q not in channel %q whitelist", ErrWebhookIPDenied, req.SourceIP, cred.ChannelCode)
 	}
-	return adp.ParseCallback(ctx, cred, req)
+	res, callErr := adp.ParseCallback(ctx, cred, req)
+	if res != nil {
+		if res.ChannelCode == "" {
+			res.ChannelCode = cred.ChannelCode
+		}
+		if res.AccountCode == "" {
+			res.AccountCode = cred.AccountCode
+		}
+	} else if callErr != nil {
+		res = &CallbackResult{
+			VerifyStatus:     VerifySignFailed,
+			BizType:          req.BizType,
+			MaskedRawPayload: httpx.MaskJSONBytes(req.RawBody),
+			ChannelCode:      cred.ChannelCode,
+			AccountCode:      cred.AccountCode,
+		}
+	}
+	return res, callErr
 }
 
 // QueryBalance 仅凭自定义通道编码自动加载配置并查询上游渠道余额。
@@ -298,4 +361,28 @@ func (l *StaticCredentialLoader) LoadAccount(_ context.Context, code string, che
 		Credentials: entry.Credentials,
 		Disabled:    !entry.Enabled,
 	}, nil
+}
+
+// LoadAccountByToken 按防猜测回调 Token 反查内存中的通道配置（使用常量时间比对防止计时侧信道）。
+func (l *StaticCredentialLoader) LoadAccountByToken(_ context.Context, token string, checkStatus bool) (*ResolvedAccount, error) {
+	tok := strings.TrimSpace(token)
+	if tok == "" {
+		return nil, fmt.Errorf("%w: empty callback token", ErrInvalidRequest)
+	}
+	l.mu.RLock()
+	defer l.mu.RUnlock()
+	for _, entry := range l.entries {
+		expected := strings.TrimSpace(entry.Credentials.CallbackToken)
+		if expected != "" && subtle.ConstantTimeCompare([]byte(tok), []byte(expected)) == 1 {
+			if checkStatus && !entry.Enabled {
+				return nil, fmt.Errorf("%w: channel %q is disabled", ErrChannelDisabled, entry.Credentials.ChannelCode)
+			}
+			return &ResolvedAccount{
+				AdapterCode: entry.AdapterCode,
+				Credentials: entry.Credentials,
+				Disabled:    !entry.Enabled,
+			}, nil
+		}
+	}
+	return nil, fmt.Errorf("%w: callback token not found", ErrOrderNotFound)
 }

@@ -201,9 +201,11 @@ HotCache:
 		t.Fatalf("expected canonical CIDR 10.99.0.0/16, got %q", upLatam.Channel.WebhookIpWhitelist)
 	}
 	if strings.Join(upLatam.Channel.SupportedCountries, ",") != "BR,MX" ||
-		strings.Join(upLatam.Channel.SupportedCurrencies, ",") != "BRL,MXN,USD" {
-		t.Fatalf("unexpected normalized channel scope: %+v", upLatam.Channel)
+		strings.Join(upLatam.Channel.SupportedCurrencies, ",") != "BRL,MXN,USD" ||
+		strings.TrimSpace(upLatam.Channel.CallbackToken) == "" {
+		t.Fatalf("unexpected normalized channel scope or missing callback_token: %+v", upLatam.Channel)
 	}
+	latamCallbackToken := upLatam.Channel.CallbackToken
 
 	if _, err := cli.UpsertChannel(ctx, &pb.UpsertChannelReq{
 		ChannelCode:         chGlobal,
@@ -483,15 +485,17 @@ HotCache:
 	// 非白名单 IP 必须被统一拦截返回 PermissionDenied
 	if _, err := cli.ParseCallback(ctx, &pb.ParseCallbackReq{
 		TraceId: "tr-cb-pi-deny", BizType: 1, ChannelCode: chLatam, AccountCode: acctLatam,
-		SourceIp: "203.0.113.5", RawBody: payinCbBody,
+		CallbackToken: latamCallbackToken, SourceIp: "203.0.113.5", RawBody: payinCbBody,
 	}); status.Code(err) != codes.PermissionDenied {
 		t.Fatalf("expected PermissionDenied for unlisted webhook IP, got %v", err)
 	}
+	// 验证统一 /webhook/{token} 路径：不传 channel_code 与 biz_type，仅凭 callback_token 反查通道并自动识别代收业务方向
 	payinCbResp, err := cli.ParseCallback(ctx, &pb.ParseCallbackReq{
-		TraceId: "tr-cb-pi", BizType: 1, ChannelCode: chLatam, AccountCode: acctLatam,
+		TraceId: "tr-cb-pi", CallbackToken: latamCallbackToken,
 		SourceIp: "10.99.2.8", RawBody: payinCbBody,
 	})
-	if err != nil || payinCbResp.StandardStatus != "SUCCESS" || payinCbResp.AckBody != "SUCCESS" {
+	if err != nil || payinCbResp.StandardStatus != "SUCCESS" || payinCbResp.AckBody != "SUCCESS" ||
+		payinCbResp.BizType != 1 || payinCbResp.ChannelCode != chLatam {
 		t.Fatalf("ParseCallback payin failed: resp=%+v err=%v", payinCbResp, err)
 	}
 
@@ -520,10 +524,11 @@ HotCache:
 		"currency": "BRL", "amount": "500.00", "success_amount": "300.00", "bank_reference_no": "UTR_IT_01",
 	})
 	payoutCbResp, err := cli.ParseCallback(ctx, &pb.ParseCallbackReq{
-		TraceId: "tr-cb-po", BizType: 2, ChannelCode: chLatam, AccountCode: acctLatam,
+		TraceId: "tr-cb-po", CallbackToken: latamCallbackToken,
 		SourceIp: "10.99.2.8", RawBody: payoutCbBody,
 	})
-	if err != nil || payoutCbResp.StandardStatus != "PARTIAL_SUCCESS" || payoutCbResp.SuccessAmount != "300" {
+	if err != nil || payoutCbResp.StandardStatus != "PARTIAL_SUCCESS" || payoutCbResp.SuccessAmount != "300" ||
+		payoutCbResp.BizType != 2 || payoutCbResp.ChannelCode != chLatam {
 		t.Fatalf("ParseCallback partial payout failed: resp=%+v err=%v", payoutCbResp, err)
 	}
 

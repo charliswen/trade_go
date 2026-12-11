@@ -41,8 +41,8 @@ func (l *UpsertChannelDomainLogic) UpsertChannelDomain(in *pb.UpsertChannelDomai
 	if name == "" || rawURL == "" {
 		return nil, status.Error(codes.InvalidArgument, "domain_name and domain_url are required")
 	}
-	if in.DomainType < 1 || in.DomainType > 4 {
-		return nil, status.Error(codes.InvalidArgument, "domain_type must be 1 (callback), 2 (return), 3 (checkout), or 4 (gateway)")
+	if in.DomainType < 1 || in.DomainType > 5 {
+		return nil, status.Error(codes.InvalidArgument, "domain_type must be 1 (callback), 2 (return), 3 (checkout), 4 (gateway), or 5 (login)")
 	}
 	parsed, err := url.Parse(rawURL)
 	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {

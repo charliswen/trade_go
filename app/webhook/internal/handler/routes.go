@@ -28,7 +28,10 @@ func RegisterHandlers(server *rest.Server, svcCtx *svc.ServiceContext) {
 		{Method: http.MethodGet, Path: "/livez", Handler: svcCtx.HealthProbe.LivezHandler},
 		{Method: http.MethodGet, Path: "/readyz", Handler: svcCtx.HealthProbe.ReadyzHandler},
 
-		// 上游支付渠道服务端异步回调：/webhook/channel/:biz/:channel/:token
+		// 上游支付渠道统一匿名回调主入口：/webhook/:token（不暴露通道/适配器标识，凭防猜测 Token 自动反查通道与业务方向）
+		{Method: http.MethodPost, Path: "/webhook/:token", Handler: trace.Middleware(channelWebhookHandler(svcCtx))},
+
+		// 兼容旧版显式路径回调入口：/webhook/channel/:biz/:channel/:token
 		{Method: http.MethodPost, Path: "/webhook/channel/:biz/:channel/:token", Handler: trace.Middleware(channelWebhookHandler(svcCtx))},
 
 		// Telegram / Lark / Slack 机器人入站事件回调：/webhook/im/:platform/:bot_code
@@ -36,7 +39,8 @@ func RegisterHandlers(server *rest.Server, svcCtx *svc.ServiceContext) {
 	})
 }
 
-// channelWebhookHandler 接收上游 PSP 回调：先交由 channel-rpc 验签并标准化，再按业务类型分发给 payin-rpc 或 payout-rpc，
+// channelWebhookHandler 接收上游 PSP 回调（同时支持 /webhook/:token 统一入口与旧版 /webhook/channel/:biz/:channel/:token）：
+// 先交由 channel-rpc 按 Token 或编码验签并标准化，再按识别出的业务类型自动分发给 payin-rpc 或 payout-rpc，
 // 最终按上游渠道要求的 Content-Type 与回执报文返回 HTTP 200。
 func channelWebhookHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -44,16 +48,27 @@ func channelWebhookHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 		bizStr := strings.ToLower(strings.TrimSpace(vars["biz"]))
 		channelCode := strings.TrimSpace(vars["channel"])
 		callbackToken := strings.TrimSpace(vars["token"])
-		if channelCode == "" || callbackToken == "" {
-			errx.WriteError(w, r, errx.BadRequest("missing channel or callback token"))
+		if callbackToken == "" {
+			errx.WriteError(w, r, errx.BadRequest("missing callback token"))
 			return
 		}
-		var bizType int32 = 1 // 1: 代收，2: 代付，3: 代收退款
+		if bizStr != "" && channelCode == "" {
+			errx.WriteError(w, r, errx.BadRequest("missing channel code"))
+			return
+		}
+		// 统一入口 /webhook/:token 时 bizType=0，由 channel-rpc 按通道适配器与报文自动识别业务方向
+		var bizType int32
 		switch bizStr {
+		case "payin":
+			bizType = 1
 		case "payout":
 			bizType = 2
 		case "refund":
 			bizType = 3
+		case "":
+			bizType = 0
+		default:
+			bizType = 1
 		}
 
 		// 限制单次回调请求体最大 2MB，防止恶意大包攻击
@@ -94,9 +109,13 @@ func channelWebhookHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 			return
 		}
 
-		// 第二步：通知对应交易域推进订单状态机与后续清结算；
+		// 第二步：按显式或自动识别的业务类型通知对应交易域推进订单状态机与后续清结算；
 		// 严禁吞掉下游处理错误：失败时必须返回 HTTP 5xx，促使上游 PSP 按退避策略重推回调，防止丢单。
-		if bizType == 2 {
+		effectiveBiz := bizType
+		if effectiveBiz == 0 {
+			effectiveBiz = parsed.BizType
+		}
+		if effectiveBiz == 2 {
 			_, err = svcCtx.PayoutRpc.HandleChannelCallback(r.Context(), &payoutpb.HandleChannelCallbackReq{
 				TraceId:        traceID,
 				OrderNo:        parsed.OrderNo,
@@ -105,7 +124,7 @@ func channelWebhookHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 				SuccessAmount:  parsed.SuccessAmount,
 				ChannelLogId:   parsed.ChannelLogId,
 			})
-		} else if bizType == 3 {
+		} else if effectiveBiz == 3 {
 			_, err = svcCtx.PayinRpc.HandleRefundCallback(r.Context(), &payinpb.HandleRefundCallbackReq{
 				TraceId:         traceID,
 				RefundNo:        parsed.OrderNo,

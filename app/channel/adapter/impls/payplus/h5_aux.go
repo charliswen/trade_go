@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"trade_go/app/channel/adapter"
+	"trade_go/pkg/mask"
 )
 
 // CardValidateRequest 封装 PayPlus 卡有效性预校验接口（POST /rest/v2/cards/validate）请求参数。
@@ -172,7 +173,8 @@ func (a *Adapter) QueryH5Beneficiary(ctx context.Context, cred adapter.AccountCr
 		Phone:         strFromAny(res.DataMap["phone"]),
 		FirstName:     strFromAny(res.DataMap["first_name"]),
 		LastName:      strFromAny(res.DataMap["last_name"]),
-		CardMasked:    strFromAny(res.DataMap["card_number"]),
+		// PCI DSS 6+4 兜底强制截断，避免受益人查询透传超长卡前缀或明文 PAN
+		CardMasked:    mask.SanitizeCardMasked(strFromAny(res.DataMap["card_number"])),
 		CardValid:     strFromAny(res.DataMap["card_valid"]),
 		PayPalEmail:   strFromAny(res.DataMap["paypal_email"]),
 		Transport:     res.Transport,

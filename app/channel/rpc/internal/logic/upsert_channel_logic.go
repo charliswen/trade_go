@@ -108,6 +108,16 @@ func (l *UpsertChannelLogic) UpsertChannel(in *pb.UpsertChannelReq) (*pb.UpsertC
 			cbToken, _ = crypto.RandomHex(16)
 		}
 	}
+	// 强校验回调防猜测 Token 全平台唯一，确保 /webhook/{token} 可确定性反查唯一通道
+	if cbToken != "" {
+		conflict, tokErr := l.svcCtx.ChannelModel.FindOneByCallbackToken(l.ctx, cbToken)
+		if tokErr != nil && !errors.Is(tokErr, model.ErrNotFound) {
+			return nil, status.Errorf(codes.Internal, "check callback_token uniqueness failed: %v", tokErr)
+		}
+		if conflict != nil && (existing == nil || conflict.Id != existing.Id) {
+			return nil, status.Errorf(codes.AlreadyExists, "callback_token is already bound to channel %q", conflict.ChannelCode)
+		}
+	}
 
 	row := &model.TChannel{
 		ChannelCode:              chCode,

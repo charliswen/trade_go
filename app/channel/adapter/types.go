@@ -591,6 +591,8 @@ type CallbackResult struct {
 	RawCode          string          // 上游原始状态码
 	RawMessage       string          // 上游原始失败原因或提示
 	MaskedRawPayload string          // 已脱敏的回调原始报文
+	ChannelCode      string          // 由 Dispatcher 解析填充的实际通道编码（支持 /webhook/{token} 反查留痕）
+	AccountCode      string          // 由 Dispatcher 解析填充的实际子商户编码
 }
 
 // BalanceRequest 统一查询上游渠道账户余额请求参数。

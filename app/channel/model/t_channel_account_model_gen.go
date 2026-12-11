@@ -44,37 +44,38 @@ type (
 	}
 
 	TChannelAccount struct {
-		Id                    int64           `db:"id"`                       // 通道账户ID
-		AccountCode           string          `db:"account_code"`             // 通道账户唯一编码(如ADYEN_SG_MID01)
-		ChannelId             int64           `db:"channel_id"`               // 所属通道ID
-		ChannelCode           string          `db:"channel_code"`             // 所属通道编码
-		AccountName           string          `db:"account_name"`             // 账户/MID名称
-		Mid                   string          `db:"mid"`                      // 上游分配的商户号(MID/StoreID)
-		MccWhitelist          string          `db:"mcc_whitelist"`            // 允许进件的MCC列表(逗号分隔, 为空不限, 防卡收单串码)
-		CredentialsCiphertext sql.NullString  `db:"credentials_ciphertext"`   // 通道鉴权凭据密文(JSON经KMS/AES-GCM加密, 含APIKey/私钥/回调秘钥)
-		ExtraConfig           sql.NullString  `db:"extra_config"`             // 非敏感扩展配置(JSON, 如3DS版本/回调路径/账单描述符前缀)
-		EgressProxy           string          `db:"egress_proxy"`             // 多账户独立出口IP/代理配置(不含明文敏感凭证)
-		DomainPoolId          int64           `db:"domain_pool_id"`           // 关联域名池ID(0表示使用通道默认域名)
-		ProxyPoolId           int64           `db:"proxy_pool_id"`            // 关联网络代理池ID(0表示直连或使用egress_proxy)
-		SettlementCurrency    string          `db:"settlement_currency"`      // 上游结算给平台的币种
-		DailyLimit            decimal.Decimal `db:"daily_limit"`              // 日交易限额(0表示不限)
-		MonthlyLimit          decimal.Decimal `db:"monthly_limit"`            // 月交易限额(0表示不限)
-		LimitCurrency         string          `db:"limit_currency"`           // 日/月限额统计币种
-		LimitTimezone         string          `db:"limit_timezone"`           // 日/月限额零点重置时区(IANA)
-		Weight                int64           `db:"weight"`                   // 默认路由权重
-		PollingMin            decimal.Decimal `db:"polling_min"`              // 轮循-通道余额最低水位(代付保留底线, 0不限)
-		PollingMax            decimal.Decimal `db:"polling_max"`              // 轮循-通道余额最高水位(代收达上限自动切走, 0不限)
-		PollingRoundLimit     decimal.Decimal `db:"polling_round_limit"`      // 轮循-单轮累计切量金额上限(0不限)
-		PollingForceDrain     int64           `db:"polling_force_drain"`      // 轮循-代付是否强制优先消耗至最低水位(0:否; 1:是)
+		Id                     int64           `db:"id"`                        // 通道账户ID
+		AccountCode            string          `db:"account_code"`              // 通道账户唯一编码(如ADYEN_SG_MID01)
+		ChannelId              int64           `db:"channel_id"`                // 所属通道ID
+		ChannelCode            string          `db:"channel_code"`              // 所属通道编码
+		AccountName            string          `db:"account_name"`              // 账户/MID名称
+		Mid                    string          `db:"mid"`                       // 上游分配的商户号(MID/StoreID)
+		MccWhitelist           string          `db:"mcc_whitelist"`             // 允许进件的MCC列表(逗号分隔, 为空不限, 防卡收单串码)
+		CredentialsCiphertext  sql.NullString  `db:"credentials_ciphertext"`    // 通道鉴权凭据密文(JSON经KMS/AES-GCM加密, 含APIKey/私钥/回调秘钥)
+		ExtraConfig            sql.NullString  `db:"extra_config"`              // 非敏感扩展配置(JSON, 如3DS版本/回调路径/账单描述符前缀)
+		EgressProxy            string          `db:"egress_proxy"`              // 多账户独立出口IP/代理配置(不含明文敏感凭证)
+		DomainPoolId           int64           `db:"domain_pool_id"`            // 关联域名池ID(0表示使用通道默认域名)
+		ProxyPoolId            int64           `db:"proxy_pool_id"`             // 关联网络代理池ID(0表示直连或使用egress_proxy)
+		SettlementCurrency     string          `db:"settlement_currency"`       // 上游结算给平台的币种
+		SettleCycle            string          `db:"settle_cycle"`              // 上游对我方结算周期(如D0/T+1/T+2)
+		DailyLimit             decimal.Decimal `db:"daily_limit"`               // 日交易限额(0表示不限)
+		MonthlyLimit           decimal.Decimal `db:"monthly_limit"`             // 月交易限额(0表示不限)
+		LimitCurrency          string          `db:"limit_currency"`            // 日/月限额统计币种
+		LimitTimezone          string          `db:"limit_timezone"`            // 日/月限额零点重置时区(IANA)
+		Weight                 int64           `db:"weight"`                    // 默认路由权重
+		PollingMin             decimal.Decimal `db:"polling_min"`               // 轮循-通道余额最低水位(代付保留底线, 0不限)
+		PollingMax             decimal.Decimal `db:"polling_max"`               // 轮循-通道余额最高水位(代收达上限自动切走, 0不限)
+		PollingRoundLimit      decimal.Decimal `db:"polling_round_limit"`       // 轮循-单轮累计切量金额上限(0不限)
+		PollingForceDrain      int64           `db:"polling_force_drain"`       // 轮循-代付是否强制优先消耗至最低水位(0:否; 1:是)
 		LinkedPayoutAccountId  int64           `db:"linked_payout_account_id"`  // 代收账户关联的同上游代付账户ID(用于优先代付消水)
 		SyncOrderEnabled       int64           `db:"sync_order_enabled"`        // 是否开启定时同步订单状态(0:关闭; 1:开启)
 		SyncOrderIntervalSec   int64           `db:"sync_order_interval_sec"`   // 定时同步订单状态间隔秒数(0表示按系统默认策略)
 		SyncBalanceEnabled     int64           `db:"sync_balance_enabled"`      // 是否开启定时同步通道余额(0:关闭; 1:开启)
 		SyncBalanceIntervalSec int64           `db:"sync_balance_interval_sec"` // 定时同步通道余额间隔秒数(0表示按系统默认策略)
 		Status                 int64           `db:"status"`                    // 状态(1:启用; 2:熔断降级; 3:禁用)
-		Remark                string          `db:"remark"`                   // 备注
-		CreatedAt             time.Time       `db:"created_at"`               // 创建时间(UTC)
-		UpdatedAt             time.Time       `db:"updated_at"`               // 更新时间(UTC)
+		Remark                 string          `db:"remark"`                    // 备注
+		CreatedAt              time.Time       `db:"created_at"`                // 创建时间(UTC)
+		UpdatedAt              time.Time       `db:"updated_at"`                // 更新时间(UTC)
 	}
 )
 
@@ -141,8 +142,8 @@ func (m *defaultTChannelAccountModel) Insert(ctx context.Context, data *TChannel
 	tChannelAccountAccountCodeKey := fmt.Sprintf("%s%v", cacheTChannelAccountAccountCodePrefix, data.AccountCode)
 	tChannelAccountIdKey := fmt.Sprintf("%s%v", cacheTChannelAccountIdPrefix, data.Id)
 	ret, err := m.ExecCtx(ctx, func(ctx context.Context, conn sqlx.SqlConn) (result sql.Result, err error) {
-		query := fmt.Sprintf("insert into %s (%s) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", m.table, tChannelAccountRowsExpectAutoSet)
-		return conn.ExecCtx(ctx, query, data.AccountCode, data.ChannelId, data.ChannelCode, data.AccountName, data.Mid, data.MccWhitelist, data.CredentialsCiphertext, data.ExtraConfig, data.EgressProxy, data.DomainPoolId, data.ProxyPoolId, data.SettlementCurrency, data.DailyLimit, data.MonthlyLimit, data.LimitCurrency, data.LimitTimezone, data.Weight, data.PollingMin, data.PollingMax, data.PollingRoundLimit, data.PollingForceDrain, data.LinkedPayoutAccountId, data.SyncOrderEnabled, data.SyncOrderIntervalSec, data.SyncBalanceEnabled, data.SyncBalanceIntervalSec, data.Status, data.Remark)
+		query := fmt.Sprintf("insert into %s (%s) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", m.table, tChannelAccountRowsExpectAutoSet)
+		return conn.ExecCtx(ctx, query, data.AccountCode, data.ChannelId, data.ChannelCode, data.AccountName, data.Mid, data.MccWhitelist, data.CredentialsCiphertext, data.ExtraConfig, data.EgressProxy, data.DomainPoolId, data.ProxyPoolId, data.SettlementCurrency, data.SettleCycle, data.DailyLimit, data.MonthlyLimit, data.LimitCurrency, data.LimitTimezone, data.Weight, data.PollingMin, data.PollingMax, data.PollingRoundLimit, data.PollingForceDrain, data.LinkedPayoutAccountId, data.SyncOrderEnabled, data.SyncOrderIntervalSec, data.SyncBalanceEnabled, data.SyncBalanceIntervalSec, data.Status, data.Remark)
 	}, tChannelAccountAccountCodeKey, tChannelAccountIdKey)
 	return ret, err
 }
@@ -157,7 +158,7 @@ func (m *defaultTChannelAccountModel) Update(ctx context.Context, newData *TChan
 	tChannelAccountIdKey := fmt.Sprintf("%s%v", cacheTChannelAccountIdPrefix, data.Id)
 	_, err = m.ExecCtx(ctx, func(ctx context.Context, conn sqlx.SqlConn) (result sql.Result, err error) {
 		query := fmt.Sprintf("update %s set %s where `id` = ?", m.table, tChannelAccountRowsWithPlaceHolder)
-		return conn.ExecCtx(ctx, query, newData.AccountCode, newData.ChannelId, newData.ChannelCode, newData.AccountName, newData.Mid, newData.MccWhitelist, newData.CredentialsCiphertext, newData.ExtraConfig, newData.EgressProxy, newData.DomainPoolId, newData.ProxyPoolId, newData.SettlementCurrency, newData.DailyLimit, newData.MonthlyLimit, newData.LimitCurrency, newData.LimitTimezone, newData.Weight, newData.PollingMin, newData.PollingMax, newData.PollingRoundLimit, newData.PollingForceDrain, newData.LinkedPayoutAccountId, newData.SyncOrderEnabled, newData.SyncOrderIntervalSec, newData.SyncBalanceEnabled, newData.SyncBalanceIntervalSec, newData.Status, newData.Remark, newData.Id)
+		return conn.ExecCtx(ctx, query, newData.AccountCode, newData.ChannelId, newData.ChannelCode, newData.AccountName, newData.Mid, newData.MccWhitelist, newData.CredentialsCiphertext, newData.ExtraConfig, newData.EgressProxy, newData.DomainPoolId, newData.ProxyPoolId, newData.SettlementCurrency, newData.SettleCycle, newData.DailyLimit, newData.MonthlyLimit, newData.LimitCurrency, newData.LimitTimezone, newData.Weight, newData.PollingMin, newData.PollingMax, newData.PollingRoundLimit, newData.PollingForceDrain, newData.LinkedPayoutAccountId, newData.SyncOrderEnabled, newData.SyncOrderIntervalSec, newData.SyncBalanceEnabled, newData.SyncBalanceIntervalSec, newData.Status, newData.Remark, newData.Id)
 	}, tChannelAccountAccountCodeKey, tChannelAccountIdKey)
 	return err
 }

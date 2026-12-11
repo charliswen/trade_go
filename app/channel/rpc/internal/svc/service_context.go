@@ -52,6 +52,7 @@ type ServiceContext struct {
 	AuditLogModel        model.TChannelAuditLogModel       // 通道变更与熔断审计日志 Model
 	CurrencyModel        model.TCurrencyModel              // 币种字典 Model
 	MethodModel          model.TPaymentMethodModel         // 支付方式字典 Model
+	CardBinModel         model.TCardBinModel               // 卡 BIN 字典 Model
 	PayinLogModel        model.TChannelPayinLogModel       // 代收通道报文与耗时日志 Model
 	PayoutLogModel       model.TChannelPayoutLogModel      // 代付通道报文与耗时日志 Model
 }
@@ -148,6 +149,7 @@ func NewServiceContext(c config.Config) *ServiceContext {
 		AuditLogModel:        model.NewTChannelAuditLogModel(conn, c.Cache),
 		CurrencyModel:        model.NewTCurrencyModel(conn, c.Cache),
 		MethodModel:          model.NewTPaymentMethodModel(conn, c.Cache),
+		CardBinModel:         model.NewTCardBinModel(conn, c.Cache),
 		PayinLogModel:        model.NewTChannelPayinLogModel(conn, c.Cache),
 		PayoutLogModel:       model.NewTChannelPayoutLogModel(conn, c.Cache),
 	}

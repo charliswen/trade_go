@@ -157,7 +157,7 @@ func loadAccountSetupProducts(ctx context.Context, svcCtx *svc.ServiceContext, a
 		"`country_code`", "`currency`", "`channel_method_code`", "`integration_mode`",
 		"`defer_pay`", "`min_amount`", "`max_amount`", "`daily_limit`", "`fixed_amounts`",
 		"`support_3ds`", "`support_preauth`", "`support_refund`", "`settle_days`",
-		"`priority`", "`status`", "`remark`", "`created_at`", "`updated_at`",
+		"`priority`", "`weight`", "`status`", "`remark`", "`created_at`", "`updated_at`",
 	).From("`t_channel_product`").
 		Where(sq.Eq{"channel_account_id": accountID}).
 		OrderBy("`biz_type` ASC", "`priority` ASC", "`id` ASC").
@@ -280,6 +280,7 @@ func loadAccountSetupProducts(ctx context.Context, svcCtx *svc.ServiceContext, a
 			SupportRefund:     p.SupportRefund == 1,
 			SettleDays:        int32(p.SettleDays),
 			Priority:          int32(p.Priority),
+			Weight:            p.Weight,
 			Status:            int32(p.Status),
 			Remark:            p.Remark,
 		}

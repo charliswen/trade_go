@@ -45,7 +45,7 @@ func (l *ListChannelAccountsLogic) ListChannelAccounts(in *pb.ListChannelAccount
 	querySQL, args, err := dbx.Builder().
 		Select("id", "account_code", "channel_id", "channel_code", "account_name", "mid",
 			"mcc_whitelist", "credentials_ciphertext", "extra_config", "egress_proxy",
-			"domain_pool_id", "proxy_pool_id", "settlement_currency", "daily_limit", "monthly_limit",
+			"domain_pool_id", "proxy_pool_id", "settlement_currency", "settle_cycle", "daily_limit", "monthly_limit",
 			"limit_currency", "limit_timezone", "weight", "polling_min", "polling_max",
 			"polling_round_limit", "polling_force_drain", "linked_payout_account_id",
 			"sync_order_enabled", "sync_order_interval_sec", "sync_balance_enabled", "sync_balance_interval_sec",
@@ -101,5 +101,6 @@ func buildChannelAccountInfo(r *model.TChannelAccount) *pb.ChannelAccountInfo {
 		SyncOrderIntervalSec:   int32(r.SyncOrderIntervalSec),
 		SyncBalanceEnabled:     r.SyncBalanceEnabled == 1,
 		SyncBalanceIntervalSec: int32(r.SyncBalanceIntervalSec),
+		SettleCycle:            r.SettleCycle,
 	}
 }

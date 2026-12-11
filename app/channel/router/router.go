@@ -665,6 +665,8 @@ func buildPolicyTiers(in RouteInput, applicable []MerchantPolicy) []policyTier {
 	return tiers
 }
 
+// amountInRange 校验交易金额是否满足产品的单笔限额与固定面额白名单约束：
+// 当同时配置单笔区间 [minAmt, maxAmt] 与固定面额 fixedCSV 时，采用交集语义（须落入区间且命中任一固定面额）。
 func amountInRange(amount, minAmt, maxAmt decimal.Decimal, fixedCSV string) bool {
 	if amount.LessThanOrEqual(decimal.Zero) {
 		return true

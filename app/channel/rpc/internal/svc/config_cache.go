@@ -203,7 +203,7 @@ func (c *ChannelConfigCache) GetChannelProducts(ctx context.Context, bizType int
 		var rows []model.TChannelProduct
 		const q = "SELECT `id`,`product_code`,`product_name`,`channel_id`,`channel_code`,`channel_account_id`,`account_code`,`biz_type`,`method_code`," +
 			"`country_code`,`currency`,`channel_method_code`,`integration_mode`,`defer_pay`,`min_amount`,`max_amount`,`daily_limit`,`fixed_amounts`," +
-			"`support_3ds`,`support_preauth`,`support_refund`,`settle_days`,`priority`,`status`,`remark`,`created_at`,`updated_at` " +
+			"`support_3ds`,`support_preauth`,`support_refund`,`settle_days`,`priority`,`weight`,`status`,`remark`,`created_at`,`updated_at` " +
 			"FROM `t_channel_product` WHERE `biz_type` = ? AND `currency` = ? AND (`country_code` = ? OR `country_code` = '') AND `status` = 1 ORDER BY `priority` ASC, `id` ASC"
 		if err := c.db.QueryRowsCtx(loadCtx, &rows, q, bizType, ccy, country); err != nil {
 			return nil, err

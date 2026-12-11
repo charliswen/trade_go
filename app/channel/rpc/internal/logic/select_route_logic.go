@@ -3,6 +3,7 @@ package logic
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -220,6 +221,28 @@ func (l *SelectRouteLogic) evaluateRouteCore(in *pb.SelectRouteReq, evalTime tim
 				}
 			} else {
 				cDec := l.svcCtx.CircuitBreaker.Evaluate(int64(in.BizType), ch.ChannelCode, acc.Id)
+				if cDec.Transition != nil && l.svcCtx.AuditLogModel != nil {
+					trSnap, _ := json.Marshal(map[string]any{
+						"biz_type":           cDec.Transition.BizType,
+						"channel_code":       cDec.Transition.ChannelCode,
+						"channel_account_id": cDec.Transition.AccountID,
+						"currency":           currency,
+						"from_state":         cDec.Transition.FromState,
+						"to_state":           cDec.Transition.ToState,
+						"rule_code":          cDec.Transition.RuleCode,
+						"success_rate":       cDec.Transition.SuccessRate.String(),
+						"sample_count":       cDec.Transition.SampleCount,
+					})
+					_, _ = l.svcCtx.AuditLogModel.Insert(l.ctx, &model.TChannelAuditLog{
+						TargetType:    5,
+						TargetId:      acc.Id,
+						ChannelCode:   ch.ChannelCode,
+						Action:        "CIRCUIT_HALF_OPEN",
+						AfterData:     nullString(string(trSnap)),
+						TriggerSource: 1, // 1: 系统自动触发
+						Reason:        cDec.Transition.Reason,
+					})
+				}
 				if cDec.Blocked {
 					circuitOpen = true
 					circuitReason = cDec.Reason
@@ -349,6 +372,12 @@ func (l *SelectRouteLogic) evaluateRouteCore(in *pb.SelectRouteReq, evalTime tim
 			}
 		}
 
+		// 产品级权重优先（越大占比越高）；未配置时回落至子商户账号默认权重
+		defaultWeight := prod.Weight
+		if defaultWeight <= 0 {
+			defaultWeight = acc.Weight
+		}
+
 		pool = append(pool, router.ProductCandidate{
 			ChannelID:                ch.Id,
 			ProductID:                prod.Id,
@@ -370,7 +399,7 @@ func (l *SelectRouteLogic) evaluateRouteCore(in *pb.SelectRouteReq, evalTime tim
 			MinAmount:                prod.MinAmount,
 			MaxAmount:                prod.MaxAmount,
 			FixedAmountsCSV:          prod.FixedAmounts,
-			DefaultWeight:            acc.Weight,
+			DefaultWeight:            defaultWeight,
 			ScheduleDegradeWeight:    scheduleDegradeWeight,
 			CircuitDegradeWeight:     circuitDegradeWeight,
 			EstimatedFee:             estimatedFee,
@@ -477,6 +506,32 @@ func (l *SelectRouteLogic) evaluateRouteCore(in *pb.SelectRouteReq, evalTime tim
 		CardBIN:         cardBIN,
 		ExcludeChannels: in.ExcludeChannels,
 	}, pool, policies, rules, routePolicies, groupBindings, l.svcCtx.DispatchState, dryRun)
+
+	// 若本次为级联容灾切备选路（ExcludeChannels 非空）且成功命中备通道，写入路由切换事件留痕
+	if !dryRun && len(in.ExcludeChannels) > 0 && len(simRes.Candidates) > 0 && l.svcCtx.AuditLogModel != nil {
+		chosen := simRes.Candidates[0]
+		evSnap, _ := json.Marshal(map[string]any{
+			"biz_type":          in.BizType,
+			"merchant_id":       in.MerchantId,
+			"method_code":       in.MethodCode,
+			"currency":          currency,
+			"excluded_channels": in.ExcludeChannels,
+			"selected_channel":  chosen.ChannelCode,
+			"selected_account":  chosen.AccountCode,
+			"selected_product":  chosen.ProductCode,
+			"policy_code":       chosen.MatchedPolicyCode,
+			"rule_code":         chosen.MatchedRuleCode,
+		})
+		_, _ = l.svcCtx.AuditLogModel.Insert(l.ctx, &model.TChannelAuditLog{
+			TargetType:    5,
+			TargetId:      chosen.ProductID,
+			ChannelCode:   chosen.ChannelCode,
+			Action:        "ROUTE_FAILOVER",
+			AfterData:     nullString(string(evSnap)),
+			TriggerSource: 1, // 1: 系统自动切备
+			Reason:        fmt.Sprintf("exclude=%s -> selected=%s(%s)", strings.Join(in.ExcludeChannels, ","), chosen.ChannelCode, chosen.ProductCode),
+		})
+	}
 
 	return simRes, minorUnit, nil
 }

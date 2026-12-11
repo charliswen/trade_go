@@ -21,6 +21,10 @@ const _ = grpc.SupportPackageIsVersion9
 const (
 	Channel_ListCurrencies_FullMethodName             = "/channel.Channel/ListCurrencies"
 	Channel_ListPaymentMethods_FullMethodName         = "/channel.Channel/ListPaymentMethods"
+	Channel_UpsertPaymentMethod_FullMethodName        = "/channel.Channel/UpsertPaymentMethod"
+	Channel_ListCardBins_FullMethodName               = "/channel.Channel/ListCardBins"
+	Channel_UpsertCardBin_FullMethodName              = "/channel.Channel/UpsertCardBin"
+	Channel_DeleteCardBin_FullMethodName              = "/channel.Channel/DeleteCardBin"
 	Channel_ListChannels_FullMethodName               = "/channel.Channel/ListChannels"
 	Channel_UpsertChannel_FullMethodName              = "/channel.Channel/UpsertChannel"
 	Channel_ListChannelAccounts_FullMethodName        = "/channel.Channel/ListChannelAccounts"
@@ -34,9 +38,14 @@ const (
 	Channel_ClearChannelPolicies_FullMethodName       = "/channel.Channel/ClearChannelPolicies"
 	Channel_ListChannelDomains_FullMethodName         = "/channel.Channel/ListChannelDomains"
 	Channel_UpsertChannelDomain_FullMethodName        = "/channel.Channel/UpsertChannelDomain"
+	Channel_DeleteChannelDomain_FullMethodName        = "/channel.Channel/DeleteChannelDomain"
+	Channel_CheckChannelDomain_FullMethodName         = "/channel.Channel/CheckChannelDomain"
 	Channel_ListCircuitRules_FullMethodName           = "/channel.Channel/ListCircuitRules"
 	Channel_UpsertCircuitRule_FullMethodName          = "/channel.Channel/UpsertCircuitRule"
+	Channel_DeleteCircuitRule_FullMethodName          = "/channel.Channel/DeleteCircuitRule"
 	Channel_ResetCircuitState_FullMethodName          = "/channel.Channel/ResetCircuitState"
+	Channel_ListCircuitStates_FullMethodName          = "/channel.Channel/ListCircuitStates"
+	Channel_SetCircuitState_FullMethodName            = "/channel.Channel/SetCircuitState"
 	Channel_ListChannelSchedules_FullMethodName       = "/channel.Channel/ListChannelSchedules"
 	Channel_UpsertChannelSchedule_FullMethodName      = "/channel.Channel/UpsertChannelSchedule"
 	Channel_DeleteChannelSchedule_FullMethodName      = "/channel.Channel/DeleteChannelSchedule"
@@ -63,11 +72,15 @@ const (
 	Channel_EstimateChannelCost_FullMethodName        = "/channel.Channel/EstimateChannelCost"
 	Channel_ListChannelBalances_FullMethodName        = "/channel.Channel/ListChannelBalances"
 	Channel_UpdateChannelBalanceAlert_FullMethodName  = "/channel.Channel/UpdateChannelBalanceAlert"
+	Channel_RefreshAllChannelBalances_FullMethodName  = "/channel.Channel/RefreshAllChannelBalances"
 	Channel_ListChannelTradeLogs_FullMethodName       = "/channel.Channel/ListChannelTradeLogs"
 	Channel_ListChannelAuditLogs_FullMethodName       = "/channel.Channel/ListChannelAuditLogs"
+	Channel_ListRoutingEvents_FullMethodName          = "/channel.Channel/ListRoutingEvents"
+	Channel_ListCostChangeLogs_FullMethodName         = "/channel.Channel/ListCostChangeLogs"
 	Channel_ListChannelProxies_FullMethodName         = "/channel.Channel/ListChannelProxies"
 	Channel_UpsertChannelProxy_FullMethodName         = "/channel.Channel/UpsertChannelProxy"
 	Channel_DeleteChannelProxy_FullMethodName         = "/channel.Channel/DeleteChannelProxy"
+	Channel_TestChannelProxy_FullMethodName           = "/channel.Channel/TestChannelProxy"
 	Channel_ListAdapterMetadata_FullMethodName        = "/channel.Channel/ListAdapterMetadata"
 	Channel_SelectRoute_FullMethodName                = "/channel.Channel/SelectRoute"
 	Channel_CreatePayin_FullMethodName                = "/channel.Channel/CreatePayin"
@@ -88,6 +101,10 @@ const (
 type ChannelClient interface {
 	ListCurrencies(ctx context.Context, in *ListCurrenciesReq, opts ...grpc.CallOption) (*ListCurrenciesResp, error)
 	ListPaymentMethods(ctx context.Context, in *ListPaymentMethodsReq, opts ...grpc.CallOption) (*ListPaymentMethodsResp, error)
+	UpsertPaymentMethod(ctx context.Context, in *UpsertPaymentMethodReq, opts ...grpc.CallOption) (*UpsertPaymentMethodResp, error)
+	ListCardBins(ctx context.Context, in *ListCardBinsReq, opts ...grpc.CallOption) (*ListCardBinsResp, error)
+	UpsertCardBin(ctx context.Context, in *UpsertCardBinReq, opts ...grpc.CallOption) (*UpsertCardBinResp, error)
+	DeleteCardBin(ctx context.Context, in *DeleteCardBinReq, opts ...grpc.CallOption) (*DeleteCardBinResp, error)
 	ListChannels(ctx context.Context, in *ListChannelsReq, opts ...grpc.CallOption) (*ListChannelsResp, error)
 	UpsertChannel(ctx context.Context, in *UpsertChannelReq, opts ...grpc.CallOption) (*UpsertChannelResp, error)
 	ListChannelAccounts(ctx context.Context, in *ListChannelAccountsReq, opts ...grpc.CallOption) (*ListChannelAccountsResp, error)
@@ -101,9 +118,14 @@ type ChannelClient interface {
 	ClearChannelPolicies(ctx context.Context, in *ClearChannelPoliciesReq, opts ...grpc.CallOption) (*ClearChannelPoliciesResp, error)
 	ListChannelDomains(ctx context.Context, in *ListChannelDomainsReq, opts ...grpc.CallOption) (*ListChannelDomainsResp, error)
 	UpsertChannelDomain(ctx context.Context, in *UpsertChannelDomainReq, opts ...grpc.CallOption) (*UpsertChannelDomainResp, error)
+	DeleteChannelDomain(ctx context.Context, in *DeleteChannelDomainReq, opts ...grpc.CallOption) (*DeleteChannelDomainResp, error)
+	CheckChannelDomain(ctx context.Context, in *CheckChannelDomainReq, opts ...grpc.CallOption) (*CheckChannelDomainResp, error)
 	ListCircuitRules(ctx context.Context, in *ListCircuitRulesReq, opts ...grpc.CallOption) (*ListCircuitRulesResp, error)
 	UpsertCircuitRule(ctx context.Context, in *UpsertCircuitRuleReq, opts ...grpc.CallOption) (*UpsertCircuitRuleResp, error)
+	DeleteCircuitRule(ctx context.Context, in *DeleteCircuitRuleReq, opts ...grpc.CallOption) (*DeleteCircuitRuleResp, error)
 	ResetCircuitState(ctx context.Context, in *ResetCircuitStateReq, opts ...grpc.CallOption) (*ResetCircuitStateResp, error)
+	ListCircuitStates(ctx context.Context, in *ListCircuitStatesReq, opts ...grpc.CallOption) (*ListCircuitStatesResp, error)
+	SetCircuitState(ctx context.Context, in *SetCircuitStateReq, opts ...grpc.CallOption) (*SetCircuitStateResp, error)
 	ListChannelSchedules(ctx context.Context, in *ListChannelSchedulesReq, opts ...grpc.CallOption) (*ListChannelSchedulesResp, error)
 	UpsertChannelSchedule(ctx context.Context, in *UpsertChannelScheduleReq, opts ...grpc.CallOption) (*UpsertChannelScheduleResp, error)
 	DeleteChannelSchedule(ctx context.Context, in *DeleteChannelScheduleReq, opts ...grpc.CallOption) (*DeleteChannelScheduleResp, error)
@@ -130,11 +152,15 @@ type ChannelClient interface {
 	EstimateChannelCost(ctx context.Context, in *EstimateChannelCostReq, opts ...grpc.CallOption) (*EstimateChannelCostResp, error)
 	ListChannelBalances(ctx context.Context, in *ListChannelBalancesReq, opts ...grpc.CallOption) (*ListChannelBalancesResp, error)
 	UpdateChannelBalanceAlert(ctx context.Context, in *UpdateChannelBalanceAlertReq, opts ...grpc.CallOption) (*UpdateChannelBalanceAlertResp, error)
+	RefreshAllChannelBalances(ctx context.Context, in *RefreshAllChannelBalancesReq, opts ...grpc.CallOption) (*RefreshAllChannelBalancesResp, error)
 	ListChannelTradeLogs(ctx context.Context, in *ListChannelTradeLogsReq, opts ...grpc.CallOption) (*ListChannelTradeLogsResp, error)
 	ListChannelAuditLogs(ctx context.Context, in *ListChannelAuditLogsReq, opts ...grpc.CallOption) (*ListChannelAuditLogsResp, error)
+	ListRoutingEvents(ctx context.Context, in *ListRoutingEventsReq, opts ...grpc.CallOption) (*ListRoutingEventsResp, error)
+	ListCostChangeLogs(ctx context.Context, in *ListCostChangeLogsReq, opts ...grpc.CallOption) (*ListCostChangeLogsResp, error)
 	ListChannelProxies(ctx context.Context, in *ListChannelProxiesReq, opts ...grpc.CallOption) (*ListChannelProxiesResp, error)
 	UpsertChannelProxy(ctx context.Context, in *UpsertChannelProxyReq, opts ...grpc.CallOption) (*UpsertChannelProxyResp, error)
 	DeleteChannelProxy(ctx context.Context, in *DeleteChannelProxyReq, opts ...grpc.CallOption) (*DeleteChannelProxyResp, error)
+	TestChannelProxy(ctx context.Context, in *TestChannelProxyReq, opts ...grpc.CallOption) (*TestChannelProxyResp, error)
 	ListAdapterMetadata(ctx context.Context, in *ListAdapterMetadataReq, opts ...grpc.CallOption) (*ListAdapterMetadataResp, error)
 	SelectRoute(ctx context.Context, in *SelectRouteReq, opts ...grpc.CallOption) (*SelectRouteResp, error)
 	CreatePayin(ctx context.Context, in *CreatePayinReq, opts ...grpc.CallOption) (*CreatePayinResp, error)
@@ -171,6 +197,46 @@ func (c *channelClient) ListPaymentMethods(ctx context.Context, in *ListPaymentM
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ListPaymentMethodsResp)
 	err := c.cc.Invoke(ctx, Channel_ListPaymentMethods_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *channelClient) UpsertPaymentMethod(ctx context.Context, in *UpsertPaymentMethodReq, opts ...grpc.CallOption) (*UpsertPaymentMethodResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpsertPaymentMethodResp)
+	err := c.cc.Invoke(ctx, Channel_UpsertPaymentMethod_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *channelClient) ListCardBins(ctx context.Context, in *ListCardBinsReq, opts ...grpc.CallOption) (*ListCardBinsResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListCardBinsResp)
+	err := c.cc.Invoke(ctx, Channel_ListCardBins_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *channelClient) UpsertCardBin(ctx context.Context, in *UpsertCardBinReq, opts ...grpc.CallOption) (*UpsertCardBinResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpsertCardBinResp)
+	err := c.cc.Invoke(ctx, Channel_UpsertCardBin_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *channelClient) DeleteCardBin(ctx context.Context, in *DeleteCardBinReq, opts ...grpc.CallOption) (*DeleteCardBinResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteCardBinResp)
+	err := c.cc.Invoke(ctx, Channel_DeleteCardBin_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -307,6 +373,26 @@ func (c *channelClient) UpsertChannelDomain(ctx context.Context, in *UpsertChann
 	return out, nil
 }
 
+func (c *channelClient) DeleteChannelDomain(ctx context.Context, in *DeleteChannelDomainReq, opts ...grpc.CallOption) (*DeleteChannelDomainResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteChannelDomainResp)
+	err := c.cc.Invoke(ctx, Channel_DeleteChannelDomain_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *channelClient) CheckChannelDomain(ctx context.Context, in *CheckChannelDomainReq, opts ...grpc.CallOption) (*CheckChannelDomainResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CheckChannelDomainResp)
+	err := c.cc.Invoke(ctx, Channel_CheckChannelDomain_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *channelClient) ListCircuitRules(ctx context.Context, in *ListCircuitRulesReq, opts ...grpc.CallOption) (*ListCircuitRulesResp, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ListCircuitRulesResp)
@@ -327,10 +413,40 @@ func (c *channelClient) UpsertCircuitRule(ctx context.Context, in *UpsertCircuit
 	return out, nil
 }
 
+func (c *channelClient) DeleteCircuitRule(ctx context.Context, in *DeleteCircuitRuleReq, opts ...grpc.CallOption) (*DeleteCircuitRuleResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteCircuitRuleResp)
+	err := c.cc.Invoke(ctx, Channel_DeleteCircuitRule_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *channelClient) ResetCircuitState(ctx context.Context, in *ResetCircuitStateReq, opts ...grpc.CallOption) (*ResetCircuitStateResp, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ResetCircuitStateResp)
 	err := c.cc.Invoke(ctx, Channel_ResetCircuitState_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *channelClient) ListCircuitStates(ctx context.Context, in *ListCircuitStatesReq, opts ...grpc.CallOption) (*ListCircuitStatesResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListCircuitStatesResp)
+	err := c.cc.Invoke(ctx, Channel_ListCircuitStates_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *channelClient) SetCircuitState(ctx context.Context, in *SetCircuitStateReq, opts ...grpc.CallOption) (*SetCircuitStateResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SetCircuitStateResp)
+	err := c.cc.Invoke(ctx, Channel_SetCircuitState_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -597,6 +713,16 @@ func (c *channelClient) UpdateChannelBalanceAlert(ctx context.Context, in *Updat
 	return out, nil
 }
 
+func (c *channelClient) RefreshAllChannelBalances(ctx context.Context, in *RefreshAllChannelBalancesReq, opts ...grpc.CallOption) (*RefreshAllChannelBalancesResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RefreshAllChannelBalancesResp)
+	err := c.cc.Invoke(ctx, Channel_RefreshAllChannelBalances_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *channelClient) ListChannelTradeLogs(ctx context.Context, in *ListChannelTradeLogsReq, opts ...grpc.CallOption) (*ListChannelTradeLogsResp, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ListChannelTradeLogsResp)
@@ -611,6 +737,26 @@ func (c *channelClient) ListChannelAuditLogs(ctx context.Context, in *ListChanne
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ListChannelAuditLogsResp)
 	err := c.cc.Invoke(ctx, Channel_ListChannelAuditLogs_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *channelClient) ListRoutingEvents(ctx context.Context, in *ListRoutingEventsReq, opts ...grpc.CallOption) (*ListRoutingEventsResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListRoutingEventsResp)
+	err := c.cc.Invoke(ctx, Channel_ListRoutingEvents_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *channelClient) ListCostChangeLogs(ctx context.Context, in *ListCostChangeLogsReq, opts ...grpc.CallOption) (*ListCostChangeLogsResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListCostChangeLogsResp)
+	err := c.cc.Invoke(ctx, Channel_ListCostChangeLogs_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -641,6 +787,16 @@ func (c *channelClient) DeleteChannelProxy(ctx context.Context, in *DeleteChanne
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(DeleteChannelProxyResp)
 	err := c.cc.Invoke(ctx, Channel_DeleteChannelProxy_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *channelClient) TestChannelProxy(ctx context.Context, in *TestChannelProxyReq, opts ...grpc.CallOption) (*TestChannelProxyResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(TestChannelProxyResp)
+	err := c.cc.Invoke(ctx, Channel_TestChannelProxy_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -773,6 +929,10 @@ func (c *channelClient) QueryBalance(ctx context.Context, in *QueryBalanceReq, o
 type ChannelServer interface {
 	ListCurrencies(context.Context, *ListCurrenciesReq) (*ListCurrenciesResp, error)
 	ListPaymentMethods(context.Context, *ListPaymentMethodsReq) (*ListPaymentMethodsResp, error)
+	UpsertPaymentMethod(context.Context, *UpsertPaymentMethodReq) (*UpsertPaymentMethodResp, error)
+	ListCardBins(context.Context, *ListCardBinsReq) (*ListCardBinsResp, error)
+	UpsertCardBin(context.Context, *UpsertCardBinReq) (*UpsertCardBinResp, error)
+	DeleteCardBin(context.Context, *DeleteCardBinReq) (*DeleteCardBinResp, error)
 	ListChannels(context.Context, *ListChannelsReq) (*ListChannelsResp, error)
 	UpsertChannel(context.Context, *UpsertChannelReq) (*UpsertChannelResp, error)
 	ListChannelAccounts(context.Context, *ListChannelAccountsReq) (*ListChannelAccountsResp, error)
@@ -786,9 +946,14 @@ type ChannelServer interface {
 	ClearChannelPolicies(context.Context, *ClearChannelPoliciesReq) (*ClearChannelPoliciesResp, error)
 	ListChannelDomains(context.Context, *ListChannelDomainsReq) (*ListChannelDomainsResp, error)
 	UpsertChannelDomain(context.Context, *UpsertChannelDomainReq) (*UpsertChannelDomainResp, error)
+	DeleteChannelDomain(context.Context, *DeleteChannelDomainReq) (*DeleteChannelDomainResp, error)
+	CheckChannelDomain(context.Context, *CheckChannelDomainReq) (*CheckChannelDomainResp, error)
 	ListCircuitRules(context.Context, *ListCircuitRulesReq) (*ListCircuitRulesResp, error)
 	UpsertCircuitRule(context.Context, *UpsertCircuitRuleReq) (*UpsertCircuitRuleResp, error)
+	DeleteCircuitRule(context.Context, *DeleteCircuitRuleReq) (*DeleteCircuitRuleResp, error)
 	ResetCircuitState(context.Context, *ResetCircuitStateReq) (*ResetCircuitStateResp, error)
+	ListCircuitStates(context.Context, *ListCircuitStatesReq) (*ListCircuitStatesResp, error)
+	SetCircuitState(context.Context, *SetCircuitStateReq) (*SetCircuitStateResp, error)
 	ListChannelSchedules(context.Context, *ListChannelSchedulesReq) (*ListChannelSchedulesResp, error)
 	UpsertChannelSchedule(context.Context, *UpsertChannelScheduleReq) (*UpsertChannelScheduleResp, error)
 	DeleteChannelSchedule(context.Context, *DeleteChannelScheduleReq) (*DeleteChannelScheduleResp, error)
@@ -815,11 +980,15 @@ type ChannelServer interface {
 	EstimateChannelCost(context.Context, *EstimateChannelCostReq) (*EstimateChannelCostResp, error)
 	ListChannelBalances(context.Context, *ListChannelBalancesReq) (*ListChannelBalancesResp, error)
 	UpdateChannelBalanceAlert(context.Context, *UpdateChannelBalanceAlertReq) (*UpdateChannelBalanceAlertResp, error)
+	RefreshAllChannelBalances(context.Context, *RefreshAllChannelBalancesReq) (*RefreshAllChannelBalancesResp, error)
 	ListChannelTradeLogs(context.Context, *ListChannelTradeLogsReq) (*ListChannelTradeLogsResp, error)
 	ListChannelAuditLogs(context.Context, *ListChannelAuditLogsReq) (*ListChannelAuditLogsResp, error)
+	ListRoutingEvents(context.Context, *ListRoutingEventsReq) (*ListRoutingEventsResp, error)
+	ListCostChangeLogs(context.Context, *ListCostChangeLogsReq) (*ListCostChangeLogsResp, error)
 	ListChannelProxies(context.Context, *ListChannelProxiesReq) (*ListChannelProxiesResp, error)
 	UpsertChannelProxy(context.Context, *UpsertChannelProxyReq) (*UpsertChannelProxyResp, error)
 	DeleteChannelProxy(context.Context, *DeleteChannelProxyReq) (*DeleteChannelProxyResp, error)
+	TestChannelProxy(context.Context, *TestChannelProxyReq) (*TestChannelProxyResp, error)
 	ListAdapterMetadata(context.Context, *ListAdapterMetadataReq) (*ListAdapterMetadataResp, error)
 	SelectRoute(context.Context, *SelectRouteReq) (*SelectRouteResp, error)
 	CreatePayin(context.Context, *CreatePayinReq) (*CreatePayinResp, error)
@@ -847,6 +1016,18 @@ func (UnimplementedChannelServer) ListCurrencies(context.Context, *ListCurrencie
 }
 func (UnimplementedChannelServer) ListPaymentMethods(context.Context, *ListPaymentMethodsReq) (*ListPaymentMethodsResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListPaymentMethods not implemented")
+}
+func (UnimplementedChannelServer) UpsertPaymentMethod(context.Context, *UpsertPaymentMethodReq) (*UpsertPaymentMethodResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpsertPaymentMethod not implemented")
+}
+func (UnimplementedChannelServer) ListCardBins(context.Context, *ListCardBinsReq) (*ListCardBinsResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListCardBins not implemented")
+}
+func (UnimplementedChannelServer) UpsertCardBin(context.Context, *UpsertCardBinReq) (*UpsertCardBinResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpsertCardBin not implemented")
+}
+func (UnimplementedChannelServer) DeleteCardBin(context.Context, *DeleteCardBinReq) (*DeleteCardBinResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteCardBin not implemented")
 }
 func (UnimplementedChannelServer) ListChannels(context.Context, *ListChannelsReq) (*ListChannelsResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListChannels not implemented")
@@ -887,14 +1068,29 @@ func (UnimplementedChannelServer) ListChannelDomains(context.Context, *ListChann
 func (UnimplementedChannelServer) UpsertChannelDomain(context.Context, *UpsertChannelDomainReq) (*UpsertChannelDomainResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method UpsertChannelDomain not implemented")
 }
+func (UnimplementedChannelServer) DeleteChannelDomain(context.Context, *DeleteChannelDomainReq) (*DeleteChannelDomainResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteChannelDomain not implemented")
+}
+func (UnimplementedChannelServer) CheckChannelDomain(context.Context, *CheckChannelDomainReq) (*CheckChannelDomainResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method CheckChannelDomain not implemented")
+}
 func (UnimplementedChannelServer) ListCircuitRules(context.Context, *ListCircuitRulesReq) (*ListCircuitRulesResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListCircuitRules not implemented")
 }
 func (UnimplementedChannelServer) UpsertCircuitRule(context.Context, *UpsertCircuitRuleReq) (*UpsertCircuitRuleResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method UpsertCircuitRule not implemented")
 }
+func (UnimplementedChannelServer) DeleteCircuitRule(context.Context, *DeleteCircuitRuleReq) (*DeleteCircuitRuleResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteCircuitRule not implemented")
+}
 func (UnimplementedChannelServer) ResetCircuitState(context.Context, *ResetCircuitStateReq) (*ResetCircuitStateResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method ResetCircuitState not implemented")
+}
+func (UnimplementedChannelServer) ListCircuitStates(context.Context, *ListCircuitStatesReq) (*ListCircuitStatesResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListCircuitStates not implemented")
+}
+func (UnimplementedChannelServer) SetCircuitState(context.Context, *SetCircuitStateReq) (*SetCircuitStateResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method SetCircuitState not implemented")
 }
 func (UnimplementedChannelServer) ListChannelSchedules(context.Context, *ListChannelSchedulesReq) (*ListChannelSchedulesResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListChannelSchedules not implemented")
@@ -974,11 +1170,20 @@ func (UnimplementedChannelServer) ListChannelBalances(context.Context, *ListChan
 func (UnimplementedChannelServer) UpdateChannelBalanceAlert(context.Context, *UpdateChannelBalanceAlertReq) (*UpdateChannelBalanceAlertResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method UpdateChannelBalanceAlert not implemented")
 }
+func (UnimplementedChannelServer) RefreshAllChannelBalances(context.Context, *RefreshAllChannelBalancesReq) (*RefreshAllChannelBalancesResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method RefreshAllChannelBalances not implemented")
+}
 func (UnimplementedChannelServer) ListChannelTradeLogs(context.Context, *ListChannelTradeLogsReq) (*ListChannelTradeLogsResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListChannelTradeLogs not implemented")
 }
 func (UnimplementedChannelServer) ListChannelAuditLogs(context.Context, *ListChannelAuditLogsReq) (*ListChannelAuditLogsResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListChannelAuditLogs not implemented")
+}
+func (UnimplementedChannelServer) ListRoutingEvents(context.Context, *ListRoutingEventsReq) (*ListRoutingEventsResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListRoutingEvents not implemented")
+}
+func (UnimplementedChannelServer) ListCostChangeLogs(context.Context, *ListCostChangeLogsReq) (*ListCostChangeLogsResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListCostChangeLogs not implemented")
 }
 func (UnimplementedChannelServer) ListChannelProxies(context.Context, *ListChannelProxiesReq) (*ListChannelProxiesResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListChannelProxies not implemented")
@@ -988,6 +1193,9 @@ func (UnimplementedChannelServer) UpsertChannelProxy(context.Context, *UpsertCha
 }
 func (UnimplementedChannelServer) DeleteChannelProxy(context.Context, *DeleteChannelProxyReq) (*DeleteChannelProxyResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method DeleteChannelProxy not implemented")
+}
+func (UnimplementedChannelServer) TestChannelProxy(context.Context, *TestChannelProxyReq) (*TestChannelProxyResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method TestChannelProxy not implemented")
 }
 func (UnimplementedChannelServer) ListAdapterMetadata(context.Context, *ListAdapterMetadataReq) (*ListAdapterMetadataResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListAdapterMetadata not implemented")
@@ -1078,6 +1286,78 @@ func _Channel_ListPaymentMethods_Handler(srv interface{}, ctx context.Context, d
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(ChannelServer).ListPaymentMethods(ctx, req.(*ListPaymentMethodsReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Channel_UpsertPaymentMethod_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpsertPaymentMethodReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ChannelServer).UpsertPaymentMethod(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Channel_UpsertPaymentMethod_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ChannelServer).UpsertPaymentMethod(ctx, req.(*UpsertPaymentMethodReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Channel_ListCardBins_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListCardBinsReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ChannelServer).ListCardBins(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Channel_ListCardBins_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ChannelServer).ListCardBins(ctx, req.(*ListCardBinsReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Channel_UpsertCardBin_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpsertCardBinReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ChannelServer).UpsertCardBin(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Channel_UpsertCardBin_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ChannelServer).UpsertCardBin(ctx, req.(*UpsertCardBinReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Channel_DeleteCardBin_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteCardBinReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ChannelServer).DeleteCardBin(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Channel_DeleteCardBin_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ChannelServer).DeleteCardBin(ctx, req.(*DeleteCardBinReq))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -1316,6 +1596,42 @@ func _Channel_UpsertChannelDomain_Handler(srv interface{}, ctx context.Context, 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Channel_DeleteChannelDomain_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteChannelDomainReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ChannelServer).DeleteChannelDomain(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Channel_DeleteChannelDomain_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ChannelServer).DeleteChannelDomain(ctx, req.(*DeleteChannelDomainReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Channel_CheckChannelDomain_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CheckChannelDomainReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ChannelServer).CheckChannelDomain(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Channel_CheckChannelDomain_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ChannelServer).CheckChannelDomain(ctx, req.(*CheckChannelDomainReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _Channel_ListCircuitRules_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ListCircuitRulesReq)
 	if err := dec(in); err != nil {
@@ -1352,6 +1668,24 @@ func _Channel_UpsertCircuitRule_Handler(srv interface{}, ctx context.Context, de
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Channel_DeleteCircuitRule_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteCircuitRuleReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ChannelServer).DeleteCircuitRule(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Channel_DeleteCircuitRule_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ChannelServer).DeleteCircuitRule(ctx, req.(*DeleteCircuitRuleReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _Channel_ResetCircuitState_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ResetCircuitStateReq)
 	if err := dec(in); err != nil {
@@ -1366,6 +1700,42 @@ func _Channel_ResetCircuitState_Handler(srv interface{}, ctx context.Context, de
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(ChannelServer).ResetCircuitState(ctx, req.(*ResetCircuitStateReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Channel_ListCircuitStates_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListCircuitStatesReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ChannelServer).ListCircuitStates(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Channel_ListCircuitStates_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ChannelServer).ListCircuitStates(ctx, req.(*ListCircuitStatesReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Channel_SetCircuitState_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SetCircuitStateReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ChannelServer).SetCircuitState(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Channel_SetCircuitState_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ChannelServer).SetCircuitState(ctx, req.(*SetCircuitStateReq))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -1838,6 +2208,24 @@ func _Channel_UpdateChannelBalanceAlert_Handler(srv interface{}, ctx context.Con
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Channel_RefreshAllChannelBalances_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RefreshAllChannelBalancesReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ChannelServer).RefreshAllChannelBalances(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Channel_RefreshAllChannelBalances_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ChannelServer).RefreshAllChannelBalances(ctx, req.(*RefreshAllChannelBalancesReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _Channel_ListChannelTradeLogs_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ListChannelTradeLogsReq)
 	if err := dec(in); err != nil {
@@ -1870,6 +2258,42 @@ func _Channel_ListChannelAuditLogs_Handler(srv interface{}, ctx context.Context,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(ChannelServer).ListChannelAuditLogs(ctx, req.(*ListChannelAuditLogsReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Channel_ListRoutingEvents_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListRoutingEventsReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ChannelServer).ListRoutingEvents(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Channel_ListRoutingEvents_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ChannelServer).ListRoutingEvents(ctx, req.(*ListRoutingEventsReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Channel_ListCostChangeLogs_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListCostChangeLogsReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ChannelServer).ListCostChangeLogs(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Channel_ListCostChangeLogs_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ChannelServer).ListCostChangeLogs(ctx, req.(*ListCostChangeLogsReq))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -1924,6 +2348,24 @@ func _Channel_DeleteChannelProxy_Handler(srv interface{}, ctx context.Context, d
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(ChannelServer).DeleteChannelProxy(ctx, req.(*DeleteChannelProxyReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Channel_TestChannelProxy_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(TestChannelProxyReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ChannelServer).TestChannelProxy(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Channel_TestChannelProxy_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ChannelServer).TestChannelProxy(ctx, req.(*TestChannelProxyReq))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -2160,6 +2602,22 @@ var Channel_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _Channel_ListPaymentMethods_Handler,
 		},
 		{
+			MethodName: "UpsertPaymentMethod",
+			Handler:    _Channel_UpsertPaymentMethod_Handler,
+		},
+		{
+			MethodName: "ListCardBins",
+			Handler:    _Channel_ListCardBins_Handler,
+		},
+		{
+			MethodName: "UpsertCardBin",
+			Handler:    _Channel_UpsertCardBin_Handler,
+		},
+		{
+			MethodName: "DeleteCardBin",
+			Handler:    _Channel_DeleteCardBin_Handler,
+		},
+		{
 			MethodName: "ListChannels",
 			Handler:    _Channel_ListChannels_Handler,
 		},
@@ -2212,6 +2670,14 @@ var Channel_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _Channel_UpsertChannelDomain_Handler,
 		},
 		{
+			MethodName: "DeleteChannelDomain",
+			Handler:    _Channel_DeleteChannelDomain_Handler,
+		},
+		{
+			MethodName: "CheckChannelDomain",
+			Handler:    _Channel_CheckChannelDomain_Handler,
+		},
+		{
 			MethodName: "ListCircuitRules",
 			Handler:    _Channel_ListCircuitRules_Handler,
 		},
@@ -2220,8 +2686,20 @@ var Channel_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _Channel_UpsertCircuitRule_Handler,
 		},
 		{
+			MethodName: "DeleteCircuitRule",
+			Handler:    _Channel_DeleteCircuitRule_Handler,
+		},
+		{
 			MethodName: "ResetCircuitState",
 			Handler:    _Channel_ResetCircuitState_Handler,
+		},
+		{
+			MethodName: "ListCircuitStates",
+			Handler:    _Channel_ListCircuitStates_Handler,
+		},
+		{
+			MethodName: "SetCircuitState",
+			Handler:    _Channel_SetCircuitState_Handler,
 		},
 		{
 			MethodName: "ListChannelSchedules",
@@ -2328,12 +2806,24 @@ var Channel_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _Channel_UpdateChannelBalanceAlert_Handler,
 		},
 		{
+			MethodName: "RefreshAllChannelBalances",
+			Handler:    _Channel_RefreshAllChannelBalances_Handler,
+		},
+		{
 			MethodName: "ListChannelTradeLogs",
 			Handler:    _Channel_ListChannelTradeLogs_Handler,
 		},
 		{
 			MethodName: "ListChannelAuditLogs",
 			Handler:    _Channel_ListChannelAuditLogs_Handler,
+		},
+		{
+			MethodName: "ListRoutingEvents",
+			Handler:    _Channel_ListRoutingEvents_Handler,
+		},
+		{
+			MethodName: "ListCostChangeLogs",
+			Handler:    _Channel_ListCostChangeLogs_Handler,
 		},
 		{
 			MethodName: "ListChannelProxies",
@@ -2346,6 +2836,10 @@ var Channel_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "DeleteChannelProxy",
 			Handler:    _Channel_DeleteChannelProxy_Handler,
+		},
+		{
+			MethodName: "TestChannelProxy",
+			Handler:    _Channel_TestChannelProxy_Handler,
 		},
 		{
 			MethodName: "ListAdapterMetadata",

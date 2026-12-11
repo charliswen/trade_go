@@ -251,6 +251,9 @@ func listChannelTradeLogsHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 			AccountCode:    q.Get("account_code"),
 			Action:         q.Get("action"),
 			OnlyTimeout:    strings.EqualFold(q.Get("only_timeout"), "true") || q.Get("only_timeout") == "1",
+			VerifyStatus:   int32(parseInt64(q.Get("verify_status"), 0)),
+			StartTime:      q.Get("start_time"),
+			EndTime:        q.Get("end_time"),
 			Page:           parseInt64(q.Get("page"), 1),
 			PageSize:       parseInt64(q.Get("page_size"), 20),
 		})

@@ -32,9 +32,14 @@ func channelRoutes(svcCtx *svc.ServiceContext) []RouteSpec {
 		{Method: http.MethodPost, Path: "/v1/channels/policies/clear", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: clearChannelPoliciesHandler(svcCtx)},
 		{Method: http.MethodGet, Path: "/v1/channels/domains", Auth: AuthPerm, Perms: []string{perm.ChannelView}, Handler: listChannelDomainsHandler(svcCtx)},
 		{Method: http.MethodPost, Path: "/v1/channels/domains", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: upsertChannelDomainHandler(svcCtx)},
+		{Method: http.MethodDelete, Path: "/v1/channels/domains/:id", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: deleteChannelDomainHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/channels/domains/check", Auth: AuthPerm, Perms: []string{perm.ChannelView}, Handler: checkChannelDomainHandler(svcCtx)},
 		{Method: http.MethodGet, Path: "/v1/channels/circuit-rules", Auth: AuthPerm, Perms: []string{perm.ChannelView}, Handler: listCircuitRulesHandler(svcCtx)},
 		{Method: http.MethodPost, Path: "/v1/channels/circuit-rules", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: upsertCircuitRuleHandler(svcCtx)},
+		{Method: http.MethodDelete, Path: "/v1/channels/circuit-rules/:code", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: deleteCircuitRuleHandler(svcCtx)},
 		{Method: http.MethodPost, Path: "/v1/channels/circuit-rules/reset", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: resetCircuitStateHandler(svcCtx)},
+		{Method: http.MethodGet, Path: "/v1/channels/circuit-states", Auth: AuthPerm, Perms: []string{perm.ChannelView}, Handler: listCircuitStatesHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/channels/circuit-states", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: setCircuitStateHandler(svcCtx)},
 		{Method: http.MethodGet, Path: "/v1/channels/schedules", Auth: AuthPerm, Perms: []string{perm.ChannelView}, Handler: listChannelSchedulesHandler(svcCtx)},
 		{Method: http.MethodPost, Path: "/v1/channels/schedules", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: upsertChannelScheduleHandler(svcCtx)},
 		{Method: http.MethodDelete, Path: "/v1/channels/schedules/:code", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: deleteChannelScheduleHandler(svcCtx)},
@@ -61,12 +66,20 @@ func channelRoutes(svcCtx *svc.ServiceContext) []RouteSpec {
 		{Method: http.MethodPost, Path: "/v1/channels/cost-rules/estimate", Auth: AuthPerm, Perms: []string{perm.ChannelView}, Handler: estimateChannelCostHandler(svcCtx)},
 		{Method: http.MethodGet, Path: "/v1/channels/balances", Auth: AuthPerm, Perms: []string{perm.ChannelView}, Handler: listChannelBalancesHandler(svcCtx)},
 		{Method: http.MethodPost, Path: "/v1/channels/balances/refresh", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: refreshChannelBalanceHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/channels/balances/refresh-all", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: refreshAllChannelBalancesHandler(svcCtx)},
 		{Method: http.MethodPost, Path: "/v1/channels/balances/alert", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: updateChannelBalanceAlertHandler(svcCtx)},
 		{Method: http.MethodGet, Path: "/v1/channels/trade-logs", Auth: AuthPerm, Perms: []string{perm.ChannelView}, Handler: listChannelTradeLogsHandler(svcCtx)},
 		{Method: http.MethodGet, Path: "/v1/channels/audit-logs", Auth: AuthPerm, Perms: []string{perm.ChannelView}, Handler: listChannelAuditLogsHandler(svcCtx)},
+		{Method: http.MethodGet, Path: "/v1/channels/routing-events", Auth: AuthPerm, Perms: []string{perm.ChannelView}, Handler: listRoutingEventsHandler(svcCtx)},
+		{Method: http.MethodGet, Path: "/v1/channels/cost-change-logs", Auth: AuthPerm, Perms: []string{perm.ChannelView}, Handler: listCostChangeLogsHandler(svcCtx)},
 		{Method: http.MethodGet, Path: "/v1/channels/proxies", Auth: AuthPerm, Perms: []string{perm.ChannelView}, Handler: listChannelProxiesHandler(svcCtx)},
 		{Method: http.MethodPost, Path: "/v1/channels/proxies", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: upsertChannelProxyHandler(svcCtx)},
 		{Method: http.MethodDelete, Path: "/v1/channels/proxies/:name", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: deleteChannelProxyHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/channels/proxies/test", Auth: AuthPerm, Perms: []string{perm.ChannelView}, Handler: testChannelProxyHandler(svcCtx)},
+		{Method: http.MethodGet, Path: "/v1/channels/card-bins", Auth: AuthPerm, Perms: []string{perm.ChannelView}, Handler: listCardBinsHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/channels/card-bins", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: upsertCardBinHandler(svcCtx)},
+		{Method: http.MethodDelete, Path: "/v1/channels/card-bins/:id", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: deleteCardBinHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/dictionaries/payment-methods", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: upsertPaymentMethodHandler(svcCtx)},
 
 		// 通道直连拨测与商户全链路测试
 		{Method: http.MethodPost, Path: "/v1/channels/test/payin", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: testChannelPayinHandler(svcCtx)},
@@ -201,8 +214,9 @@ func upsertChannelAccountHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 			Config             json.RawMessage `json:"config"`
 			ConfigJson         string          `json:"config_json"`
 			EgressProxy        string          `json:"egress_proxy"`
-			SettlementCurrency string          `json:"settlement_currency"`
-			DailyLimit         string          `json:"daily_limit"`
+			SettlementCurrency     string          `json:"settlement_currency"`
+			SettleCycle            string          `json:"settle_cycle"`
+			DailyLimit             string          `json:"daily_limit"`
 			MonthlyLimit       string          `json:"monthly_limit"`
 			LimitCurrency      string          `json:"limit_currency"`
 			LimitTimezone      string          `json:"limit_timezone"`
@@ -236,6 +250,7 @@ func upsertChannelAccountHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 			ConfigJson:            cfgJSON,
 			EgressProxy:           body.EgressProxy,
 			SettlementCurrency:    body.SettlementCurrency,
+			SettleCycle:           body.SettleCycle,
 			DailyLimit:            body.DailyLimit,
 			MonthlyLimit:          body.MonthlyLimit,
 			LimitCurrency:         body.LimitCurrency,
@@ -294,6 +309,8 @@ func saveChannelAccountSetupHandler(svcCtx *svc.ServiceContext) http.HandlerFunc
 			ConfigJson              string          `json:"config_json"`
 			EgressProxy             string          `json:"egress_proxy"`
 			SettlementCurrency      string          `json:"settlement_currency"`
+			SettleCycle             string          `json:"settle_cycle"`
+			ChangeReason            string          `json:"change_reason"`
 			DailyLimit              string          `json:"daily_limit"`
 			MonthlyLimit            string          `json:"monthly_limit"`
 			LimitCurrency           string          `json:"limit_currency"`
@@ -330,6 +347,7 @@ func saveChannelAccountSetupHandler(svcCtx *svc.ServiceContext) http.HandlerFunc
 				SupportRefund     bool   `json:"support_refund"`
 				SettleDays        int32  `json:"settle_days"`
 				Priority          int32  `json:"priority"`
+				Weight            int64  `json:"weight"`
 				Status            int32  `json:"status"`
 				CostCalcMode      int32  `json:"cost_calc_mode"`
 				CostRate          string `json:"cost_rate"`
@@ -398,6 +416,7 @@ func saveChannelAccountSetupHandler(svcCtx *svc.ServiceContext) http.HandlerFunc
 				SupportRefund:     p.SupportRefund,
 				SettleDays:        p.SettleDays,
 				Priority:          p.Priority,
+				Weight:            p.Weight,
 				Status:            p.Status,
 				CostCalcMode:      p.CostCalcMode,
 				CostRate:          p.CostRate,
@@ -424,6 +443,8 @@ func saveChannelAccountSetupHandler(svcCtx *svc.ServiceContext) http.HandlerFunc
 			ConfigJson:              cfgJSON,
 			EgressProxy:             body.EgressProxy,
 			SettlementCurrency:      body.SettlementCurrency,
+			SettleCycle:             body.SettleCycle,
+			ChangeReason:            body.ChangeReason,
 			DailyLimit:              body.DailyLimit,
 			MonthlyLimit:            body.MonthlyLimit,
 			LimitCurrency:           body.LimitCurrency,
@@ -497,6 +518,7 @@ func upsertChannelProductHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 			SupportRefund     bool   `json:"support_refund"`
 			SettleDays        int32  `json:"settle_days"`
 			Priority          int32  `json:"priority"`
+			Weight            int64  `json:"weight"`
 			Status            int32  `json:"status"`
 			Remark            string `json:"remark"`
 		}
@@ -523,6 +545,7 @@ func upsertChannelProductHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 			SupportRefund:     body.SupportRefund,
 			SettleDays:        body.SettleDays,
 			Priority:          body.Priority,
+			Weight:            body.Weight,
 			Status:            body.Status,
 			Remark:            body.Remark,
 			OperatorId:        operatorAccountID(ac),

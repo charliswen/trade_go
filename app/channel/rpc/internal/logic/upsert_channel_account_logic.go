@@ -173,6 +173,15 @@ func (l *UpsertChannelAccountLogic) UpsertChannelAccount(in *pb.UpsertChannelAcc
 	syncOrderEnabled, syncOrderInterval := resolveAccountSyncPolicy(in.SyncOrderEnabled, in.SyncOrderIntervalSec, existingOrderEnabled, existingOrderInterval, existing == nil)
 	syncBalEnabled, syncBalInterval := resolveAccountSyncPolicy(in.SyncBalanceEnabled, in.SyncBalanceIntervalSec, existingBalEnabled, existingBalInterval, existing == nil)
 
+	settleCycle := strings.ToUpper(strings.TrimSpace(in.SettleCycle))
+	if settleCycle == "" {
+		if existing != nil && strings.TrimSpace(existing.SettleCycle) != "" {
+			settleCycle = existing.SettleCycle
+		} else {
+			settleCycle = "T+1"
+		}
+	}
+
 	row := &model.TChannelAccount{
 		AccountCode:            acctCode,
 		ChannelId:              ch.Id,
@@ -184,6 +193,7 @@ func (l *UpsertChannelAccountLogic) UpsertChannelAccount(in *pb.UpsertChannelAcc
 		EgressProxy:            strings.TrimSpace(in.EgressProxy),
 		ProxyPoolId:            int64(in.ProxyPoolId),
 		SettlementCurrency:     payutil.NormalizeCurrencyCode(in.SettlementCurrency),
+		SettleCycle:            settleCycle,
 		DailyLimit:             dailyLimit,
 		MonthlyLimit:           monthlyLimit,
 		LimitCurrency:          limitCurrency,

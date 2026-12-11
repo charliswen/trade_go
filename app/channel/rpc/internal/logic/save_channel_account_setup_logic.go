@@ -46,6 +46,34 @@ func NewSaveChannelAccountSetupLogic(ctx context.Context, svcCtx *svc.ServiceCon
 	}
 }
 
+type validatedSetupCostRule struct {
+	ruleCode string
+	spec     governor.CostRuleSpec
+	remark   string
+}
+
+var setupCostRulePrefixByScene = map[int64]string{
+	governor.FeeSceneSuccessTx:  "DEFAULT_",
+	governor.FeeSceneFailedTx:   "FAIL_",
+	governor.FeeSceneRefund:     "REFUND_",
+	governor.FeeScenePreDispute: "PREDISPUTE_",
+	governor.FeeSceneDispute:    "DISPUTE_",
+	governor.FeeScene3DS:        "3DS_",
+	governor.FeeScenePreauth:    "PREAUTH_",
+	governor.FeeSceneRebate:     "REBATE_",
+}
+
+var setupCostSceneRemarkByScene = map[int64]string{
+	governor.FeeSceneSuccessTx:  "account setup default cost",
+	governor.FeeSceneFailedTx:   "account setup failed tx fee",
+	governor.FeeSceneRefund:     "account setup refund cost",
+	governor.FeeScenePreDispute: "account setup pre-dispute cost",
+	governor.FeeSceneDispute:    "account setup dispute cost",
+	governor.FeeScene3DS:        "account setup 3ds fee",
+	governor.FeeScenePreauth:    "account setup preauth fee",
+	governor.FeeSceneRebate:     "account setup upstream rebate",
+}
+
 type validatedSetupProduct struct {
 	productCode       string
 	productName       string
@@ -57,6 +85,7 @@ type validatedSetupProduct struct {
 	integrationMode   int64
 	minAmt            decimal.Decimal
 	maxAmt            decimal.Decimal
+	dailyLimit        decimal.Decimal
 	fixedAmounts      string
 	support3DS        int64
 	supportPreauth    int64
@@ -65,9 +94,22 @@ type validatedSetupProduct struct {
 	priority          int64
 	status            int64
 	remark            string
+	syncAllCostScenes bool
+	costRules         map[int64]validatedSetupCostRule
 	hasCost           bool
 	costRuleCode      string
 	costSpec          governor.CostRuleSpec
+	hasFailCost       bool
+	failRuleCode      string
+	failCostSpec      governor.CostRuleSpec
+	hasRebate         bool
+	rebateRuleCode    string
+	rebateSpec        governor.CostRuleSpec
+	hasSchedule       bool
+	schedCode         string
+	schedStartTime    string
+	schedEndTime      string
+	schedTimezone     string
 }
 
 // SaveChannelAccountSetup 一次性校验并保存上游商户 API 凭据、开放的代收/代付方式及默认成功交易成本规则。
@@ -151,7 +193,7 @@ func (l *SaveChannelAccountSetupLogic) SaveChannelAccountSetup(in *pb.SaveChanne
 		if p == nil {
 			continue
 		}
-		vp, vErr := validateSetupProductItem(acctCode, ch, wayNames, p, effNow)
+		vp, vErr := validateSetupProductItem(acctCode, ch, &meta, wayNames, p, effNow)
 		if vErr != nil {
 			return nil, status.Errorf(codes.InvalidArgument, "products[%d]: %v", idx, vErr)
 		}
@@ -226,29 +268,43 @@ func (l *SaveChannelAccountSetupLogic) SaveChannelAccountSetup(in *pb.SaveChanne
 		accStatus = 1
 	}
 
+	var existingOrderEnabled, existingOrderInterval, existingBalEnabled, existingBalInterval int64
+	if existingAcc != nil {
+		existingOrderEnabled = existingAcc.SyncOrderEnabled
+		existingOrderInterval = existingAcc.SyncOrderIntervalSec
+		existingBalEnabled = existingAcc.SyncBalanceEnabled
+		existingBalInterval = existingAcc.SyncBalanceIntervalSec
+	}
+	syncOrderEnabled, syncOrderInterval := resolveAccountSyncPolicy(in.SyncOrderEnabled, in.SyncOrderIntervalSec, existingOrderEnabled, existingOrderInterval, existingAcc == nil)
+	syncBalEnabled, syncBalInterval := resolveAccountSyncPolicy(in.SyncBalanceEnabled, in.SyncBalanceIntervalSec, existingBalEnabled, existingBalInterval, existingAcc == nil)
+
 	accRow := &model.TChannelAccount{
-		AccountCode:           acctCode,
-		ChannelId:             ch.Id,
-		ChannelCode:           ch.ChannelCode,
-		AccountName:           acctName,
-		Mid:                   strings.TrimSpace(in.Mid),
-		CredentialsCiphertext: nullString(cipherText),
-		ExtraConfig:           nullString(string(extraBytes)),
-		EgressProxy:           strings.TrimSpace(in.EgressProxy),
-		ProxyPoolId:           int64(in.ProxyPoolId),
-		SettlementCurrency:    payutil.NormalizeCurrencyCode(in.SettlementCurrency),
-		DailyLimit:            dailyLimit,
-		MonthlyLimit:          monthlyLimit,
-		LimitCurrency:         limitCurrency,
-		LimitTimezone:         limitTZ,
-		Weight:                weight,
-		PollingMin:            pollingMin,
-		PollingMax:            pollingMax,
-		PollingRoundLimit:     pollingRoundLimit,
-		PollingForceDrain:     boolToInt64(in.PollingForceDrain),
-		LinkedPayoutAccountId: int64(in.LinkedPayoutAccountId),
-		Status:                accStatus,
-		Remark:                strings.TrimSpace(in.Remark),
+		AccountCode:            acctCode,
+		ChannelId:              ch.Id,
+		ChannelCode:            ch.ChannelCode,
+		AccountName:            acctName,
+		Mid:                    strings.TrimSpace(in.Mid),
+		CredentialsCiphertext:  nullString(cipherText),
+		ExtraConfig:            nullString(string(extraBytes)),
+		EgressProxy:            strings.TrimSpace(in.EgressProxy),
+		ProxyPoolId:            int64(in.ProxyPoolId),
+		SettlementCurrency:     payutil.NormalizeCurrencyCode(in.SettlementCurrency),
+		DailyLimit:             dailyLimit,
+		MonthlyLimit:           monthlyLimit,
+		LimitCurrency:          limitCurrency,
+		LimitTimezone:          limitTZ,
+		Weight:                 weight,
+		PollingMin:             pollingMin,
+		PollingMax:             pollingMax,
+		PollingRoundLimit:      pollingRoundLimit,
+		PollingForceDrain:      boolToInt64(in.PollingForceDrain),
+		LinkedPayoutAccountId:  int64(in.LinkedPayoutAccountId),
+		SyncOrderEnabled:       syncOrderEnabled,
+		SyncOrderIntervalSec:   syncOrderInterval,
+		SyncBalanceEnabled:     syncBalEnabled,
+		SyncBalanceIntervalSec: syncBalInterval,
+		Status:                 accStatus,
+		Remark:                 strings.TrimSpace(in.Remark),
 	}
 
 	accAction := "CREATE"
@@ -278,6 +334,7 @@ func (l *SaveChannelAccountSetupLogic) SaveChannelAccountSetup(in *pb.SaveChanne
 	}
 	dirtyDims := make(map[prodDim]struct{})
 	costTouched := false
+	scheduleTouched := false
 
 	for _, vp := range validated {
 		existingProd, pErr := l.svcCtx.ProductModel.FindOneByProductCode(l.ctx, vp.productCode)
@@ -304,6 +361,7 @@ func (l *SaveChannelAccountSetupLogic) SaveChannelAccountSetup(in *pb.SaveChanne
 			DeferPay:          deferPay,
 			MinAmount:         vp.minAmt,
 			MaxAmount:         vp.maxAmt,
+			DailyLimit:        vp.dailyLimit,
 			FixedAmounts:      vp.fixedAmounts,
 			Support3Ds:        vp.support3DS,
 			SupportPreauth:    vp.supportPreauth,
@@ -330,52 +388,56 @@ func (l *SaveChannelAccountSetupLogic) SaveChannelAccountSetup(in *pb.SaveChanne
 		}
 		dirtyDims[prodDim{prodRow.BizType, prodRow.CountryCode, prodRow.Currency}] = struct{}{}
 
-		// 同步落库该产品对应的默认成功交易成本规则（fee_scene=1）
-		if vp.hasCost && l.svcCtx.CostRuleModel != nil {
-			existingCost, cErr := l.svcCtx.CostRuleModel.FindOneByRuleCode(l.ctx, vp.costRuleCode)
-			if cErr != nil && !errors.Is(cErr, model.ErrNotFound) {
-				return nil, status.Errorf(codes.Internal, "query cost rule %q failed: %v", vp.costRuleCode, cErr)
-			}
-			ver := int64(1)
-			if existingCost != nil {
-				ver = existingCost.Version + 1
-			}
-			costRow := &model.TChannelCostRule{
-				RuleCode:         vp.costRuleCode,
-				ChannelProductId: prodRow.Id,
-				ChannelId:        ch.Id,
-				ChannelCode:      ch.ChannelCode,
-				ChannelAccountId: accRow.Id,
-				BizType:          vp.bizType,
-				FeeScene:         governor.FeeSceneSuccessTx,
-				CardScope:        0,
-				IsCommercial:     -1,
-				TierType:         0,
-				TierMinAmount:    decimal.Zero,
-				TierMaxAmount:    decimal.Zero,
-				CalcMode:         vp.costSpec.CalcMode,
-				Rate:             vp.costSpec.Rate,
-				FixedFee:         vp.costSpec.FixedFee,
-				MinFee:           vp.costSpec.MinFee,
-				MaxFee:           vp.costSpec.MaxFee,
-				FeeCurrency:      vp.costSpec.FeeCurrency,
-				Priority:         100,
-				EffectiveAt:      effNow,
-				Version:          ver,
-				Status:           1,
-				Remark:           "account setup default cost",
-			}
-			if existingCost == nil {
-				if _, insErr := l.svcCtx.CostRuleModel.Insert(l.ctx, costRow); insErr != nil {
-					return nil, status.Errorf(codes.Internal, "insert cost rule %q failed: %v", vp.costRuleCode, insErr)
-				}
-			} else {
-				costRow.Id = existingCost.Id
-				if updErr := l.svcCtx.CostRuleModel.Update(l.ctx, costRow); updErr != nil {
-					return nil, status.Errorf(codes.Internal, "update cost rule %q failed: %v", vp.costRuleCode, updErr)
+		// 同步落库 1~8 类动态通道成本/返佣规则（若启用 syncAllCostScenes 则按全量列表增/改/软停用）
+		if vp.syncAllCostScenes {
+			for scene := governor.FeeSceneSuccessTx; scene <= governor.FeeSceneRebate; scene++ {
+				cr, ok := vp.costRules[scene]
+				if ok {
+					touched, rErr := syncProductCostRule(l.ctx, l.svcCtx, ch, accRow.Id, prodRow.Id, vp.bizType, cr.ruleCode, true, cr.spec, effNow, int64(in.OperatorId), cr.remark)
+					if rErr != nil {
+						return nil, rErr
+					}
+					if touched {
+						costTouched = true
+					}
+				} else {
+					prefix := setupCostRulePrefixByScene[scene]
+					ruleCode := buildPrefixedProductCode(prefix, vp.productCode)
+					rmk := setupCostSceneRemarkByScene[scene]
+					touched, rErr := syncProductCostRule(l.ctx, l.svcCtx, ch, accRow.Id, prodRow.Id, vp.bizType, ruleCode, false, governor.CostRuleSpec{}, effNow, int64(in.OperatorId), rmk)
+					if rErr != nil {
+						return nil, rErr
+					}
+					if touched {
+						costTouched = true
+					}
 				}
 			}
-			costTouched = true
+		} else {
+			if vp.hasCost {
+				touched, rErr := syncProductCostRule(l.ctx, l.svcCtx, ch, accRow.Id, prodRow.Id, vp.bizType, vp.costRuleCode, true, vp.costSpec, effNow, int64(in.OperatorId), "account setup default cost")
+				if rErr != nil {
+					return nil, rErr
+				}
+				if touched {
+					costTouched = true
+				}
+			}
+			if touched, rErr := syncProductCostRule(l.ctx, l.svcCtx, ch, accRow.Id, prodRow.Id, vp.bizType, vp.failRuleCode, vp.hasFailCost, vp.failCostSpec, effNow, int64(in.OperatorId), "account setup failed tx fee"); rErr != nil {
+				return nil, rErr
+			} else if touched {
+				costTouched = true
+			}
+			if touched, rErr := syncProductCostRule(l.ctx, l.svcCtx, ch, accRow.Id, prodRow.Id, vp.bizType, vp.rebateRuleCode, vp.hasRebate, vp.rebateSpec, effNow, int64(in.OperatorId), "account setup upstream rebate"); rErr != nil {
+				return nil, rErr
+			} else if touched {
+				costTouched = true
+			}
+		}
+		if touched, sErr := syncProductSchedule(l.ctx, l.svcCtx, prodRow.Id, vp); sErr != nil {
+			return nil, sErr
+		} else if touched {
+			scheduleTouched = true
 		}
 	}
 
@@ -386,7 +448,7 @@ func (l *SaveChannelAccountSetupLogic) SaveChannelAccountSetup(in *pb.SaveChanne
 			"`id`", "`product_code`", "`product_name`", "`channel_id`", "`channel_code`",
 			"`channel_account_id`", "`account_code`", "`biz_type`", "`method_code`",
 			"`country_code`", "`currency`", "`channel_method_code`", "`integration_mode`",
-			"`defer_pay`", "`min_amount`", "`max_amount`", "`fixed_amounts`",
+			"`defer_pay`", "`min_amount`", "`max_amount`", "`daily_limit`", "`fixed_amounts`",
 			"`support_3ds`", "`support_preauth`", "`support_refund`", "`settle_days`",
 			"`priority`", "`status`", "`remark`", "`created_at`", "`updated_at`",
 		).From("`t_channel_product`").
@@ -417,6 +479,9 @@ func (l *SaveChannelAccountSetupLogic) SaveChannelAccountSetup(in *pb.SaveChanne
 		}
 		if costTouched {
 			_ = l.svcCtx.ConfigCache.InvalidateCostRules(l.ctx, ch.ChannelCode, "save_account_setup:"+acctCode)
+		}
+		if scheduleTouched {
+			_ = l.svcCtx.ConfigCache.InvalidateSchedules(l.ctx, "save_account_setup:"+acctCode)
 		}
 	}
 	if l.svcCtx.AuditLogModel != nil {
@@ -458,6 +523,7 @@ func (l *SaveChannelAccountSetupLogic) SaveChannelAccountSetup(in *pb.SaveChanne
 func validateSetupProductItem(
 	acctCode string,
 	ch *model.TChannel,
+	meta *adapter.ChannelMetadata,
 	wayNames map[string]string,
 	p *pb.AccountSetupProductItem,
 	effNow time.Time,
@@ -482,11 +548,12 @@ func validateSetupProductItem(
 			return out, fmt.Errorf("invalid country_code %q", p.CountryCode)
 		}
 	}
-	if countryCode != "" && !router.MatchesScopeCSV(ch.SupportedCountries, countryCode) {
-		return out, fmt.Errorf("channel %q does not support country %q", ch.ChannelCode, countryCode)
-	}
-	if !router.MatchesScopeCSV(ch.SupportedCurrencies, currency) {
-		return out, fmt.Errorf("channel %q does not support currency %q", ch.ChannelCode, currency)
+	if scopeErr := router.ValidateProductScope(
+		buildProductScopeConstraints(ch, meta, bizType, methodCode),
+		countryCode,
+		currency,
+	); scopeErr != nil {
+		return out, scopeErr
 	}
 
 	minAmt, err := parseOptionalDecimal(p.MinAmount)
@@ -499,6 +566,10 @@ func validateSetupProductItem(
 	}
 	if maxAmt.IsPositive() && minAmt.GreaterThan(maxAmt) {
 		return out, errors.New("min_amount cannot exceed max_amount")
+	}
+	dailyLimit, err := parseOptionalDecimal(p.DailyLimit)
+	if err != nil || dailyLimit.IsNegative() {
+		return out, fmt.Errorf("invalid daily_limit %q", p.DailyLimit)
 	}
 
 	fixedAmounts := strings.TrimSpace(p.FixedAmounts)
@@ -557,6 +628,7 @@ func validateSetupProductItem(
 		integrationMode:   integrationMode,
 		minAmt:            minAmt,
 		maxAmt:            maxAmt,
+		dailyLimit:        dailyLimit,
 		fixedAmounts:      fixedAmounts,
 		support3DS:        boolToInt64(p.Support_3Ds),
 		supportPreauth:    boolToInt64(p.SupportPreauth),
@@ -567,66 +639,416 @@ func validateSetupProductItem(
 		remark:            strings.TrimSpace(p.Remark),
 	}
 
-	// 可选：一并配置该方式的默认成功交易成本（只要传了计费模式或任一费率/费用字段即生效）
-	hasCostInput := p.CostCalcMode > 0 ||
-		strings.TrimSpace(p.CostRate) != "" ||
-		strings.TrimSpace(p.CostFixedFee) != "" ||
-		strings.TrimSpace(p.CostMinFee) != "" ||
-		strings.TrimSpace(p.CostMaxFee) != ""
-	if hasCostInput {
-		rate, rErr := parseOptionalDecimal(p.CostRate)
-		if rErr != nil {
-			return out, fmt.Errorf("invalid cost_rate %q", p.CostRate)
-		}
-		fixedFee, fErr := parseOptionalDecimal(p.CostFixedFee)
-		if fErr != nil {
-			return out, fmt.Errorf("invalid cost_fixed_fee %q", p.CostFixedFee)
-		}
-		minFee, mnErr := parseOptionalDecimal(p.CostMinFee)
-		if mnErr != nil {
-			return out, fmt.Errorf("invalid cost_min_fee %q", p.CostMinFee)
-		}
-		maxFee, mxErr := parseOptionalDecimal(p.CostMaxFee)
-		if mxErr != nil {
-			return out, fmt.Errorf("invalid cost_max_fee %q", p.CostMaxFee)
-		}
-		feeCcy := ""
-		if s := strings.TrimSpace(p.CostFeeCurrency); s != "" {
-			feeCcy = payutil.NormalizeCurrencyCode(s)
-			if feeCcy == "" {
-				return out, fmt.Errorf("invalid cost_fee_currency %q", s)
+	if p.SyncCostRules || len(p.CostRules) > 0 {
+		out.syncAllCostScenes = true
+		out.costRules = make(map[int64]validatedSetupCostRule, len(p.CostRules))
+		for i, cr := range p.CostRules {
+			if cr == nil {
+				continue
+			}
+			scene := int64(cr.FeeScene)
+			prefix, validScene := setupCostRulePrefixByScene[scene]
+			if !validScene {
+				return out, fmt.Errorf("cost_rules[%d]: invalid fee_scene %d", i, cr.FeeScene)
+			}
+			if _, dup := out.costRules[scene]; dup {
+				return out, fmt.Errorf("cost_rules[%d]: duplicate fee_scene %d", i, cr.FeeScene)
+			}
+			rate, rErr := parseOptionalDecimal(cr.Rate)
+			if rErr != nil {
+				return out, fmt.Errorf("cost_rules[%d]: invalid rate %q", i, cr.Rate)
+			}
+			fixedFee, fErr := parseOptionalDecimal(cr.FixedFee)
+			if fErr != nil {
+				return out, fmt.Errorf("cost_rules[%d]: invalid fixed_fee %q", i, cr.FixedFee)
+			}
+			minFee, mnErr := parseOptionalDecimal(cr.MinFee)
+			if mnErr != nil {
+				return out, fmt.Errorf("cost_rules[%d]: invalid min_fee %q", i, cr.MinFee)
+			}
+			maxFee, mxErr := parseOptionalDecimal(cr.MaxFee)
+			if mxErr != nil {
+				return out, fmt.Errorf("cost_rules[%d]: invalid max_fee %q", i, cr.MaxFee)
+			}
+			feeCcy := ""
+			if s := strings.TrimSpace(cr.FeeCurrency); s != "" {
+				feeCcy = payutil.NormalizeCurrencyCode(s)
+				if feeCcy == "" {
+					return out, fmt.Errorf("cost_rules[%d]: invalid fee_currency %q", i, s)
+				}
+			}
+			calcMode := int64(cr.CalcMode)
+			if calcMode <= 0 {
+				if rate.IsPositive() && fixedFee.IsZero() {
+					calcMode = governor.CalcModeRateOnly
+				} else if rate.IsZero() && fixedFee.IsPositive() {
+					calcMode = governor.CalcModeFixedOnly
+				} else {
+					calcMode = governor.CalcModeMixed
+				}
+			}
+			ruleCode := buildPrefixedProductCode(prefix, productCode)
+			spec := governor.CostRuleSpec{
+				RuleCode:     ruleCode,
+				ChannelCode:  ch.ChannelCode,
+				BizType:      bizType,
+				FeeScene:     scene,
+				CardScope:    0,
+				IsCommercial: -1,
+				TierType:     0,
+				CalcMode:     calcMode,
+				Rate:         rate,
+				FixedFee:     fixedFee,
+				MinFee:       minFee,
+				MaxFee:       maxFee,
+				FeeCurrency:  feeCcy,
+				Priority:     100,
+				EffectiveAt:  effNow,
+			}
+			if vErr := governor.ValidateCostRuleSpec(spec); vErr != nil {
+				return out, fmt.Errorf("cost_rules[%d]: invalid cost rule: %v", i, vErr)
+			}
+			out.costRules[scene] = validatedSetupCostRule{
+				ruleCode: ruleCode,
+				spec:     spec,
+				remark:   setupCostSceneRemarkByScene[scene],
 			}
 		}
-		calcMode := int64(p.CostCalcMode)
-		if calcMode <= 0 {
-			calcMode = governor.CalcModeMixed
+	} else {
+		// 可选：一并配置该方式的默认成功交易成本（只要传了计费模式或任一费率/费用字段即生效）
+		hasCostInput := p.CostCalcMode > 0 ||
+			strings.TrimSpace(p.CostRate) != "" ||
+			strings.TrimSpace(p.CostFixedFee) != "" ||
+			strings.TrimSpace(p.CostMinFee) != "" ||
+			strings.TrimSpace(p.CostMaxFee) != ""
+		if hasCostInput {
+			rate, rErr := parseOptionalDecimal(p.CostRate)
+			if rErr != nil {
+				return out, fmt.Errorf("invalid cost_rate %q", p.CostRate)
+			}
+			fixedFee, fErr := parseOptionalDecimal(p.CostFixedFee)
+			if fErr != nil {
+				return out, fmt.Errorf("invalid cost_fixed_fee %q", p.CostFixedFee)
+			}
+			minFee, mnErr := parseOptionalDecimal(p.CostMinFee)
+			if mnErr != nil {
+				return out, fmt.Errorf("invalid cost_min_fee %q", p.CostMinFee)
+			}
+			maxFee, mxErr := parseOptionalDecimal(p.CostMaxFee)
+			if mxErr != nil {
+				return out, fmt.Errorf("invalid cost_max_fee %q", p.CostMaxFee)
+			}
+			feeCcy := ""
+			if s := strings.TrimSpace(p.CostFeeCurrency); s != "" {
+				feeCcy = payutil.NormalizeCurrencyCode(s)
+				if feeCcy == "" {
+					return out, fmt.Errorf("invalid cost_fee_currency %q", s)
+				}
+			}
+			calcMode := int64(p.CostCalcMode)
+			if calcMode <= 0 {
+				calcMode = governor.CalcModeMixed
+			}
+			ruleCode := buildDefaultCostRuleCode(productCode)
+			spec := governor.CostRuleSpec{
+				RuleCode:     ruleCode,
+				ChannelCode:  ch.ChannelCode,
+				BizType:      bizType,
+				FeeScene:     governor.FeeSceneSuccessTx,
+				CardScope:    0,
+				IsCommercial: -1,
+				TierType:     0,
+				CalcMode:     calcMode,
+				Rate:         rate,
+				FixedFee:     fixedFee,
+				MinFee:       minFee,
+				MaxFee:       maxFee,
+				FeeCurrency:  feeCcy,
+				Priority:     100,
+				EffectiveAt:  effNow,
+			}
+			if vErr := governor.ValidateCostRuleSpec(spec); vErr != nil {
+				return out, fmt.Errorf("invalid default cost rule: %v", vErr)
+			}
+			out.hasCost = true
+			out.costRuleCode = ruleCode
+			out.costSpec = spec
 		}
-		ruleCode := buildDefaultCostRuleCode(productCode)
-		spec := governor.CostRuleSpec{
-			RuleCode:     ruleCode,
-			ChannelCode:  ch.ChannelCode,
-			BizType:      bizType,
-			FeeScene:     governor.FeeSceneSuccessTx,
-			CardScope:    0,
-			IsCommercial: -1,
-			TierType:     0,
-			CalcMode:     calcMode,
-			Rate:         rate,
-			FixedFee:     fixedFee,
-			MinFee:       minFee,
-			MaxFee:       maxFee,
-			FeeCurrency:  feeCcy,
-			Priority:     100,
-			EffectiveAt:  effNow,
+
+		// 可选：单笔失败手续费（fee_scene=2，规则编码 FAIL_<product_code>）
+		out.failRuleCode = buildPrefixedProductCode("FAIL_", productCode)
+		failFee, ffErr := parseOptionalDecimal(p.FailFixedFee)
+		if ffErr != nil || failFee.IsNegative() {
+			return out, fmt.Errorf("invalid fail_fixed_fee %q", p.FailFixedFee)
 		}
-		if vErr := governor.ValidateCostRuleSpec(spec); vErr != nil {
-			return out, fmt.Errorf("invalid default cost rule: %v", vErr)
+		if failFee.IsPositive() {
+			spec := governor.CostRuleSpec{
+				RuleCode:     out.failRuleCode,
+				ChannelCode:  ch.ChannelCode,
+				BizType:      bizType,
+				FeeScene:     governor.FeeSceneFailedTx,
+				CardScope:    0,
+				IsCommercial: -1,
+				TierType:     0,
+				CalcMode:     governor.CalcModeFixedOnly,
+				Rate:         decimal.Zero,
+				FixedFee:     failFee,
+				MinFee:       decimal.Zero,
+				MaxFee:       decimal.Zero,
+				Priority:     100,
+				EffectiveAt:  effNow,
+			}
+			if vErr := governor.ValidateCostRuleSpec(spec); vErr != nil {
+				return out, fmt.Errorf("invalid fail cost rule: %v", vErr)
+			}
+			out.hasFailCost = true
+			out.failCostSpec = spec
 		}
-		out.hasCost = true
-		out.costRuleCode = ruleCode
-		out.costSpec = spec
+
+		// 可选：返上游费率 & 返上游固定费（fee_scene=8，规则编码 REBATE_<product_code>）
+		out.rebateRuleCode = buildPrefixedProductCode("REBATE_", productCode)
+		rebateRate, rrErr := parseOptionalDecimal(p.RebateRate)
+		if rrErr != nil {
+			return out, fmt.Errorf("invalid rebate_rate %q", p.RebateRate)
+		}
+		rebateFixed, rfErr := parseOptionalDecimal(p.RebateFixedFee)
+		if rfErr != nil {
+			return out, fmt.Errorf("invalid rebate_fixed_fee %q", p.RebateFixedFee)
+		}
+		if rebateRate.IsPositive() || rebateFixed.IsPositive() {
+			spec := governor.CostRuleSpec{
+				RuleCode:     out.rebateRuleCode,
+				ChannelCode:  ch.ChannelCode,
+				BizType:      bizType,
+				FeeScene:     governor.FeeSceneRebate,
+				CardScope:    0,
+				IsCommercial: -1,
+				TierType:     0,
+				CalcMode:     governor.CalcModeMixed,
+				Rate:         rebateRate,
+				FixedFee:     rebateFixed,
+				MinFee:       decimal.Zero,
+				MaxFee:       decimal.Zero,
+				Priority:     100,
+				EffectiveAt:  effNow,
+			}
+			if vErr := governor.ValidateCostRuleSpec(spec); vErr != nil {
+				return out, fmt.Errorf("invalid rebate rule: %v", vErr)
+			}
+			out.hasRebate = true
+			out.rebateSpec = spec
+		}
+	}
+
+	// 可选：每日启用时间（t_channel_schedule: scope_type=3, action_type=3, schedule_type=1）
+	out.schedCode = buildPrefixedProductCode("SCHED_", productCode)
+	startT := strings.TrimSpace(p.ScheduleStartTime)
+	endT := strings.TrimSpace(p.ScheduleEndTime)
+	tz := strings.TrimSpace(p.ScheduleTimezone)
+	if tz == "" {
+		tz = "Local"
+	}
+	if (startT == "") != (endT == "") {
+		return out, errors.New("schedule_start_time and schedule_end_time must be set together")
+	}
+	if startT == "00:00" && endT == "23:59" {
+		// 00:00~23:59 视为全天 24 小时无时段限制，关闭自定义时段拦截
+		return out, nil
+	}
+	if startT != "" && endT != "" {
+		if vErr := governor.ValidateScheduleSpec(governor.ScheduleSpec{
+			ScheduleCode: out.schedCode,
+			ScheduleName: out.schedCode,
+			ScopeType:    governor.ScheduleScopeProduct,
+			ScopeID:      1, // 预校验占位，落库时填实际产品 ID
+			ActionType:   governor.ScheduleActionOnlyInWindow,
+			ScheduleType: governor.ScheduleTypeDaily,
+			Timezone:     tz,
+			StartTime:    startT,
+			EndTime:      endT,
+		}); vErr != nil {
+			return out, fmt.Errorf("invalid product daily schedule: %v", vErr)
+		}
+		out.hasSchedule = true
+		out.schedStartTime = startT
+		out.schedEndTime = endT
+		out.schedTimezone = tz
 	}
 	return out, nil
+}
+
+func costRuleUnchanged(existing *model.TChannelCostRule, row *model.TChannelCostRule) bool {
+	if existing == nil || row == nil {
+		return false
+	}
+	return existing.Status == row.Status &&
+		existing.BizType == row.BizType &&
+		existing.FeeScene == row.FeeScene &&
+		existing.CalcMode == row.CalcMode &&
+		existing.Rate.Equal(row.Rate) &&
+		existing.FixedFee.Equal(row.FixedFee) &&
+		existing.MinFee.Equal(row.MinFee) &&
+		existing.MaxFee.Equal(row.MaxFee) &&
+		existing.FeeCurrency == row.FeeCurrency
+}
+
+func syncProductCostRule(
+	ctx context.Context,
+	svcCtx *svc.ServiceContext,
+	ch *model.TChannel,
+	accID, prodID, bizType int64,
+	ruleCode string,
+	active bool,
+	spec governor.CostRuleSpec,
+	effNow time.Time,
+	operatorID int64,
+	remark string,
+) (bool, error) {
+	if svcCtx == nil || svcCtx.CostRuleModel == nil || strings.TrimSpace(ruleCode) == "" {
+		return false, nil
+	}
+	existing, err := svcCtx.CostRuleModel.FindOneByRuleCode(ctx, ruleCode)
+	if err != nil && !errors.Is(err, model.ErrNotFound) {
+		return false, status.Errorf(codes.Internal, "query cost rule %q failed: %v", ruleCode, err)
+	}
+	if !active {
+		if existing != nil && existing.Status == 1 {
+			beforeBytes, _ := json.Marshal(existing)
+			existing.Status = 2
+			if updErr := svcCtx.CostRuleModel.Update(ctx, existing); updErr != nil {
+				return false, status.Errorf(codes.Internal, "disable cost rule %q failed: %v", ruleCode, updErr)
+			}
+			if svcCtx.AuditLogModel != nil {
+				afterBytes, _ := json.Marshal(existing)
+				_, _ = svcCtx.AuditLogModel.Insert(ctx, &model.TChannelAuditLog{
+					TargetType:    4, // 4: t_channel_cost_rule
+					TargetId:      existing.Id,
+					ChannelCode:   ch.ChannelCode,
+					Action:        "DELETE",
+					BeforeData:    nullString(string(beforeBytes)),
+					AfterData:     nullString(string(afterBytes)),
+					TriggerSource: 2,
+					OperatorId:    operatorID,
+					Reason:        remark,
+				})
+			}
+			return true, nil
+		}
+		return false, nil
+	}
+	ver := int64(1)
+	if existing != nil {
+		ver = existing.Version + 1
+	}
+	row := &model.TChannelCostRule{
+		RuleCode:         ruleCode,
+		ChannelProductId: prodID,
+		ChannelId:        ch.Id,
+		ChannelCode:      ch.ChannelCode,
+		ChannelAccountId: accID,
+		BizType:          bizType,
+		FeeScene:         spec.FeeScene,
+		CardScope:        0,
+		IsCommercial:     -1,
+		TierType:         0,
+		TierMinAmount:    decimal.Zero,
+		TierMaxAmount:    decimal.Zero,
+		CalcMode:         spec.CalcMode,
+		Rate:             spec.Rate,
+		FixedFee:         spec.FixedFee,
+		MinFee:           spec.MinFee,
+		MaxFee:           spec.MaxFee,
+		FeeCurrency:      spec.FeeCurrency,
+		Priority:         100,
+		EffectiveAt:      effNow,
+		Version:          ver,
+		Status:           1,
+		Remark:           remark,
+	}
+	action := "CREATE"
+	var beforeSnap string
+	if existing == nil {
+		res, insErr := svcCtx.CostRuleModel.Insert(ctx, row)
+		if insErr != nil {
+			return false, status.Errorf(codes.Internal, "insert cost rule %q failed: %v", ruleCode, insErr)
+		}
+		if id, idErr := res.LastInsertId(); idErr == nil {
+			row.Id = id
+		}
+	} else {
+		if costRuleUnchanged(existing, row) {
+			return false, nil
+		}
+		action = "UPDATE"
+		if b, mErr := json.Marshal(existing); mErr == nil {
+			beforeSnap = string(b)
+		}
+		row.Id = existing.Id
+		if updErr := svcCtx.CostRuleModel.Update(ctx, row); updErr != nil {
+			return false, status.Errorf(codes.Internal, "update cost rule %q failed: %v", ruleCode, updErr)
+		}
+	}
+	if svcCtx.AuditLogModel != nil {
+		afterBytes, _ := json.Marshal(row)
+		_, _ = svcCtx.AuditLogModel.Insert(ctx, &model.TChannelAuditLog{
+			TargetType:    4, // 4: t_channel_cost_rule
+			TargetId:      row.Id,
+			ChannelCode:   ch.ChannelCode,
+			Action:        action,
+			BeforeData:    nullString(beforeSnap),
+			AfterData:     nullString(string(afterBytes)),
+			TriggerSource: 2,
+			OperatorId:    operatorID,
+			Reason:        remark,
+		})
+	}
+	return true, nil
+}
+
+func syncProductSchedule(ctx context.Context, svcCtx *svc.ServiceContext, prodID int64, vp validatedSetupProduct) (bool, error) {
+	if svcCtx == nil || svcCtx.ScheduleModel == nil || strings.TrimSpace(vp.schedCode) == "" {
+		return false, nil
+	}
+	existing, err := svcCtx.ScheduleModel.FindOneByScheduleCode(ctx, vp.schedCode)
+	if err != nil && !errors.Is(err, model.ErrNotFound) {
+		return false, status.Errorf(codes.Internal, "query schedule %q failed: %v", vp.schedCode, err)
+	}
+	if !vp.hasSchedule {
+		if existing != nil && existing.Status == 1 {
+			existing.Status = 2
+			if updErr := svcCtx.ScheduleModel.Update(ctx, existing); updErr != nil {
+				return false, status.Errorf(codes.Internal, "disable schedule %q failed: %v", vp.schedCode, updErr)
+			}
+			return true, nil
+		}
+		return false, nil
+	}
+	row := &model.TChannelSchedule{
+		ScheduleCode: vp.schedCode,
+		ScheduleName: vp.productCode + " 每日启用时间",
+		ScopeType:    governor.ScheduleScopeProduct,
+		ScopeId:      prodID,
+		ActionType:   governor.ScheduleActionOnlyInWindow,
+		TargetWeight: 0,
+		ScheduleType: governor.ScheduleTypeDaily,
+		Timezone:     vp.schedTimezone,
+		Weekdays:     "",
+		StartTime:    vp.schedStartTime,
+		EndTime:      vp.schedEndTime,
+		Status:       1,
+		Remark:       "account setup product daily schedule",
+	}
+	if existing == nil {
+		if _, insErr := svcCtx.ScheduleModel.Insert(ctx, row); insErr != nil {
+			return false, status.Errorf(codes.Internal, "insert schedule %q failed: %v", vp.schedCode, insErr)
+		}
+	} else {
+		row.Id = existing.Id
+		if updErr := svcCtx.ScheduleModel.Update(ctx, row); updErr != nil {
+			return false, status.Errorf(codes.Internal, "update schedule %q failed: %v", vp.schedCode, updErr)
+		}
+	}
+	return true, nil
 }
 
 func buildDefaultProductCode(acctCode string, bizType int64, methodCode, currency, countryCode string) string {
@@ -646,7 +1068,11 @@ func buildDefaultProductCode(acctCode string, bizType int64, methodCode, currenc
 }
 
 func buildDefaultCostRuleCode(productCode string) string {
-	code := "DEFAULT_" + strings.ToUpper(strings.TrimSpace(productCode))
+	return buildPrefixedProductCode("DEFAULT_", productCode)
+}
+
+func buildPrefixedProductCode(prefix, productCode string) string {
+	code := prefix + strings.ToUpper(strings.TrimSpace(productCode))
 	if len(code) > 64 {
 		return code[:64]
 	}

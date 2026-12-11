@@ -66,8 +66,12 @@ type (
 		PollingMax            decimal.Decimal `db:"polling_max"`              // 轮循-通道余额最高水位(代收达上限自动切走, 0不限)
 		PollingRoundLimit     decimal.Decimal `db:"polling_round_limit"`      // 轮循-单轮累计切量金额上限(0不限)
 		PollingForceDrain     int64           `db:"polling_force_drain"`      // 轮循-代付是否强制优先消耗至最低水位(0:否; 1:是)
-		LinkedPayoutAccountId int64           `db:"linked_payout_account_id"` // 代收账户关联的同上游代付账户ID(用于优先代付消水)
-		Status                int64           `db:"status"`                   // 状态(1:启用; 2:熔断降级; 3:禁用)
+		LinkedPayoutAccountId  int64           `db:"linked_payout_account_id"`  // 代收账户关联的同上游代付账户ID(用于优先代付消水)
+		SyncOrderEnabled       int64           `db:"sync_order_enabled"`        // 是否开启定时同步订单状态(0:关闭; 1:开启)
+		SyncOrderIntervalSec   int64           `db:"sync_order_interval_sec"`   // 定时同步订单状态间隔秒数(0表示按系统默认策略)
+		SyncBalanceEnabled     int64           `db:"sync_balance_enabled"`      // 是否开启定时同步通道余额(0:关闭; 1:开启)
+		SyncBalanceIntervalSec int64           `db:"sync_balance_interval_sec"` // 定时同步通道余额间隔秒数(0表示按系统默认策略)
+		Status                 int64           `db:"status"`                    // 状态(1:启用; 2:熔断降级; 3:禁用)
 		Remark                string          `db:"remark"`                   // 备注
 		CreatedAt             time.Time       `db:"created_at"`               // 创建时间(UTC)
 		UpdatedAt             time.Time       `db:"updated_at"`               // 更新时间(UTC)
@@ -137,8 +141,8 @@ func (m *defaultTChannelAccountModel) Insert(ctx context.Context, data *TChannel
 	tChannelAccountAccountCodeKey := fmt.Sprintf("%s%v", cacheTChannelAccountAccountCodePrefix, data.AccountCode)
 	tChannelAccountIdKey := fmt.Sprintf("%s%v", cacheTChannelAccountIdPrefix, data.Id)
 	ret, err := m.ExecCtx(ctx, func(ctx context.Context, conn sqlx.SqlConn) (result sql.Result, err error) {
-		query := fmt.Sprintf("insert into %s (%s) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", m.table, tChannelAccountRowsExpectAutoSet)
-		return conn.ExecCtx(ctx, query, data.AccountCode, data.ChannelId, data.ChannelCode, data.AccountName, data.Mid, data.MccWhitelist, data.CredentialsCiphertext, data.ExtraConfig, data.EgressProxy, data.DomainPoolId, data.ProxyPoolId, data.SettlementCurrency, data.DailyLimit, data.MonthlyLimit, data.LimitCurrency, data.LimitTimezone, data.Weight, data.PollingMin, data.PollingMax, data.PollingRoundLimit, data.PollingForceDrain, data.LinkedPayoutAccountId, data.Status, data.Remark)
+		query := fmt.Sprintf("insert into %s (%s) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", m.table, tChannelAccountRowsExpectAutoSet)
+		return conn.ExecCtx(ctx, query, data.AccountCode, data.ChannelId, data.ChannelCode, data.AccountName, data.Mid, data.MccWhitelist, data.CredentialsCiphertext, data.ExtraConfig, data.EgressProxy, data.DomainPoolId, data.ProxyPoolId, data.SettlementCurrency, data.DailyLimit, data.MonthlyLimit, data.LimitCurrency, data.LimitTimezone, data.Weight, data.PollingMin, data.PollingMax, data.PollingRoundLimit, data.PollingForceDrain, data.LinkedPayoutAccountId, data.SyncOrderEnabled, data.SyncOrderIntervalSec, data.SyncBalanceEnabled, data.SyncBalanceIntervalSec, data.Status, data.Remark)
 	}, tChannelAccountAccountCodeKey, tChannelAccountIdKey)
 	return ret, err
 }
@@ -153,7 +157,7 @@ func (m *defaultTChannelAccountModel) Update(ctx context.Context, newData *TChan
 	tChannelAccountIdKey := fmt.Sprintf("%s%v", cacheTChannelAccountIdPrefix, data.Id)
 	_, err = m.ExecCtx(ctx, func(ctx context.Context, conn sqlx.SqlConn) (result sql.Result, err error) {
 		query := fmt.Sprintf("update %s set %s where `id` = ?", m.table, tChannelAccountRowsWithPlaceHolder)
-		return conn.ExecCtx(ctx, query, newData.AccountCode, newData.ChannelId, newData.ChannelCode, newData.AccountName, newData.Mid, newData.MccWhitelist, newData.CredentialsCiphertext, newData.ExtraConfig, newData.EgressProxy, newData.DomainPoolId, newData.ProxyPoolId, newData.SettlementCurrency, newData.DailyLimit, newData.MonthlyLimit, newData.LimitCurrency, newData.LimitTimezone, newData.Weight, newData.PollingMin, newData.PollingMax, newData.PollingRoundLimit, newData.PollingForceDrain, newData.LinkedPayoutAccountId, newData.Status, newData.Remark, newData.Id)
+		return conn.ExecCtx(ctx, query, newData.AccountCode, newData.ChannelId, newData.ChannelCode, newData.AccountName, newData.Mid, newData.MccWhitelist, newData.CredentialsCiphertext, newData.ExtraConfig, newData.EgressProxy, newData.DomainPoolId, newData.ProxyPoolId, newData.SettlementCurrency, newData.DailyLimit, newData.MonthlyLimit, newData.LimitCurrency, newData.LimitTimezone, newData.Weight, newData.PollingMin, newData.PollingMax, newData.PollingRoundLimit, newData.PollingForceDrain, newData.LinkedPayoutAccountId, newData.SyncOrderEnabled, newData.SyncOrderIntervalSec, newData.SyncBalanceEnabled, newData.SyncBalanceIntervalSec, newData.Status, newData.Remark, newData.Id)
 	}, tChannelAccountAccountCodeKey, tChannelAccountIdKey)
 	return err
 }

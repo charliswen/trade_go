@@ -144,13 +144,13 @@ function TradeLogPanel({ log }: { log?: ChannelTradeLogInfo | null }) {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div>
               <div className="mb-1 text-[11px] font-medium text-slate-500">请求报文 (req_payload)</div>
-              <pre className="max-h-64 overflow-auto rounded-lg bg-slate-900 p-3 text-[11px] leading-relaxed text-slate-100 font-mono">
+              <pre className="max-h-64 overflow-auto rounded-apple-md bg-apple-surface-tile-1 p-3 text-[11px] leading-relaxed text-apple-body-on-dark font-mono">
                 {prettyPayload(log.req_payload)}
               </pre>
             </div>
             <div>
               <div className="mb-1 text-[11px] font-medium text-slate-500">响应报文 (resp_payload)</div>
-              <pre className="max-h-64 overflow-auto rounded-lg bg-slate-900 p-3 text-[11px] leading-relaxed text-emerald-100 font-mono">
+              <pre className="max-h-64 overflow-auto rounded-apple-md bg-apple-surface-tile-1 p-3 text-[11px] leading-relaxed text-emerald-100 font-mono">
                 {prettyPayload(log.resp_payload)}
               </pre>
             </div>
@@ -842,10 +842,10 @@ export function ChannelTestPage() {
           type="button"
           onClick={() => setMode('direct')}
           className={cn(
-            'flex-1 flex items-center justify-between rounded-xl px-4 py-3 text-left transition-colors border',
+            'flex-1 flex items-center justify-between rounded-apple-pill px-5 py-3 text-left transition-colors border cursor-pointer',
             mode === 'direct'
-              ? 'border-slate-900 bg-slate-900 text-white'
-              : 'border-transparent bg-slate-50 text-slate-700 hover:bg-slate-100',
+              ? 'border-apple-ink bg-apple-ink text-apple-on-dark'
+              : 'border-transparent bg-apple-surface-pearl text-apple-ink-muted-80 hover:bg-apple-canvas-parchment',
           )}
         >
           <div>
@@ -864,10 +864,10 @@ export function ChannelTestPage() {
           type="button"
           onClick={() => setMode('merchant')}
           className={cn(
-            'flex-1 flex items-center justify-between rounded-xl px-4 py-3 text-left transition-colors border',
+            'flex-1 flex items-center justify-between rounded-apple-pill px-5 py-3 text-left transition-colors border cursor-pointer',
             mode === 'merchant'
-              ? 'border-slate-900 bg-slate-900 text-white'
-              : 'border-transparent bg-slate-50 text-slate-700 hover:bg-slate-100',
+              ? 'border-apple-ink bg-apple-ink text-apple-on-dark'
+              : 'border-transparent bg-apple-surface-pearl text-apple-ink-muted-80 hover:bg-apple-canvas-parchment',
           )}
         >
           <div>
@@ -1166,7 +1166,7 @@ export function ChannelTestPage() {
                             href={directPayinResp.result.pay_url}
                             target="_blank"
                             rel="noreferrer"
-                            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800"
+                            className="inline-flex items-center gap-1.5 rounded-apple-pill bg-apple-primary px-3.5 py-1.5 text-xs font-semibold text-apple-on-primary hover:bg-apple-primary-focus active:scale-95 transition-all"
                           >
                             <ExternalLink className="h-3.5 w-3.5" />
                             打开收银台链接
@@ -1361,7 +1361,7 @@ export function ChannelTestPage() {
                             href={directPayoutResp.result.claim_url}
                             target="_blank"
                             rel="noreferrer"
-                            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800"
+                            className="inline-flex items-center gap-1.5 rounded-apple-pill bg-apple-primary px-3.5 py-1.5 text-xs font-semibold text-apple-on-primary hover:bg-apple-primary-focus active:scale-95 transition-all"
                           >
                             <ExternalLink className="h-3.5 w-3.5" />
                             打开领取链接
@@ -1833,7 +1833,7 @@ export function ChannelTestPage() {
                         href={(currentMchOrder as PayinOrderInfo).pay_url}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800"
+                        className="inline-flex items-center gap-1.5 rounded-apple-pill bg-apple-primary px-3.5 py-1.5 text-xs font-semibold text-apple-on-primary hover:bg-apple-primary-focus active:scale-95 transition-all"
                       >
                         <ExternalLink className="h-3.5 w-3.5" />
                         打开收银台链接
@@ -1844,7 +1844,7 @@ export function ChannelTestPage() {
                         href={(currentMchOrder as PayoutOrderInfo).draw_url}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800"
+                        className="inline-flex items-center gap-1.5 rounded-apple-pill bg-apple-primary px-3.5 py-1.5 text-xs font-semibold text-apple-on-primary hover:bg-apple-primary-focus active:scale-95 transition-all"
                       >
                         <ExternalLink className="h-3.5 w-3.5" />
                         打开领取链接

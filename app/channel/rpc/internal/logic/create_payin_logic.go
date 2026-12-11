@@ -106,7 +106,7 @@ func (l *CreatePayinLogic) CreatePayin(in *pb.CreatePayinReq) (*pb.CreatePayinRe
 	stdStatus, normErr := normalizeUpstreamError(l.ctx, l.svcCtx, in.ChannelCode, 1, rawCode, stdStatus, adapterErr)
 	healthy := isChannelCallHealthy(callErr, stdStatus, normErr)
 	recordCircuitOutcome(l.ctx, l.Logger, l.svcCtx, 1, in.ChannelCode, in.AccountCode, healthy, upstreamMs)
-	recordAcceptedQuotaUsage(l.ctx, l.Logger, l.svcCtx, in.AccountCode, stdStatus, amt)
+	recordAcceptedQuotaUsage(l.ctx, l.Logger, l.svcCtx, in.AccountCode, 1, in.MethodCode, in.CountryCode, in.Currency, stdStatus, amt)
 
 	// T4: 响应解析完成时刻；若上游耗时达到阈值则标记 is_timeout=1 供监控告警使用
 	t4 := time.Now().UTC()

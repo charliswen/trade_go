@@ -151,10 +151,14 @@ type RouteInput struct {
 
 // 路由规则调度策略常量（与 t_route_rule.strategy 严格对齐）。
 const (
-	RouteStrategyPriority    int64 = 1 // 优先级容灾（Sort ASC -> Priority ASC -> Weight DESC）
-	RouteStrategyWeighted    int64 = 2 // 加权分流（EffectiveWeight DESC -> Sort ASC）
-	RouteStrategyLowestCost  int64 = 3 // 成本最低优先（EstimatedFee ASC -> Sort ASC）
-	RouteStrategySuccessRate int64 = 4 // 成功率优先（SuccessRate DESC -> Sort ASC）
+	RouteStrategyPriority         int64 = 1 // 主备顺序容灾（Sort ASC -> Priority ASC -> Weight DESC）
+	RouteStrategyWeighted         int64 = 2 // 加权分流（SWRR 平滑加权轮询）
+	RouteStrategyLowestCost       int64 = 3 // 成本最低优先（EstimatedFee ASC -> Sort ASC）
+	RouteStrategySuccessRate      int64 = 4 // 成功率优先（SuccessRate DESC -> Sort ASC）
+	RouteStrategyRoundRobin       int64 = 5 // 顺序轮询（均匀轮流调度）
+	RouteStrategyLowestLatency    int64 = 6 // 延迟最低优先（AvgLatencyMs ASC -> Sort ASC）
+	RouteStrategyConsecFailSwitch int64 = 7 // 连续失败切换（连败达阈值自动切备通道）
+	RouteStrategyBalanceFirst     int64 = 8 // 通道余额优先（代付专用：优先高可用余额）
 )
 
 // ProductCandidate 描述一个已启用且待评估的“通道 + MID 账号 + 产品档位”候选单元。
@@ -181,8 +185,25 @@ type ProductCandidate struct {
 	FixedAmountsCSV          string
 	DefaultWeight            int64
 	ForcedWeight             *int64          // 非 nil 时由维护/熔断降权强制覆写权重（高于规则与策略权重）
+	ScheduleDegradeWeight    *int64          // 非 nil 时表示定时切量窗口降权值（由 skip_off_hours 开关控制是否生效）
+	CircuitDegradeWeight     *int64          // 非 nil 时表示熔断/半开降权值（由 skip_open_cb 开关控制是否生效）
 	EstimatedFee             decimal.Decimal // 预估通道单笔成本（仅策略 3 成本优先使用）
-	SuccessRate              decimal.Decimal // 近期成功率 0~1（仅策略 4 成功率优先使用，零值视为 1）
+	SuccessRate              decimal.Decimal // 近期成功率 0~1（策略 4 及规则级独立熔断使用，零采样视为 1）
+	SampleCount              int64           // 滑动窗口近期样本笔数
+	AvgLatencyMs             int64           // 近期平均上游响应耗时 ms（策略 6 延迟最低优先使用）
+	ConsecFails              int64           // 当前连续失败笔数（策略 7 连续失败切换使用）
+	AvailableBalance         decimal.Decimal // 上游可用余额（策略 8 通道余额优先使用）
+	HasBalance               bool            // 是否存在有效的实时余额快照
+	CircuitOpen              bool            // 是否处于熔断 OPEN 或半开配额耗尽状态
+	CircuitReason            string          // 熔断拦截原因
+	LimitExceeded            bool            // 是否已超账号日/月限额或产品日限额
+	LimitReason              string          // 限额超限原因
+	OffHoursBlocked          bool            // 是否处于定时维护停用窗口或非营业时段
+	OffHoursReason           string          // 营业时间/维护窗口拦截原因
+	LowBalanceBlocked        bool            // 代付水位或余额是否不足以覆盖本笔出款
+	LowBalanceReason         string          // 余额不足拦截原因
+	ScopeBlocked             bool            // 是否超出通道 ∩ 适配器 ∩ 支付方式三方能力交集
+	ScopeReason              string          // 三方能力交集拦截原因
 	DrainPriority            bool            // 代付命中余额高水位/强消水时为 true，优先调度以压低上游沉淀资金
 	ChannelEnabled           bool
 	AccountEnabled           bool
@@ -215,20 +236,24 @@ type RouteRuleTargetSpec struct {
 
 // RouteRuleSpec 描述单条启用中的路由规则及其目标池。
 type RouteRuleSpec struct {
-	RuleID         int64
-	RuleCode       string
-	TargetType     int64 // 1:全局 2:分组 3:商户 4:应用
-	TargetID       int64
-	MethodCode     string
-	CountryCode    string
-	Currency       string
-	CardBINPrefix  string
-	MinAmount      decimal.Decimal
-	MaxAmount      decimal.Decimal
-	Strategy       int64 // 1:优先级容灾; 2:加权分流; 3:成本最低优先; 4:成功率优先
-	EnableFailover bool
-	Priority       int64
-	Targets        []RouteRuleTargetSpec
+	RuleID          int64
+	RuleCode        string
+	RuleName        string
+	PolicyID        int64 // >0 表示隶属于策略模板 t_route_policy.id；0 表示独立规则/商户组专属路由
+	TargetType      int64 // 1:全局 2:分组 3:商户 4:应用
+	TargetID        int64
+	MethodCode      string
+	CountryCode     string
+	Currency        string
+	CardBINPrefix   string
+	MinAmount       decimal.Decimal
+	MaxAmount       decimal.Decimal
+	Strategy        int64           // 1:主备顺序容灾 2:加权分流 3:成本最低 4:成功率优先 5:顺序轮询 6:延迟最低 7:连续失败切换 8:通道余额优先
+	EnableFailover  bool
+	CustomCbRate    decimal.Decimal // 规则级独立熔断成功率下限(0~1，0 表示走全局默认)
+	ConsecSwitchCnt int64           // 连续失败切换阈值笔数(Strategy=7 生效)
+	Priority        int64
+	Targets         []RouteRuleTargetSpec
 }
 
 // SelectedCandidate 表示通过全部规则过滤并排序后的最终路由候选通道产品。
@@ -243,10 +268,14 @@ type SelectedCandidate struct {
 	ReturnDomain             string
 	SupportPartialAutoRefund bool
 	AllowFailover            bool
+	MaxFailoverRetries       int32  // 最多自动切备次数（<=0 表示不限制或按候选池长度）
 	EffectiveWeight          int64
 	SortOrder                int64
 	ProductPriority          int64
 	MatchedRuleCode          string
+	MatchedPolicyCode        string
+	MatchedPolicyName        string
+	DispatchStrategy         int64
 	PolicyScope              string // MERCHANT / GROUP / AGENT / GLOBAL
 	DrainPriority            bool   // 代付是否命中高水位优先消水调度
 }

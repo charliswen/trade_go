@@ -26,10 +26,12 @@ import {
   Label,
   Modal,
   PaginationBar,
+  PercentInput,
   Select,
   Textarea,
   type BadgeTone,
 } from '@/components/ui';
+import { isValidPercentInput, percentInputToDecimal } from '@/lib/percent';
 
 const BATCH_STATUS_META: Record<number, { label: string; tone: BadgeTone }> = {
   1: { label: '待审批', tone: 'amber' },
@@ -99,7 +101,7 @@ export function MerchantBatchTasksPanel({
   const [feeCountryCode, setFeeCountryCode] = useState('BR');
   const [feeCurrency, setFeeCurrency] = useState('BRL');
   const [feeCalcMode, setFeeCalcMode] = useState(1);
-  const [feeRate, setFeeRate] = useState('0.025');
+  const [feeRate, setFeeRate] = useState('2.5');
   const [feeFixed, setFeeFixed] = useState('0');
 
   // 代收专属：结算策略
@@ -112,7 +114,7 @@ export function MerchantBatchTasksPanel({
   // 代付专属：风控与扣款策略
   const [payoutCurrency, setPayoutCurrency] = useState('BRL');
   const [deductMode, setDeductMode] = useState(1);
-  const [balanceRatioLimit, setBalanceRatioLimit] = useState('1');
+  const [balanceRatioLimit, setBalanceRatioLimit] = useState('100');
   const [dupCheckSec, setDupCheckSec] = useState(60);
   const [confirmThreshold, setConfirmThreshold] = useState('0');
 
@@ -228,13 +230,17 @@ export function MerchantBatchTasksPanel({
       };
     }
     if (selectedFields.includes('fee_rule')) {
+      if (!isValidPercentInput(feeRate)) {
+        setCreateError('比例费率须为非负数字（如 2.5 表示 2.5%）');
+        return;
+      }
       payload.fee_rule = {
         fee_scene: feeScene,
         method_code: feeMethodCode.trim().toUpperCase(),
         country_code: feeCountryCode.trim().toUpperCase(),
         currency: feeCurrency.trim().toUpperCase(),
         calc_mode: feeCalcMode,
-        rate: feeRate.trim() || '0',
+        rate: percentInputToDecimal(feeRate, '0'),
         fixed_fee: feeFixed.trim() || '0',
       };
     }
@@ -248,10 +254,14 @@ export function MerchantBatchTasksPanel({
       };
     }
     if (createBizType === 2 && selectedFields.includes('payout_policy')) {
+      if (!isValidPercentInput(balanceRatioLimit, { min: 0, max: 100, gtMin: true })) {
+        setCreateError('余额比例上限须在 0~100 之间（如 100 表示 100%）');
+        return;
+      }
       payload.payout_policy = {
         currency: payoutCurrency.trim().toUpperCase(),
         deduct_mode: deductMode,
-        balance_ratio_limit: balanceRatioLimit.trim() || '1',
+        balance_ratio_limit: percentInputToDecimal(balanceRatioLimit, '1'),
         dup_check_interval_sec: dupCheckSec,
         confirm_amount_threshold: confirmThreshold.trim() || '0',
       };
@@ -713,8 +723,8 @@ export function MerchantBatchTasksPanel({
                   </Select>
                 </div>
                 <div>
-                  <Label>比例费率 (如 0.025)</Label>
-                  <Input value={feeRate} onChange={(e) => setFeeRate(e.target.value)} className="font-mono" />
+                  <Label>比例费率</Label>
+                  <PercentInput value={feeRate} onChange={(e) => setFeeRate(e.target.value)} placeholder="如 2.5" />
                 </div>
                 <div>
                   <Label>单笔固定费</Label>
@@ -787,8 +797,8 @@ export function MerchantBatchTasksPanel({
                   </Select>
                 </div>
                 <div>
-                  <Label>余额比例上限 (0~1)</Label>
-                  <Input value={balanceRatioLimit} onChange={(e) => setBalanceRatioLimit(e.target.value)} className="font-mono" />
+                  <Label>余额比例上限</Label>
+                  <PercentInput value={balanceRatioLimit} onChange={(e) => setBalanceRatioLimit(e.target.value)} placeholder="如 100" />
                 </div>
                 <div>
                   <Label>同收款账号防重(秒)</Label>

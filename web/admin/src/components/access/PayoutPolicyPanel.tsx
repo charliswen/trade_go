@@ -6,7 +6,8 @@ import {
   type MerchantAppInfo,
   type PayoutMerchantPolicyInfo,
 } from '@/lib/api';
-import { Alert, Badge, Button, Card, Input, Label, Modal, PaginationBar, Select, useClientPagination } from '@/components/ui';
+import { Alert, Badge, Button, Card, Input, Label, Modal, PaginationBar, PercentInput, Select, useClientPagination } from '@/components/ui';
+import { decimalToPercentInput, isValidPercentInput, percentInputToDecimal } from '@/lib/percent';
 import { formatAppScopeLabel, PAYOUT_DEDUCT_MODE_LABELS } from './constants';
 
 export function PayoutPolicyPanel({
@@ -40,7 +41,7 @@ export function PayoutPolicyPanel({
   const [appId, setAppId] = useState<number>(0);
   const [currency, setCurrency] = useState('');
   const [deductMode, setDeductMode] = useState<number>(1);
-  const [balanceRatioLimit, setBalanceRatioLimit] = useState('1.0000');
+  const [balanceRatioLimit, setBalanceRatioLimit] = useState('100');
   const [dupCheckIntervalSec, setDupCheckIntervalSec] = useState('60');
   const [confirmAmountThreshold, setConfirmAmountThreshold] = useState('0');
   const [burstWindowSec, setBurstWindowSec] = useState('5');
@@ -81,7 +82,7 @@ export function PayoutPolicyPanel({
     setAppId(item?.app_id ?? 0);
     setCurrency(item?.currency ?? '');
     setDeductMode(item?.deduct_mode ?? 1);
-    setBalanceRatioLimit(item?.balance_ratio_limit || '1.0000');
+    setBalanceRatioLimit(decimalToPercentInput(item?.balance_ratio_limit || '1', true) || '100');
     setDupCheckIntervalSec(String(item?.dup_check_interval_sec ?? 60));
     setConfirmAmountThreshold(item?.confirm_amount_threshold || '0');
     setBurstWindowSec(String(item?.burst_window_sec ?? 5));
@@ -99,6 +100,10 @@ export function PayoutPolicyPanel({
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isValidPercentInput(balanceRatioLimit, { min: 0, max: 100, gtMin: true })) {
+      setFormError('可用余额最大比例须在 0~100 之间（如 100 表示 100%）');
+      return;
+    }
     setSaving(true);
     setFormError('');
     try {
@@ -107,7 +112,7 @@ export function PayoutPolicyPanel({
         app_id: appId,
         currency: currency.trim().toUpperCase(),
         deduct_mode: deductMode,
-        balance_ratio_limit: balanceRatioLimit.trim() || '1.0000',
+        balance_ratio_limit: percentInputToDecimal(balanceRatioLimit, '1'),
         dup_check_interval_sec: Number(dupCheckIntervalSec) || 0,
         confirm_amount_threshold: confirmAmountThreshold.trim() || '0',
         burst_window_sec: Number(burstWindowSec) || 5,
@@ -241,7 +246,7 @@ export function PayoutPolicyPanel({
                   <div className="rounded-lg bg-slate-50 border border-slate-200/70 p-2.5">
                     <div className="text-slate-500">余额可用比例 / 同卡防重</div>
                     <div className="font-mono font-medium text-slate-900 mt-0.5">
-                      {Number(p.balance_ratio_limit || 1) * 100}% · {p.dup_check_interval_sec ?? 0}s
+                      {decimalToPercentInput(p.balance_ratio_limit || '1', true) || '100'}% · {p.dup_check_interval_sec ?? 0}s
                     </div>
                   </div>
                   <div className="rounded-lg bg-slate-50 border border-slate-200/70 p-2.5">
@@ -345,12 +350,11 @@ export function PayoutPolicyPanel({
             </div>
 
             <div>
-              <Label>可用余额最大比例 (0~1)</Label>
-              <Input
+              <Label>可用余额最大比例</Label>
+              <PercentInput
                 value={balanceRatioLimit}
                 onChange={(e) => setBalanceRatioLimit(e.target.value)}
-                placeholder="1.0000"
-                className="font-mono"
+                placeholder="如 100"
               />
             </div>
             <div>

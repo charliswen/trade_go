@@ -8,9 +8,11 @@ import {
   type AdapterMetadata,
   type ChannelInfo,
   type ChannelPolicyInfo,
+  type ChannelProductInfo,
   type MerchantAppInfo,
   type PaymentMethodInfo,
 } from '@/lib/api';
+import { formatCountryLabel } from '@/config/countries';
 import { Alert, Badge, Button, Card, CountrySelect, Input, Label, Modal, PaginationBar, Select, useClientPagination } from '@/components/ui';
 import { formatAppScopeLabel, RULE_STATUS_META } from './constants';
 
@@ -52,6 +54,7 @@ export function AccessProductsPanel({
   const [statusFilter, setStatusFilter] = useState<number>(0);
 
   const [boundPolicies, setBoundPolicies] = useState<ChannelPolicyInfo[]>([]);
+  const [channelProducts, setChannelProducts] = useState<ChannelProductInfo[]>([]);
   const [channels, setChannels] = useState<ChannelInfo[]>([]);
   const [adapters, setAdapters] = useState<AdapterMetadata[]>([]);
   const [loadingPolicies, setLoadingPolicies] = useState(false);
@@ -97,11 +100,12 @@ export function AccessProductsPanel({
             .map((v) => Number(v))
             .filter((id) => Number.isFinite(id) && id > 0)
         : [];
-      const [merchantPolicyRes, channelsRes, adaptersRes, ...groupPolicyResults] =
+      const [merchantPolicyRes, channelsRes, adaptersRes, productsRes, ...groupPolicyResults] =
         await Promise.allSettled([
           adminApi.listChannelPolicies({ target_type: 1, target_id: merchantId, biz_type: bizType }),
           adminApi.listChannels({ page: 1, page_size: 100 }),
           adminApi.listAdapters(),
+          adminApi.listChannelProducts({ biz_type: bizType, status: 1 }),
           ...groupIds.map((gid) =>
             adminApi.listChannelPolicies({ target_type: 2, target_id: gid, biz_type: bizType }),
           ),
@@ -124,6 +128,9 @@ export function AccessProductsPanel({
       }
       if (adaptersRes.status === 'fulfilled') {
         setAdapters(adaptersRes.value.items ?? []);
+      }
+      if (productsRes.status === 'fulfilled') {
+        setChannelProducts(productsRes.value.items ?? []);
       }
     } finally {
       setLoadingPolicies(false);
@@ -318,13 +325,137 @@ export function AccessProductsPanel({
     [computeAvailableCurrencies, methodCode, appId],
   );
 
+  const computeCountryScope = useCallback(
+    (targetMethodCode: string, targetCurrency: string, targetAppId: number) => {
+      const targetMethod = targetMethodCode.trim().toUpperCase();
+      const targetCcy = targetCurrency.trim().toUpperCase();
+      if (!targetMethod) {
+        return { allowGlobal: true, allowedCodes: [] as string[], hasMatchedPolicies: false };
+      }
+
+      const productById = new Map<number, ChannelProductInfo>();
+      const productByCode = new Map<string, ChannelProductInfo>();
+      for (const prod of channelProducts) {
+        if (prod.id) productById.set(prod.id, prod);
+        if (prod.product_code) productByCode.set(prod.product_code.trim().toUpperCase(), prod);
+      }
+
+      const channelMap = new Map<string, ChannelInfo>();
+      for (const ch of channels) {
+        if (ch.channel_code) channelMap.set(ch.channel_code.trim().toUpperCase(), ch);
+      }
+
+      const adapterMap = new Map<string, AdapterMetadata>();
+      for (const adp of adapters) {
+        if (adp.code) adapterMap.set(adp.code.trim().toUpperCase(), adp);
+      }
+
+      const matchedPolicies = boundPolicies.filter((p) => {
+        const appOk =
+          targetAppId === 0 || (p.app_id ?? 0) === 0 || p.app_id === targetAppId;
+        if (!appOk) return false;
+
+        const pMethod = p.method_code?.trim().toUpperCase();
+        const chCode = p.channel_code?.trim().toUpperCase();
+        const ch = chCode ? channelMap.get(chCode) : undefined;
+        const adp = ch?.adapter_code ? adapterMap.get(ch.adapter_code.trim().toUpperCase()) : undefined;
+
+        const methodOk = pMethod
+          ? pMethod === targetMethod
+          : Boolean(
+              adp?.trade_ways?.some(
+                (w) => w.biz_type === bizType && w.method_code.trim().toUpperCase() === targetMethod,
+              ),
+            );
+        if (!methodOk) return false;
+
+        if (!targetCcy) return true;
+        const pCcy = p.currency?.trim().toUpperCase();
+        if (pCcy) return pCcy === '*' || pCcy === targetCcy;
+
+        const way = adp?.trade_ways?.find(
+          (w) => w.biz_type === bizType && w.method_code.trim().toUpperCase() === targetMethod,
+        );
+        const wayCurs = (way?.supported_currencies ?? []).map((c) => c.trim().toUpperCase()).filter(Boolean);
+        return wayCurs.length === 0 || wayCurs.includes('*') || wayCurs.includes(targetCcy);
+      });
+
+      if (matchedPolicies.length === 0) {
+        return { allowGlobal: false, allowedCodes: [] as string[], hasMatchedPolicies: false };
+      }
+
+      let allowGlobal = false;
+      const codes = new Set<string>();
+
+      for (const p of matchedPolicies) {
+        const prod =
+          (p.channel_product_id ? productById.get(p.channel_product_id) : undefined) ??
+          (p.product_code ? productByCode.get(p.product_code.trim().toUpperCase()) : undefined);
+
+        if (prod) {
+          const cc = (prod.country_code ?? '').trim().toUpperCase();
+          if (!cc || cc === '*') {
+            allowGlobal = true;
+          } else {
+            codes.add(cc);
+          }
+          continue;
+        }
+
+        const chCode = p.channel_code?.trim().toUpperCase();
+        const ch = chCode ? channelMap.get(chCode) : undefined;
+        const adp = ch?.adapter_code ? adapterMap.get(ch.adapter_code.trim().toUpperCase()) : undefined;
+        const way = adp?.trade_ways?.find(
+          (w) => w.biz_type === bizType && w.method_code.trim().toUpperCase() === targetMethod,
+        );
+        const fallbackCountries =
+          way?.supported_countries && way.supported_countries.length > 0
+            ? way.supported_countries
+            : (ch?.supported_countries ?? []);
+
+        const normalizedList = fallbackCountries.map((c) => c.trim().toUpperCase()).filter(Boolean);
+        if (normalizedList.length === 0 || normalizedList.includes('*')) {
+          allowGlobal = true;
+        } else {
+          for (const cc of normalizedList) {
+            codes.add(cc);
+          }
+        }
+      }
+
+      return { allowGlobal, allowedCodes: Array.from(codes), hasMatchedPolicies: true };
+    },
+    [boundPolicies, channelProducts, channels, adapters, bizType],
+  );
+
+  const countryScope = useMemo(
+    () => computeCountryScope(methodCode, currency, appId),
+    [computeCountryScope, methodCode, currency, appId],
+  );
+
   const handleMethodChange = (nextMethod: string) => {
     setMethodCode(nextMethod);
-    if (!nextMethod.trim()) return;
-    const allowedForNext = computeAvailableCurrencies(nextMethod, appId);
-    const currentCcy = currency.trim().toUpperCase();
-    if (currentCcy && !allowedForNext.includes(currentCcy)) {
-      setCurrency('');
+    let nextCcy = currency.trim().toUpperCase();
+    if (nextMethod.trim()) {
+      const allowedForNext = computeAvailableCurrencies(nextMethod, appId);
+      if (nextCcy && !allowedForNext.includes(nextCcy)) {
+        nextCcy = '';
+        setCurrency('');
+      }
+    }
+    const nextCountryScope = computeCountryScope(nextMethod, nextCcy, appId);
+    const curCountry = countryCode.trim().toUpperCase();
+    if (!nextCountryScope.allowGlobal && curCountry && !nextCountryScope.allowedCodes.includes(curCountry)) {
+      setCountryCode('');
+    }
+  };
+
+  const handleCurrencyChange = (nextCurrency: string) => {
+    setCurrency(nextCurrency);
+    const nextCountryScope = computeCountryScope(methodCode, nextCurrency, appId);
+    const curCountry = countryCode.trim().toUpperCase();
+    if (!nextCountryScope.allowGlobal && curCountry && !nextCountryScope.allowedCodes.includes(curCountry)) {
+      setCountryCode('');
     }
   };
 
@@ -381,6 +512,14 @@ export function AccessProductsPanel({
     }
   }, [editOpen, editingId, loadingPolicies, methodCode, availableMethods]);
 
+  useEffect(() => {
+    if (!editOpen || editingId || loadingPolicies || !methodCode.trim()) return;
+    const normalized = countryCode.trim().toUpperCase();
+    if (!countryScope.allowGlobal && normalized && !countryScope.allowedCodes.includes(normalized)) {
+      setCountryCode('');
+    }
+  }, [editOpen, editingId, loadingPolicies, methodCode, countryCode, countryScope]);
+
   const openModal = (item?: AccessMerchantProductInfo) => {
     void loadBoundChannelData();
     void onRefreshMerchant?.();
@@ -411,7 +550,7 @@ export function AccessProductsPanel({
           ? '请先在「通道策略」为当前商户接入上游通道后再配置产品'
           : availableMethods.length === 0
             ? '当前条件下暂无可用支付方式，请调整币种或在「通道策略」补充接入'
-            : '请选择支付方式码',
+            : '请选择支付方式',
       );
       return;
     }
@@ -423,6 +562,10 @@ export function AccessProductsPanel({
             ? '请先在「通道策略」接入支持当前商户开通币种的上游通道后再配置产品'
             : '请选择交易币种',
       );
+      return;
+    }
+    if (!countryScope.allowGlobal && countryScope.allowedCodes.length > 0 && !countryCode.trim()) {
+      setFormError('请选择适用国家');
       return;
     }
     setSaving(true);
@@ -657,7 +800,7 @@ export function AccessProductsPanel({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
-              <Label required>支付方式码</Label>
+              <Label required>支付方式</Label>
               <Select
                 value={methodCode}
                 onChange={(e) => handleMethodChange(e.target.value)}
@@ -727,7 +870,7 @@ export function AccessProductsPanel({
               <Label required>交易币种</Label>
               <Select
                 value={currency}
-                onChange={(e) => setCurrency(e.target.value)}
+                onChange={(e) => handleCurrencyChange(e.target.value)}
                 disabled={loadingPolicies || currencyOptions.length === 0}
               >
                 {loadingPolicies ? (
@@ -781,12 +924,57 @@ export function AccessProductsPanel({
             </div>
 
             <div>
-              <Label>适用国家码（留空表示全球不限）</Label>
-              <CountrySelect
-                value={countryCode}
-                emptyLabel="全球不限"
-                onChange={setCountryCode}
-              />
+              <Label required={!countryScope.allowGlobal && countryScope.allowedCodes.length > 0}>适用国家</Label>
+              {!methodCode.trim() ? (
+                <Select value="" disabled>
+                  <option value="">请先选择支付方式...</option>
+                </Select>
+              ) : countryScope.allowGlobal ? (
+                <>
+                  <CountrySelect
+                    value={countryCode}
+                    emptyLabel="全球不限"
+                    onChange={setCountryCode}
+                  />
+                  <p className="mt-1 text-[11px] text-slate-500">
+                    已接入通道支持全球不限，可留空或指定单个国家
+                  </p>
+                </>
+              ) : countryScope.allowedCodes.length > 0 ? (
+                <>
+                  <Select
+                    value={countryCode.trim().toUpperCase()}
+                    onChange={(e) => setCountryCode(e.target.value)}
+                  >
+                    {!countryCode.trim() && (
+                      <option value="">
+                        {editingId ? '全球不限（当前通道限定具体国家，请重选）' : '请选择适用国家...'}
+                      </option>
+                    )}
+                    {countryScope.allowedCodes.map((code) => (
+                      <option key={code} value={code}>
+                        {formatCountryLabel(code)}
+                      </option>
+                    ))}
+                    {editingId &&
+                      countryCode.trim() &&
+                      !countryScope.allowedCodes.includes(countryCode.trim().toUpperCase()) && (
+                        <option value={countryCode.trim().toUpperCase()}>
+                          {formatCountryLabel(countryCode)}（当前未接入通道）
+                        </option>
+                      )}
+                  </Select>
+                  <p className="mt-1 text-[11px] text-slate-500">
+                    已按「通道策略」接入的通道产品动态过滤（{countryScope.allowedCodes.join(' / ')}）
+                  </p>
+                </>
+              ) : (
+                <CountrySelect
+                  value={countryCode}
+                  emptyLabel="全球不限"
+                  onChange={setCountryCode}
+                />
+              )}
             </div>
 
             <div>

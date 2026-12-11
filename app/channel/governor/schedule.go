@@ -138,8 +138,8 @@ func IsInWindow(now time.Time, s ScheduleSpec) bool {
 			}
 		}
 
-		// 同日窗口：StartTime == EndTime 视为全天 24 小时有效；StartTime < EndTime 为左闭右开 [start, end)
-		if startMin == endMin {
+		// 同日窗口：StartTime == EndTime 或 00:00~23:59 视为全天 24 小时有效；其余为左闭右开 [start, end)
+		if startMin == endMin || (startMin == 0 && endMin == 23*60+59) {
 			if s.ScheduleType == ScheduleTypeWeekly {
 				_, ok := weekdaySet[isoWeekday(local.Weekday())]
 				return ok
@@ -317,6 +317,9 @@ func isoWeekday(w time.Weekday) int {
 
 func loadLocationOrUTC(tz string) *time.Location {
 	tz = strings.TrimSpace(tz)
+	if strings.EqualFold(tz, "Local") {
+		return time.Local
+	}
 	if tz == "" || strings.EqualFold(tz, "UTC") {
 		return time.UTC
 	}

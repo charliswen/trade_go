@@ -133,7 +133,7 @@ export function OverviewPage() {
             footer={
               <div className="flex items-center justify-between text-slate-500">
                 <span>沙盒环境: {channelSummary.sbx} 个</span>
-                <Link to="/channels" className="inline-flex items-center gap-1 text-sky-700 hover:text-sky-800 font-medium">
+                <Link to="/channels" className="inline-flex items-center gap-1 text-apple-primary hover:text-apple-primary-focus font-medium">
                   管理通道 <ArrowRight className="h-3.5 w-3.5" />
                 </Link>
               </div>
@@ -153,7 +153,7 @@ export function OverviewPage() {
             footer={
               <div className="flex items-center justify-between text-slate-500">
                 <span>已加密凭据: {encryptedCount} 户</span>
-                <Link to="/channels" className="inline-flex items-center gap-1 text-sky-700 hover:text-sky-800 font-medium">
+                <Link to="/channels" className="inline-flex items-center gap-1 text-apple-primary hover:text-apple-primary-focus font-medium">
                   查看 MID <ArrowRight className="h-3.5 w-3.5" />
                 </Link>
               </div>
@@ -167,7 +167,7 @@ export function OverviewPage() {
             footer={
               <div className="flex items-center justify-between text-slate-500">
                 <span>凭据 · 方式 · 成本原子保存</span>
-                <Link to="/channels/setup" className="inline-flex items-center gap-1 text-sky-700 hover:text-sky-800 font-medium">
+                <Link to="/channels/setup" className="inline-flex items-center gap-1 text-apple-primary hover:text-apple-primary-focus font-medium">
                   去配置 <ArrowRight className="h-3.5 w-3.5" />
                 </Link>
               </div>
@@ -215,9 +215,9 @@ function RoutingTopologySvg({
         const d = `M 188 ${n.y} C 250 ${n.y}, 260 ${cy}, 306 ${cy}`;
         return (
           <g key={n.title}>
-            <path d={d} fill="none" stroke="#E2E8F0" strokeWidth="1.5" />
-            <path d={d} fill="none" stroke="#0284C7" strokeOpacity="0.65" strokeWidth="1.6" className="dash-flow" />
-            <circle r="3" fill="#0284C7">
+            <path d={d} fill="none" stroke="var(--color-apple-hairline)" strokeWidth="1.5" />
+            <path d={d} fill="none" stroke="var(--color-apple-primary)" strokeOpacity="0.65" strokeWidth="1.6" className="dash-flow" />
+            <circle r="3" fill="var(--color-apple-primary)">
               <animateMotion dur={`${2.1 + i * 0.4}s`} repeatCount="indefinite" path={d} />
             </circle>
           </g>
@@ -229,17 +229,17 @@ function RoutingTopologySvg({
         const d = `M 414 ${cy} C 460 ${cy}, 470 ${y}, 524 ${y}`;
         return (
           <g key={t.code}>
-            <path d={d} fill="none" stroke="#E2E8F0" strokeWidth="1.5" />
+            <path d={d} fill="none" stroke="var(--color-apple-hairline)" strokeWidth="1.5" />
             <path
               d={d}
               fill="none"
-              stroke={t.active ? '#0284C7' : '#94A3B8'}
-              strokeOpacity={t.active ? '0.65' : '0.45'}
+              stroke={t.active ? 'var(--color-apple-primary)' : 'var(--color-apple-surface-chip-translucent)'}
+              strokeOpacity={t.active ? '0.65' : '0.6'}
               strokeWidth="1.6"
               className={t.active ? 'dash-flow' : undefined}
             />
             {t.active && (
-              <circle r="3" fill="#0369A1">
+              <circle r="3" fill="var(--color-apple-primary-focus)">
                 <animateMotion dur={`${1.8 + idx * 0.3}s`} repeatCount="indefinite" path={d} />
               </circle>
             )}
@@ -249,26 +249,26 @@ function RoutingTopologySvg({
 
       {leftNodes.map((n) => (
         <g key={n.title} transform={`translate(10, ${n.y - 24})`}>
-          <rect width="178" height="48" rx="10" fill="#FFFFFF" stroke="#E2E8F0" strokeWidth="1.2" />
-          <circle cx="16" cy="24" r="3.5" fill="#0284C7" />
-          <text x="28" y="21" fill="#0F172A" fontSize="12" fontWeight="600">
+          <rect width="178" height="48" rx="12" fill="var(--color-apple-canvas)" stroke="var(--color-apple-hairline)" strokeWidth="1.2" />
+          <circle cx="16" cy="24" r="3.5" fill="var(--color-apple-primary)" />
+          <text x="28" y="21" fill="var(--color-apple-ink)" fontSize="12" fontWeight="600">
             {n.title}
           </text>
-          <text x="28" y="37" fill="#64748B" fontSize="11">
+          <text x="28" y="37" fill="var(--color-apple-ink-muted-48)" fontSize="11">
             {n.sub}
           </text>
         </g>
       ))}
 
       <g transform={`translate(360, ${cy})`}>
-        <circle r="54" fill="#FFFFFF" stroke="#0F172A" strokeWidth="1.6" />
-        <text x="0" y="-10" textAnchor="middle" fill="#0369A1" fontSize="10.5" fontWeight="600">
+        <circle r="54" fill="var(--color-apple-canvas)" stroke="var(--color-apple-ink)" strokeWidth="1.6" />
+        <text x="0" y="-10" textAnchor="middle" fill="var(--color-apple-primary)" fontSize="10.5" fontWeight="600">
           SMART ROUTER
         </text>
-        <text x="0" y="9" textAnchor="middle" fill="#0F172A" fontSize="13" fontWeight="700">
+        <text x="0" y="9" textAnchor="middle" fill="var(--color-apple-ink)" fontSize="13" fontWeight="700">
           TradeGo 核心
         </text>
-        <text x="0" y="26" textAnchor="middle" fill="#047857" fontSize="11">
+        <text x="0" y="26" textAnchor="middle" fill="var(--color-apple-ink-muted-48)" fontSize="11">
           权重 · 限额 · 熔断
         </text>
       </g>
@@ -280,15 +280,16 @@ function RoutingTopologySvg({
             <rect
               width="186"
               height="44"
-              rx="10"
-              fill="#FFFFFF"
-              stroke={t.active ? '#BAE6FD' : '#E2E8F0'}
+              rx="12"
+              fill="var(--color-apple-canvas)"
+              stroke={t.active ? 'var(--color-apple-primary)' : 'var(--color-apple-hairline)'}
+              strokeOpacity={t.active ? '0.35' : '1'}
               strokeWidth="1.2"
             />
-            <text x="14" y="19" fill="#0F172A" fontSize="12" fontWeight="600">
+            <text x="14" y="19" fill="var(--color-apple-ink)" fontSize="12" fontWeight="600">
               {t.code}
             </text>
-            <text x="14" y="34" fill="#64748B" fontSize="11">
+            <text x="14" y="34" fill="var(--color-apple-ink-muted-48)" fontSize="11">
               {t.sub}
             </text>
           </g>

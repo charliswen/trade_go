@@ -138,6 +138,10 @@ message ChannelAccountInfo {
   string polling_round_limit = 22;      // 单轮累计切量金额上限（0 不限）
   bool polling_force_drain = 23;        // 代付强制优先消水开关
   uint64 linked_payout_account_id = 24; // 代收账户关联的同上游代付账户 ID（用于高水位优先代付消水）
+  bool sync_order_enabled = 25;         // 是否开启定时同步订单状态
+  int32 sync_order_interval_sec = 26;   // 定时同步订单状态间隔秒数（0=按系统默认）
+  bool sync_balance_enabled = 27;       // 是否开启定时同步通道余额
+  int32 sync_balance_interval_sec = 28; // 定时同步通道余额间隔秒数（0=按系统默认）
 }
 
 message ListChannelAccountsReq {
@@ -174,6 +178,10 @@ message UpsertChannelAccountReq {
   string polling_round_limit = 19;      // 可选：单轮累计切量金额上限（0 不限）
   bool polling_force_drain = 20;        // 可选：代付是否强制优先消水
   uint64 linked_payout_account_id = 21; // 可选：代收账户关联的同上游代付账户 ID
+  optional bool sync_order_enabled = 22;
+  optional int32 sync_order_interval_sec = 23;
+  optional bool sync_balance_enabled = 24;
+  optional int32 sync_balance_interval_sec = 25;
 }
 
 message UpsertChannelAccountResp {
@@ -206,6 +214,7 @@ message ChannelProductInfo {
   int32 status = 22;
   string remark = 23;
   string created_at = 24;
+  string daily_limit = 25;
 }
 
 message ListChannelProductsReq {
@@ -244,6 +253,7 @@ message UpsertChannelProductReq {
   uint64 operator_id = 18;
   string product_name = 19; // 通道产品名称（如 PIX小额通道 / PIX大额通道）
   int32 priority = 20;      // 同方式多产品优先顺序（越小越优先，默认 100）
+  string daily_limit = 21;  // 产品单日累计交易限额（0=不限）
 }
 
 message UpsertChannelProductResp {
@@ -497,6 +507,9 @@ message RouteCandidate {
   string product_name = 11;  // 命中的通道产品名称
   string policy_scope = 12;  // 命中的策略层级：MERCHANT / GROUP / AGENT / GLOBAL
   bool drain_priority = 13;  // 代付是否命中高水位优先消水调度
+  int32 max_failover_retries = 14; // 最多自动切备次数（<=0 表示不额外限制或禁止切换）
+  string matched_policy_code = 15; // 命中的路由策略模板编码
+  string matched_rule_code = 16;   // 命中的路由规则编码
 }
 
 message SelectRouteResp {
@@ -903,13 +916,16 @@ message RouteRuleInfo {
   string card_bin_prefix = 11;
   string min_amount = 12;
   string max_amount = 13;
-  int32 strategy = 14;      // 1:优先级容灾; 2:加权分流; 3:成本最低; 4:成功率优先
+  int32 strategy = 14;      // 1:主备容灾; 2:加权分流; 3:成本最低; 4:成功率优先; 5:顺序轮询; 6:延迟最低; 7:连续失败切换; 8:通道余额优先
   bool enable_failover = 15;
   int64 priority = 16;
   int32 status = 17;        // 1:启用; 2:禁用
   string remark = 18;
   repeated RouteRuleTargetInfo targets = 19;
   string created_at = 20;
+  uint64 policy_id = 21;
+  string custom_cb_rate = 22;
+  int64 consec_switch_cnt = 23;
 }
 
 message ListRouteRulesReq {
@@ -919,6 +935,7 @@ message ListRouteRulesReq {
   string country_code = 4;
   string currency = 5;
   int32 status = 6;
+  uint64 policy_id = 7;
 }
 
 message ListRouteRulesResp {
@@ -945,6 +962,9 @@ message UpsertRouteRuleReq {
   string remark = 17;
   repeated RouteRuleTargetInfo targets = 18;
   uint64 operator_id = 19;
+  uint64 policy_id = 20;
+  string custom_cb_rate = 21;
+  int64 consec_switch_cnt = 22;
 }
 
 message UpsertRouteRuleResp {
@@ -959,6 +979,185 @@ message DeleteRouteRuleReq {
 
 message DeleteRouteRuleResp {
   bool deleted = 1;
+}
+
+// --- 原型对齐：路由策略模板（t_route_policy）、商户组按币种绑定（t_route_policy_binding）与模拟演练 ---
+
+message RoutePolicyRuleItem {
+  string rule_code = 1;
+  string rule_name = 2;
+  string method_code = 3;
+  string min_amount = 4;
+  string max_amount = 5;
+  int32 strategy = 6;            // 1..8
+  string custom_cb_rate = 7;     // decimal 0~1，如 "0.85"
+  int64 consec_switch_cnt = 8;
+  int64 priority = 9;
+  int32 status = 10;             // 1:启用; 2:停用
+  repeated RouteRuleTargetInfo targets = 11;
+}
+
+message RoutePolicyInfo {
+  uint64 id = 1;
+  string policy_code = 2;
+  string policy_name = 3;
+  int32 biz_type = 4;
+  string currency = 5;
+  bool is_default = 6;
+  bool skip_open_cb = 7;
+  bool skip_limit_exceeded = 8;
+  bool skip_off_hours = 9;
+  bool skip_low_balance = 10;
+  bool auto_failover = 11;
+  int32 max_failover_retries = 12;
+  int32 status = 13;
+  string description = 14;
+  repeated RouteRuleInfo rules = 15;
+  string updated_at = 16;
+  bool check_product_scope = 17;
+  bool prefer_drain_payout = 18;
+}
+
+message ListRoutePoliciesReq {
+  int32 biz_type = 1;
+  string currency = 2;
+  int32 status = 3;
+}
+
+message ListRoutePoliciesResp {
+  repeated RoutePolicyInfo items = 1;
+}
+
+message UpsertRoutePolicyReq {
+  string policy_code = 1;
+  string policy_name = 2;
+  int32 biz_type = 3;
+  string currency = 4;
+  bool is_default = 5;
+  bool skip_open_cb = 6;
+  bool skip_limit_exceeded = 7;
+  bool skip_off_hours = 8;
+  bool skip_low_balance = 9;
+  bool auto_failover = 10;
+  int32 max_failover_retries = 11;
+  int32 status = 12;
+  string description = 13;
+  repeated RoutePolicyRuleItem rules = 14;
+  uint64 operator_id = 15;
+  bool check_product_scope = 16;
+  bool prefer_drain_payout = 17;
+}
+
+message UpsertRoutePolicyResp {
+  RoutePolicyInfo policy = 1;
+}
+
+message SetDefaultRoutePolicyReq {
+  string policy_code = 1;
+  uint64 operator_id = 2;
+}
+
+message SetDefaultRoutePolicyResp {
+  RoutePolicyInfo policy = 1;
+}
+
+message ToggleRoutePolicyStatusReq {
+  string policy_code = 1;
+  int32 status = 2;
+  uint64 operator_id = 3;
+}
+
+message ToggleRoutePolicyStatusResp {
+  RoutePolicyInfo policy = 1;
+}
+
+message DeleteRoutePolicyReq {
+  string policy_code = 1;
+  uint64 operator_id = 2;
+  string reason = 3;
+}
+
+message DeleteRoutePolicyResp {
+  bool deleted = 1;
+}
+
+message RoutePolicyBindingInfo {
+  uint64 id = 1;
+  uint64 group_id = 2;
+  int32 biz_type = 3;
+  string currency = 4;
+  uint64 policy_id = 5;
+  string policy_code = 6;
+  string policy_name = 7;
+  int64 priority = 8;
+  int32 status = 9;
+}
+
+message ListRoutePolicyBindingsReq {
+  uint64 group_id = 1;
+  int32 biz_type = 2;
+  string currency = 3;
+}
+
+message ListRoutePolicyBindingsResp {
+  repeated RoutePolicyBindingInfo items = 1;
+}
+
+message SaveGroupRouteBindingsReq {
+  uint64 group_id = 1;
+  int32 biz_type = 2;
+  string currency = 3;
+  uint64 policy_id = 4; // 0 表示解绑并跟随该币种全局默认策略模板
+  int64 priority = 5;
+  uint64 operator_id = 6;
+}
+
+message SaveGroupRouteBindingsResp {
+  RoutePolicyBindingInfo binding = 1;
+}
+
+message RouteTraceCandidateInfo {
+  uint64 product_id = 1;
+  string product_code = 2;
+  string product_name = 3;
+  string channel_code = 4;
+  string account_code = 5;
+  bool passed = 6;
+  string reason = 7;
+  string detail = 8;
+}
+
+message RouteTraceStepInfo {
+  int32 step = 1;
+  string title = 2;
+  string summary = 3;
+  repeated RouteTraceCandidateInfo candidates = 4;
+}
+
+message SimulateRouteReq {
+  int32 biz_type = 1;
+  uint64 merchant_id = 2;
+  repeated uint64 group_ids = 3;
+  repeated uint64 agent_chain = 4;
+  string method_code = 5;
+  string country_code = 6;
+  string currency = 7;
+  string amount = 8;
+  string sim_time = 9; // 可选 HH:mm 模拟服务器时间，用于测试营业/维护窗口
+  string card_bin = 10;
+}
+
+message SimulateRouteResp {
+  string hit_source = 1;
+  string hit_policy_code = 2;
+  string hit_policy_name = 3;
+  string hit_rule_code = 4;
+  string hit_rule_name = 5;
+  int32 dispatch_strategy = 6;
+  bool auto_failover = 7;
+  int32 max_failover_retries = 8;
+  repeated RouteCandidate candidates = 9;
+  repeated RouteTraceStepInfo trace_steps = 10;
 }
 
 // --- P0: 上游错误码标准化映射 & 银行编码映射（t_channel_error_mapping + t_channel_bank）---
@@ -1351,6 +1550,18 @@ message DeleteChannelProxyResp {
 
 // --- 一页式商户配置闭环（填一次 API 凭据 + 勾选开放代收/代付方式 + 各方式限额与基础成本） ---
 
+// 产品级动态通道费用项（支持 1~8 类费用场景：成功/失败/退款/预拒付/正式拒付/3DS/预授权/渠道返佣）。
+message AccountSetupCostRuleItem {
+  int32 fee_scene = 1;           // 1:成功交易; 2:失败交易; 3:退款; 4:预拒付; 5:正式拒付; 6:3DS验证; 7:预授权/请款; 8:渠道返佣
+  int32 calc_mode = 2;           // 可选：0 时后端按 rate/fixed_fee 自动推断（1:纯比例; 2:单笔固定; 3:比例+固定）
+  string rate = 3;               // 比例费率（小数如 0.025 = 2.5%）
+  string fixed_fee = 4;          // 单笔固定费
+  string min_fee = 5;            // 最小值/保底（0 不限）
+  string max_fee = 6;            // 最大值/封顶（0 不限）
+  string fee_currency = 7;       // 计费币种（留空同交易币种）
+  string rule_code = 8;          // 只读回显：关联规则编码
+}
+
 // 一页式商户配置中的单个代收/代付方式开通条目（含产品限额与默认成功交易成本费率）。
 message AccountSetupProductItem {
   string product_code = 1;       // 可选：留空时后端按 account_code+biz+method+currency+country 自动生成稳定编码
@@ -1378,8 +1589,17 @@ message AccountSetupProductItem {
   string cost_max_fee = 22;      // 单笔封顶（0 不限）
   string cost_fee_currency = 23; // 计费币种（留空同交易币种）
   string remark = 24;
-  uint64 product_id = 25;        // 只读回显：落库后的 t_channel_product.id
-  string cost_rule_code = 26;    // 只读回显：绑定的默认成本规则编码
+  uint64 product_id = 25;          // 只读回显：落库后的 t_channel_product.id
+  string cost_rule_code = 26;      // 只读回显：绑定的默认成本规则编码
+  string daily_limit = 27;         // 产品单日累计限额（0=不限）
+  string fail_fixed_fee = 28;      // 单笔失败手续费（fee_scene=2）
+  string rebate_rate = 29;         // 返上游费率（fee_scene=8，小数如 0.005=0.5%）
+  string rebate_fixed_fee = 30;    // 返上游固定费（fee_scene=8）
+  string schedule_start_time = 31; // 每日启用开始时间（HH:mm，空表示 24 小时启用）
+  string schedule_end_time = 32;   // 每日启用结束时间（HH:mm，支持跨午夜）
+  string schedule_timezone = 33;   // 每日启用时间所属 IANA 时区
+  repeated AccountSetupCostRuleItem cost_rules = 34; // 1~8 类动态通道费用明细
+  bool sync_cost_rules = 35;       // 为 true 时以 cost_rules 为全量真相，同步增/改/软停用 1~8 类产品成本规则
 }
 
 // 拉取一页式商户配置详情（传 account_code 回显已有商户及全部产品/基础成本；仅传 channel_code 拉取新建表单模板）。
@@ -1421,6 +1641,10 @@ message SaveChannelAccountSetupReq {
   string polling_round_limit = 21;                // 可选：单轮累计切量金额上限
   bool polling_force_drain = 22;                  // 可选：代付强制优先消水开关
   uint64 linked_payout_account_id = 23;           // 可选：代收账户关联的同上游代付账户 ID
+  optional bool sync_order_enabled = 24;
+  optional int32 sync_order_interval_sec = 25;
+  optional bool sync_balance_enabled = 26;
+  optional int32 sync_balance_interval_sec = 27;
 }
 
 message SaveChannelAccountSetupResp {
@@ -1455,6 +1679,14 @@ service Channel {
   rpc ListRouteRules(ListRouteRulesReq) returns (ListRouteRulesResp);
   rpc UpsertRouteRule(UpsertRouteRuleReq) returns (UpsertRouteRuleResp);
   rpc DeleteRouteRule(DeleteRouteRuleReq) returns (DeleteRouteRuleResp);
+  rpc ListRoutePolicies(ListRoutePoliciesReq) returns (ListRoutePoliciesResp);
+  rpc UpsertRoutePolicy(UpsertRoutePolicyReq) returns (UpsertRoutePolicyResp);
+  rpc SetDefaultRoutePolicy(SetDefaultRoutePolicyReq) returns (SetDefaultRoutePolicyResp);
+  rpc ToggleRoutePolicyStatus(ToggleRoutePolicyStatusReq) returns (ToggleRoutePolicyStatusResp);
+  rpc DeleteRoutePolicy(DeleteRoutePolicyReq) returns (DeleteRoutePolicyResp);
+  rpc ListRoutePolicyBindings(ListRoutePolicyBindingsReq) returns (ListRoutePolicyBindingsResp);
+  rpc SaveGroupRouteBindings(SaveGroupRouteBindingsReq) returns (SaveGroupRouteBindingsResp);
+  rpc SimulateRoute(SimulateRouteReq) returns (SimulateRouteResp);
   rpc ListErrorMappings(ListErrorMappingsReq) returns (ListErrorMappingsResp);
   rpc UpsertErrorMapping(UpsertErrorMappingReq) returns (UpsertErrorMappingResp);
   rpc DeleteErrorMapping(DeleteErrorMappingReq) returns (DeleteErrorMappingResp);

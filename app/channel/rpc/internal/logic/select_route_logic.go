@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 
@@ -41,23 +42,53 @@ func NewSelectRouteLogic(ctx context.Context, svcCtx *svc.ServiceContext) *Selec
 
 // SelectRoute 返回满足当前交易条件与分级继承策略的有序候选通道产品。
 func (l *SelectRouteLogic) SelectRoute(in *pb.SelectRouteReq) (*pb.SelectRouteResp, error) {
+	simRes, minorUnit, err := l.evaluateRouteCore(in, time.Now().UTC(), false)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]*pb.RouteCandidate, 0, len(simRes.Candidates))
+	for _, s := range simRes.Candidates {
+		out = append(out, &pb.RouteCandidate{
+			ChannelCode:              s.ChannelCode,
+			AccountCode:              s.AccountCode,
+			AdapterCode:              s.AdapterCode,
+			CallbackDomain:           s.CallbackDomain,
+			ReturnDomain:             s.ReturnDomain,
+			SupportPartialAutoRefund: s.SupportPartialAutoRefund,
+			AllowFailover:            s.AllowFailover,
+			MinorUnit:                minorUnit,
+			ProductId:                uint64(s.ProductID),
+			ProductCode:              s.ProductCode,
+			ProductName:              s.ProductName,
+			PolicyScope:              s.PolicyScope,
+			DrainPriority:            s.DrainPriority,
+			MaxFailoverRetries:       s.MaxFailoverRetries,
+			MatchedPolicyCode:        s.MatchedPolicyCode,
+			MatchedRuleCode:          s.MatchedRuleCode,
+		})
+	}
+	return &pb.SelectRouteResp{Candidates: out}, nil
+}
+
+// evaluateRouteCore 为真实选路（dryRun=false）与无副作用模拟演练（dryRun=true）提供统一裁决核心。
+func (l *SelectRouteLogic) evaluateRouteCore(in *pb.SelectRouteReq, evalTime time.Time, dryRun bool) (router.RouteSimulationResult, int32, error) {
 	if in.BizType != 1 && in.BizType != 2 {
-		return nil, status.Error(codes.InvalidArgument, "biz_type must be 1 (payin) or 2 (payout)")
+		return router.RouteSimulationResult{}, 0, status.Error(codes.InvalidArgument, "biz_type must be 1 (payin) or 2 (payout)")
 	}
 	currency := payutil.NormalizeCurrencyCode(in.Currency)
 	if currency == "" {
-		return nil, status.Errorf(codes.InvalidArgument, "valid ISO 4217 currency is required, got %q", in.Currency)
+		return router.RouteSimulationResult{}, 0, status.Errorf(codes.InvalidArgument, "valid ISO 4217 currency is required, got %q", in.Currency)
 	}
 	country := ""
 	if strings.TrimSpace(in.CountryCode) != "" {
 		country = payutil.NormalizeCountryCode(in.CountryCode)
 		if country == "" {
-			return nil, status.Errorf(codes.InvalidArgument, "invalid country_code %q", in.CountryCode)
+			return router.RouteSimulationResult{}, 0, status.Errorf(codes.InvalidArgument, "invalid country_code %q", in.CountryCode)
 		}
 	}
 	amount, err := parseOptionalDecimal(in.Amount)
 	if err != nil || amount.IsNegative() {
-		return nil, status.Errorf(codes.InvalidArgument, "invalid amount %q", in.Amount)
+		return router.RouteSimulationResult{}, 0, status.Errorf(codes.InvalidArgument, "invalid amount %q", in.Amount)
 	}
 
 	// 1. 解析币种最小单位小数位（默认 2，如 JPY=0 / KWD=3）
@@ -71,14 +102,14 @@ func (l *SelectRouteLogic) SelectRoute(in *pb.SelectRouteReq) (*pb.SelectRouteRe
 	// 2. 加载该业务类型/国家/币种下所有启用中的通道产品档位
 	products, err := l.svcCtx.ConfigCache.GetChannelProducts(l.ctx, int64(in.BizType), country, currency)
 	if err != nil {
-		return nil, status.Errorf(codes.Internal, "load channel products failed: %v", err)
+		return router.RouteSimulationResult{}, minorUnit, status.Errorf(codes.Internal, "load channel products failed: %v", err)
 	}
 	if len(products) == 0 {
-		return &pb.SelectRouteResp{}, nil
+		return router.RouteSimulationResult{}, minorUnit, nil
 	}
 
-	// 3. 关联通道主表、MID 子商户账号，并叠加定时维护窗口、滑动窗口熔断与日/月限额过滤组装候选池
-	now := time.Now().UTC()
+	// 3. 关联通道主表、MID 子商户账号，并评估定时维护窗口、滑动窗口熔断、日/月限额与实时余额指标
+	now := evalTime.UTC()
 	var scheduleSpecs []governor.ScheduleSpec
 	if schedRows, sErr := l.svcCtx.ConfigCache.GetActiveSchedules(l.ctx); sErr == nil && len(schedRows) > 0 {
 		scheduleSpecs = convertScheduleSpecs(schedRows)
@@ -106,7 +137,7 @@ func (l *SelectRouteLogic) SelectRoute(in *pb.SelectRouteReq) (*pb.SelectRouteRe
 					chCache[prod.ChannelId] = nil
 					continue
 				}
-				return nil, status.Errorf(codes.Internal, "load channel %d failed: %v", prod.ChannelId, cErr)
+				return router.RouteSimulationResult{}, minorUnit, status.Errorf(codes.Internal, "load channel %d failed: %v", prod.ChannelId, cErr)
 			}
 			ch = loaded
 			chCache[prod.ChannelId] = ch
@@ -123,7 +154,7 @@ func (l *SelectRouteLogic) SelectRoute(in *pb.SelectRouteReq) (*pb.SelectRouteRe
 					accCache[prod.ChannelAccountId] = nil
 					continue
 				}
-				return nil, status.Errorf(codes.Internal, "load channel account %d failed: %v", prod.ChannelAccountId, aErr)
+				return router.RouteSimulationResult{}, minorUnit, status.Errorf(codes.Internal, "load channel account %d failed: %v", prod.ChannelAccountId, aErr)
 			}
 			acc = loaded
 			accCache[prod.ChannelAccountId] = acc
@@ -132,41 +163,78 @@ func (l *SelectRouteLogic) SelectRoute(in *pb.SelectRouteReq) (*pb.SelectRouteRe
 			continue
 		}
 
-		// 3.1 定时维护/营业窗口校验（自动处理 IANA 时区与跨午夜）
-		var forcedWeight *int64
+		// 3.0.1 三方能力交集校验（通道 ∩ 适配器 ∩ 具体支付方式）
+		scopeBlocked := false
+		scopeReason := ""
+		meta := lookupAdapterMetadata(l.svcCtx.Adapters, ch.AdapterCode)
+		if scopeErr := router.ValidateProductScope(
+			buildProductScopeConstraints(ch, meta, int64(in.BizType), prod.MethodCode),
+			country,
+			currency,
+		); scopeErr != nil {
+			scopeBlocked = true
+			scopeReason = scopeErr.Error()
+		}
+
+		// 3.1 定时维护/营业窗口评估（自动处理 IANA 时区与跨午夜）
+		var scheduleDegradeWeight *int64
+		offHoursBlocked := false
+		offHoursReason := ""
 		if len(scheduleSpecs) > 0 {
 			sDec := governor.EvaluateCandidateSchedules(now, scheduleSpecs, ch.Id, acc.Id, prod.Id)
 			if sDec.Blocked {
-				continue
+				offHoursBlocked = true
+				offHoursReason = "命中维护停用窗口或非营业时段"
+				if len(sDec.MatchedCodes) > 0 {
+					offHoursReason = fmt.Sprintf("命中计划窗口 %s", strings.Join(sDec.MatchedCodes, ","))
+				}
 			}
 			if sDec.DegradeWeight != nil {
 				w := *sDec.DegradeWeight
-				forcedWeight = &w
+				scheduleDegradeWeight = &w
 			}
 		}
 
-		// 3.2 滑动窗口自动熔断与半开探活检查
+		// 3.2 滑动窗口自动熔断与实时观测指标（dryRun=true 时只读 Snapshot，避免消耗半开探活配额）
 		succRate := decimal.NewFromInt(1)
+		var sampleCount, avgLatencyMs, consecFails int64
+		var circuitDegradeWeight *int64
+		circuitOpen := false
+		circuitReason := ""
 		if l.svcCtx.CircuitBreaker != nil {
-			cDec := l.svcCtx.CircuitBreaker.Evaluate(int64(in.BizType), ch.ChannelCode, acc.Id)
-			if cDec.Blocked {
-				continue
-			}
-			if cDec.DegradeWeight != nil {
-				w := *cDec.DegradeWeight
-				if forcedWeight == nil || w < *forcedWeight {
-					forcedWeight = &w
-				}
-			}
 			snap := l.svcCtx.CircuitBreaker.Snapshot(int64(in.BizType), ch.ChannelCode, acc.Id)
+			sampleCount = snap.SampleCount
+			avgLatencyMs = snap.AvgLatencyMs
+			consecFails = snap.ConsecFails
 			if snap.SampleCount > 0 {
 				succRate = snap.SuccessRate
 			}
+			if dryRun {
+				if snap.State == governor.CircuitOpen && snap.ActionType == governor.CircuitActionOpen {
+					circuitOpen = true
+					circuitReason = snap.Reason
+				} else if (snap.State == governor.CircuitOpen || snap.State == governor.CircuitHalfOpen) && snap.ActionType == governor.CircuitActionDegrade {
+					w := snap.DegradeWeight
+					circuitDegradeWeight = &w
+				}
+			} else {
+				cDec := l.svcCtx.CircuitBreaker.Evaluate(int64(in.BizType), ch.ChannelCode, acc.Id)
+				if cDec.Blocked {
+					circuitOpen = true
+					circuitReason = cDec.Reason
+				}
+				if cDec.DegradeWeight != nil {
+					w := *cDec.DegradeWeight
+					circuitDegradeWeight = &w
+				}
+			}
 		}
 
-		// 3.3 通道子商户账号日/月限额实时校验（按 account.LimitTimezone 切日/切月，超限自动切下一候选）
+		// 3.3 账号与产品日/月限额实时校验
+		limitExceeded := false
+		limitReason := ""
 		if l.svcCtx.QuotaTracker != nil && (acc.DailyLimit.IsPositive() || acc.MonthlyLimit.IsPositive()) {
-			okLimit, _, qErr := l.svcCtx.QuotaTracker.CheckLimits(
+			okLimit, qReason, qErr := l.svcCtx.QuotaTracker.CheckLimits(
 				l.ctx,
 				governor.QuotaScopeAccount,
 				acc.Id,
@@ -178,14 +246,37 @@ func (l *SelectRouteLogic) SelectRoute(in *pb.SelectRouteReq) (*pb.SelectRouteRe
 			if qErr != nil {
 				l.Errorf("check account quota failed (degraded allow): account=%s err=%v", acc.AccountCode, qErr)
 			} else if !okLimit {
-				continue
+				limitExceeded = true
+				limitReason = fmt.Sprintf("MID 账号日/月限额已满 (%s)", qReason)
+			}
+		}
+		if !limitExceeded && l.svcCtx.QuotaTracker != nil && prod.DailyLimit.IsPositive() {
+			okLimit, qReason, qErr := l.svcCtx.QuotaTracker.CheckLimits(
+				l.ctx,
+				governor.QuotaScopeProduct,
+				prod.Id,
+				acc.LimitTimezone,
+				prod.DailyLimit,
+				decimal.Zero,
+				amount,
+			)
+			if qErr != nil {
+				l.Errorf("check product quota failed (degraded allow): product=%s err=%v", prod.ProductCode, qErr)
+			} else if !okLimit {
+				limitExceeded = true
+				limitReason = fmt.Sprintf("产品单日限额已满 (%s)", qReason)
 			}
 		}
 
-		// 3.3.1 余额水位轮循过滤与高水位优先代付消水调度（polling_min / polling_max / polling_force_drain / linked_payout_account_id）
+		// 3.3.1 实时余额查询 + 水位轮循评估（代收水位、代付水位/余额不足、高水位优先消水）
 		drainPriority := false
-		if acc.PollingMin.IsPositive() || acc.PollingMax.IsPositive() || acc.PollingRoundLimit.IsPositive() ||
-			acc.PollingForceDrain == 1 || drainingLinkedPayoutIDs[acc.Id] {
+		lowBalanceBlocked := false
+		lowBalanceReason := ""
+		hasBal := false
+		availBal := decimal.Zero
+		needBalance := in.BizType == 2 || acc.PollingMin.IsPositive() || acc.PollingMax.IsPositive() ||
+			acc.PollingRoundLimit.IsPositive() || acc.PollingForceDrain == 1 || drainingLinkedPayoutIDs[acc.Id]
+		if needBalance {
 			balRow, loaded := balCache[acc.Id]
 			if !loaded {
 				if l.svcCtx.BalanceModel != nil {
@@ -195,31 +286,38 @@ func (l *SelectRouteLogic) SelectRoute(in *pb.SelectRouteReq) (*pb.SelectRouteRe
 				}
 				balCache[acc.Id] = balRow
 			}
-			hasBal := balRow != nil && balRow.LastQueryStatus == 1
-			avail := decimal.Zero
-			if hasBal {
-				avail = balRow.AvailableBalance
+			if balRow != nil && balRow.LastQueryStatus == 1 {
+				hasBal = true
+				availBal = balRow.AvailableBalance
 			}
-			pDec := governor.EvaluateWaterLevelPolling(
-				int64(in.BizType),
-				governor.PollingAccountConfig{
-					AccountID:             acc.Id,
-					PollingMin:            acc.PollingMin,
-					PollingMax:            acc.PollingMax,
-					PollingRoundLimit:     acc.PollingRoundLimit,
-					ForceDrain:            acc.PollingForceDrain == 1,
-					LinkedPayoutAccountID: acc.LinkedPayoutAccountId,
-				},
-				hasBal,
-				avail,
-				amount,
-				decimal.Zero,
-				drainingLinkedPayoutIDs[acc.Id],
-			)
-			if pDec.SkipPayin || pDec.SkipPayout {
-				continue
+			if acc.PollingMin.IsPositive() || acc.PollingMax.IsPositive() || acc.PollingRoundLimit.IsPositive() ||
+				acc.PollingForceDrain == 1 || drainingLinkedPayoutIDs[acc.Id] {
+				pDec := governor.EvaluateWaterLevelPolling(
+					int64(in.BizType),
+					governor.PollingAccountConfig{
+						AccountID:             acc.Id,
+						PollingMin:            acc.PollingMin,
+						PollingMax:            acc.PollingMax,
+						PollingRoundLimit:     acc.PollingRoundLimit,
+						ForceDrain:            acc.PollingForceDrain == 1,
+						LinkedPayoutAccountID: acc.LinkedPayoutAccountId,
+					},
+					hasBal,
+					availBal,
+					amount,
+					decimal.Zero,
+					drainingLinkedPayoutIDs[acc.Id],
+				)
+				if pDec.SkipPayin || pDec.SkipPayout {
+					lowBalanceBlocked = true
+					lowBalanceReason = "超出账号余额水位轮循限制"
+				}
+				drainPriority = pDec.PreferDrainPayout
 			}
-			drainPriority = pDec.PreferDrainPayout
+			if !lowBalanceBlocked && in.BizType == 2 && hasBal && amount.IsPositive() && availBal.LessThan(amount) {
+				lowBalanceBlocked = true
+				lowBalanceReason = fmt.Sprintf("通道可用余额 %s 不足支付 %s", availBal.StringFixed(2), amount.StringFixed(2))
+			}
 		}
 
 		// 3.4 结合 t_channel_cost_rule 预估单笔渠道成本（供路由策略 3「成本最低优先」排序）
@@ -272,9 +370,25 @@ func (l *SelectRouteLogic) SelectRoute(in *pb.SelectRouteReq) (*pb.SelectRouteRe
 			MaxAmount:                prod.MaxAmount,
 			FixedAmountsCSV:          prod.FixedAmounts,
 			DefaultWeight:            acc.Weight,
-			ForcedWeight:             forcedWeight,
+			ScheduleDegradeWeight:    scheduleDegradeWeight,
+			CircuitDegradeWeight:     circuitDegradeWeight,
 			EstimatedFee:             estimatedFee,
 			SuccessRate:              succRate,
+			SampleCount:              sampleCount,
+			AvgLatencyMs:             avgLatencyMs,
+			ConsecFails:              consecFails,
+			AvailableBalance:         availBal,
+			HasBalance:               hasBal,
+			CircuitOpen:              circuitOpen,
+			CircuitReason:            circuitReason,
+			LimitExceeded:            limitExceeded,
+			LimitReason:              limitReason,
+			OffHoursBlocked:          offHoursBlocked,
+			OffHoursReason:           offHoursReason,
+			LowBalanceBlocked:        lowBalanceBlocked,
+			LowBalanceReason:         lowBalanceReason,
+			ScopeBlocked:             scopeBlocked,
+			ScopeReason:              scopeReason,
 			DrainPriority:            drainPriority,
 			ChannelEnabled:           ch.Status == 1,
 			AccountEnabled:           acc.Status == 1,
@@ -282,20 +396,85 @@ func (l *SelectRouteLogic) SelectRoute(in *pb.SelectRouteReq) (*pb.SelectRouteRe
 		})
 	}
 	if len(pool) == 0 {
-		return &pb.SelectRouteResp{}, nil
+		return router.RouteSimulationResult{}, minorUnit, nil
 	}
 
 	// 4. 从热更新二级缓存加载「商户 + 所属商户组 + 代理链」全部生效策略
 	policies, err := l.loadScopedPolicies(int64(in.BizType), in.MerchantId, in.GroupIds, in.AgentChain)
 	if err != nil {
-		return nil, status.Errorf(codes.Internal, "load scoped channel policies failed: %v", err)
+		return router.RouteSimulationResult{}, minorUnit, status.Errorf(codes.Internal, "load scoped channel policies failed: %v", err)
 	}
 
-	// 5. 加载启用中的路由规则及其候选目标池（自动过滤受计划窗口暂停的路由规则）
+	// 5. 加载启用中的独立路由规则（policy_id=0），自动过滤受计划窗口暂停的规则
 	ruleRows, err := l.svcCtx.ConfigCache.GetRouteRules(l.ctx, int64(in.BizType), country, currency)
 	if err != nil {
-		return nil, status.Errorf(codes.Internal, "load route rules failed: %v", err)
+		return router.RouteSimulationResult{}, minorUnit, status.Errorf(codes.Internal, "load route rules failed: %v", err)
 	}
+	rules := convertRouteRuleSpecs(ruleRows, scheduleSpecs, now)
+
+	// 6. 加载当前业务方向+币种下的路由策略模板与商户组绑定关系
+	policyRows, err := l.svcCtx.ConfigCache.GetRoutePolicies(l.ctx, int64(in.BizType), currency)
+	if err != nil {
+		return router.RouteSimulationResult{}, minorUnit, status.Errorf(codes.Internal, "load route policies failed: %v", err)
+	}
+	routePolicies := make([]router.RoutePolicySpec, 0, len(policyRows))
+	for _, pr := range policyRows {
+		routePolicies = append(routePolicies, router.RoutePolicySpec{
+			PolicyID:           pr.Policy.Id,
+			PolicyCode:         pr.Policy.PolicyCode,
+			PolicyName:         pr.Policy.PolicyName,
+			BizType:            pr.Policy.BizType,
+			Currency:           pr.Policy.Currency,
+			IsDefault:          pr.Policy.IsDefault == 1,
+			CheckProductScope:  pr.Policy.CheckProductScope == 1,
+			SkipOpenCB:         pr.Policy.SkipOpenCb == 1,
+			SkipLimitExceeded:  pr.Policy.SkipLimitExceeded == 1,
+			SkipOffHours:       pr.Policy.SkipOffHours == 1,
+			SkipLowBalance:     pr.Policy.SkipLowBalance == 1,
+			PreferDrainPayout:  pr.Policy.PreferDrainPayout == 1,
+			AutoFailover:       pr.Policy.AutoFailover == 1,
+			MaxFailoverRetries: int32(pr.Policy.MaxFailoverRetries),
+			Status:             pr.Policy.Status,
+			Description:        pr.Policy.Description,
+			Rules:              convertRouteRuleSpecs(pr.Rules, scheduleSpecs, now),
+		})
+	}
+
+	bindingRows, err := l.svcCtx.ConfigCache.GetRoutePolicyBindings(l.ctx, int64(in.BizType), currency)
+	if err != nil {
+		return router.RouteSimulationResult{}, minorUnit, status.Errorf(codes.Internal, "load route policy bindings failed: %v", err)
+	}
+	groupBindings := make([]router.RoutePolicyBindingSpec, 0, len(bindingRows))
+	for _, b := range bindingRows {
+		groupBindings = append(groupBindings, router.RoutePolicyBindingSpec{
+			BindingID: b.Id,
+			GroupID:   b.GroupId,
+			BizType:   b.BizType,
+			Currency:  b.Currency,
+			PolicyID:  b.PolicyId,
+			Priority:  b.Priority,
+			Status:    b.Status,
+		})
+	}
+
+	// 7. 执行原型完整 4 级裁决 + 8 种调度策略算法
+	simRes := router.EvaluateRouteWithPolicy(router.RouteInput{
+		BizType:         in.BizType,
+		MerchantID:      in.MerchantId,
+		GroupIDs:        in.GroupIds,
+		AgentChain:      in.AgentChain,
+		MethodCode:      in.MethodCode,
+		CountryCode:     country,
+		Currency:        currency,
+		Amount:          amount,
+		CardBIN:         in.CardBin,
+		ExcludeChannels: in.ExcludeChannels,
+	}, pool, policies, rules, routePolicies, groupBindings, l.svcCtx.DispatchState, dryRun)
+
+	return simRes, minorUnit, nil
+}
+
+func convertRouteRuleSpecs(ruleRows []svc.RouteRuleWithTargets, scheduleSpecs []governor.ScheduleSpec, now time.Time) []router.RouteRuleSpec {
 	rules := make([]router.RouteRuleSpec, 0, len(ruleRows))
 	for _, rw := range ruleRows {
 		if len(scheduleSpecs) > 0 && governor.IsRouteRuleBlockedBySchedules(now, scheduleSpecs, rw.Rule.Id) {
@@ -312,56 +491,27 @@ func (l *SelectRouteLogic) SelectRoute(in *pb.SelectRouteReq) (*pb.SelectRouteRe
 			})
 		}
 		rules = append(rules, router.RouteRuleSpec{
-			RuleID:         rw.Rule.Id,
-			RuleCode:       rw.Rule.RuleCode,
-			TargetType:     rw.Rule.TargetType,
-			TargetID:       rw.Rule.TargetId,
-			MethodCode:     rw.Rule.MethodCode,
-			CountryCode:    rw.Rule.CountryCode,
-			Currency:       rw.Rule.Currency,
-			CardBINPrefix:  rw.Rule.CardBinPrefix,
-			MinAmount:      rw.Rule.MinAmount,
-			MaxAmount:      rw.Rule.MaxAmount,
-			Strategy:       rw.Rule.Strategy,
-			EnableFailover: rw.Rule.EnableFailover == 1,
-			Priority:       rw.Rule.Priority,
-			Targets:        targets,
+			RuleID:          rw.Rule.Id,
+			RuleCode:        rw.Rule.RuleCode,
+			RuleName:        rw.Rule.RuleName,
+			PolicyID:        rw.Rule.PolicyId,
+			TargetType:      rw.Rule.TargetType,
+			TargetID:        rw.Rule.TargetId,
+			MethodCode:      rw.Rule.MethodCode,
+			CountryCode:     rw.Rule.CountryCode,
+			Currency:        rw.Rule.Currency,
+			CardBINPrefix:   rw.Rule.CardBinPrefix,
+			MinAmount:       rw.Rule.MinAmount,
+			MaxAmount:       rw.Rule.MaxAmount,
+			Strategy:        rw.Rule.Strategy,
+			EnableFailover:  rw.Rule.EnableFailover == 1,
+			CustomCbRate:    rw.Rule.CustomCbRate,
+			ConsecSwitchCnt: rw.Rule.ConsecSwitchCnt,
+			Priority:        rw.Rule.Priority,
+			Targets:         targets,
 		})
 	}
-
-	// 6. 执行纯内存分级继承与多档位选路排序
-	selected := router.EvaluateRoute(router.RouteInput{
-		BizType:         in.BizType,
-		MerchantID:      in.MerchantId,
-		GroupIDs:        in.GroupIds,
-		AgentChain:      in.AgentChain,
-		MethodCode:      in.MethodCode,
-		CountryCode:     country,
-		Currency:        currency,
-		Amount:          amount,
-		CardBIN:         in.CardBin,
-		ExcludeChannels: in.ExcludeChannels,
-	}, pool, policies, rules)
-
-	out := make([]*pb.RouteCandidate, 0, len(selected))
-	for _, s := range selected {
-		out = append(out, &pb.RouteCandidate{
-			ChannelCode:              s.ChannelCode,
-			AccountCode:              s.AccountCode,
-			AdapterCode:              s.AdapterCode,
-			CallbackDomain:           s.CallbackDomain,
-			ReturnDomain:             s.ReturnDomain,
-			SupportPartialAutoRefund: s.SupportPartialAutoRefund,
-			AllowFailover:            s.AllowFailover,
-			MinorUnit:                minorUnit,
-			ProductId:                uint64(s.ProductID),
-			ProductCode:              s.ProductCode,
-			ProductName:              s.ProductName,
-			PolicyScope:              s.PolicyScope,
-			DrainPriority:            s.DrainPriority,
-		})
-	}
-	return &pb.SelectRouteResp{Candidates: out}, nil
+	return rules
 }
 
 // loadDrainingLinkedPayoutAccounts 查询所有配置了 linked_payout_account_id > 0 且当前命中高水位/强消水的代收账号，

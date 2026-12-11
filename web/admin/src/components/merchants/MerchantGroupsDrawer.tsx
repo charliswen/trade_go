@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { formatDateTime } from '@trade/shared';
-import { Edit3, FolderKanban, Plus, Power, Search } from 'lucide-react';
+import { Edit3, FolderKanban, GitBranch, Plus, Power, Search } from 'lucide-react';
 import { adminApi, type MerchantGroupInfo } from '@/lib/api';
 import {
   Alert,
@@ -26,6 +27,7 @@ export function MerchantGroupsDrawer({
   onClose: () => void;
   onChanged: () => void;
 }) {
+  const navigate = useNavigate();
   const [items, setItems] = useState<MerchantGroupInfo[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -328,6 +330,18 @@ export function MerchantGroupsDrawer({
                 </div>
 
                 <div className="flex items-center gap-1.5 shrink-0">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      onClose();
+                      navigate(`/merchants/groups/routing?group_id=${g.id}`);
+                    }}
+                  >
+                    <GitBranch className="h-3.5 w-3.5" />
+                    路由配置
+                  </Button>
                   <Button
                     type="button"
                     variant="secondary"

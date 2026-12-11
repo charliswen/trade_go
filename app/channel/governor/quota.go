@@ -19,6 +19,7 @@ const quotaScaleDigits int32 = 4
 const (
 	QuotaScopeAccount = "acct"   // 通道子商户账号（t_channel_account.daily_limit / monthly_limit）
 	QuotaScopePolicy  = "policy" // 多主体通道策略（t_merchant_channel_policy.daily_limit / monthly_limit）
+	QuotaScopeProduct = "prod"   // 通道产品（t_channel_product.daily_limit）
 )
 
 // QuotaStore 抽象日/月限额累加与读取存储（生产接入 Redis 原子 INCRBY，单测/无 Redis 回退内存存储）。

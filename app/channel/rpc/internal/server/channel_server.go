@@ -143,6 +143,46 @@ func (s *ChannelServer) DeleteRouteRule(ctx context.Context, in *pb.DeleteRouteR
 	return l.DeleteRouteRule(in)
 }
 
+func (s *ChannelServer) ListRoutePolicies(ctx context.Context, in *pb.ListRoutePoliciesReq) (*pb.ListRoutePoliciesResp, error) {
+	l := logic.NewListRoutePoliciesLogic(ctx, s.svcCtx)
+	return l.ListRoutePolicies(in)
+}
+
+func (s *ChannelServer) UpsertRoutePolicy(ctx context.Context, in *pb.UpsertRoutePolicyReq) (*pb.UpsertRoutePolicyResp, error) {
+	l := logic.NewUpsertRoutePolicyLogic(ctx, s.svcCtx)
+	return l.UpsertRoutePolicy(in)
+}
+
+func (s *ChannelServer) SetDefaultRoutePolicy(ctx context.Context, in *pb.SetDefaultRoutePolicyReq) (*pb.SetDefaultRoutePolicyResp, error) {
+	l := logic.NewSetDefaultRoutePolicyLogic(ctx, s.svcCtx)
+	return l.SetDefaultRoutePolicy(in)
+}
+
+func (s *ChannelServer) ToggleRoutePolicyStatus(ctx context.Context, in *pb.ToggleRoutePolicyStatusReq) (*pb.ToggleRoutePolicyStatusResp, error) {
+	l := logic.NewToggleRoutePolicyStatusLogic(ctx, s.svcCtx)
+	return l.ToggleRoutePolicyStatus(in)
+}
+
+func (s *ChannelServer) DeleteRoutePolicy(ctx context.Context, in *pb.DeleteRoutePolicyReq) (*pb.DeleteRoutePolicyResp, error) {
+	l := logic.NewDeleteRoutePolicyLogic(ctx, s.svcCtx)
+	return l.DeleteRoutePolicy(in)
+}
+
+func (s *ChannelServer) ListRoutePolicyBindings(ctx context.Context, in *pb.ListRoutePolicyBindingsReq) (*pb.ListRoutePolicyBindingsResp, error) {
+	l := logic.NewListRoutePolicyBindingsLogic(ctx, s.svcCtx)
+	return l.ListRoutePolicyBindings(in)
+}
+
+func (s *ChannelServer) SaveGroupRouteBindings(ctx context.Context, in *pb.SaveGroupRouteBindingsReq) (*pb.SaveGroupRouteBindingsResp, error) {
+	l := logic.NewSaveGroupRouteBindingsLogic(ctx, s.svcCtx)
+	return l.SaveGroupRouteBindings(in)
+}
+
+func (s *ChannelServer) SimulateRoute(ctx context.Context, in *pb.SimulateRouteReq) (*pb.SimulateRouteResp, error) {
+	l := logic.NewSimulateRouteLogic(ctx, s.svcCtx)
+	return l.SimulateRoute(in)
+}
+
 func (s *ChannelServer) ListErrorMappings(ctx context.Context, in *pb.ListErrorMappingsReq) (*pb.ListErrorMappingsResp, error) {
 	l := logic.NewListErrorMappingsLogic(ctx, s.svcCtx)
 	return l.ListErrorMappings(in)

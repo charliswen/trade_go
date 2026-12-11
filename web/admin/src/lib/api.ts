@@ -56,7 +56,12 @@ export interface AdapterMetadata {
     supports_payout_cancel?: boolean;
     supports_payout_receipt?: boolean;
     supports_refund?: boolean;
+    supports_preauth?: boolean;
+    supports_partial_payin?: boolean;
+    supports_overpaid?: boolean;
+    supports_partial_payout?: boolean;
     supports_balance?: boolean;
+    supports_reconcile?: boolean;
   };
 }
 
@@ -100,7 +105,22 @@ export interface ChannelAccountInfo {
   weight?: number;
   status: number; // 1:启用; 2:熔断降级; 3:禁用
   remark?: string;
+  sync_order_enabled?: boolean;
+  sync_order_interval_sec?: number;
+  sync_balance_enabled?: boolean;
+  sync_balance_interval_sec?: number;
   created_at?: string;
+}
+
+export interface AccountSetupCostRuleItem {
+  fee_scene: number;
+  calc_mode?: number;
+  rate?: string;
+  fixed_fee?: string;
+  min_fee?: string;
+  max_fee?: string;
+  fee_currency?: string;
+  rule_code?: string;
 }
 
 export interface AccountSetupProductItem {
@@ -129,7 +149,16 @@ export interface AccountSetupProductItem {
   cost_max_fee?: string;
   cost_fee_currency?: string;
   cost_rule_code?: string;
+  daily_limit?: string;
+  fail_fixed_fee?: string;
+  rebate_rate?: string;
+  rebate_fixed_fee?: string;
+  schedule_start_time?: string;
+  schedule_end_time?: string;
+  schedule_timezone?: string;
   remark?: string;
+  cost_rules?: AccountSetupCostRuleItem[];
+  sync_cost_rules?: boolean;
 }
 
 export interface ChannelAccountSetupResp {
@@ -155,6 +184,10 @@ export interface SaveChannelAccountSetupReq {
   weight?: number;
   status?: number;
   remark?: string;
+  sync_order_enabled?: boolean;
+  sync_order_interval_sec?: number;
+  sync_balance_enabled?: boolean;
+  sync_balance_interval_sec?: number;
   disable_unlisted_products?: boolean;
   products: AccountSetupProductItem[];
 }
@@ -421,6 +454,7 @@ export interface ChannelProductInfo {
   integration_mode?: number;
   min_amount?: string;
   max_amount?: string;
+  daily_limit?: string;
   fixed_amounts?: string;
   support_3ds?: boolean;
   support_preauth?: boolean;
@@ -477,6 +511,299 @@ export interface ClearChannelPoliciesReq {
   method_code?: string;
   currency?: string;
   policy_type?: number;
+  remark?: string;
+}
+
+export interface RouteRuleTargetInfo {
+  id?: number;
+  channel_product_id: number;
+  channel_account_id?: number;
+  channel_code?: string;
+  weight?: number;
+  sort?: number;
+  status?: number;
+}
+
+export interface RouteRuleInfo {
+  id: number;
+  rule_code: string;
+  rule_name: string;
+  policy_id?: number;
+  biz_type: number; // 1:代收; 2:代付
+  target_type: number; // 1:全局; 2:商户组; 3:指定商户; 4:应用
+  target_id?: number;
+  method_code?: string;
+  country_code?: string;
+  currency?: string;
+  mcc?: string;
+  card_bin_prefix?: string;
+  min_amount?: string;
+  max_amount?: string;
+  strategy: number; // 1..8
+  enable_failover?: boolean;
+  custom_cb_rate?: string;
+  consec_switch_cnt?: number;
+  priority?: number;
+  status: number; // 1:启用; 2:禁用
+  remark?: string;
+  targets?: RouteRuleTargetInfo[];
+  created_at?: string;
+}
+
+export interface UpsertRouteRulePayload {
+  rule_code: string;
+  rule_name: string;
+  policy_id?: number;
+  biz_type: number;
+  target_type: number;
+  target_id?: number;
+  method_code?: string;
+  country_code?: string;
+  currency?: string;
+  mcc?: string;
+  card_bin_prefix?: string;
+  min_amount?: string;
+  max_amount?: string;
+  strategy: number;
+  enable_failover: boolean;
+  custom_cb_rate?: string;
+  consec_switch_cnt?: number;
+  priority: number;
+  status: number;
+  remark?: string;
+  targets: RouteRuleTargetInfo[];
+}
+
+export interface RoutePolicyRuleItem {
+  rule_code?: string;
+  rule_name?: string;
+  method_code: string;
+  min_amount?: string;
+  max_amount?: string;
+  strategy: number;
+  custom_cb_rate?: string;
+  consec_switch_cnt?: number;
+  priority?: number;
+  status?: number;
+  targets: RouteRuleTargetInfo[];
+}
+
+export interface RoutePolicyInfo {
+  id: number;
+  policy_code: string;
+  policy_name: string;
+  biz_type: number; // 1:代收; 2:代付
+  currency: string;
+  is_default: boolean;
+  check_product_scope?: boolean;
+  skip_open_cb: boolean;
+  skip_limit_exceeded: boolean;
+  skip_off_hours: boolean;
+  skip_low_balance: boolean;
+  prefer_drain_payout?: boolean;
+  auto_failover: boolean;
+  max_failover_retries: number;
+  status: number;
+  description?: string;
+  rules?: RouteRuleInfo[];
+  updated_at?: string;
+}
+
+export interface UpsertRoutePolicyPayload {
+  policy_code?: string;
+  policy_name: string;
+  biz_type: number;
+  currency: string;
+  is_default: boolean;
+  check_product_scope: boolean;
+  skip_open_cb: boolean;
+  skip_limit_exceeded: boolean;
+  skip_off_hours: boolean;
+  skip_low_balance: boolean;
+  prefer_drain_payout: boolean;
+  auto_failover: boolean;
+  max_failover_retries: number;
+  status: number;
+  description?: string;
+  rules: RoutePolicyRuleItem[];
+}
+
+export interface RoutePolicyBindingInfo {
+  id: number;
+  group_id: number;
+  biz_type: number;
+  currency: string;
+  policy_id: number;
+  policy_code?: string;
+  policy_name?: string;
+  priority?: number;
+  status: number;
+}
+
+export interface SaveGroupRouteBindingsPayload {
+  group_id: number;
+  biz_type: number;
+  currency: string;
+  policy_id: number;
+  priority?: number;
+}
+
+export interface RouteCandidateInfo {
+  channel_code: string;
+  account_code: string;
+  adapter_code?: string;
+  callback_domain?: string;
+  return_domain?: string;
+  support_partial_auto_refund?: boolean;
+  allow_failover?: boolean;
+  minor_unit?: number;
+  product_id?: number;
+  product_code?: string;
+  product_name?: string;
+  policy_scope?: string;
+  drain_priority?: boolean;
+  max_failover_retries?: number;
+  matched_policy_code?: string;
+  matched_rule_code?: string;
+}
+
+export interface RouteTraceCandidateInfo {
+  product_id: number;
+  product_code: string;
+  product_name: string;
+  channel_code: string;
+  account_code: string;
+  passed: boolean;
+  reason: string;
+  detail?: string;
+}
+
+export interface RouteTraceStepInfo {
+  step: number;
+  title: string;
+  summary: string;
+  candidates?: RouteTraceCandidateInfo[];
+}
+
+export interface SimulateRoutePayload {
+  biz_type: number;
+  merchant_id?: number;
+  group_ids?: number[];
+  method_code?: string;
+  country_code?: string;
+  currency: string;
+  amount: string;
+  sim_time?: string;
+  card_bin?: string;
+}
+
+export interface SimulateRouteResp {
+  hit_source: string;
+  hit_policy_code?: string;
+  hit_policy_name?: string;
+  hit_rule_code?: string;
+  hit_rule_name?: string;
+  dispatch_strategy: number;
+  auto_failover: boolean;
+  max_failover_retries: number;
+  candidates?: RouteCandidateInfo[];
+  trace_steps?: RouteTraceStepInfo[];
+}
+
+export interface CircuitRuleInfo {
+  id: number;
+  rule_code: string;
+  rule_name: string;
+  biz_type: number; // 1:代收; 2:代付
+  channel_code?: string; // 空串表示全局默认规则
+  channel_account_id?: number; // 0表示通道级
+  window_seconds: number;
+  min_requests: number;
+  min_success_rate: string; // 0~1 小数字符串
+  max_consec_fails?: number;
+  max_avg_latency_ms?: number;
+  trigger_mode: number; // 1:任一启用阈值满足; 2:全部满足
+  action_type: number; // 1:全量熔断; 2:降权; 3:仅告警
+  degrade_weight?: number;
+  cooldown_seconds: number;
+  half_open_probes: number;
+  auto_recover?: boolean;
+  notify_enabled?: boolean;
+  status: number; // 1:启用; 2:禁用
+  remark?: string;
+  created_at?: string;
+}
+
+export interface UpsertCircuitRulePayload {
+  rule_code: string;
+  rule_name: string;
+  biz_type: number;
+  channel_code?: string;
+  channel_account_id?: number;
+  window_seconds: number;
+  min_requests: number;
+  min_success_rate: string;
+  max_consec_fails?: number;
+  max_avg_latency_ms?: number;
+  trigger_mode: number;
+  action_type: number;
+  degrade_weight?: number;
+  cooldown_seconds: number;
+  half_open_probes: number;
+  auto_recover: boolean;
+  notify_enabled: boolean;
+  status: number;
+  remark?: string;
+}
+
+export interface ResetCircuitStatePayload {
+  biz_type: number;
+  channel_code?: string;
+  channel_account_id?: number;
+  recover_account_status: boolean;
+  reason?: string;
+}
+
+export interface ResetCircuitStateResp {
+  previous_state?: string;
+  current_state?: string;
+}
+
+export interface ChannelScheduleInfo {
+  id: number;
+  schedule_code: string;
+  schedule_name: string;
+  scope_type: number; // 1:通道; 2:MID账号; 3:通道产品; 4:路由规则
+  scope_id: number;
+  action_type: number; // 1:窗口内停用跳过; 2:窗口内降权; 3:仅窗口内生效
+  target_weight?: number;
+  schedule_type: number; // 1:每日; 2:每周; 3:一次性
+  timezone?: string;
+  weekdays?: string;
+  start_time?: string;
+  end_time?: string;
+  start_at?: string;
+  end_at?: string;
+  status: number; // 1:启用; 2:停用
+  remark?: string;
+  created_at?: string;
+}
+
+export interface UpsertChannelSchedulePayload {
+  schedule_code: string;
+  schedule_name: string;
+  scope_type: number;
+  scope_id: number;
+  action_type: number;
+  target_weight?: number;
+  schedule_type: number;
+  timezone?: string;
+  weekdays?: string;
+  start_time?: string;
+  end_time?: string;
+  start_at?: string;
+  end_at?: string;
+  status: number;
   remark?: string;
 }
 
@@ -2100,6 +2427,175 @@ export const adminApi = {
       `/v1/payout/orders/${encodeURIComponent(orderNo)}/sync`,
       { method: 'POST', body: {} },
     ),
+
+  // ── 通道运营治理（余额、成本、域名/代理池、映射字典、报文与审计日志） ─────
+  listChannelBalances: (params?: {
+    channel_code?: string;
+    account_code?: string;
+    currency?: string;
+    only_low_balance?: boolean;
+  }) => http<{ items?: ChannelBalanceInfo[] }>('/v1/channels/balances', { query: params }),
+  updateChannelBalanceAlert: (body: UpdateChannelBalanceAlertReq) =>
+    http<{ balance?: ChannelBalanceInfo }>('/v1/channels/balances/alert', {
+      method: 'POST',
+      body,
+    }),
+
+  listChannelCostRules: (params?: {
+    channel_code?: string;
+    channel_product_id?: number;
+    biz_type?: number;
+    fee_scene?: number;
+    status?: number;
+  }) => http<{ items?: ChannelCostRuleInfo[] }>('/v1/channels/cost-rules', { query: params }),
+  upsertChannelCostRule: (body: UpsertChannelCostRuleReq) =>
+    http<{ rule?: ChannelCostRuleInfo }>('/v1/channels/cost-rules', { method: 'POST', body }),
+  deleteChannelCostRule: (code: string, reason?: string) =>
+    http<{ deleted?: boolean }>(`/v1/channels/cost-rules/${encodeURIComponent(code)}`, {
+      method: 'DELETE',
+      query: reason ? { reason } : undefined,
+    }),
+  estimateChannelCost: (body: EstimateChannelCostReq) =>
+    http<EstimateChannelCostResp>('/v1/channels/cost-rules/estimate', { method: 'POST', body }),
+
+  listChannelDomains: (params?: {
+    domain_type?: number;
+    country_code?: string;
+    status?: number;
+  }) => http<{ items?: ChannelDomainInfo[] }>('/v1/channels/domains', { query: params }),
+  upsertChannelDomain: (body: UpsertChannelDomainReq) =>
+    http<{ domain?: ChannelDomainInfo }>('/v1/channels/domains', { method: 'POST', body }),
+
+  listChannelProxies: (params?: { status?: number; proxy_type?: string }) =>
+    http<{ items?: ChannelProxyInfo[] }>('/v1/channels/proxies', { query: params }),
+  upsertChannelProxy: (body: UpsertChannelProxyReq) =>
+    http<{ proxy?: ChannelProxyInfo }>('/v1/channels/proxies', { method: 'POST', body }),
+  deleteChannelProxy: (name: string, reason?: string) =>
+    http<{ deleted?: boolean }>(`/v1/channels/proxies/${encodeURIComponent(name)}`, {
+      method: 'DELETE',
+      query: reason ? { reason } : undefined,
+    }),
+
+  listChannelBanks: (params?: {
+    country_code?: string;
+    channel_code?: string;
+    bank_code?: string;
+    status?: number;
+  }) => http<{ items?: ChannelBankInfo[] }>('/v1/channels/banks', { query: params }),
+  upsertChannelBank: (body: UpsertChannelBankReq) =>
+    http<{ bank?: ChannelBankInfo }>('/v1/channels/banks', { method: 'POST', body }),
+  deleteChannelBank: (id: number) =>
+    http<{ deleted?: boolean }>(`/v1/channels/banks/${id}`, { method: 'DELETE' }),
+
+  listErrorMappings: (params?: {
+    channel_code?: string;
+    biz_type?: number;
+    raw_code?: string;
+  }) => http<{ items?: ChannelErrorMappingInfo[] }>('/v1/channels/error-mappings', { query: params }),
+  upsertErrorMapping: (body: UpsertErrorMappingReq) =>
+    http<{ mapping?: ChannelErrorMappingInfo }>('/v1/channels/error-mappings', {
+      method: 'POST',
+      body,
+    }),
+  deleteErrorMapping: (id: number) =>
+    http<{ deleted?: boolean }>(`/v1/channels/error-mappings/${id}`, { method: 'DELETE' }),
+
+  listChannelTradeLogs: (params?: {
+    biz_type?: number;
+    order_no?: string;
+    channel_order_no?: string;
+    trace_id?: string;
+    channel_code?: string;
+    account_code?: string;
+    action?: string;
+    only_timeout?: boolean;
+    page?: number;
+    page_size?: number;
+  }) => http<{ total?: number; items?: ChannelTradeLogInfo[] }>('/v1/channels/trade-logs', { query: params }),
+  listChannelAuditLogs: (params?: {
+    target_type?: number;
+    channel_code?: string;
+    action?: string;
+    trigger_source?: number;
+    page?: number;
+    page_size?: number;
+  }) => http<{ total?: number; items?: ChannelAuditLogInfo[] }>('/v1/channels/audit-logs', { query: params }),
+
+  // --- 智能路由规则、熔断监控与分时段切量计划 ---
+  listRouteRules: (params?: {
+    biz_type?: number;
+    target_type?: number;
+    target_id?: number;
+    country_code?: string;
+    currency?: string;
+    status?: number;
+    policy_id?: number;
+  }) => http<{ items?: RouteRuleInfo[] }>('/v1/channels/route-rules', { query: params }),
+  upsertRouteRule: (body: UpsertRouteRulePayload) =>
+    http<{ rule?: RouteRuleInfo }>('/v1/channels/route-rules', { method: 'POST', body }),
+  deleteRouteRule: (code: string, reason?: string) =>
+    http<{ deleted?: boolean }>(`/v1/channels/route-rules/${encodeURIComponent(code)}`, {
+      method: 'DELETE',
+      query: reason ? { reason } : undefined,
+    }),
+
+  listRoutePolicies: (params?: {
+    biz_type?: number;
+    currency?: string;
+    status?: number;
+  }) => http<{ items?: RoutePolicyInfo[] }>('/v1/channels/route-policies', { query: params }),
+  upsertRoutePolicy: (body: UpsertRoutePolicyPayload) =>
+    http<{ policy?: RoutePolicyInfo }>('/v1/channels/route-policies', { method: 'POST', body }),
+  setDefaultRoutePolicy: (code: string) =>
+    http<{ policy?: RoutePolicyInfo }>(`/v1/channels/route-policies/${encodeURIComponent(code)}/default`, {
+      method: 'POST',
+    }),
+  toggleRoutePolicyStatus: (code: string, status: number) =>
+    http<{ policy?: RoutePolicyInfo }>(`/v1/channels/route-policies/${encodeURIComponent(code)}/status`, {
+      method: 'POST',
+      body: { status },
+    }),
+  deleteRoutePolicy: (code: string, reason?: string) =>
+    http<{ deleted?: boolean }>(`/v1/channels/route-policies/${encodeURIComponent(code)}`, {
+      method: 'DELETE',
+      query: reason ? { reason } : undefined,
+    }),
+
+  listRoutePolicyBindings: (params?: {
+    group_id?: number;
+    biz_type?: number;
+    currency?: string;
+  }) => http<{ items?: RoutePolicyBindingInfo[] }>('/v1/channels/route-policy-bindings', { query: params }),
+  saveGroupRouteBindings: (body: SaveGroupRouteBindingsPayload) =>
+    http<{ binding?: RoutePolicyBindingInfo }>('/v1/channels/route-policy-bindings', {
+      method: 'POST',
+      body,
+    }),
+  simulateRoute: (body: SimulateRoutePayload) =>
+    http<SimulateRouteResp>('/v1/channels/route-policies/simulate', { method: 'POST', body }),
+
+  listCircuitRules: (params?: {
+    biz_type?: number;
+    channel_code?: string;
+    status?: number;
+  }) => http<{ items?: CircuitRuleInfo[] }>('/v1/channels/circuit-rules', { query: params }),
+  upsertCircuitRule: (body: UpsertCircuitRulePayload) =>
+    http<{ rule?: CircuitRuleInfo }>('/v1/channels/circuit-rules', { method: 'POST', body }),
+  resetCircuitState: (body: ResetCircuitStatePayload) =>
+    http<ResetCircuitStateResp>('/v1/channels/circuit-rules/reset', { method: 'POST', body }),
+
+  listChannelSchedules: (params?: {
+    scope_type?: number;
+    scope_id?: number;
+    status?: number;
+  }) => http<{ items?: ChannelScheduleInfo[] }>('/v1/channels/schedules', { query: params }),
+  upsertChannelSchedule: (body: UpsertChannelSchedulePayload) =>
+    http<{ schedule?: ChannelScheduleInfo }>('/v1/channels/schedules', { method: 'POST', body }),
+  deleteChannelSchedule: (code: string, reason?: string) =>
+    http<{ deleted?: boolean }>(`/v1/channels/schedules/${encodeURIComponent(code)}`, {
+      method: 'DELETE',
+      query: reason ? { reason } : undefined,
+    }),
 };
 
 export interface MerchantLoginLogInfo {
@@ -2650,4 +3146,227 @@ export interface SandboxCallbackResp {
   transitioned?: boolean;
   current_status?: number;
   order?: PayinOrderInfo | PayoutOrderInfo;
+}
+
+// ── 通道运营治理类型 ──────────────────────────────────────────────────────────
+
+export interface ChannelBalanceInfo {
+  id?: number;
+  channel_id?: number;
+  channel_code?: string;
+  channel_account_id?: number;
+  account_code?: string;
+  currency?: string;
+  total_balance?: string;
+  available_balance?: string;
+  frozen_balance?: string;
+  pending_balance?: string;
+  alert_threshold?: string;
+  low_balance_alert?: boolean;
+  auto_query_supported?: boolean;
+  last_query_status?: number;
+  last_query_error?: string;
+  last_query_at?: string;
+  last_success_at?: string;
+}
+
+export interface UpdateChannelBalanceAlertReq {
+  account_code: string;
+  currency: string;
+  alert_threshold: string;
+  reason?: string;
+}
+
+export interface ChannelCostRuleInfo {
+  id?: number;
+  rule_code?: string;
+  channel_product_id?: number;
+  channel_id?: number;
+  channel_code?: string;
+  channel_account_id?: number;
+  biz_type?: number;
+  fee_scene?: number;
+  card_scope?: number;
+  is_commercial?: number;
+  tier_type?: number;
+  tier_min_amount?: string;
+  tier_max_amount?: string;
+  calc_mode?: number;
+  rate?: string;
+  fixed_fee?: string;
+  min_fee?: string;
+  max_fee?: string;
+  fee_currency?: string;
+  priority?: number;
+  effective_at?: string;
+  expired_at?: string;
+  version?: number;
+  status?: number;
+  remark?: string;
+  created_at?: string;
+}
+
+export interface UpsertChannelCostRuleReq {
+  rule_code: string;
+  channel_product_id?: number;
+  channel_code?: string;
+  channel_account_id?: number;
+  biz_type: number;
+  fee_scene: number;
+  card_scope?: number;
+  is_commercial?: number;
+  tier_type?: number;
+  tier_min_amount?: string;
+  tier_max_amount?: string;
+  calc_mode: number;
+  rate?: string;
+  fixed_fee?: string;
+  min_fee?: string;
+  max_fee?: string;
+  fee_currency?: string;
+  priority?: number;
+  effective_at?: string;
+  expired_at?: string;
+  status: number;
+  remark?: string;
+}
+
+export interface EstimateChannelCostReq {
+  channel_code?: string;
+  channel_account_id?: number;
+  channel_product_id?: number;
+  biz_type: number;
+  fee_scene?: number;
+  card_scope?: number;
+  is_commercial?: number;
+  currency: string;
+  amount: string;
+  daily_volume?: string;
+  monthly_volume?: string;
+  at_time?: string;
+}
+
+export interface EstimateChannelCostResp {
+  matched?: boolean;
+  rule_id?: number;
+  rule_code?: string;
+  fee_scene?: number;
+  calc_mode?: number;
+  rate?: string;
+  fixed_fee?: string;
+  raw_fee?: string;
+  fee_amount?: string;
+  fee_currency?: string;
+  is_rebate?: boolean;
+}
+
+export interface ChannelDomainInfo {
+  id?: number;
+  domain_name?: string;
+  domain_type?: number;
+  domain_url?: string;
+  country_code?: string;
+  status?: number;
+  remark?: string;
+  created_at?: string;
+}
+
+export interface UpsertChannelDomainReq {
+  domain_name: string;
+  domain_type: number;
+  domain_url: string;
+  country_code?: string;
+  status: number;
+  remark?: string;
+}
+
+export interface ChannelProxyInfo {
+  id?: number;
+  proxy_name?: string;
+  proxy_type?: string;
+  endpoint?: string;
+  has_auth?: boolean;
+  egress_ip?: string;
+  status?: number;
+  remark?: string;
+  created_at?: string;
+}
+
+export interface UpsertChannelProxyReq {
+  proxy_name: string;
+  proxy_type: string;
+  endpoint: string;
+  auth_plain?: string;
+  clear_auth?: boolean;
+  egress_ip?: string;
+  status: number;
+  remark?: string;
+}
+
+export interface ChannelBankInfo {
+  id?: number;
+  country_code?: string;
+  bank_code?: string;
+  bank_name?: string;
+  bank_short_name?: string;
+  swift_bic?: string;
+  channel_code?: string;
+  channel_bank_code?: string;
+  support_payin?: boolean;
+  support_payout?: boolean;
+  status?: number;
+  created_at?: string;
+}
+
+export interface UpsertChannelBankReq {
+  country_code: string;
+  bank_code: string;
+  bank_name: string;
+  bank_short_name?: string;
+  swift_bic?: string;
+  channel_code?: string;
+  channel_bank_code?: string;
+  support_payin: boolean;
+  support_payout: boolean;
+  status: number;
+}
+
+export interface ChannelErrorMappingInfo {
+  id?: number;
+  channel_code?: string;
+  biz_type?: number;
+  raw_code?: string;
+  std_code?: string;
+  error_category?: number;
+  is_final_fail?: boolean;
+  allow_failover?: boolean;
+  i18n_key?: string;
+  remark?: string;
+  created_at?: string;
+}
+
+export interface UpsertErrorMappingReq {
+  channel_code: string;
+  biz_type: number;
+  raw_code: string;
+  std_code: string;
+  error_category: number;
+  is_final_fail: boolean;
+  allow_failover: boolean;
+  i18n_key?: string;
+  remark?: string;
+}
+
+export interface ChannelAuditLogInfo {
+  id?: number;
+  target_type?: number;
+  target_id?: number;
+  channel_code?: string;
+  action?: string;
+  before_data?: string;
+  after_data?: string;
+  trigger_source?: number;
+  operator_id?: number;
+  reason?: string;
+  created_at?: string;
 }

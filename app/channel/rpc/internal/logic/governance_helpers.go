@@ -208,12 +208,14 @@ func recordCircuitOutcome(
 	}
 }
 
-// recordAcceptedQuotaUsage 在通道受理（PENDING/SUCCESS/PARTIAL_SUCCESS）后按子商户账号时区实时累加日/月已用限额。
+// recordAcceptedQuotaUsage 在通道受理（PENDING/SUCCESS/PARTIAL_SUCCESS）后按子商户账号时区实时累加账号与产品已用限额。
 func recordAcceptedQuotaUsage(
 	ctx context.Context,
 	logger logx.Logger,
 	svcCtx *svc.ServiceContext,
 	accountCode string,
+	bizType int64,
+	methodCode, countryCode, currency string,
 	status adapter.StandardStatus,
 	amount decimal.Decimal,
 ) {
@@ -235,11 +237,43 @@ func recordAcceptedQuotaUsage(
 	if err != nil || acc == nil {
 		return
 	}
-	if !acc.DailyLimit.IsPositive() && !acc.MonthlyLimit.IsPositive() {
-		return
+	if acc.DailyLimit.IsPositive() || acc.MonthlyLimit.IsPositive() {
+		if err := svcCtx.QuotaTracker.RecordUsage(ctx, governor.QuotaScopeAccount, acc.Id, acc.LimitTimezone, amount); err != nil && logger != nil {
+			logger.Errorf("record channel account quota usage failed: account=%s err=%v", accCode, err)
+		}
 	}
-	if err := svcCtx.QuotaTracker.RecordUsage(ctx, governor.QuotaScopeAccount, acc.Id, acc.LimitTimezone, amount); err != nil && logger != nil {
-		logger.Errorf("record channel account quota usage failed: account=%s err=%v", accCode, err)
+
+	mCode := strings.ToUpper(strings.TrimSpace(methodCode))
+	ccy := strings.ToUpper(strings.TrimSpace(currency))
+	if svcCtx.ConfigCache != nil && bizType > 0 && mCode != "" && ccy != "" {
+		prods, pErr := svcCtx.ConfigCache.GetChannelProducts(ctx, bizType, countryCode, ccy)
+		if pErr == nil && len(prods) > 0 {
+			var matched *model.TChannelProduct
+			var fallback *model.TChannelProduct
+			for i := range prods {
+				p := &prods[i]
+				if !strings.EqualFold(p.AccountCode, accCode) || !strings.EqualFold(p.MethodCode, mCode) {
+					continue
+				}
+				if fallback == nil {
+					fallback = p
+				}
+				minOk := !p.MinAmount.IsPositive() || amount.GreaterThanOrEqual(p.MinAmount)
+				maxOk := !p.MaxAmount.IsPositive() || amount.LessThanOrEqual(p.MaxAmount)
+				if minOk && maxOk {
+					matched = p
+					break
+				}
+			}
+			if matched == nil {
+				matched = fallback
+			}
+			if matched != nil && matched.DailyLimit.IsPositive() {
+				if err := svcCtx.QuotaTracker.RecordUsage(ctx, governor.QuotaScopeProduct, matched.Id, acc.LimitTimezone, amount); err != nil && logger != nil {
+					logger.Errorf("record channel product quota usage failed: product=%s err=%v", matched.ProductCode, err)
+				}
+			}
+		}
 	}
 }
 

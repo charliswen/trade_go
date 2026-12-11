@@ -1,1 +1,17 @@
 @import "tailwindcss";
+@import "../../packages/shared/src/design-tokens.css";
+
+@theme {
+  --font-sans: "SF Pro Text", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Inter", system-ui, sans-serif;
+  --font-mono: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+@layer base {
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--color-apple-canvas-parchment);
+    color: var(--color-apple-ink);
+    letter-spacing: -0.011em;
+    -webkit-font-smoothing: antialiased;
+  }
+}

@@ -78,12 +78,14 @@ func (l *UpsertChannelProductLogic) UpsertChannelProduct(in *pb.UpsertChannelPro
 		return nil, status.Errorf(codes.Internal, "load channel %d failed: %v", acc.ChannelId, err)
 	}
 
-	// 强约束：产品国家与币种必须处于通道主表配置的 supported_countries / supported_currencies 范围内
-	if countryCode != "" && !router.MatchesScopeCSV(ch.SupportedCountries, countryCode) {
-		return nil, status.Errorf(codes.InvalidArgument, "channel %q does not support country %q (configured: %q)", ch.ChannelCode, countryCode, ch.SupportedCountries)
-	}
-	if !router.MatchesScopeCSV(ch.SupportedCurrencies, currency) {
-		return nil, status.Errorf(codes.InvalidArgument, "channel %q does not support currency %q (configured: %q)", ch.ChannelCode, currency, ch.SupportedCurrencies)
+	// 强约束：产品国家与币种必须同时处于「通道配置 ∩ 适配器总范围 ∩ 具体支付方式」三方交集内
+	meta := lookupAdapterMetadata(l.svcCtx.Adapters, ch.AdapterCode)
+	if scopeErr := router.ValidateProductScope(
+		buildProductScopeConstraints(ch, meta, bizType, methodCode),
+		countryCode,
+		currency,
+	); scopeErr != nil {
+		return nil, status.Error(codes.InvalidArgument, scopeErr.Error())
 	}
 
 	minAmt, err := parseOptionalDecimal(in.MinAmount)
@@ -96,6 +98,10 @@ func (l *UpsertChannelProductLogic) UpsertChannelProduct(in *pb.UpsertChannelPro
 	}
 	if maxAmt.IsPositive() && minAmt.GreaterThan(maxAmt) {
 		return nil, status.Error(codes.InvalidArgument, "min_amount cannot exceed max_amount")
+	}
+	dailyLimit, err := parseOptionalDecimal(in.DailyLimit)
+	if err != nil || dailyLimit.IsNegative() {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid daily_limit %q", in.DailyLimit)
 	}
 
 	fixedAmounts := strings.TrimSpace(in.FixedAmounts)
@@ -159,6 +165,7 @@ func (l *UpsertChannelProductLogic) UpsertChannelProduct(in *pb.UpsertChannelPro
 		DeferPay:          deferPay,
 		MinAmount:         minAmt,
 		MaxAmount:         maxAmt,
+		DailyLimit:        dailyLimit,
 		FixedAmounts:      fixedAmounts,
 		Support3Ds:        boolToInt64(in.Support_3Ds),
 		SupportPreauth:    boolToInt64(in.SupportPreauth),
@@ -243,6 +250,7 @@ func buildChannelProductInfo(row *model.TChannelProduct) *pb.ChannelProductInfo 
 		IntegrationMode:   int32(row.IntegrationMode),
 		MinAmount:         row.MinAmount.StringFixed(6),
 		MaxAmount:         row.MaxAmount.StringFixed(6),
+		DailyLimit:        row.DailyLimit.StringFixed(6),
 		FixedAmounts:      row.FixedAmounts,
 		Support_3Ds:       row.Support3Ds == 1,
 		SupportPreauth:    row.SupportPreauth == 1,

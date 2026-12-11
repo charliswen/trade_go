@@ -3,15 +3,105 @@ package logic
 import (
 	"context"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/zeromicro/go-zero/core/logx"
 
+	chpb "trade_go/app/channel/rpc/pb"
 	ledgerpb "trade_go/app/ledger/rpc/pb"
 	"trade_go/app/payin/rpc/internal/svc"
 	"trade_go/app/payin/rpc/pb"
 	"trade_go/app/payin/statemachine"
 )
+
+const defaultPayinOrderSyncInterval = 60 * time.Second
+
+// PayinOrderSyncTracker 按各个 MID 配置的同步开关与间隔秒数定时轮询未终态代收订单。
+type PayinOrderSyncTracker struct {
+	mu                sync.Mutex
+	lastSyncByAccount map[string]time.Time
+}
+
+// NewPayinOrderSyncTracker 创建代收订单定时同步调度跟踪器。
+func NewPayinOrderSyncTracker() *PayinOrderSyncTracker {
+	return &PayinOrderSyncTracker{
+		lastSyncByAccount: make(map[string]time.Time),
+	}
+}
+
+// RunBatch 扫描启用了定时同步订单状态的 MID，对其近 24 小时内仍处于 PENDING 的订单调用 SyncPayinOrder 推进终态。
+func (t *PayinOrderSyncTracker) RunBatch(ctx context.Context, svcCtx *svc.ServiceContext, batchSize int, now time.Time) (synced, transitioned int) {
+	if svcCtx == nil || svcCtx.DB == nil || svcCtx.ChannelRpc == nil {
+		return 0, 0
+	}
+	if batchSize <= 0 {
+		batchSize = 50
+	}
+	listCtx, listCancel := context.WithTimeout(ctx, 3*time.Second)
+	accResp, err := svcCtx.ChannelRpc.ListChannelAccounts(listCtx, &chpb.ListChannelAccountsReq{Status: 1})
+	listCancel()
+	if err != nil || accResp == nil {
+		return 0, 0
+	}
+
+	for _, acc := range accResp.Items {
+		if ctx.Err() != nil {
+			return synced, transitioned
+		}
+		if acc == nil || !acc.GetSyncOrderEnabled() {
+			continue
+		}
+		acctCode := strings.TrimSpace(acc.GetAccountCode())
+		if acctCode == "" {
+			continue
+		}
+		effInterval := defaultPayinOrderSyncInterval
+		if sec := acc.GetSyncOrderIntervalSec(); sec > 0 {
+			effInterval = time.Duration(sec) * time.Second
+		}
+
+		t.mu.Lock()
+		lastSync, ok := t.lastSyncByAccount[acctCode]
+		due := !ok || now.Sub(lastSync) >= effInterval
+		if due {
+			t.lastSyncByAccount[acctCode] = now
+		}
+		t.mu.Unlock()
+		if !due {
+			continue
+		}
+
+		var orderNos []string
+		if qErr := svcCtx.DB.QueryRowsCtx(ctx, &orderNos,
+			"SELECT `order_no` FROM `t_payin_order` WHERE `account_code` = ? AND `status` = ? AND `created_at` >= UTC_TIMESTAMP() - INTERVAL 24 HOUR ORDER BY `id` ASC LIMIT ?",
+			acctCode, statemachine.OrderStatusPending, batchSize,
+		); qErr != nil || len(orderNos) == 0 {
+			continue
+		}
+
+		for _, orderNo := range orderNos {
+			if ctx.Err() != nil {
+				return synced, transitioned
+			}
+			callCtx, cancel := context.WithTimeout(ctx, 8*time.Second)
+			resp, sErr := NewSyncPayinOrderLogic(callCtx, svcCtx).SyncPayinOrder(&pb.SyncPayinOrderReq{
+				TraceId:     "cron-payin-sync-" + orderNo,
+				OrderNo:     orderNo,
+				TriggerType: 1,
+				OperatorId:  0,
+			})
+			cancel()
+			if sErr == nil {
+				synced++
+				if resp != nil && resp.Transitioned {
+					transitioned++
+				}
+			}
+		}
+	}
+	return synced, transitioned
+}
 
 // RunPayinCompensationBatch 执行一轮代收域跨服务自愈补偿巡检：
 //  1. 漏入账自愈：扫描 status=SUCCESS 且 ledger_status=0 的订单，幂等重放 ledger_rpc.CreditPayin；
@@ -129,6 +219,7 @@ func StartPayinMaintenanceLoop(ctx context.Context, svcCtx *svc.ServiceContext, 
 	}
 	runCtx, cancel := context.WithCancel(ctx)
 	done := make(chan struct{})
+	orderSyncTracker := NewPayinOrderSyncTracker()
 	go func() {
 		defer close(done)
 		ticker := time.NewTicker(interval)
@@ -141,6 +232,10 @@ func StartPayinMaintenanceLoop(ctx context.Context, svcCtx *svc.ServiceContext, 
 				c, n, e := RunPayinCompensationBatch(runCtx, svcCtx, batchSize)
 				if c > 0 || n > 0 || e > 0 {
 					logx.Infof("payin maintenance batch completed: credited=%d notified=%d expired=%d", c, n, e)
+				}
+				s, tr := orderSyncTracker.RunBatch(runCtx, svcCtx, batchSize, time.Now().UTC())
+				if s > 0 || tr > 0 {
+					logx.Infof("payin order sync batch completed: synced=%d transitioned=%d", s, tr)
 				}
 			}
 		}

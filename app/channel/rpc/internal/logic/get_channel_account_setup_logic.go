@@ -155,7 +155,7 @@ func loadAccountSetupProducts(ctx context.Context, svcCtx *svc.ServiceContext, a
 		"`id`", "`product_code`", "`product_name`", "`channel_id`", "`channel_code`",
 		"`channel_account_id`", "`account_code`", "`biz_type`", "`method_code`",
 		"`country_code`", "`currency`", "`channel_method_code`", "`integration_mode`",
-		"`defer_pay`", "`min_amount`", "`max_amount`", "`fixed_amounts`",
+		"`defer_pay`", "`min_amount`", "`max_amount`", "`daily_limit`", "`fixed_amounts`",
 		"`support_3ds`", "`support_preauth`", "`support_refund`", "`settle_days`",
 		"`priority`", "`status`", "`remark`", "`created_at`", "`updated_at`",
 	).From("`t_channel_product`").
@@ -174,7 +174,17 @@ func loadAccountSetupProducts(ctx context.Context, svcCtx *svc.ServiceContext, a
 		return nil, nil
 	}
 
-	// 批量查询该账号下所有启用中的成功交易成本规则（优先匹配 DEFAULT_<product_code>，否则取优先级最高一条）
+	// 批量查询该账号下启用中的全 1~8 类通道成本/返佣规则
+	costScenes := []int64{
+		governor.FeeSceneSuccessTx,
+		governor.FeeSceneFailedTx,
+		governor.FeeSceneRefund,
+		governor.FeeScenePreDispute,
+		governor.FeeSceneDispute,
+		governor.FeeScene3DS,
+		governor.FeeScenePreauth,
+		governor.FeeSceneRebate,
+	}
 	costSQL, costArgs, err := sq.Select(
 		"`id`", "`rule_code`", "`channel_product_id`", "`channel_id`", "`channel_code`",
 		"`channel_account_id`", "`biz_type`", "`fee_scene`", "`card_scope`", "`is_commercial`",
@@ -185,7 +195,7 @@ func loadAccountSetupProducts(ctx context.Context, svcCtx *svc.ServiceContext, a
 	).From("`t_channel_cost_rule`").
 		Where(sq.And{
 			sq.Eq{"channel_account_id": accountID},
-			sq.Eq{"fee_scene": governor.FeeSceneSuccessTx},
+			sq.Eq{"fee_scene": costScenes},
 			sq.Eq{"status": 1},
 		}).
 		OrderBy("`priority` ASC", "`id` ASC").
@@ -199,12 +209,52 @@ func loadAccountSetupProducts(ctx context.Context, svcCtx *svc.ServiceContext, a
 		return nil, status.Errorf(codes.Internal, "query account cost rules failed: %v", err)
 	}
 
-	costByProd := make(map[int64]*model.TChannelCostRule, len(costRows))
+	rulesBySceneAndProd := make(map[int64]map[int64]*model.TChannelCostRule, len(costScenes))
+	for _, sc := range costScenes {
+		rulesBySceneAndProd[sc] = make(map[int64]*model.TChannelCostRule)
+	}
 	for i := range costRows {
 		r := &costRows[i]
-		prev, exists := costByProd[r.ChannelProductId]
-		if !exists || strings.HasPrefix(r.RuleCode, "DEFAULT_") && !strings.HasPrefix(prev.RuleCode, "DEFAULT_") {
-			costByProd[r.ChannelProductId] = r
+		dst, ok := rulesBySceneAndProd[r.FeeScene]
+		if !ok {
+			continue
+		}
+		prefix := setupCostRulePrefixByScene[r.FeeScene]
+		prev, exists := dst[r.ChannelProductId]
+		if !exists || (prefix != "" && strings.HasPrefix(r.RuleCode, prefix) && !strings.HasPrefix(prev.RuleCode, prefix)) {
+			dst[r.ChannelProductId] = r
+		}
+	}
+
+	// 批量查询产品每日启用时间窗（t_channel_schedule: scope_type=3, action_type=3, schedule_type=1）
+	prodIDs := make([]int64, 0, len(prods))
+	for i := range prods {
+		prodIDs = append(prodIDs, prods[i].Id)
+	}
+	schedByProd := make(map[int64]*model.TChannelSchedule, len(prods))
+	if schedSQL, schedArgs, sErr := sq.Select(
+		"`id`", "`schedule_code`", "`schedule_name`", "`scope_type`", "`scope_id`",
+		"`action_type`", "`target_weight`", "`schedule_type`", "`timezone`",
+		"`weekdays`", "`start_time`", "`end_time`", "`status`", "`remark`",
+	).From("`t_channel_schedule`").
+		Where(sq.And{
+			sq.Eq{"scope_type": governor.ScheduleScopeProduct},
+			sq.Eq{"scope_id": prodIDs},
+			sq.Eq{"action_type": governor.ScheduleActionOnlyInWindow},
+			sq.Eq{"schedule_type": governor.ScheduleTypeDaily},
+			sq.Eq{"status": 1},
+		}).
+		OrderBy("`id` ASC").
+		ToSql(); sErr == nil {
+		var schedRows []model.TChannelSchedule
+		if err := svcCtx.DB.QueryRowsCtx(ctx, &schedRows, schedSQL, schedArgs...); err == nil {
+			for i := range schedRows {
+				sr := &schedRows[i]
+				prev, exists := schedByProd[sr.ScopeId]
+				if !exists || (strings.HasPrefix(sr.ScheduleCode, "SCHED_") && !strings.HasPrefix(prev.ScheduleCode, "SCHED_")) {
+					schedByProd[sr.ScopeId] = sr
+				}
+			}
 		}
 	}
 
@@ -223,6 +273,7 @@ func loadAccountSetupProducts(ctx context.Context, svcCtx *svc.ServiceContext, a
 			IntegrationMode:   int32(p.IntegrationMode),
 			MinAmount:         p.MinAmount.StringFixed(6),
 			MaxAmount:         p.MaxAmount.StringFixed(6),
+			DailyLimit:        p.DailyLimit.StringFixed(6),
 			FixedAmounts:      p.FixedAmounts,
 			Support_3Ds:       p.Support3Ds == 1,
 			SupportPreauth:    p.SupportPreauth == 1,
@@ -232,7 +283,7 @@ func loadAccountSetupProducts(ctx context.Context, svcCtx *svc.ServiceContext, a
 			Status:            int32(p.Status),
 			Remark:            p.Remark,
 		}
-		if cr := costByProd[p.Id]; cr != nil {
+		if cr := rulesBySceneAndProd[governor.FeeSceneSuccessTx][p.Id]; cr != nil {
 			item.CostRuleCode = cr.RuleCode
 			item.CostCalcMode = int32(cr.CalcMode)
 			item.CostRate = cr.Rate.String()
@@ -240,6 +291,32 @@ func loadAccountSetupProducts(ctx context.Context, svcCtx *svc.ServiceContext, a
 			item.CostMinFee = cr.MinFee.String()
 			item.CostMaxFee = cr.MaxFee.String()
 			item.CostFeeCurrency = cr.FeeCurrency
+		}
+		if fc := rulesBySceneAndProd[governor.FeeSceneFailedTx][p.Id]; fc != nil {
+			item.FailFixedFee = fc.FixedFee.String()
+		}
+		if rb := rulesBySceneAndProd[governor.FeeSceneRebate][p.Id]; rb != nil {
+			item.RebateRate = rb.Rate.String()
+			item.RebateFixedFee = rb.FixedFee.String()
+		}
+		for _, sc := range costScenes {
+			if r := rulesBySceneAndProd[sc][p.Id]; r != nil {
+				item.CostRules = append(item.CostRules, &pb.AccountSetupCostRuleItem{
+					FeeScene:    int32(r.FeeScene),
+					CalcMode:    int32(r.CalcMode),
+					Rate:        r.Rate.String(),
+					FixedFee:    r.FixedFee.String(),
+					MinFee:      r.MinFee.String(),
+					MaxFee:      r.MaxFee.String(),
+					FeeCurrency: r.FeeCurrency,
+					RuleCode:    r.RuleCode,
+				})
+			}
+		}
+		if sc := schedByProd[p.Id]; sc != nil {
+			item.ScheduleStartTime = sc.StartTime
+			item.ScheduleEndTime = sc.EndTime
+			item.ScheduleTimezone = sc.Timezone
 		}
 		items = append(items, item)
 	}

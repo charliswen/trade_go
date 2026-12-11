@@ -81,6 +81,10 @@ CREATE TABLE IF NOT EXISTS `t_channel_account` (
   `polling_round_limit` decimal(20,6) NOT NULL DEFAULT '0.000000' COMMENT '轮循-单轮累计切量金额上限(0不限)',
   `polling_force_drain` tinyint(1) NOT NULL DEFAULT '0' COMMENT '轮循-代付是否强制优先消耗至最低水位(0:否; 1:是)',
   `linked_payout_account_id` bigint(20) unsigned NOT NULL DEFAULT '0' COMMENT '代收账户关联的同上游代付账户ID(用于优先代付消水)',
+  `sync_order_enabled` tinyint(1) NOT NULL DEFAULT '1' COMMENT '是否开启定时同步订单状态(0:关闭; 1:开启)',
+  `sync_order_interval_sec` int(11) unsigned NOT NULL DEFAULT '0' COMMENT '定时同步订单状态间隔秒数(0表示按系统默认策略)',
+  `sync_balance_enabled` tinyint(1) NOT NULL DEFAULT '1' COMMENT '是否开启定时同步通道余额(0:关闭; 1:开启)',
+  `sync_balance_interval_sec` int(11) unsigned NOT NULL DEFAULT '0' COMMENT '定时同步通道余额间隔秒数(0表示按系统默认策略)',
   `status` tinyint(4) NOT NULL DEFAULT '1' COMMENT '状态(1:启用; 2:熔断降级; 3:禁用)',
   `remark` varchar(512) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '备注',
   `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间(UTC)',
@@ -365,6 +369,7 @@ CREATE TABLE IF NOT EXISTS `t_channel_product` (
   `defer_pay` tinyint(4) NOT NULL DEFAULT '2' COMMENT '代收拉单时机(1:打开收银台链接后延迟拉单; 2:创建订单时立即拉单)',
   `min_amount` decimal(20,6) NOT NULL DEFAULT '0.000000' COMMENT '单笔最小金额',
   `max_amount` decimal(20,6) NOT NULL DEFAULT '0.000000' COMMENT '单笔最大金额(0表示不限)',
+  `daily_limit` decimal(20,6) NOT NULL DEFAULT '0.000000' COMMENT '单日累计交易限额(0表示不限)',
   `fixed_amounts` varchar(512) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '固定金额限制(逗号分隔, 空表示不限固定面额)',
   `support_3ds` tinyint(1) NOT NULL DEFAULT '0' COMMENT '是否支持3DS(0:否; 1:是)',
   `support_preauth` tinyint(1) NOT NULL DEFAULT '0' COMMENT '是否支持预授权(0:否; 1:是)',
@@ -504,10 +509,50 @@ CREATE TABLE IF NOT EXISTS `t_payment_method` (
   KEY `idx_category_scene_status` (`category`,`biz_scene`,`status`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='平台标准支付方式字典表';
 
+CREATE TABLE IF NOT EXISTS `t_route_policy` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT COMMENT '策略模板ID',
+  `policy_code` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '策略模板唯一编码',
+  `policy_name` varchar(128) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '策略模板名称',
+  `biz_type` tinyint(4) NOT NULL COMMENT '业务方向(1:代收Payin; 2:代付Payout)',
+  `currency` varchar(16) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '所属币种(ISO 4217)',
+  `is_default` tinyint(1) NOT NULL DEFAULT '0' COMMENT '是否为当前业务方向+币种的默认兜底模板(0:否; 1:是)',
+  `check_product_scope` tinyint(1) NOT NULL DEFAULT '1' COMMENT '校验通道∩适配器∩支付方式三方能力交集(0:否; 1:是)',
+  `skip_open_cb` tinyint(1) NOT NULL DEFAULT '1' COMMENT '跳过熔断OPEN通道(0:否; 1:是)',
+  `skip_limit_exceeded` tinyint(1) NOT NULL DEFAULT '1' COMMENT '校验金额区间与日限额(0:否; 1:是)',
+  `skip_off_hours` tinyint(1) NOT NULL DEFAULT '1' COMMENT '校验营业时间与维护窗口(0:否; 1:是)',
+  `skip_low_balance` tinyint(1) NOT NULL DEFAULT '1' COMMENT '校验余额与水位轮循(代收水位/代付实时余额)(0:否; 1:是)',
+  `prefer_drain_payout` tinyint(1) NOT NULL DEFAULT '1' COMMENT '代付高水位优先消水调度(0:否; 1:是)',
+  `auto_failover` tinyint(1) NOT NULL DEFAULT '1' COMMENT '下单失败是否自动级联切换备通道(0:否; 1:是)',
+  `max_failover_retries` int(11) unsigned NOT NULL DEFAULT '2' COMMENT '最多自动切备次数',
+  `status` tinyint(4) NOT NULL DEFAULT '1' COMMENT '状态(1:启用; 2:停用)',
+  `description` varchar(512) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '模板说明',
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间(UTC)',
+  `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间(UTC)',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_policy_code` (`policy_code`),
+  KEY `idx_biz_ccy_status` (`biz_type`,`currency`,`status`,`is_default`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='智能路由策略模板主表';
+
+CREATE TABLE IF NOT EXISTS `t_route_policy_binding` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT COMMENT '主键ID',
+  `group_id` bigint(20) unsigned NOT NULL COMMENT '商户分组ID',
+  `biz_type` tinyint(4) NOT NULL COMMENT '业务方向(1:代收Payin; 2:代付Payout)',
+  `currency` varchar(16) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '绑定币种(ISO 4217)',
+  `policy_id` bigint(20) unsigned NOT NULL COMMENT '关联路由策略模板ID(t_route_policy.id)',
+  `priority` int(11) NOT NULL DEFAULT '100' COMMENT '跨多组归属时的裁决优先级(越小越优先)',
+  `status` tinyint(4) NOT NULL DEFAULT '1' COMMENT '状态(1:启用; 2:停用)',
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间(UTC)',
+  `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间(UTC)',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_group_biz_ccy` (`group_id`,`biz_type`,`currency`),
+  KEY `idx_policy_id` (`policy_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='商户组-分币种路由策略模板绑定表';
+
 CREATE TABLE IF NOT EXISTS `t_route_rule` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT COMMENT '规则ID',
   `rule_code` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '规则唯一编码',
   `rule_name` varchar(128) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '规则名称',
+  `policy_id` bigint(20) unsigned NOT NULL DEFAULT '0' COMMENT '所属路由策略模板ID(0表示独立规则/商户组专属路由)',
   `biz_type` tinyint(4) NOT NULL COMMENT '业务类型(1:代收Payin; 2:代付Payout)',
   `target_type` tinyint(4) NOT NULL DEFAULT '1' COMMENT '生效维度(1:全局默认; 2:商户分组; 3:指定商户; 4:指定应用App)',
   `target_id` bigint(20) unsigned NOT NULL DEFAULT '0' COMMENT '目标ID(全局为0, 其余为group_id/merchant_id/app_id)',
@@ -518,8 +563,10 @@ CREATE TABLE IF NOT EXISTS `t_route_rule` (
   `card_bin_prefix` varchar(16) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '卡BIN前缀或发卡行国码匹配(空表示不限)',
   `min_amount` decimal(20,6) NOT NULL DEFAULT '0.000000' COMMENT '适用最小金额(0不限)',
   `max_amount` decimal(20,6) NOT NULL DEFAULT '0.000000' COMMENT '适用最大金额(0不限)',
-  `strategy` tinyint(4) NOT NULL DEFAULT '1' COMMENT '路由策略(1:优先级容灾; 2:加权轮询; 3:成本最低优先; 4:成功率优先)',
+  `strategy` tinyint(4) NOT NULL DEFAULT '1' COMMENT '路由策略(1:主备顺序容灾; 2:加权分流; 3:成本最低优先; 4:成功率优先; 5:顺序轮询; 6:延迟最低优先; 7:连续失败切换; 8:通道余额优先)',
   `enable_failover` tinyint(1) NOT NULL DEFAULT '1' COMMENT '主通道失败时是否级联切换备通道(0:否; 1:是, 代付慎用)',
+  `custom_cb_rate` decimal(10,4) NOT NULL DEFAULT '0.0000' COMMENT '规则级独立熔断成功率下限(0~1, 0表示走全局默认)',
+  `consec_switch_cnt` int(11) unsigned NOT NULL DEFAULT '3' COMMENT '连续失败切换阈值笔数(strategy=7时生效)',
   `priority` int(11) NOT NULL DEFAULT '100' COMMENT '规则匹配优先级(越小越先匹配)',
   `status` tinyint(4) NOT NULL DEFAULT '1' COMMENT '状态(1:启用; 2:禁用)',
   `remark` varchar(512) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '备注',
@@ -527,7 +574,8 @@ CREATE TABLE IF NOT EXISTS `t_route_rule` (
   `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间(UTC)',
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_rule_code` (`rule_code`),
-  KEY `idx_route_match` (`biz_type`,`status`,`target_type`,`target_id`,`priority`)
+  KEY `idx_route_match` (`biz_type`,`status`,`target_type`,`target_id`,`priority`),
+  KEY `idx_policy_id` (`policy_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='智能路由规则主表';
 
 CREATE TABLE IF NOT EXISTS `t_route_rule_target` (

@@ -1,4 +1,33 @@
 @import "tailwindcss";
+@import "../../packages/shared/src/design-tokens.css";
+
+@theme {
+  --font-sans: "SF Pro Text", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Inter", system-ui, sans-serif;
+  --font-mono: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Map neutral slate scale to Apple photographic neutrals */
+  --color-slate-50: #fafafc;
+  --color-slate-100: #f5f5f7;
+  --color-slate-200: #e0e0e0;
+  --color-slate-300: #d2d2d7;
+  --color-slate-400: #86868b;
+  --color-slate-500: #7a7a7a;
+  --color-slate-600: #515154;
+  --color-slate-700: #333333;
+  --color-slate-800: #272729;
+  --color-slate-900: #1d1d1f;
+  --color-slate-950: #000000;
+
+  /* Map sky accent ramp to Apple Action Blue */
+  --color-sky-50: #f0f7ff;
+  --color-sky-100: #e0effe;
+  --color-sky-200: #bfdcfe;
+  --color-sky-500: #0071e3;
+  --color-sky-600: #0066cc;
+  --color-sky-700: #0066cc;
+  --color-sky-800: #0055b3;
+  --color-sky-900: #003d80;
+}
 
 :root {
   color-scheme: light;
@@ -6,22 +35,22 @@
 
 @layer base {
   body {
-    font-family: "Inter", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
-    background-color: #f7f9fc;
-    color: #0f172a;
+    font-family: var(--font-sans);
+    background-color: var(--color-apple-canvas-parchment);
+    color: var(--color-apple-ink);
+    letter-spacing: -0.011em;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1, h2, h3 {
+    font-family: var(--font-apple-hero-display);
+    letter-spacing: -0.022em;
   }
 
   .font-mono {
-    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
   }
-}
-
-.light-grid {
-  background-image:
-    linear-gradient(rgba(15, 23, 42, 0.032) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(15, 23, 42, 0.032) 1px, transparent 1px);
-  background-size: 40px 40px;
 }
 
 @keyframes dashFlow {

@@ -23,10 +23,12 @@ import {
   Label,
   Modal,
   PaginationBar,
+  PercentInput,
   Select,
   Textarea,
 } from '@/components/ui';
 import { cn } from '@/lib/cn';
+import { decimalToPercentInput, isValidPercentInput, percentInputToDecimal } from '@/lib/percent';
 import {
   BENEFICIARY_TYPE_META,
   COMMISSION_CALC_MODE_META,
@@ -208,9 +210,9 @@ export function CommissionRulesPlansPanel({
         country_code: existing.country_code,
         currency: existing.currency,
         calc_mode: existing.calc_mode,
-        base_fee_rate: existing.base_fee_rate,
+        base_fee_rate: decimalToPercentInput(existing.base_fee_rate, true) || '0',
         base_fixed_fee: existing.base_fixed_fee,
-        comm_rate: existing.comm_rate,
+        comm_rate: decimalToPercentInput(existing.comm_rate, true) || '0',
         comm_fixed_amount: existing.comm_fixed_amount,
         min_comm_amount: existing.min_comm_amount,
         max_comm_amount: existing.max_comm_amount,
@@ -230,7 +232,7 @@ export function CommissionRulesPlansPanel({
         country_code: '',
         currency: currencies[0] || 'BRL',
         calc_mode: 1,
-        base_fee_rate: '0.025',
+        base_fee_rate: '2.5',
         base_fixed_fee: '0',
         comm_rate: '0',
         comm_fixed_amount: '0',
@@ -252,6 +254,13 @@ export function CommissionRulesPlansPanel({
       setRuleFormErr('请填写或选择合法的受益人 ID（代理或介绍人 ID）');
       return;
     }
+    if (
+      !isValidPercentInput(ruleForm.base_fee_rate, { max: 100 }) ||
+      !isValidPercentInput(ruleForm.comm_rate, { max: 100 })
+    ) {
+      setRuleFormErr('请填写 0~100 的数字（如 5 表示 5%）');
+      return;
+    }
     setRuleSaving(true);
     try {
       await adminApi.upsertFinanceCommissionRule({
@@ -265,9 +274,9 @@ export function CommissionRulesPlansPanel({
         country_code: ruleForm.country_code.trim().toUpperCase(),
         currency: ruleForm.currency.trim().toUpperCase(),
         calc_mode: ruleForm.calc_mode,
-        base_fee_rate: ruleForm.base_fee_rate.trim() || '0',
+        base_fee_rate: percentInputToDecimal(ruleForm.base_fee_rate, '0'),
         base_fixed_fee: ruleForm.base_fixed_fee.trim() || '0',
-        comm_rate: ruleForm.comm_rate.trim() || '0',
+        comm_rate: percentInputToDecimal(ruleForm.comm_rate, '0'),
         comm_fixed_amount: ruleForm.comm_fixed_amount.trim() || '0',
         min_comm_amount: ruleForm.min_comm_amount.trim() || '0',
         max_comm_amount: ruleForm.max_comm_amount.trim() || '0',
@@ -918,10 +927,11 @@ export function CommissionRulesPlansPanel({
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div>
               <Label>底价比例 (模式1)</Label>
-              <Input
+              <PercentInput
                 disabled={ruleForm.calc_mode !== 1}
                 value={ruleForm.base_fee_rate}
                 onChange={(e) => setRuleForm((p) => ({ ...p, base_fee_rate: e.target.value }))}
+                placeholder="如 2.5"
               />
             </div>
             <div>
@@ -934,10 +944,11 @@ export function CommissionRulesPlansPanel({
             </div>
             <div>
               <Label>抽佣/分成比例 (模式2/3)</Label>
-              <Input
+              <PercentInput
                 disabled={ruleForm.calc_mode === 1}
                 value={ruleForm.comm_rate}
                 onChange={(e) => setRuleForm((p) => ({ ...p, comm_rate: e.target.value }))}
+                placeholder="如 10"
               />
             </div>
             <div>

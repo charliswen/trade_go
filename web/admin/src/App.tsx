@@ -2,12 +2,21 @@ import { createRoutesFromElements, Navigate, Route, Routes } from 'react-router-
 import { Layout } from '@/components/Layout';
 import { AccessSecurityPage } from '@/pages/AccessSecurityPage';
 import { ChannelsPage } from '@/pages/ChannelsPage';
+import { ChannelAccountDetailPage } from '@/pages/ChannelAccountDetailPage';
 import { ChannelAccountSetupPage } from '@/pages/ChannelAccountSetupPage';
+import { ChannelAdaptersPage } from '@/pages/ChannelAdaptersPage';
+import { ChannelCircuitPage } from '@/pages/ChannelCircuitPage';
+import { ChannelCostAuditPage } from '@/pages/ChannelCostAuditPage';
+import { ChannelOpsPage } from '@/pages/ChannelOpsPage';
+import { ChannelRoutePolicyEditPage } from '@/pages/ChannelRoutePolicyEditPage';
+import { ChannelRoutingPage } from '@/pages/ChannelRoutingPage';
 import { ChannelTestPage } from '@/pages/ChannelTestPage';
 import { FinanceAccountsPage } from '@/pages/FinanceAccountsPage';
 import { FinanceOperationsPage } from '@/pages/FinanceOperationsPage';
 import { FinanceSettlementPage } from '@/pages/FinanceSettlementPage';
 import { IMPage } from '@/pages/IMPage';
+import { MerchantCreatePage } from '@/pages/MerchantCreatePage';
+import { MerchantGroupRoutingPage } from '@/pages/MerchantGroupRoutingPage';
 import { MerchantsPage } from '@/pages/MerchantsPage';
 import { MerchantTemplatesPage } from '@/pages/MerchantTemplatesPage';
 import { ModuleWorkspacePage } from '@/pages/ModuleWorkspacePage';
@@ -22,6 +31,8 @@ const routeTree = (
 
     {/* 商户与接入 */}
     <Route path="/merchants" element={<MerchantsPage />} />
+    <Route path="/merchants/new" element={<MerchantCreatePage />} />
+    <Route path="/merchants/groups/routing" element={<MerchantGroupRoutingPage />} />
     <Route path="/merchants/referrers" element={<ReferrersPage />} />
     <Route path="/merchants/templates" element={<MerchantTemplatesPage />} />
     <Route path="/access" element={<AccessSecurityPage />} />
@@ -38,10 +49,15 @@ const routeTree = (
 
     {/* 渠道与路由 */}
     <Route path="/channels" element={<ChannelsPage />} />
+    <Route path="/channels/adapters" element={<ChannelAdaptersPage />} />
+    <Route path="/channels/cost-audit" element={<ChannelCostAuditPage />} />
+    <Route path="/channels/detail" element={<ChannelAccountDetailPage />} />
     <Route path="/channels/test" element={<ChannelTestPage />} />
     <Route path="/channels/setup" element={<ChannelAccountSetupPage />} />
-    <Route path="/channels/routing" element={<ModuleWorkspacePage />} />
-    <Route path="/channels/ops" element={<ModuleWorkspacePage />} />
+    <Route path="/channels/routing" element={<ChannelRoutingPage />} />
+    <Route path="/channels/routing/edit" element={<ChannelRoutePolicyEditPage />} />
+    <Route path="/channels/circuit" element={<ChannelCircuitPage />} />
+    <Route path="/channels/ops" element={<ChannelOpsPage />} />
 
     {/* 风控与运营治理 */}
     <Route path="/risk" element={<ModuleWorkspacePage />} />

@@ -41,6 +41,14 @@ func channelRoutes(svcCtx *svc.ServiceContext) []RouteSpec {
 		{Method: http.MethodGet, Path: "/v1/channels/route-rules", Auth: AuthPerm, Perms: []string{perm.ChannelView}, Handler: listRouteRulesHandler(svcCtx)},
 		{Method: http.MethodPost, Path: "/v1/channels/route-rules", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: upsertRouteRuleHandler(svcCtx)},
 		{Method: http.MethodDelete, Path: "/v1/channels/route-rules/:code", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: deleteRouteRuleHandler(svcCtx)},
+		{Method: http.MethodGet, Path: "/v1/channels/route-policies", Auth: AuthPerm, Perms: []string{perm.ChannelView}, Handler: listRoutePoliciesHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/channels/route-policies", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: upsertRoutePolicyHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/channels/route-policies/simulate", Auth: AuthPerm, Perms: []string{perm.ChannelView}, Handler: simulateRouteHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/channels/route-policies/:code/default", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: setDefaultRoutePolicyHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/channels/route-policies/:code/status", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: toggleRoutePolicyStatusHandler(svcCtx)},
+		{Method: http.MethodDelete, Path: "/v1/channels/route-policies/:code", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: deleteRoutePolicyHandler(svcCtx)},
+		{Method: http.MethodGet, Path: "/v1/channels/route-policy-bindings", Auth: AuthPerm, Perms: []string{perm.ChannelView}, Handler: listRoutePolicyBindingsHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/channels/route-policy-bindings", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: saveGroupRouteBindingsHandler(svcCtx)},
 		{Method: http.MethodGet, Path: "/v1/channels/error-mappings", Auth: AuthPerm, Perms: []string{perm.ChannelView}, Handler: listErrorMappingsHandler(svcCtx)},
 		{Method: http.MethodPost, Path: "/v1/channels/error-mappings", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: upsertErrorMappingHandler(svcCtx)},
 		{Method: http.MethodDelete, Path: "/v1/channels/error-mappings/:id", Auth: AuthPerm, Perms: []string{perm.ChannelManage}, Handler: deleteErrorMappingHandler(svcCtx)},
@@ -205,8 +213,12 @@ func upsertChannelAccountHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 			PollingMin            string          `json:"polling_min"`
 			PollingMax            string          `json:"polling_max"`
 			PollingRoundLimit     string          `json:"polling_round_limit"`
-			PollingForceDrain     bool            `json:"polling_force_drain"`
-			LinkedPayoutAccountId uint64          `json:"linked_payout_account_id"`
+			PollingForceDrain      bool   `json:"polling_force_drain"`
+			LinkedPayoutAccountId  uint64 `json:"linked_payout_account_id"`
+			SyncOrderEnabled       *bool  `json:"sync_order_enabled"`
+			SyncOrderIntervalSec   *int32 `json:"sync_order_interval_sec"`
+			SyncBalanceEnabled     *bool  `json:"sync_balance_enabled"`
+			SyncBalanceIntervalSec *int32 `json:"sync_balance_interval_sec"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 			errx.WriteError(w, r, errx.BadRequest("invalid upsert channel account body"))
@@ -236,8 +248,12 @@ func upsertChannelAccountHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 			PollingMin:            body.PollingMin,
 			PollingMax:            body.PollingMax,
 			PollingRoundLimit:     body.PollingRoundLimit,
-			PollingForceDrain:     body.PollingForceDrain,
-			LinkedPayoutAccountId: body.LinkedPayoutAccountId,
+			PollingForceDrain:      body.PollingForceDrain,
+			LinkedPayoutAccountId:  body.LinkedPayoutAccountId,
+			SyncOrderEnabled:       body.SyncOrderEnabled,
+			SyncOrderIntervalSec:   body.SyncOrderIntervalSec,
+			SyncBalanceEnabled:     body.SyncBalanceEnabled,
+			SyncBalanceIntervalSec: body.SyncBalanceIntervalSec,
 		})
 		if err != nil {
 			writeChannelRPCError(w, r, "failed to upsert channel account", err)
@@ -291,6 +307,10 @@ func saveChannelAccountSetupHandler(svcCtx *svc.ServiceContext) http.HandlerFunc
 			PollingRoundLimit       string          `json:"polling_round_limit"`
 			PollingForceDrain       bool            `json:"polling_force_drain"`
 			LinkedPayoutAccountId   uint64          `json:"linked_payout_account_id"`
+			SyncOrderEnabled        *bool           `json:"sync_order_enabled"`
+			SyncOrderIntervalSec    *int32          `json:"sync_order_interval_sec"`
+			SyncBalanceEnabled      *bool           `json:"sync_balance_enabled"`
+			SyncBalanceIntervalSec  *int32          `json:"sync_balance_interval_sec"`
 			DisableUnlistedProducts bool            `json:"disable_unlisted_products"`
 			Products                []struct {
 				ProductCode       string `json:"product_code"`
@@ -303,6 +323,7 @@ func saveChannelAccountSetupHandler(svcCtx *svc.ServiceContext) http.HandlerFunc
 				IntegrationMode   int32  `json:"integration_mode"`
 				MinAmount         string `json:"min_amount"`
 				MaxAmount         string `json:"max_amount"`
+				DailyLimit        string `json:"daily_limit"`
 				FixedAmounts      string `json:"fixed_amounts"`
 				Support3Ds        bool   `json:"support_3ds"`
 				SupportPreauth    bool   `json:"support_preauth"`
@@ -316,7 +337,24 @@ func saveChannelAccountSetupHandler(svcCtx *svc.ServiceContext) http.HandlerFunc
 				CostMinFee        string `json:"cost_min_fee"`
 				CostMaxFee        string `json:"cost_max_fee"`
 				CostFeeCurrency   string `json:"cost_fee_currency"`
+				FailFixedFee      string `json:"fail_fixed_fee"`
+				RebateRate        string `json:"rebate_rate"`
+				RebateFixedFee    string `json:"rebate_fixed_fee"`
+				ScheduleStartTime string `json:"schedule_start_time"`
+				ScheduleEndTime   string `json:"schedule_end_time"`
+				ScheduleTimezone  string `json:"schedule_timezone"`
 				Remark            string `json:"remark"`
+				SyncCostRules     bool   `json:"sync_cost_rules"`
+				CostRules         []struct {
+					FeeScene    int32  `json:"fee_scene"`
+					CalcMode    int32  `json:"calc_mode"`
+					Rate        string `json:"rate"`
+					FixedFee    string `json:"fixed_fee"`
+					MinFee      string `json:"min_fee"`
+					MaxFee      string `json:"max_fee"`
+					FeeCurrency string `json:"fee_currency"`
+					RuleCode    string `json:"rule_code"`
+				} `json:"cost_rules"`
 			} `json:"products"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
@@ -329,6 +367,19 @@ func saveChannelAccountSetupHandler(svcCtx *svc.ServiceContext) http.HandlerFunc
 		}
 		prods := make([]*chpb.AccountSetupProductItem, 0, len(body.Products))
 		for _, p := range body.Products {
+			costRules := make([]*chpb.AccountSetupCostRuleItem, 0, len(p.CostRules))
+			for _, cr := range p.CostRules {
+				costRules = append(costRules, &chpb.AccountSetupCostRuleItem{
+					FeeScene:    cr.FeeScene,
+					CalcMode:    cr.CalcMode,
+					Rate:        cr.Rate,
+					FixedFee:    cr.FixedFee,
+					MinFee:      cr.MinFee,
+					MaxFee:      cr.MaxFee,
+					FeeCurrency: cr.FeeCurrency,
+					RuleCode:    cr.RuleCode,
+				})
+			}
 			prods = append(prods, &chpb.AccountSetupProductItem{
 				ProductCode:       p.ProductCode,
 				ProductName:       p.ProductName,
@@ -340,6 +391,7 @@ func saveChannelAccountSetupHandler(svcCtx *svc.ServiceContext) http.HandlerFunc
 				IntegrationMode:   p.IntegrationMode,
 				MinAmount:         p.MinAmount,
 				MaxAmount:         p.MaxAmount,
+				DailyLimit:        p.DailyLimit,
 				FixedAmounts:      p.FixedAmounts,
 				Support_3Ds:       p.Support3Ds,
 				SupportPreauth:    p.SupportPreauth,
@@ -353,7 +405,15 @@ func saveChannelAccountSetupHandler(svcCtx *svc.ServiceContext) http.HandlerFunc
 				CostMinFee:        p.CostMinFee,
 				CostMaxFee:        p.CostMaxFee,
 				CostFeeCurrency:   p.CostFeeCurrency,
+				FailFixedFee:      p.FailFixedFee,
+				RebateRate:        p.RebateRate,
+				RebateFixedFee:    p.RebateFixedFee,
+				ScheduleStartTime: p.ScheduleStartTime,
+				ScheduleEndTime:   p.ScheduleEndTime,
+				ScheduleTimezone:  p.ScheduleTimezone,
 				Remark:            p.Remark,
+				SyncCostRules:     p.SyncCostRules,
+				CostRules:         costRules,
 			})
 		}
 		resp, err := svcCtx.ChannelRpc.SaveChannelAccountSetup(r.Context(), &chpb.SaveChannelAccountSetupReq{
@@ -380,6 +440,10 @@ func saveChannelAccountSetupHandler(svcCtx *svc.ServiceContext) http.HandlerFunc
 			PollingRoundLimit:       body.PollingRoundLimit,
 			PollingForceDrain:       body.PollingForceDrain,
 			LinkedPayoutAccountId:   body.LinkedPayoutAccountId,
+			SyncOrderEnabled:        body.SyncOrderEnabled,
+			SyncOrderIntervalSec:    body.SyncOrderIntervalSec,
+			SyncBalanceEnabled:      body.SyncBalanceEnabled,
+			SyncBalanceIntervalSec:  body.SyncBalanceIntervalSec,
 		})
 		if err != nil {
 			writeChannelRPCError(w, r, "failed to save channel account setup", err)
@@ -426,6 +490,7 @@ func upsertChannelProductHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 			IntegrationMode   int32  `json:"integration_mode"`
 			MinAmount         string `json:"min_amount"`
 			MaxAmount         string `json:"max_amount"`
+			DailyLimit        string `json:"daily_limit"`
 			FixedAmounts      string `json:"fixed_amounts"`
 			Support3DS        bool   `json:"support_3ds"`
 			SupportPreauth    bool   `json:"support_preauth"`
@@ -451,6 +516,7 @@ func upsertChannelProductHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 			IntegrationMode:   body.IntegrationMode,
 			MinAmount:         body.MinAmount,
 			MaxAmount:         body.MaxAmount,
+			DailyLimit:        body.DailyLimit,
 			FixedAmounts:      body.FixedAmounts,
 			Support_3Ds:       body.Support3DS,
 			SupportPreauth:    body.SupportPreauth,

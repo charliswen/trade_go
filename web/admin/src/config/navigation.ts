@@ -12,6 +12,7 @@ import {
   Landmark,
   Layers,
   LayoutDashboard,
+  Plug,
   RotateCcw,
   Scale,
   ServerCog,
@@ -386,9 +387,16 @@ export const NAV_GROUPS: NavGroupConfig[] = [
     items: [
       {
         to: '/channels',
-        label: '通道与上游商户',
+        label: '通道列表',
         permissions: ['acquiring.channel.view'],
         icon: Layers,
+        implemented: true,
+      },
+      {
+        to: '/channels/adapters',
+        label: '适配器列表',
+        permissions: ['acquiring.channel.view'],
+        icon: Plug,
         implemented: true,
       },
       {
@@ -400,53 +408,89 @@ export const NAV_GROUPS: NavGroupConfig[] = [
       },
       {
         to: '/channels/routing',
-        label: '智能路由与熔断',
+        label: '通道路由策略',
         permissions: ['acquiring.channel.view', 'acquiring.channel.route_manage'],
         icon: GitBranch,
+        implemented: true,
         moduleMeta: {
           domainCode: 'trade_channel_routing',
-          subtitle: '手动锁通道、商户通道黑白名单配额、自动熔断恢复与分时段切量调度',
+          subtitle: '全局/商户组/单商户多路权重路由、Failover 容灾规则与定时维护切量窗口',
           capabilities: [
             {
-              title: '路由策略与商户黑白名单',
-              desc: '配置权重路由、手动锁通道（policy_type=4 禁止 failover）与单商户 MID 日月配额。',
+              title: '多主体路由策略规则',
+              desc: '按业务方向、支付方式、国家、币种、金额与卡 BIN 配置优先级容灾、加权分流、最低成本或成功率优先路由。',
               endpoints: [
                 'GET /v1/channels/route-rules',
-                'GET /v1/channels/policies',
-              ],
-              permCode: 'acquiring.channel.route_manage',
-            },
-            {
-              title: '自动熔断与冷却半开恢复',
-              desc: '基于成功率、连续失败或上游耗时自动触发熔断，并支持半开探测与一键手动复位。',
-              endpoints: [
-                'GET /v1/channels/circuit-rules',
-                'POST /v1/channels/circuit-rules/reset',
+                'POST /v1/channels/route-rules',
               ],
               permCode: 'acquiring.channel.route_manage',
             },
             {
               title: '分时段维护切量计划',
-              desc: '配置每日/每周/一次性上游维护时段（IANA 时区），按计划平滑摘流或切量。',
-              endpoints: ['GET /v1/channels/schedules'],
+              desc: '配置每日/每周/一次性上游维护时段（支持跨午夜），按计划平滑摘流、降权或限时开放。',
+              endpoints: [
+                'GET /v1/channels/schedules',
+                'POST /v1/channels/schedules',
+              ],
               permCode: 'acquiring.channel.route_manage',
             },
           ],
           quickLinks: [
+            { label: '通道熔断监控', to: '/channels/circuit' },
             { label: '管理上游通道与 MID', to: '/channels' },
-            { label: '余额、成本与治理', to: '/channels/ops' },
           ],
         },
+      },
+      {
+        to: '/channels/circuit',
+        label: '通道熔断监控',
+        permissions: ['acquiring.channel.view', 'acquiring.channel.route_manage'],
+        icon: ShieldAlert,
+        implemented: true,
+        moduleMeta: {
+          domainCode: 'trade_channel_circuit',
+          subtitle: '上游 MID 降级状态观测、滑动窗口自动熔断规则管理与人工一键复位恢复',
+          capabilities: [
+            {
+              title: 'MID 健康观测与人工复位',
+              desc: '实时查看各通道 MID 账号状态与生效熔断阈值，支持人工一键复位 CLOSED 并恢复降级账号。',
+              endpoints: ['POST /v1/channels/circuit-rules/reset'],
+              permCode: 'acquiring.channel.route_manage',
+            },
+            {
+              title: '自动熔断与半开探活规则',
+              desc: '按成功率百分比、连续失败次数与平均耗时配置滑窗触发阈值、冷却时间与半开探活恢复策略。',
+              endpoints: [
+                'GET /v1/channels/circuit-rules',
+                'POST /v1/channels/circuit-rules',
+              ],
+              permCode: 'acquiring.channel.route_manage',
+            },
+          ],
+          quickLinks: [
+            { label: '通道路由策略', to: '/channels/routing' },
+            { label: '管理上游通道与 MID', to: '/channels' },
+          ],
+        },
+      },
+      {
+        to: '/channels/cost-audit',
+        label: '通道产品成本变更记录',
+        permissions: ['acquiring.channel.view'],
+        icon: FileSpreadsheet,
+        implemented: true,
       },
       {
         to: '/channels/ops',
         label: '余额、成本与治理',
         permissions: [
           'acquiring.channel.view',
+          'acquiring.channel.manage',
           'acquiring.channel.pool_manage',
           'acquiring.channel.balance_refresh',
         ],
         icon: ServerCog,
+        implemented: true,
         moduleMeta: {
           domainCode: 'trade_channel_ops',
           subtitle: '上游成本规则试算、渠道余额水位、出口代理/域名池、银行/错误码与请求耗时留痕',

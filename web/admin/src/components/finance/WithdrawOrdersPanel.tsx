@@ -22,10 +22,12 @@ import {
   Label,
   Modal,
   PaginationBar,
+  PercentInput,
   Select,
   Textarea,
 } from '@/components/ui';
 import { cn } from '@/lib/cn';
+import { isValidPercentInput, percentInputToDecimal } from '@/lib/percent';
 import {
   FINANCE_PERMS,
   WITHDRAW_STATUS_META,
@@ -156,6 +158,10 @@ export function WithdrawOrdersPanel({
       setCreateErr('请填写申请金额与收款钱包地址');
       return;
     }
+    if (!isValidPercentInput(cFxMarkupRate)) {
+      setCreateErr('换汇加点率须为非负数字（如 0.5 表示 0.5%）');
+      return;
+    }
     setCreating(true);
     setCreateErr('');
     try {
@@ -167,7 +173,7 @@ export function WithdrawOrdersPanel({
         apply_amount: cApplyAmount.trim(),
         payout_currency: cPayoutCurrency.trim().toUpperCase() || undefined,
         base_fx_rate: cBaseFxRate.trim() || undefined,
-        fx_markup_rate: cFxMarkupRate.trim() || undefined,
+        fx_markup_rate: cFxMarkupRate.trim() ? percentInputToDecimal(cFxMarkupRate) : undefined,
         fx_rate: cFxRate.trim() || undefined,
         fee_amount: cFeeAmount.trim() || undefined,
         wallet_address: cWalletAddr.trim(),
@@ -585,10 +591,10 @@ export function WithdrawOrdersPanel({
             </div>
             <div>
               <Label>换汇加点率（选填）</Label>
-              <Input
+              <PercentInput
                 value={cFxMarkupRate}
                 onChange={(e) => setCFxMarkupRate(e.target.value)}
-                placeholder="留空取策略"
+                placeholder="留空取策略，如 0.5"
               />
             </div>
             <div>

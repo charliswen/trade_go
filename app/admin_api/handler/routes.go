@@ -11,6 +11,7 @@ import (
 
 	"github.com/zeromicro/go-zero/rest"
 
+	"trade_go/app/admin_api/menu"
 	"trade_go/app/admin_api/perm"
 	"trade_go/app/admin_api/svc"
 	"trade_go/pkg/adminauth"
@@ -76,8 +77,9 @@ func commonRoutes(svcCtx *svc.ServiceContext) []RouteSpec {
 		// 2. platform_admin 删除角色前的依赖检查回调
 		{Method: http.MethodPost, Path: "/internal/role-delete-check", Auth: AuthLoginOnly, Handler: roleDeleteCheckHandler},
 
-		// 3. 当前登录管理员身份与公共下拉字典
+		// 3. 当前登录管理员身份、可见菜单与公共下拉字典
 		{Method: http.MethodGet, Path: "/v1/me", Auth: AuthLoginOnly, Handler: meHandler},
+		{Method: http.MethodGet, Path: "/v1/menus", Auth: AuthLoginOnly, Handler: menusHandler},
 		{Method: http.MethodGet, Path: "/v1/dictionaries/currencies", Auth: AuthLoginOnly, Handler: listCurrenciesHandler(svcCtx)},
 		{Method: http.MethodGet, Path: "/v1/dictionaries/payment-methods", Auth: AuthLoginOnly, Handler: listPaymentMethodsHandler(svcCtx)},
 	}
@@ -119,10 +121,13 @@ func ValidateRouteSpecs(specs []RouteSpec) error {
 	return nil
 }
 
-// RegisterHandlers 校验所有声明式路由并自动包一层网关验签与权限校验中间件后挂载到 go-zero REST 服务器。
+// RegisterHandlers 校验所有声明式路由与菜单目录，并自动包一层网关验签与权限校验中间件后挂载到 go-zero REST 服务器。
 func RegisterHandlers(server *rest.Server, svcCtx *svc.ServiceContext) {
 	specs := BuildRouteSpecs(svcCtx)
 	if err := ValidateRouteSpecs(specs); err != nil {
+		panic(err)
+	}
+	if err := menu.Validate(menu.Catalog); err != nil {
 		panic(err)
 	}
 
@@ -184,6 +189,23 @@ func meHandler(w http.ResponseWriter, r *http.Request) {
 		"permissions":  perms,
 		"client_ip":    ac.ClientIP,
 		"trace_id":     trace.FromContext(r.Context()),
+	})
+}
+
+// menusHandler 返回按当前管理员权限过滤后的收单侧边栏菜单列表，供联调校验或前端独立模式使用。
+func menusHandler(w http.ResponseWriter, r *http.Request) {
+	ac, ok := adminauth.FromContext(r.Context())
+	if !ok {
+		errx.WriteError(w, r, errx.Unauthenticated("admin context missing"))
+		return
+	}
+	bizDomain := ac.BizDomain
+	if bizDomain == "" {
+		bizDomain = "acquiring"
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"biz_domain": bizDomain,
+		"items":      menu.FilterForUser(menu.Catalog, ac.IsSuper, ac.Permissions),
 	})
 }
 

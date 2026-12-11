@@ -26,6 +26,7 @@ func TestPlatformClientSignedCallsAndCache(t *testing.T) {
 	var batchCalls atomic.Int32
 	var auditCalls atomic.Int32
 	var syncCalls atomic.Int32
+	var menuSyncCalls atomic.Int32
 
 	httpClient := &http.Client{
 		Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
@@ -124,6 +125,26 @@ func TestPlatformClientSignedCallsAndCache(t *testing.T) {
 					Body:       io.NopCloser(bytes.NewBufferString(`{"synced":1}`)),
 					Header:     make(http.Header),
 				}, nil
+			case platformclient.PathMenusSync:
+				var menuWire struct {
+					BizDomain string                    `json:"biz_domain"`
+					Items     []platformclient.MenuItem `json:"items"`
+				}
+				dec := json.NewDecoder(bytes.NewReader(body))
+				dec.DisallowUnknownFields()
+				if err := dec.Decode(&menuWire); err != nil || menuWire.BizDomain != "acquiring" || len(menuWire.Items) != 2 || menuWire.Items[1].Path != "/acquiring/channels" {
+					return &http.Response{
+						StatusCode: http.StatusBadRequest,
+						Body:       io.NopCloser(bytes.NewBufferString(`{"code":"INVALID_INPUT"}`)),
+						Header:     make(http.Header),
+					}, nil
+				}
+				menuSyncCalls.Add(1)
+				return &http.Response{
+					StatusCode: http.StatusOK,
+					Body:       io.NopCloser(bytes.NewBufferString(`{"synced":2}`)),
+					Header:     make(http.Header),
+				}, nil
 			default:
 				return &http.Response{
 					StatusCode: http.StatusNotFound,
@@ -165,6 +186,16 @@ func TestPlatformClientSignedCallsAndCache(t *testing.T) {
 	}
 	if syncCalls.Load() != 1 {
 		t.Fatalf("expected 1 sync call, got %d", syncCalls.Load())
+	}
+
+	if err := client.SyncMenus(context.Background(), "menu-001", []platformclient.MenuItem{
+		{Code: "acquiring.menu.channel", Name: "渠道与路由", NodeType: platformclient.MenuNodeTypeGroup, Icon: "layers", Sort: 50, Visible: true},
+		{Code: "acquiring.menu.channel.list", ParentCode: "acquiring.menu.channel", Name: "通道列表", NodeType: platformclient.MenuNodeTypePage, Path: "/acquiring/channels", Icon: "layers", Permissions: []string{"acquiring.channel.view"}, Sort: 10, Visible: true},
+	}); err != nil {
+		t.Fatalf("SyncMenus failed: %v", err)
+	}
+	if menuSyncCalls.Load() != 1 {
+		t.Fatalf("expected 1 menu sync call, got %d", menuSyncCalls.Load())
 	}
 
 	got1, err := client.BatchGetAccountBriefs(context.Background(), []uint64{10001})

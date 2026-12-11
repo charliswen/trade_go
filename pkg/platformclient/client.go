@@ -1,5 +1,5 @@
 // Package platformclient 封装 trade_go 调用 platform_admin 内部接口的签名 HTTP 客户端，
-// 涵盖操作审计上报、管理员简介批量查询（带本地 TTL 缓存）及收单权限清单同步三个标准契约。
+// 涵盖操作审计上报、管理员简介批量查询（带本地 TTL 缓存）、权限清单同步及业务菜单同步四个标准契约。
 package platformclient
 
 import (
@@ -29,6 +29,7 @@ const (
 	PathOperationAudits = "/internal/v1/operation-audits"     // 上报后台写操作审计日志
 	PathBatchAccount    = "/internal/v1/accounts/batch-brief" // 批量查询管理员显示名
 	PathPermissionsSync = "/internal/v1/permissions/sync"     // 幂等同步业务域权限码目录
+	PathMenusSync       = "/internal/v1/menus/sync"           // 幂等同步业务域侧边栏菜单树
 )
 
 // Config 定义 platform_admin 内部客户端配置。
@@ -73,6 +74,26 @@ type PermissionItem struct {
 	Code   string `json:"code"`   // 权限码（如 acquiring.merchant.create）
 	Name   string `json:"name"`   // 权限中文名称
 	Module string `json:"module"` // 所属功能模块
+}
+
+// MenuNodeType 定义同步至 platform_admin 的菜单节点类型。
+const (
+	MenuNodeTypeGroup = "group" // 一级分组目录（不可点击跳转，仅聚合下级页面）
+	MenuNodeTypePage  = "page"  // 可点击跳转的子应用页面（对应 iframe 路由路径）
+)
+
+// MenuItem 对应 POST /internal/v1/menus/sync 的单条业务菜单节点定义。
+// 采用扁平数组 + ParentCode 表达树形层级，便于 platform_admin 按 (biz_domain, code) 幂等落库。
+type MenuItem struct {
+	Code        string   `json:"code"`                  // 菜单唯一编码（如 acquiring.menu.channels）
+	ParentCode  string   `json:"parent_code,omitempty"` // 父级分组编码；顶级分组为空
+	Name        string   `json:"name"`                  // 菜单中文展示名
+	NodeType    string   `json:"node_type"`             // 节点类型：group 或 page
+	Path        string   `json:"path,omitempty"`        // 页面路由路径（以 /acquiring/ 开头；group 为空）
+	Icon        string   `json:"icon,omitempty"`        // 图标标识（Lucide 图标 kebab-case 名称）
+	Permissions []string `json:"permissions,omitempty"` // 可见所需权限码（满足任一或超管即可见；空表示登录后可见）
+	Sort        int      `json:"sort"`                  // 同级展示排序权重（升序）
+	Visible     bool     `json:"visible"`               // 是否在侧边栏展示
 }
 
 type cachedBrief struct {
@@ -272,6 +293,15 @@ func (c *Client) BatchGetAccountBriefs(ctx context.Context, ids []uint64) (map[u
 func (c *Client) SyncPermissions(ctx context.Context, idempotencyKey string, items []PermissionItem) error {
 	return c.postJSON(ctx, PathPermissionsSync, idempotencyKey, map[string]any{
 		"items": items,
+	}, nil)
+}
+
+// SyncMenus 将当前业务域的完整菜单目录幂等同步至 platform_admin，
+// 宿主侧按 (biz_domain, code) 全量对齐（新增/更新/清理下线菜单）并结合权限码过滤展示。
+func (c *Client) SyncMenus(ctx context.Context, idempotencyKey string, items []MenuItem) error {
+	return c.postJSON(ctx, PathMenusSync, idempotencyKey, map[string]any{
+		"biz_domain": c.caller,
+		"items":      items,
 	}, nil)
 }
 

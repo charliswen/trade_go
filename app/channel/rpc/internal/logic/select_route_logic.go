@@ -195,39 +195,23 @@ func (l *SelectRouteLogic) evaluateRouteCore(in *pb.SelectRouteReq, evalTime tim
 			}
 		}
 
-		// 3.2 滑动窗口自动熔断与实时观测指标（dryRun=true 时只读 Snapshot，避免消耗半开探活配额）
+		// 3.2 滑动窗口熔断与实时指标，模拟演练不消耗半开名额。
 		succRate := decimal.NewFromInt(1)
 		var sampleCount, avgLatencyMs, consecFails int64
 		var circuitDegradeWeight *int64
 		circuitOpen := false
 		circuitReason := ""
 		if l.svcCtx.CircuitBreaker != nil {
-			snap := l.svcCtx.CircuitBreaker.Snapshot(int64(in.BizType), ch.ChannelCode, acc.Id)
+			snap := l.svcCtx.CircuitBreaker.Snapshot(int64(in.BizType), ch.ChannelCode, acc.Id, prod.MethodCode, prod.Currency)
 			sampleCount = snap.SampleCount
 			avgLatencyMs = snap.AvgLatencyMs
 			consecFails = snap.ConsecFails
 			if snap.SampleCount > 0 {
 				succRate = snap.SuccessRate
 			}
-			if dryRun {
-				if snap.State == governor.CircuitOpen && snap.ActionType == governor.CircuitActionOpen {
-					circuitOpen = true
-					circuitReason = snap.Reason
-				} else if (snap.State == governor.CircuitOpen || snap.State == governor.CircuitHalfOpen) && snap.ActionType == governor.CircuitActionDegrade {
-					w := snap.DegradeWeight
-					circuitDegradeWeight = &w
-				}
-			} else {
-				cDec := l.svcCtx.CircuitBreaker.Evaluate(int64(in.BizType), ch.ChannelCode, acc.Id)
-				if cDec.Blocked {
-					circuitOpen = true
-					circuitReason = cDec.Reason
-				}
-				if cDec.DegradeWeight != nil {
-					w := *cDec.DegradeWeight
-					circuitDegradeWeight = &w
-				}
-			}
+			dec := l.svcCtx.CircuitBreaker.Inspect(int64(in.BizType), ch.ChannelCode, acc.Id, prod.MethodCode, prod.Currency)
+			circuitOpen, circuitReason = dec.Blocked, dec.Reason
+			circuitDegradeWeight = dec.DegradeWeight
 		}
 
 		// 3.3 账号与产品日/月限额实时校验
@@ -470,6 +454,13 @@ func (l *SelectRouteLogic) evaluateRouteCore(in *pb.SelectRouteReq, evalTime tim
 		CardBIN:         in.CardBin,
 		ExcludeChannels: in.ExcludeChannels,
 	}, pool, policies, rules, routePolicies, groupBindings, l.svcCtx.DispatchState, dryRun)
+
+	if !dryRun && l.svcCtx.CircuitBreaker != nil {
+		simRes.Candidates = router.AdmitCircuitCandidates(l.svcCtx.CircuitBreaker, int64(in.BizType), pool, simRes.Candidates,
+			func(accountCode string, transition governor.CircuitTransition) {
+				recordCircuitTransition(l.ctx, l.Logger, l.svcCtx, accountCode, transition)
+			})
+	}
 
 	return simRes, minorUnit, nil
 }

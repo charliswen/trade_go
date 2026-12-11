@@ -710,11 +710,83 @@ export interface SimulateRouteResp {
   trace_steps?: RouteTraceStepInfo[];
 }
 
+export type CircuitState = 'CLOSED' | 'HALF_OPEN' | 'OPEN';
+
+export interface SaveGlobalCircuitConfigPayload {
+  window_minutes: number;
+  min_samples: number;
+  min_success_rate: string;
+  max_consec_failures: number;
+  timeout_threshold_ms: number;
+  cooldown_seconds: number;
+  half_open_probes: number;
+  recover_rate: string;
+}
+
+export interface GlobalCircuitConfig extends SaveGlobalCircuitConfigPayload {
+  updated_at?: string;
+}
+
+export interface CircuitMonitorItem {
+  biz_type: number;
+  channel_code: string;
+  channel_name?: string;
+  adapter_code: string;
+  channel_account_id: number;
+  account_code: string;
+  account_name?: string;
+  mid?: string;
+  account_status?: number;
+  method_code: string;
+  currency: string;
+  product_count?: number;
+  state: CircuitState;
+  success_rate: string;
+  sample_count?: number;
+  consec_fails?: number;
+  avg_latency_ms?: number;
+  cooldown_left_sec?: number;
+  half_open_done?: number;
+  half_open_total?: number;
+  last_event?: string;
+  updated_at?: string;
+  matched_rule_code?: string;
+  matched_rule_name?: string;
+  daily_used_pct?: string;
+  has_daily_limit?: boolean;
+}
+
+export interface ListCircuitStatesResp {
+  items: CircuitMonitorItem[];
+  total_count: number;
+  closed_count: number;
+  half_open_count: number;
+  open_count: number;
+  weighted_success_rate: string;
+  global_config: GlobalCircuitConfig;
+}
+
+export interface SetCircuitStatePayload {
+  biz_type: number;
+  channel_code: string;
+  channel_account_id: number;
+  method_code: string;
+  currency: string;
+  target_state: CircuitState;
+  recover_account_status?: boolean;
+  reason?: string;
+}
+
+export interface SetCircuitStateResp {
+  previous_state: CircuitState;
+  current_state: CircuitState;
+}
+
 export interface CircuitRuleInfo {
   id: number;
   rule_code: string;
   rule_name: string;
-  biz_type: number; // 1:代收; 2:代付
+  biz_type: number; // 0:通用; 1:代收; 2:代付
   channel_code?: string; // 空串表示全局默认规则
   channel_account_id?: number; // 0表示通道级
   window_seconds: number;
@@ -722,6 +794,8 @@ export interface CircuitRuleInfo {
   min_success_rate: string; // 0~1 小数字符串
   max_consec_fails?: number;
   max_avg_latency_ms?: number;
+  timeout_threshold_ms?: number;
+  recover_rate?: string;
   trigger_mode: number; // 1:任一启用阈值满足; 2:全部满足
   action_type: number; // 1:全量熔断; 2:降权; 3:仅告警
   degrade_weight?: number;
@@ -745,6 +819,8 @@ export interface UpsertCircuitRulePayload {
   min_success_rate: string;
   max_consec_fails?: number;
   max_avg_latency_ms?: number;
+  timeout_threshold_ms?: number;
+  recover_rate?: string;
   trigger_mode: number;
   action_type: number;
   degrade_weight?: number;
@@ -760,6 +836,8 @@ export interface ResetCircuitStatePayload {
   biz_type: number;
   channel_code?: string;
   channel_account_id?: number;
+  method_code?: string;
+  currency?: string;
   recover_account_status: boolean;
   reason?: string;
 }
@@ -2573,6 +2651,19 @@ export const adminApi = {
     }),
   simulateRoute: (body: SimulateRoutePayload) =>
     http<SimulateRouteResp>('/v1/channels/route-policies/simulate', { method: 'POST', body }),
+
+  listCircuitStates: (params?: {
+    biz_type?: number;
+    currency?: string;
+    state?: CircuitState;
+    keyword?: string;
+  }) => http<ListCircuitStatesResp>('/v1/channels/circuit-states', { query: params }),
+  setCircuitState: (body: SetCircuitStatePayload) =>
+    http<SetCircuitStateResp>('/v1/channels/circuit-states/transition', { method: 'POST', body }),
+  getGlobalCircuitConfig: () =>
+    http<{ config: GlobalCircuitConfig }>('/v1/channels/circuit-config/global'),
+  saveGlobalCircuitConfig: (body: SaveGlobalCircuitConfigPayload) =>
+    http<{ config: GlobalCircuitConfig }>('/v1/channels/circuit-config/global', { method: 'POST', body }),
 
   listCircuitRules: (params?: {
     biz_type?: number;

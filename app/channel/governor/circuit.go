@@ -22,7 +22,7 @@ const (
 	CircuitActionAlertOnly int64 = 3 // 仅告警不切量
 )
 
-// CircuitState 表示单个通道/子商户账号当前的熔断器状态。
+// CircuitState 表示指定方向、MID、支付方式及币种当前的熔断器状态。
 type CircuitState string
 
 const (
@@ -33,69 +33,84 @@ const (
 
 // CircuitRuleSpec 描述一条启用中的通道自动熔断规则（对应 t_channel_circuit_rule）。
 type CircuitRuleSpec struct {
-	RuleCode         string
-	RuleName         string
-	BizType          int64           // 1:代收; 2:代付
-	ChannelCode      string          // 空串表示全局默认规则
-	ChannelAccountID int64           // 0 表示通道级，>0 表示指定 MID 账号级
-	WindowSeconds    int64           // 滑动统计窗口秒数（默认 300）
-	MinRequests      int64           // 窗口内最小样本数（默认 20）
-	MinSuccessRate   decimal.Decimal // 成功率下限阈值（0~1，<=0 表示不启用）
-	MaxConsecFails   int64           // 连续失败上限（<=0 表示不启用）
-	MaxAvgLatencyMs  int64           // 平均耗时上限 ms（<=0 表示不启用）
-	TriggerMode      int64           // 1:任一阈值满足; 2:全部启用阈值满足
-	ActionType       int64           // 1:全量熔断; 2:降权; 3:仅告警
-	DegradeWeight    int64           // 降权临时权重
-	CooldownSeconds  int64           // 熔断冷却时长（秒）
-	HalfOpenProbes   int64           // 半开探活放行笔数
-	AutoRecover      bool            // 是否允许半开探活全部成功后自动恢复
-	NotifyEnabled    bool            // 状态切换时是否触发运维群告警
+	RuleCode           string
+	RuleName           string
+	BizType            int64           // 0:通用; 1:代收; 2:代付
+	ChannelCode        string          // 空串表示全局默认规则
+	ChannelAccountID   int64           // 0 表示通道级，>0 表示指定 MID 账号级
+	WindowSeconds      int64           // 滑动统计窗口秒数（默认 300）
+	MinRequests        int64           // 窗口内最小样本数（默认 20）
+	MinSuccessRate     decimal.Decimal // 成功率下限阈值（0~1，<=0 表示不启用）
+	MaxConsecFails     int64           // 连续失败上限（<=0 表示不启用）
+	TimeoutThresholdMs int64           // 单笔超时失败阈值（毫秒，0 不启用）
+	RecoverRate        decimal.Decimal // 半开恢复成功率下限（0 为全部成功）
+	MaxAvgLatencyMs    int64           // 平均耗时上限 ms（<=0 表示不启用）
+	TriggerMode        int64           // 1:任一阈值满足; 2:全部启用阈值满足
+	ActionType         int64           // 1:全量熔断; 2:降权; 3:仅告警
+	DegradeWeight      int64           // 降权临时权重
+	CooldownSeconds    int64           // 熔断冷却时长（秒）
+	HalfOpenProbes     int64           // 半开探活放行笔数
+	AutoRecover        bool            // 是否允许半开探活达标后自动恢复
+	NotifyEnabled      bool            // 状态切换时是否触发运维群告警
 }
 
 // CircuitDecision 表示选路阶段对单个通道/账号评估熔断状态后的裁决结果。
 type CircuitDecision struct {
 	State         CircuitState
+	ProbeLimited  bool   // 半开全量熔断按笔数限流
 	Blocked       bool   // true 表示当前调用应跳过该候选账号
 	DegradeWeight *int64 // 非 nil 时表示当前处于降权熔断状态
 	RuleCode      string
 	Reason        string
+	Transition    CircuitTransition // 本次放行时实际进入半开的事件
 }
 
 // CircuitTransition 表示一次调用结果上报或人工恢复触发的熔断状态迁移事件（用于审计日志与 Outbox 告警）。
 type CircuitTransition struct {
-	Changed       bool
-	FromState     CircuitState
-	ToState       CircuitState
-	BizType       int64
-	ChannelCode   string
-	AccountID     int64
-	RuleCode      string
-	ActionType    int64
-	Reason        string
-	NotifyEnabled bool
-	SuccessRate   decimal.Decimal
-	AvgLatencyMs  int64
-	ConsecFails   int64
-	SampleCount   int64
+	EnteredHalfOpen *CircuitTransition // 同一笔反馈先结束冷却、随后立即恢复或重新熔断。
+	Changed         bool
+	FromState       CircuitState
+	ToState         CircuitState
+	BizType         int64
+	ChannelCode     string
+	AccountID       int64
+	MethodCode      string
+	Currency        string
+	RuleCode        string
+	ActionType      int64
+	Reason          string
+	NotifyEnabled   bool
+	SuccessRate     decimal.Decimal
+	AvgLatencyMs    int64
+	ConsecFails     int64
+	SampleCount     int64
 }
 
 // CircuitStatusSnapshot 描述单个通道账号当前的熔断器观测快照。
 type CircuitStatusSnapshot struct {
-	BizType        int64
-	ChannelCode    string
-	AccountID      int64
-	State          CircuitState
-	RuleCode       string
-	ActionType     int64
-	DegradeWeight  int64
-	Reason         string
-	ConsecFails    int64
-	SampleCount    int64
-	SuccessRate    decimal.Decimal
-	AvgLatencyMs   int64
-	OpenedAt       *time.Time
-	CooldownUntil  *time.Time
-	HalfOpenPassed int64
+	BizType         int64
+	ChannelCode     string
+	AccountID       int64
+	MethodCode      string
+	Currency        string
+	State           CircuitState
+	RuleCode        string
+	ActionType      int64
+	DegradeWeight   int64
+	Reason          string
+	ConsecFails     int64
+	SampleCount     int64
+	SuccessRate     decimal.Decimal
+	AvgLatencyMs    int64
+	OpenedAt        *time.Time
+	CooldownUntil   *time.Time
+	HalfOpenPassed  int64
+	HalfOpenDone    int64
+	HalfOpenTotal   int64
+	CooldownLeftSec int64
+	SuccessCount    int64
+	LastEvent       string
+	UpdatedAt       time.Time
 }
 
 type circuitSample struct {
@@ -108,23 +123,31 @@ type circuitKey struct {
 	bizType     int64
 	channelCode string
 	accountID   int64
+	methodCode  string
+	currency    string
 }
 
 type circuitBucket struct {
-	state          CircuitState
-	ruleCode       string
-	actionType     int64
-	degradeWeight  int64
-	autoRecover    bool
-	notifyEnabled  bool
-	reason         string
-	openedAt       time.Time
-	cooldownUntil  time.Time
-	halfOpenTarget int64
-	halfOpenIssued int64
-	halfOpenPassed int64
-	consecFails    int64
-	samples        []circuitSample
+	state           CircuitState
+	ruleCode        string
+	actionType      int64
+	degradeWeight   int64
+	autoRecover     bool
+	notifyEnabled   bool
+	reason          string
+	openedAt        time.Time
+	cooldownUntil   time.Time
+	halfOpenTarget  int64
+	halfOpenIssued  int64
+	halfOpenPassed  int64
+	halfOpenDone    int64
+	windowSeconds   int64
+	cooldownSeconds int64
+	recoverRate     decimal.Decimal
+	updatedAt       time.Time
+	lastEvent       string
+	consecFails     int64
+	samples         []circuitSample
 }
 
 // CircuitBreaker 维护多通道、多账号的并发安全滑动窗口熔断状态机（全链路零 float64）。
@@ -147,8 +170,17 @@ func NewCircuitBreaker(nowFn func() time.Time) *CircuitBreaker {
 
 // ValidateCircuitRuleSpec 校验熔断规则配置合法性。
 func ValidateCircuitRuleSpec(r CircuitRuleSpec) error {
-	if r.BizType != 1 && r.BizType != 2 {
-		return fmt.Errorf("governor: circuit rule biz_type must be 1 or 2")
+	if r.BizType < 0 || r.BizType > 2 {
+		return fmt.Errorf("governor: circuit rule biz_type must be 0, 1 or 2")
+	}
+	if r.BizType == 0 && (strings.TrimSpace(r.ChannelCode) != "" || r.ChannelAccountID != 0) {
+		return fmt.Errorf("governor: biz_type 0 is only allowed for global rules")
+	}
+	if r.TimeoutThresholdMs < 0 {
+		return fmt.Errorf("governor: timeout_threshold_ms must be nonnegative")
+	}
+	if r.RecoverRate.IsNegative() || r.RecoverRate.GreaterThan(decimal.NewFromInt(1)) {
+		return fmt.Errorf("governor: recover_rate must be between 0 and 1")
 	}
 	if r.WindowSeconds <= 0 {
 		return fmt.Errorf("governor: window_seconds must be positive")
@@ -168,365 +200,346 @@ func ValidateCircuitRuleSpec(r CircuitRuleSpec) error {
 	return nil
 }
 
-// MatchCircuitRule 按最精准优先级匹配生效熔断规则：指定 MID 账号 > 指定通道 > 全局默认。
+// MatchCircuitRule 优先匹配指定方向的 MID、通道、全局规则，最后回退到通用全局规则。
 func MatchCircuitRule(rules []CircuitRuleSpec, bizType int64, channelCode string, accountID int64) *CircuitRuleSpec {
-	ch := strings.ToUpper(strings.TrimSpace(channelCode))
+	ch := normalizeCircuitDimension(channelCode)
 	var best *CircuitRuleSpec
-	bestScore := -1
+	bestScore := 0
 	for i := range rules {
 		r := &rules[i]
-		if r.BizType != bizType {
-			continue
-		}
-		rCh := strings.ToUpper(strings.TrimSpace(r.ChannelCode))
-		score := -1
+		rCh := normalizeCircuitDimension(r.ChannelCode)
+		score := 0
 		switch {
-		case r.ChannelAccountID > 0 && accountID > 0 && r.ChannelAccountID == accountID && (rCh == "" || rCh == ch):
-			score = 3
-		case r.ChannelAccountID == 0 && rCh != "" && rCh == ch:
-			score = 2
-		case r.ChannelAccountID == 0 && rCh == "":
+		case r.BizType == 0 && rCh == "" && r.ChannelAccountID == 0:
 			score = 1
+		case r.BizType != bizType || r.BizType == 0:
+			continue
+		case r.ChannelAccountID > 0 && r.ChannelAccountID == accountID && (rCh == "" || rCh == ch):
+			score = 4
+		case r.ChannelAccountID == 0 && rCh != "" && rCh == ch:
+			score = 3
+		case r.ChannelAccountID == 0 && rCh == "":
+			score = 2
 		}
 		if score > bestScore {
-			bestScore = score
-			best = r
+			bestScore, best = score, r
 		}
 	}
 	return best
 }
 
-// Evaluate 在选路阶段检查指定账号是否被熔断拦截、降权或放行半开探活。
-func (cb *CircuitBreaker) Evaluate(bizType int64, channelCode string, accountID int64) CircuitDecision {
-	now := cb.nowFn().UTC()
-	key := makeCircuitKey(bizType, channelCode, accountID)
-
+// Evaluate 检查熔断裁决，并在放行时占用一次半开探活名额。
+func (cb *CircuitBreaker) Evaluate(bizType int64, channelCode string, accountID int64, methodCode, currency string) CircuitDecision {
+	key := makeCircuitKey(bizType, channelCode, accountID, methodCode, currency)
 	cb.mu.Lock()
 	defer cb.mu.Unlock()
 
-	b, ok := cb.buckets[key]
-	if !ok || b.state == CircuitClosed {
+	b := cb.buckets[key]
+	if b == nil || b.state == CircuitClosed {
 		return CircuitDecision{State: CircuitClosed}
 	}
-
-	// 若处于 OPEN 状态且冷却时长已过，且允许自动探活恢复，则自动切入 HALF_OPEN
-	if b.state == CircuitOpen && b.autoRecover && !now.Before(b.cooldownUntil) {
-		b.state = CircuitHalfOpen
-		b.halfOpenIssued = 0
-		b.halfOpenPassed = 0
+	now := cb.nowFn().UTC()
+	var transition CircuitTransition
+	if b.visibleState(now) == CircuitHalfOpen && b.state == CircuitOpen {
+		b.setState(CircuitHalfOpen, now, "冷却结束，开始半开探测")
+		transition = b.transition(key, CircuitOpen, now)
 	}
-
-	switch b.state {
-	case CircuitOpen:
-		switch b.actionType {
-		case CircuitActionOpen:
-			return CircuitDecision{
-				State:    CircuitOpen,
-				Blocked:  true,
-				RuleCode: b.ruleCode,
-				Reason:   b.reason,
-			}
-		case CircuitActionDegrade:
-			w := b.degradeWeight
-			return CircuitDecision{
-				State:         CircuitOpen,
-				DegradeWeight: &w,
-				RuleCode:      b.ruleCode,
-				Reason:        b.reason,
-			}
-		default: // CircuitActionAlertOnly 仅告警不切量
-			return CircuitDecision{
-				State:    CircuitOpen,
-				RuleCode: b.ruleCode,
-				Reason:   b.reason,
-			}
-		}
-
-	case CircuitHalfOpen:
-		// 半开状态仅放行限定笔数探活请求，超出探活配额的并发请求继续走备通道（降权/仅告警模式除外）
-		if b.actionType == CircuitActionOpen {
-			target := b.halfOpenTarget
-			if target <= 0 {
-				target = 1
-			}
-			if b.halfOpenIssued >= target {
-				return CircuitDecision{
-					State:    CircuitHalfOpen,
-					Blocked:  true,
-					RuleCode: b.ruleCode,
-					Reason:   "half-open probe quota exhausted",
-				}
-			}
-			b.halfOpenIssued++
-			return CircuitDecision{
-				State:    CircuitHalfOpen,
-				RuleCode: b.ruleCode,
-				Reason:   "half-open probe allowed",
-			}
-		}
-		if b.actionType == CircuitActionDegrade {
-			w := b.degradeWeight
-			return CircuitDecision{
-				State:         CircuitHalfOpen,
-				DegradeWeight: &w,
-				RuleCode:      b.ruleCode,
-				Reason:        b.reason,
-			}
-		}
-		return CircuitDecision{State: CircuitHalfOpen, RuleCode: b.ruleCode, Reason: b.reason}
-
-	default:
-		return CircuitDecision{State: CircuitClosed}
+	d := b.decision(now)
+	d.Transition = transition
+	if b.state == CircuitHalfOpen && b.actionType == CircuitActionOpen && !d.Blocked {
+		b.halfOpenIssued++
 	}
+	return d
 }
 
-// RecordOutcome 上报一次上游通道调用结果（success=true 表示通道通信/受理正常，false 表示通道级失败或超时），
-// 实时评估滑动窗口阈值并驱动状态机流转（CLOSED -> OPEN -> HALF_OPEN -> CLOSED）。
-func (cb *CircuitBreaker) RecordOutcome(
-	bizType int64,
-	channelCode string,
-	accountID int64,
-	success bool,
-	latencyMs int64,
-	rules []CircuitRuleSpec,
-) CircuitTransition {
+// Inspect 返回选路预览，不修改状态或消耗半开名额。
+func (cb *CircuitBreaker) Inspect(bizType int64, channelCode string, accountID int64, methodCode, currency string) CircuitDecision {
+	key := makeCircuitKey(bizType, channelCode, accountID, methodCode, currency)
+	cb.mu.Lock()
+	defer cb.mu.Unlock()
+	if b := cb.buckets[key]; b != nil {
+		return b.decision(cb.nowFn().UTC())
+	}
+	return CircuitDecision{State: CircuitClosed}
+}
+
+func (b *circuitBucket) decision(now time.Time) CircuitDecision {
+	state := b.visibleState(now)
+	if state == CircuitClosed {
+		return CircuitDecision{State: state}
+	}
+	d := CircuitDecision{State: state, RuleCode: b.ruleCode, Reason: b.reason}
+	switch b.actionType {
+	case CircuitActionOpen:
+		d.ProbeLimited = state == CircuitHalfOpen
+		if state == CircuitOpen {
+			d.Blocked = true
+		} else if b.state == CircuitHalfOpen && b.halfOpenIssued >= b.halfOpenTarget {
+			d.Blocked, d.Reason = true, "半开探测名额已用完"
+		} else {
+			d.Reason = "允许半开探测"
+		}
+	case CircuitActionDegrade:
+		w := b.degradeWeight
+		d.DegradeWeight = &w
+	}
+	return d
+}
+
+// RecordOutcome 将上游调用结果记入滑窗，按超时阈值、异常率或探测结果推进状态机。
+func (cb *CircuitBreaker) RecordOutcome(bizType int64, channelCode string, accountID int64, methodCode, currency string,
+	success bool, latencyMs int64, rules []CircuitRuleSpec) (result CircuitTransition) {
 	rule := MatchCircuitRule(rules, bizType, channelCode, accountID)
-	if rule == nil {
-		return CircuitTransition{}
-	}
-
-	now := cb.nowFn().UTC()
-	key := makeCircuitKey(bizType, channelCode, accountID)
-	windowSec := rule.WindowSeconds
-	if windowSec <= 0 {
-		windowSec = 300
-	}
-	cooldownSec := rule.CooldownSeconds
-	if cooldownSec <= 0 {
-		cooldownSec = 300
-	}
-	probes := rule.HalfOpenProbes
-	if probes <= 0 {
-		probes = 3
-	}
-
+	key := makeCircuitKey(bizType, channelCode, accountID, methodCode, currency)
 	cb.mu.Lock()
 	defer cb.mu.Unlock()
 
-	b, ok := cb.buckets[key]
-	if !ok {
-		b = &circuitBucket{state: CircuitClosed}
-		cb.buckets[key] = b
+	b := cb.getOrCreate(key)
+	now := cb.nowFn().UTC()
+	// 选路与反馈可能落在不同副本，反馈也能结束本机的自动冷却。
+	if b.state == CircuitOpen && b.visibleState(now) == CircuitHalfOpen {
+		b.setState(CircuitHalfOpen, now, "冷却结束，开始半开探测")
+		entered := b.transition(key, CircuitOpen, now)
+		defer func() {
+			if result.Changed {
+				result.EnteredHalfOpen = &entered
+			} else {
+				result = entered
+			}
+		}()
 	}
-
-	// 1. 维护连续失败数并写入滑动窗口样本，同时裁剪过期样本
+	if rule != nil {
+		b.windowSeconds = rule.WindowSeconds
+	}
+	timedOut := rule != nil && rule.TimeoutThresholdMs > 0 && latencyMs >= rule.TimeoutThresholdMs
+	if timedOut {
+		success = false
+	}
 	if success {
 		b.consecFails = 0
 	} else {
 		b.consecFails++
 	}
-	if latencyMs < 0 {
-		latencyMs = 0
-	}
-	b.samples = append(b.samples, circuitSample{at: now, success: success, latencyMs: latencyMs})
-	cutoff := now.Add(-time.Duration(windowSec) * time.Second)
-	pruneIdx := 0
-	for pruneIdx < len(b.samples) && b.samples[pruneIdx].at.Before(cutoff) {
-		pruneIdx++
-	}
-	if pruneIdx > 0 {
-		b.samples = append([]circuitSample(nil), b.samples[pruneIdx:]...)
-	}
+	b.updatedAt = now
+	b.samples = append(b.windowSamples(now), circuitSample{at: now, success: success, latencyMs: max(0, latencyMs)})
 
-	total, succCnt, avgLatMs, succRate := computeWindowStats(b.samples)
-
-	// 若 OPEN 且已过冷却期，收到新样本前先感知进入 HALF_OPEN
-	if b.state == CircuitOpen && b.autoRecover && !now.Before(b.cooldownUntil) {
-		b.state = CircuitHalfOpen
-		b.halfOpenIssued = 0
-		b.halfOpenPassed = 0
-	}
-
-	// 2. HALF_OPEN 探活流转：探活失败立即重开熔断；连续成功达标则自动恢复 CLOSED
-	if b.state == CircuitHalfOpen {
-		if !success {
-			from := b.state
-			b.state = CircuitOpen
-			b.openedAt = now
-			b.cooldownUntil = now.Add(time.Duration(cooldownSec) * time.Second)
-			b.halfOpenIssued = 0
-			b.halfOpenPassed = 0
-			b.reason = "half-open probe failed"
-			return CircuitTransition{
-				Changed:       true,
-				FromState:     from,
-				ToState:       CircuitOpen,
-				BizType:       bizType,
-				ChannelCode:   channelCode,
-				AccountID:     accountID,
-				RuleCode:      rule.RuleCode,
-				ActionType:    rule.ActionType,
-				Reason:        b.reason,
-				NotifyEnabled: rule.NotifyEnabled,
-				SuccessRate:   succRate,
-				AvgLatencyMs:  avgLatMs,
-				ConsecFails:   b.consecFails,
-				SampleCount:   total,
-			}
+	switch b.state {
+	case CircuitOpen:
+		return CircuitTransition{}
+	case CircuitHalfOpen:
+		// 降权和仅告警不限制进入流量，但恢复只取本轮目标笔数。
+		if b.halfOpenDone >= b.halfOpenTarget {
+			return CircuitTransition{}
 		}
-		b.halfOpenPassed++
-		if b.autoRecover && b.halfOpenPassed >= probes {
-			from := b.state
-			b.state = CircuitClosed
-			b.reason = "half-open probes succeeded"
-			b.consecFails = 0
-			b.halfOpenIssued = 0
-			b.halfOpenPassed = 0
-			b.samples = nil // 恢复后重置旧窗口样本，避免历史失败立刻再次触发熔断
-			return CircuitTransition{
-				Changed:       true,
-				FromState:     from,
-				ToState:       CircuitClosed,
-				BizType:       bizType,
-				ChannelCode:   channelCode,
-				AccountID:     accountID,
-				RuleCode:      rule.RuleCode,
-				ActionType:    rule.ActionType,
-				Reason:        b.reason,
-				NotifyEnabled: rule.NotifyEnabled,
-				SuccessRate:   succRate,
-				AvgLatencyMs:  avgLatMs,
-				ConsecFails:   0,
-				SampleCount:   total,
-			}
+		b.halfOpenDone++
+		if success {
+			b.halfOpenPassed++
 		}
-		return CircuitTransition{}
+		b.lastEvent = fmt.Sprintf("半开探测 %d/%d 笔，成功 %d 笔", b.halfOpenDone, b.halfOpenTarget, b.halfOpenPassed)
+		strict := !b.recoverRate.IsPositive() || b.recoverRate.GreaterThanOrEqual(decimal.NewFromInt(1))
+		if !(strict && !success) && b.halfOpenDone < b.halfOpenTarget {
+			return CircuitTransition{}
+		}
+		passed := success && strict
+		if !strict {
+			passed = decimal.NewFromInt(b.halfOpenPassed).GreaterThanOrEqual(b.recoverRate.Mul(decimal.NewFromInt(b.halfOpenDone)))
+		}
+		if !passed {
+			reason := b.lastEvent + "，未达恢复阈值"
+			if timedOut {
+				reason += "（单笔上游响应超时）"
+			}
+			b.setState(CircuitOpen, now, reason)
+			return b.transition(key, CircuitHalfOpen, now)
+		}
+		if b.autoRecover {
+			return b.close(key, now, b.lastEvent+"，自动恢复")
+		}
+	default:
+		if rule == nil {
+			return CircuitTransition{}
+		}
+		total, count, avg, _ := computeWindowStats(b.samples)
+		if tripped, reason := shouldTripCircuit(rule, total, count, avg, b.consecFails); tripped {
+			if timedOut {
+				reason = fmt.Sprintf("单笔上游响应超时 %dms ≥ %dms：%s", latencyMs, rule.TimeoutThresholdMs, reason)
+			}
+			b.ruleCode, b.actionType, b.degradeWeight = rule.RuleCode, rule.ActionType, rule.DegradeWeight
+			b.autoRecover, b.notifyEnabled = rule.AutoRecover, rule.NotifyEnabled
+			b.cooldownSeconds = rule.CooldownSeconds
+			if b.cooldownSeconds <= 0 {
+				b.cooldownSeconds = 300
+			}
+			b.halfOpenTarget = rule.HalfOpenProbes
+			if b.halfOpenTarget <= 0 {
+				b.halfOpenTarget = 3
+			}
+			b.recoverRate = rule.RecoverRate
+			b.setState(CircuitOpen, now, reason)
+			return b.transition(key, CircuitClosed, now)
+		}
 	}
-
-	// 3. 处于 OPEN 冷却期内不重复触发状态迁移
-	if b.state == CircuitOpen {
-		return CircuitTransition{}
-	}
-
-	// 4. CLOSED 状态下按规则评估是否触发熔断（零 float64 精确比对）
-	tripped, reason := shouldTripCircuit(rule, total, succCnt, avgLatMs, b.consecFails)
-	if !tripped {
-		return CircuitTransition{}
-	}
-
-	b.state = CircuitOpen
-	b.ruleCode = rule.RuleCode
-	b.actionType = rule.ActionType
-	b.degradeWeight = rule.DegradeWeight
-	b.autoRecover = rule.AutoRecover
-	b.notifyEnabled = rule.NotifyEnabled
-	b.reason = reason
-	b.openedAt = now
-	b.cooldownUntil = now.Add(time.Duration(cooldownSec) * time.Second)
-	b.halfOpenTarget = probes
-	b.halfOpenIssued = 0
-	b.halfOpenPassed = 0
-
-	return CircuitTransition{
-		Changed:       true,
-		FromState:     CircuitClosed,
-		ToState:       CircuitOpen,
-		BizType:       bizType,
-		ChannelCode:   channelCode,
-		AccountID:     accountID,
-		RuleCode:      rule.RuleCode,
-		ActionType:    rule.ActionType,
-		Reason:        reason,
-		NotifyEnabled: rule.NotifyEnabled,
-		SuccessRate:   succRate,
-		AvgLatencyMs:  avgLatMs,
-		ConsecFails:   b.consecFails,
-		SampleCount:   total,
-	}
+	return CircuitTransition{}
 }
 
-// Reset 人工恢复指定通道账号的熔断状态为 CLOSED 并清空滑动窗口，返回状态变更事件。
-func (cb *CircuitBreaker) Reset(bizType int64, channelCode string, accountID int64, reason string) CircuitTransition {
-	key := makeCircuitKey(bizType, channelCode, accountID)
+// SetState 人工切换指定四维 bucket，恢复时丢弃旧样本但保留操作说明。
+func (cb *CircuitBreaker) SetState(bizType int64, channelCode string, accountID int64, methodCode, currency string,
+	targetState CircuitState, cooldownSec, halfOpenProbes int64, recoverRate decimal.Decimal, reason string) CircuitTransition {
+	key := makeCircuitKey(bizType, channelCode, accountID, methodCode, currency)
 	cb.mu.Lock()
 	defer cb.mu.Unlock()
-
-	b, ok := cb.buckets[key]
-	if !ok || b.state == CircuitClosed {
+	if targetState != CircuitOpen && targetState != CircuitHalfOpen && targetState != CircuitClosed {
 		return CircuitTransition{}
 	}
-	from := b.state
-	ruleCode := b.ruleCode
-	actType := b.actionType
-	notify := b.notifyEnabled
-	delete(cb.buckets, key)
+	b := cb.getOrCreate(key)
+	now := cb.nowFn().UTC()
+	if targetState == CircuitClosed {
+		return b.close(key, now, reason)
+	}
+	from := b.visibleState(now)
+	b.ruleCode, b.actionType, b.degradeWeight = "", CircuitActionOpen, 0
+	b.cooldownSeconds, b.halfOpenTarget = max(0, cooldownSec), max(1, halfOpenProbes)
+	b.autoRecover, b.notifyEnabled, b.recoverRate = true, true, recoverRate
+	b.setState(targetState, now, reason)
+	return b.transition(key, from, now)
+}
 
+// Reset 恢复指定四维 bucket。方式与币种同时留空时清除该 MID 的全部统计。
+func (cb *CircuitBreaker) Reset(bizType int64, channelCode string, accountID int64, methodCode, currency, reason string) CircuitTransition {
+	key := makeCircuitKey(bizType, channelCode, accountID, methodCode, currency)
+	cb.mu.Lock()
+	defer cb.mu.Unlock()
+	now := cb.nowFn().UTC()
 	if strings.TrimSpace(reason) == "" {
-		reason = "manual circuit reset"
+		reason = "人工恢复熔断状态"
 	}
-	return CircuitTransition{
-		Changed:       true,
-		FromState:     from,
-		ToState:       CircuitClosed,
-		BizType:       bizType,
-		ChannelCode:   channelCode,
-		AccountID:     accountID,
-		RuleCode:      ruleCode,
-		ActionType:    actType,
-		Reason:        reason,
-		NotifyEnabled: notify,
+	if key.methodCode != "" || key.currency != "" {
+		if b := cb.buckets[key]; b != nil {
+			return b.close(key, now, reason)
+		}
+		return CircuitTransition{}
 	}
-}
-
-// Snapshot 返回指定通道账号当前的熔断器观测快照。
-func (cb *CircuitBreaker) Snapshot(bizType int64, channelCode string, accountID int64) CircuitStatusSnapshot {
-	key := makeCircuitKey(bizType, channelCode, accountID)
-	cb.mu.Lock()
-	defer cb.mu.Unlock()
-
-	b, ok := cb.buckets[key]
-	if !ok {
-		return CircuitStatusSnapshot{
-			BizType:     bizType,
-			ChannelCode: channelCode,
-			AccountID:   accountID,
-			State:       CircuitClosed,
-			SuccessRate: decimal.NewFromInt(1),
+	var result CircuitTransition
+	for k, b := range cb.buckets {
+		if k.bizType == key.bizType && k.accountID == key.accountID && k.channelCode == key.channelCode {
+			tr := b.close(k, now, reason)
+			if tr.Changed && (!result.Changed || tr.FromState == CircuitOpen) {
+				result = tr
+			}
 		}
 	}
-	total, _, avgLat, rate := computeWindowStats(b.samples)
-	snap := CircuitStatusSnapshot{
-		BizType:        bizType,
-		ChannelCode:    channelCode,
-		AccountID:      accountID,
-		State:          b.state,
-		RuleCode:       b.ruleCode,
-		ActionType:     b.actionType,
-		DegradeWeight:  b.degradeWeight,
-		Reason:         b.reason,
-		ConsecFails:    b.consecFails,
-		SampleCount:    total,
-		SuccessRate:    rate,
-		AvgLatencyMs:   avgLat,
-		HalfOpenPassed: b.halfOpenPassed,
+	return result
+}
+
+// Snapshot 返回当前时刻有效的滑窗指标与预计冷却状态，不消耗探活名额。
+func (cb *CircuitBreaker) Snapshot(bizType int64, channelCode string, accountID int64, methodCode, currency string) CircuitStatusSnapshot {
+	key := makeCircuitKey(bizType, channelCode, accountID, methodCode, currency)
+	cb.mu.Lock()
+	defer cb.mu.Unlock()
+	b := cb.buckets[key]
+	s := CircuitStatusSnapshot{
+		BizType: key.bizType, ChannelCode: key.channelCode, AccountID: key.accountID, MethodCode: key.methodCode,
+		Currency: key.currency, State: CircuitClosed, SuccessRate: decimal.NewFromInt(1), LastEvent: "持续健康运行",
 	}
+	if b == nil {
+		return s
+	}
+	now := cb.nowFn().UTC()
+	s.State, s.LastEvent, s.UpdatedAt = b.visibleState(now), b.lastEvent, b.updatedAt
+	s.RuleCode, s.ActionType, s.DegradeWeight, s.Reason = b.ruleCode, b.actionType, b.degradeWeight, b.reason
+	s.ConsecFails = b.consecFails
+	s.SampleCount, s.SuccessCount, s.AvgLatencyMs, s.SuccessRate = computeWindowStats(b.windowSamples(now))
 	if !b.openedAt.IsZero() {
 		t := b.openedAt
-		snap.OpenedAt = &t
+		s.OpenedAt = &t
 	}
 	if !b.cooldownUntil.IsZero() {
 		t := b.cooldownUntil
-		snap.CooldownUntil = &t
+		s.CooldownUntil = &t
 	}
-	return snap
+	if s.State == CircuitOpen {
+		if left := b.cooldownUntil.Sub(now); left > 0 {
+			s.CooldownLeftSec = int64((left-1)/time.Second + 1)
+		}
+	} else if s.State == CircuitHalfOpen {
+		s.HalfOpenDone, s.HalfOpenPassed, s.HalfOpenTotal = b.halfOpenDone, b.halfOpenPassed, b.halfOpenTarget
+		if b.state == CircuitOpen {
+			s.LastEvent, s.UpdatedAt = "冷却结束，等待半开探测", b.cooldownUntil
+		}
+	}
+	return s
 }
 
-func makeCircuitKey(bizType int64, channelCode string, accountID int64) circuitKey {
-	return circuitKey{
-		bizType:     bizType,
-		channelCode: strings.ToUpper(strings.TrimSpace(channelCode)),
-		accountID:   accountID,
+func (cb *CircuitBreaker) getOrCreate(key circuitKey) *circuitBucket {
+	b := cb.buckets[key]
+	if b == nil {
+		b = &circuitBucket{state: CircuitClosed, lastEvent: "持续健康运行"}
+		cb.buckets[key] = b
 	}
+	return b
+}
+
+func (b *circuitBucket) visibleState(now time.Time) CircuitState {
+	if b.state == CircuitOpen && b.autoRecover && !now.Before(b.cooldownUntil) {
+		return CircuitHalfOpen
+	}
+	return b.state
+}
+
+func (b *circuitBucket) setState(to CircuitState, now time.Time, reason string) {
+	b.state, b.updatedAt, b.lastEvent, b.reason = to, now, reason, reason
+	b.halfOpenIssued, b.halfOpenDone, b.halfOpenPassed = 0, 0, 0
+	b.cooldownUntil = time.Time{}
+	switch to {
+	case CircuitOpen:
+		b.openedAt = now
+		b.cooldownUntil = now.Add(boundedCircuitDuration(b.cooldownSeconds))
+	case CircuitClosed:
+		b.samples, b.consecFails, b.openedAt = nil, 0, time.Time{}
+	}
+}
+
+func (b *circuitBucket) close(k circuitKey, now time.Time, reason string) CircuitTransition {
+	tr := b.transition(k, b.visibleState(now), now)
+	tr.Changed, tr.ToState, tr.Reason = tr.FromState != CircuitClosed, CircuitClosed, reason
+	b.setState(CircuitClosed, now, reason)
+	return tr
+}
+
+func (b *circuitBucket) transition(k circuitKey, from CircuitState, now time.Time) CircuitTransition {
+	total, _, latency, rate := computeWindowStats(b.windowSamples(now))
+	return CircuitTransition{
+		Changed: from != b.state, FromState: from, ToState: b.state, BizType: k.bizType,
+		ChannelCode: k.channelCode, AccountID: k.accountID, MethodCode: k.methodCode, Currency: k.currency,
+		RuleCode: b.ruleCode, ActionType: b.actionType, Reason: b.reason, NotifyEnabled: b.notifyEnabled,
+		SuccessRate: rate, AvgLatencyMs: latency, ConsecFails: b.consecFails, SampleCount: total,
+	}
+}
+
+func (b *circuitBucket) windowSamples(now time.Time) []circuitSample {
+	sec := b.windowSeconds
+	if sec <= 0 {
+		sec = 300
+	}
+	cutoff := now.Add(-boundedCircuitDuration(sec))
+	i := 0
+	for i < len(b.samples) && b.samples[i].at.Before(cutoff) {
+		i++
+	}
+	return b.samples[i:]
+}
+
+func makeCircuitKey(bizType int64, channelCode string, accountID int64, methodCode, currency string) circuitKey {
+	return circuitKey{bizType, normalizeCircuitDimension(channelCode), accountID,
+		normalizeCircuitDimension(methodCode), normalizeCircuitDimension(currency)}
+}
+
+func normalizeCircuitDimension(value string) string {
+	return strings.ToUpper(strings.TrimSpace(value))
+}
+
+func boundedCircuitDuration(seconds int64) time.Duration {
+	return time.Duration(min(seconds, (1<<63-1)/int64(time.Second))) * time.Second
 }
 
 func computeWindowStats(samples []circuitSample) (total, successCnt, avgLatencyMs int64, successRate decimal.Decimal) {

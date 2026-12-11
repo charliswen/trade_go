@@ -44,28 +44,30 @@ type (
 	}
 
 	TChannelCircuitRule struct {
-		Id               int64           `db:"id"`                 // 规则ID
-		RuleCode         string          `db:"rule_code"`          // 熔断规则唯一编码
-		RuleName         string          `db:"rule_name"`          // 规则名称
-		BizType          int64           `db:"biz_type"`           // 业务类型(1:代收Payin; 2:代付Payout)
-		ChannelCode      string          `db:"channel_code"`       // 上游通道编码(空表示全局默认规则)
-		ChannelAccountId int64           `db:"channel_account_id"` // 通道账户/MID ID(0表示通道级, 非0表示指定MID)
-		WindowSeconds    int64           `db:"window_seconds"`     // 滑动统计时间窗口(秒, 如300=5分钟)
-		MinRequests      int64           `db:"min_requests"`       // 窗口内最低有效样本请求数
-		MinSuccessRate   decimal.Decimal `db:"min_success_rate"`   // 成功率下限阈值(如0.60000000=60%, 0不启用)
-		MaxConsecFails   int64           `db:"max_consec_fails"`   // 连续失败笔数上限(0不启用)
-		MaxAvgLatencyMs  int64           `db:"max_avg_latency_ms"` // 上游平均响应耗时上限ms(0不启用)
-		TriggerMode      int64           `db:"trigger_mode"`       // 触发条件(1:任一启用阈值满足即触发; 2:全部启用阈值满足触发)
-		ActionType       int64           `db:"action_type"`        // 熔断动作(1:全量熔断切备通道; 2:降权切量; 3:仅告警不切量)
-		DegradeWeight    int64           `db:"degrade_weight"`     // 降权临时权重(仅action_type=2生效)
-		CooldownSeconds  int64           `db:"cooldown_seconds"`   // 熔断冷却时长(秒)
-		HalfOpenProbes   int64           `db:"half_open_probes"`   // 冷却后半开探活放行笔数
-		AutoRecover      int64           `db:"auto_recover"`       // 是否允许半开探活自动恢复(0:需人工恢复; 1:自动恢复)
-		NotifyEnabled    int64           `db:"notify_enabled"`     // 熔断/恢复是否发送运营群告警(0:否; 1:是)
-		Status           int64           `db:"status"`             // 状态(1:启用; 2:禁用)
-		Remark           string          `db:"remark"`             // 备注
-		CreatedAt        time.Time       `db:"created_at"`         // 创建时间(UTC)
-		UpdatedAt        time.Time       `db:"updated_at"`         // 更新时间(UTC)
+		Id                 int64           `db:"id"`                   // 规则ID
+		RuleCode           string          `db:"rule_code"`            // 熔断规则唯一编码
+		RuleName           string          `db:"rule_name"`            // 规则名称
+		BizType            int64           `db:"biz_type"`             // 业务类型(0:代收代付通用; 1:代收Payin; 2:代付Payout)
+		ChannelCode        string          `db:"channel_code"`         // 上游通道编码(空表示全局默认规则)
+		ChannelAccountId   int64           `db:"channel_account_id"`   // 通道账户/MID ID(0表示通道级, 非0表示指定MID)
+		WindowSeconds      int64           `db:"window_seconds"`       // 滑动统计时间窗口(秒, 如300=5分钟)
+		MinRequests        int64           `db:"min_requests"`         // 窗口内最低有效样本请求数
+		MinSuccessRate     decimal.Decimal `db:"min_success_rate"`     // 成功率下限阈值(如0.60000000=60%, 0不启用)
+		MaxConsecFails     int64           `db:"max_consec_fails"`     // 连续失败笔数上限(0不启用)
+		MaxAvgLatencyMs    int64           `db:"max_avg_latency_ms"`   // 上游平均响应耗时上限ms(0不启用)
+		TimeoutThresholdMs int64           `db:"timeout_threshold_ms"` // 单笔上游响应超时失败判定阈值ms(0不启用)
+		RecoverRate        decimal.Decimal `db:"recover_rate"`         // 半开探测自动恢复成功率下限(如0.80000000=80%, 0表示全部探测成功才恢复)
+		TriggerMode        int64           `db:"trigger_mode"`         // 触发条件(1:任一启用阈值满足即触发; 2:全部启用阈值满足触发)
+		ActionType         int64           `db:"action_type"`          // 熔断动作(1:全量熔断切备通道; 2:降权切量; 3:仅告警不切量)
+		DegradeWeight      int64           `db:"degrade_weight"`       // 降权临时权重(仅action_type=2生效)
+		CooldownSeconds    int64           `db:"cooldown_seconds"`     // 熔断冷却时长(秒)
+		HalfOpenProbes     int64           `db:"half_open_probes"`     // 冷却后半开探活放行笔数
+		AutoRecover        int64           `db:"auto_recover"`         // 是否允许半开探活自动恢复(0:需人工恢复; 1:自动恢复)
+		NotifyEnabled      int64           `db:"notify_enabled"`       // 熔断/恢复是否发送运营群告警(0:否; 1:是)
+		Status             int64           `db:"status"`               // 状态(1:启用; 2:禁用)
+		Remark             string          `db:"remark"`               // 备注
+		CreatedAt          time.Time       `db:"created_at"`           // 创建时间(UTC)
+		UpdatedAt          time.Time       `db:"updated_at"`           // 更新时间(UTC)
 	}
 )
 
@@ -132,8 +134,8 @@ func (m *defaultTChannelCircuitRuleModel) Insert(ctx context.Context, data *TCha
 	tChannelCircuitRuleIdKey := fmt.Sprintf("%s%v", cacheTChannelCircuitRuleIdPrefix, data.Id)
 	tChannelCircuitRuleRuleCodeKey := fmt.Sprintf("%s%v", cacheTChannelCircuitRuleRuleCodePrefix, data.RuleCode)
 	ret, err := m.ExecCtx(ctx, func(ctx context.Context, conn sqlx.SqlConn) (result sql.Result, err error) {
-		query := fmt.Sprintf("insert into %s (%s) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", m.table, tChannelCircuitRuleRowsExpectAutoSet)
-		return conn.ExecCtx(ctx, query, data.RuleCode, data.RuleName, data.BizType, data.ChannelCode, data.ChannelAccountId, data.WindowSeconds, data.MinRequests, data.MinSuccessRate, data.MaxConsecFails, data.MaxAvgLatencyMs, data.TriggerMode, data.ActionType, data.DegradeWeight, data.CooldownSeconds, data.HalfOpenProbes, data.AutoRecover, data.NotifyEnabled, data.Status, data.Remark)
+		query := fmt.Sprintf("insert into %s (%s) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", m.table, tChannelCircuitRuleRowsExpectAutoSet)
+		return conn.ExecCtx(ctx, query, data.RuleCode, data.RuleName, data.BizType, data.ChannelCode, data.ChannelAccountId, data.WindowSeconds, data.MinRequests, data.MinSuccessRate, data.MaxConsecFails, data.MaxAvgLatencyMs, data.TimeoutThresholdMs, data.RecoverRate, data.TriggerMode, data.ActionType, data.DegradeWeight, data.CooldownSeconds, data.HalfOpenProbes, data.AutoRecover, data.NotifyEnabled, data.Status, data.Remark)
 	}, tChannelCircuitRuleIdKey, tChannelCircuitRuleRuleCodeKey)
 	return ret, err
 }
@@ -148,7 +150,7 @@ func (m *defaultTChannelCircuitRuleModel) Update(ctx context.Context, newData *T
 	tChannelCircuitRuleRuleCodeKey := fmt.Sprintf("%s%v", cacheTChannelCircuitRuleRuleCodePrefix, data.RuleCode)
 	_, err = m.ExecCtx(ctx, func(ctx context.Context, conn sqlx.SqlConn) (result sql.Result, err error) {
 		query := fmt.Sprintf("update %s set %s where `id` = ?", m.table, tChannelCircuitRuleRowsWithPlaceHolder)
-		return conn.ExecCtx(ctx, query, newData.RuleCode, newData.RuleName, newData.BizType, newData.ChannelCode, newData.ChannelAccountId, newData.WindowSeconds, newData.MinRequests, newData.MinSuccessRate, newData.MaxConsecFails, newData.MaxAvgLatencyMs, newData.TriggerMode, newData.ActionType, newData.DegradeWeight, newData.CooldownSeconds, newData.HalfOpenProbes, newData.AutoRecover, newData.NotifyEnabled, newData.Status, newData.Remark, newData.Id)
+		return conn.ExecCtx(ctx, query, newData.RuleCode, newData.RuleName, newData.BizType, newData.ChannelCode, newData.ChannelAccountId, newData.WindowSeconds, newData.MinRequests, newData.MinSuccessRate, newData.MaxConsecFails, newData.MaxAvgLatencyMs, newData.TimeoutThresholdMs, newData.RecoverRate, newData.TriggerMode, newData.ActionType, newData.DegradeWeight, newData.CooldownSeconds, newData.HalfOpenProbes, newData.AutoRecover, newData.NotifyEnabled, newData.Status, newData.Remark, newData.Id)
 	}, tChannelCircuitRuleIdKey, tChannelCircuitRuleRuleCodeKey)
 	return err
 }

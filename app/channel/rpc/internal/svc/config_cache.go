@@ -139,7 +139,7 @@ func NewChannelConfigCache(
 		circuitRules: hotcache.New[[]model.TChannelCircuitRule](hotcache.Options{
 			L1TTL:    minTTL(ruleL1TTL, 30*time.Second),
 			L2TTL:    minTTL(l2TTL, 3*time.Minute),
-			L2Prefix: "hotcache:channel:circuit:",
+			L2Prefix: "hotcache:channel:circuit:v2:",
 			L2:       l2,
 		}),
 		schedules: hotcache.New[[]model.TChannelSchedule](hotcache.Options{
@@ -539,9 +539,9 @@ func (c *ChannelConfigCache) GetCircuitRules(ctx context.Context, bizType int64)
 	return c.circuitRules.GetOrLoad(ctx, key, func(loadCtx context.Context) ([]model.TChannelCircuitRule, error) {
 		var rows []model.TChannelCircuitRule
 		const q = "SELECT `id`,`rule_code`,`rule_name`,`biz_type`,`channel_code`,`channel_account_id`,`window_seconds`,`min_requests`," +
-			"`min_success_rate`,`max_consec_fails`,`max_avg_latency_ms`,`trigger_mode`,`action_type`,`degrade_weight`,`cooldown_seconds`," +
+			"`min_success_rate`,`max_consec_fails`,`max_avg_latency_ms`,`timeout_threshold_ms`,`recover_rate`,`trigger_mode`,`action_type`,`degrade_weight`,`cooldown_seconds`," +
 			"`half_open_probes`,`auto_recover`,`notify_enabled`,`status`,`remark`,`created_at`,`updated_at` " +
-			"FROM `t_channel_circuit_rule` WHERE `biz_type` = ? AND `status` = 1 ORDER BY `id` ASC"
+			"FROM `t_channel_circuit_rule` WHERE `biz_type` IN (0, ?) AND `status` = 1 ORDER BY `id` ASC"
 		if err := c.db.QueryRowsCtx(loadCtx, &rows, q, bizType); err != nil {
 			return nil, err
 		}

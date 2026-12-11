@@ -37,6 +37,10 @@ const (
 	Channel_ListCircuitRules_FullMethodName           = "/channel.Channel/ListCircuitRules"
 	Channel_UpsertCircuitRule_FullMethodName          = "/channel.Channel/UpsertCircuitRule"
 	Channel_ResetCircuitState_FullMethodName          = "/channel.Channel/ResetCircuitState"
+	Channel_GetGlobalCircuitConfig_FullMethodName     = "/channel.Channel/GetGlobalCircuitConfig"
+	Channel_SaveGlobalCircuitConfig_FullMethodName    = "/channel.Channel/SaveGlobalCircuitConfig"
+	Channel_ListCircuitStates_FullMethodName          = "/channel.Channel/ListCircuitStates"
+	Channel_SetCircuitState_FullMethodName            = "/channel.Channel/SetCircuitState"
 	Channel_ListChannelSchedules_FullMethodName       = "/channel.Channel/ListChannelSchedules"
 	Channel_UpsertChannelSchedule_FullMethodName      = "/channel.Channel/UpsertChannelSchedule"
 	Channel_DeleteChannelSchedule_FullMethodName      = "/channel.Channel/DeleteChannelSchedule"
@@ -104,6 +108,10 @@ type ChannelClient interface {
 	ListCircuitRules(ctx context.Context, in *ListCircuitRulesReq, opts ...grpc.CallOption) (*ListCircuitRulesResp, error)
 	UpsertCircuitRule(ctx context.Context, in *UpsertCircuitRuleReq, opts ...grpc.CallOption) (*UpsertCircuitRuleResp, error)
 	ResetCircuitState(ctx context.Context, in *ResetCircuitStateReq, opts ...grpc.CallOption) (*ResetCircuitStateResp, error)
+	GetGlobalCircuitConfig(ctx context.Context, in *GetGlobalCircuitConfigReq, opts ...grpc.CallOption) (*GetGlobalCircuitConfigResp, error)
+	SaveGlobalCircuitConfig(ctx context.Context, in *SaveGlobalCircuitConfigReq, opts ...grpc.CallOption) (*SaveGlobalCircuitConfigResp, error)
+	ListCircuitStates(ctx context.Context, in *ListCircuitStatesReq, opts ...grpc.CallOption) (*ListCircuitStatesResp, error)
+	SetCircuitState(ctx context.Context, in *SetCircuitStateReq, opts ...grpc.CallOption) (*SetCircuitStateResp, error)
 	ListChannelSchedules(ctx context.Context, in *ListChannelSchedulesReq, opts ...grpc.CallOption) (*ListChannelSchedulesResp, error)
 	UpsertChannelSchedule(ctx context.Context, in *UpsertChannelScheduleReq, opts ...grpc.CallOption) (*UpsertChannelScheduleResp, error)
 	DeleteChannelSchedule(ctx context.Context, in *DeleteChannelScheduleReq, opts ...grpc.CallOption) (*DeleteChannelScheduleResp, error)
@@ -331,6 +339,46 @@ func (c *channelClient) ResetCircuitState(ctx context.Context, in *ResetCircuitS
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ResetCircuitStateResp)
 	err := c.cc.Invoke(ctx, Channel_ResetCircuitState_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *channelClient) GetGlobalCircuitConfig(ctx context.Context, in *GetGlobalCircuitConfigReq, opts ...grpc.CallOption) (*GetGlobalCircuitConfigResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetGlobalCircuitConfigResp)
+	err := c.cc.Invoke(ctx, Channel_GetGlobalCircuitConfig_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *channelClient) SaveGlobalCircuitConfig(ctx context.Context, in *SaveGlobalCircuitConfigReq, opts ...grpc.CallOption) (*SaveGlobalCircuitConfigResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SaveGlobalCircuitConfigResp)
+	err := c.cc.Invoke(ctx, Channel_SaveGlobalCircuitConfig_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *channelClient) ListCircuitStates(ctx context.Context, in *ListCircuitStatesReq, opts ...grpc.CallOption) (*ListCircuitStatesResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListCircuitStatesResp)
+	err := c.cc.Invoke(ctx, Channel_ListCircuitStates_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *channelClient) SetCircuitState(ctx context.Context, in *SetCircuitStateReq, opts ...grpc.CallOption) (*SetCircuitStateResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SetCircuitStateResp)
+	err := c.cc.Invoke(ctx, Channel_SetCircuitState_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -789,6 +837,10 @@ type ChannelServer interface {
 	ListCircuitRules(context.Context, *ListCircuitRulesReq) (*ListCircuitRulesResp, error)
 	UpsertCircuitRule(context.Context, *UpsertCircuitRuleReq) (*UpsertCircuitRuleResp, error)
 	ResetCircuitState(context.Context, *ResetCircuitStateReq) (*ResetCircuitStateResp, error)
+	GetGlobalCircuitConfig(context.Context, *GetGlobalCircuitConfigReq) (*GetGlobalCircuitConfigResp, error)
+	SaveGlobalCircuitConfig(context.Context, *SaveGlobalCircuitConfigReq) (*SaveGlobalCircuitConfigResp, error)
+	ListCircuitStates(context.Context, *ListCircuitStatesReq) (*ListCircuitStatesResp, error)
+	SetCircuitState(context.Context, *SetCircuitStateReq) (*SetCircuitStateResp, error)
 	ListChannelSchedules(context.Context, *ListChannelSchedulesReq) (*ListChannelSchedulesResp, error)
 	UpsertChannelSchedule(context.Context, *UpsertChannelScheduleReq) (*UpsertChannelScheduleResp, error)
 	DeleteChannelSchedule(context.Context, *DeleteChannelScheduleReq) (*DeleteChannelScheduleResp, error)
@@ -895,6 +947,18 @@ func (UnimplementedChannelServer) UpsertCircuitRule(context.Context, *UpsertCirc
 }
 func (UnimplementedChannelServer) ResetCircuitState(context.Context, *ResetCircuitStateReq) (*ResetCircuitStateResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method ResetCircuitState not implemented")
+}
+func (UnimplementedChannelServer) GetGlobalCircuitConfig(context.Context, *GetGlobalCircuitConfigReq) (*GetGlobalCircuitConfigResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetGlobalCircuitConfig not implemented")
+}
+func (UnimplementedChannelServer) SaveGlobalCircuitConfig(context.Context, *SaveGlobalCircuitConfigReq) (*SaveGlobalCircuitConfigResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method SaveGlobalCircuitConfig not implemented")
+}
+func (UnimplementedChannelServer) ListCircuitStates(context.Context, *ListCircuitStatesReq) (*ListCircuitStatesResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListCircuitStates not implemented")
+}
+func (UnimplementedChannelServer) SetCircuitState(context.Context, *SetCircuitStateReq) (*SetCircuitStateResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method SetCircuitState not implemented")
 }
 func (UnimplementedChannelServer) ListChannelSchedules(context.Context, *ListChannelSchedulesReq) (*ListChannelSchedulesResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListChannelSchedules not implemented")
@@ -1366,6 +1430,78 @@ func _Channel_ResetCircuitState_Handler(srv interface{}, ctx context.Context, de
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(ChannelServer).ResetCircuitState(ctx, req.(*ResetCircuitStateReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Channel_GetGlobalCircuitConfig_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetGlobalCircuitConfigReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ChannelServer).GetGlobalCircuitConfig(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Channel_GetGlobalCircuitConfig_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ChannelServer).GetGlobalCircuitConfig(ctx, req.(*GetGlobalCircuitConfigReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Channel_SaveGlobalCircuitConfig_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SaveGlobalCircuitConfigReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ChannelServer).SaveGlobalCircuitConfig(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Channel_SaveGlobalCircuitConfig_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ChannelServer).SaveGlobalCircuitConfig(ctx, req.(*SaveGlobalCircuitConfigReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Channel_ListCircuitStates_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListCircuitStatesReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ChannelServer).ListCircuitStates(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Channel_ListCircuitStates_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ChannelServer).ListCircuitStates(ctx, req.(*ListCircuitStatesReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Channel_SetCircuitState_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SetCircuitStateReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ChannelServer).SetCircuitState(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Channel_SetCircuitState_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ChannelServer).SetCircuitState(ctx, req.(*SetCircuitStateReq))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -2222,6 +2358,22 @@ var Channel_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ResetCircuitState",
 			Handler:    _Channel_ResetCircuitState_Handler,
+		},
+		{
+			MethodName: "GetGlobalCircuitConfig",
+			Handler:    _Channel_GetGlobalCircuitConfig_Handler,
+		},
+		{
+			MethodName: "SaveGlobalCircuitConfig",
+			Handler:    _Channel_SaveGlobalCircuitConfig_Handler,
+		},
+		{
+			MethodName: "ListCircuitStates",
+			Handler:    _Channel_ListCircuitStates_Handler,
+		},
+		{
+			MethodName: "SetCircuitState",
+			Handler:    _Channel_SetCircuitState_Handler,
 		},
 		{
 			MethodName: "ListChannelSchedules",

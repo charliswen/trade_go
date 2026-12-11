@@ -48,7 +48,7 @@ func (l *ListCircuitRulesLogic) ListCircuitRules(in *pb.ListCircuitRulesReq) (*p
 	}
 
 	q := "SELECT `id`,`rule_code`,`rule_name`,`biz_type`,`channel_code`,`channel_account_id`,`window_seconds`,`min_requests`," +
-		"`min_success_rate`,`max_consec_fails`,`max_avg_latency_ms`,`trigger_mode`,`action_type`,`degrade_weight`,`cooldown_seconds`," +
+		"`min_success_rate`,`max_consec_fails`,`max_avg_latency_ms`,`timeout_threshold_ms`,`recover_rate`,`trigger_mode`,`action_type`,`degrade_weight`,`cooldown_seconds`," +
 		"`half_open_probes`,`auto_recover`,`notify_enabled`,`status`,`remark`,`created_at`,`updated_at` FROM `t_channel_circuit_rule`"
 	if len(where) > 0 {
 		q += " WHERE " + strings.Join(where, " AND ")
@@ -72,26 +72,28 @@ func buildCircuitRuleInfo(r *model.TChannelCircuitRule) *pb.CircuitRuleInfo {
 		return nil
 	}
 	return &pb.CircuitRuleInfo{
-		Id:               uint64(r.Id),
-		RuleCode:         r.RuleCode,
-		RuleName:         r.RuleName,
-		BizType:          int32(r.BizType),
-		ChannelCode:      r.ChannelCode,
-		ChannelAccountId: uint64(r.ChannelAccountId),
-		WindowSeconds:    r.WindowSeconds,
-		MinRequests:      r.MinRequests,
-		MinSuccessRate:   r.MinSuccessRate.String(),
-		MaxConsecFails:   r.MaxConsecFails,
-		MaxAvgLatencyMs:  r.MaxAvgLatencyMs,
-		TriggerMode:      int32(r.TriggerMode),
-		ActionType:       int32(r.ActionType),
-		DegradeWeight:    r.DegradeWeight,
-		CooldownSeconds:  r.CooldownSeconds,
-		HalfOpenProbes:   r.HalfOpenProbes,
-		AutoRecover:      r.AutoRecover == 1,
-		NotifyEnabled:    r.NotifyEnabled == 1,
-		Status:           int32(r.Status),
-		Remark:           r.Remark,
-		CreatedAt:        r.CreatedAt.UTC().Format(time.RFC3339),
+		Id:                 uint64(r.Id),
+		RuleCode:           r.RuleCode,
+		RuleName:           r.RuleName,
+		BizType:            int32(r.BizType),
+		ChannelCode:        r.ChannelCode,
+		ChannelAccountId:   uint64(r.ChannelAccountId),
+		WindowSeconds:      r.WindowSeconds,
+		MinRequests:        r.MinRequests,
+		MinSuccessRate:     r.MinSuccessRate.String(),
+		MaxConsecFails:     r.MaxConsecFails,
+		MaxAvgLatencyMs:    r.MaxAvgLatencyMs,
+		TimeoutThresholdMs: r.TimeoutThresholdMs,
+		RecoverRate:        r.RecoverRate.String(),
+		TriggerMode:        int32(r.TriggerMode),
+		ActionType:         int32(r.ActionType),
+		DegradeWeight:      r.DegradeWeight,
+		CooldownSeconds:    r.CooldownSeconds,
+		HalfOpenProbes:     r.HalfOpenProbes,
+		AutoRecover:        r.AutoRecover == 1,
+		NotifyEnabled:      r.NotifyEnabled == 1,
+		Status:             int32(r.Status),
+		Remark:             r.Remark,
+		CreatedAt:          r.CreatedAt.UTC().Format(time.RFC3339),
 	}
 }

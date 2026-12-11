@@ -107,6 +107,8 @@ func NewServiceContext(c config.Config) *ServiceContext {
 
 	cachedLoader := adapter.NewCachedCredentialLoader(dbLoader, accountTTL)
 	cacheMgr := hotcache.NewManager(broadcaster)
+	breaker := governor.NewCircuitBreaker(nil)
+	governor.RegisterCircuitStateListener(cacheMgr, breaker)
 	configCache := NewChannelConfigCache(conn, l2Store, cacheMgr, cachedLoader, ruleTTL, redisTTL)
 	dbLoader.SetConfigCache(configCache)
 	// 启动后台 Pub/Sub 热更新订阅，任一副本修改通道配置、域名池或成本规则后本机毫秒级失效 L1
@@ -126,7 +128,7 @@ func NewServiceContext(c config.Config) *ServiceContext {
 		Dispatcher:           adapter.NewDispatcher(reg, cachedLoader),
 		CacheManager:         cacheMgr,
 		ConfigCache:          configCache,
-		CircuitBreaker:          governor.NewCircuitBreaker(nil),
+		CircuitBreaker:          breaker,
 		QuotaTracker:            governor.NewQuotaTracker(quotaStore, nil),
 		DispatchState:           router.NewDispatchState(),
 		ChannelModel:            channelModel,

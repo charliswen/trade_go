@@ -1,75 +1,52 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Activity, Edit3, GitBranch, History, Plus, RefreshCw, RotateCcw, ShieldAlert } from 'lucide-react';
 import {
-  Activity,
-  AlertTriangle,
-  CheckCircle2,
-  Edit3,
-  GitBranch,
-  History,
-  Plus,
-  RefreshCw,
-  RotateCcw,
-  Search,
-  ShieldAlert,
-  ShieldCheck,
-} from 'lucide-react';
-import {
-  adminApi,
-  type ChannelAccountInfo,
-  type ChannelAuditLogInfo,
-  type ChannelInfo,
-  type CircuitRuleInfo,
+  adminApi, type ChannelAccountInfo, type ChannelAuditLogInfo, type ChannelInfo,
+  type CircuitRuleInfo, type GlobalCircuitConfig,
 } from '@/lib/api';
 import {
-  Alert,
-  Badge,
-  Button,
-  Card,
-  Input,
-  Label,
-  Modal,
-  PageHeader,
-  PaginationBar,
-  PercentInput,
-  Select,
-  StatCard,
-  Textarea,
-  useClientPagination,
-  type BadgeTone,
+  Alert, Badge, Button, Card, Input, Label, Modal, PageHeader, PaginationBar, PercentInput,
+  Select, Textarea, useClientPagination, type BadgeTone,
 } from '@/components/ui';
+import { CircuitMonitor, type CircuitSnapshot } from '@/components/channels/CircuitMonitor';
+import { CircuitLogs } from '@/components/channels/CircuitLogs';
+import { GlobalCircuitConfigCard } from '@/components/channels/GlobalCircuitConfigCard';
+import { GLOBAL_CIRCUIT_RULE_CODE } from '@/components/channels/circuitView';
 import { cn } from '@/lib/cn';
-import {
-  decimalToPercentInput,
-  isValidPercentInput,
-  percentInputToDecimal,
-} from '@/lib/percent';
+import { decimalToPercentInput, isValidPercentInput, percentInputToDecimal } from '@/lib/percent';
 
-type CircuitTab = 'health' | 'rules' | 'logs';
+const TABS = [
+  { key: 'monitor', label: '实时熔断监控', icon: Activity },
+  { key: 'rules', label: '自定义熔断规则', icon: ShieldAlert },
+  { key: 'logs', label: '熔断与切换日志', icon: History },
+] as const;
+type CircuitTab = (typeof TABS)[number]['key'];
 
 function parseCircuitTab(raw: string | null): CircuitTab {
-  if (raw === 'rules' || raw === 'logs') return raw;
-  return 'health';
+  return raw === 'rules' || raw === 'logs' ? raw : 'monitor';
+}
+
+const AUDIT_LOG_LIMIT = 200;
+async function loadCircuitAuditLogs() {
+  const query = { target_type: 5, page_size: AUDIT_LOG_LIMIT };
+  const first = await adminApi.listChannelAuditLogs({ ...query, page: 1 });
+  const firstItems = first.items ?? [];
+  const total = first.total ?? firstItems.length;
+  // 当前接口将单页上限截为 100，取后一页补足最近 200 条。
+  if (firstItems.length > 0 && firstItems.length < Math.min(total, AUDIT_LOG_LIMIT)) {
+    const second = await adminApi.listChannelAuditLogs({ ...query, page: 2 });
+    const firstIds = new Set(firstItems.map((log) => log.id).filter((id) => id !== undefined));
+    const nextItems = (second.items ?? []).filter((log) => log.id === undefined || !firstIds.has(log.id));
+    return { items: [...firstItems, ...nextItems].slice(0, AUDIT_LOG_LIMIT), total };
+  }
+  return { items: firstItems, total };
 }
 
 const CIRCUIT_ACTION_META: Record<number, { label: string; tone: BadgeTone }> = {
   1: { label: '1: 全量熔断', tone: 'red' },
   2: { label: '2: 降权切量', tone: 'amber' },
   3: { label: '3: 仅告警', tone: 'cyan' },
-};
-
-const ACCOUNT_STATUS_META: Record<number, { label: string; tone: BadgeTone }> = {
-  1: { label: '正常服务', tone: 'green' },
-  2: { label: '熔断降级', tone: 'amber' },
-  3: { label: '已禁用', tone: 'red' },
-};
-
-const AUDIT_ACTION_META: Record<string, { label: string; tone: BadgeTone }> = {
-  CREATE: { label: '新建规则', tone: 'cyan' },
-  UPDATE: { label: '修改规则', tone: 'indigo' },
-  CIRCUIT_RECOVER: { label: '人工复位恢复', tone: 'green' },
-  CIRCUIT_OPEN: { label: '触发熔断', tone: 'red' },
-  CIRCUIT_DEGRADE: { label: '触发降权', tone: 'amber' },
 };
 
 interface CircuitRuleFormState {
@@ -83,6 +60,8 @@ interface CircuitRuleFormState {
   min_success_rate_pct: string;
   max_consec_fails: string;
   max_avg_latency_ms: string;
+  timeout_threshold_ms: string;
+  recover_rate_pct: string;
   trigger_mode: number;
   action_type: number;
   degrade_weight: string;
@@ -106,6 +85,8 @@ function createEmptyCircuitRuleForm(): CircuitRuleFormState {
     min_success_rate_pct: '60',
     max_consec_fails: '5',
     max_avg_latency_ms: '5000',
+    timeout_threshold_ms: '0',
+    recover_rate_pct: '0',
     trigger_mode: 1,
     action_type: 1,
     degrade_weight: '10',
@@ -118,91 +99,40 @@ function createEmptyCircuitRuleForm(): CircuitRuleFormState {
   };
 }
 
-/** 按后端 MatchCircuitRule 同款优先级（指定 MID > 指定通道 > 全局默认）匹配生效规则。 */
-function matchEffectiveCircuitRule(
-  rules: readonly CircuitRuleInfo[],
-  bizType: number,
-  channelCode: string,
-  accountId: number,
-): CircuitRuleInfo | null {
-  const ch = channelCode.trim().toUpperCase();
-  let best: CircuitRuleInfo | null = null;
-  let bestScore = -1;
-  for (const r of rules) {
-    if (r.status !== 1 || r.biz_type !== bizType) continue;
-    const rCh = (r.channel_code ?? '').trim().toUpperCase();
-    const rAccId = r.channel_account_id ?? 0;
-    let score = -1;
-    if (rAccId > 0 && accountId > 0 && rAccId === accountId && (!rCh || rCh === ch)) {
-      score = 3;
-    } else if (rAccId === 0 && rCh !== '' && rCh === ch) {
-      score = 2;
-    } else if (rAccId === 0 && rCh === '') {
-      score = 1;
-    }
-    if (score > bestScore) {
-      bestScore = score;
-      best = r;
-    }
-  }
-  return best;
-}
-
 function formatRuleThresholdSummary(r: CircuitRuleInfo): string {
   const parts: string[] = [];
   const ratePct = decimalToPercentInput(r.min_success_rate, true);
   if (Number(ratePct) > 0) parts.push(`成功率<${ratePct}%`);
   if ((r.max_consec_fails ?? 0) > 0) parts.push(`连败>=${r.max_consec_fails}`);
   if ((r.max_avg_latency_ms ?? 0) > 0) parts.push(`耗时>${r.max_avg_latency_ms}ms`);
-  return parts.length > 0 ? parts.join(' / ') : '仅统计窗口观察';
-}
-
-function formatAuditSummary(raw?: string): string {
-  if (!raw) return '-';
-  try {
-    const obj = JSON.parse(raw) as Record<string, unknown>;
-    if (typeof obj.current_state === 'string') {
-      const prev = typeof obj.previous_state === 'string' ? obj.previous_state : '-';
-      return `${prev} -> ${obj.current_state}${obj.recover_account_status ? '（同步恢复 MID 启用）' : ''}`;
-    }
-    if (typeof obj.rule_code === 'string' || typeof obj.RuleCode === 'string') {
-      const code = String(obj.rule_code ?? obj.RuleCode ?? '');
-      const name = String(obj.rule_name ?? obj.RuleName ?? '');
-      return name ? `${name} (${code})` : code;
-    }
-    return raw;
-  } catch {
-    return raw;
-  }
+  parts.push((r.timeout_threshold_ms ?? 0) > 0 ? `单笔超时 ${r.timeout_threshold_ms}ms` : '未设单笔超时');
+  const recoverPct = decimalToPercentInput(r.recover_rate, true) || '0';
+  parts.push(Number(recoverPct) === 0 ? '半开全部成功后恢复' : `半开恢复≥${recoverPct}%`);
+  return parts.join(' / ');
 }
 
 export function ChannelCircuitPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [activeTab, setActiveTab] = useState<CircuitTab>(() =>
-    parseCircuitTab(searchParams.get('tab')),
-  );
+  const activeTab = parseCircuitTab(searchParams.get('tab'));
+  const [globalJump, setGlobalJump] = useState(false);
+  const globalConfigRef = useRef<HTMLDivElement>(null);
 
+  const [snapshot, setSnapshot] = useState<CircuitSnapshot>();
+  const [config, setConfig] = useState<GlobalCircuitConfig>();
   const [rules, setRules] = useState<CircuitRuleInfo[]>([]);
   const [channels, setChannels] = useState<ChannelInfo[]>([]);
   const [accounts, setAccounts] = useState<ChannelAccountInfo[]>([]);
-  const [auditLogs, setAuditLogs] = useState<ChannelAuditLogInfo[]>([]);
-
-  const [loading, setLoading] = useState(false);
+  const [audit, setAudit] = useState<{ items: ChannelAuditLogInfo[]; total: number }>();
+  const loadSequence = useRef(0);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-
-  // Tab 1: MID 健康状态筛选
-  const [healthSearch, setHealthSearch] = useState('');
-  const [healthStatusFilter, setHealthStatusFilter] = useState('all');
 
   // Tab 2: 规则筛选
   const [ruleBizFilter, setRuleBizFilter] = useState('all');
   const [ruleChannelFilter, setRuleChannelFilter] = useState('all');
   const [ruleStatusFilter, setRuleStatusFilter] = useState('all');
-
-  // Tab 3: 日志筛选
-  const [logSearch, setLogSearch] = useState('');
 
   // 新建 / 编辑熔断规则弹窗
   const [ruleModalOpen, setRuleModalOpen] = useState(false);
@@ -213,106 +143,84 @@ export function ChannelCircuitPage() {
   const [savingRule, setSavingRule] = useState(false);
   const [ruleFormError, setRuleFormError] = useState('');
 
-  // 人工复位熔断弹窗
-  const [resetTarget, setResetTarget] = useState<ChannelAccountInfo | null>(null);
-  const [resetBizType, setResetBizType] = useState(1);
-  const [resetRecoverStatus, setResetRecoverStatus] = useState(true);
-  const [resetReason, setResetReason] = useState('');
-  const [resetting, setResetting] = useState(false);
-  const [resetError, setResetError] = useState('');
+  useEffect(() => {
+    if (searchParams.get('tab') !== 'health') return;
+    const next = new URLSearchParams(searchParams);
+    next.set('tab', 'monitor');
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams]);
+
+  function handleTabChange(tab: CircuitTab) {
+    if (tab === activeTab) return;
+    const next = new URLSearchParams(searchParams);
+    next.set('tab', tab);
+    setSearchParams(next);
+  }
+
+  function openGlobalConfig() {
+    setGlobalJump(true);
+    handleTabChange('monitor');
+  }
 
   useEffect(() => {
-    setActiveTab(parseCircuitTab(searchParams.get('tab')));
-  }, [searchParams]);
-
-  const handleTabChange = (nextTab: CircuitTab) => {
-    setActiveTab(nextTab);
-    const next = new URLSearchParams(searchParams);
-    next.set('tab', nextTab);
-    setSearchParams(next, { replace: true });
-  };
+    if (activeTab !== 'monitor' || !globalJump) return;
+    const section = globalConfigRef.current;
+    section?.scrollIntoView({ block: 'start' });
+    section?.querySelector('h2')?.focus({ preventScroll: true });
+    setGlobalJump(false);
+  }, [activeTab, globalJump]);
 
   const loadAll = useCallback(async () => {
+    const sequence = ++loadSequence.current;
     setLoading(true);
     setError('');
-    try {
-      const [ruleRes, chRes, accRes, logRes] = await Promise.allSettled([
-        adminApi.listCircuitRules(),
-        adminApi.listChannels({ page: 1, page_size: 200 }),
-        adminApi.listChannelAccounts(),
-        adminApi.listChannelAuditLogs({ target_type: 5, page: 1, page_size: 50 }),
-      ]);
+    const results = await Promise.allSettled([
+      adminApi.listCircuitStates().then((data) => ({ data, receivedAt: Date.now() })),
+      adminApi.listCircuitRules(),
+      adminApi.listChannels({ page: 1, page_size: 200 }),
+      adminApi.listChannelAccounts(),
+      loadCircuitAuditLogs(),
+    ] as const);
+    if (sequence !== loadSequence.current) return;
+    const [monitor, ruleResponse, channelResponse, accountResponse, auditResponse] = results;
 
-      if (ruleRes.status === 'fulfilled') setRules(ruleRes.value.items ?? []);
-      else throw ruleRes.reason;
-
-      if (chRes.status === 'fulfilled') setChannels(chRes.value.items ?? []);
-      if (accRes.status === 'fulfilled') setAccounts(accRes.value.items ?? []);
-      if (logRes.status === 'fulfilled') setAuditLogs(logRes.value.items ?? []);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : '加载通道熔断监控数据失败');
-    } finally {
-      setLoading(false);
+    if (monitor.status === 'fulfilled') {
+      setSnapshot(monitor.value);
+      setConfig(monitor.value.data.global_config);
+    } else {
+      // 监控接口暂不可用时，阈值仍可独立查看和维护。
+      try {
+        const response = await adminApi.getGlobalCircuitConfig();
+        if (sequence !== loadSequence.current) return;
+        setConfig(response.config);
+      } catch {
+        if (sequence !== loadSequence.current) return;
+      }
     }
+    if (ruleResponse.status === 'fulfilled') setRules(ruleResponse.value.items ?? []);
+    if (channelResponse.status === 'fulfilled') setChannels(channelResponse.value.items ?? []);
+    if (accountResponse.status === 'fulfilled') setAccounts(accountResponse.value.items ?? []);
+    if (auditResponse.status === 'fulfilled') setAudit(auditResponse.value);
+
+    const labels = ['实时指标', '熔断规则', '通道选项', 'MID 选项', '熔断与切换日志'];
+    const failures = results.flatMap((result, index) => result.status === 'rejected' ? [
+      `${labels[index]}：${result.reason instanceof Error ? result.reason.message : '加载失败'}`,
+    ] : []);
+    setError(failures.join('；'));
+    setLoading(false);
   }, []);
 
   useEffect(() => {
     void loadAll();
+    return () => { loadSequence.current += 1; };
   }, [loadAll]);
 
-  const channelNameByCode = useMemo(
-    () => new Map(channels.map((c) => [c.channel_code, c.channel_name])),
-    [channels],
-  );
   const accountById = useMemo(() => new Map(accounts.map((a) => [a.id, a])), [accounts]);
-
-  const kpiStats = useMemo(() => {
-    const enabledRules = rules.filter((r) => r.status === 1).length;
-    const degradedMids = accounts.filter((a) => a.status === 2).length;
-    const healthyMids = accounts.filter((a) => a.status === 1).length;
-    return {
-      enabledRules,
-      totalRules: rules.length,
-      degradedMids,
-      healthyMids,
-      totalMids: accounts.length,
-      recentEvents: auditLogs.length,
-    };
-  }, [rules, accounts, auditLogs]);
-
-  // Tab 1 过滤
-  const filteredAccounts = useMemo(() => {
-    const q = healthSearch.trim().toLowerCase();
-    return accounts
-      .filter((acc) => {
-        if (healthStatusFilter !== 'all' && String(acc.status) !== healthStatusFilter) {
-          return false;
-        }
-        if (!q) return true;
-        const chName = channelNameByCode.get(acc.channel_code) ?? '';
-        return (
-          acc.channel_code.toLowerCase().includes(q) ||
-          chName.toLowerCase().includes(q) ||
-          acc.account_code.toLowerCase().includes(q) ||
-          acc.account_name.toLowerCase().includes(q) ||
-          (acc.mid ?? '').toLowerCase().includes(q)
-        );
-      })
-      .sort((a, b) => {
-        // 熔断降级优先置顶展示
-        const aDegraded = a.status === 2 ? 0 : 1;
-        const bDegraded = b.status === 2 ? 0 : 1;
-        if (aDegraded !== bDegraded) return aDegraded - bDegraded;
-        return b.id - a.id;
-      });
-  }, [accounts, healthSearch, healthStatusFilter, channelNameByCode]);
-
-  const healthPagination = useClientPagination(filteredAccounts, 10);
 
   // Tab 2 过滤
   const filteredRules = useMemo(() => {
     return rules.filter((r) => {
-      if (ruleBizFilter !== 'all' && String(r.biz_type) !== ruleBizFilter) return false;
+      if (ruleBizFilter !== 'all' && String(r.biz_type ?? 0) !== ruleBizFilter) return false;
       if (ruleChannelFilter === '__global__' && (r.channel_code ?? '').trim() !== '') {
         return false;
       }
@@ -330,21 +238,6 @@ export function ChannelCircuitPage() {
 
   const rulePagination = useClientPagination(filteredRules, 10);
 
-  // Tab 3 过滤
-  const filteredLogs = useMemo(() => {
-    const q = logSearch.trim().toLowerCase();
-    if (!q) return auditLogs;
-    return auditLogs.filter(
-      (log) =>
-        (log.channel_code ?? '').toLowerCase().includes(q) ||
-        (log.action ?? '').toLowerCase().includes(q) ||
-        (log.reason ?? '').toLowerCase().includes(q) ||
-        formatAuditSummary(log.after_data).toLowerCase().includes(q),
-    );
-  }, [auditLogs, logSearch]);
-
-  const logPagination = useClientPagination(filteredLogs, 10);
-
   // 弹窗操作
   const openCreateRuleModal = () => {
     setEditingRuleCode('');
@@ -358,7 +251,7 @@ export function ChannelCircuitPage() {
     setRuleForm({
       rule_code: rule.rule_code,
       rule_name: rule.rule_name,
-      biz_type: rule.biz_type || 1,
+      biz_type: rule.biz_type ?? 0,
       channel_code: rule.channel_code || '',
       channel_account_id: String(rule.channel_account_id ?? 0),
       window_seconds: String(rule.window_seconds || 300),
@@ -366,13 +259,15 @@ export function ChannelCircuitPage() {
       min_success_rate_pct: decimalToPercentInput(rule.min_success_rate, true) || '0',
       max_consec_fails: String(rule.max_consec_fails ?? 0),
       max_avg_latency_ms: String(rule.max_avg_latency_ms ?? 0),
+      timeout_threshold_ms: String(rule.timeout_threshold_ms ?? 0),
+      recover_rate_pct: decimalToPercentInput(rule.recover_rate, true) || '0',
       trigger_mode: rule.trigger_mode || 1,
       action_type: rule.action_type || 1,
       degrade_weight: String(rule.degrade_weight ?? 10),
       cooldown_seconds: String(rule.cooldown_seconds || 300),
       half_open_probes: String(rule.half_open_probes || 3),
-      auto_recover: rule.auto_recover ?? true,
-      notify_enabled: rule.notify_enabled ?? true,
+      auto_recover: rule.auto_recover ?? false,
+      notify_enabled: rule.notify_enabled ?? false,
       status: rule.status || 1,
       remark: rule.remark || '',
     });
@@ -392,6 +287,23 @@ export function ChannelCircuitPage() {
     const ruleName = ruleForm.rule_name.trim();
     if (!ruleCode || !ruleName) {
       setRuleFormError('请填写规则编码与规则名称');
+      return;
+    }
+    if (ruleCode.toUpperCase() === GLOBAL_CIRCUIT_RULE_CODE) {
+      setRuleFormError('该编码保留给全局配置，请在实时监控页维护全局阈值。');
+      return;
+    }
+    if (ruleForm.biz_type === 0 && ruleForm.channel_code) {
+      setRuleFormError('通用规则只能作用于全局，请清除通道选择。');
+      return;
+    }
+    const timeout = Number(ruleForm.timeout_threshold_ms);
+    if (!Number.isInteger(timeout) || timeout < 0 || timeout > 2_147_483_647) {
+      setRuleFormError('单笔超时判定须为 0–2147483647 之间的整数。');
+      return;
+    }
+    if (!isValidPercentInput(ruleForm.recover_rate_pct, { min: 0, max: 100 })) {
+      setRuleFormError('半开自动恢复成功率须为 0–100 之间的百分比。');
       return;
     }
     const winSec = Math.floor(Number(ruleForm.window_seconds) || 0);
@@ -420,6 +332,8 @@ export function ChannelCircuitPage() {
         min_success_rate: percentInputToDecimal(ruleForm.min_success_rate_pct, '0'),
         max_consec_fails: Math.max(0, Math.floor(Number(ruleForm.max_consec_fails) || 0)),
         max_avg_latency_ms: Math.max(0, Math.floor(Number(ruleForm.max_avg_latency_ms) || 0)),
+        timeout_threshold_ms: timeout,
+        recover_rate: percentInputToDecimal(ruleForm.recover_rate_pct, '0'),
         trigger_mode: ruleForm.trigger_mode,
         action_type: ruleForm.action_type,
         degrade_weight:
@@ -448,7 +362,7 @@ export function ChannelCircuitPage() {
       await adminApi.upsertCircuitRule({
         rule_code: rule.rule_code,
         rule_name: rule.rule_name,
-        biz_type: rule.biz_type,
+        biz_type: rule.biz_type ?? 0,
         channel_code: rule.channel_code ?? '',
         channel_account_id: rule.channel_account_id ?? 0,
         window_seconds: rule.window_seconds,
@@ -456,13 +370,15 @@ export function ChannelCircuitPage() {
         min_success_rate: rule.min_success_rate || '0',
         max_consec_fails: rule.max_consec_fails ?? 0,
         max_avg_latency_ms: rule.max_avg_latency_ms ?? 0,
+        timeout_threshold_ms: rule.timeout_threshold_ms ?? 0,
+        recover_rate: rule.recover_rate ?? '0',
         trigger_mode: rule.trigger_mode,
         action_type: rule.action_type,
         degrade_weight: rule.degrade_weight ?? 0,
         cooldown_seconds: rule.cooldown_seconds,
         half_open_probes: rule.half_open_probes,
-        auto_recover: rule.auto_recover ?? true,
-        notify_enabled: rule.notify_enabled ?? true,
+        auto_recover: rule.auto_recover ?? false,
+        notify_enabled: rule.notify_enabled ?? false,
         status: nextStatus,
         remark: rule.remark ?? '',
       });
@@ -473,65 +389,25 @@ export function ChannelCircuitPage() {
     }
   };
 
-  const openResetModal = (acc: ChannelAccountInfo) => {
-    setResetTarget(acc);
-    setResetBizType(1);
-    setResetRecoverStatus(acc.status === 2);
-    setResetReason('人工确认上游恢复，清除熔断状态');
-    setResetError('');
-  };
-
-  const handleConfirmReset = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!resetTarget) return;
-    setResetError('');
-    setResetting(true);
-    try {
-      const res = await adminApi.resetCircuitState({
-        biz_type: resetBizType,
-        channel_code: resetTarget.channel_code,
-        channel_account_id: resetTarget.id,
-        recover_account_status: resetRecoverStatus,
-        reason: resetReason.trim() || '后台人工复位熔断器',
-      });
-      setNotice(
-        `已完成 ${resetTarget.account_name} (${resetTarget.account_code}) 的${
-          resetBizType === 2 ? '代付' : '代收'
-        }熔断复位（${res.previous_state || '-'} -> ${res.current_state || 'CLOSED'}）`,
-      );
-      setResetTarget(null);
-      await loadAll();
-    } catch (err) {
-      setResetError(err instanceof Error ? err.message : '复位熔断状态失败');
-    } finally {
-      setResetting(false);
-    }
-  };
-
   return (
-    <div className="space-y-6 py-6">
+    <div className="space-y-apple-lg py-apple-lg">
       <PageHeader
-        eyebrow={
-          <Badge tone="red" dot>
-            <ShieldAlert className="h-3 w-3" />
-            trade_channel · 稳定性与熔断治理
-          </Badge>
-        }
+        eyebrow={<Badge tone="red" dot>trade_channel · 稳定性与熔断治理</Badge>}
         title="通道熔断监控"
-        subtitle="实时观测上游 MID 健康状态与降级风险，配置成功率/连败/延迟自动熔断规则，并支持人工一键复位恢复"
+        subtitle="按方向、MID、支付方式和币种实时监控各上游通道的滑窗成功率、连败数与延迟，支持手动熔断、半开探测和强制恢复，并维护全局默认阈值与自定义规则。"
         actions={
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-apple-xs">
             <Button type="button" variant="secondary" size="sm" onClick={() => navigate('/channels/routing')}>
-              <GitBranch className="h-3.5 w-3.5" />
-              通道路由策略
+              <GitBranch className="size-4" aria-hidden="true" />智能路由策略
             </Button>
-            <Button type="button" variant="secondary" size="sm" onClick={() => void loadAll()} disabled={loading}>
-              <RefreshCw className={cn('h-3.5 w-3.5', loading && 'animate-spin')} />
-              刷新
+            <Button type="button" variant="secondary" size="sm" onClick={() => handleTabChange('logs')}>
+              <History className="size-4" aria-hidden="true" />熔断与切换日志
+            </Button>
+            <Button type="button" variant="secondary" size="sm" disabled={loading} onClick={() => void loadAll()}>
+              <RefreshCw className={cn('size-4', loading && 'motion-safe:animate-spin')} aria-hidden="true" />刷新实时指标
             </Button>
             <Button type="button" size="sm" onClick={openCreateRuleModal}>
-              <Plus className="h-3.5 w-3.5" />
-              新建熔断规则
+              <Plus className="size-4" aria-hidden="true" />新建熔断规则
             </Button>
           </div>
         }
@@ -540,311 +416,59 @@ export function ChannelCircuitPage() {
       {error && <Alert tone="red">{error}</Alert>}
       {notice && <Alert tone="green">{notice}</Alert>}
 
-      {kpiStats.degradedMids > 0 && (
-        <Alert tone="amber">
-          当前检测到 <strong>{kpiStats.degradedMids}</strong> 个上游 MID 账号处于「熔断降级」状态，请在下方确认上游通道恢复后点击「人工复位熔断」切回流量。
-        </Alert>
-      )}
-
-      {/* KPI 卡片 */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard
-          label="熔断降级 MID"
-          value={kpiStats.degradedMids}
-          icon={<AlertTriangle className="h-4 w-4" />}
-          badge={
-            kpiStats.degradedMids > 0 ? (
-              <Badge tone="amber" dot>
-                需关注
-              </Badge>
-            ) : (
-              <Badge tone="green">全部健康</Badge>
-            )
-          }
-          footer={
-            <span className="text-apple-ink-muted-48">
-              共纳管 {kpiStats.totalMids} 个上游商户账号
-            </span>
-          }
-        />
-        <StatCard
-          label="正常服务 MID"
-          value={kpiStats.healthyMids}
-          icon={<CheckCircle2 className="h-4 w-4" />}
-          badge={<Badge tone="green">CLOSED</Badge>}
-          footer={
-            <span className="text-apple-ink-muted-48">
-              已人工禁用 {Math.max(0, kpiStats.totalMids - kpiStats.healthyMids - kpiStats.degradedMids)} 个
-            </span>
-          }
-        />
-        <StatCard
-          label="启用中熔断规则"
-          value={kpiStats.enabledRules}
-          icon={<ShieldCheck className="h-4 w-4" />}
-          footer={
-            <span className="text-apple-ink-muted-48">
-              规则库共 {kpiStats.totalRules} 条（含全局/通道/MID级）
-            </span>
-          }
-        />
-        <StatCard
-          label="近期熔断与恢复事件"
-          value={kpiStats.recentEvents}
-          icon={<History className="h-4 w-4" />}
-          footer={
-            <span className="text-apple-ink-muted-48">
-              来自通道审计日志（TargetType=5）
-            </span>
-          }
-        />
+      <div className="inline-flex flex-wrap items-center gap-apple-xxs rounded-apple-pill bg-apple-canvas-parchment p-apple-xxs"
+        role="group" aria-label="熔断监控视图">
+        {TABS.map(({ key, label, icon: Icon }) => (
+          <Button key={key} type="button" size="sm" variant={key === activeTab ? 'primary' : 'ghost'}
+            aria-pressed={key === activeTab} onClick={() => handleTabChange(key)}>
+            <Icon className="size-4" aria-hidden="true" />{label}
+          </Button>
+        ))}
       </div>
 
-      {/* Apple 分段切换栏 */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div
-          className="inline-flex items-center gap-1 rounded-apple-pill border border-apple-hairline bg-apple-canvas-parchment p-1"
-          role="tablist"
-          aria-label="通道熔断监控视图"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'health'}
-            onClick={() => handleTabChange('health')}
-            className={cn(
-              'inline-flex items-center gap-1.5 rounded-apple-pill px-4 py-1.5 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap',
-              activeTab === 'health'
-                ? 'bg-apple-ink text-apple-on-dark'
-                : 'text-apple-ink-muted-80 hover:bg-apple-canvas hover:text-apple-ink',
-            )}
-          >
-            <Activity className="h-3.5 w-3.5" />
-            MID 健康与复位 ({accounts.length})
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'rules'}
-            onClick={() => handleTabChange('rules')}
-            className={cn(
-              'inline-flex items-center gap-1.5 rounded-apple-pill px-4 py-1.5 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap',
-              activeTab === 'rules'
-                ? 'bg-apple-ink text-apple-on-dark'
-                : 'text-apple-ink-muted-80 hover:bg-apple-canvas hover:text-apple-ink',
-            )}
-          >
-            <ShieldAlert className="h-3.5 w-3.5" />
-            自动熔断规则 ({rules.length})
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'logs'}
-            onClick={() => handleTabChange('logs')}
-            className={cn(
-              'inline-flex items-center gap-1.5 rounded-apple-pill px-4 py-1.5 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap',
-              activeTab === 'logs'
-                ? 'bg-apple-ink text-apple-on-dark'
-                : 'text-apple-ink-muted-80 hover:bg-apple-canvas hover:text-apple-ink',
-            )}
-          >
-            <History className="h-3.5 w-3.5" />
-            熔断与恢复日志 ({auditLogs.length})
-          </button>
+      <div hidden={activeTab !== 'monitor'} className="space-y-apple-lg">
+        <CircuitMonitor snapshot={snapshot} config={config} loading={loading} active={activeTab === 'monitor'}
+          onTransition={async (message) => {
+            setNotice(message);
+            await loadAll();
+          }} />
+        <div ref={globalConfigRef}>
+          <GlobalCircuitConfigCard config={config} loading={loading}
+            onSave={async (saved) => {
+              setConfig(saved);
+              setNotice('全局熔断阈值已保存');
+              await loadAll();
+            }} />
         </div>
-        <span className="text-xs text-apple-ink-muted-48">
-          匹配优先级：指定 MID 规则 &gt; 指定通道规则 &gt; 全局默认规则
-        </span>
       </div>
 
-      {/* Tab 1: MID 健康状态与一键恢复 */}
-      {activeTab === 'health' && (
+      <div hidden={activeTab !== 'logs'}>
+        <CircuitLogs logs={audit?.items ?? []} total={audit?.total} loading={loading} />
+      </div>
+
+      <div hidden={activeTab !== 'rules'}>
         <Card className="overflow-hidden">
-          <div className="p-4 border-b border-apple-divider-soft bg-apple-surface-pearl flex flex-wrap items-center gap-2.5">
-            <div className="relative flex-1 min-w-52">
-              <Search className="h-3.5 w-3.5 text-apple-ink-muted-48 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <Input
-                value={healthSearch}
-                onChange={(e) => {
-                  setHealthSearch(e.target.value);
-                  healthPagination.resetPage();
-                }}
-                placeholder="搜索通道编码、账号名称、account_code 或上游 MID..."
-                className="pl-8 h-9 text-xs"
-              />
-            </div>
+          <div className="p-apple-md border-b border-apple-divider-soft bg-apple-surface-pearl flex flex-wrap items-center gap-apple-xs">
             <Select
-              value={healthStatusFilter}
-              onChange={(e) => {
-                setHealthStatusFilter(e.target.value);
-                healthPagination.resetPage();
-              }}
-              className="w-40 h-9 text-xs"
-            >
-              <option value="all">状态：全部</option>
-              <option value="2">仅看熔断降级</option>
-              <option value="1">正常服务中</option>
-              <option value="3">已人工禁用</option>
-            </Select>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                setHealthSearch('');
-                setHealthStatusFilter('all');
-                healthPagination.resetPage();
-              }}
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              重置
-            </Button>
-          </div>
-
-          {filteredAccounts.length === 0 ? (
-            <div className="py-12 text-center text-sm text-apple-ink-muted-48">
-              {loading ? '正在加载上游 MID 监控列表...' : '暂无符合筛选条件的 MID 账号'}
-            </div>
-          ) : (
-            <>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse text-xs">
-                  <thead>
-                    <tr className="border-b border-apple-divider-soft bg-apple-canvas-parchment/70 text-apple-ink-muted-48">
-                      <th className="py-3 px-4 font-semibold">所属通道</th>
-                      <th className="py-3 px-3 font-semibold">上游商户账号 / MID</th>
-                      <th className="py-3 px-3 font-semibold">当前状态</th>
-                      <th className="py-3 px-3 font-semibold">命中代收熔断规则</th>
-                      <th className="py-3 px-3 font-semibold">命中代付熔断规则</th>
-                      <th className="py-3 px-4 font-semibold text-right">操作</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-apple-divider-soft">
-                    {healthPagination.pageItems.map((acc) => {
-                      const stMeta = ACCOUNT_STATUS_META[acc.status] ?? ACCOUNT_STATUS_META[1];
-                      const payinRule = matchEffectiveCircuitRule(rules, 1, acc.channel_code, acc.id);
-                      const payoutRule = matchEffectiveCircuitRule(rules, 2, acc.channel_code, acc.id);
-                      const chName = channelNameByCode.get(acc.channel_code);
-
-                      return (
-                        <tr
-                          key={acc.id}
-                          className={cn(
-                            'hover:bg-apple-surface-pearl/70 transition-colors',
-                            acc.status === 2 && 'bg-amber-50/35',
-                          )}
-                        >
-                          <td className="py-3.5 px-4 align-top">
-                            <div className="font-mono font-semibold text-apple-ink">{acc.channel_code}</div>
-                            {chName && (
-                              <div className="text-[11px] text-apple-ink-muted-48 mt-0.5">{chName}</div>
-                            )}
-                          </td>
-                          <td className="py-3.5 px-3 align-top">
-                            <div className="font-semibold text-apple-ink">{acc.account_name}</div>
-                            <div className="font-mono text-[11px] text-apple-ink-muted-48 mt-0.5">
-                              {acc.account_code}
-                              {acc.mid ? ` · MID:${acc.mid}` : ''}
-                            </div>
-                          </td>
-                          <td className="py-3.5 px-3 align-top">
-                            <Badge tone={stMeta.tone} dot>
-                              {stMeta.label}
-                            </Badge>
-                          </td>
-                          <td className="py-3.5 px-3 align-top">
-                            {payinRule ? (
-                              <div className="space-y-0.5">
-                                <div className="font-medium text-apple-ink">{payinRule.rule_name}</div>
-                                <div className="font-mono text-[11px] text-apple-ink-muted-48">
-                                  {formatRuleThresholdSummary(payinRule)}
-                                </div>
-                              </div>
-                            ) : (
-                              <span className="text-apple-ink-muted-48">未命中启用规则（不触发）</span>
-                            )}
-                          </td>
-                          <td className="py-3.5 px-3 align-top">
-                            {payoutRule ? (
-                              <div className="space-y-0.5">
-                                <div className="font-medium text-apple-ink">{payoutRule.rule_name}</div>
-                                <div className="font-mono text-[11px] text-apple-ink-muted-48">
-                                  {formatRuleThresholdSummary(payoutRule)}
-                                </div>
-                              </div>
-                            ) : (
-                              <span className="text-apple-ink-muted-48">未命中启用规则（不触发）</span>
-                            )}
-                          </td>
-                          <td className="py-3.5 px-4 align-top text-right">
-                            <div className="inline-flex items-center justify-end gap-1.5">
-                              <Button
-                                type="button"
-                                variant={acc.status === 2 ? 'primary' : 'secondary'}
-                                size="sm"
-                                onClick={() => openResetModal(acc)}
-                              >
-                                <RotateCcw className="h-3 w-3" />
-                                人工复位熔断
-                              </Button>
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                onClick={() =>
-                                  navigate(
-                                    `/channels/setup?account_code=${encodeURIComponent(acc.account_code)}`,
-                                  )
-                                }
-                              >
-                                配置
-                              </Button>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-              <PaginationBar
-                total={healthPagination.total}
-                page={healthPagination.page}
-                pageSize={healthPagination.pageSize}
-                loading={loading}
-                unit="个 MID 账号"
-                onPageChange={healthPagination.setPage}
-                onPageSizeChange={healthPagination.setPageSize}
-              />
-            </>
-          )}
-        </Card>
-      )}
-
-      {/* Tab 2: 自动熔断规则配置 */}
-      {activeTab === 'rules' && (
-        <Card className="overflow-hidden">
-          <div className="p-4 border-b border-apple-divider-soft bg-apple-surface-pearl flex flex-wrap items-center gap-2.5">
-            <Select
-              value={ruleBizFilter}
+              aria-label="规则业务方向" value={ruleBizFilter}
               onChange={(e) => {
                 setRuleBizFilter(e.target.value);
                 rulePagination.resetPage();
               }}
-              className="w-32 h-9 text-xs"
+              className="w-32 h-9 text-apple-fine-print"
             >
               <option value="all">方向：全部</option>
+              <option value="0">通用</option>
               <option value="1">代收 PayIn</option>
               <option value="2">代付 PayOut</option>
             </Select>
             <Select
-              value={ruleChannelFilter}
+              aria-label="规则作用通道" value={ruleChannelFilter}
               onChange={(e) => {
                 setRuleChannelFilter(e.target.value);
                 rulePagination.resetPage();
               }}
-              className="w-48 h-9 text-xs"
+              className="w-48 h-9 text-apple-fine-print"
             >
               <option value="all">作用通道：全部</option>
               <option value="__global__">仅全局默认规则</option>
@@ -855,12 +479,12 @@ export function ChannelCircuitPage() {
               ))}
             </Select>
             <Select
-              value={ruleStatusFilter}
+              aria-label="规则状态" value={ruleStatusFilter}
               onChange={(e) => {
                 setRuleStatusFilter(e.target.value);
                 rulePagination.resetPage();
               }}
-              className="w-28 h-9 text-xs"
+              className="w-28 h-9 text-apple-fine-print"
             >
               <option value="all">状态：全部</option>
               <option value="1">启用中</option>
@@ -883,25 +507,27 @@ export function ChannelCircuitPage() {
           </div>
 
           {filteredRules.length === 0 ? (
-            <div className="py-12 text-center text-sm text-apple-ink-muted-48">
+            <div className="py-apple-xxl text-center text-apple-caption text-apple-ink-muted-48">
               {loading ? '正在加载熔断规则...' : '暂无符合筛选条件的熔断规则，点击右上角「新建熔断规则」创建'}
             </div>
           ) : (
             <>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse text-xs">
+              <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="自定义熔断规则表">
+                <table className="w-full text-left border-collapse text-apple-fine-print">
                   <thead>
                     <tr className="border-b border-apple-divider-soft bg-apple-canvas-parchment/70 text-apple-ink-muted-48">
-                      <th className="py-3 px-4 font-semibold">规则编码 / 名称</th>
-                      <th className="py-3 px-3 font-semibold">方向与范围</th>
-                      <th className="py-3 px-3 font-semibold">滑窗阈值</th>
-                      <th className="py-3 px-3 font-semibold">处置与恢复策略</th>
-                      <th className="py-3 px-3 font-semibold">状态</th>
-                      <th className="py-3 px-4 font-semibold text-right">操作</th>
+                      <th className="py-apple-sm px-apple-md font-semibold">规则编码 / 名称</th>
+                      <th className="py-apple-sm px-apple-sm font-semibold">方向与范围</th>
+                      <th className="py-apple-sm px-apple-sm font-semibold">滑窗阈值</th>
+                      <th className="py-apple-sm px-apple-sm font-semibold">处置与恢复策略</th>
+                      <th className="py-apple-sm px-apple-sm font-semibold">状态</th>
+                      <th className="py-apple-sm px-apple-md font-semibold text-right">操作</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-apple-divider-soft">
                     {rulePagination.pageItems.map((rule) => {
+                      const isGlobalDefault = rule.rule_code === GLOBAL_CIRCUIT_RULE_CODE;
+                      const bizType = rule.biz_type ?? 0;
                       const actMeta = CIRCUIT_ACTION_META[rule.action_type] ?? CIRCUIT_ACTION_META[1];
                       const accMeta = rule.channel_account_id
                         ? accountById.get(rule.channel_account_id)
@@ -912,66 +538,60 @@ export function ChannelCircuitPage() {
                           : `MID #${rule.channel_account_id}`
                         : rule.channel_code
                           ? `通道 ${rule.channel_code}`
-                          : '全局默认规则';
+                          : isGlobalDefault ? '全局默认兜底' : '全局自定义规则';
 
                       return (
                         <tr key={rule.rule_code} className="hover:bg-apple-surface-pearl/70 transition-colors">
-                          <td className="py-3.5 px-4 align-top">
+                          <td className="py-apple-sm px-apple-md align-top">
                             <div className="font-semibold text-apple-ink">{rule.rule_name}</div>
-                            <div className="font-mono text-[11px] text-apple-ink-muted-48 mt-0.5">
+                            <div className="font-mono text-apple-fine-print text-apple-ink-muted-48 mt-apple-xxs">
                               {rule.rule_code}
                             </div>
                           </td>
-                          <td className="py-3.5 px-3 align-top space-y-1">
-                            <Badge tone={rule.biz_type === 2 ? 'green' : 'cyan'} dot>
-                              {rule.biz_type === 2 ? '代付 PayOut' : '代收 PayIn'}
+                          <td className="py-apple-sm px-apple-sm align-top space-y-apple-xxs">
+                            <Badge tone={bizType === 0 ? 'slate' : bizType === 2 ? 'indigo' : 'cyan'} dot>
+                              {bizType === 0 ? '通用' : bizType === 2 ? '代付 PayOut' : '代收 PayIn'}
                             </Badge>
-                            <div className="text-[11px] font-medium text-apple-ink-muted-80">{scopeText}</div>
+                            <div className="text-apple-fine-print font-semibold text-apple-ink-muted-80">{scopeText}</div>
                           </td>
-                          <td className="py-3.5 px-3 align-top space-y-1 font-mono text-[11px]">
+                          <td className="py-apple-sm px-apple-sm align-top space-y-apple-xxs font-mono text-apple-fine-print">
                             <div className="text-apple-ink">{formatRuleThresholdSummary(rule)}</div>
                             <div className="text-apple-ink-muted-48">
                               窗口 {rule.window_seconds}s · 最小样本 {rule.min_requests} ·{' '}
                               {rule.trigger_mode === 2 ? '全部满足触发' : '任一满足触发'}
                             </div>
                           </td>
-                          <td className="py-3.5 px-3 align-top space-y-1">
-                            <div className="flex flex-wrap items-center gap-1.5">
+                          <td className="py-apple-sm px-apple-sm align-top space-y-apple-xxs">
+                            <div className="flex flex-wrap items-center gap-apple-xxs">
                               <Badge tone={actMeta.tone}>{actMeta.label}</Badge>
                               {rule.action_type === 2 && (
                                 <Badge tone="slate">目标权重 {rule.degrade_weight ?? 0}</Badge>
                               )}
                             </div>
-                            <div className="font-mono text-[11px] text-apple-ink-muted-48">
+                            <div className="font-mono text-apple-fine-print text-apple-ink-muted-48">
                               冷却 {rule.cooldown_seconds}s · 探活 {rule.half_open_probes} 次 ·{' '}
                               {rule.auto_recover ? '自动半开恢复' : '仅人工恢复'}
                             </div>
                           </td>
-                          <td className="py-3.5 px-3 align-top">
+                          <td className="py-apple-sm px-apple-sm align-top">
                             <Badge tone={rule.status === 1 ? 'green' : 'slate'} dot>
                               {rule.status === 1 ? '启用' : '禁用'}
                             </Badge>
                           </td>
-                          <td className="py-3.5 px-4 align-top text-right">
-                            <div className="inline-flex items-center justify-end gap-1.5">
-                              <Button
-                                type="button"
-                                variant="secondary"
-                                size="sm"
-                                onClick={() => openEditRuleModal(rule)}
-                              >
-                                <Edit3 className="h-3 w-3" />
-                                编辑
-                              </Button>
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => void handleToggleRuleStatus(rule)}
-                              >
-                                {rule.status === 1 ? '禁用' : '启用'}
-                              </Button>
-                            </div>
+                          <td className="py-apple-sm px-apple-md align-top text-right">
+                            {isGlobalDefault ? (
+                              <Button type="button" variant="secondary" size="sm" onClick={openGlobalConfig}>前往全局配置</Button>
+                            ) : (
+                              <div className="inline-flex flex-wrap justify-end gap-apple-xxs">
+                                <Button type="button" variant="secondary" size="sm" onClick={() => openEditRuleModal(rule)}>
+                                  <Edit3 className="size-4" aria-hidden="true" />编辑
+                                </Button>
+                                <Button type="button" variant="ghost" size="sm" disabled={loading}
+                                  onClick={() => void handleToggleRuleStatus(rule)}>
+                                  {rule.status === 1 ? '禁用' : '启用'}
+                                </Button>
+                              </div>
+                            )}
                           </td>
                         </tr>
                       );
@@ -991,113 +611,19 @@ export function ChannelCircuitPage() {
             </>
           )}
         </Card>
-      )}
-
-      {/* Tab 3: 熔断与恢复日志 */}
-      {activeTab === 'logs' && (
-        <Card className="overflow-hidden">
-          <div className="p-4 border-b border-apple-divider-soft bg-apple-surface-pearl flex flex-wrap items-center gap-2.5">
-            <div className="relative flex-1 min-w-52">
-              <Search className="h-3.5 w-3.5 text-apple-ink-muted-48 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <Input
-                value={logSearch}
-                onChange={(e) => {
-                  setLogSearch(e.target.value);
-                  logPagination.resetPage();
-                }}
-                placeholder="搜索通道编码、动作、原因或规则变更内容..."
-                className="pl-8 h-9 text-xs"
-              />
-            </div>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                setLogSearch('');
-                logPagination.resetPage();
-              }}
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              重置
-            </Button>
-          </div>
-
-          {filteredLogs.length === 0 ? (
-            <div className="py-12 text-center text-sm text-apple-ink-muted-48">
-              {loading ? '正在加载熔断与恢复审计日志...' : '暂无熔断与恢复审计记录'}
-            </div>
-          ) : (
-            <>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse text-xs">
-                  <thead>
-                    <tr className="border-b border-apple-divider-soft bg-apple-canvas-parchment/70 text-apple-ink-muted-48">
-                      <th className="py-3 px-4 font-semibold">发生时间</th>
-                      <th className="py-3 px-3 font-semibold">通道编码</th>
-                      <th className="py-3 px-3 font-semibold">动作类型</th>
-                      <th className="py-3 px-3 font-semibold">触发来源</th>
-                      <th className="py-3 px-3 font-semibold">变更摘要</th>
-                      <th className="py-3 px-4 font-semibold">操作说明 / 原因</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-apple-divider-soft">
-                    {logPagination.pageItems.map((log, idx) => {
-                      const actKey = (log.action ?? '').toUpperCase();
-                      const actMeta = AUDIT_ACTION_META[actKey] ?? {
-                        label: log.action || '-',
-                        tone: 'slate' as BadgeTone,
-                      };
-                      return (
-                        <tr key={log.id ?? idx} className="hover:bg-apple-surface-pearl/70 transition-colors">
-                          <td className="py-3 px-4 font-mono text-[11px] text-apple-ink-muted-80 whitespace-nowrap">
-                            {log.created_at || '-'}
-                          </td>
-                          <td className="py-3 px-3 font-mono font-semibold text-apple-ink">
-                            {log.channel_code || '全局'}
-                          </td>
-                          <td className="py-3 px-3">
-                            <Badge tone={actMeta.tone}>{actMeta.label}</Badge>
-                          </td>
-                          <td className="py-3 px-3">
-                            <Badge tone={log.trigger_source === 2 ? 'indigo' : 'amber'}>
-                              {log.trigger_source === 2 ? '运营人工' : '系统自动'}
-                            </Badge>
-                          </td>
-                          <td className="py-3 px-3 font-mono text-[11px] text-apple-ink-muted-80 max-w-80 truncate" title={formatAuditSummary(log.after_data)}>
-                            {formatAuditSummary(log.after_data)}
-                          </td>
-                          <td className="py-3 px-4 text-apple-ink-muted-80">{log.reason || '-'}</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-              <PaginationBar
-                total={logPagination.total}
-                page={logPagination.page}
-                pageSize={logPagination.pageSize}
-                loading={loading}
-                unit="条日志"
-                onPageChange={logPagination.setPage}
-                onPageSizeChange={logPagination.setPageSize}
-              />
-            </>
-          )}
-        </Card>
-      )}
+      </div>
 
       {/* 新建 / 编辑熔断规则弹窗 */}
       <Modal
         open={ruleModalOpen}
-        onClose={() => setRuleModalOpen(false)}
+        onClose={() => { if (!savingRule) setRuleModalOpen(false); }}
+        closeOnBackdrop={!savingRule}
         size="lg"
         title={editingRuleCode ? `编辑熔断规则：${editingRuleCode}` : '新建自动熔断规则'}
         subtitle="基于滑动时间窗的成功率、连续失败或平均耗时阈值自动触发全量熔断、降权切量或告警"
         footer={
           <>
-            <Button type="button" variant="secondary" size="sm" onClick={() => setRuleModalOpen(false)}>
+            <Button type="button" variant="secondary" size="sm" disabled={savingRule} onClick={() => setRuleModalOpen(false)}>
               取消
             </Button>
             <Button type="submit" form="circuit-rule-form" size="sm" disabled={savingRule}>
@@ -1106,10 +632,10 @@ export function ChannelCircuitPage() {
           </>
         }
       >
-        <form id="circuit-rule-form" onSubmit={handleSaveRule} className="space-y-5">
+        <form id="circuit-rule-form" onSubmit={handleSaveRule} className="space-y-apple-lg">
           {ruleFormError && <Alert tone="red">{ruleFormError}</Alert>}
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-apple-md">
             <div>
               <Label required>规则编码</Label>
               <Input
@@ -1134,18 +660,26 @@ export function ChannelCircuitPage() {
               <Label required>业务方向</Label>
               <Select
                 value={String(ruleForm.biz_type)}
-                onChange={(e) => setRuleForm((p) => ({ ...p, biz_type: Number(e.target.value) }))}
+                onChange={(e) => {
+                  const bizType = Number(e.target.value);
+                  setRuleForm((p) => ({
+                    ...p, biz_type: bizType,
+                    ...(bizType === 0 && { channel_code: '', channel_account_id: '0' }),
+                  }));
+                }}
               >
+                <option value="0">通用（仅全局规则）</option>
                 <option value="1">1: 代收 PayIn</option>
                 <option value="2">2: 代付 PayOut</option>
               </Select>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-apple-md">
             <div>
               <Label>作用通道（空=全局默认）</Label>
               <Select
+                disabled={ruleForm.biz_type === 0}
                 value={ruleForm.channel_code}
                 onChange={(e) =>
                   setRuleForm((p) => ({
@@ -1190,9 +724,9 @@ export function ChannelCircuitPage() {
             </div>
           </div>
 
-          <div className="rounded-apple-md border border-apple-hairline bg-apple-canvas-parchment/60 p-4 space-y-3">
-            <div className="text-xs font-semibold text-apple-ink">滑动窗口触发阈值</div>
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+          <div className="rounded-apple-md border border-apple-hairline bg-apple-canvas-parchment/60 p-apple-md space-y-apple-sm">
+            <div className="text-apple-fine-print font-semibold text-apple-ink">滑动窗口触发阈值</div>
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-apple-sm">
               <div>
                 <Label required>统计时间窗（秒）</Label>
                 <Input
@@ -1246,6 +780,12 @@ export function ChannelCircuitPage() {
                 />
               </div>
               <div>
+                <Label htmlFor="rule-timeout">单笔超时失败判定（ms）</Label>
+                <Input id="rule-timeout" type="number" min={0} max={2_147_483_647} step={1}
+                  value={ruleForm.timeout_threshold_ms} className="font-mono"
+                  onChange={(e) => setRuleForm((p) => ({ ...p, timeout_threshold_ms: e.target.value }))} />
+              </div>
+              <div>
                 <Label required>多指标触发模式</Label>
                 <Select
                   value={String(ruleForm.trigger_mode)}
@@ -1258,9 +798,9 @@ export function ChannelCircuitPage() {
             </div>
           </div>
 
-          <div className="rounded-apple-md border border-apple-hairline p-4 space-y-3">
-            <div className="text-xs font-semibold text-apple-ink">熔断动作与半开自动恢复</div>
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+          <div className="rounded-apple-md border border-apple-hairline p-apple-md space-y-apple-sm">
+            <div className="text-apple-fine-print font-semibold text-apple-ink">熔断动作与半开自动恢复</div>
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-apple-sm">
               <div>
                 <Label required>触发处置动作</Label>
                 <Select
@@ -1306,24 +846,30 @@ export function ChannelCircuitPage() {
                   className="font-mono"
                 />
               </div>
+              <div>
+                <Label htmlFor="rule-recover-rate">半开自动恢复成功率</Label>
+                <PercentInput id="rule-recover-rate" type="number" inputMode="decimal" min={0} max={100} step="any"
+                  value={ruleForm.recover_rate_pct}
+                  onChange={(e) => setRuleForm((p) => ({ ...p, recover_rate_pct: e.target.value }))} />
+              </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-6 pt-1">
-              <label className="inline-flex items-center gap-2 text-xs font-medium text-apple-ink cursor-pointer">
+            <div className="flex flex-wrap items-center gap-apple-lg pt-apple-xxs">
+              <label className="inline-flex items-center gap-apple-xs text-apple-fine-print font-semibold text-apple-ink cursor-pointer">
                 <input
                   type="checkbox"
                   checked={ruleForm.auto_recover}
                   onChange={(e) => setRuleForm((p) => ({ ...p, auto_recover: e.target.checked }))}
-                  className="rounded border-apple-hairline accent-apple-primary"
+                  className="rounded-apple-xs border-apple-hairline accent-apple-primary"
                 />
                 冷却结束后进入半开状态自动探活恢复
               </label>
-              <label className="inline-flex items-center gap-2 text-xs font-medium text-apple-ink cursor-pointer">
+              <label className="inline-flex items-center gap-apple-xs text-apple-fine-print font-semibold text-apple-ink cursor-pointer">
                 <input
                   type="checkbox"
                   checked={ruleForm.notify_enabled}
                   onChange={(e) => setRuleForm((p) => ({ ...p, notify_enabled: e.target.checked }))}
-                  className="rounded border-apple-hairline accent-apple-primary"
+                  className="rounded-apple-xs border-apple-hairline accent-apple-primary"
                 />
                 触发熔断时推送运维告警通知
               </label>
@@ -1342,63 +888,6 @@ export function ChannelCircuitPage() {
         </form>
       </Modal>
 
-      {/* 人工复位熔断确认弹窗 */}
-      <Modal
-        open={Boolean(resetTarget)}
-        onClose={() => setResetTarget(null)}
-        size="sm"
-        title="人工复位通道熔断状态"
-        subtitle={
-          resetTarget
-            ? `${resetTarget.channel_code} · ${resetTarget.account_name} (${resetTarget.account_code})`
-            : undefined
-        }
-        footer={
-          <>
-            <Button type="button" variant="secondary" size="sm" onClick={() => setResetTarget(null)}>
-              取消
-            </Button>
-            <Button type="submit" form="reset-circuit-form" size="sm" disabled={resetting}>
-              {resetting ? '复位中...' : '确认复位为 CLOSED'}
-            </Button>
-          </>
-        }
-      >
-        <form id="reset-circuit-form" onSubmit={handleConfirmReset} className="space-y-4">
-          {resetError && <Alert tone="red">{resetError}</Alert>}
-
-          <div>
-            <Label required>复位业务方向</Label>
-            <Select
-              value={String(resetBizType)}
-              onChange={(e) => setResetBizType(Number(e.target.value))}
-            >
-              <option value="1">1: 代收 PayIn 熔断器</option>
-              <option value="2">2: 代付 PayOut 熔断器</option>
-            </Select>
-          </div>
-
-          <label className="inline-flex items-center gap-2 text-xs font-medium text-apple-ink cursor-pointer">
-            <input
-              type="checkbox"
-              checked={resetRecoverStatus}
-              onChange={(e) => setResetRecoverStatus(e.target.checked)}
-              className="rounded border-apple-hairline accent-apple-primary"
-            />
-            若该 MID 当前处于数据库「熔断降级 (status=2)」，同步恢复为「启用 (1)」并刷新缓存
-          </label>
-
-          <div>
-            <Label>人工恢复原因</Label>
-            <Textarea
-              rows={2}
-              value={resetReason}
-              onChange={(e) => setResetReason(e.target.value)}
-              placeholder="记录本次恢复原因以便审计留痕"
-            />
-          </div>
-        </form>
-      </Modal>
     </div>
   );
 }

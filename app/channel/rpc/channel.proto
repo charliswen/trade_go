@@ -755,7 +755,7 @@ message CircuitRuleInfo {
   uint64 id = 1;
   string rule_code = 2;
   string rule_name = 3;
-  int32 biz_type = 4;            // 1:代收; 2:代付
+  int32 biz_type = 4;            // 0:通用; 1:代收; 2:代付
   string channel_code = 5;       // 空串表示全局默认规则
   uint64 channel_account_id = 6; // 0表示通道级
   int64 window_seconds = 7;
@@ -773,6 +773,8 @@ message CircuitRuleInfo {
   int32 status = 19;             // 1:启用; 2:禁用
   string remark = 20;
   string created_at = 21;
+  int64 timeout_threshold_ms = 22;
+  string recover_rate = 23;
 }
 
 message ListCircuitRulesReq {
@@ -806,6 +808,8 @@ message UpsertCircuitRuleReq {
   int32 status = 18;
   string remark = 19;
   uint64 operator_id = 20;
+  int64 timeout_threshold_ms = 21;
+  string recover_rate = 22;
 }
 
 message UpsertCircuitRuleResp {
@@ -820,9 +824,98 @@ message ResetCircuitStateReq {
   bool recover_account_status = 4; // true 时若账号处于熔断降级(2)则同步恢复为启用(1)
   string reason = 5;
   uint64 operator_id = 6;
+  string method_code = 7;
+  string currency = 8;
 }
 
 message ResetCircuitStateResp {
+  string previous_state = 1;
+  string current_state = 2;
+}
+
+// 代收、代付共用的全局默认熔断阈值。
+message GlobalCircuitConfig {
+  int64 window_minutes = 1;
+  int64 min_samples = 2;
+  string min_success_rate = 3;
+  int64 max_consec_failures = 4;
+  int64 timeout_threshold_ms = 5;
+  int64 cooldown_seconds = 6;
+  int64 half_open_probes = 7;
+  string recover_rate = 8;
+  string updated_at = 9;
+}
+
+message GetGlobalCircuitConfigReq {}
+message GetGlobalCircuitConfigResp {
+  GlobalCircuitConfig config = 1;
+}
+message SaveGlobalCircuitConfigReq {
+  GlobalCircuitConfig config = 1;
+  uint64 operator_id = 2;
+}
+message SaveGlobalCircuitConfigResp {
+  GlobalCircuitConfig config = 1;
+}
+
+// 同一方向、MID、支付方式和币种的所有产品共用一条实时状态。
+message CircuitMonitorItem {
+  int32 biz_type = 1;
+  string channel_code = 2;
+  string channel_name = 3;
+  string adapter_code = 4;
+  uint64 channel_account_id = 5;
+  string account_code = 6;
+  string account_name = 7;
+  string mid = 8;
+  int32 account_status = 9;
+  string method_code = 10;
+  string currency = 11;
+  int64 product_count = 12;
+  string state = 13;
+  string success_rate = 14;
+  int64 sample_count = 15;
+  int64 consec_fails = 16;
+  int64 avg_latency_ms = 17;
+  int64 cooldown_left_sec = 18;
+  int64 half_open_done = 19;
+  int64 half_open_total = 20;
+  string last_event = 21;
+  string updated_at = 22;
+  string matched_rule_code = 23;
+  string matched_rule_name = 24;
+  string daily_used_pct = 25; // 百分数，例如 "62.5"；未设限额时为 "-1"
+  bool has_daily_limit = 26;
+}
+
+message ListCircuitStatesReq {
+  int32 biz_type = 1;
+  string currency = 2;
+  string state = 3;
+  string keyword = 4;
+}
+message ListCircuitStatesResp {
+  repeated CircuitMonitorItem items = 1;
+  int64 total_count = 2;
+  int64 closed_count = 3;
+  int64 half_open_count = 4;
+  int64 open_count = 5;
+  string weighted_success_rate = 6;
+  GlobalCircuitConfig global_config = 7;
+}
+
+message SetCircuitStateReq {
+  int32 biz_type = 1;
+  string channel_code = 2;
+  uint64 channel_account_id = 3;
+  string method_code = 4;
+  string currency = 5;
+  string target_state = 6;
+  bool recover_account_status = 7;
+  string reason = 8;
+  uint64 operator_id = 9;
+}
+message SetCircuitStateResp {
   string previous_state = 1;
   string current_state = 2;
 }
@@ -1673,6 +1766,10 @@ service Channel {
   rpc ListCircuitRules(ListCircuitRulesReq) returns (ListCircuitRulesResp);
   rpc UpsertCircuitRule(UpsertCircuitRuleReq) returns (UpsertCircuitRuleResp);
   rpc ResetCircuitState(ResetCircuitStateReq) returns (ResetCircuitStateResp);
+  rpc GetGlobalCircuitConfig(GetGlobalCircuitConfigReq) returns (GetGlobalCircuitConfigResp);
+  rpc SaveGlobalCircuitConfig(SaveGlobalCircuitConfigReq) returns (SaveGlobalCircuitConfigResp);
+  rpc ListCircuitStates(ListCircuitStatesReq) returns (ListCircuitStatesResp);
+  rpc SetCircuitState(SetCircuitStateReq) returns (SetCircuitStateResp);
   rpc ListChannelSchedules(ListChannelSchedulesReq) returns (ListChannelSchedulesResp);
   rpc UpsertChannelSchedule(UpsertChannelScheduleReq) returns (UpsertChannelScheduleResp);
   rpc DeleteChannelSchedule(DeleteChannelScheduleReq) returns (DeleteChannelScheduleResp);

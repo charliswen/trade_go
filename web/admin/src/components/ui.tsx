@@ -7,6 +7,7 @@ import {
   type ButtonHTMLAttributes,
   type HTMLAttributes,
   type InputHTMLAttributes,
+  type LabelHTMLAttributes,
   type ReactNode,
   type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
@@ -105,7 +106,7 @@ export function Label({
   className,
   children,
   ...props
-}: HTMLAttributes<HTMLLabelElement> & { required?: boolean }) {
+}: LabelHTMLAttributes<HTMLLabelElement> & { required?: boolean }) {
   return (
     <label className={cn('block text-xs font-semibold text-apple-ink-muted-80 mb-1.5', className)} {...props}>
       {children}

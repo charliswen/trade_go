@@ -444,27 +444,36 @@ export const NAV_GROUPS: NavGroupConfig[] = [
       {
         to: '/channels/circuit',
         label: '通道熔断监控',
-        permissions: ['acquiring.channel.view', 'acquiring.channel.route_manage'],
+        permissions: ['acquiring.channel.view', 'acquiring.channel.manage', 'acquiring.channel.route_manage'],
         icon: ShieldAlert,
         implemented: true,
         moduleMeta: {
           domainCode: 'trade_channel_circuit',
-          subtitle: '上游 MID 降级状态观测、滑动窗口自动熔断规则管理与人工一键复位恢复',
+          subtitle: '按方向、MID、支付方式和币种监控滑窗健康度，支持应急切换、阈值配置与审计追踪',
           capabilities: [
             {
-              title: 'MID 健康观测与人工复位',
-              desc: '实时查看各通道 MID 账号状态与生效熔断阈值，支持人工一键复位 CLOSED 并恢复降级账号。',
-              endpoints: ['POST /v1/channels/circuit-rules/reset'],
-              permCode: 'acquiring.channel.route_manage',
+              title: '四维实时监控与审计',
+              desc: '查看熔断状态、滑窗成功率、连败、延迟和限额，按条件查询及导出最近的熔断与切换日志。',
+              endpoints: ['GET /v1/channels/circuit-states', 'GET /v1/channels/audit-logs'],
+              permCode: 'acquiring.channel.view',
             },
             {
-              title: '自动熔断与半开探活规则',
-              desc: '按成功率百分比、连续失败次数与平均耗时配置滑窗触发阈值、冷却时间与半开探活恢复策略。',
-              endpoints: [
-                'GET /v1/channels/circuit-rules',
-                'POST /v1/channels/circuit-rules',
-              ],
-              permCode: 'acquiring.channel.route_manage',
+              title: '熔断应急操控',
+              desc: '对指定维度手动熔断、开启半开探测或恢复闭合，可同步恢复降级 MID。',
+              endpoints: ['POST /v1/channels/circuit-states/transition'],
+              permCode: 'acquiring.channel.manage',
+            },
+            {
+              title: '读取全局阈值与自定义规则',
+              desc: '查看代收代付通用的默认阈值和分方向、通道、MID 覆写规则。',
+              endpoints: ['GET /v1/channels/circuit-config/global', 'GET /v1/channels/circuit-rules'],
+              permCode: 'acquiring.channel.view',
+            },
+            {
+              title: '配置全局阈值与自定义规则',
+              desc: '设置滑窗、成功率、连败、单笔超时、冷却及半开探测与恢复阈值。',
+              endpoints: ['POST /v1/channels/circuit-config/global', 'POST /v1/channels/circuit-rules'],
+              permCode: 'acquiring.channel.manage',
             },
           ],
           quickLinks: [

@@ -138,7 +138,7 @@ func recordCircuitOutcome(
 	logger logx.Logger,
 	svcCtx *svc.ServiceContext,
 	bizType int64,
-	channelCode, accountCode string,
+	channelCode, accountCode, methodCode, currency string,
 	healthy bool,
 	latencyMs int64,
 ) {
@@ -159,26 +159,53 @@ func recordCircuitOutcome(
 		return
 	}
 
-	ruleRows, err := svcCtx.ConfigCache.GetCircuitRules(ctx, bizType)
-	if err != nil || len(ruleRows) == 0 {
-		return
+	specs, err := loadCircuitSpecs(ctx, svcCtx.ConfigCache, bizType)
+	if err != nil {
+		if logger != nil {
+			logger.Errorf("load circuit rules for %s: %v", chCode, err)
+		}
+		// 配置暂时不可用时仍上报结果，避免半开名额耗尽后无法收敛。
 	}
-	specs := convertCircuitRuleSpecs(ruleRows)
-	tr := svcCtx.CircuitBreaker.RecordOutcome(bizType, chCode, accountID, healthy, latencyMs, specs)
+	tr := svcCtx.CircuitBreaker.RecordOutcome(bizType, chCode, accountID, methodCode, currency, healthy, latencyMs, specs)
+	recordCircuitTransition(ctx, logger, svcCtx, accountCode, tr)
+}
+
+func circuitAuditAction(state governor.CircuitState) string {
+	switch state {
+	case governor.CircuitHalfOpen:
+		return "CIRCUIT_HALF_OPEN"
+	case governor.CircuitClosed:
+		return "CIRCUIT_RECOVER"
+	default:
+		return "CIRCUIT_OPEN"
+	}
+}
+
+func circuitAuditData(tr governor.CircuitTransition, accountCode string) map[string]any {
+	return map[string]any{
+		"biz_type": tr.BizType, "channel_code": tr.ChannelCode, "channel_account_id": tr.AccountID,
+		"account_code": accountCode, "method_code": tr.MethodCode, "currency": tr.Currency,
+		"previous_state": tr.FromState, "current_state": tr.ToState,
+		"target_label": strings.Join([]string{accountCode, tr.MethodCode, tr.Currency}, " / "),
+		"rule_code":    tr.RuleCode, "reason": tr.Reason, "success_rate": tr.SuccessRate.String(),
+		"avg_latency_ms": tr.AvgLatencyMs, "consec_fails": tr.ConsecFails, "sample_count": tr.SampleCount,
+	}
+}
+
+func recordCircuitTransition(ctx context.Context, logger logx.Logger, svcCtx *svc.ServiceContext, accountCode string, tr governor.CircuitTransition) {
+	if tr.EnteredHalfOpen != nil {
+		recordCircuitTransition(ctx, logger, svcCtx, accountCode, *tr.EnteredHalfOpen)
+	}
 	if !tr.Changed {
 		return
 	}
-
-	action := "CIRCUIT_OPEN"
-	if tr.ToState == governor.CircuitClosed {
-		action = "CIRCUIT_RECOVER"
-	}
-	afterSnap, _ := json.Marshal(tr)
+	action := circuitAuditAction(tr.ToState)
+	afterSnap, _ := json.Marshal(circuitAuditData(tr, accountCode))
 	if svcCtx.AuditLogModel != nil {
 		_, _ = svcCtx.AuditLogModel.Insert(ctx, &model.TChannelAuditLog{
 			TargetType:    5, // 5: 路由/熔断/商户策略/计划
-			TargetId:      accountID,
-			ChannelCode:   chCode,
+			TargetId:      tr.AccountID,
+			ChannelCode:   tr.ChannelCode,
 			Action:        action,
 			AfterData:     nullString(string(afterSnap)),
 			TriggerSource: 1, // 1: 系统自动熔断/恢复
@@ -188,12 +215,14 @@ func recordCircuitOutcome(
 	}
 	if tr.NotifyEnabled && svcCtx.DB != nil && svcCtx.IDGen != nil {
 		eventID := svcCtx.IDGen.Next("EV")
-		if oErr := outbox.InsertSessionTx(ctx, svcCtx.DB, eventID, "trade.channel.circuit_changed", chCode, map[string]any{
+		if oErr := outbox.InsertSessionTx(ctx, svcCtx.DB, eventID, "trade.channel.circuit_changed", tr.ChannelCode, map[string]any{
 			"action":         action,
-			"biz_type":       bizType,
-			"channel_code":   chCode,
-			"account_id":     accountID,
+			"biz_type":       tr.BizType,
+			"channel_code":   tr.ChannelCode,
+			"account_id":     tr.AccountID,
 			"account_code":   accountCode,
+			"method_code":    tr.MethodCode,
+			"currency":       tr.Currency,
 			"rule_code":      tr.RuleCode,
 			"from_state":     string(tr.FromState),
 			"to_state":       string(tr.ToState),
@@ -203,7 +232,7 @@ func recordCircuitOutcome(
 			"consec_fails":   tr.ConsecFails,
 			"sample_count":   tr.SampleCount,
 		}); oErr != nil && logger != nil {
-			logger.Errorf("insert circuit outbox event failed: channel=%s err=%v", chCode, oErr)
+			logger.Errorf("insert circuit outbox event failed: channel=%s err=%v", tr.ChannelCode, oErr)
 		}
 	}
 }
@@ -281,23 +310,25 @@ func convertCircuitRuleSpecs(rows []model.TChannelCircuitRule) []governor.Circui
 	out := make([]governor.CircuitRuleSpec, 0, len(rows))
 	for _, r := range rows {
 		out = append(out, governor.CircuitRuleSpec{
-			RuleCode:         r.RuleCode,
-			RuleName:         r.RuleName,
-			BizType:          r.BizType,
-			ChannelCode:      r.ChannelCode,
-			ChannelAccountID: r.ChannelAccountId,
-			WindowSeconds:    r.WindowSeconds,
-			MinRequests:      r.MinRequests,
-			MinSuccessRate:   r.MinSuccessRate,
-			MaxConsecFails:   r.MaxConsecFails,
-			MaxAvgLatencyMs:  r.MaxAvgLatencyMs,
-			TriggerMode:      r.TriggerMode,
-			ActionType:       r.ActionType,
-			DegradeWeight:    r.DegradeWeight,
-			CooldownSeconds:  r.CooldownSeconds,
-			HalfOpenProbes:   r.HalfOpenProbes,
-			AutoRecover:      r.AutoRecover == 1,
-			NotifyEnabled:    r.NotifyEnabled == 1,
+			RuleCode:           r.RuleCode,
+			RuleName:           r.RuleName,
+			BizType:            r.BizType,
+			ChannelCode:        r.ChannelCode,
+			ChannelAccountID:   r.ChannelAccountId,
+			WindowSeconds:      r.WindowSeconds,
+			MinRequests:        r.MinRequests,
+			MinSuccessRate:     r.MinSuccessRate,
+			MaxConsecFails:     r.MaxConsecFails,
+			MaxAvgLatencyMs:    r.MaxAvgLatencyMs,
+			TimeoutThresholdMs: r.TimeoutThresholdMs,
+			RecoverRate:        r.RecoverRate,
+			TriggerMode:        r.TriggerMode,
+			ActionType:         r.ActionType,
+			DegradeWeight:      r.DegradeWeight,
+			CooldownSeconds:    r.CooldownSeconds,
+			HalfOpenProbes:     r.HalfOpenProbes,
+			AutoRecover:        r.AutoRecover == 1,
+			NotifyEnabled:      r.NotifyEnabled == 1,
 		})
 	}
 	return out

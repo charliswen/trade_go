@@ -6,7 +6,7 @@ import {
   parseCircuitAuditEvent,
   formatCircuitCsv,
   matchesCircuitAuditEvent,
-} from '../src/components/channels/circuitView.ts';
+} from '../../../web/admin/src/components/channels/circuitView.ts';
 
 test('monitor filters count all states and sort by severity without mutating the snapshot', () => {
   const rows = [

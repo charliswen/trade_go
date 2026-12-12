@@ -1,4 +1,4 @@
-package merchantdto
+package merchantdto_test
 
 import (
 	"encoding/json"
@@ -7,6 +7,7 @@ import (
 
 	payinpb "trade_go/app/payin/rpc/pb"
 	payoutpb "trade_go/app/payout/rpc/pb"
+	"trade_go/pkg/merchantdto"
 )
 
 // TestFromPayinOrderStripsInternalSecrets 验证代收商户白名单 DTO 绝不序列化任何商业机密或内部路由/风控字段，并脱敏报错文本中的卡号。
@@ -43,7 +44,7 @@ func TestFromPayinOrderStripsInternalSecrets(t *testing.T) {
 		PlatformUserNo:   "EU261212000001",
 	}
 
-	dto := FromPayinOrder(raw)
+	dto := merchantdto.FromPayinOrder(raw)
 	if dto == nil {
 		t.Fatalf("expected non-nil dto")
 	}
@@ -104,7 +105,7 @@ func TestFromPayoutOrderStripsInternalSecrets(t *testing.T) {
 		PlatformUserNo: "EU261212000002",
 	}
 
-	dto := FromPayoutOrder(raw)
+	dto := merchantdto.FromPayoutOrder(raw)
 	if dto == nil {
 		t.Fatalf("expected non-nil dto")
 	}

@@ -10,7 +10,7 @@ import {
   settlementPreview,
   syncCurrencyConfigs,
   validateSettlement,
-} from '../src/components/merchants/merchantDetailView.ts';
+} from '../../../web/admin/src/components/merchants/merchantDetailView.ts';
 
 test('KYB summary pairs registration and tax IDs and prefers the named contact', () => {
   assert.deepEqual(kybSummary({

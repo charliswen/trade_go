@@ -56,19 +56,29 @@ jobs:
           print(f"Verified {len(md_files)} markdown files with 0 broken links.")
           '
 
-      - name: Guardrail - All *_test.go files must reside under test/
+      - name: Guardrail - Test files must reside under test/
         run: |
-          if find app pkg -name '*_test.go' | grep -q .; then
-            echo "ERROR: Found *_test.go outside test/:"
-            find app pkg -name '*_test.go'
-            exit 1
-          fi
+          git ls-files | awk '
+            !/^test\// && (/_test[.]go$/ || /[.](test|spec)[.][^\/]+$/ || /(^|\/)(__tests__|tests?|testdata)\//) {
+              print "Test file outside test/: " $0
+              invalid = 1
+            }
+            END { exit invalid }
+          '
 
       - name: Go vet
         run: go vet ./...
 
       - name: Go test with race detector
-        run: go test -race -count=1 ./test/...
+        run: python3 test/run_go_tests.py -race -count=1 ./...
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Frontend unit tests
+        run: node --test test/web/admin/*.test.mjs
 
       - name: Build all services & jobs
         run: |

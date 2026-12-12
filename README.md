@@ -78,6 +78,11 @@ trade_go/
 └── README.md
 ```
 
+## 测试
+
+- `make test` 运行全部 Go 测试（需要 Python 3，启用竞态检测）。依赖包内实现的测试存放在 `test/_packages/`，运行时由 Go overlay 映射回原包。
+- `make test-web` 运行 `test/web/admin/` 中的前端测试（使用 Node.js 24）。
+
 ## 文档导航
 
 ### 产品需求与工程开发

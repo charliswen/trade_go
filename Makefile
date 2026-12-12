@@ -1,16 +1,19 @@
 SHELL := /bin/zsh
 GO ?= /usr/local/go/bin/go
+NODE ?= node
+PYTHON ?= python3
 GOCTL ?= /opt/homebrew/bin/goctl
 STYLE := go_zero
 
 DATABASES := trade_merchant trade_channel trade_ledger trade_payin trade_payout trade_risk trade_notify trade_im trade_analytics trade_ops
 
-.PHONY: help tidy test vet fmt build-all build-admin-api run-admin-api gen-model gen-all-models gen-rpc up down
+.PHONY: help tidy test test-web vet fmt build-all build-admin-api run-admin-api gen-model gen-all-models gen-rpc up down
 
 help:
 	@echo "trade_go 常用命令："
 	@echo "  make tidy                     # 整理 go.mod / go.sum"
-	@echo "  make test                     # 运行全仓单元测试"
+	@echo "  make test                     # 运行全仓 Go 测试（含竞态检测）"
+	@echo "  make test-web                 # 运行前端单元测试"
 	@echo "  make vet                      # 运行 go vet 静态检查"
 	@echo "  make build-all                # 编译 admin_api 与首批 RPC 服务到 bin/"
 	@echo "  make run-admin-api            # 本地启动 admin_api (127.0.0.1:18090)"
@@ -23,7 +26,10 @@ tidy:
 	$(GO) mod tidy
 
 test:
-	$(GO) test -race -count=1 ./test/...
+	GO="$(GO)" $(PYTHON) test/run_go_tests.py -race -count=1 ./...
+
+test-web:
+	$(NODE) --test test/web/admin/*.test.mjs
 
 vet:
 	$(GO) vet ./...

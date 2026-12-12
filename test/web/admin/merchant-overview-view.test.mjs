@@ -6,7 +6,7 @@ import {
   isZeroAmount,
   prioritizeCurrency,
   reserveTooltip,
-} from '../src/components/merchants/merchantOverviewView.ts';
+} from '../../../web/admin/src/components/merchants/merchantOverviewView.ts';
 
 test('amounts group integers and keep all significant decimal digits without numeric coercion', () => {
   assert.equal(formatAmount('900719925474099312345.123456000'), '900,719,925,474,099,312,345.123456');

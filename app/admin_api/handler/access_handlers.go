@@ -629,6 +629,7 @@ func upsertPayoutMerchantPolicyHandler(svcCtx *svc.ServiceContext) http.HandlerF
 		ConfirmRemind2Min      uint32 `json:"confirm_remind_2_min"`
 		ConfirmTimeoutMin      uint32 `json:"confirm_timeout_min"`
 		UnclaimedEnabled       bool   `json:"unclaimed_enabled"`
+		AllowEmptyMemberId     bool   `json:"allow_empty_member_id"`
 		ApiVersion             string `json:"api_version"`
 		Remark                 string `json:"remark"`
 	}
@@ -649,6 +650,7 @@ func upsertPayoutMerchantPolicyHandler(svcCtx *svc.ServiceContext) http.HandlerF
 			ConfirmRemind_2Min:     body.ConfirmRemind2Min,
 			ConfirmTimeoutMin:      body.ConfirmTimeoutMin,
 			UnclaimedEnabled:       body.UnclaimedEnabled,
+			AllowEmptyMemberId:     body.AllowEmptyMemberId,
 			ApiVersion:             body.ApiVersion,
 			Remark:                 body.Remark,
 			OperatorId:             operatorAccountID(ac),

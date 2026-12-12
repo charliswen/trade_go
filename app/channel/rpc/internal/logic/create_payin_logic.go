@@ -15,6 +15,7 @@ import (
 	"trade_go/app/channel/rpc/internal/svc"
 	"trade_go/app/channel/rpc/pb"
 	"trade_go/pkg/money"
+	"trade_go/pkg/userprofile"
 )
 
 // CreatePayinLogic 负责路由到对应上游适配器发起代收下单，并完整记录 T1~T4 分段耗时与脱敏报文到 t_channel_payin_log。
@@ -52,6 +53,28 @@ func (l *CreatePayinLogic) CreatePayin(in *pb.CreatePayinReq) (*pb.CreatePayinRe
 	}
 	t2 := time.Now().UTC()
 
+	// 查询通道用户绑定复用或补全标准化付款人资料（同平台用户同通道同子商户优先复用已建档上游编号与资料快照）
+	chKey := strings.TrimSpace(in.ChannelCode)
+	if chKey == "" {
+		chKey = targetCode
+	}
+	resolvedProfile, cachedUpstreamUserID, reusedBinding := resolveChannelUser(
+		l.ctx, l.svcCtx, 1, chKey, in.AccountCode, in.PlatformUserNo, in.OrderNo,
+		userprofile.Profile{
+			FirstName:   in.PayerFirstName,
+			LastName:    in.PayerLastName,
+			FullName:    in.PayerName,
+			Email:       in.PayerEmail,
+			Phone:       in.PayerPhone,
+			CountryCode: strings.ToUpper(in.CountryCode),
+			State:       in.PayerState,
+			City:        in.PayerCity,
+			Street1:     in.PayerStreet1,
+			PostalCode:  in.PayerPostalCode,
+			Birthday:    in.PayerBirthday,
+		},
+	)
+
 	// 仅传入自定义通道/账号编码，由 Dispatcher 自动查库、校验启用状态、解密密钥并路由到对应适配器
 	resp, callErr := l.svcCtx.Dispatcher.CreatePayin(l.ctx, targetCode, adapter.PayinRequest{
 		OrderNo:     in.OrderNo,
@@ -60,9 +83,29 @@ func (l *CreatePayinLogic) CreatePayin(in *pb.CreatePayinReq) (*pb.CreatePayinRe
 		Currency:    strings.ToUpper(in.Currency),
 		MinorUnit:   in.MinorUnit,
 		Amount:      amt,
+		Subject:     in.Subject,
 		ClientIP:    in.ClientIp,
 		ReturnURL:   in.ReturnUrl,
 		NotifyURL:   in.NotifyUrl,
+		Payer: &adapter.PayerInfo{
+			UserID:         in.MerchantUserId,
+			PlatformUserNo: in.PlatformUserNo,
+			UpstreamUserID: cachedUpstreamUserID,
+			FirstName:      resolvedProfile.FirstName,
+			LastName:       resolvedProfile.LastName,
+			FullName:       resolvedProfile.FullName,
+			Email:          resolvedProfile.Email,
+			Phone:          resolvedProfile.Phone,
+			Birthday:       resolvedProfile.Birthday,
+			BillingAddress: &adapter.AddressInfo{
+				Country:    resolvedProfile.CountryCode,
+				State:      resolvedProfile.State,
+				City:       resolvedProfile.City,
+				Street1:    resolvedProfile.Street1,
+				PostalCode: resolvedProfile.PostalCode,
+			},
+		},
+		Extra: parseExtraJSON(in.ExtraJson),
 	})
 	if grpcErr := mapAdapterErr(targetCode, callErr); grpcErr != nil {
 		return nil, grpcErr
@@ -76,6 +119,7 @@ func (l *CreatePayinLogic) CreatePayin(in *pb.CreatePayinReq) (*pb.CreatePayinRe
 	stdStatus := adapter.StatusUnknown
 	var (
 		chOrderNo, payURL, rawCode, rawMsg, reqPayload, respPayload, errMsg string
+		upstreamUserID                                                      = cachedUpstreamUserID
 		httpStatus                                                          int64
 		adapterErr                                                          *adapter.NormalizedError
 	)
@@ -86,6 +130,15 @@ func (l *CreatePayinLogic) CreatePayin(in *pb.CreatePayinReq) (*pb.CreatePayinRe
 	} else if resp != nil {
 		chOrderNo = resp.ChannelOrderNo
 		stdStatus = resp.Status
+		if strings.TrimSpace(resp.UpstreamUserID) != "" {
+			upstreamUserID = strings.TrimSpace(resp.UpstreamUserID)
+			if !reusedBinding || upstreamUserID != cachedUpstreamUserID {
+				saveChannelUserBindingSafe(
+					l.ctx, l.Logger, l.svcCtx, 1, chKey, in.AccountCode,
+					in.PlatformUserNo, in.MerchantId, in.MerchantUserId, upstreamUserID, resolvedProfile,
+				)
+			}
+		}
 		if resp.Checkout != nil {
 			payURL = resp.Checkout.RedirectURL
 			if payURL == "" {
@@ -162,5 +215,7 @@ func (l *CreatePayinLogic) CreatePayin(in *pb.CreatePayinReq) (*pb.CreatePayinRe
 		IsFinalFail:    normErr.IsFinalFail,
 		AllowFailover:  normErr.AllowFailover,
 		I18NKey:        normErr.I18nKey,
+		UpstreamUserId: upstreamUserID,
+		PlatformUserNo: in.PlatformUserNo,
 	}, nil
 }

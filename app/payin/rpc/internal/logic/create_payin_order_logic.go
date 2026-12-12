@@ -27,6 +27,7 @@ import (
 	"trade_go/pkg/idgen"
 	"trade_go/pkg/money"
 	"trade_go/pkg/outbox"
+	"trade_go/pkg/userprofile"
 )
 
 // CreatePayinOrderLogic 编排完整代收建单流程：
@@ -59,6 +60,25 @@ func (l *CreatePayinOrderLogic) CreatePayinOrder(in *pb.CreatePayinOrderReq) (*p
 	}
 	if merchantOrderNo == "" || methodCode == "" || currency == "" {
 		return nil, status.Error(codes.InvalidArgument, "merchant_order_no, method_code and currency are required")
+	}
+	memberID := strings.TrimSpace(in.MemberId)
+	if memberID == "" {
+		recordCreateFail(l.ctx, l.svcCtx, &model.TPayinCreateFail{
+			MerchantId:      int64(in.MerchantId),
+			MerchantNo:      strings.TrimSpace(in.MerchantNo),
+			MerchantOrderNo: merchantOrderNo,
+			MethodCode:      methodCode,
+			Currency:        currency,
+			Amount:          decimal.Zero,
+			HasValidAmount:  0,
+			FailStage:       int64(statemachine.FailStageParamValidate),
+			StdErrorCode:    "MISSING_MEMBER_ID",
+			FailReason:      "member_id is required for payin",
+		})
+		return nil, status.Error(codes.InvalidArgument, "member_id is required")
+	}
+	if len(memberID) > 128 {
+		return nil, status.Error(codes.InvalidArgument, "member_id length exceeds 128")
 	}
 	amt, err := money.Parse(in.Amount)
 	if err != nil || !amt.IsPositive() {
@@ -133,7 +153,11 @@ func (l *CreatePayinOrderLogic) CreatePayinOrder(in *pb.CreatePayinOrderReq) (*p
 		if !existing.Amount.Equal(amt) || !strings.EqualFold(existing.Currency, currency) || !strings.EqualFold(existing.MethodCode, methodCode) {
 			return nil, status.Error(codes.AlreadyExists, "merchant_order_no already exists with different amount/currency/method")
 		}
-		return &pb.CreatePayinOrderResp{Order: orderToPB(existing)}, nil
+		pbOrder := orderToPB(existing)
+		if pNo, pErr := l.svcCtx.OrderModel.FindPlatformUserNoByOrderNo(l.ctx, existing.OrderNo); pErr == nil {
+			pbOrder.PlatformUserNo = pNo
+		}
+		return &pb.CreatePayinOrderResp{Order: pbOrder}, nil
 	}
 	if err != nil && !errors.Is(err, model.ErrNotFound) {
 		return nil, status.Errorf(codes.Internal, "check existing payin order: %v", err)
@@ -173,6 +197,12 @@ func (l *CreatePayinOrderLogic) CreatePayinOrder(in *pb.CreatePayinOrderReq) (*p
 		if urlErr := httpx.ValidateOutboundURL(notifyURL, httpx.OutboundURLOptionsForMode(l.svcCtx.Config.Mode, true)); urlErr != nil {
 			return nil, status.Errorf(codes.InvalidArgument, "invalid notify_url: %v", urlErr)
 		}
+	}
+
+	// 4.2 终端用户编号转换与资料合规校验/补全（商户 member_id -> 平台统一编号 platform_user_no）
+	platformUserNo, resolvedProfile, err := l.resolvePayinEndUser(merchantID, memberID, countryCode, in)
+	if err != nil {
+		return nil, err
 	}
 
 	// 4.5 事前风控评估（统一枚举 1:放行 2:强3DS 3:人工复核 4:拦截；支持超时降级策略）
@@ -375,10 +405,10 @@ func (l *CreatePayinOrderLogic) CreatePayinOrder(in *pb.CreatePayinOrderReq) (*p
 		IntegrationMode:  1,
 		ReturnUrl:        returnURL,
 		NotifyUrl:        notifyURL,
-		MemberId:         strings.TrimSpace(in.MemberId),
-		PayerName:        strings.TrimSpace(in.PayerName),
-		PayerEmail:       strings.TrimSpace(in.PayerEmail),
-		PayerPhone:       strings.TrimSpace(in.PayerPhone),
+		MemberId:         memberID,
+		PayerName:        resolvedProfile.FullName,
+		PayerEmail:       resolvedProfile.Email,
+		PayerPhone:       resolvedProfile.Phone,
 		ClientIp:         strings.TrimSpace(in.ClientIp),
 		DeviceId:         strings.TrimSpace(in.DeviceId),
 		RiskScore:        riskScore,
@@ -401,6 +431,9 @@ func (l *CreatePayinOrderLogic) CreatePayinOrder(in *pb.CreatePayinOrderReq) (*p
 	}
 	if id, idErr := res.LastInsertId(); idErr == nil {
 		order.Id = id
+	}
+	if uErr := l.svcCtx.OrderModel.UpdatePlatformUserNo(l.ctx, order, platformUserNo); uErr != nil {
+		l.Errorf("payin update platform_user_no failed order_no=%s platform_user_no=%s err=%v", order.OrderNo, platformUserNo, uErr)
 	}
 	appendOrderLog(l.ctx, l.svcCtx, &model.TPayinOrderLog{
 		OrderNo:      order.OrderNo,
@@ -468,12 +501,21 @@ func (l *CreatePayinOrderLogic) CreatePayinOrder(in *pb.CreatePayinOrderReq) (*p
 			ProductCode:       cand.ProductCode,
 			Force_3Ds:         force3DS,
 			Exempt_3Ds:        exempt3DS,
-			PayerName:         order.PayerName,
-			PayerEmail:        order.PayerEmail,
-			PayerPhone:        order.PayerPhone,
+			PayerName:         resolvedProfile.FullName,
+			PayerEmail:        resolvedProfile.Email,
+			PayerPhone:        resolvedProfile.Phone,
 			Subject:           order.Subject,
 			BillingDescriptor: billingDescriptor,
 			ExtraJson:         order.ExtraParam,
+			PlatformUserNo:    platformUserNo,
+			MerchantUserId:    memberID,
+			PayerFirstName:    resolvedProfile.FirstName,
+			PayerLastName:     resolvedProfile.LastName,
+			PayerState:        resolvedProfile.State,
+			PayerCity:         resolvedProfile.City,
+			PayerStreet1:      resolvedProfile.Street1,
+			PayerPostalCode:   resolvedProfile.PostalCode,
+			PayerBirthday:     resolvedProfile.Birthday,
 		})
 		lastCand = cand
 		lastResp = chResp
@@ -519,7 +561,9 @@ func (l *CreatePayinOrderLogic) CreatePayinOrder(in *pb.CreatePayinOrderReq) (*p
 			}); transErr != nil {
 				return nil, transErr
 			}
-			return &pb.CreatePayinOrderResp{Order: orderToPB(order)}, nil
+			pbOrder := orderToPB(order)
+			pbOrder.PlatformUserNo = platformUserNo
+			return &pb.CreatePayinOrderResp{Order: pbOrder}, nil
 		}
 
 		// 仅当上游明确终态失败且路由与错误映射都允许级联切换、且未超出策略上限时，才尝试下一个备通道
@@ -562,7 +606,9 @@ func (l *CreatePayinOrderLogic) CreatePayinOrder(in *pb.CreatePayinOrderReq) (*p
 			FailReason:      lastErr.Error(),
 			RouteSnapshot:   sql.NullString{String: string(routeJSON), Valid: true},
 		})
-		return &pb.CreatePayinOrderResp{Order: orderToPB(order)}, nil
+		pbOrder := orderToPB(order)
+		pbOrder.PlatformUserNo = platformUserNo
+		return &pb.CreatePayinOrderResp{Order: pbOrder}, nil
 	}
 
 	if lastResp != nil {
@@ -617,7 +663,71 @@ func (l *CreatePayinOrderLogic) CreatePayinOrder(in *pb.CreatePayinOrderReq) (*p
 		}
 	}
 
-	return &pb.CreatePayinOrderResp{Order: orderToPB(order)}, nil
+	pbOrder := orderToPB(order)
+	pbOrder.PlatformUserNo = platformUserNo
+	return &pb.CreatePayinOrderResp{Order: pbOrder}, nil
+}
+
+// resolvePayinEndUser 调用 merchant_rpc.ResolveEndUser 完成商户用户编号到平台统一编号（EU）的转换，
+// 并返回校验与按国家自动补全后的合规付款人资料；离线/单测未配置 MerchantRpc 时自动退化为本地确定性转换。
+func (l *CreatePayinOrderLogic) resolvePayinEndUser(
+	merchantID uint64,
+	memberID, countryCode string,
+	in *pb.CreatePayinOrderReq,
+) (string, userprofile.Profile, error) {
+	incoming := userprofile.Profile{
+		FirstName:   in.PayerFirstName,
+		LastName:    in.PayerLastName,
+		FullName:    in.PayerName,
+		Email:       in.PayerEmail,
+		Phone:       in.PayerPhone,
+		CountryCode: countryCode,
+		State:       in.PayerState,
+		City:        in.PayerCity,
+		Street1:     in.PayerStreet1,
+		PostalCode:  in.PayerPostalCode,
+		Birthday:    in.PayerBirthday,
+	}
+	if l.svcCtx.MerchantRpc != nil {
+		resp, err := l.svcCtx.MerchantRpc.ResolveEndUser(l.ctx, &merchantpb.ResolveEndUserReq{
+			MerchantId:     merchantID,
+			MerchantUserId: memberID,
+			UserSource:     1,
+			CountryCode:    countryCode,
+			FirstName:      in.PayerFirstName,
+			LastName:       in.PayerLastName,
+			FullName:       in.PayerName,
+			Email:          in.PayerEmail,
+			Phone:          in.PayerPhone,
+			State:          in.PayerState,
+			City:           in.PayerCity,
+			Street1:        in.PayerStreet1,
+			PostalCode:     in.PayerPostalCode,
+			Birthday:       in.PayerBirthday,
+		})
+		if err != nil {
+			return "", userprofile.Profile{}, status.Errorf(codes.Unavailable, "resolve merchant end user failed: %v", err)
+		}
+		if resp != nil && resp.User != nil && strings.TrimSpace(resp.User.PlatformUserNo) != "" {
+			u := resp.User
+			return u.PlatformUserNo, userprofile.Profile{
+				FirstName:   u.FirstName,
+				LastName:    u.LastName,
+				FullName:    u.FullName,
+				Email:       u.Email,
+				Phone:       u.Phone,
+				CountryCode: u.CountryCode,
+				State:       u.State,
+				City:        u.City,
+				Street1:     u.Street1,
+				PostalCode:  u.PostalCode,
+				Birthday:    u.Birthday,
+			}, nil
+		}
+	}
+	platformNo := userprofile.FallbackPlatformUserNo(merchantID, memberID)
+	norm := userprofile.Normalize(platformNo, incoming)
+	return platformNo, norm.Profile, nil
 }
 
 // validateMerchantProduct 当商户配置了代收开通产品（t_payin_merchant_product）时，校验方式开通状态及单笔限额。

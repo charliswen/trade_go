@@ -63,6 +63,11 @@ func (s *MerchantServer) VerifyMerchantAccess(ctx context.Context, in *pb.Verify
 	return l.VerifyMerchantAccess(in)
 }
 
+func (s *MerchantServer) ResolveEndUser(ctx context.Context, in *pb.ResolveEndUserReq) (*pb.ResolveEndUserResp, error) {
+	l := logic.NewResolveEndUserLogic(ctx, s.svcCtx)
+	return l.ResolveEndUser(in)
+}
+
 func (s *MerchantServer) ListReferrers(ctx context.Context, in *pb.ListReferrersReq) (*pb.ListReferrersResp, error) {
 	l := logic.NewListReferrersLogic(ctx, s.svcCtx)
 	return l.ListReferrers(in)

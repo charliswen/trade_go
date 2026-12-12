@@ -384,6 +384,15 @@ message CreatePayinReq {
   string subject = 22;
   string billing_descriptor = 23;
   string extra_json = 24;
+  string platform_user_no = 25;  // 平台统一用户编号（EU...，上传上游及绑定复用主键）
+  string merchant_user_id = 26;  // 商户原始用户编号（冗余审计）
+  string payer_first_name = 27;
+  string payer_last_name = 28;
+  string payer_state = 29;
+  string payer_city = 30;
+  string payer_street1 = 31;
+  string payer_postal_code = 32;
+  string payer_birthday = 33;
 }
 
 message CreatePayinResp {
@@ -399,6 +408,8 @@ message CreatePayinResp {
   bool is_final_fail = 10;   // 是否明确终态失败
   bool allow_failover = 11;  // 是否允许级联切备通道
   string i18n_key = 12;      // 多语言错误提示 Key
+  string upstream_user_id = 13; // 上游返回或命中的用户编号
+  string platform_user_no = 14; // 平台统一用户编号
 }
 
 // Coarse-grained standard payout dispatch RPC called by payout-rpc.
@@ -428,6 +439,15 @@ message CreatePayoutReq {
   string payee_phone = 23;
   string payee_email = 24;
   string extra_json = 25;
+  string platform_user_no = 26;  // 平台统一用户编号（EU...，上传上游及绑定复用主键）
+  string merchant_user_id = 27;  // 商户原始用户编号（老商户未传时为收款账号兜底号）
+  string payee_first_name = 28;
+  string payee_last_name = 29;
+  string payee_state = 30;
+  string payee_city = 31;
+  string payee_street1 = 32;
+  string payee_postal_code = 33;
+  string payee_birthday = 34;
 }
 
 message CreatePayoutResp {
@@ -450,6 +470,8 @@ message CreatePayoutResp {
   string mapped_bank_code = 17; // 经 t_channel_bank 自动转换后的上游银行码
   string success_amount = 18;   // 同步返回 PARTIAL_SUCCESS / SUCCESS 时的实际成功金额（decimal 字符串）
   string failed_amount = 19;    // 同步返回 PARTIAL_SUCCESS 时的失败金额（decimal 字符串）
+  string upstream_user_id = 20; // 上游返回或命中的受益人/用户编号
+  string platform_user_no = 21; // 平台统一用户编号
 }
 
 // Callback parsing RPC called by webhook edge gateway.

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"strings"
 
 	"github.com/shopspring/decimal"
 	"github.com/zeromicro/go-zero/core/stores/cache"
@@ -22,10 +23,21 @@ type (
 		IncrementRefundedAmountCAS(ctx context.Context, order *TPayinOrder, delta decimal.Decimal) (bool, error)
 		// IncrementDisputedAmountCAS 原子累加正式拒付金额并淘汰行缓存。
 		IncrementDisputedAmountCAS(ctx context.Context, order *TPayinOrder, delta decimal.Decimal) (bool, error)
+		// UpdatePlatformUserNo 写入代收单关联的平台统一用户编号（platform_user_no）并同步淘汰行缓存。
+		UpdatePlatformUserNo(ctx context.Context, order *TPayinOrder, platformUserNo string) error
+		// FindPlatformUserNoByOrderNo 按平台代收单号查询对应的平台统一用户编号。
+		FindPlatformUserNoByOrderNo(ctx context.Context, orderNo string) (string, error)
+		// FindPlatformUserNoMapByOrderNos 批量按平台代收单号查询对应的平台统一用户编号。
+		FindPlatformUserNoMapByOrderNos(ctx context.Context, orderNos []string) (map[string]string, error)
 	}
 
 	customTPayinOrderModel struct {
 		*defaultTPayinOrderModel
+	}
+
+	payinPlatformUserRow struct {
+		OrderNo        string `db:"order_no"`
+		PlatformUserNo string `db:"platform_user_no"`
 	}
 )
 
@@ -112,4 +124,53 @@ func (m *customTPayinOrderModel) IncrementDisputedAmountCAS(ctx context.Context,
 		return false, err
 	}
 	return affected == 1, nil
+}
+
+// UpdatePlatformUserNo 更新代收订单表上的平台统一用户编号（EU 前缀）并淘汰行缓存。
+func (m *customTPayinOrderModel) UpdatePlatformUserNo(ctx context.Context, order *TPayinOrder, platformUserNo string) error {
+	if order == nil || order.Id == 0 || platformUserNo == "" {
+		return nil
+	}
+	query := fmt.Sprintf("UPDATE %s SET `platform_user_no` = ? WHERE `id` = ?", m.table)
+	_, err := m.ExecCtx(ctx, func(ctx context.Context, conn sqlx.SqlConn) (sql.Result, error) {
+		return conn.ExecCtx(ctx, query, platformUserNo, order.Id)
+	}, m.cacheKeys(order)...)
+	return err
+}
+
+// FindPlatformUserNoByOrderNo 按平台代收单号读取平台统一用户编号（旧数据为空串）。
+func (m *customTPayinOrderModel) FindPlatformUserNoByOrderNo(ctx context.Context, orderNo string) (string, error) {
+	var platformUserNo string
+	query := fmt.Sprintf("SELECT `platform_user_no` FROM %s WHERE `order_no` = ? LIMIT 1", m.table)
+	err := m.QueryRowNoCacheCtx(ctx, &platformUserNo, query, orderNo)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return "", nil
+		}
+		return "", err
+	}
+	return platformUserNo, nil
+}
+
+// FindPlatformUserNoMapByOrderNos 批量按平台代收单号查询 platform_user_no 映射，供列表分页回填使用。
+func (m *customTPayinOrderModel) FindPlatformUserNoMapByOrderNos(ctx context.Context, orderNos []string) (map[string]string, error) {
+	out := make(map[string]string, len(orderNos))
+	if len(orderNos) == 0 {
+		return out, nil
+	}
+	holders := make([]string, len(orderNos))
+	args := make([]any, len(orderNos))
+	for i, no := range orderNos {
+		holders[i] = "?"
+		args[i] = no
+	}
+	query := fmt.Sprintf("SELECT `order_no`, `platform_user_no` FROM %s WHERE `order_no` IN (%s)", m.table, strings.Join(holders, ","))
+	var rows []payinPlatformUserRow
+	if err := m.QueryRowsNoCacheCtx(ctx, &rows, query, args...); err != nil {
+		return out, err
+	}
+	for _, r := range rows {
+		out[r.OrderNo] = r.PlatformUserNo
+	}
+	return out, nil
 }

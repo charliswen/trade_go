@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"strings"
 
 	"github.com/shopspring/decimal"
 	"github.com/zeromicro/go-zero/core/stores/cache"
@@ -13,17 +14,29 @@ import (
 var _ TPayoutOrderModel = (*customTPayoutOrderModel)(nil)
 
 type (
-	// TPayoutOrderModel 扩展代付主订单表的原子状态机 CAS 与部分成功退回防超退更新方法。
+	// TPayoutOrderModel 扩展代付主订单表的原子状态机 CAS、用户身份字段读写与部分成功退回防超退更新方法。
 	TPayoutOrderModel interface {
 		tPayoutOrderModel
 		// UpdateStatusCAS 以当前状态为乐观锁条件原子推进代付状态并同步淘汰三组行缓存，返回是否命中更新。
 		UpdateStatusCAS(ctx context.Context, order *TPayoutOrder, expectedStatus int64) (bool, error)
 		// RecordPartialRefundCAS 原子累加部分成功已退金额并扣减待退余额（防并发超退）且淘汰行缓存。
 		RecordPartialRefundCAS(ctx context.Context, order *TPayoutOrder, refundDelta decimal.Decimal, finalRefundStatus int64) (bool, error)
+		// UpdateUserIdentity 写入代付订单关联的商户用户编号（或收款账号兜底号）与平台统一用户编号并淘汰行缓存。
+		UpdateUserIdentity(ctx context.Context, order *TPayoutOrder, memberID, platformUserNo string) error
+		// FindUserIdentityByOrderNo 按平台代付单号查询关联的 member_id 与 platform_user_no。
+		FindUserIdentityByOrderNo(ctx context.Context, orderNo string) (memberID, platformUserNo string, err error)
+		// FindUserIdentityMapByOrderNos 批量按平台代付单号查询关联的 member_id 与 platform_user_no。
+		FindUserIdentityMapByOrderNos(ctx context.Context, orderNos []string) (map[string][2]string, error)
 	}
 
 	customTPayoutOrderModel struct {
 		*defaultTPayoutOrderModel
+	}
+
+	payoutUserIdentityRow struct {
+		OrderNo        string `db:"order_no"`
+		MemberId       string `db:"member_id"`
+		PlatformUserNo string `db:"platform_user_no"`
 	}
 )
 
@@ -97,4 +110,53 @@ func (m *customTPayoutOrderModel) RecordPartialRefundCAS(ctx context.Context, or
 		return false, err
 	}
 	return affected == 1, nil
+}
+
+// UpdateUserIdentity 写入代付订单的商户用户编号与平台统一用户编号（EU 前缀）并淘汰行缓存。
+func (m *customTPayoutOrderModel) UpdateUserIdentity(ctx context.Context, order *TPayoutOrder, memberID, platformUserNo string) error {
+	if order == nil || order.Id == 0 {
+		return nil
+	}
+	query := fmt.Sprintf("UPDATE %s SET `member_id` = ?, `platform_user_no` = ? WHERE `id` = ?", m.table)
+	_, err := m.ExecCtx(ctx, func(ctx context.Context, conn sqlx.SqlConn) (sql.Result, error) {
+		return conn.ExecCtx(ctx, query, memberID, platformUserNo, order.Id)
+	}, m.cacheKeys(order)...)
+	return err
+}
+
+// FindUserIdentityByOrderNo 按平台代付单号查询 member_id 与 platform_user_no（旧记录返回空串）。
+func (m *customTPayoutOrderModel) FindUserIdentityByOrderNo(ctx context.Context, orderNo string) (string, string, error) {
+	var row payoutUserIdentityRow
+	query := fmt.Sprintf("SELECT `order_no`, `member_id`, `platform_user_no` FROM %s WHERE `order_no` = ? LIMIT 1", m.table)
+	err := m.QueryRowNoCacheCtx(ctx, &row, query, orderNo)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return "", "", nil
+		}
+		return "", "", err
+	}
+	return row.MemberId, row.PlatformUserNo, nil
+}
+
+// FindUserIdentityMapByOrderNos 批量按平台代付单号查询 [member_id, platform_user_no]，供列表分页回填使用。
+func (m *customTPayoutOrderModel) FindUserIdentityMapByOrderNos(ctx context.Context, orderNos []string) (map[string][2]string, error) {
+	out := make(map[string][2]string, len(orderNos))
+	if len(orderNos) == 0 {
+		return out, nil
+	}
+	holders := make([]string, len(orderNos))
+	args := make([]any, len(orderNos))
+	for i, no := range orderNos {
+		holders[i] = "?"
+		args[i] = no
+	}
+	query := fmt.Sprintf("SELECT `order_no`, `member_id`, `platform_user_no` FROM %s WHERE `order_no` IN (%s)", m.table, strings.Join(holders, ","))
+	var rows []payoutUserIdentityRow
+	if err := m.QueryRowsNoCacheCtx(ctx, &rows, query, args...); err != nil {
+		return out, err
+	}
+	for _, r := range rows {
+		out[r.OrderNo] = [2]string{r.MemberId, r.PlatformUserNo}
+	}
+	return out, nil
 }

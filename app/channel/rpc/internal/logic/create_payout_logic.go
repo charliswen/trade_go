@@ -15,6 +15,7 @@ import (
 	"trade_go/app/channel/rpc/internal/svc"
 	"trade_go/app/channel/rpc/pb"
 	"trade_go/pkg/money"
+	"trade_go/pkg/userprofile"
 )
 
 // CreatePayoutLogic 负责调用上游适配器发起代付出款，并记录 T1~T4 分段耗时与脱敏报文到 t_channel_payout_log。
@@ -55,6 +56,32 @@ func (l *CreatePayoutLogic) CreatePayout(in *pb.CreatePayoutReq) (*pb.CreatePayo
 	// 派发前通过 t_channel_bank 自动将平台标准银行码转换为上游渠道银行码
 	mappedBankCode := resolveUpstreamBankCode(l.ctx, l.svcCtx, in.ChannelCode, in.CountryCode, in.BankCode)
 
+	// 查询通道用户绑定复用或补全标准化收款人资料（如已缓存上游受益人编号则优先复用，免重复建档）
+	chKey := strings.TrimSpace(in.ChannelCode)
+	if chKey == "" {
+		chKey = targetCode
+	}
+	resolvedProfile, cachedUpstreamUserID, reusedBinding := resolveChannelUser(
+		l.ctx, l.svcCtx, 2, chKey, in.AccountCode, in.PlatformUserNo, in.OrderNo,
+		userprofile.Profile{
+			FirstName:   in.PayeeFirstName,
+			LastName:    in.PayeeLastName,
+			FullName:    in.AccountName,
+			Email:       in.PayeeEmail,
+			Phone:       in.PayeePhone,
+			CountryCode: strings.ToUpper(in.CountryCode),
+			State:       in.PayeeState,
+			City:        in.PayeeCity,
+			Street1:     in.PayeeStreet1,
+			PostalCode:  in.PayeePostalCode,
+			Birthday:    in.PayeeBirthday,
+		},
+	)
+	accountName := strings.TrimSpace(in.AccountName)
+	if accountName == "" {
+		accountName = resolvedProfile.FullName
+	}
+
 	// 仅传入自定义通道/账号编码，由 Dispatcher 自动查库、校验启用状态、解密密钥并路由到对应适配器
 	resp, callErr := l.svcCtx.Dispatcher.CreatePayout(l.ctx, targetCode, adapter.PayoutRequest{
 		OrderNo:     in.OrderNo,
@@ -65,17 +92,31 @@ func (l *CreatePayoutLogic) CreatePayout(in *pb.CreatePayoutReq) (*pb.CreatePayo
 		Amount:      amt,
 		NotifyURL:   in.NotifyUrl,
 		Beneficiary: adapter.BeneficiaryInfo{
-			AccountType: in.PayeeType,
-			BankCode:    mappedBankCode,
-			BankName:    in.BankName,
-			BranchName:  in.BankBranch,
-			AccountNo:   in.AccountNo,
-			AccountName: in.AccountName,
-			SWIFT:       in.SwiftBic,
-			RoutingCode: in.RoutingNo,
-			Phone:       in.PayeePhone,
-			Email:       in.PayeeEmail,
+			UserID:         in.MerchantUserId,
+			PlatformUserNo: in.PlatformUserNo,
+			UpstreamUserID: cachedUpstreamUserID,
+			AccountType:    in.PayeeType,
+			BankCode:       mappedBankCode,
+			BankName:       in.BankName,
+			BranchName:     in.BankBranch,
+			AccountNo:      in.AccountNo,
+			AccountName:    accountName,
+			FirstName:      resolvedProfile.FirstName,
+			LastName:       resolvedProfile.LastName,
+			SWIFT:          in.SwiftBic,
+			RoutingCode:    in.RoutingNo,
+			Phone:          resolvedProfile.Phone,
+			Email:          resolvedProfile.Email,
+			Birthday:       resolvedProfile.Birthday,
+			Address: &adapter.AddressInfo{
+				Country:    resolvedProfile.CountryCode,
+				State:      resolvedProfile.State,
+				City:       resolvedProfile.City,
+				Street1:    resolvedProfile.Street1,
+				PostalCode: resolvedProfile.PostalCode,
+			},
 		},
+		Extra: parseExtraJSON(in.ExtraJson),
 	})
 	if grpcErr := mapAdapterErr(targetCode, callErr); grpcErr != nil {
 		return nil, grpcErr
@@ -90,6 +131,7 @@ func (l *CreatePayoutLogic) CreatePayout(in *pb.CreatePayoutReq) (*pb.CreatePayo
 		chOrderNo, rawCode, rawMsg, reqPayload, respPayload, errMsg string
 		bankRefNo, claimURL, claimToken                             string
 		successAmtStr, failedAmtStr                                 string
+		upstreamUserID                                              = cachedUpstreamUserID
 		unclaimed, cancelable                                       bool
 		httpStatus                                                  int64
 		adapterErr                                                  *adapter.NormalizedError
@@ -106,6 +148,15 @@ func (l *CreatePayoutLogic) CreatePayout(in *pb.CreatePayoutReq) (*pb.CreatePayo
 		claimToken = resp.ClaimToken
 		unclaimed = resp.Unclaimed
 		cancelable = resp.Cancelable
+		if strings.TrimSpace(resp.UpstreamUserID) != "" {
+			upstreamUserID = strings.TrimSpace(resp.UpstreamUserID)
+			if !reusedBinding || upstreamUserID != cachedUpstreamUserID {
+				saveChannelUserBindingSafe(
+					l.ctx, l.Logger, l.svcCtx, 2, chKey, in.AccountCode,
+					in.PlatformUserNo, in.MerchantId, in.MerchantUserId, upstreamUserID, resolvedProfile,
+				)
+			}
+		}
 		if resp.SuccessAmount.IsPositive() {
 			successAmtStr = resp.SuccessAmount.String()
 		}
@@ -188,5 +239,7 @@ func (l *CreatePayoutLogic) CreatePayout(in *pb.CreatePayoutReq) (*pb.CreatePayo
 		MappedBankCode:  mappedBankCode,
 		SuccessAmount:   successAmtStr,
 		FailedAmount:    failedAmtStr,
+		UpstreamUserId:  upstreamUserID,
+		PlatformUserNo:  in.PlatformUserNo,
 	}, nil
 }

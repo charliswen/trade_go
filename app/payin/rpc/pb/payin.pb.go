@@ -65,6 +65,7 @@ type PayinOrderInfo struct {
 	ClientIp         string                 `protobuf:"bytes,40,opt,name=client_ip,json=clientIp,proto3" json:"client_ip,omitempty"`                        // 消费者客户端IP
 	FeeRuleSnapshot  string                 `protobuf:"bytes,41,opt,name=fee_rule_snapshot,json=feeRuleSnapshot,proto3" json:"fee_rule_snapshot,omitempty"` // 收费规则快照
 	AgentCommission  string                 `protobuf:"bytes,42,opt,name=agent_commission,json=agentCommission,proto3" json:"agent_commission,omitempty"`   // 代理商总分润快照
+	PlatformUserNo   string                 `protobuf:"bytes,43,opt,name=platform_user_no,json=platformUserNo,proto3" json:"platform_user_no,omitempty"`    // 平台统一用户编号（EU...）
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
 }
@@ -393,6 +394,13 @@ func (x *PayinOrderInfo) GetAgentCommission() string {
 	return ""
 }
 
+func (x *PayinOrderInfo) GetPlatformUserNo() string {
+	if x != nil {
+		return x.PlatformUserNo
+	}
+	return ""
+}
+
 type CreatePayinOrderReq struct {
 	state           protoimpl.MessageState `protogen:"open.v1"`
 	TraceId         string                 `protobuf:"bytes,1,opt,name=trace_id,json=traceId,proto3" json:"trace_id,omitempty"`
@@ -418,8 +426,15 @@ type CreatePayinOrderReq struct {
 	T1UnixMs        int64                  `protobuf:"varint,21,opt,name=t1_unix_ms,json=t1UnixMs,proto3" json:"t1_unix_ms,omitempty"`
 	GroupIds        []uint64               `protobuf:"varint,22,rep,packed,name=group_ids,json=groupIds,proto3" json:"group_ids,omitempty"`
 	AgentChain      []uint64               `protobuf:"varint,23,rep,packed,name=agent_chain,json=agentChain,proto3" json:"agent_chain,omitempty"`
-	CardBin         string                 `protobuf:"bytes,24,opt,name=card_bin,json=cardBin,proto3" json:"card_bin,omitempty"`                         // 可选：卡 BIN（前 6~8 位，供卡 BIN 路由与事前风控使用）
-	CardFingerprint string                 `protobuf:"bytes,25,opt,name=card_fingerprint,json=cardFingerprint,proto3" json:"card_fingerprint,omitempty"` // 可选：脱敏卡指纹（禁止传明文 PAN）
+	CardBin         string                 `protobuf:"bytes,24,opt,name=card_bin,json=cardBin,proto3" json:"card_bin,omitempty"`                           // 可选：卡 BIN（前 6~8 位，供卡 BIN 路由与事前风控使用）
+	CardFingerprint string                 `protobuf:"bytes,25,opt,name=card_fingerprint,json=cardFingerprint,proto3" json:"card_fingerprint,omitempty"`   // 可选：脱敏卡指纹（禁止传明文 PAN）
+	PayerFirstName  string                 `protobuf:"bytes,26,opt,name=payer_first_name,json=payerFirstName,proto3" json:"payer_first_name,omitempty"`    // 可选：付款人名
+	PayerLastName   string                 `protobuf:"bytes,27,opt,name=payer_last_name,json=payerLastName,proto3" json:"payer_last_name,omitempty"`       // 可选：付款人姓
+	PayerState      string                 `protobuf:"bytes,28,opt,name=payer_state,json=payerState,proto3" json:"payer_state,omitempty"`                  // 可选：付款人省/州
+	PayerCity       string                 `protobuf:"bytes,29,opt,name=payer_city,json=payerCity,proto3" json:"payer_city,omitempty"`                     // 可选：付款人城市
+	PayerStreet1    string                 `protobuf:"bytes,30,opt,name=payer_street1,json=payerStreet1,proto3" json:"payer_street1,omitempty"`            // 可选：付款人街道地址
+	PayerPostalCode string                 `protobuf:"bytes,31,opt,name=payer_postal_code,json=payerPostalCode,proto3" json:"payer_postal_code,omitempty"` // 可选：付款人邮编
+	PayerBirthday   string                 `protobuf:"bytes,32,opt,name=payer_birthday,json=payerBirthday,proto3" json:"payer_birthday,omitempty"`         // 可选：付款人出生日期（YYYY-MM-DD）
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
@@ -625,6 +640,55 @@ func (x *CreatePayinOrderReq) GetCardBin() string {
 func (x *CreatePayinOrderReq) GetCardFingerprint() string {
 	if x != nil {
 		return x.CardFingerprint
+	}
+	return ""
+}
+
+func (x *CreatePayinOrderReq) GetPayerFirstName() string {
+	if x != nil {
+		return x.PayerFirstName
+	}
+	return ""
+}
+
+func (x *CreatePayinOrderReq) GetPayerLastName() string {
+	if x != nil {
+		return x.PayerLastName
+	}
+	return ""
+}
+
+func (x *CreatePayinOrderReq) GetPayerState() string {
+	if x != nil {
+		return x.PayerState
+	}
+	return ""
+}
+
+func (x *CreatePayinOrderReq) GetPayerCity() string {
+	if x != nil {
+		return x.PayerCity
+	}
+	return ""
+}
+
+func (x *CreatePayinOrderReq) GetPayerStreet1() string {
+	if x != nil {
+		return x.PayerStreet1
+	}
+	return ""
+}
+
+func (x *CreatePayinOrderReq) GetPayerPostalCode() string {
+	if x != nil {
+		return x.PayerPostalCode
+	}
+	return ""
+}
+
+func (x *CreatePayinOrderReq) GetPayerBirthday() string {
+	if x != nil {
+		return x.PayerBirthday
 	}
 	return ""
 }
@@ -7406,7 +7470,7 @@ var File_app_payin_rpc_payin_proto protoreflect.FileDescriptor
 
 const file_app_payin_rpc_payin_proto_rawDesc = "" +
 	"\n" +
-	"\x19app/payin/rpc/payin.proto\x12\x05payin\"\xa5\v\n" +
+	"\x19app/payin/rpc/payin.proto\x12\x05payin\"\xcf\v\n" +
 	"\x0ePayinOrderInfo\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x19\n" +
 	"\border_no\x18\x02 \x01(\tR\aorderNo\x12*\n" +
@@ -7462,7 +7526,8 @@ const file_app_payin_rpc_payin_proto_rawDesc = "" +
 	"payerEmail\x12\x1b\n" +
 	"\tclient_ip\x18( \x01(\tR\bclientIp\x12*\n" +
 	"\x11fee_rule_snapshot\x18) \x01(\tR\x0ffeeRuleSnapshot\x12)\n" +
-	"\x10agent_commission\x18* \x01(\tR\x0fagentCommission\"\x9f\x06\n" +
+	"\x10agent_commission\x18* \x01(\tR\x0fagentCommission\x12(\n" +
+	"\x10platform_user_no\x18+ \x01(\tR\x0eplatformUserNo\"\xa9\b\n" +
 	"\x13CreatePayinOrderReq\x12\x19\n" +
 	"\btrace_id\x18\x01 \x01(\tR\atraceId\x12\x1f\n" +
 	"\vmerchant_id\x18\x02 \x01(\x04R\n" +
@@ -7501,7 +7566,16 @@ const file_app_payin_rpc_payin_proto_rawDesc = "" +
 	"\vagent_chain\x18\x17 \x03(\x04R\n" +
 	"agentChain\x12\x19\n" +
 	"\bcard_bin\x18\x18 \x01(\tR\acardBin\x12)\n" +
-	"\x10card_fingerprint\x18\x19 \x01(\tR\x0fcardFingerprint\"C\n" +
+	"\x10card_fingerprint\x18\x19 \x01(\tR\x0fcardFingerprint\x12(\n" +
+	"\x10payer_first_name\x18\x1a \x01(\tR\x0epayerFirstName\x12&\n" +
+	"\x0fpayer_last_name\x18\x1b \x01(\tR\rpayerLastName\x12\x1f\n" +
+	"\vpayer_state\x18\x1c \x01(\tR\n" +
+	"payerState\x12\x1d\n" +
+	"\n" +
+	"payer_city\x18\x1d \x01(\tR\tpayerCity\x12#\n" +
+	"\rpayer_street1\x18\x1e \x01(\tR\fpayerStreet1\x12*\n" +
+	"\x11payer_postal_code\x18\x1f \x01(\tR\x0fpayerPostalCode\x12%\n" +
+	"\x0epayer_birthday\x18  \x01(\tR\rpayerBirthday\"C\n" +
 	"\x14CreatePayinOrderResp\x12+\n" +
 	"\x05order\x18\x01 \x01(\v2\x15.payin.PayinOrderInfoR\x05order\"z\n" +
 	"\x10GetPayinOrderReq\x12\x19\n" +

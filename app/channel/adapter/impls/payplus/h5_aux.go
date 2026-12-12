@@ -211,6 +211,14 @@ func splitOptionalName(full string) (string, string) {
 	return strings.Join(parts[:len(parts)-1], " "), parts[len(parts)-1]
 }
 
+// stripDialCode 在已提供独立区号（area_code）时去除手机号前缀重复的国家区号，避免拼出 "+1-1415..."。
+func stripDialCode(digits, areaCode string) string {
+	if areaCode != "" && strings.HasPrefix(digits, areaCode) && len(digits)-len(areaCode) >= 7 {
+		return strings.TrimPrefix(digits, areaCode)
+	}
+	return digits
+}
+
 // formatH5Phone 将手机号归一化为 PayPlus H5 要求的 "+[area_code]-[phone_number]" 格式。
 func formatH5Phone(phone, country string) string {
 	raw := strings.TrimSpace(phone)
@@ -224,7 +232,8 @@ func formatH5Phone(phone, country string) string {
 	if len(digits) < 5 {
 		return ""
 	}
-	return "+" + areaCodeByCountry(country) + "-" + digits
+	areaCode := areaCodeByCountry(country)
+	return "+" + areaCode + "-" + stripDialCode(digits, areaCode)
 }
 
 func parseStringSlice(v any) []string {

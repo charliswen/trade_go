@@ -26,6 +26,7 @@ const (
 	PrefixNotifyWebhook       = "NT" // 商户 Webhook 通知任务（历史兼容前缀）
 	PrefixNotifyPayin         = "NI" // 代收域（代收/退款/预拒付/拒付）商户 Webhook 通知任务
 	PrefixNotifyPayout        = "NO" // 代付域（代付）商户 Webhook 通知任务
+	PrefixEndUser             = "EU" // 商户终端用户平台统一编号（隔离商户原始用户号，上传上游使用）
 	PrefixNotifyMock          = "MK" // 授权测试模拟回调
 	PrefixNotifyIM            = "IM" // IM 群消息投递
 	PrefixIMCommand           = "IC" // IM 群指令与审批流水

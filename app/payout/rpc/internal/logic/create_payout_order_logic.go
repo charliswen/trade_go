@@ -28,6 +28,7 @@ import (
 	"trade_go/pkg/mask"
 	"trade_go/pkg/money"
 	"trade_go/pkg/outbox"
+	"trade_go/pkg/userprofile"
 )
 
 // CreatePayoutOrderLogic 编排完整代付建单与先冻结后出款流程：
@@ -134,8 +135,13 @@ func (l *CreatePayoutOrderLogic) CreatePayoutOrder(in *pb.CreatePayoutOrderReq) 
 		if !existing.ApplyAmount.Equal(applyAmt) || !strings.EqualFold(existing.Currency, currency) || !strings.EqualFold(existing.MethodCode, methodCode) {
 			return nil, status.Error(codes.AlreadyExists, "merchant_order_no already exists with different amount/currency/method")
 		}
+		pbOrder := orderToPB(existing)
+		if mID, pNo, idErr := l.svcCtx.OrderModel.FindUserIdentityByOrderNo(l.ctx, existing.OrderNo); idErr == nil {
+			pbOrder.MemberId = mID
+			pbOrder.PlatformUserNo = pNo
+		}
 		return &pb.CreatePayoutOrderResp{
-			Order:          orderToPB(existing),
+			Order:          pbOrder,
 			RequireConfirm: int32(existing.Status) == statemachine.OrderStatusPendingConfirm,
 		}, nil
 	}
@@ -204,6 +210,45 @@ func (l *CreatePayoutOrderLogic) CreatePayoutOrder(in *pb.CreatePayoutOrderReq) 
 		}
 	}
 
+	// 4.5 终端用户编号校验与转换（默认必填；老商户策略显式开启 allow_empty_member_id 时按收款账号生成脱敏兜底号）
+	memberID := strings.TrimSpace(in.MemberId)
+	userSource := int32(1)
+	if memberID == "" {
+		allowEmptyMemberID := false
+		if policy != nil {
+			if allowed, pErr := l.svcCtx.MerchantPolicyModel.GetAllowEmptyMemberID(l.ctx, policy.Id); pErr == nil {
+				allowEmptyMemberID = allowed
+			}
+		}
+		if !allowEmptyMemberID {
+			recordCreateFail(l.ctx, l.svcCtx, &model.TPayoutCreateFail{
+				MerchantId:      int64(merchantID),
+				MerchantNo:      merchantNo,
+				MerchantOrderNo: merchantOrderNo,
+				MethodCode:      methodCode,
+				Currency:        currency,
+				Amount:          applyAmt,
+				HasValidAmount:  1,
+				FailStage:       int64(statemachine.FailStageParamValidate),
+				StdErrorCode:    "MISSING_MEMBER_ID",
+				FailReason:      "member_id is required for payout",
+			})
+			return nil, status.Error(codes.InvalidArgument, "member_id is required")
+		}
+		memberID = userprofile.FallbackMerchantUserIDByAccount(accountNo)
+		userSource = 2
+	} else if len(memberID) > 128 {
+		return nil, status.Error(codes.InvalidArgument, "member_id length exceeds 128")
+	}
+
+	platformUserNo, resolvedProfile, err := l.resolvePayoutEndUser(merchantID, memberID, userSource, countryCode, accountName, in)
+	if err != nil {
+		return nil, err
+	}
+	if accountName == "" {
+		accountName = resolvedProfile.FullName
+	}
+
 	// 5. 商户回调地址兜底与 SSRF 校验
 	notifyURL := strings.TrimSpace(in.NotifyUrl)
 	if notifyURL == "" {
@@ -244,6 +289,7 @@ func (l *CreatePayoutOrderLogic) CreatePayoutOrder(in *pb.CreatePayoutOrderReq) 
 			Amount:          applyAmt.String(),
 			ClientIp:        strings.TrimSpace(in.ClientIp),
 			DeviceId:        strings.TrimSpace(in.DeviceId),
+			MemberId:        memberID,
 			BankCode:        strings.TrimSpace(in.BankCode),
 			BankAccountHash: hashOptionalPII(accountNo),
 			PayeeNameHash:   hashOptionalPII(accountName),
@@ -468,8 +514,8 @@ func (l *CreatePayoutOrderLogic) CreatePayoutOrder(in *pb.CreatePayoutOrderReq) 
 		RoutingNo:           strings.TrimSpace(in.RoutingNo),
 		PayeeAccount:        accountNo,
 		PayeeName:           accountName,
-		PayeePhone:          strings.TrimSpace(in.PayeePhone),
-		PayeeEmail:          strings.TrimSpace(in.PayeeEmail),
+		PayeePhone:          resolvedProfile.Phone,
+		PayeeEmail:          resolvedProfile.Email,
 		ChannelCode:         primary.ChannelCode,
 		AccountCode:         primary.AccountCode,
 		ChannelProductId:    int64(primary.ProductId),
@@ -514,6 +560,9 @@ func (l *CreatePayoutOrderLogic) CreatePayoutOrder(in *pb.CreatePayoutOrderReq) 
 	}
 	if id, idErr := res.LastInsertId(); idErr == nil {
 		order.Id = id
+	}
+	if uErr := l.svcCtx.OrderModel.UpdateUserIdentity(l.ctx, order, memberID, platformUserNo); uErr != nil {
+		l.Errorf("payout update user identity failed order_no=%s platform_user_no=%s err=%v", order.OrderNo, platformUserNo, uErr)
 	}
 
 	appendOrderLog(l.ctx, l.svcCtx, &model.TPayoutOrderLog{
@@ -566,6 +615,8 @@ func (l *CreatePayoutOrderLogic) CreatePayoutOrder(in *pb.CreatePayoutOrderReq) 
 			"occurred_at":          time.Now().UTC().Format(time.RFC3339Nano),
 		})
 		pbOrder := orderToPB(order)
+		pbOrder.MemberId = memberID
+		pbOrder.PlatformUserNo = platformUserNo
 		pbOrder.RiskScore = riskScore
 		pbOrder.RiskDecision = riskDecision
 		pbOrder.RiskEvalNo = riskEvalNo
@@ -576,11 +627,18 @@ func (l *CreatePayoutOrderLogic) CreatePayoutOrder(in *pb.CreatePayoutOrderReq) 
 		}, nil
 	}
 
-	// 11. 正常派发上游代付（支持明确终态失败时安全级联切换备通道）
-	if err := dispatchPayoutToChannel(l.ctx, l.svcCtx, order, routeResp.Candidates, strings.TrimSpace(in.TraceId), in.T1UnixMs); err != nil {
+	// 11. 正常派发上游代付（支持明确终态失败时安全级联切换备通道，并透传平台统一用户编号与标准化资料）
+	userCtx := &payoutUserContext{
+		MemberID:       memberID,
+		PlatformUserNo: platformUserNo,
+		Profile:        resolvedProfile,
+	}
+	if err := dispatchPayoutToChannel(l.ctx, l.svcCtx, order, routeResp.Candidates, strings.TrimSpace(in.TraceId), in.T1UnixMs, userCtx); err != nil {
 		return nil, err
 	}
 	pbOrder := orderToPB(order)
+	pbOrder.MemberId = memberID
+	pbOrder.PlatformUserNo = platformUserNo
 	pbOrder.RiskScore = riskScore
 	pbOrder.RiskDecision = riskDecision
 	pbOrder.RiskEvalNo = riskEvalNo
@@ -588,6 +646,70 @@ func (l *CreatePayoutOrderLogic) CreatePayoutOrder(in *pb.CreatePayoutOrderReq) 
 		Order:          pbOrder,
 		RequireConfirm: false,
 	}, nil
+}
+
+// resolvePayoutEndUser 调用 merchant_rpc.ResolveEndUser 将商户用户编号（或收款账号兜底号）映射为平台统一编号（EU），
+// 并返回按目标国家校验与补全后的收款人基础资料；离线/单测未配置 MerchantRpc 时退化为本地确定性计算。
+func (l *CreatePayoutOrderLogic) resolvePayoutEndUser(
+	merchantID uint64,
+	memberID string,
+	userSource int32,
+	countryCode, accountName string,
+	in *pb.CreatePayoutOrderReq,
+) (string, userprofile.Profile, error) {
+	incoming := userprofile.Profile{
+		FirstName:   in.PayeeFirstName,
+		LastName:    in.PayeeLastName,
+		FullName:    accountName,
+		Email:       in.PayeeEmail,
+		Phone:       in.PayeePhone,
+		CountryCode: countryCode,
+		State:       in.PayeeState,
+		City:        in.PayeeCity,
+		Street1:     in.PayeeStreet1,
+		PostalCode:  in.PayeePostalCode,
+		Birthday:    in.PayeeBirthday,
+	}
+	if l.svcCtx.MerchantRpc != nil {
+		resp, err := l.svcCtx.MerchantRpc.ResolveEndUser(l.ctx, &merchantpb.ResolveEndUserReq{
+			MerchantId:     merchantID,
+			MerchantUserId: memberID,
+			UserSource:     userSource,
+			CountryCode:    countryCode,
+			FirstName:      in.PayeeFirstName,
+			LastName:       in.PayeeLastName,
+			FullName:       accountName,
+			Email:          in.PayeeEmail,
+			Phone:          in.PayeePhone,
+			State:          in.PayeeState,
+			City:           in.PayeeCity,
+			Street1:        in.PayeeStreet1,
+			PostalCode:     in.PayeePostalCode,
+			Birthday:       in.PayeeBirthday,
+		})
+		if err != nil {
+			return "", userprofile.Profile{}, status.Errorf(codes.Unavailable, "resolve payout end user failed: %v", err)
+		}
+		if resp != nil && resp.User != nil && strings.TrimSpace(resp.User.PlatformUserNo) != "" {
+			u := resp.User
+			return u.PlatformUserNo, userprofile.Profile{
+				FirstName:   u.FirstName,
+				LastName:    u.LastName,
+				FullName:    u.FullName,
+				Email:       u.Email,
+				Phone:       u.Phone,
+				CountryCode: u.CountryCode,
+				State:       u.State,
+				City:        u.City,
+				Street1:     u.Street1,
+				PostalCode:  u.PostalCode,
+				Birthday:    u.Birthday,
+			}, nil
+		}
+	}
+	platformNo := userprofile.FallbackPlatformUserNo(merchantID, memberID)
+	norm := userprofile.Normalize(platformNo, incoming)
+	return platformNo, norm.Profile, nil
 }
 
 func (l *CreatePayoutOrderLogic) validateMerchantProduct(merchantID, appID uint64, methodCode, countryCode, currency string, amt decimal.Decimal) error {

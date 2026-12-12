@@ -641,3 +641,201 @@ func TestPayPlusGroupedConfigSchemaAndTradeWays(t *testing.T) {
 		t.Fatalf("expected merged secrets to retain old_payin_key and add new_payout_key, got %s", string(sec2))
 	}
 }
+
+// TestPayPlusEndUserIdentityAndBindingReuse 验证 PayPlus 适配器的平台统一用户编号透传、E.164 手机号区号剥离，
+// 以及代付首次建档返回 UpstreamUserID、二次拉单复用缓存 UpstreamUserID 跳过受益人建档的完整链路。
+func TestPayPlusEndUserIdentityAndBindingReuse(t *testing.T) {
+	privB64, pubB64 := generateTestRSA2048(t)
+	var (
+		gotPayinUserID   string
+		gotPayinPhone    string
+		gotPayinAreaCode string
+	)
+
+	payinClient := &http.Client{
+		Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+			var env payplus.PayinEnvelope
+			if err := json.NewDecoder(r.Body).Decode(&env); err != nil {
+				t.Fatalf("decode envelope: %v", err)
+			}
+			keyHexBytes, err := pkcrypto.DecryptRSAOAEP(privB64, crypto.SHA512, env.ComponentX)
+			if err != nil {
+				t.Fatalf("decrypt componentX: %v", err)
+			}
+			plainBytes, err := payplus.DecryptAESGCMBase64(env.ComponentDelta, string(keyHexBytes))
+			if err != nil {
+				t.Fatalf("decrypt componentDelta: %v", err)
+			}
+			var reqMap map[string]any
+			_ = json.Unmarshal(plainBytes, &reqMap)
+			if acct, ok := reqMap["account_info"].(map[string]any); ok {
+				gotPayinUserID, _ = acct["merchant_user_id"].(string)
+				gotPayinPhone, _ = acct["phone"].(string)
+				gotPayinAreaCode, _ = acct["area_code"].(string)
+			}
+			respJSON, _ := json.Marshal(map[string]any{
+				"order_id":    "PP_ORD_USER_1",
+				"link":        "https://pay.payplus.net/cashier/PP_ORD_USER_1",
+				"customer_id": "PP_CUST_9001",
+			})
+			respIV, _ := pkcrypto.RandomHex(12)
+			encResp, _ := payplus.EncryptAESGCMBase64(respJSON, string(keyHexBytes), respIV)
+			return jsonHTTPResp(http.StatusOK, map[string]any{
+				"code": 200, "message": "ok", "data": map[string]any{"componentDelta": encResp},
+			}), nil
+		}),
+	}
+
+	payinAdp := payplus.NewWithHTTPClient(payinClient, func() time.Time { return time.Unix(1764840000, 0).UTC() })
+	payinCredJSON, _ := json.Marshal(map[string]any{
+		"app_id": "109001", "api_key": "pp_api_key", "client_id": "pp_client",
+		"public_key": pubB64, "domain": "https://shop.example.com",
+	})
+	payinCred := adapter.AccountCredentials{
+		ChannelCode: "PP_US", AccountCode: "PP_US_MID1",
+		APIBaseURL: "https://pay-sandbox.payplus.net", ConfigJSON: payinCredJSON, ReturnURL: "https://ret.example.com",
+	}
+
+	piResp, err := payinAdp.CreatePayin(context.Background(), payinCred, adapter.PayinRequest{
+		OrderNo: "PI_EU_01", MethodCode: "CREDIT_CARD", CountryCode: "US", Currency: "USD",
+		Amount: decimal.RequireFromString("58.00"),
+		Payer: &adapter.PayerInfo{
+			UserID:         "M_RAW_USER_42",
+			PlatformUserNo: "EU261212000001",
+			FirstName:      "Alice",
+			LastName:       "Walker",
+			FullName:       "Alice Walker",
+			Email:          "alice@example.com",
+			Phone:          "+14155551234",
+			BillingAddress: &adapter.AddressInfo{Country: "US", State: "CA", City: "San Francisco", Street1: "535 Mission St", PostalCode: "94105"},
+		},
+	})
+	if err != nil {
+		t.Fatalf("CreatePayin failed: %v", err)
+	}
+	if gotPayinUserID != "EU261212000001" {
+		t.Fatalf("expected PlatformUserNo EU261212000001 uploaded to PayPlus, got %q", gotPayinUserID)
+	}
+	if gotPayinAreaCode != "1" || gotPayinPhone != "4155551234" {
+		t.Fatalf("expected stripped US phone (area=1, phone=4155551234), got area=%q phone=%q", gotPayinAreaCode, gotPayinPhone)
+	}
+	if piResp.UpstreamUserID != "PP_CUST_9001" {
+		t.Fatalf("expected UpstreamUserID PP_CUST_9001 extracted from response, got %q", piResp.UpstreamUserID)
+	}
+
+	// 验证代付：首次创建受益人并透传 PlatformUserNo & 剥离区号后的手机号；二次拉单传入 UpstreamUserID 时彻底跳过建档请求
+	const (
+		payoutAppID  = "200087"
+		payoutAPIKey = "pp_payout_secret"
+	)
+	var (
+		beneficiaryCalls int
+		gotPayeeID       string
+		gotBenPhone      string
+		gotH5Phone       string
+		gotPayoutBenIDs  []string
+	)
+	payoutClient := &http.Client{
+		Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+			rawBody, _ := io.ReadAll(r.Body)
+			dec := json.NewDecoder(bytes.NewReader(rawBody))
+			dec.UseNumber()
+			var reqMap map[string]any
+			_ = dec.Decode(&reqMap)
+			switch r.URL.Path {
+			case "/rest/v2/beneficiaries/create":
+				beneficiaryCalls++
+				gotPayeeID, _ = reqMap["payee_id"].(string)
+				gotBenPhone, _ = reqMap["phone"].(string)
+				return jsonHTTPResp(http.StatusOK, map[string]any{
+					"code": 200, "message": "ok", "data": map[string]any{"beneficiary_id": "BEN_FIRST_99"},
+				}), nil
+			case "/rest/v2/beneficiaries/query":
+				beneficiaryCalls++
+				return jsonHTTPResp(http.StatusOK, map[string]any{"code": 404, "message": "unexpected query"}), nil
+			case "/rest/v2/payouts/paypal":
+				bid, _ := reqMap["beneficiary_id"].(string)
+				gotPayoutBenIDs = append(gotPayoutBenIDs, bid)
+				return jsonHTTPResp(http.StatusOK, map[string]any{
+					"code": 200, "message": "ok",
+					"data": map[string]any{"transaction_id": "T_PP_REUSE_" + bid, "transaction_status": "PROCESSING"},
+				}), nil
+			case "/rest/v2/h5/session/create":
+				if acct, ok := reqMap["account_info"].(map[string]any); ok {
+					gotH5Phone, _ = acct["phone"].(string)
+				}
+				return jsonHTTPResp(http.StatusOK, map[string]any{
+					"code": 200, "message": "ok",
+					"data": map[string]any{"h5Token": "H5_REUSE_1", "h5Url": "https://claim.payplus.net/H5_REUSE_1"},
+				}), nil
+			default:
+				return jsonHTTPResp(http.StatusNotFound, map[string]any{"code": 404, "message": "unknown"}), nil
+			}
+		}),
+	}
+	payoutAdp := payplus.NewWithHTTPClient(payoutClient, func() time.Time { return time.Unix(1764840000, 0).UTC() })
+	payoutCredJSON, _ := json.Marshal(map[string]any{"app_id": payoutAppID, "api_key": payoutAPIKey})
+	payoutCred := adapter.AccountCredentials{
+		ChannelCode: "PP_OUT_US", AccountCode: "PP_OUT_MID1",
+		APIBaseURL: "https://sandbox-api.payplus.net", ConfigJSON: payoutCredJSON,
+	}
+
+	// 首次代付：未传 UpstreamUserID -> 调 /rest/v2/beneficiaries/create 建档并返回 UpstreamUserID=BEN_FIRST_99
+	poFirst, err := payoutAdp.CreatePayout(context.Background(), payoutCred, adapter.PayoutRequest{
+		OrderNo: "PO_EU_01", MethodCode: "PAYPAL", CountryCode: "US", Currency: "USD",
+		Amount: decimal.RequireFromString("25.00"),
+		Beneficiary: adapter.BeneficiaryInfo{
+			UserID:         "M_RAW_USER_42",
+			PlatformUserNo: "EU261212000001",
+			AccountNo:      "alice@example.com",
+			AccountName:    "Alice Walker",
+			FirstName:      "Alice",
+			LastName:       "Walker",
+			Email:          "alice@example.com",
+			Phone:          "+14155551234",
+			Birthday:       "1992-05-12",
+			Address:        &adapter.AddressInfo{Country: "US", State: "CA", City: "San Francisco", Street1: "535 Mission St", PostalCode: "94105"},
+		},
+	})
+	if err != nil || poFirst.UpstreamUserID != "BEN_FIRST_99" || beneficiaryCalls != 1 {
+		t.Fatalf("first payout expected BEN_FIRST_99 with 1 beneficiary call, got resp=%+v calls=%d err=%v", poFirst, beneficiaryCalls, err)
+	}
+	if gotPayeeID != "EU261212000001" || gotBenPhone != "4155551234" {
+		t.Fatalf("unexpected beneficiary create args: payee_id=%q phone=%q", gotPayeeID, gotBenPhone)
+	}
+
+	// 二次代付：命中缓存传入 UpstreamUserID=BEN_FIRST_99 -> 彻底跳过受益人建档接口直接出款
+	poSecond, err := payoutAdp.CreatePayout(context.Background(), payoutCred, adapter.PayoutRequest{
+		OrderNo: "PO_EU_02", MethodCode: "PAYPAL", CountryCode: "US", Currency: "USD",
+		Amount: decimal.RequireFromString("35.00"),
+		Beneficiary: adapter.BeneficiaryInfo{
+			UserID:         "M_RAW_USER_42",
+			PlatformUserNo: "EU261212000001",
+			UpstreamUserID: "BEN_FIRST_99",
+			AccountNo:      "alice@example.com",
+			AccountName:    "Alice Walker",
+		},
+	})
+	if err != nil || poSecond.UpstreamUserID != "BEN_FIRST_99" || beneficiaryCalls != 1 {
+		t.Fatalf("second payout should reuse BEN_FIRST_99 with 0 extra beneficiary calls, got resp=%+v calls=%d err=%v", poSecond, beneficiaryCalls, err)
+	}
+	if len(gotPayoutBenIDs) != 2 || gotPayoutBenIDs[0] != "BEN_FIRST_99" || gotPayoutBenIDs[1] != "BEN_FIRST_99" {
+		t.Fatalf("expected both payouts to use BEN_FIRST_99, got %v", gotPayoutBenIDs)
+	}
+
+	// H5 代付模式：验证 E.164 手机号正确转换为 +1-4155551234（无重复国家码）
+	if _, err := payoutAdp.CreatePayout(context.Background(), payoutCred, adapter.PayoutRequest{
+		OrderNo: "PO_EU_H5", MethodCode: "APPLE_PAY", CountryCode: "US", Currency: "USD",
+		Amount: decimal.RequireFromString("15.00"),
+		Beneficiary: adapter.BeneficiaryInfo{
+			PlatformUserNo: "EU261212000001",
+			AccountName:    "Alice Walker",
+			Phone:          "+14155551234",
+		},
+	}); err != nil {
+		t.Fatalf("H5 payout failed: %v", err)
+	}
+	if gotH5Phone != "+1-4155551234" {
+		t.Fatalf("expected H5 phone +1-4155551234, got %q", gotH5Phone)
+	}
+}

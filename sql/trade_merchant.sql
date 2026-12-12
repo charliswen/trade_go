@@ -374,6 +374,33 @@ CREATE TABLE IF NOT EXISTS `t_role_permission` (
   KEY `idx_permission_id` (`permission_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='角色-权限表';
 
+CREATE TABLE IF NOT EXISTS `t_merchant_end_user` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT COMMENT '主键ID',
+  `merchant_id` bigint(20) unsigned NOT NULL COMMENT '所属商户ID',
+  `merchant_user_id` varchar(128) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '商户侧原始用户编号(单商户内唯一)',
+  `platform_user_no` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '平台统一格式用户编号(如 EU+yyMMdd+序列, 上传给上游使用)',
+  `user_source` tinyint(4) NOT NULL DEFAULT '1' COMMENT '编号来源(1:商户显式上传; 2:代付老商户开关按收款账号兜底生成)',
+  `first_name` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '名(已规范化)',
+  `last_name` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '姓(已规范化)',
+  `full_name` varchar(128) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '完整姓名(已规范化)',
+  `email` varchar(128) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '邮箱(已校验或平台补全)',
+  `phone` varchar(32) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '手机号(E.164或合规号段)',
+  `country_code` char(2) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '两位ISO国家码(大写)',
+  `state` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '省/州',
+  `city` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '城市',
+  `street1` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '详细街道地址',
+  `postal_code` varchar(32) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '邮政编码',
+  `birthday` varchar(16) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '出生日期(YYYY-MM-DD, 可选)',
+  `profile_source` tinyint(4) NOT NULL DEFAULT '1' COMMENT '资料来源(1:商户原始校验通过; 2:含平台自动补全字段)',
+  `generated_fields` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '由平台自动补全的字段名列表(逗号分隔)',
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间(UTC)',
+  `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间(UTC)',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_merchant_user` (`merchant_id`,`merchant_user_id`),
+  UNIQUE KEY `uk_platform_user_no` (`platform_user_no`),
+  KEY `idx_merchant_created` (`merchant_id`,`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='商户终端用户统一编号与标准化资料主档案表';
+
 -- ============================================================================
 -- 初始化基线种子数据（幂等 INSERT IGNORE）
 -- ============================================================================

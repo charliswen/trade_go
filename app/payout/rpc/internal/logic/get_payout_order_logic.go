@@ -55,5 +55,10 @@ func (l *GetPayoutOrderLogic) GetPayoutOrder(in *pb.GetPayoutOrderReq) (*pb.GetP
 	if in.MerchantId > 0 && uint64(order.MerchantId) != in.MerchantId {
 		return nil, status.Error(codes.PermissionDenied, "payout order does not belong to merchant")
 	}
-	return &pb.GetPayoutOrderResp{Order: orderToPB(order)}, nil
+	pbOrder := orderToPB(order)
+	if mID, pNo, idErr := l.svcCtx.OrderModel.FindUserIdentityByOrderNo(l.ctx, order.OrderNo); idErr == nil {
+		pbOrder.MemberId = mID
+		pbOrder.PlatformUserNo = pNo
+	}
+	return &pb.GetPayoutOrderResp{Order: pbOrder}, nil
 }

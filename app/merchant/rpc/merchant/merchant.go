@@ -29,6 +29,7 @@ type (
 	CreateMerchantResp              = pb.CreateMerchantResp
 	DeleteMerchantTemplateReq       = pb.DeleteMerchantTemplateReq
 	DeleteMerchantTemplateResp      = pb.DeleteMerchantTemplateResp
+	EndUserProfileInfo              = pb.EndUserProfileInfo
 	FinalizeMerchantBatchTaskReq    = pb.FinalizeMerchantBatchTaskReq
 	FinalizeMerchantBatchTaskResp   = pb.FinalizeMerchantBatchTaskResp
 	GetMerchantBatchTaskReq         = pb.GetMerchantBatchTaskReq
@@ -37,6 +38,8 @@ type (
 	GetMerchantKYBResp              = pb.GetMerchantKYBResp
 	GetMerchantReq                  = pb.GetMerchantReq
 	GetMerchantResp                 = pb.GetMerchantResp
+	GetMerchantSummaryReq           = pb.GetMerchantSummaryReq
+	GetMerchantSummaryResp          = pb.GetMerchantSummaryResp
 	IncrementTemplateUsageReq       = pb.IncrementTemplateUsageReq
 	IncrementTemplateUsageResp      = pb.IncrementTemplateUsageResp
 	InitialUserCredential           = pb.InitialUserCredential
@@ -60,16 +63,14 @@ type (
 	ListMerchantUsersResp           = pb.ListMerchantUsersResp
 	ListMerchantsReq                = pb.ListMerchantsReq
 	ListMerchantsResp               = pb.ListMerchantsResp
-	GetMerchantSummaryReq           = pb.GetMerchantSummaryReq
-	GetMerchantSummaryResp          = pb.GetMerchantSummaryResp
 	ListReferrersReq                = pb.ListReferrersReq
 	ListReferrersResp               = pb.ListReferrersResp
 	MerchantAppInfo                 = pb.MerchantAppInfo
 	MerchantBatchTaskInfo           = pb.MerchantBatchTaskInfo
 	MerchantBatchTaskItemInfo       = pb.MerchantBatchTaskItemInfo
 	MerchantConfigTemplateInfo      = pb.MerchantConfigTemplateInfo
-	MerchantCurrencyPermission      = pb.MerchantCurrencyPermission
 	MerchantCurrencyConfig          = pb.MerchantCurrencyConfig
+	MerchantCurrencyPermission      = pb.MerchantCurrencyPermission
 	MerchantGroupBrief              = pb.MerchantGroupBrief
 	MerchantGroupInfo               = pb.MerchantGroupInfo
 	MerchantInfo                    = pb.MerchantInfo
@@ -81,6 +82,8 @@ type (
 	ReferrerBindingInfo             = pb.ReferrerBindingInfo
 	ResetMerchantUserCredentialReq  = pb.ResetMerchantUserCredentialReq
 	ResetMerchantUserCredentialResp = pb.ResetMerchantUserCredentialResp
+	ResolveEndUserReq               = pb.ResolveEndUserReq
+	ResolveEndUserResp              = pb.ResolveEndUserResp
 	ReviewMerchantKYBReq            = pb.ReviewMerchantKYBReq
 	ReviewMerchantKYBResp           = pb.ReviewMerchantKYBResp
 	UnbindReferrerReq               = pb.UnbindReferrerReq
@@ -115,6 +118,7 @@ type (
 		BindReferrer(ctx context.Context, in *BindReferrerReq, opts ...grpc.CallOption) (*BindReferrerResp, error)
 		UnbindReferrer(ctx context.Context, in *UnbindReferrerReq, opts ...grpc.CallOption) (*UnbindReferrerResp, error)
 		VerifyMerchantAccess(ctx context.Context, in *VerifyMerchantAccessReq, opts ...grpc.CallOption) (*VerifyMerchantAccessResp, error)
+		ResolveEndUser(ctx context.Context, in *ResolveEndUserReq, opts ...grpc.CallOption) (*ResolveEndUserResp, error)
 		ListReferrers(ctx context.Context, in *ListReferrersReq, opts ...grpc.CallOption) (*ListReferrersResp, error)
 		CheckMerchantNo(ctx context.Context, in *CheckMerchantNoReq, opts ...grpc.CallOption) (*CheckMerchantNoResp, error)
 		UpdateMerchant(ctx context.Context, in *UpdateMerchantReq, opts ...grpc.CallOption) (*UpdateMerchantResp, error)
@@ -195,6 +199,11 @@ func (m *defaultMerchant) UnbindReferrer(ctx context.Context, in *UnbindReferrer
 func (m *defaultMerchant) VerifyMerchantAccess(ctx context.Context, in *VerifyMerchantAccessReq, opts ...grpc.CallOption) (*VerifyMerchantAccessResp, error) {
 	client := pb.NewMerchantClient(m.cli.Conn())
 	return client.VerifyMerchantAccess(ctx, in, opts...)
+}
+
+func (m *defaultMerchant) ResolveEndUser(ctx context.Context, in *ResolveEndUserReq, opts ...grpc.CallOption) (*ResolveEndUserResp, error) {
+	client := pb.NewMerchantClient(m.cli.Conn())
+	return client.ResolveEndUser(ctx, in, opts...)
 }
 
 func (m *defaultMerchant) ListReferrers(ctx context.Context, in *ListReferrersReq, opts ...grpc.CallOption) (*ListReferrersResp, error) {

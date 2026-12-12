@@ -28,6 +28,7 @@ type ServiceContext struct {
 	LoginLogModel      model.TLogMerchantLoginModel       // 商户门户登录审计日志 Model
 	StatusLogModel     model.TMerchantStatusLogModel      // 商户状态变更审计日志 Model
 	OutboxModel        model.TOutboxEventModel            // 本地事务消息表 Model
+	EndUserModel       model.TMerchantEndUserModel        // 商户终端用户主档案 Model（商户用户号 -> 平台统一号 EU）
 }
 
 // NewServiceContext 初始化 trade_merchant 数据库连接及商户域全部依赖。
@@ -55,5 +56,6 @@ func NewServiceContext(c config.Config) *ServiceContext {
 		LoginLogModel:      model.NewTLogMerchantLoginModel(conn, c.Cache),
 		StatusLogModel:     model.NewTMerchantStatusLogModel(conn, c.Cache),
 		OutboxModel:        model.NewTOutboxEventModel(conn, c.Cache),
+		EndUserModel:       model.NewTMerchantEndUserModel(conn, c.Cache),
 	}
 }

@@ -609,6 +609,25 @@ INSERT IGNORE INTO `t_currency` (`code`, `numeric_code`, `name`, `symbol`, `mino
   ('AED', '784', 'UAE Dirham', 'د.إ', 2, 1, 17),
   ('KWD', '414', 'Kuwaiti Dinar', 'KD', 3, 1, 18);
 
+CREATE TABLE IF NOT EXISTS `t_channel_user_binding` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT COMMENT '主键ID',
+  `platform_user_no` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '平台统一格式用户编号(EU...)',
+  `merchant_id` bigint(20) unsigned NOT NULL DEFAULT '0' COMMENT '归属商户ID(冗余检索)',
+  `merchant_user_id` varchar(128) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '商户原始用户编号(冗余检索)',
+  `channel_code` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '自定义上游通道编码',
+  `account_code` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '上游子商户/MID账户编码',
+  `biz_type` tinyint(4) NOT NULL DEFAULT '1' COMMENT '业务类型(1:代收; 2:代付)',
+  `upstream_user_id` varchar(128) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '上游通道返回的用户/受益人编号或Token',
+  `uploaded_profile_json` text COLLATE utf8mb4_unicode_ci COMMENT '实际上传给上游并建档成功的标准化用户信息快照(JSON, 不含敏感卡号)',
+  `status` tinyint(4) NOT NULL DEFAULT '1' COMMENT '绑定状态(1:生效可复用; 2:失效需重建)',
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间(UTC)',
+  `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间(UTC)',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_user_ch_acct_biz` (`platform_user_no`,`channel_code`,`account_code`,`biz_type`),
+  KEY `idx_merchant_user` (`merchant_id`,`merchant_user_id`),
+  KEY `idx_upstream_user` (`channel_code`,`upstream_user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='平台用户与上游通道用户编号及建档资料复用映射表';
+
 -- 常用标准支付方式种子数据
 INSERT IGNORE INTO `t_payment_method` (`method_code`, `category`, `biz_scene`, `name`, `i18n_key`, `support_refund`, `support_preauth`, `support_3ds`, `status`, `sort`) VALUES
   ('CARD_VISA',     1, 1, 'Visa',             'paymethod.card.visa',     1, 1, 1, 1, 1),

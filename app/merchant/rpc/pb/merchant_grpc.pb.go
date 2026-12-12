@@ -27,6 +27,7 @@ const (
 	Merchant_BindReferrer_FullMethodName                = "/merchant.Merchant/BindReferrer"
 	Merchant_UnbindReferrer_FullMethodName              = "/merchant.Merchant/UnbindReferrer"
 	Merchant_VerifyMerchantAccess_FullMethodName        = "/merchant.Merchant/VerifyMerchantAccess"
+	Merchant_ResolveEndUser_FullMethodName              = "/merchant.Merchant/ResolveEndUser"
 	Merchant_ListReferrers_FullMethodName               = "/merchant.Merchant/ListReferrers"
 	Merchant_CheckMerchantNo_FullMethodName             = "/merchant.Merchant/CheckMerchantNo"
 	Merchant_UpdateMerchant_FullMethodName              = "/merchant.Merchant/UpdateMerchant"
@@ -70,6 +71,7 @@ type MerchantClient interface {
 	BindReferrer(ctx context.Context, in *BindReferrerReq, opts ...grpc.CallOption) (*BindReferrerResp, error)
 	UnbindReferrer(ctx context.Context, in *UnbindReferrerReq, opts ...grpc.CallOption) (*UnbindReferrerResp, error)
 	VerifyMerchantAccess(ctx context.Context, in *VerifyMerchantAccessReq, opts ...grpc.CallOption) (*VerifyMerchantAccessResp, error)
+	ResolveEndUser(ctx context.Context, in *ResolveEndUserReq, opts ...grpc.CallOption) (*ResolveEndUserResp, error)
 	ListReferrers(ctx context.Context, in *ListReferrersReq, opts ...grpc.CallOption) (*ListReferrersResp, error)
 	CheckMerchantNo(ctx context.Context, in *CheckMerchantNoReq, opts ...grpc.CallOption) (*CheckMerchantNoResp, error)
 	UpdateMerchant(ctx context.Context, in *UpdateMerchantReq, opts ...grpc.CallOption) (*UpdateMerchantResp, error)
@@ -183,6 +185,16 @@ func (c *merchantClient) VerifyMerchantAccess(ctx context.Context, in *VerifyMer
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(VerifyMerchantAccessResp)
 	err := c.cc.Invoke(ctx, Merchant_VerifyMerchantAccess_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *merchantClient) ResolveEndUser(ctx context.Context, in *ResolveEndUserReq, opts ...grpc.CallOption) (*ResolveEndUserResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ResolveEndUserResp)
+	err := c.cc.Invoke(ctx, Merchant_ResolveEndUser_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -491,6 +503,7 @@ type MerchantServer interface {
 	BindReferrer(context.Context, *BindReferrerReq) (*BindReferrerResp, error)
 	UnbindReferrer(context.Context, *UnbindReferrerReq) (*UnbindReferrerResp, error)
 	VerifyMerchantAccess(context.Context, *VerifyMerchantAccessReq) (*VerifyMerchantAccessResp, error)
+	ResolveEndUser(context.Context, *ResolveEndUserReq) (*ResolveEndUserResp, error)
 	ListReferrers(context.Context, *ListReferrersReq) (*ListReferrersResp, error)
 	CheckMerchantNo(context.Context, *CheckMerchantNoReq) (*CheckMerchantNoResp, error)
 	UpdateMerchant(context.Context, *UpdateMerchantReq) (*UpdateMerchantResp, error)
@@ -553,6 +566,9 @@ func (UnimplementedMerchantServer) UnbindReferrer(context.Context, *UnbindReferr
 }
 func (UnimplementedMerchantServer) VerifyMerchantAccess(context.Context, *VerifyMerchantAccessReq) (*VerifyMerchantAccessResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method VerifyMerchantAccess not implemented")
+}
+func (UnimplementedMerchantServer) ResolveEndUser(context.Context, *ResolveEndUserReq) (*ResolveEndUserResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method ResolveEndUser not implemented")
 }
 func (UnimplementedMerchantServer) ListReferrers(context.Context, *ListReferrersReq) (*ListReferrersResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListReferrers not implemented")
@@ -802,6 +818,24 @@ func _Merchant_VerifyMerchantAccess_Handler(srv interface{}, ctx context.Context
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(MerchantServer).VerifyMerchantAccess(ctx, req.(*VerifyMerchantAccessReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Merchant_ResolveEndUser_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ResolveEndUserReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MerchantServer).ResolveEndUser(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Merchant_ResolveEndUser_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MerchantServer).ResolveEndUser(ctx, req.(*ResolveEndUserReq))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -1366,6 +1400,10 @@ var Merchant_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "VerifyMerchantAccess",
 			Handler:    _Merchant_VerifyMerchantAccess_Handler,
+		},
+		{
+			MethodName: "ResolveEndUser",
+			Handler:    _Merchant_ResolveEndUser_Handler,
 		},
 		{
 			MethodName: "ListReferrers",

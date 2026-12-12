@@ -65,9 +65,17 @@ func (l *ListPayoutMerchantPoliciesLogic) ListPayoutMerchantPolicies(in *pb.List
 		return nil, status.Errorf(codes.Internal, "query payout merchant policies failed: %v", err)
 	}
 
+	ids := make([]int64, 0, len(rows))
+	for i := range rows {
+		ids = append(ids, rows[i].Id)
+	}
+	allowMap, _ := l.svcCtx.MerchantPolicyModel.GetAllowEmptyMemberIDMap(l.ctx, ids)
+
 	items := make([]*pb.PayoutMerchantPolicyInfo, 0, len(rows))
 	for i := range rows {
-		items = append(items, toPayoutMerchantPolicyInfo(&rows[i]))
+		item := toPayoutMerchantPolicyInfo(&rows[i])
+		item.AllowEmptyMemberId = allowMap[rows[i].Id]
+		items = append(items, item)
 	}
 	return &pb.ListPayoutMerchantPoliciesResp{Items: items}, nil
 }

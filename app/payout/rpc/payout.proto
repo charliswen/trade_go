@@ -48,6 +48,8 @@ message PayoutOrderInfo {
   int32 risk_score = 41;    // 风控综合评分（0-99）
   int32 risk_decision = 42; // 统一风控决策（0:未检/降级 1:放行 2:强3DS 3:人工复核 4:拦截）
   string risk_eval_no = 43; // 风控评估流水号
+  string member_id = 44;        // 商户原始用户编号（或老商户收款账号兜底编号）
+  string platform_user_no = 45; // 平台统一用户编号（EU...）
 }
 
 message CreatePayoutOrderReq {
@@ -79,6 +81,14 @@ message CreatePayoutOrderReq {
   repeated uint64 group_ids = 26;
   repeated uint64 agent_chain = 27;
   string device_id = 28; // 可选：发起设备指纹（供事前风控评估）
+  string member_id = 29; // 商户用户编号（未开启老商户兼容开关时必传）
+  string payee_first_name = 30;
+  string payee_last_name = 31;
+  string payee_state = 32;
+  string payee_city = 33;
+  string payee_street1 = 34;
+  string payee_postal_code = 35;
+  string payee_birthday = 36;
 }
 
 message CreatePayoutOrderResp {
@@ -613,6 +623,7 @@ message PayoutMerchantPolicyInfo {
   string remark = 19;
   string created_at = 20;
   string updated_at = 21;
+  bool allow_empty_member_id = 22; // 是否允许代付不传用户编号（老商户兼容开关，开启时按收款账号兜底）
 }
 
 message ListPayoutMerchantPoliciesReq {
@@ -644,6 +655,7 @@ message UpsertPayoutMerchantPolicyReq {
   string api_version = 16;
   string remark = 17;
   uint64 operator_id = 18;
+  bool allow_empty_member_id = 19; // 是否允许代付不传用户编号（老商户兼容开关）
 }
 
 message UpsertPayoutMerchantPolicyResp {

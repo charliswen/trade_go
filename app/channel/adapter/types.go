@@ -278,12 +278,15 @@ type AddressInfo struct {
 
 // PayerInfo 表示代收交易的付款人信息，兼顾国际卡 3DS 风控与拉美/东南亚本地支付实名校验。
 type PayerInfo struct {
-	UserID         string       // 商户侧终端用户唯一 ID（如 partnerUserId，用于风控画像）
+	UserID         string       // 商户侧终端用户唯一 ID（原始 member_id，冗余审计）
+	PlatformUserNo string       // 平台统一格式用户编号（EU 前缀，优先作为上传上游的商户用户号）
+	UpstreamUserID string       // 已缓存的上游用户/客户编号（复用时免重复建档）
 	FirstName      string       // 名
 	LastName       string       // 姓
 	FullName       string       // 完整姓名
 	Email          string       // 邮箱
 	Phone          string       // 手机号
+	Birthday       string       // 出生日期（YYYY-MM-DD）
 	DocumentType   string       // 证件类型（如 CPF / CNPJ / CURP / NATIONAL_ID）
 	DocumentNo     string       // 证件号码
 	BillingAddress *AddressInfo // 账单地址（国际卡 AVS/3DS 常用）
@@ -371,6 +374,7 @@ type PayinResponse struct {
 	Checkout       *CheckoutAction  // 收银台动作与前端指引信息
 	CardMasked     string           // 脱敏卡号（前六后四或后四位，卡交易可选返回）
 	PaymentToken   string           // 支付令牌（MIT 复购场景可选返回）
+	UpstreamUserID string           // 上游返回的客户/用户编号（用于持久化至 t_channel_user_binding 供同用户复用）
 	Is3DS          *bool            // 是否触发 3DS（卡交易可选返回）
 	PaidAt         *time.Time       // 支付成功时间（UTC）
 	Error          *NormalizedError // 标准化错误信息（成功时可为空）
@@ -442,22 +446,27 @@ type RefundResponse struct {
 
 // BeneficiaryInfo 统一描述代付收款人账户信息，覆盖银行卡、电子钱包、PIX、UPI/IFSC、ACH 等多地区要求。
 type BeneficiaryInfo struct {
-	UserID       string       // 商户侧收款用户唯一 ID（如 partnerUserId）
-	AccountType  string       // 账户类型（如 BANK_ACCOUNT / EWALLET）
-	BankCode     string       // 收款银行编码或钱包编码（如 PIX / PayPal / 银行代码）
-	BankName     string       // 收款银行名称
-	BranchCode   string       // 支行代码（可选）
-	BranchName   string       // 支行名称（可选）
-	AccountNo    string       // 收款账号/银行卡号/钱包号/PIX Key/IBAN
-	AccountName  string       // 收款人姓名
-	IdentifyType string       // 账号/证件标识类型（如 CPF/CNPJ/PHONE/EMAIL/TURKISH_ID/ROUTING）
-	IdentifyNo   string       // 收款人证件号（可选）
-	IFSC         string       // 印度 IFSC 编码（可选）
-	SWIFT        string       // 国际电汇 SWIFT/BIC 编码（可选）
-	RoutingCode  string       // 美国 ACH Routing Number / 英国 Sort Code 等（可选）
-	Phone        string       // 收款人手机号
-	Email        string       // 收款人邮箱
-	Address      *AddressInfo // 收款人地址（如美国 ACH 必填）
+	UserID         string       // 商户侧收款用户唯一 ID（原始 member_id 或老商户账号兜底号）
+	PlatformUserNo string       // 平台统一格式用户编号（EU 前缀，优先作为上传上游的 payee_id）
+	UpstreamUserID string       // 已缓存的上游受益人/用户编号（如 PayPlus beneficiary_id，复用时跳过建档请求）
+	AccountType    string       // 账户类型（如 BANK_ACCOUNT / EWALLET）
+	BankCode       string       // 收款银行编码或钱包编码（如 PIX / PayPal / 银行代码）
+	BankName       string       // 收款银行名称
+	BranchCode     string       // 支行代码（可选）
+	BranchName     string       // 支行名称（可选）
+	AccountNo      string       // 收款账号/银行卡号/钱包号/PIX Key/IBAN
+	AccountName    string       // 收款人姓名
+	FirstName      string       // 收款人名（已规范化，可选）
+	LastName       string       // 收款人姓（已规范化，可选）
+	IdentifyType   string       // 账号/证件标识类型（如 CPF/CNPJ/PHONE/EMAIL/TURKISH_ID/ROUTING）
+	IdentifyNo     string       // 收款人证件号（可选）
+	IFSC           string       // 印度 IFSC 编码（可选）
+	SWIFT          string       // 国际电汇 SWIFT/BIC 编码（可选）
+	RoutingCode    string       // 美国 ACH Routing Number / 英国 Sort Code 等（可选）
+	Phone          string       // 收款人手机号
+	Email          string       // 收款人邮箱
+	Birthday       string       // 收款人出生日期（YYYY-MM-DD）
+	Address        *AddressInfo // 收款人地址（如美国 ACH 必填）
 }
 
 // PayoutRequest 统一发起代付（出款）请求参数。
@@ -489,6 +498,7 @@ type PayoutResponse struct {
 	ClaimToken      string           // H5 领取会话令牌（用于后续查单与商户确认关联）
 	Unclaimed       bool             // 是否处于“待收款人主动领取”状态
 	Cancelable      bool             // 上游指示当前订单是否允许调用 CancelPayout 撤销
+	UpstreamUserID  string           // 上游返回或复用的受益人/用户编号（如 PayPlus beneficiary_id）
 	PaidAt          *time.Time       // 出款完成时间（UTC）
 	Error           *NormalizedError // 标准化错误信息
 	Transport       TransportMeta    // 传输审计元信息

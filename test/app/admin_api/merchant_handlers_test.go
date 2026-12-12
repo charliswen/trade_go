@@ -384,6 +384,19 @@ func (s *stubMerchantRPC) FinalizeMerchantBatchTask(_ context.Context, in *pb.Fi
 	}, nil
 }
 
+func (s *stubMerchantRPC) ResolveEndUser(_ context.Context, in *pb.ResolveEndUserReq, _ ...grpc.CallOption) (*pb.ResolveEndUserResp, error) {
+	if s.err != nil {
+		return nil, s.err
+	}
+	return &pb.ResolveEndUserResp{
+		User: &pb.EndUserProfileInfo{
+			MerchantId:     in.MerchantId,
+			MerchantUserId: in.MerchantUserId,
+			PlatformUserNo: "EUSTUB00000001",
+		},
+	}, nil
+}
+
 // buildMerchantTestRouter 将全部 admin_api 路由挂入真实 go-zero 路由器，验证路径匹配与 pathvar 参数提取。
 func buildMerchantTestRouter(t *testing.T, stub *stubMerchantRPC) http.Handler {
 	t.Helper()

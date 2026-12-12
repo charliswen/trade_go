@@ -56,5 +56,9 @@ func (l *GetPayinOrderLogic) GetPayinOrder(in *pb.GetPayinOrderReq) (*pb.GetPayi
 	if in.MerchantId > 0 && uint64(order.MerchantId) != in.MerchantId {
 		return nil, status.Error(codes.PermissionDenied, "payin order does not belong to merchant")
 	}
-	return &pb.GetPayinOrderResp{Order: orderToPB(order)}, nil
+	pbOrder := orderToPB(order)
+	if pNo, pErr := l.svcCtx.OrderModel.FindPlatformUserNoByOrderNo(l.ctx, order.OrderNo); pErr == nil {
+		pbOrder.PlatformUserNo = pNo
+	}
+	return &pb.GetPayinOrderResp{Order: pbOrder}, nil
 }

@@ -174,7 +174,7 @@ func (l *ApproveConfirmLogic) ApproveConfirm(in *pb.ApproveConfirmReq) (*pb.Appr
 				ResultCode:   "APPROVED",
 				Remark:       firstNonEmpty(strings.TrimSpace(in.Remark), "confirm approved by "+cf.ConfirmedBy),
 			})
-			if err := dispatchPayoutToChannel(l.ctx, l.svcCtx, order, nil, strings.TrimSpace(in.TraceId), 0); err != nil {
+			if err := dispatchPayoutToChannel(l.ctx, l.svcCtx, order, nil, strings.TrimSpace(in.TraceId), 0, nil); err != nil {
 				return nil, err
 			}
 		}

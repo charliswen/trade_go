@@ -25,6 +25,7 @@ import (
 	"trade_go/app/payout/statemachine"
 	"trade_go/pkg/money"
 	"trade_go/pkg/outbox"
+	"trade_go/pkg/userprofile"
 )
 
 // orderToPB 将代付主订单模型转换为标准 Protobuf 响应结构。
@@ -237,11 +238,75 @@ func recordCreateFail(ctx context.Context, svcCtx *svc.ServiceContext, rec *mode
 	})
 }
 
+// payoutUserContext 承载代付派发上游所需的平台统一用户编号、商户用户编号及标准化收款人资料。
+type payoutUserContext struct {
+	MemberID       string
+	PlatformUserNo string
+	Profile        userprofile.Profile
+}
+
+// resolveDispatchUserContext 在异步/审批放行派发等未携带内存上下文的场景下，从订单表与商户用户档案恢复完整用户上下文。
+func resolveDispatchUserContext(ctx context.Context, svcCtx *svc.ServiceContext, order *model.TPayoutOrder, provided *payoutUserContext) payoutUserContext {
+	if provided != nil && strings.TrimSpace(provided.PlatformUserNo) != "" {
+		return *provided
+	}
+	memberID, platformUserNo, _ := svcCtx.OrderModel.FindUserIdentityByOrderNo(ctx, order.OrderNo)
+	incoming := userprofile.Profile{
+		FullName:    order.PayeeName,
+		Email:       order.PayeeEmail,
+		Phone:       order.PayeePhone,
+		CountryCode: order.CountryCode,
+	}
+	if memberID != "" && svcCtx.MerchantRpc != nil {
+		if resp, err := svcCtx.MerchantRpc.ResolveEndUser(ctx, &merchantpb.ResolveEndUserReq{
+			MerchantId:     uint64(order.MerchantId),
+			MerchantUserId: memberID,
+			UserSource:     1,
+			CountryCode:    order.CountryCode,
+			FullName:       order.PayeeName,
+			Email:          order.PayeeEmail,
+			Phone:          order.PayeePhone,
+		}); err == nil && resp != nil && resp.User != nil {
+			u := resp.User
+			if platformUserNo == "" {
+				platformUserNo = u.PlatformUserNo
+			}
+			return payoutUserContext{
+				MemberID:       memberID,
+				PlatformUserNo: platformUserNo,
+				Profile: userprofile.Profile{
+					FirstName:   u.FirstName,
+					LastName:    u.LastName,
+					FullName:    u.FullName,
+					Email:       u.Email,
+					Phone:       u.Phone,
+					CountryCode: u.CountryCode,
+					State:       u.State,
+					City:        u.City,
+					Street1:     u.Street1,
+					PostalCode:  u.PostalCode,
+					Birthday:    u.Birthday,
+				},
+			}
+		}
+	}
+	seed := platformUserNo
+	if seed == "" {
+		seed = firstNonEmpty(memberID, order.OrderNo)
+	}
+	norm := userprofile.Normalize(seed, incoming)
+	return payoutUserContext{
+		MemberID:       memberID,
+		PlatformUserNo: platformUserNo,
+		Profile:        norm.Profile,
+	}
+}
+
 // dispatchPayoutToChannel 在资金已冻结（freeze_no 非空）前提下，按路由候选向 channel-rpc 派发代付：
 //   - 仅当上游返回明确终态失败（FINAL_FAIL + is_final_fail=true + allow_failover=true）时才切备通道；
 //   - 若全部候选明确 FINAL_FAIL -> 推进 FAILED 并调 ledger.SettlePayout(FINAL_FAIL) 解冻退回；
 //   - 若遇到网络超时 / RPC 错误 / UNKNOWN -> 严格保持 PROCESSING(3)，严禁解冻退回！
-func dispatchPayoutToChannel(ctx context.Context, svcCtx *svc.ServiceContext, order *model.TPayoutOrder, candidates []*chpb.RouteCandidate, traceID string, t1UnixMs int64) error {
+func dispatchPayoutToChannel(ctx context.Context, svcCtx *svc.ServiceContext, order *model.TPayoutOrder, candidates []*chpb.RouteCandidate, traceID string, t1UnixMs int64, userCtx *payoutUserContext) error {
 	if len(candidates) == 0 {
 		// 审批通过后重新选路兜底：先回查商户分组/代理链/MCC，确保分组策略与行业规则一致生效
 		var (
@@ -290,6 +355,7 @@ func dispatchPayoutToChannel(ctx context.Context, svcCtx *svc.ServiceContext, or
 		candidates = routeResp.Candidates
 	}
 
+	resolvedUser := resolveDispatchUserContext(ctx, svcCtx, order, userCtx)
 	var lastResp *chpb.CreatePayoutResp
 	var lastErr error
 	var routeTrace []map[string]any
@@ -331,9 +397,18 @@ func dispatchPayoutToChannel(ctx context.Context, svcCtx *svc.ServiceContext, or
 			BankBranch:  order.BankBranch,
 			SwiftBic:    order.SwiftBic,
 			RoutingNo:   order.RoutingNo,
-			PayeePhone:  order.PayeePhone,
-			PayeeEmail:  order.PayeeEmail,
-			ExtraJson:   order.ExtraParam,
+			PayeePhone:      firstNonEmpty(resolvedUser.Profile.Phone, order.PayeePhone),
+			PayeeEmail:      firstNonEmpty(resolvedUser.Profile.Email, order.PayeeEmail),
+			ExtraJson:       order.ExtraParam,
+			PlatformUserNo:  resolvedUser.PlatformUserNo,
+			MerchantUserId:  resolvedUser.MemberID,
+			PayeeFirstName:  resolvedUser.Profile.FirstName,
+			PayeeLastName:   resolvedUser.Profile.LastName,
+			PayeeState:      resolvedUser.Profile.State,
+			PayeeCity:       resolvedUser.Profile.City,
+			PayeeStreet1:    resolvedUser.Profile.Street1,
+			PayeePostalCode: resolvedUser.Profile.PostalCode,
+			PayeeBirthday:   resolvedUser.Profile.Birthday,
 		})
 		lastResp = chResp
 		lastErr = callErr

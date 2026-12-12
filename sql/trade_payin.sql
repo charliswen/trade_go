@@ -315,6 +315,7 @@ CREATE TABLE IF NOT EXISTS `t_payin_order` (
   `return_url` varchar(512) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '商户同步跳转URL',
   `notify_url` varchar(512) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '商户异步回调URL快照',
   `member_id` varchar(128) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '商户会员ID(风控/拒付检索)',
+  `platform_user_no` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '平台统一格式用户编号(EU...)',
   `payer_name` varchar(128) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '付款人姓名',
   `payer_email` varchar(128) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '付款人邮箱',
   `payer_phone` varchar(32) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '付款人手机号',
@@ -344,6 +345,7 @@ CREATE TABLE IF NOT EXISTS `t_payin_order` (
   KEY `idx_channel_status_created` (`channel_code`,`status`,`created_at`),
   KEY `idx_method_currency_created` (`method_code`,`currency`,`created_at`),
   KEY `idx_member_created` (`merchant_id`,`member_id`,`created_at`),
+  KEY `idx_platform_user_no` (`platform_user_no`),
   KEY `idx_created_at` (`created_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='代收主订单表';
 

@@ -47,6 +47,7 @@ message PayinOrderInfo {
   string client_ip = 40;          // 消费者客户端IP
   string fee_rule_snapshot = 41;  // 收费规则快照
   string agent_commission = 42;   // 代理商总分润快照
+  string platform_user_no = 43;   // 平台统一用户编号（EU...）
 }
 
 message CreatePayinOrderReq {
@@ -75,6 +76,13 @@ message CreatePayinOrderReq {
   repeated uint64 agent_chain = 23;
   string card_bin = 24;         // 可选：卡 BIN（前 6~8 位，供卡 BIN 路由与事前风控使用）
   string card_fingerprint = 25; // 可选：脱敏卡指纹（禁止传明文 PAN）
+  string payer_first_name = 26; // 可选：付款人名
+  string payer_last_name = 27;  // 可选：付款人姓
+  string payer_state = 28;      // 可选：付款人省/州
+  string payer_city = 29;       // 可选：付款人城市
+  string payer_street1 = 30;    // 可选：付款人街道地址
+  string payer_postal_code = 31;// 可选：付款人邮编
+  string payer_birthday = 32;   // 可选：付款人出生日期（YYYY-MM-DD）
 }
 
 message CreatePayinOrderResp {

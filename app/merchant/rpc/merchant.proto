@@ -861,6 +861,54 @@ message MerchantCurrencyPermission {
   bool withdraw_enabled = 4;
 }
 
+// 商户终端用户统一编号与标准化基础资料档案（对应 t_merchant_end_user）。
+message EndUserProfileInfo {
+  uint64 id = 1;
+  uint64 merchant_id = 2;
+  string merchant_user_id = 3;
+  string platform_user_no = 4; // 平台统一用户编号（如 EU...，上传给上游通道）
+  int32 user_source = 5;       // 1:商户显式上传; 2:代付老商户按收款账号兜底生成
+  string first_name = 6;
+  string last_name = 7;
+  string full_name = 8;
+  string email = 9;
+  string phone = 10;
+  string country_code = 11;
+  string state = 12;
+  string city = 13;
+  string street1 = 14;
+  string postal_code = 15;
+  string birthday = 16;
+  int32 profile_source = 17;   // 1:商户原始校验通过; 2:含平台自动补全字段
+  string generated_fields = 18;
+}
+
+// 解析或创建商户终端用户主档案请求：
+//   - 按 (merchant_id, merchant_user_id) 幂等映射出平台统一编号 platform_user_no；
+//   - 对传入的姓名/邮箱/手机/地址做格式校验与按国家合规补全；
+//   - 已存在档案时：若本次传入了新的合法字段则更新主档案（供新通道建档生效）。
+message ResolveEndUserReq {
+  uint64 merchant_id = 1;
+  string merchant_user_id = 2;
+  int32 user_source = 3; // 1:商户显式上传; 2:代付收款账号兜底生成
+  string country_code = 4;
+  string first_name = 5;
+  string last_name = 6;
+  string full_name = 7;
+  string email = 8;
+  string phone = 9;
+  string state = 10;
+  string city = 11;
+  string street1 = 12;
+  string postal_code = 13;
+  string birthday = 14;
+}
+
+message ResolveEndUserResp {
+  EndUserProfileInfo user = 1;
+  bool created = 2;
+}
+
 service Merchant {
   rpc CreateMerchant(CreateMerchantReq) returns (CreateMerchantResp);
   rpc GetMerchant(GetMerchantReq) returns (GetMerchantResp);
@@ -870,6 +918,7 @@ service Merchant {
   rpc BindReferrer(BindReferrerReq) returns (BindReferrerResp);
   rpc UnbindReferrer(UnbindReferrerReq) returns (UnbindReferrerResp);
   rpc VerifyMerchantAccess(VerifyMerchantAccessReq) returns (VerifyMerchantAccessResp);
+  rpc ResolveEndUser(ResolveEndUserReq) returns (ResolveEndUserResp);
   rpc ListReferrers(ListReferrersReq) returns (ListReferrersResp);
   rpc CheckMerchantNo(CheckMerchantNoReq) returns (CheckMerchantNoResp);
   rpc UpdateMerchant(UpdateMerchantReq) returns (UpdateMerchantResp);

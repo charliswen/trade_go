@@ -85,9 +85,21 @@ func (l *ListPayoutOrdersLogic) ListPayoutOrders(in *pb.ListPayoutOrdersReq) (*p
 	if err := l.svcCtx.DB.QueryRowsCtx(l.ctx, &rows, query, listArgs...); err != nil {
 		return nil, status.Errorf(codes.Internal, "list payout orders: %v", err)
 	}
+	orderNos := make([]string, 0, len(rows))
 	items := make([]*pb.PayoutOrderInfo, 0, len(rows))
 	for i := range rows {
+		orderNos = append(orderNos, rows[i].OrderNo)
 		items = append(items, orderToPB(&rows[i]))
+	}
+	if l.svcCtx.OrderModel != nil && len(orderNos) > 0 {
+		if idMap, mErr := l.svcCtx.OrderModel.FindUserIdentityMapByOrderNos(l.ctx, orderNos); mErr == nil {
+			for _, it := range items {
+				if pair, ok := idMap[it.OrderNo]; ok {
+					it.MemberId = pair[0]
+					it.PlatformUserNo = pair[1]
+				}
+			}
+		}
 	}
 	return &pb.ListPayoutOrdersResp{Total: total, Items: items}, nil
 }

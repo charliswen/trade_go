@@ -63,9 +63,11 @@ type PayoutOrderInfo struct {
 	FailReason          string                 `protobuf:"bytes,38,opt,name=fail_reason,json=failReason,proto3" json:"fail_reason,omitempty"`
 	NotifyUrl           string                 `protobuf:"bytes,39,opt,name=notify_url,json=notifyUrl,proto3" json:"notify_url,omitempty"`
 	CompletedAt         string                 `protobuf:"bytes,40,opt,name=completed_at,json=completedAt,proto3" json:"completed_at,omitempty"`
-	RiskScore           int32                  `protobuf:"varint,41,opt,name=risk_score,json=riskScore,proto3" json:"risk_score,omitempty"`          // 风控综合评分（0-99）
-	RiskDecision        int32                  `protobuf:"varint,42,opt,name=risk_decision,json=riskDecision,proto3" json:"risk_decision,omitempty"` // 统一风控决策（0:未检/降级 1:放行 2:强3DS 3:人工复核 4:拦截）
-	RiskEvalNo          string                 `protobuf:"bytes,43,opt,name=risk_eval_no,json=riskEvalNo,proto3" json:"risk_eval_no,omitempty"`      // 风控评估流水号
+	RiskScore           int32                  `protobuf:"varint,41,opt,name=risk_score,json=riskScore,proto3" json:"risk_score,omitempty"`                 // 风控综合评分（0-99）
+	RiskDecision        int32                  `protobuf:"varint,42,opt,name=risk_decision,json=riskDecision,proto3" json:"risk_decision,omitempty"`        // 统一风控决策（0:未检/降级 1:放行 2:强3DS 3:人工复核 4:拦截）
+	RiskEvalNo          string                 `protobuf:"bytes,43,opt,name=risk_eval_no,json=riskEvalNo,proto3" json:"risk_eval_no,omitempty"`             // 风控评估流水号
+	MemberId            string                 `protobuf:"bytes,44,opt,name=member_id,json=memberId,proto3" json:"member_id,omitempty"`                     // 商户原始用户编号（或老商户收款账号兜底编号）
+	PlatformUserNo      string                 `protobuf:"bytes,45,opt,name=platform_user_no,json=platformUserNo,proto3" json:"platform_user_no,omitempty"` // 平台统一用户编号（EU...）
 	unknownFields       protoimpl.UnknownFields
 	sizeCache           protoimpl.SizeCache
 }
@@ -401,6 +403,20 @@ func (x *PayoutOrderInfo) GetRiskEvalNo() string {
 	return ""
 }
 
+func (x *PayoutOrderInfo) GetMemberId() string {
+	if x != nil {
+		return x.MemberId
+	}
+	return ""
+}
+
+func (x *PayoutOrderInfo) GetPlatformUserNo() string {
+	if x != nil {
+		return x.PlatformUserNo
+	}
+	return ""
+}
+
 type CreatePayoutOrderReq struct {
 	state           protoimpl.MessageState `protogen:"open.v1"`
 	TraceId         string                 `protobuf:"bytes,1,opt,name=trace_id,json=traceId,proto3" json:"trace_id,omitempty"`
@@ -431,6 +447,14 @@ type CreatePayoutOrderReq struct {
 	GroupIds        []uint64               `protobuf:"varint,26,rep,packed,name=group_ids,json=groupIds,proto3" json:"group_ids,omitempty"`
 	AgentChain      []uint64               `protobuf:"varint,27,rep,packed,name=agent_chain,json=agentChain,proto3" json:"agent_chain,omitempty"`
 	DeviceId        string                 `protobuf:"bytes,28,opt,name=device_id,json=deviceId,proto3" json:"device_id,omitempty"` // 可选：发起设备指纹（供事前风控评估）
+	MemberId        string                 `protobuf:"bytes,29,opt,name=member_id,json=memberId,proto3" json:"member_id,omitempty"` // 商户用户编号（未开启老商户兼容开关时必传）
+	PayeeFirstName  string                 `protobuf:"bytes,30,opt,name=payee_first_name,json=payeeFirstName,proto3" json:"payee_first_name,omitempty"`
+	PayeeLastName   string                 `protobuf:"bytes,31,opt,name=payee_last_name,json=payeeLastName,proto3" json:"payee_last_name,omitempty"`
+	PayeeState      string                 `protobuf:"bytes,32,opt,name=payee_state,json=payeeState,proto3" json:"payee_state,omitempty"`
+	PayeeCity       string                 `protobuf:"bytes,33,opt,name=payee_city,json=payeeCity,proto3" json:"payee_city,omitempty"`
+	PayeeStreet1    string                 `protobuf:"bytes,34,opt,name=payee_street1,json=payeeStreet1,proto3" json:"payee_street1,omitempty"`
+	PayeePostalCode string                 `protobuf:"bytes,35,opt,name=payee_postal_code,json=payeePostalCode,proto3" json:"payee_postal_code,omitempty"`
+	PayeeBirthday   string                 `protobuf:"bytes,36,opt,name=payee_birthday,json=payeeBirthday,proto3" json:"payee_birthday,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
@@ -657,6 +681,62 @@ func (x *CreatePayoutOrderReq) GetAgentChain() []uint64 {
 func (x *CreatePayoutOrderReq) GetDeviceId() string {
 	if x != nil {
 		return x.DeviceId
+	}
+	return ""
+}
+
+func (x *CreatePayoutOrderReq) GetMemberId() string {
+	if x != nil {
+		return x.MemberId
+	}
+	return ""
+}
+
+func (x *CreatePayoutOrderReq) GetPayeeFirstName() string {
+	if x != nil {
+		return x.PayeeFirstName
+	}
+	return ""
+}
+
+func (x *CreatePayoutOrderReq) GetPayeeLastName() string {
+	if x != nil {
+		return x.PayeeLastName
+	}
+	return ""
+}
+
+func (x *CreatePayoutOrderReq) GetPayeeState() string {
+	if x != nil {
+		return x.PayeeState
+	}
+	return ""
+}
+
+func (x *CreatePayoutOrderReq) GetPayeeCity() string {
+	if x != nil {
+		return x.PayeeCity
+	}
+	return ""
+}
+
+func (x *CreatePayoutOrderReq) GetPayeeStreet1() string {
+	if x != nil {
+		return x.PayeeStreet1
+	}
+	return ""
+}
+
+func (x *CreatePayoutOrderReq) GetPayeePostalCode() string {
+	if x != nil {
+		return x.PayeePostalCode
+	}
+	return ""
+}
+
+func (x *CreatePayoutOrderReq) GetPayeeBirthday() string {
+	if x != nil {
+		return x.PayeeBirthday
 	}
 	return ""
 }
@@ -5355,6 +5435,7 @@ type PayoutMerchantPolicyInfo struct {
 	Remark                 string                 `protobuf:"bytes,19,opt,name=remark,proto3" json:"remark,omitempty"`
 	CreatedAt              string                 `protobuf:"bytes,20,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	UpdatedAt              string                 `protobuf:"bytes,21,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	AllowEmptyMemberId     bool                   `protobuf:"varint,22,opt,name=allow_empty_member_id,json=allowEmptyMemberId,proto3" json:"allow_empty_member_id,omitempty"` // 是否允许代付不传用户编号（老商户兼容开关，开启时按收款账号兜底）
 	unknownFields          protoimpl.UnknownFields
 	sizeCache              protoimpl.SizeCache
 }
@@ -5536,6 +5617,13 @@ func (x *PayoutMerchantPolicyInfo) GetUpdatedAt() string {
 	return ""
 }
 
+func (x *PayoutMerchantPolicyInfo) GetAllowEmptyMemberId() bool {
+	if x != nil {
+		return x.AllowEmptyMemberId
+	}
+	return false
+}
+
 type ListPayoutMerchantPoliciesReq struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	MerchantId    uint64                 `protobuf:"varint,1,opt,name=merchant_id,json=merchantId,proto3" json:"merchant_id,omitempty"`
@@ -5660,6 +5748,7 @@ type UpsertPayoutMerchantPolicyReq struct {
 	ApiVersion             string                 `protobuf:"bytes,16,opt,name=api_version,json=apiVersion,proto3" json:"api_version,omitempty"`
 	Remark                 string                 `protobuf:"bytes,17,opt,name=remark,proto3" json:"remark,omitempty"`
 	OperatorId             uint64                 `protobuf:"varint,18,opt,name=operator_id,json=operatorId,proto3" json:"operator_id,omitempty"`
+	AllowEmptyMemberId     bool                   `protobuf:"varint,19,opt,name=allow_empty_member_id,json=allowEmptyMemberId,proto3" json:"allow_empty_member_id,omitempty"` // 是否允许代付不传用户编号（老商户兼容开关）
 	unknownFields          protoimpl.UnknownFields
 	sizeCache              protoimpl.SizeCache
 }
@@ -5818,6 +5907,13 @@ func (x *UpsertPayoutMerchantPolicyReq) GetOperatorId() uint64 {
 		return x.OperatorId
 	}
 	return 0
+}
+
+func (x *UpsertPayoutMerchantPolicyReq) GetAllowEmptyMemberId() bool {
+	if x != nil {
+		return x.AllowEmptyMemberId
+	}
+	return false
 }
 
 type UpsertPayoutMerchantPolicyResp struct {
@@ -6057,7 +6153,7 @@ var File_app_payout_rpc_payout_proto protoreflect.FileDescriptor
 
 const file_app_payout_rpc_payout_proto_rawDesc = "" +
 	"\n" +
-	"\x1bapp/payout/rpc/payout.proto\x12\x06payout\"\xa0\f\n" +
+	"\x1bapp/payout/rpc/payout.proto\x12\x06payout\"\xe7\f\n" +
 	"\x0fPayoutOrderInfo\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x19\n" +
 	"\border_no\x18\x02 \x01(\tR\aorderNo\x12*\n" +
@@ -6112,7 +6208,9 @@ const file_app_payout_rpc_payout_proto_rawDesc = "" +
 	"risk_score\x18) \x01(\x05R\triskScore\x12#\n" +
 	"\rrisk_decision\x18* \x01(\x05R\friskDecision\x12 \n" +
 	"\frisk_eval_no\x18+ \x01(\tR\n" +
-	"riskEvalNo\"\x80\a\n" +
+	"riskEvalNo\x12\x1b\n" +
+	"\tmember_id\x18, \x01(\tR\bmemberId\x12(\n" +
+	"\x10platform_user_no\x18- \x01(\tR\x0eplatformUserNo\"\xa7\t\n" +
 	"\x14CreatePayoutOrderReq\x12\x19\n" +
 	"\btrace_id\x18\x01 \x01(\tR\atraceId\x12\x1f\n" +
 	"\vmerchant_id\x18\x02 \x01(\x04R\n" +
@@ -6156,7 +6254,17 @@ const file_app_payout_rpc_payout_proto_rawDesc = "" +
 	"\tgroup_ids\x18\x1a \x03(\x04R\bgroupIds\x12\x1f\n" +
 	"\vagent_chain\x18\x1b \x03(\x04R\n" +
 	"agentChain\x12\x1b\n" +
-	"\tdevice_id\x18\x1c \x01(\tR\bdeviceId\"\x8e\x01\n" +
+	"\tdevice_id\x18\x1c \x01(\tR\bdeviceId\x12\x1b\n" +
+	"\tmember_id\x18\x1d \x01(\tR\bmemberId\x12(\n" +
+	"\x10payee_first_name\x18\x1e \x01(\tR\x0epayeeFirstName\x12&\n" +
+	"\x0fpayee_last_name\x18\x1f \x01(\tR\rpayeeLastName\x12\x1f\n" +
+	"\vpayee_state\x18  \x01(\tR\n" +
+	"payeeState\x12\x1d\n" +
+	"\n" +
+	"payee_city\x18! \x01(\tR\tpayeeCity\x12#\n" +
+	"\rpayee_street1\x18\" \x01(\tR\fpayeeStreet1\x12*\n" +
+	"\x11payee_postal_code\x18# \x01(\tR\x0fpayeePostalCode\x12%\n" +
+	"\x0epayee_birthday\x18$ \x01(\tR\rpayeeBirthday\"\x8e\x01\n" +
 	"\x15CreatePayoutOrderResp\x12-\n" +
 	"\x05order\x18\x01 \x01(\v2\x17.payout.PayoutOrderInfoR\x05order\x12'\n" +
 	"\x0frequire_confirm\x18\x02 \x01(\bR\x0erequireConfirm\x12\x1d\n" +
@@ -6649,7 +6757,7 @@ const file_app_payout_rpc_payout_proto_rawDesc = "" +
 	"\voperator_id\x18\x18 \x01(\x04R\n" +
 	"operatorId\"H\n" +
 	"\x17UpsertPayoutFeeRuleResp\x12-\n" +
-	"\x04item\x18\x01 \x01(\v2\x19.payout.PayoutFeeRuleInfoR\x04item\"\xd7\x06\n" +
+	"\x04item\x18\x01 \x01(\v2\x19.payout.PayoutFeeRuleInfoR\x04item\"\x8a\a\n" +
 	"\x18PayoutMerchantPolicyInfo\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x1f\n" +
 	"\vmerchant_id\x18\x02 \x01(\x04R\n" +
@@ -6677,14 +6785,15 @@ const file_app_payout_rpc_payout_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\x14 \x01(\tR\tcreatedAt\x12\x1d\n" +
 	"\n" +
-	"updated_at\x18\x15 \x01(\tR\tupdatedAt\"s\n" +
+	"updated_at\x18\x15 \x01(\tR\tupdatedAt\x121\n" +
+	"\x15allow_empty_member_id\x18\x16 \x01(\bR\x12allowEmptyMemberId\"s\n" +
 	"\x1dListPayoutMerchantPoliciesReq\x12\x1f\n" +
 	"\vmerchant_id\x18\x01 \x01(\x04R\n" +
 	"merchantId\x12\x15\n" +
 	"\x06app_id\x18\x02 \x01(\x04R\x05appId\x12\x1a\n" +
 	"\bcurrency\x18\x03 \x01(\tR\bcurrency\"X\n" +
 	"\x1eListPayoutMerchantPoliciesResp\x126\n" +
-	"\x05items\x18\x01 \x03(\v2 .payout.PayoutMerchantPolicyInfoR\x05items\"\x85\x06\n" +
+	"\x05items\x18\x01 \x03(\v2 .payout.PayoutMerchantPolicyInfoR\x05items\"\xb8\x06\n" +
 	"\x1dUpsertPayoutMerchantPolicyReq\x12\x1f\n" +
 	"\vmerchant_id\x18\x01 \x01(\x04R\n" +
 	"merchantId\x12\x15\n" +
@@ -6708,7 +6817,8 @@ const file_app_payout_rpc_payout_proto_rawDesc = "" +
 	"apiVersion\x12\x16\n" +
 	"\x06remark\x18\x11 \x01(\tR\x06remark\x12\x1f\n" +
 	"\voperator_id\x18\x12 \x01(\x04R\n" +
-	"operatorId\"V\n" +
+	"operatorId\x121\n" +
+	"\x15allow_empty_member_id\x18\x13 \x01(\bR\x12allowEmptyMemberId\"V\n" +
 	"\x1eUpsertPayoutMerchantPolicyResp\x124\n" +
 	"\x04item\x18\x01 \x01(\v2 .payout.PayoutMerchantPolicyInfoR\x04item\"\xa1\x01\n" +
 	"\x15PayoutAuthKeyMaterial\x12\x15\n" +

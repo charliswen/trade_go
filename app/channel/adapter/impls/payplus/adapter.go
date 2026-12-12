@@ -117,9 +117,10 @@ func (a *Adapter) CreatePayin(ctx context.Context, cred adapter.AccountCredentia
 	}
 
 	var (
-		payerFull, payerFirst, payerLast string
-		payerEmail, payerPhone, userID   string
-		stateCode, zipCode               string
+		payerFull, payerFirst, payerLast     string
+		payerEmail, payerPhone, userID       string
+		payerBirthday, cachedUpstreamUserID  string
+		stateCode, zipCode                   string
 	)
 	if req.Payer != nil {
 		payerFull = req.Payer.FullName
@@ -127,7 +128,10 @@ func (a *Adapter) CreatePayin(ctx context.Context, cred adapter.AccountCredentia
 		payerLast = req.Payer.LastName
 		payerEmail = req.Payer.Email
 		payerPhone = req.Payer.Phone
-		userID = strings.TrimSpace(req.Payer.UserID)
+		payerBirthday = strings.TrimSpace(req.Payer.Birthday)
+		cachedUpstreamUserID = strings.TrimSpace(req.Payer.UpstreamUserID)
+		// 优先上传平台统一格式用户编号（EU 前缀），缺省再回退商户原始用户号
+		userID = firstNonEmpty(req.Payer.PlatformUserNo, req.Payer.UserID)
 		if req.Payer.BillingAddress != nil {
 			stateCode = strings.TrimSpace(req.Payer.BillingAddress.State)
 			zipCode = strings.TrimSpace(req.Payer.BillingAddress.PostalCode)
@@ -169,17 +173,18 @@ func (a *Adapter) CreatePayin(ctx context.Context, cred adapter.AccountCredentia
 	if v := int64FromAny(req.Extra["account_create_time"]); v > 0 {
 		acctCreateTime = v
 	}
+	areaCode := firstNonEmpty(cleanDigits(extraStr(req.Extra, "area_code")), areaCodeByCountry(country))
 	acctInfo := map[string]any{
 		"merchant_user_id": userID,
 		"create_time":      acctCreateTime,
 		"role":             firstNonEmpty(extraStr(req.Extra, "account_role"), "PRIVATE"),
 		"email":            strings.TrimSpace(payerEmail),
-		"phone":            cleanDigits(payerPhone),
-		"area_code":        firstNonEmpty(cleanDigits(extraStr(req.Extra, "area_code")), areaCodeByCountry(country)),
+		"phone":            stripDialCode(cleanDigits(payerPhone), areaCode),
+		"area_code":        areaCode,
 		"first_name":       firstName,
 		"last_name":        lastName,
 	}
-	if bd := extraStr(req.Extra, "birthday"); bd != "" {
+	if bd := firstNonEmpty(payerBirthday, extraStr(req.Extra, "birthday")); bd != "" {
 		acctInfo["birthday"] = bd
 	}
 	if vip := intFromAny(req.Extra["vip_level"]); vip > 0 {
@@ -266,9 +271,16 @@ func (a *Adapter) CreatePayin(ctx context.Context, cred adapter.AccountCredentia
 
 	chOrderNo := strFromAny(res.Data["order_id"])
 	payLink := strFromAny(res.Data["link"])
+	upstreamUserID := firstNonEmpty(
+		strFromAny(res.Data["customer_id"]),
+		strFromAny(res.Data["user_id"]),
+		strFromAny(res.Data["payer_id"]),
+		cachedUpstreamUserID,
+	)
 	return &adapter.PayinResponse{
 		ChannelOrderNo: chOrderNo,
 		Status:         adapter.StatusPending,
+		UpstreamUserID: upstreamUserID,
 		Checkout: &adapter.CheckoutAction{
 			Type:        adapter.ActionRedirectURL,
 			RedirectURL: payLink,
@@ -431,14 +443,24 @@ func (a *Adapter) CreatePayout(ctx context.Context, cred adapter.AccountCredenti
 	method := strings.ToUpper(strings.TrimSpace(req.MethodCode))
 	bankCode := strings.ToUpper(strings.TrimSpace(req.Beneficiary.BankCode))
 	accountNo := strings.TrimSpace(req.Beneficiary.AccountNo)
-	payeeID := firstNonEmpty(extraStr(req.Extra, "payee_id"), extraStr(req.Extra, "member_id"), req.Beneficiary.UserID, req.Beneficiary.IdentifyNo, req.OrderNo)
+	payeeID := firstNonEmpty(
+		req.Beneficiary.PlatformUserNo,
+		extraStr(req.Extra, "payee_id"),
+		extraStr(req.Extra, "member_id"),
+		req.Beneficiary.UserID,
+		req.Beneficiary.IdentifyNo,
+		req.OrderNo,
+	)
 
 	// 1. Apple Pay / 综合 H5 走 H5 领取链接模式（/rest/v2/h5/session/create，采用两层 JSON 排名签名）
 	if method == "APPLE_PAY" || method == "APPLE" || method == "US_APPLE" || method == "H5_CLAIM" {
 		acctInfo := map[string]any{
 			"payee_id": payeeID,
 		}
-		if fn, ln := splitOptionalName(req.Beneficiary.AccountName); fn != "" {
+		fn, ln := splitOptionalName(req.Beneficiary.AccountName)
+		fn = firstNonEmpty(req.Beneficiary.FirstName, fn)
+		ln = firstNonEmpty(req.Beneficiary.LastName, ln)
+		if fn != "" {
 			acctInfo["first_name"] = fn
 			if ln != "" {
 				acctInfo["last_name"] = ln
@@ -449,6 +471,9 @@ func (a *Adapter) CreatePayout(ctx context.Context, cred adapter.AccountCredenti
 		}
 		if ph := formatH5Phone(req.Beneficiary.Phone, country); ph != "" {
 			acctInfo["phone"] = ph
+		}
+		if bd := strings.TrimSpace(req.Beneficiary.Birthday); bd != "" {
+			acctInfo["birthday"] = bd
 		}
 		for _, k := range []string{"birthday", "paypal_email", "card_number", "card_valid"} {
 			if v := extraStr(req.Extra, k); v != "" {
@@ -518,17 +543,24 @@ func (a *Adapter) CreatePayout(ctx context.Context, cred adapter.AccountCredenti
 				Transport: res.Transport,
 			}, nil
 		}
+		h5UpstreamUserID := firstNonEmpty(
+			strFromAny(res.DataMap["beneficiary_id"]),
+			strFromAny(res.DataMap["payee_id"]),
+			strFromAny(res.DataMap["customer_id"]),
+			req.Beneficiary.UpstreamUserID,
+		)
 		return &adapter.PayoutResponse{
-			Status:     adapter.StatusPending,
-			ClaimToken: h5Token,
-			ClaimURL:   h5URL,
-			Unclaimed:  true,
-			Transport:  res.Transport,
+			Status:         adapter.StatusPending,
+			ClaimToken:     h5Token,
+			ClaimURL:       h5URL,
+			Unclaimed:      true,
+			UpstreamUserID: h5UpstreamUserID,
+			Transport:      res.Transport,
 		}, nil
 	}
 
-	// 2. 直付方式：先获取或自动创建 PayPlus 受益人 ID（beneficiary_id）
-	beneficiaryID := extraStr(req.Extra, "beneficiary_id")
+	// 2. 直付方式：优先复用 t_channel_user_binding 已缓存的上游受益人 ID（beneficiary_id），未命中时再调用上游建档/反查
+	beneficiaryID := firstNonEmpty(req.Beneficiary.UpstreamUserID, extraStr(req.Extra, "beneficiary_id"))
 	if beneficiaryID == "" {
 		bid, bRes, bErr := a.ensureBeneficiary(ctx, cred, cfg, payeeID, country, req)
 		if bErr != nil {
@@ -612,16 +644,18 @@ func (a *Adapter) CreatePayout(ctx context.Context, cred adapter.AccountCredenti
 	}
 	if res.Uncertain {
 		return &adapter.PayoutResponse{
-			Status:    adapter.StatusUnknown,
-			Error:     &adapter.NormalizedError{StdCode: "CHANNEL_TIMEOUT", Category: adapter.ErrCategoryChannel, IsFinalFail: false, RawCode: strconv.Itoa(res.Code), RawMessage: res.Message},
-			Transport: res.Transport,
+			Status:         adapter.StatusUnknown,
+			UpstreamUserID: beneficiaryID,
+			Error:          &adapter.NormalizedError{StdCode: "CHANNEL_TIMEOUT", Category: adapter.ErrCategoryChannel, IsFinalFail: false, RawCode: strconv.Itoa(res.Code), RawMessage: res.Message},
+			Transport:      res.Transport,
 		}, nil
 	}
 	if res.Code != 200 {
 		return &adapter.PayoutResponse{
-			Status:    adapter.StatusFinalFail,
-			Error:     normalizePayoutError(res.Code, "", res.Message),
-			Transport: res.Transport,
+			Status:         adapter.StatusFinalFail,
+			UpstreamUserID: beneficiaryID,
+			Error:          normalizePayoutError(res.Code, "", res.Message),
+			Transport:      res.Transport,
 		}, nil
 	}
 
@@ -631,6 +665,7 @@ func (a *Adapter) CreatePayout(ctx context.Context, cred adapter.AccountCredenti
 	return &adapter.PayoutResponse{
 		ChannelOrderNo: chOrderNo,
 		Status:         stdStatus,
+		UpstreamUserID: beneficiaryID,
 		Error:          normErr,
 		Transport:      res.Transport,
 	}, nil
@@ -1111,7 +1146,7 @@ func (a *Adapter) ensureBeneficiary(
 	payeeID, country string,
 	req adapter.PayoutRequest,
 ) (string, *payoutAPIResult, error) {
-	firstName, lastName := splitFullName(req.Beneficiary.AccountName, "", "")
+	firstName, lastName := splitFullName(req.Beneficiary.AccountName, req.Beneficiary.FirstName, req.Beneficiary.LastName)
 	if len(firstName) < 3 {
 		firstName = firstName + firstName + "x"
 	}
@@ -1133,12 +1168,13 @@ func (a *Adapter) ensureBeneficiary(
 		addrState = req.Beneficiary.Address.State
 		addrStreet = req.Beneficiary.Address.Street1
 	}
+	localPhone := stripDialCode(cleanDigits(req.Beneficiary.Phone), areaCodeByCountry(country))
 	createArgs := map[string]any{
 		"payee_id":   payeeID,
 		"language":   "en",
 		"country":    country,
-		"phone":      firstNonEmpty(cleanDigits(req.Beneficiary.Phone), "4155550100"),
-		"birthdate":  firstNonEmpty(extraStr(req.Extra, "birthdate"), "1990-01-01"),
+		"phone":      firstNonEmpty(localPhone, "4155550100"),
+		"birthdate":  firstNonEmpty(req.Beneficiary.Birthday, extraStr(req.Extra, "birthdate"), "1990-01-01"),
 		"email":      email,
 		"first_name": firstName,
 		"last_name":  lastName,

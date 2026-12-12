@@ -112,11 +112,16 @@ func (l *UpsertPayoutMerchantPolicyLogic) UpsertPayoutMerchantPolicy(in *pb.Upse
 		if err != nil {
 			return nil, status.Errorf(codes.Internal, "read inserted payout policy id failed: %v", err)
 		}
+		if err := l.svcCtx.MerchantPolicyModel.SetAllowEmptyMemberID(l.ctx, id, in.AllowEmptyMemberId); err != nil {
+			return nil, status.Errorf(codes.Internal, "save allow_empty_member_id failed: %v", err)
+		}
 		created, err := l.svcCtx.MerchantPolicyModel.FindOne(l.ctx, id)
 		if err != nil {
 			return nil, status.Errorf(codes.Internal, "load created payout policy failed: %v", err)
 		}
-		return &pb.UpsertPayoutMerchantPolicyResp{Item: toPayoutMerchantPolicyInfo(created)}, nil
+		item := toPayoutMerchantPolicyInfo(created)
+		item.AllowEmptyMemberId = in.AllowEmptyMemberId
+		return &pb.UpsertPayoutMerchantPolicyResp{Item: item}, nil
 	}
 
 	current.DeductMode = int64(deductMode)
@@ -141,13 +146,18 @@ func (l *UpsertPayoutMerchantPolicyLogic) UpsertPayoutMerchantPolicy(in *pb.Upse
 	if err := l.svcCtx.MerchantPolicyModel.Update(l.ctx, current); err != nil {
 		return nil, status.Errorf(codes.Internal, "update payout merchant policy failed: %v", err)
 	}
+	if err := l.svcCtx.MerchantPolicyModel.SetAllowEmptyMemberID(l.ctx, current.Id, in.AllowEmptyMemberId); err != nil {
+		return nil, status.Errorf(codes.Internal, "update allow_empty_member_id failed: %v", err)
+	}
 	_ = l.svcCtx.MerchantPolicyModel.EvictCache(l.ctx, current.Id, current.MerchantId, current.AppId, current.Currency)
 
 	updated, err := l.svcCtx.MerchantPolicyModel.FindOne(l.ctx, current.Id)
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "reload payout merchant policy failed: %v", err)
 	}
-	return &pb.UpsertPayoutMerchantPolicyResp{Item: toPayoutMerchantPolicyInfo(updated)}, nil
+	item := toPayoutMerchantPolicyInfo(updated)
+	item.AllowEmptyMemberId = in.AllowEmptyMemberId
+	return &pb.UpsertPayoutMerchantPolicyResp{Item: item}, nil
 }
 
 func normalizeApprovers(raw string) string {

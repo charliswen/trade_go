@@ -57,6 +57,7 @@ type ServiceContext struct {
 	CardBinModel            model.TCardBinModel               // 卡 BIN 字典 Model
 	PayinLogModel           model.TChannelPayinLogModel       // 代收通道报文与耗时日志 Model
 	PayoutLogModel          model.TChannelPayoutLogModel      // 代付通道报文与耗时日志 Model
+	UserBindingModel        model.TChannelUserBindingModel    // 平台统一用户编号与上游通道用户/受益人编号绑定 Model
 }
 
 // NewServiceContext 初始化 trade_channel 数据库连接、凭据密钥环、适配器注册表、二级缓存热更新与调度门面。
@@ -175,6 +176,7 @@ func NewServiceContext(c config.Config) *ServiceContext {
 		CardBinModel:            model.NewTCardBinModel(conn, c.Cache),
 		PayinLogModel:           model.NewTChannelPayinLogModel(conn, c.Cache),
 		PayoutLogModel:          model.NewTChannelPayoutLogModel(conn, c.Cache),
+		UserBindingModel:        model.NewTChannelUserBindingModel(conn, c.Cache),
 	}
 }
 

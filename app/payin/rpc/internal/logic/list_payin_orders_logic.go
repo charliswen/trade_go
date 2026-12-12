@@ -142,9 +142,18 @@ func (l *ListPayinOrdersLogic) ListPayinOrders(in *pb.ListPayinOrdersReq) (*pb.L
 		return nil, status.Errorf(codes.Internal, "list payin orders: %v", err)
 	}
 
+	orderNos := make([]string, 0, len(rows))
 	items := make([]*pb.PayinOrderInfo, 0, len(rows))
 	for i := range rows {
+		orderNos = append(orderNos, rows[i].OrderNo)
 		items = append(items, orderToPB(&rows[i]))
+	}
+	if l.svcCtx.OrderModel != nil && len(orderNos) > 0 {
+		if userMap, mErr := l.svcCtx.OrderModel.FindPlatformUserNoMapByOrderNos(l.ctx, orderNos); mErr == nil {
+			for _, it := range items {
+				it.PlatformUserNo = userMap[it.OrderNo]
+			}
+		}
 	}
 	return &pb.ListPayinOrdersResp{Total: total, Items: items}, nil
 }

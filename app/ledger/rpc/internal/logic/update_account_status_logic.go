@@ -52,9 +52,47 @@ func (l *UpdateAccountStatusLogic) UpdateAccountStatus(in *pb.UpdateAccountStatu
 
 	if existing.Status != int64(in.Status) {
 		err = l.svcCtx.DB.TransactCtx(l.ctx, func(ctx context.Context, session sqlx.Session) error {
+			// 在事务内行锁复核最新余额，销户前强校验六池全部归零且无未结清待补扣欠款
+			var locked accountRow
+			if qErr := session.QueryRowCtx(ctx, &locked,
+				`SELECT id, account_no, owner_type, owner_id, account_sub_type, currency,
+				        available_balance, pending_balance, frozen_balance,
+				        rolling_reserve_balance, fixed_reserve_balance, advance_balance, status
+				   FROM t_account
+				  WHERE id = ?
+				    FOR UPDATE`, existing.Id,
+			); qErr != nil {
+				return qErr
+			}
+			if locked.Status == kernel.AccountStatusClosed && int64(in.Status) != kernel.AccountStatusClosed {
+				return kernel.ErrAccountRestricted
+			}
+			if int64(in.Status) == kernel.AccountStatusClosed {
+				if !locked.AvailableBalance.IsZero() ||
+					!locked.PendingBalance.IsZero() ||
+					!locked.FrozenBalance.IsZero() ||
+					!locked.RollingReserveBalance.IsZero() ||
+					!locked.FixedReserveBalance.IsZero() ||
+					!locked.AdvanceBalance.IsZero() {
+					return kernel.ErrAccountHasBalance
+				}
+				var openDeductCnt int64
+				if dErr := session.QueryRowCtx(ctx, &openDeductCnt,
+					`SELECT COUNT(1)
+					   FROM t_ledger_pending_deduct
+					  WHERE account_id = ? AND status IN (1, 3) AND remain_amount > 0`,
+					locked.ID,
+				); dErr != nil {
+					return dErr
+				}
+				if openDeductCnt > 0 {
+					return kernel.ErrAccountHasBalance
+				}
+			}
+
 			res, execErr := session.ExecCtx(ctx,
 				`UPDATE t_account SET status = ?, version = version + 1 WHERE id = ? AND status = ?`,
-				in.Status, existing.Id, existing.Status,
+				in.Status, locked.ID, locked.Status,
 			)
 			if execErr != nil {
 				return execErr
@@ -65,14 +103,14 @@ func (l *UpdateAccountStatusLogic) UpdateAccountStatus(in *pb.UpdateAccountStatu
 			return outbox.InsertSessionTx(ctx, session, l.svcCtx.IDGen.Next("EV"), "trade.ledger.account_status_changed", existing.AccountNo, map[string]any{
 				"account_id":  existing.Id,
 				"account_no":  existing.AccountNo,
-				"from_status": existing.Status,
+				"from_status": locked.Status,
 				"to_status":   in.Status,
 				"operator_id": in.OperatorId,
 				"remark":      strings.TrimSpace(in.Remark),
 			})
 		})
 		if err != nil {
-			return nil, status.Errorf(codes.Internal, "update account status failed: %v", err)
+			return nil, mapKernelErr(err)
 		}
 		_ = l.svcCtx.AccountModel.EvictCache(l.ctx, existing)
 	}

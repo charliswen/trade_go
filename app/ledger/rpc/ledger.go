@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"trade_go/app/ledger/rpc/internal/config"
+	"trade_go/app/ledger/rpc/internal/logic"
 	"trade_go/app/ledger/rpc/internal/server"
 	"trade_go/app/ledger/rpc/internal/svc"
 	"trade_go/app/ledger/rpc/pb"
@@ -37,6 +38,9 @@ func main() {
 		StreamPrefix: c.OutboxRelay.StreamPrefix,
 	})
 	defer stopOutbox()
+
+	stopSettlement := logic.StartSettlementWorker(bgCtx, svcCtx)
+	defer stopSettlement()
 
 	s := zrpc.MustNewServer(c.RpcServerConf, func(grpcServer *grpc.Server) {
 		pb.RegisterLedgerServer(grpcServer, server.NewLedgerServer(svcCtx))

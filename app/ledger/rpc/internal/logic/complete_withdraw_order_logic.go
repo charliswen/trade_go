@@ -60,7 +60,7 @@ func (l *CompleteWithdrawOrderLogic) CompleteWithdrawOrder(in *pb.CompleteWithdr
 			`SELECT id, withdraw_no, account_id, merchant_id, merchant_no, currency,
 			        apply_amount, fee_amount, payout_currency, base_fx_rate, fx_markup_rate,
 			        fx_rate, payout_amount, wallet_address, wallet_network, is_first_test,
-			        source_channel, status, freeze_no, journal_no, transfer_voucher, tx_hash,
+			        source_channel, ext_request_id, status, freeze_no, journal_no, transfer_voucher, tx_hash,
 			        reject_reason, applicant_id, reviewer_id, reviewed_at, payer_id,
 			        completed_at, remark, created_at, updated_at
 			   FROM t_ledger_withdraw_order
@@ -79,6 +79,18 @@ func (l *CompleteWithdrawOrderLogic) CompleteWithdrawOrder(in *pb.CompleteWithdr
 		}
 		if order.Status != 2 {
 			return status.Errorf(codes.FailedPrecondition, "withdraw order %s must be approved (status=2) before completing, current=%d", withdrawNo, order.Status)
+		}
+
+		// 强制两段式双人复核（审付分离）：打款核销人严禁与初审人或后台发起人为同一账号
+		if order.ReviewerId > 0 {
+			if err := kernel.ValidateMakerChecker(uint64(order.ReviewerId), in.PayerId); err != nil {
+				return err
+			}
+		}
+		if order.SourceChannel == 2 && order.ApplicantId > 0 {
+			if err := kernel.ValidateMakerChecker(uint64(order.ApplicantId), in.PayerId); err != nil {
+				return err
+			}
 		}
 
 		mKey, err := findAccountKeyTx(ctx, session, uint64(order.AccountId))

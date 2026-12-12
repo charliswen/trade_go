@@ -1444,6 +1444,7 @@ export interface WithdrawOrderInfo {
   wallet_network?: string;
   is_first_test: boolean;
   source_channel: number;
+  ext_request_id?: string;
   status: number; // 1:待审核; 2:审核通过待打款; 3:已完成; 4:已拒绝; 5:已取消
   freeze_no?: string;
   journal_no?: string;
@@ -1474,6 +1475,7 @@ export interface CreateWithdrawOrderReq {
   wallet_network?: string;
   is_first_test?: boolean;
   source_channel?: number;
+  ext_request_id?: string;
   remark?: string;
 }
 
@@ -1618,6 +1620,28 @@ export interface SyncHolidaysReq {
 
 export interface SyncHolidaysResp {
   fetched_count?: number;
+  inserted_count?: number;
+  updated_count?: number;
+  skipped_count?: number;
+  items?: HolidayInfo[];
+}
+
+export interface ImportHolidayItem {
+  country_code?: string;
+  calendar_date: string;
+  day_type?: number; // 1:休市/法定节假日; 2:调休工作日
+  name?: string;
+}
+
+export interface ImportHolidaysReq {
+  country_code?: string;
+  year?: number;
+  overwrite?: boolean;
+  items: ImportHolidayItem[];
+}
+
+export interface ImportHolidaysResp {
+  total_count?: number;
   inserted_count?: number;
   updated_count?: number;
   skipped_count?: number;
@@ -2255,6 +2279,8 @@ export const adminApi = {
     http<{ deleted?: boolean }>(`/v1/finance/holidays/${id}`, { method: 'DELETE' }),
   syncFinanceHolidays: (body: SyncHolidaysReq) =>
     http<SyncHolidaysResp>('/v1/finance/holidays/sync', { method: 'POST', body }),
+  importFinanceHolidays: (body: ImportHolidaysReq) =>
+    http<ImportHolidaysResp>('/v1/finance/holidays/import', { method: 'POST', body }),
 
   listFinanceCommissionRules: (params?: {
     page?: number;

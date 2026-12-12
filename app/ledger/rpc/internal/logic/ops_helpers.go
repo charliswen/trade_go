@@ -443,7 +443,7 @@ func toDepositOrderInfo(r *model.TLedgerDepositOrder) *pb.DepositOrderInfo {
 		PlatformVoucher: nullableString(r.PlatformVoucher),
 		Status:          int32(r.Status),
 		SourceChannel:   int32(r.SourceChannel),
-		ExtRequestId:    r.ExtRequestId,
+		ExtRequestId:    nullableString(r.ExtRequestId),
 		JournalNo:       r.JournalNo,
 		RejectReason:    r.RejectReason,
 		ApplicantId:     uint64(r.ApplicantId),
@@ -492,6 +492,7 @@ func toWithdrawOrderInfo(r *model.TLedgerWithdrawOrder) *pb.WithdrawOrderInfo {
 		Remark:          r.Remark,
 		CreatedAt:       formatTime(r.CreatedAt),
 		UpdatedAt:       formatTime(r.UpdatedAt),
+		ExtRequestId:    nullableString(r.ExtRequestId),
 	}
 }
 
@@ -512,7 +513,7 @@ func toAdjustOrderInfo(r *model.TLedgerAdjustOrder) *pb.AdjustOrderInfo {
 		Amount:        r.Amount.StringFixed(money.DBAmountScale),
 		Status:        int32(r.Status),
 		SourceChannel: int32(r.SourceChannel),
-		ExtRequestId:  r.ExtRequestId,
+		ExtRequestId:  nullableString(r.ExtRequestId),
 		JournalNo:     r.JournalNo,
 		Reason:        r.Reason,
 		Attachments:   nullableString(r.Attachments),

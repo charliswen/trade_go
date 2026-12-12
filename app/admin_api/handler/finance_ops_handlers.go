@@ -145,6 +145,7 @@ func createFinanceWithdrawHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 			WalletNetwork  string `json:"wallet_network"`
 			IsFirstTest    bool   `json:"is_first_test"`
 			SourceChannel  int32  `json:"source_channel"`
+			ExtRequestID   string `json:"ext_request_id"`
 			Remark         string `json:"remark"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
@@ -165,6 +166,7 @@ func createFinanceWithdrawHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 			WalletNetwork:  body.WalletNetwork,
 			IsFirstTest:    body.IsFirstTest,
 			SourceChannel:  body.SourceChannel,
+			ExtRequestId:   body.ExtRequestID,
 			ApplicantId:    operatorAccountID(ac),
 			Remark:         body.Remark,
 		})

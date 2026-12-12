@@ -25,8 +25,9 @@ var (
 	tLedgerDepositOrderRowsExpectAutoSet   = strings.Join(stringx.Remove(tLedgerDepositOrderFieldNames, "`id`", "`create_at`", "`create_time`", "`created_at`", "`update_at`", "`update_time`", "`updated_at`"), ",")
 	tLedgerDepositOrderRowsWithPlaceHolder = strings.Join(stringx.Remove(tLedgerDepositOrderFieldNames, "`id`", "`create_at`", "`create_time`", "`created_at`", "`update_at`", "`update_time`", "`updated_at`"), "=?,") + "=?"
 
-	cacheTLedgerDepositOrderIdPrefix        = "cache:tLedgerDepositOrder:id:"
-	cacheTLedgerDepositOrderDepositNoPrefix = "cache:tLedgerDepositOrder:depositNo:"
+	cacheTLedgerDepositOrderIdPrefix           = "cache:tLedgerDepositOrder:id:"
+	cacheTLedgerDepositOrderDepositNoPrefix    = "cache:tLedgerDepositOrder:depositNo:"
+	cacheTLedgerDepositOrderExtRequestIdPrefix = "cache:tLedgerDepositOrder:extRequestId:"
 )
 
 type (
@@ -34,6 +35,7 @@ type (
 		Insert(ctx context.Context, data *TLedgerDepositOrder) (sql.Result, error)
 		FindOne(ctx context.Context, id int64) (*TLedgerDepositOrder, error)
 		FindOneByDepositNo(ctx context.Context, depositNo string) (*TLedgerDepositOrder, error)
+		FindOneByExtRequestId(ctx context.Context, extRequestId sql.NullString) (*TLedgerDepositOrder, error)
 		Update(ctx context.Context, data *TLedgerDepositOrder) error
 		Delete(ctx context.Context, id int64) error
 	}
@@ -58,7 +60,7 @@ type (
 		PlatformVoucher sql.NullString  `db:"platform_voucher"` // 财务上传的平台到账凭证(JSON, 对象存储Key列表)
 		Status          int64           `db:"status"`           // 状态(1:待财务审核; 2:已入账; 3:已驳回; 4:已取消)
 		SourceChannel   int64           `db:"source_channel"`   // 发起渠道(1:运营后台; 2:Telegram群指令; 3:Lark群指令)
-		ExtRequestId    string          `db:"ext_request_id"`   // 外部群指令唯一标识(如chat_id:message_id, 防重复审批)
+		ExtRequestId    sql.NullString  `db:"ext_request_id"`   // 外部幂等请求唯一标识(防重复创建与审批)
 		JournalNo       string          `db:"journal_no"`       // 入账账务凭证号(防重复入账)
 		RejectReason    string          `db:"reject_reason"`    // 拒绝/失败原因
 		ApplicantId     int64           `db:"applicant_id"`     // 发起人(运营ID)
@@ -85,11 +87,12 @@ func (m *defaultTLedgerDepositOrderModel) Delete(ctx context.Context, id int64) 
 	}
 
 	tLedgerDepositOrderDepositNoKey := fmt.Sprintf("%s%v", cacheTLedgerDepositOrderDepositNoPrefix, data.DepositNo)
+	tLedgerDepositOrderExtRequestIdKey := fmt.Sprintf("%s%v", cacheTLedgerDepositOrderExtRequestIdPrefix, data.ExtRequestId)
 	tLedgerDepositOrderIdKey := fmt.Sprintf("%s%v", cacheTLedgerDepositOrderIdPrefix, id)
 	_, err = m.ExecCtx(ctx, func(ctx context.Context, conn sqlx.SqlConn) (result sql.Result, err error) {
 		query := fmt.Sprintf("delete from %s where `id` = ?", m.table)
 		return conn.ExecCtx(ctx, query, id)
-	}, tLedgerDepositOrderDepositNoKey, tLedgerDepositOrderIdKey)
+	}, tLedgerDepositOrderDepositNoKey, tLedgerDepositOrderExtRequestIdKey, tLedgerDepositOrderIdKey)
 	return err
 }
 
@@ -130,13 +133,34 @@ func (m *defaultTLedgerDepositOrderModel) FindOneByDepositNo(ctx context.Context
 	}
 }
 
+func (m *defaultTLedgerDepositOrderModel) FindOneByExtRequestId(ctx context.Context, extRequestId sql.NullString) (*TLedgerDepositOrder, error) {
+	tLedgerDepositOrderExtRequestIdKey := fmt.Sprintf("%s%v", cacheTLedgerDepositOrderExtRequestIdPrefix, extRequestId)
+	var resp TLedgerDepositOrder
+	err := m.QueryRowIndexCtx(ctx, &resp, tLedgerDepositOrderExtRequestIdKey, m.formatPrimary, func(ctx context.Context, conn sqlx.SqlConn, v any) (i any, e error) {
+		query := fmt.Sprintf("select %s from %s where `ext_request_id` = ? limit 1", tLedgerDepositOrderRows, m.table)
+		if err := conn.QueryRowCtx(ctx, &resp, query, extRequestId); err != nil {
+			return nil, err
+		}
+		return resp.Id, nil
+	}, m.queryPrimary)
+	switch err {
+	case nil:
+		return &resp, nil
+	case sqlc.ErrNotFound:
+		return nil, ErrNotFound
+	default:
+		return nil, err
+	}
+}
+
 func (m *defaultTLedgerDepositOrderModel) Insert(ctx context.Context, data *TLedgerDepositOrder) (sql.Result, error) {
 	tLedgerDepositOrderDepositNoKey := fmt.Sprintf("%s%v", cacheTLedgerDepositOrderDepositNoPrefix, data.DepositNo)
+	tLedgerDepositOrderExtRequestIdKey := fmt.Sprintf("%s%v", cacheTLedgerDepositOrderExtRequestIdPrefix, data.ExtRequestId)
 	tLedgerDepositOrderIdKey := fmt.Sprintf("%s%v", cacheTLedgerDepositOrderIdPrefix, data.Id)
 	ret, err := m.ExecCtx(ctx, func(ctx context.Context, conn sqlx.SqlConn) (result sql.Result, err error) {
 		query := fmt.Sprintf("insert into %s (%s) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", m.table, tLedgerDepositOrderRowsExpectAutoSet)
 		return conn.ExecCtx(ctx, query, data.DepositNo, data.AccountId, data.MerchantId, data.MerchantNo, data.OriginCurrency, data.OriginAmount, data.TargetCurrency, data.FxRate, data.CreditAmount, data.MerchantVoucher, data.PlatformVoucher, data.Status, data.SourceChannel, data.ExtRequestId, data.JournalNo, data.RejectReason, data.ApplicantId, data.ReviewerId, data.ReviewedAt, data.CompletedAt, data.Remark)
-	}, tLedgerDepositOrderDepositNoKey, tLedgerDepositOrderIdKey)
+	}, tLedgerDepositOrderDepositNoKey, tLedgerDepositOrderExtRequestIdKey, tLedgerDepositOrderIdKey)
 	return ret, err
 }
 
@@ -147,11 +171,12 @@ func (m *defaultTLedgerDepositOrderModel) Update(ctx context.Context, newData *T
 	}
 
 	tLedgerDepositOrderDepositNoKey := fmt.Sprintf("%s%v", cacheTLedgerDepositOrderDepositNoPrefix, data.DepositNo)
+	tLedgerDepositOrderExtRequestIdKey := fmt.Sprintf("%s%v", cacheTLedgerDepositOrderExtRequestIdPrefix, data.ExtRequestId)
 	tLedgerDepositOrderIdKey := fmt.Sprintf("%s%v", cacheTLedgerDepositOrderIdPrefix, data.Id)
 	_, err = m.ExecCtx(ctx, func(ctx context.Context, conn sqlx.SqlConn) (result sql.Result, err error) {
 		query := fmt.Sprintf("update %s set %s where `id` = ?", m.table, tLedgerDepositOrderRowsWithPlaceHolder)
 		return conn.ExecCtx(ctx, query, newData.DepositNo, newData.AccountId, newData.MerchantId, newData.MerchantNo, newData.OriginCurrency, newData.OriginAmount, newData.TargetCurrency, newData.FxRate, newData.CreditAmount, newData.MerchantVoucher, newData.PlatformVoucher, newData.Status, newData.SourceChannel, newData.ExtRequestId, newData.JournalNo, newData.RejectReason, newData.ApplicantId, newData.ReviewerId, newData.ReviewedAt, newData.CompletedAt, newData.Remark, newData.Id)
-	}, tLedgerDepositOrderDepositNoKey, tLedgerDepositOrderIdKey)
+	}, tLedgerDepositOrderDepositNoKey, tLedgerDepositOrderExtRequestIdKey, tLedgerDepositOrderIdKey)
 	return err
 }
 

@@ -225,7 +225,11 @@ func PlanPayinCredit(in PayinCreditInput) (*PayinCreditPlan, error) {
 	settleToPending := in.Policy.SettleCycleType != SettleCycleReal && in.Policy.SettleDays > 0
 	plan.SettleToPending = settleToPending
 	if settleToPending {
-		plan.SettleAt = now.AddDate(0, 0, int(in.Policy.SettleDays))
+		if in.Policy.SettleCycleType == SettleCycleTN {
+			plan.SettleAt = AddBusinessDays(now, int(in.Policy.SettleDays), in.HolidayOverrides)
+		} else {
+			plan.SettleAt = now.AddDate(0, 0, int(in.Policy.SettleDays))
+		}
 		if netCredit.GreaterThan(decimal.Zero) {
 			if err := book.post(in.MerchantAccount.ID, PoolPending, DirCredit, BizPayinCredit, in.OrderNo, netCredit, "代收净额入待结算池"); err != nil {
 				return nil, err
@@ -238,90 +242,15 @@ func PlanPayinCredit(in PayinCreditInput) (*PayinCreditPlan, error) {
 				return nil, err
 			}
 		}
-
-		// 执行三级入账资金自动抵扣瀑布（仅使用本次新增的可用入账额，不额外侵占原有余额）
-		remaining := netCredit
-
-		// 瀑布第 1 级：待补扣队列 FIFO（退款/拒付历史欠费优先补扣）
-		for _, item := range in.PendingDeducts {
-			if remaining.LessThanOrEqual(decimal.Zero) {
-				break
-			}
-			if item.RemainAmount.LessThanOrEqual(decimal.Zero) {
-				continue
-			}
-			take := decimal.Min(remaining, item.RemainAmount)
-			take = money.RoundAmount(take)
-			if err := book.post(in.MerchantAccount.ID, PoolAvailable, DirDebit, BizPayinCredit, in.OrderNo, take, "自动补扣待扣单:"+item.DeductNo); err != nil {
-				return nil, err
-			}
-			if err := book.post(in.ClearingAccount.ID, PoolAvailable, DirCredit, BizPayinCredit, in.OrderNo, take, "收回商户待补扣欠款:"+item.DeductNo); err != nil {
-				return nil, err
-			}
-			newRem := money.RoundAmount(item.RemainAmount.Sub(take))
-			plan.PendingDeductApplies = append(plan.PendingDeductApplies, PendingDeductApply{
-				ID:             item.ID,
-				DeductNo:       item.DeductNo,
-				AppliedAmount:  take,
-				NewRemain:      newRem,
-				FullyCompleted: newRem.IsZero(),
-			})
-			plan.PendingDeductTotal = money.RoundAmount(plan.PendingDeductTotal.Add(take))
-			remaining = money.RoundAmount(remaining.Sub(take))
+		wf, err := applyCreditWaterfall(book, BizPayinCredit, in.OrderNo, in.MerchantAccount.ID, in.ClearingAccount.ID, in.AdvanceAccount.ID, netCredit, in.Policy, in.PendingDeducts, in.OpenAdvances)
+		if err != nil {
+			return nil, err
 		}
-
-		// 瀑布第 2 级：已预支余额 FIFO 自动冲抵归还
-		if in.Policy.AdvanceAutoRepay && remaining.GreaterThan(decimal.Zero) && book.accounts[in.MerchantAccount.ID].AdvanceBalance.GreaterThan(decimal.Zero) {
-			for _, adv := range in.OpenAdvances {
-				if remaining.LessThanOrEqual(decimal.Zero) {
-					break
-				}
-				curAdv := book.accounts[in.MerchantAccount.ID].AdvanceBalance
-				if curAdv.LessThanOrEqual(decimal.Zero) || adv.RemainAmount.LessThanOrEqual(decimal.Zero) {
-					break
-				}
-				take := decimal.Min(remaining, decimal.Min(adv.RemainAmount, curAdv))
-				take = money.RoundAmount(take)
-				if take.LessThanOrEqual(decimal.Zero) {
-					continue
-				}
-				if err := book.post(in.MerchantAccount.ID, PoolAvailable, DirDebit, BizPayinCredit, in.OrderNo, take, "入账自动归还预支:"+adv.AdvanceNo); err != nil {
-					return nil, err
-				}
-				if err := book.post(in.MerchantAccount.ID, PoolAdvance, DirDebit, BizPayinCredit, in.OrderNo, take, "核减已预支余额:"+adv.AdvanceNo); err != nil {
-					return nil, err
-				}
-				if err := book.post(in.AdvanceAccount.ID, PoolAvailable, DirCredit, BizPayinCredit, in.OrderNo, take, "平台收回商户预支款:"+adv.AdvanceNo); err != nil {
-					return nil, err
-				}
-				newRem := money.RoundAmount(adv.RemainAmount.Sub(take))
-				plan.AdvanceRepayApplies = append(plan.AdvanceRepayApplies, AdvanceRepayApply{
-					ID:             adv.ID,
-					AdvanceNo:      adv.AdvanceNo,
-					RepaidAmount:   take,
-					NewRemain:      newRem,
-					FullyCompleted: newRem.IsZero(),
-				})
-				plan.AdvanceRepaidTotal = money.RoundAmount(plan.AdvanceRepaidTotal.Add(take))
-				remaining = money.RoundAmount(remaining.Sub(take))
-			}
-		}
-
-		// 瀑布第 3 级：定额保证金缺口自动补足
-		if in.Policy.FixedReserveAutoFill && remaining.GreaterThan(decimal.Zero) && in.Policy.FixedReserveTarget.GreaterThan(decimal.Zero) {
-			curFixed := book.accounts[in.MerchantAccount.ID].FixedReserveBalance
-			gap := money.RoundAmount(in.Policy.FixedReserveTarget.Sub(curFixed))
-			if gap.GreaterThan(decimal.Zero) {
-				fill := money.RoundAmount(decimal.Min(remaining, gap))
-				if err := book.post(in.MerchantAccount.ID, PoolAvailable, DirDebit, BizPayinCredit, in.OrderNo, fill, "入账自动补足定额保证金"); err != nil {
-					return nil, err
-				}
-				if err := book.post(in.MerchantAccount.ID, PoolFixedReserve, DirCredit, BizPayinCredit, in.OrderNo, fill, "定额保证金缺口补足入池"); err != nil {
-					return nil, err
-				}
-				plan.FixedReserveFilled = fill
-			}
-		}
+		plan.PendingDeductApplies = wf.PendingDeductApplies
+		plan.PendingDeductTotal = wf.PendingDeductTotal
+		plan.AdvanceRepayApplies = wf.AdvanceRepayApplies
+		plan.AdvanceRepaidTotal = wf.AdvanceRepaidTotal
+		plan.FixedReserveFilled = wf.FixedReserveFilled
 	}
 
 	if err := VerifyBalanced(book.entries); err != nil {
@@ -331,6 +260,205 @@ func PlanPayinCredit(in PayinCreditInput) (*PayinCreditPlan, error) {
 	plan.Entries = book.entries
 	plan.AfterMerchant = *book.accounts[in.MerchantAccount.ID]
 	return plan, nil
+}
+
+// applyCreditWaterfall 对新进入商户可用池的资金执行「待补扣队列 FIFO -> 预支归还 FIFO -> 定额保缺口补足」三级自动抵扣瀑布。
+// 严格仅消耗本次新入可用额 remaining，绝不额外侵占商户原有可用余额。
+func applyCreditWaterfall(
+	book *ledgerBook,
+	bizType, bizNo string,
+	merchantID, clearingID, advanceID int64,
+	incomingAvailable decimal.Decimal,
+	policy PolicySnapshot,
+	pendingDeducts []PendingDeductSnapshot,
+	openAdvances []AdvanceSnapshot,
+) (*WaterfallCreditPlan, error) {
+	out := &WaterfallCreditPlan{}
+	remaining := money.RoundAmount(incomingAvailable)
+	if remaining.LessThanOrEqual(decimal.Zero) {
+		return out, nil
+	}
+
+	// 瀑布第 1 级：待补扣队列 FIFO（退款/拒付历史欠费优先补扣）
+	for _, item := range pendingDeducts {
+		if remaining.LessThanOrEqual(decimal.Zero) {
+			break
+		}
+		if item.RemainAmount.LessThanOrEqual(decimal.Zero) {
+			continue
+		}
+		take := money.RoundAmount(decimal.Min(remaining, item.RemainAmount))
+		if err := book.post(merchantID, PoolAvailable, DirDebit, bizType, bizNo, take, "自动补扣待扣单:"+item.DeductNo); err != nil {
+			return nil, err
+		}
+		if err := book.post(clearingID, PoolAvailable, DirCredit, bizType, bizNo, take, "收回商户待补扣欠款:"+item.DeductNo); err != nil {
+			return nil, err
+		}
+		newRem := money.RoundAmount(item.RemainAmount.Sub(take))
+		out.PendingDeductApplies = append(out.PendingDeductApplies, PendingDeductApply{
+			ID:             item.ID,
+			DeductNo:       item.DeductNo,
+			AppliedAmount:  take,
+			NewRemain:      newRem,
+			FullyCompleted: newRem.IsZero(),
+		})
+		out.PendingDeductTotal = money.RoundAmount(out.PendingDeductTotal.Add(take))
+		remaining = money.RoundAmount(remaining.Sub(take))
+	}
+
+	// 瀑布第 2 级：已预支余额 FIFO 自动冲抵归还
+	if policy.AdvanceAutoRepay && remaining.GreaterThan(decimal.Zero) && advanceID > 0 && book.accounts[merchantID].AdvanceBalance.GreaterThan(decimal.Zero) {
+		for _, adv := range openAdvances {
+			if remaining.LessThanOrEqual(decimal.Zero) {
+				break
+			}
+			curAdv := book.accounts[merchantID].AdvanceBalance
+			if curAdv.LessThanOrEqual(decimal.Zero) || adv.RemainAmount.LessThanOrEqual(decimal.Zero) {
+				break
+			}
+			take := money.RoundAmount(decimal.Min(remaining, decimal.Min(adv.RemainAmount, curAdv)))
+			if take.LessThanOrEqual(decimal.Zero) {
+				continue
+			}
+			if err := book.post(merchantID, PoolAvailable, DirDebit, bizType, bizNo, take, "入账自动归还预支:"+adv.AdvanceNo); err != nil {
+				return nil, err
+			}
+			if err := book.post(merchantID, PoolAdvance, DirDebit, bizType, bizNo, take, "核减已预支余额:"+adv.AdvanceNo); err != nil {
+				return nil, err
+			}
+			if err := book.post(advanceID, PoolAvailable, DirCredit, bizType, bizNo, take, "平台收回商户预支款:"+adv.AdvanceNo); err != nil {
+				return nil, err
+			}
+			newRem := money.RoundAmount(adv.RemainAmount.Sub(take))
+			out.AdvanceRepayApplies = append(out.AdvanceRepayApplies, AdvanceRepayApply{
+				ID:             adv.ID,
+				AdvanceNo:      adv.AdvanceNo,
+				RepaidAmount:   take,
+				NewRemain:      newRem,
+				FullyCompleted: newRem.IsZero(),
+			})
+			out.AdvanceRepaidTotal = money.RoundAmount(out.AdvanceRepaidTotal.Add(take))
+			remaining = money.RoundAmount(remaining.Sub(take))
+		}
+	}
+
+	// 瀑布第 3 级：定额保证金缺口自动补足
+	if policy.FixedReserveAutoFill && remaining.GreaterThan(decimal.Zero) && policy.FixedReserveTarget.GreaterThan(decimal.Zero) {
+		curFixed := book.accounts[merchantID].FixedReserveBalance
+		gap := money.RoundAmount(policy.FixedReserveTarget.Sub(curFixed))
+		if gap.GreaterThan(decimal.Zero) {
+			fill := money.RoundAmount(decimal.Min(remaining, gap))
+			if err := book.post(merchantID, PoolAvailable, DirDebit, bizType, bizNo, fill, "入账自动补足定额保证金"); err != nil {
+				return nil, err
+			}
+			if err := book.post(merchantID, PoolFixedReserve, DirCredit, bizType, bizNo, fill, "定额保证金缺口补足入池"); err != nil {
+				return nil, err
+			}
+			out.FixedReserveFilled = fill
+		}
+	}
+	return out, nil
+}
+
+// PlanDepositCreditWithWaterfall 计算商户内充审核入账并联动三级自动抵扣瀑布（欠款补扣 -> 预支归还 -> 定额保补足）的复式分录计划。
+func PlanDepositCreditWithWaterfall(in DepositWaterfallInput) (*WaterfallCreditPlan, error) {
+	amt := money.RoundAmount(in.CreditAmount)
+	if amt.LessThanOrEqual(decimal.Zero) {
+		return nil, fmt.Errorf("%w: credit_amount=%s", ErrInvalidAmount, in.CreditAmount)
+	}
+	if in.MerchantAccount.Status == AccountStatusFreezeAll || in.MerchantAccount.Status == AccountStatusClosed {
+		return nil, fmt.Errorf("%w: account status=%d", ErrAccountRestricted, in.MerchantAccount.Status)
+	}
+
+	book := newLedgerBook(in.MerchantAccount, in.ClearingAccount, in.AdvanceAccount)
+	if err := book.post(in.ClearingAccount.ID, PoolAvailable, DirDebit, BizDepositCredit, in.DepositNo, amt, "内充收款入清算往来"); err != nil {
+		return nil, err
+	}
+	if err := book.post(in.MerchantAccount.ID, PoolAvailable, DirCredit, BizDepositCredit, in.DepositNo, amt, "商户内充审核入可用余额"); err != nil {
+		return nil, err
+	}
+	wf, err := applyCreditWaterfall(book, BizDepositCredit, in.DepositNo, in.MerchantAccount.ID, in.ClearingAccount.ID, in.AdvanceAccount.ID, amt, in.Policy, in.PendingDeducts, in.OpenAdvances)
+	if err != nil {
+		return nil, err
+	}
+	if err := VerifyBalanced(book.entries); err != nil {
+		return nil, err
+	}
+	wf.Deltas = book.deltas
+	wf.Entries = book.entries
+	wf.AfterMerchant = *book.accounts[in.MerchantAccount.ID]
+	return wf, nil
+}
+
+// PlanPoolReleaseWithWaterfall 计算待结算池（PoolPending）或滚动保证金池（PoolRollingReserve）到期释放至可用余额，
+// 并自动触发三级抵扣瀑布（欠款补扣 -> 预支归还 -> 定额保补足）的复式分录计划。
+func PlanPoolReleaseWithWaterfall(in PoolReleaseInput) (*WaterfallCreditPlan, error) {
+	amt := money.RoundAmount(in.ReleaseAmount)
+	if amt.LessThanOrEqual(decimal.Zero) {
+		return nil, fmt.Errorf("%w: release_amount=%s", ErrInvalidAmount, in.ReleaseAmount)
+	}
+	if in.SourcePool != PoolPending && in.SourcePool != PoolRollingReserve {
+		return nil, fmt.Errorf("%w: source_pool=%d must be pending(2) or rolling_reserve(4)", ErrInvalidPoolType, in.SourcePool)
+	}
+	if in.MerchantAccount.Status == AccountStatusFreezeAll || in.MerchantAccount.Status == AccountStatusClosed {
+		return nil, fmt.Errorf("%w: account status=%d", ErrAccountRestricted, in.MerchantAccount.Status)
+	}
+	if in.MerchantAccount.PoolBalance(in.SourcePool).LessThan(amt) {
+		return nil, fmt.Errorf("%w: pool %d balance %s < release %s", ErrInsufficientBalance, in.SourcePool, in.MerchantAccount.PoolBalance(in.SourcePool), amt)
+	}
+
+	debitRemark := "待结算资金到期释放转出"
+	creditRemark := "待结算资金到期入可用余额"
+	if in.SourcePool == PoolRollingReserve {
+		debitRemark = "滚动保证金到期释放转出"
+		creditRemark = "滚动保证金到期入可用余额"
+	}
+
+	book := newLedgerBook(in.MerchantAccount, in.ClearingAccount, in.AdvanceAccount)
+	if err := book.post(in.MerchantAccount.ID, in.SourcePool, DirDebit, in.BizType, in.BizNo, amt, debitRemark); err != nil {
+		return nil, err
+	}
+	if err := book.post(in.MerchantAccount.ID, PoolAvailable, DirCredit, in.BizType, in.BizNo, amt, creditRemark); err != nil {
+		return nil, err
+	}
+	wf, err := applyCreditWaterfall(book, in.BizType, in.BizNo, in.MerchantAccount.ID, in.ClearingAccount.ID, in.AdvanceAccount.ID, amt, in.Policy, in.PendingDeducts, in.OpenAdvances)
+	if err != nil {
+		return nil, err
+	}
+	if err := VerifyBalanced(book.entries); err != nil {
+		return nil, err
+	}
+	wf.Deltas = book.deltas
+	wf.Entries = book.entries
+	wf.AfterMerchant = *book.accounts[in.MerchantAccount.ID]
+	return wf, nil
+}
+
+// PlanDisputeReverse 计算正式拒付胜诉或撤销后向商户退还已扣本金的复式分录计划（PLATFORM_CLEARING -> 商户可用池）。
+func PlanDisputeReverse(in DisputeReverseInput) (*DisputeReversePlan, error) {
+	amt := money.RoundAmount(in.PrincipalAmount)
+	if amt.LessThanOrEqual(decimal.Zero) {
+		return nil, fmt.Errorf("%w: principal_amount=%s", ErrInvalidAmount, in.PrincipalAmount)
+	}
+	if in.MerchantAccount.Status == AccountStatusClosed {
+		return nil, fmt.Errorf("%w: closed account cannot receive dispute refund", ErrAccountRestricted)
+	}
+
+	book := newLedgerBook(in.MerchantAccount, in.ClearingAccount)
+	if err := book.post(in.ClearingAccount.ID, PoolAvailable, DirDebit, BizDisputeReverse, in.BizNo, amt, "拒付胜诉/撤销冲回清算本金"); err != nil {
+		return nil, err
+	}
+	if err := book.post(in.MerchantAccount.ID, PoolAvailable, DirCredit, BizDisputeReverse, in.BizNo, amt, "拒付胜诉/撤销退还商户本金"); err != nil {
+		return nil, err
+	}
+	if err := VerifyBalanced(book.entries); err != nil {
+		return nil, err
+	}
+	return &DisputeReversePlan{
+		Deltas:        book.deltas,
+		Entries:       book.entries,
+		AfterMerchant: *book.accounts[in.MerchantAccount.ID],
+	}, nil
 }
 
 // PlanPayoutFreeze 计算代付下单预冻结计划（available -> frozen），严格校验账户正常状态与余额充足性。

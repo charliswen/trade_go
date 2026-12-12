@@ -25,6 +25,9 @@ const (
 	Ledger_FreezeForPayout_FullMethodName             = "/ledger.Ledger/FreezeForPayout"
 	Ledger_SettlePayout_FullMethodName                = "/ledger.Ledger/SettlePayout"
 	Ledger_DeductForDispute_FullMethodName            = "/ledger.Ledger/DeductForDispute"
+	Ledger_ReverseDisputeDeduct_FullMethodName        = "/ledger.Ledger/ReverseDisputeDeduct"
+	Ledger_RunDueSettlements_FullMethodName           = "/ledger.Ledger/RunDueSettlements"
+	Ledger_RunDueReserves_FullMethodName              = "/ledger.Ledger/RunDueReserves"
 	Ledger_ListLedgerEntries_FullMethodName           = "/ledger.Ledger/ListLedgerEntries"
 	Ledger_ListCommissionStatements_FullMethodName    = "/ledger.Ledger/ListCommissionStatements"
 	Ledger_EnsureAccount_FullMethodName               = "/ledger.Ledger/EnsureAccount"
@@ -54,6 +57,7 @@ const (
 	Ledger_UpsertHoliday_FullMethodName               = "/ledger.Ledger/UpsertHoliday"
 	Ledger_DeleteHoliday_FullMethodName               = "/ledger.Ledger/DeleteHoliday"
 	Ledger_SyncHolidays_FullMethodName                = "/ledger.Ledger/SyncHolidays"
+	Ledger_ImportHolidays_FullMethodName              = "/ledger.Ledger/ImportHolidays"
 	Ledger_ListCommissionRules_FullMethodName         = "/ledger.Ledger/ListCommissionRules"
 	Ledger_UpsertCommissionRule_FullMethodName        = "/ledger.Ledger/UpsertCommissionRule"
 	Ledger_ListCommissionPlans_FullMethodName         = "/ledger.Ledger/ListCommissionPlans"
@@ -78,6 +82,9 @@ type LedgerClient interface {
 	FreezeForPayout(ctx context.Context, in *FreezeForPayoutReq, opts ...grpc.CallOption) (*FreezeForPayoutResp, error)
 	SettlePayout(ctx context.Context, in *SettlePayoutReq, opts ...grpc.CallOption) (*SettlePayoutResp, error)
 	DeductForDispute(ctx context.Context, in *DeductForDisputeReq, opts ...grpc.CallOption) (*DeductForDisputeResp, error)
+	ReverseDisputeDeduct(ctx context.Context, in *ReverseDisputeDeductReq, opts ...grpc.CallOption) (*ReverseDisputeDeductResp, error)
+	RunDueSettlements(ctx context.Context, in *RunDueSettlementsReq, opts ...grpc.CallOption) (*RunDueSettlementsResp, error)
+	RunDueReserves(ctx context.Context, in *RunDueReservesReq, opts ...grpc.CallOption) (*RunDueReservesResp, error)
 	ListLedgerEntries(ctx context.Context, in *ListLedgerEntriesReq, opts ...grpc.CallOption) (*ListLedgerEntriesResp, error)
 	ListCommissionStatements(ctx context.Context, in *ListCommissionStatementsReq, opts ...grpc.CallOption) (*ListCommissionStatementsResp, error)
 	// 3A: 账户管理、结算策略与 5 类台账查询
@@ -110,6 +117,7 @@ type LedgerClient interface {
 	UpsertHoliday(ctx context.Context, in *UpsertHolidayReq, opts ...grpc.CallOption) (*UpsertHolidayResp, error)
 	DeleteHoliday(ctx context.Context, in *DeleteHolidayReq, opts ...grpc.CallOption) (*DeleteHolidayResp, error)
 	SyncHolidays(ctx context.Context, in *SyncHolidaysReq, opts ...grpc.CallOption) (*SyncHolidaysResp, error)
+	ImportHolidays(ctx context.Context, in *ImportHolidaysReq, opts ...grpc.CallOption) (*ImportHolidaysResp, error)
 	ListCommissionRules(ctx context.Context, in *ListCommissionRulesReq, opts ...grpc.CallOption) (*ListCommissionRulesResp, error)
 	UpsertCommissionRule(ctx context.Context, in *UpsertCommissionRuleReq, opts ...grpc.CallOption) (*UpsertCommissionRuleResp, error)
 	ListCommissionPlans(ctx context.Context, in *ListCommissionPlansReq, opts ...grpc.CallOption) (*ListCommissionPlansResp, error)
@@ -186,6 +194,36 @@ func (c *ledgerClient) DeductForDispute(ctx context.Context, in *DeductForDisput
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(DeductForDisputeResp)
 	err := c.cc.Invoke(ctx, Ledger_DeductForDispute_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *ledgerClient) ReverseDisputeDeduct(ctx context.Context, in *ReverseDisputeDeductReq, opts ...grpc.CallOption) (*ReverseDisputeDeductResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ReverseDisputeDeductResp)
+	err := c.cc.Invoke(ctx, Ledger_ReverseDisputeDeduct_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *ledgerClient) RunDueSettlements(ctx context.Context, in *RunDueSettlementsReq, opts ...grpc.CallOption) (*RunDueSettlementsResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RunDueSettlementsResp)
+	err := c.cc.Invoke(ctx, Ledger_RunDueSettlements_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *ledgerClient) RunDueReserves(ctx context.Context, in *RunDueReservesReq, opts ...grpc.CallOption) (*RunDueReservesResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RunDueReservesResp)
+	err := c.cc.Invoke(ctx, Ledger_RunDueReserves_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -482,6 +520,16 @@ func (c *ledgerClient) SyncHolidays(ctx context.Context, in *SyncHolidaysReq, op
 	return out, nil
 }
 
+func (c *ledgerClient) ImportHolidays(ctx context.Context, in *ImportHolidaysReq, opts ...grpc.CallOption) (*ImportHolidaysResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ImportHolidaysResp)
+	err := c.cc.Invoke(ctx, Ledger_ImportHolidays_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *ledgerClient) ListCommissionRules(ctx context.Context, in *ListCommissionRulesReq, opts ...grpc.CallOption) (*ListCommissionRulesResp, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ListCommissionRulesResp)
@@ -612,6 +660,9 @@ type LedgerServer interface {
 	FreezeForPayout(context.Context, *FreezeForPayoutReq) (*FreezeForPayoutResp, error)
 	SettlePayout(context.Context, *SettlePayoutReq) (*SettlePayoutResp, error)
 	DeductForDispute(context.Context, *DeductForDisputeReq) (*DeductForDisputeResp, error)
+	ReverseDisputeDeduct(context.Context, *ReverseDisputeDeductReq) (*ReverseDisputeDeductResp, error)
+	RunDueSettlements(context.Context, *RunDueSettlementsReq) (*RunDueSettlementsResp, error)
+	RunDueReserves(context.Context, *RunDueReservesReq) (*RunDueReservesResp, error)
 	ListLedgerEntries(context.Context, *ListLedgerEntriesReq) (*ListLedgerEntriesResp, error)
 	ListCommissionStatements(context.Context, *ListCommissionStatementsReq) (*ListCommissionStatementsResp, error)
 	// 3A: 账户管理、结算策略与 5 类台账查询
@@ -644,6 +695,7 @@ type LedgerServer interface {
 	UpsertHoliday(context.Context, *UpsertHolidayReq) (*UpsertHolidayResp, error)
 	DeleteHoliday(context.Context, *DeleteHolidayReq) (*DeleteHolidayResp, error)
 	SyncHolidays(context.Context, *SyncHolidaysReq) (*SyncHolidaysResp, error)
+	ImportHolidays(context.Context, *ImportHolidaysReq) (*ImportHolidaysResp, error)
 	ListCommissionRules(context.Context, *ListCommissionRulesReq) (*ListCommissionRulesResp, error)
 	UpsertCommissionRule(context.Context, *UpsertCommissionRuleReq) (*UpsertCommissionRuleResp, error)
 	ListCommissionPlans(context.Context, *ListCommissionPlansReq) (*ListCommissionPlansResp, error)
@@ -683,6 +735,15 @@ func (UnimplementedLedgerServer) SettlePayout(context.Context, *SettlePayoutReq)
 }
 func (UnimplementedLedgerServer) DeductForDispute(context.Context, *DeductForDisputeReq) (*DeductForDisputeResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method DeductForDispute not implemented")
+}
+func (UnimplementedLedgerServer) ReverseDisputeDeduct(context.Context, *ReverseDisputeDeductReq) (*ReverseDisputeDeductResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method ReverseDisputeDeduct not implemented")
+}
+func (UnimplementedLedgerServer) RunDueSettlements(context.Context, *RunDueSettlementsReq) (*RunDueSettlementsResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method RunDueSettlements not implemented")
+}
+func (UnimplementedLedgerServer) RunDueReserves(context.Context, *RunDueReservesReq) (*RunDueReservesResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method RunDueReserves not implemented")
 }
 func (UnimplementedLedgerServer) ListLedgerEntries(context.Context, *ListLedgerEntriesReq) (*ListLedgerEntriesResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListLedgerEntries not implemented")
@@ -770,6 +831,9 @@ func (UnimplementedLedgerServer) DeleteHoliday(context.Context, *DeleteHolidayRe
 }
 func (UnimplementedLedgerServer) SyncHolidays(context.Context, *SyncHolidaysReq) (*SyncHolidaysResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method SyncHolidays not implemented")
+}
+func (UnimplementedLedgerServer) ImportHolidays(context.Context, *ImportHolidaysReq) (*ImportHolidaysResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method ImportHolidays not implemented")
 }
 func (UnimplementedLedgerServer) ListCommissionRules(context.Context, *ListCommissionRulesReq) (*ListCommissionRulesResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListCommissionRules not implemented")
@@ -932,6 +996,60 @@ func _Ledger_DeductForDispute_Handler(srv interface{}, ctx context.Context, dec 
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(LedgerServer).DeductForDispute(ctx, req.(*DeductForDisputeReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Ledger_ReverseDisputeDeduct_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ReverseDisputeDeductReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LedgerServer).ReverseDisputeDeduct(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Ledger_ReverseDisputeDeduct_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LedgerServer).ReverseDisputeDeduct(ctx, req.(*ReverseDisputeDeductReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Ledger_RunDueSettlements_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RunDueSettlementsReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LedgerServer).RunDueSettlements(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Ledger_RunDueSettlements_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LedgerServer).RunDueSettlements(ctx, req.(*RunDueSettlementsReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Ledger_RunDueReserves_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RunDueReservesReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LedgerServer).RunDueReserves(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Ledger_RunDueReserves_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LedgerServer).RunDueReserves(ctx, req.(*RunDueReservesReq))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -1458,6 +1576,24 @@ func _Ledger_SyncHolidays_Handler(srv interface{}, ctx context.Context, dec func
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Ledger_ImportHolidays_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ImportHolidaysReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LedgerServer).ImportHolidays(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Ledger_ImportHolidays_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LedgerServer).ImportHolidays(ctx, req.(*ImportHolidaysReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _Ledger_ListCommissionRules_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ListCommissionRulesReq)
 	if err := dec(in); err != nil {
@@ -1706,6 +1842,18 @@ var Ledger_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _Ledger_DeductForDispute_Handler,
 		},
 		{
+			MethodName: "ReverseDisputeDeduct",
+			Handler:    _Ledger_ReverseDisputeDeduct_Handler,
+		},
+		{
+			MethodName: "RunDueSettlements",
+			Handler:    _Ledger_RunDueSettlements_Handler,
+		},
+		{
+			MethodName: "RunDueReserves",
+			Handler:    _Ledger_RunDueReserves_Handler,
+		},
+		{
 			MethodName: "ListLedgerEntries",
 			Handler:    _Ledger_ListLedgerEntries_Handler,
 		},
@@ -1820,6 +1968,10 @@ var Ledger_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "SyncHolidays",
 			Handler:    _Ledger_SyncHolidays_Handler,
+		},
+		{
+			MethodName: "ImportHolidays",
+			Handler:    _Ledger_ImportHolidays_Handler,
 		},
 		{
 			MethodName: "ListCommissionRules",

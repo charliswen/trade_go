@@ -74,7 +74,51 @@ func deleteFinanceHolidayHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	}
 }
 
-// syncFinanceHolidaysHandler 从 Nager.Date 自动拉取指定国家当年法定节假日（POST /v1/finance/holidays/sync）。
+// importFinanceHolidaysHandler 离线批量导入年度法定节假日与调休 JSON（POST /v1/finance/holidays/import）。
+// 替代在线拉取公网节假日接口，满足 PCI DSS 账务核心零公网出站红线。
+func importFinanceHolidaysHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		ac, _ := adminauth.FromContext(r.Context())
+		var body struct {
+			CountryCode string `json:"country_code"`
+			Year        int32  `json:"year"`
+			Overwrite   bool   `json:"overwrite"`
+			Items       []struct {
+				CountryCode  string `json:"country_code"`
+				CalendarDate string `json:"calendar_date"`
+				DayType      int32  `json:"day_type"`
+				Name         string `json:"name"`
+			} `json:"items"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			errx.WriteError(w, r, errx.BadRequest("invalid import holidays body"))
+			return
+		}
+		items := make([]*ledgerpb.ImportHolidayItem, 0, len(body.Items))
+		for _, it := range body.Items {
+			items = append(items, &ledgerpb.ImportHolidayItem{
+				CountryCode:  it.CountryCode,
+				CalendarDate: it.CalendarDate,
+				DayType:      it.DayType,
+				Name:         it.Name,
+			})
+		}
+		resp, err := svcCtx.LedgerRpc.ImportHolidays(r.Context(), &ledgerpb.ImportHolidaysReq{
+			CountryCode: body.CountryCode,
+			Year:        body.Year,
+			Overwrite:   body.Overwrite,
+			Items:       items,
+			OperatorId:  operatorAccountID(ac),
+		})
+		if err != nil {
+			writeLedgerRPCError(w, r, "failed to import holidays", err)
+			return
+		}
+		writeJSON(w, http.StatusOK, resp)
+	}
+}
+
+// syncFinanceHolidaysHandler 从内网/开发配置源拉取指定国家当年法定节假日（POST /v1/finance/holidays/sync；生产模式禁用）。
 func syncFinanceHolidaysHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		var body struct {

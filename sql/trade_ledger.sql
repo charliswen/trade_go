@@ -88,7 +88,7 @@ CREATE TABLE IF NOT EXISTS `t_ledger_adjust_order` (
   `amount` decimal(20,6) NOT NULL COMMENT '调整金额(正数)',
   `status` tinyint(4) NOT NULL DEFAULT '1' COMMENT '审批状态(1:待审核; 2:已通过并入账; 3:已驳回; 4:已撤回)',
   `source_channel` tinyint(4) NOT NULL DEFAULT '1' COMMENT '发起渠道(1:运营后台; 2:Telegram群指令; 3:Lark群指令)',
-  `ext_request_id` varchar(128) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '外部群指令唯一标识(如chat_id:message_id)',
+  `ext_request_id` varchar(128) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '外部幂等请求唯一标识(如chat_id:message_id或幂等键)',
   `journal_no` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '入账凭证号',
   `reason` varchar(512) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '调账原因',
   `attachments` text COLLATE utf8mb4_unicode_ci COMMENT '凭证附件(JSON, 存对象存储Key)',
@@ -102,7 +102,7 @@ CREATE TABLE IF NOT EXISTS `t_ledger_adjust_order` (
   UNIQUE KEY `uk_adjust_no` (`adjust_no`),
   KEY `idx_account_status` (`account_id`,`status`),
   KEY `idx_status_created` (`status`,`created_at`),
-  KEY `idx_ext_request_id` (`ext_request_id`)
+  UNIQUE KEY `uk_ext_request_id` (`ext_request_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='人工调账与审批单表';
 
 CREATE TABLE IF NOT EXISTS `t_ledger_advance_record` (
@@ -284,7 +284,7 @@ CREATE TABLE IF NOT EXISTS `t_ledger_deposit_order` (
   `platform_voucher` text COLLATE utf8mb4_unicode_ci COMMENT '财务上传的平台到账凭证(JSON, 对象存储Key列表)',
   `status` tinyint(4) NOT NULL DEFAULT '1' COMMENT '状态(1:待财务审核; 2:已入账; 3:已驳回; 4:已取消)',
   `source_channel` tinyint(4) NOT NULL DEFAULT '1' COMMENT '发起渠道(1:运营后台; 2:Telegram群指令; 3:Lark群指令)',
-  `ext_request_id` varchar(128) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '外部群指令唯一标识(如chat_id:message_id, 防重复审批)',
+  `ext_request_id` varchar(128) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '外部幂等请求唯一标识(防重复创建与审批)',
   `journal_no` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '入账账务凭证号(防重复入账)',
   `reject_reason` varchar(512) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '拒绝/失败原因',
   `applicant_id` bigint(20) unsigned NOT NULL DEFAULT '0' COMMENT '发起人(运营ID)',
@@ -298,7 +298,7 @@ CREATE TABLE IF NOT EXISTS `t_ledger_deposit_order` (
   UNIQUE KEY `uk_deposit_no` (`deposit_no`),
   KEY `idx_merchant_status_created` (`merchant_id`,`status`,`created_at`),
   KEY `idx_status_created` (`status`,`created_at`),
-  KEY `idx_ext_request_id` (`ext_request_id`)
+  UNIQUE KEY `uk_ext_request_id` (`ext_request_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='商户内充单表';
 
 CREATE TABLE IF NOT EXISTS `t_ledger_entry` (
@@ -333,7 +333,7 @@ CREATE TABLE IF NOT EXISTS `t_ledger_freeze_record` (
   `owner_type` tinyint(4) NOT NULL COMMENT '主体类型(1:商户; 2:代理)',
   `owner_id` bigint(20) unsigned NOT NULL COMMENT '主体ID',
   `currency` varchar(16) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '币种编码',
-  `freeze_type` tinyint(4) NOT NULL COMMENT '冻结类型(1:代付冻结; 2:拒付冻结; 3:退款冻结; 4:风控/人工冻结)',
+  `freeze_type` tinyint(4) NOT NULL COMMENT '冻结类型(1:代付冻结; 2:拒付冻结; 3:退款冻结; 4:风控/人工冻结; 5:提现冻结)',
   `biz_no` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '关联业务单号(代付单/拒付单/风控单)',
   `freeze_amount` decimal(20,6) NOT NULL COMMENT '初始冻结金额',
   `unfrozen_amount` decimal(20,6) NOT NULL DEFAULT '0.000000' COMMENT '已解冻退回金额',
@@ -555,6 +555,7 @@ CREATE TABLE IF NOT EXISTS `t_ledger_withdraw_order` (
   `wallet_network` varchar(32) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '收款网络/渠道(如TRC20/ERC20/SWIFT)',
   `is_first_test` tinyint(1) NOT NULL DEFAULT '0' COMMENT '是否首次提现小额测试(0:否; 1:是)',
   `source_channel` tinyint(4) NOT NULL DEFAULT '1' COMMENT '发起渠道(1:商户后台; 2:运营后台; 3:API; 4:Telegram/Lark群)',
+  `ext_request_id` varchar(128) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '外部幂等请求唯一标识(防重复提现与双倍冻资)',
   `status` tinyint(4) NOT NULL DEFAULT '1' COMMENT '状态(1:待审核; 2:审核通过待打款; 3:已完成; 4:已拒绝; 5:已取消)',
   `freeze_no` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '关联冻结单号',
   `journal_no` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '最终扣款账务凭证号',
@@ -572,7 +573,8 @@ CREATE TABLE IF NOT EXISTS `t_ledger_withdraw_order` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_withdraw_no` (`withdraw_no`),
   KEY `idx_merchant_status_created` (`merchant_id`,`status`,`created_at`),
-  KEY `idx_status_created` (`status`,`created_at`)
+  KEY `idx_status_created` (`status`,`created_at`),
+  UNIQUE KEY `uk_ext_request_id` (`ext_request_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='商户提现单表';
 
 CREATE TABLE IF NOT EXISTS `t_outbox_event` (

@@ -71,7 +71,7 @@ func (l *ReviewWithdrawOrderLogic) ReviewWithdrawOrder(in *pb.ReviewWithdrawOrde
 			`SELECT id, withdraw_no, account_id, merchant_id, merchant_no, currency,
 			        apply_amount, fee_amount, payout_currency, base_fx_rate, fx_markup_rate,
 			        fx_rate, payout_amount, wallet_address, wallet_network, is_first_test,
-			        source_channel, status, freeze_no, journal_no, transfer_voucher, tx_hash,
+			        source_channel, ext_request_id, status, freeze_no, journal_no, transfer_voucher, tx_hash,
 			        reject_reason, applicant_id, reviewer_id, reviewed_at, payer_id,
 			        completed_at, remark, created_at, updated_at
 			   FROM t_ledger_withdraw_order
@@ -94,6 +94,13 @@ func (l *ReviewWithdrawOrderLogic) ReviewWithdrawOrder(in *pb.ReviewWithdrawOrde
 				return nil
 			}
 			return status.Errorf(codes.FailedPrecondition, "withdraw order %s already in status %d", withdrawNo, order.Status)
+		}
+
+		// 强制 Maker-Checker 职责分离：后台代客发起的提现单，初审人严禁与发起人为同一账号
+		if order.SourceChannel == 2 && order.ApplicantId > 0 {
+			if err := kernel.ValidateMakerChecker(uint64(order.ApplicantId), in.ReviewerId); err != nil {
+				return err
+			}
 		}
 
 		now := time.Now().UTC()

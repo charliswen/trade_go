@@ -30,7 +30,7 @@ func NewTLedgerWithdrawOrderModel(conn sqlx.SqlConn, c cache.CacheConf, opts ...
 	}
 }
 
-// EvictCache 清理提现单主键及 withdraw_no 唯一索引缓存。
+// EvictCache 清理提现单主键、withdraw_no 及 ext_request_id 唯一索引缓存。
 func (m *customTLedgerWithdrawOrderModel) EvictCache(ctx context.Context, data *TLedgerWithdrawOrder) error {
 	if data == nil {
 		return nil
@@ -38,5 +38,6 @@ func (m *customTLedgerWithdrawOrderModel) EvictCache(ctx context.Context, data *
 	return m.DelCacheCtx(ctx,
 		fmt.Sprintf("%s%v", cacheTLedgerWithdrawOrderIdPrefix, data.Id),
 		fmt.Sprintf("%s%v", cacheTLedgerWithdrawOrderWithdrawNoPrefix, data.WithdrawNo),
+		fmt.Sprintf("%s%v", cacheTLedgerWithdrawOrderExtRequestIdPrefix, data.ExtRequestId),
 	)
 }

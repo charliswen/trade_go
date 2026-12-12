@@ -41,8 +41,11 @@ type ServiceContext struct {
 	OutboxModel         model.TOutboxEventModel               // 本地事务消息表 Model
 }
 
-// NewServiceContext 初始化 trade_ledger 数据库连接与账务域依赖。
+// NewServiceContext 初始化 trade_ledger 数据库连接与账务域依赖，并在生产模式启动前执行 PCI 配置强校验。
 func NewServiceContext(c config.Config) *ServiceContext {
+	if err := config.ValidateConfig(c); err != nil {
+		panic(err)
+	}
 	conn := sqlx.NewMysql(c.DB.DataSource)
 	gen, err := idgen.NewGenerator(3)
 	if err != nil {

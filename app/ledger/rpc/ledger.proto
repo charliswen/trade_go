@@ -582,6 +582,7 @@ message WithdrawOrderInfo {
   string remark = 29;
   string created_at = 30;
   string updated_at = 31;
+  string ext_request_id = 32; // 外部幂等请求唯一标识
 }
 
 message CreateWithdrawOrderReq {
@@ -600,6 +601,7 @@ message CreateWithdrawOrderReq {
   int32 source_channel = 13;
   uint64 applicant_id = 14;
   string remark = 15;
+  string ext_request_id = 16; // 可选：幂等请求唯一标识，防超时重试双倍冻资
 }
 
 message CreateWithdrawOrderResp {
@@ -1181,6 +1183,71 @@ message HandleReconcileDiffResp {
   ReconcileDiffInfo diff = 1;
 }
 
+// 拒付胜诉/撤销反向退还商户本金与取消待补扣单请求
+message ReverseDisputeDeductReq {
+  string idempotency_key = 1;
+  string biz_no = 2;                  // 拒付单号（CB...）
+  uint64 merchant_id = 3;
+  string currency = 4;
+  string principal_amount = 5;        // 需退还至商户可用余额的本金（可为 0，仅取消待补扣）
+  string cancel_pending_deduct_no = 6;// 可选：同步作废的未补扣待补扣单号（PD...）
+  uint64 operator_id = 7;
+  string remark = 8;
+  string trace_id = 9;
+}
+
+message ReverseDisputeDeductResp {
+  string journal_no = 1;
+  string refunded_amount = 2;
+  string canceled_pending_amount = 3;
+}
+
+// 离线年度节假日 JSON 批量导入项（满足 PCI DSS 零公网出站红线）
+message ImportHolidayItem {
+  string country_code = 1;  // 留空使用外层 country_code
+  string calendar_date = 2; // YYYY-MM-DD
+  int32 day_type = 3;       // 1:休市/法定节假日; 2:调休工作日
+  string name = 4;
+}
+
+message ImportHolidaysReq {
+  string country_code = 1;  // 默认两位 ISO 国家码（留空=通用国际）
+  int32 year = 2;           // 可选：校验导入年份
+  bool overwrite = 3;       // true=覆盖同日期记录; false=跳过已存在日期
+  repeated ImportHolidayItem items = 4;
+  uint64 operator_id = 5;
+}
+
+message ImportHolidaysResp {
+  uint32 total_count = 1;
+  uint32 inserted_count = 2;
+  uint32 updated_count = 3;
+  uint32 skipped_count = 4;
+  repeated HolidayInfo items = 5;
+}
+
+// 到期 D+N/T+N 待结算释放批处理请求
+message RunDueSettlementsReq {
+  int32 limit = 1; // 单批最大处理条数（默认 100，上限 500）
+}
+
+message RunDueSettlementsResp {
+  uint32 processed_count = 1;
+  uint32 failed_count = 2;
+  string total_released_amount = 3;
+}
+
+// 到期滚动保证金释放批处理请求
+message RunDueReservesReq {
+  int32 limit = 1; // 单批最大处理条数（默认 100，上限 500）
+}
+
+message RunDueReservesResp {
+  uint32 processed_count = 1;
+  uint32 failed_count = 2;
+  string total_released_amount = 3;
+}
+
 service Ledger {
   rpc GetAccount(GetAccountReq) returns (GetAccountResp);
   rpc ListAccounts(ListAccountsReq) returns (ListAccountsResp);
@@ -1188,6 +1255,9 @@ service Ledger {
   rpc FreezeForPayout(FreezeForPayoutReq) returns (FreezeForPayoutResp);
   rpc SettlePayout(SettlePayoutReq) returns (SettlePayoutResp);
   rpc DeductForDispute(DeductForDisputeReq) returns (DeductForDisputeResp);
+  rpc ReverseDisputeDeduct(ReverseDisputeDeductReq) returns (ReverseDisputeDeductResp);
+  rpc RunDueSettlements(RunDueSettlementsReq) returns (RunDueSettlementsResp);
+  rpc RunDueReserves(RunDueReservesReq) returns (RunDueReservesResp);
   rpc ListLedgerEntries(ListLedgerEntriesReq) returns (ListLedgerEntriesResp);
   rpc ListCommissionStatements(ListCommissionStatementsReq) returns (ListCommissionStatementsResp);
 
@@ -1223,6 +1293,7 @@ service Ledger {
   rpc UpsertHoliday(UpsertHolidayReq) returns (UpsertHolidayResp);
   rpc DeleteHoliday(DeleteHolidayReq) returns (DeleteHolidayResp);
   rpc SyncHolidays(SyncHolidaysReq) returns (SyncHolidaysResp);
+  rpc ImportHolidays(ImportHolidaysReq) returns (ImportHolidaysResp);
   rpc ListCommissionRules(ListCommissionRulesReq) returns (ListCommissionRulesResp);
   rpc UpsertCommissionRule(UpsertCommissionRuleReq) returns (UpsertCommissionRuleResp);
   rpc ListCommissionPlans(ListCommissionPlansReq) returns (ListCommissionPlansResp);

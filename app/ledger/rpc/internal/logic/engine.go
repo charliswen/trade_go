@@ -421,9 +421,212 @@ func mapKernelErr(err error) error {
 		errors.Is(err, kernel.ErrAccountRestricted),
 		errors.Is(err, kernel.ErrSelfApprovalDeny),
 		errors.Is(err, kernel.ErrAdvanceDisabled),
-		errors.Is(err, kernel.ErrAdvanceLimitExceed):
+		errors.Is(err, kernel.ErrAdvanceLimitExceed),
+		errors.Is(err, kernel.ErrNonManualFreezeDeny),
+		errors.Is(err, kernel.ErrSubLedgerPoolAdjustDeny),
+		errors.Is(err, kernel.ErrAccountHasBalance):
 		return status.Error(codes.FailedPrecondition, err.Error())
 	default:
 		return status.Errorf(codes.Internal, "ledger error: %v", err)
 	}
+}
+
+// loadWaterfallSnapshotsTx 在当前事务内按 created_at ASC 锁行读取指定账户的待补扣队列与未结清预支台账。
+func loadWaterfallSnapshotsTx(ctx context.Context, session sqlx.Session, accountID int64) ([]kernel.PendingDeductSnapshot, []kernel.AdvanceSnapshot, error) {
+	var deductRows []struct {
+		ID           int64           `db:"id"`
+		DeductNo     string          `db:"deduct_no"`
+		RemainAmount decimal.Decimal `db:"remain_amount"`
+	}
+	if err := session.QueryRowsCtx(ctx, &deductRows,
+		`SELECT id, deduct_no, remain_amount
+		   FROM t_ledger_pending_deduct
+		  WHERE account_id = ? AND status IN (1, 3) AND remain_amount > 0
+		  ORDER BY created_at ASC, id ASC
+		    FOR UPDATE`, accountID,
+	); err != nil {
+		return nil, nil, err
+	}
+	pendingDeducts := make([]kernel.PendingDeductSnapshot, 0, len(deductRows))
+	for _, r := range deductRows {
+		pendingDeducts = append(pendingDeducts, kernel.PendingDeductSnapshot{
+			ID: r.ID, DeductNo: r.DeductNo, RemainAmount: r.RemainAmount,
+		})
+	}
+
+	var advRows []struct {
+		ID           int64           `db:"id"`
+		AdvanceNo    string          `db:"advance_no"`
+		RemainAmount decimal.Decimal `db:"remain_amount"`
+	}
+	if err := session.QueryRowsCtx(ctx, &advRows,
+		`SELECT id, advance_no, remain_amount
+		   FROM t_ledger_advance_record
+		  WHERE account_id = ? AND status IN (1, 2) AND remain_amount > 0
+		  ORDER BY created_at ASC, id ASC
+		    FOR UPDATE`, accountID,
+	); err != nil {
+		return nil, nil, err
+	}
+	openAdvances := make([]kernel.AdvanceSnapshot, 0, len(advRows))
+	for _, r := range advRows {
+		openAdvances = append(openAdvances, kernel.AdvanceSnapshot{
+			ID: r.ID, AdvanceNo: r.AdvanceNo, RemainAmount: r.RemainAmount,
+		})
+	}
+	return pendingDeducts, openAdvances, nil
+}
+
+// applyWaterfallSubLedgersTx 将三级自动抵扣瀑布产生的待补扣核销、预支归还与定额保证金补足台账写入数据库。
+func applyWaterfallSubLedgersTx(
+	ctx context.Context,
+	session sqlx.Session,
+	gen *idgen.Generator,
+	now time.Time,
+	journalNo, bizNo string,
+	merchantAcc kernel.AccountState,
+	pendingApplies []kernel.PendingDeductApply,
+	advanceApplies []kernel.AdvanceRepayApply,
+	fixedReserveFilled decimal.Decimal,
+	fixedReserveRemark string,
+) error {
+	if fixedReserveFilled.GreaterThan(decimal.Zero) {
+		resNo := gen.Next("FR")
+		if _, err := session.ExecCtx(ctx,
+			`INSERT INTO t_ledger_reserve_record
+				(reserve_no, account_id, merchant_id, currency, reserve_type, source_type, biz_no, amount, released_amount, deducted_amount, remain_amount, release_at, status, hold_journal_no, operator_id, remark)
+			 VALUES (?, ?, ?, ?, 2, 4, ?, ?, 0, 0, ?, NULL, 1, ?, 0, ?)`,
+			resNo, merchantAcc.ID, merchantAcc.OwnerID, merchantAcc.Currency, bizNo,
+			fixedReserveFilled.StringFixed(6), fixedReserveFilled.StringFixed(6), journalNo, fixedReserveRemark,
+		); err != nil {
+			return err
+		}
+	}
+
+	for _, d := range pendingApplies {
+		st := 3 // 3: 部分已扣
+		var doneAt sql.NullTime
+		if d.FullyCompleted {
+			st = 4 // 4: 已全部扣款
+			doneAt = sql.NullTime{Time: now, Valid: true}
+		}
+		if _, err := session.ExecCtx(ctx,
+			`UPDATE t_ledger_pending_deduct
+			    SET deducted_amount = deducted_amount + ?,
+			        remain_amount   = ?,
+			        status          = ?,
+			        last_journal_no = ?,
+			        deducted_at     = COALESCE(?, deducted_at)
+			  WHERE id = ?`,
+			d.AppliedAmount.StringFixed(6), d.NewRemain.StringFixed(6), st, journalNo, doneAt, d.ID,
+		); err != nil {
+			return err
+		}
+	}
+
+	for _, a := range advanceApplies {
+		st := 2 // 2: 部分归还
+		var doneAt sql.NullTime
+		if a.FullyCompleted {
+			st = 3 // 3: 已结清
+			doneAt = sql.NullTime{Time: now, Valid: true}
+		}
+		if _, err := session.ExecCtx(ctx,
+			`UPDATE t_ledger_advance_record
+			    SET repaid_amount = repaid_amount + ?,
+			        remain_amount = ?,
+			        status        = ?,
+			        repaid_at     = COALESCE(?, repaid_at)
+			  WHERE id = ?`,
+			a.RepaidAmount.StringFixed(6), a.NewRemain.StringFixed(6), st, doneAt, a.ID,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// currencyDefaultCountry 将常见结算币种映射到对应的默认国家节假日日历（同时叠加通用国际日历 ''）。
+func currencyDefaultCountry(currency string) string {
+	switch strings.ToUpper(strings.TrimSpace(currency)) {
+	case "USD":
+		return "US"
+	case "BRL":
+		return "BR"
+	case "GBP":
+		return "GB"
+	case "EUR":
+		return "DE"
+	case "MXN":
+		return "MX"
+	case "CAD":
+		return "CA"
+	case "AUD":
+		return "AU"
+	case "PHP":
+		return "PH"
+	case "INR":
+		return "IN"
+	case "SGD":
+		return "SG"
+	case "MYR":
+		return "MY"
+	case "IDR":
+		return "ID"
+	case "THB":
+		return "TH"
+	case "VND":
+		return "VN"
+	case "JPY":
+		return "JP"
+	case "HKD":
+		return "HK"
+	default:
+		return ""
+	}
+}
+
+// loadHolidayOverridesTx 加载指定时间窗口内适用于 T+N 工作日计算的节假日与调休覆盖表（国家专属配置优先于通用国际配置）。
+func loadHolidayOverridesTx(ctx context.Context, session sqlx.Session, countryCode string, from, to time.Time) (map[string]int64, error) {
+	cc := strings.ToUpper(strings.TrimSpace(countryCode))
+	startDate := from.UTC().Format("2006-01-02")
+	endDate := to.UTC().Format("2006-01-02")
+
+	var rows []struct {
+		CountryCode  string    `db:"country_code"`
+		CalendarDate time.Time `db:"calendar_date"`
+		DayType      int64     `db:"day_type"`
+	}
+	var err error
+	if cc != "" {
+		err = session.QueryRowsCtx(ctx, &rows,
+			`SELECT country_code, calendar_date, day_type
+			   FROM t_holiday_calendar
+			  WHERE country_code IN ('', ?) AND calendar_date >= ? AND calendar_date <= ?`,
+			cc, startDate, endDate,
+		)
+	} else {
+		err = session.QueryRowsCtx(ctx, &rows,
+			`SELECT country_code, calendar_date, day_type
+			   FROM t_holiday_calendar
+			  WHERE country_code = '' AND calendar_date >= ? AND calendar_date <= ?`,
+			startDate, endDate,
+		)
+	}
+	if err != nil {
+		return nil, err
+	}
+	overrides := make(map[string]int64, len(rows))
+	// 先写入通用国际日历，再由国家专属日历覆盖
+	for _, r := range rows {
+		if r.CountryCode == "" {
+			overrides[r.CalendarDate.UTC().Format("2006-01-02")] = r.DayType
+		}
+	}
+	for _, r := range rows {
+		if r.CountryCode != "" {
+			overrides[r.CalendarDate.UTC().Format("2006-01-02")] = r.DayType
+		}
+	}
+	return overrides, nil
 }

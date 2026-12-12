@@ -2,7 +2,6 @@ package logic
 
 import (
 	"context"
-	"database/sql"
 	"strings"
 	"time"
 
@@ -55,6 +54,7 @@ func (l *CreditPayinLogic) CreditPayin(in *pb.CreditPayinReq) (*pb.CreditPayinRe
 	}
 
 	var resp pb.CreditPayinResp
+	var mutatedAccID uint64
 	txErr := l.svcCtx.DB.TransactCtx(l.ctx, func(ctx context.Context, session sqlx.Session) error {
 		mKey := accountKey{OwnerType: kernel.OwnerMerchant, OwnerID: int64(in.MerchantId), SubType: kernel.SubTypeMain, Currency: currency}
 		cKey := accountKey{OwnerType: kernel.OwnerPlatform, OwnerID: 0, SubType: kernel.SubTypePlatformClearing, Currency: currency}
@@ -67,8 +67,9 @@ func (l *CreditPayinLogic) CreditPayin(in *pb.CreditPayinReq) (*pb.CreditPayinRe
 			return err
 		}
 		merchantAcc := accounts[mKey]
+		mutatedAccID = uint64(merchantAcc.ID)
 
-		// 2. 先以 (PAYIN_CREDIT, order_no, 1) 插入幂等凭证；若重复投递则直接返回原凭证号
+		// 2. 先以 (PAYIN_CREDIT, order_no, 1) 插入幂等凭证；若重复投递则回查真实落库分录金额后幂等返回
 		journalNo, duplicate, err := insertJournalIdempotentTx(
 			ctx, session, l.svcCtx.IDGen,
 			kernel.BizPayinCredit, orderNo, 1,
@@ -78,76 +79,55 @@ func (l *CreditPayinLogic) CreditPayin(in *pb.CreditPayinReq) (*pb.CreditPayinRe
 			return err
 		}
 		if duplicate {
+			netCredit, rollingAmt, advRepaid := queryPayinCreditReplayAmountsTx(ctx, session, journalNo, merchantAcc.ID)
 			resp = pb.CreditPayinResp{
 				JournalNo:            journalNo,
-				NetCreditAmount:      decimal.Zero.StringFixed(6),
-				RollingReserveAmount: decimal.Zero.StringFixed(6),
-				AdvanceRepaidAmount:  decimal.Zero.StringFixed(6),
+				NetCreditAmount:      netCredit.StringFixed(6),
+				RollingReserveAmount: rollingAmt.StringFixed(6),
+				AdvanceRepaidAmount:  advRepaid.StringFixed(6),
 			}
 			return nil
 		}
 
-		// 3. 加载结算/滚保/预支策略与 FIFO 待补扣/未结清预支台账（加行锁）
+		// 3. 加载结算/滚保/预支策略、节假日覆盖表（T+N 工作日）与 FIFO 待补扣/未结清预支台账（加行锁）
 		policy, err := loadPolicyTx(ctx, session, merchantAcc.ID)
 		if err != nil {
 			return err
 		}
-
-		var deductRows []struct {
-			ID           int64           `db:"id"`
-			DeductNo     string          `db:"deduct_no"`
-			RemainAmount decimal.Decimal `db:"remain_amount"`
-		}
-		if err := session.QueryRowsCtx(ctx, &deductRows,
-			`SELECT id, deduct_no, remain_amount
-			   FROM t_ledger_pending_deduct
-			  WHERE account_id = ? AND status IN (1, 3) AND remain_amount > 0
-			  ORDER BY created_at ASC, id ASC
-			    FOR UPDATE`, merchantAcc.ID); err != nil {
-			return err
-		}
-		pendingDeducts := make([]kernel.PendingDeductSnapshot, 0, len(deductRows))
-		for _, r := range deductRows {
-			pendingDeducts = append(pendingDeducts, kernel.PendingDeductSnapshot{
-				ID: r.ID, DeductNo: r.DeductNo, RemainAmount: r.RemainAmount,
-			})
+		now := time.Now().UTC()
+		var holidayOverrides map[string]int64
+		if policy.SettleCycleType == kernel.SettleCycleTN && policy.SettleDays > 0 {
+			// 加载足够覆盖 T+N 顺延窗口的节假日日历（最少 45 天，防止长假跨月）
+			windowDays := int(policy.SettleDays)*3 + 30
+			if windowDays < 45 {
+				windowDays = 45
+			}
+			holidayOverrides, err = loadHolidayOverridesTx(ctx, session, currencyDefaultCountry(currency), now, now.AddDate(0, 0, windowDays))
+			if err != nil {
+				return err
+			}
 		}
 
-		var advRows []struct {
-			ID           int64           `db:"id"`
-			AdvanceNo    string          `db:"advance_no"`
-			RemainAmount decimal.Decimal `db:"remain_amount"`
-		}
-		if err := session.QueryRowsCtx(ctx, &advRows,
-			`SELECT id, advance_no, remain_amount
-			   FROM t_ledger_advance_record
-			  WHERE account_id = ? AND status IN (1, 2) AND remain_amount > 0
-			  ORDER BY created_at ASC, id ASC
-			    FOR UPDATE`, merchantAcc.ID); err != nil {
+		pendingDeducts, openAdvances, err := loadWaterfallSnapshotsTx(ctx, session, merchantAcc.ID)
+		if err != nil {
 			return err
-		}
-		openAdvances := make([]kernel.AdvanceSnapshot, 0, len(advRows))
-		for _, r := range advRows {
-			openAdvances = append(openAdvances, kernel.AdvanceSnapshot{
-				ID: r.ID, AdvanceNo: r.AdvanceNo, RemainAmount: r.RemainAmount,
-			})
 		}
 
 		// 4. 调用纯精算引擎生成并校验平衡分录计划
-		now := time.Now().UTC()
 		plan, err := kernel.PlanPayinCredit(kernel.PayinCreditInput{
-			OrderNo:         orderNo,
-			Currency:        currency,
-			OrderAmount:     orderAmt,
-			MerchantFee:     feeAmt,
-			Now:             now,
-			MerchantAccount: merchantAcc,
-			ClearingAccount: accounts[cKey],
-			FeeAccount:      accounts[fKey],
-			AdvanceAccount:  accounts[aKey],
-			Policy:          policy,
-			PendingDeducts:  pendingDeducts,
-			OpenAdvances:    openAdvances,
+			OrderNo:          orderNo,
+			Currency:         currency,
+			OrderAmount:      orderAmt,
+			MerchantFee:      feeAmt,
+			Now:              now,
+			MerchantAccount:  merchantAcc,
+			ClearingAccount:  accounts[cKey],
+			FeeAccount:       accounts[fKey],
+			AdvanceAccount:   accounts[aKey],
+			Policy:           policy,
+			HolidayOverrides: holidayOverrides,
+			PendingDeducts:   pendingDeducts,
+			OpenAdvances:     openAdvances,
 		})
 		if err != nil {
 			return err
@@ -186,58 +166,12 @@ func (l *CreditPayinLogic) CreditPayin(in *pb.CreditPayinReq) (*pb.CreditPayinRe
 			}
 		}
 
-		if plan.FixedReserveFilled.GreaterThan(decimal.Zero) {
-			resNo := l.svcCtx.IDGen.Next("FR")
-			if _, err := session.ExecCtx(ctx,
-				`INSERT INTO t_ledger_reserve_record
-					(reserve_no, account_id, merchant_id, currency, reserve_type, source_type, biz_no, amount, released_amount, deducted_amount, remain_amount, release_at, status, hold_journal_no, operator_id, remark)
-				 VALUES (?, ?, ?, ?, 2, 4, ?, ?, 0, 0, ?, NULL, 1, ?, 0, '结算入账缺口自动补足定额保证金')`,
-				resNo, merchantAcc.ID, in.MerchantId, currency, orderNo,
-				plan.FixedReserveFilled.StringFixed(6), plan.FixedReserveFilled.StringFixed(6), journalNo,
-			); err != nil {
-				return err
-			}
-		}
-
-		for _, d := range plan.PendingDeductApplies {
-			st := 3 // 3: 部分已扣
-			var doneAt sql.NullTime
-			if d.FullyCompleted {
-				st = 4 // 4: 已全部扣款
-				doneAt = sql.NullTime{Time: now, Valid: true}
-			}
-			if _, err := session.ExecCtx(ctx,
-				`UPDATE t_ledger_pending_deduct
-				    SET deducted_amount = deducted_amount + ?,
-				        remain_amount   = ?,
-				        status          = ?,
-				        last_journal_no = ?,
-				        deducted_at     = COALESCE(?, deducted_at)
-				  WHERE id = ?`,
-				d.AppliedAmount.StringFixed(6), d.NewRemain.StringFixed(6), st, journalNo, doneAt, d.ID,
-			); err != nil {
-				return err
-			}
-		}
-
-		for _, a := range plan.AdvanceRepayApplies {
-			st := 2 // 2: 部分归还
-			var doneAt sql.NullTime
-			if a.FullyCompleted {
-				st = 3 // 3: 已结清
-				doneAt = sql.NullTime{Time: now, Valid: true}
-			}
-			if _, err := session.ExecCtx(ctx,
-				`UPDATE t_ledger_advance_record
-				    SET repaid_amount = repaid_amount + ?,
-				        remain_amount = ?,
-				        status        = ?,
-				        repaid_at     = COALESCE(?, repaid_at)
-				  WHERE id = ?`,
-				a.RepaidAmount.StringFixed(6), a.NewRemain.StringFixed(6), st, doneAt, a.ID,
-			); err != nil {
-				return err
-			}
+		if err := applyWaterfallSubLedgersTx(
+			ctx, session, l.svcCtx.IDGen, now, journalNo, orderNo, merchantAcc,
+			plan.PendingDeductApplies, plan.AdvanceRepayApplies, plan.FixedReserveFilled,
+			"结算入账缺口自动补足定额保证金",
+		); err != nil {
+			return err
 		}
 
 		// 7. 写入本地事务 Outbox 事件（供返佣/统计/审计下游可靠消费）
@@ -268,5 +202,38 @@ func (l *CreditPayinLogic) CreditPayin(in *pb.CreditPayinReq) (*pb.CreditPayinRe
 	if txErr != nil {
 		return nil, mapKernelErr(txErr)
 	}
+	if mutatedAccID > 0 {
+		if acc, err := findLiveAccountByID(l.ctx, l.svcCtx.DB, mutatedAccID); err == nil {
+			_ = l.svcCtx.AccountModel.EvictCache(l.ctx, acc)
+		}
+	}
 	return &resp, nil
+}
+
+// queryPayinCreditReplayAmountsTx 在代收入账幂等重放时从原始分录回查真实净入账、滚保与预支归还金额。
+func queryPayinCreditReplayAmountsTx(ctx context.Context, session sqlx.Session, journalNo string, merchantAccID int64) (netCredit, rollingAmt, advRepaid decimal.Decimal) {
+	var rows []struct {
+		PoolType  int64           `db:"pool_type"`
+		Direction int64           `db:"direction"`
+		Amount    decimal.Decimal `db:"amount"`
+	}
+	if err := session.QueryRowsCtx(ctx, &rows,
+		`SELECT pool_type, direction, amount
+		   FROM t_ledger_entry
+		  WHERE journal_no = ? AND account_id = ?`,
+		journalNo, merchantAccID,
+	); err != nil {
+		return decimal.Zero, decimal.Zero, decimal.Zero
+	}
+	for _, r := range rows {
+		switch {
+		case (r.PoolType == kernel.PoolAvailable || r.PoolType == kernel.PoolPending) && r.Direction == kernel.DirCredit:
+			netCredit = money.RoundAmount(netCredit.Add(r.Amount))
+		case r.PoolType == kernel.PoolRollingReserve && r.Direction == kernel.DirCredit:
+			rollingAmt = money.RoundAmount(rollingAmt.Add(r.Amount))
+		case r.PoolType == kernel.PoolAdvance && r.Direction == kernel.DirDebit:
+			advRepaid = money.RoundAmount(advRepaid.Add(r.Amount))
+		}
+	}
+	return netCredit, rollingAmt, advRepaid
 }

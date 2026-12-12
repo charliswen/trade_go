@@ -1,15 +1,20 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { formatDateTime } from '@trade/shared';
 import {
   Calendar,
-  CloudDownload,
+  FileUp,
   Pencil,
   Plus,
   RefreshCw,
   RotateCcw,
   Trash2,
 } from 'lucide-react';
-import { adminApi, type AdminProfile, type HolidayInfo } from '@/lib/api';
+import {
+  adminApi,
+  type AdminProfile,
+  type HolidayInfo,
+  type ImportHolidayItem,
+} from '@/lib/api';
 import {
   Alert,
   Badge,
@@ -21,6 +26,7 @@ import {
   Modal,
   PaginationBar,
   Select,
+  Textarea,
 } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import {
@@ -29,8 +35,90 @@ import {
   hasAdminPermission,
 } from './constants';
 
+interface RawOfflineHolidayRecord {
+  country_code?: unknown;
+  countryCode?: unknown;
+  calendar_date?: unknown;
+  date?: unknown;
+  day_type?: unknown;
+  dayType?: unknown;
+  name?: unknown;
+  localName?: unknown;
+  global?: unknown;
+}
+
+const SAMPLE_OFFLINE_JSON = `[
+  { "calendar_date": "2026-01-01", "day_type": 1, "name": "New Year's Day" },
+  { "calendar_date": "2026-12-25", "day_type": 1, "name": "Christmas Day" }
+]`;
+
+function parseOfflineHolidayJSON(
+  rawText: string,
+  defaultCountry: string,
+  includeRegional: boolean,
+): ImportHolidayItem[] {
+  const parsed: unknown = JSON.parse(rawText);
+  const rawList: unknown[] = Array.isArray(parsed)
+    ? parsed
+    : parsed && typeof parsed === 'object' && Array.isArray((parsed as { items?: unknown[] }).items)
+      ? (parsed as { items: unknown[] }).items
+      : [];
+
+  if (rawList.length === 0) {
+    throw new Error('JSON 必须是非空数组，或包含非空 items 数组');
+  }
+
+  const normalized: ImportHolidayItem[] = [];
+  for (let i = 0; i < rawList.length; i += 1) {
+    const rec = rawList[i] as RawOfflineHolidayRecord | null;
+    if (!rec || typeof rec !== 'object') {
+      continue;
+    }
+    // 兼容 Nager.Date 离线快照中的 global 字段：默认仅导入全国性假日
+    if (!includeRegional && rec.global === false) {
+      continue;
+    }
+    const rawDate = typeof rec.calendar_date === 'string'
+      ? rec.calendar_date
+      : typeof rec.date === 'string'
+        ? rec.date
+        : '';
+    const calendarDate = rawDate.trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(calendarDate)) {
+      throw new Error(`第 ${i + 1} 条记录日期格式无效（需 YYYY-MM-DD）：${calendarDate || '(空)'}`);
+    }
+    const rawCC = typeof rec.country_code === 'string'
+      ? rec.country_code
+      : typeof rec.countryCode === 'string'
+        ? rec.countryCode
+        : defaultCountry;
+    const rawType = rec.day_type ?? rec.dayType ?? 1;
+    const dayType = Number(rawType);
+    if (dayType !== 1 && dayType !== 2) {
+      throw new Error(`第 ${i + 1} 条记录 day_type 必须为 1（休市）或 2（调休工作日）`);
+    }
+    const rawName = typeof rec.name === 'string' && rec.name.trim()
+      ? rec.name.trim()
+      : typeof rec.localName === 'string'
+        ? rec.localName.trim()
+        : '';
+    normalized.push({
+      country_code: rawCC.trim().toUpperCase(),
+      calendar_date: calendarDate,
+      day_type: dayType,
+      name: rawName,
+    });
+  }
+
+  if (normalized.length === 0) {
+    throw new Error('过滤后没有可导入的节假日记录（如全为地方假日，请勾选「包含地方/州级假日」）');
+  }
+  return normalized;
+}
+
 export function HolidayCalendarPanel({ profile }: { profile: AdminProfile | null }) {
   const canEdit = hasAdminPermission(profile, FINANCE_PERMS.POLICY_EDIT);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [countryCode, setCountryCode] = useState('');
   const [startDate, setStartDate] = useState('');
@@ -43,7 +131,7 @@ export function HolidayCalendarPanel({ profile }: { profile: AdminProfile | null
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [syncSuccessMsg, setSyncSuccessMsg] = useState('');
+  const [importSuccessMsg, setImportSuccessMsg] = useState('');
 
   // 手动新增/编辑弹窗
   const [modalOpen, setModalOpen] = useState(false);
@@ -55,14 +143,16 @@ export function HolidayCalendarPanel({ profile }: { profile: AdminProfile | null
   const [saving, setSaving] = useState(false);
   const [saveErr, setSaveErr] = useState('');
 
-  // 一键从 Nager.Date 同步全年节假日弹窗
-  const [syncOpen, setSyncOpen] = useState(false);
-  const [syncCountry, setSyncCountry] = useState('BR');
-  const [syncYear, setSyncYear] = useState(() => String(new Date().getUTCFullYear()));
-  const [syncOverwrite, setSyncOverwrite] = useState(false);
-  const [syncIncludeRegional, setSyncIncludeRegional] = useState(false);
-  const [syncing, setSyncing] = useState(false);
-  const [syncErr, setSyncErr] = useState('');
+  // 离线 JSON 年度导入弹窗（零公网出站）
+  const [importOpen, setImportOpen] = useState(false);
+  const [importCountry, setImportCountry] = useState('BR');
+  const [importYear, setImportYear] = useState(() => String(new Date().getUTCFullYear()));
+  const [importOverwrite, setImportOverwrite] = useState(false);
+  const [importIncludeRegional, setImportIncludeRegional] = useState(false);
+  const [importJsonText, setImportJsonText] = useState('');
+  const [importFileName, setImportFileName] = useState('');
+  const [importing, setImporting] = useState(false);
+  const [importErr, setImportErr] = useState('');
 
   const loadHolidays = useCallback(async () => {
     setLoading(true);
@@ -109,14 +199,31 @@ export function HolidayCalendarPanel({ profile }: { profile: AdminProfile | null
     setModalOpen(true);
   };
 
-  const openSyncModal = () => {
+  const openImportModal = () => {
     const cleanFilter = countryCode.trim().toUpperCase();
-    setSyncCountry(cleanFilter.length === 2 ? cleanFilter : 'BR');
-    setSyncYear(String(new Date().getUTCFullYear()));
-    setSyncOverwrite(false);
-    setSyncIncludeRegional(false);
-    setSyncErr('');
-    setSyncOpen(true);
+    setImportCountry(cleanFilter.length === 2 ? cleanFilter : 'BR');
+    setImportYear(String(new Date().getUTCFullYear()));
+    setImportOverwrite(false);
+    setImportIncludeRegional(false);
+    setImportJsonText('');
+    setImportFileName('');
+    setImportErr('');
+    setImportOpen(true);
+  };
+
+  const handleJsonFilePick = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setImportErr('');
+    try {
+      const text = await file.text();
+      setImportFileName(file.name);
+      setImportJsonText(text);
+    } catch {
+      setImportErr('读取本地 JSON 文件失败，请检查文件编码');
+    } finally {
+      e.target.value = '';
+    }
   };
 
   const handleSave = async (e: React.FormEvent) => {
@@ -143,41 +250,66 @@ export function HolidayCalendarPanel({ profile }: { profile: AdminProfile | null
     }
   };
 
-  const handleSync = async (e: React.FormEvent) => {
+  const handleImport = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSyncErr('');
-    setSyncSuccessMsg('');
-    const cc = syncCountry.trim().toUpperCase();
-    if (!/^[A-Z]{2}$/.test(cc)) {
-      setSyncErr('请输入 2 位国家/地区码（如 BR、US、MX、SG）');
+    setImportErr('');
+    setImportSuccessMsg('');
+
+    const cc = importCountry.trim().toUpperCase();
+    if (cc && !/^[A-Z]{2}$/.test(cc)) {
+      setImportErr('国家/地区码必须留空（通用国际）或为 2 位 ISO 码（如 BR、US、MX、SG）');
       return;
     }
-    const yr = Number(syncYear.trim());
-    if (!Number.isInteger(yr) || yr < 2000 || yr > 2100) {
-      setSyncErr('年份必须在 2000 ~ 2100 之间');
+    const yearTrimmed = importYear.trim();
+    let yr: number | undefined;
+    if (yearTrimmed) {
+      const parsedYr = Number(yearTrimmed);
+      if (!Number.isInteger(parsedYr) || parsedYr < 2000 || parsedYr > 2100) {
+        setImportErr('校验年份留空，或在 2000 ~ 2100 之间');
+        return;
+      }
+      yr = parsedYr;
+    }
+    if (!importJsonText.trim()) {
+      setImportErr('请上传本地年度节假日 JSON 文件或粘贴 JSON 内容');
       return;
     }
-    setSyncing(true);
+
+    let parsedItems: ImportHolidayItem[];
     try {
-      const res = await adminApi.syncFinanceHolidays({
+      parsedItems = parseOfflineHolidayJSON(importJsonText, cc, importIncludeRegional);
+    } catch (err) {
+      setImportErr(err instanceof Error ? err.message : '解析离线 JSON 失败');
+      return;
+    }
+
+    setImporting(true);
+    try {
+      const res = await adminApi.importFinanceHolidays({
         country_code: cc,
         year: yr,
-        overwrite: syncOverwrite,
-        include_regional: syncIncludeRegional,
+        overwrite: importOverwrite,
+        items: parsedItems,
       });
-      setSyncOpen(false);
-      setSyncSuccessMsg(
-        `同步 ${cc} (${yr} 年) 完成：共获取 ${res.fetched_count ?? 0} 天，新增 ${res.inserted_count ?? 0} 条，更新 ${res.updated_count ?? 0} 条，跳过已有 ${res.skipped_count ?? 0} 条。`,
+      setImportOpen(false);
+      const label = cc || '通用国际';
+      const yearLabel = yr ? ` (${yr} 年)` : '';
+      setImportSuccessMsg(
+        `离线导入 ${label}${yearLabel} 完成：共解析 ${res.total_count ?? parsedItems.length} 条，新增 ${res.inserted_count ?? 0} 条，更新 ${res.updated_count ?? 0} 条，跳过已有 ${res.skipped_count ?? 0} 条。`,
       );
-      setCountryCode(cc);
-      setStartDate(`${yr}-01-01`);
-      setEndDate(`${yr}-12-31`);
+      if (cc) {
+        setCountryCode(cc);
+      }
+      if (yr) {
+        setStartDate(`${yr}-01-01`);
+        setEndDate(`${yr}-12-31`);
+      }
       setDayType(0);
       setPage(1);
     } catch (err) {
-      setSyncErr(err instanceof Error ? err.message : '拉取全年节假日失败');
+      setImportErr(err instanceof Error ? err.message : '导入年度离线 JSON 失败');
     } finally {
-      setSyncing(false);
+      setImporting(false);
     }
   };
 
@@ -241,7 +373,7 @@ export function HolidayCalendarPanel({ profile }: { profile: AdminProfile | null
                 setStartDate('');
                 setEndDate('');
                 setDayType(0);
-                setSyncSuccessMsg('');
+                setImportSuccessMsg('');
                 setPage(1);
               }}
               title="重置筛选"
@@ -260,9 +392,9 @@ export function HolidayCalendarPanel({ profile }: { profile: AdminProfile | null
             </Button>
             {canEdit && (
               <>
-                <Button type="button" variant="secondary" size="sm" onClick={openSyncModal}>
-                  <CloudDownload className="h-3.5 w-3.5" />
-                  一键同步全年节假日
+                <Button type="button" variant="secondary" size="sm" onClick={openImportModal}>
+                  <FileUp className="h-3.5 w-3.5" />
+                  导入年度离线 JSON（零公网出站）
                 </Button>
                 <Button type="button" size="sm" onClick={openCreateModal}>
                   <Plus className="h-3.5 w-3.5" />
@@ -274,39 +406,39 @@ export function HolidayCalendarPanel({ profile }: { profile: AdminProfile | null
         </div>
       </Card>
 
-      {syncSuccessMsg && <Alert tone="green">{syncSuccessMsg}</Alert>}
+      {importSuccessMsg && <Alert tone="green">{importSuccessMsg}</Alert>}
       {error && <Alert tone="red">{error}</Alert>}
 
       <Card className="overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
-              <tr className="border-b border-slate-200 bg-slate-50/90 text-slate-500">
-                <th className="py-3 px-3.5 font-medium">日期</th>
-                <th className="py-3 px-3.5 font-medium">适用国家 / 地区</th>
-                <th className="py-3 px-3.5 font-medium">类型</th>
-                <th className="py-3 px-3.5 font-medium">节假日 / 调休名称</th>
-                <th className="py-3 px-3.5 font-medium">创建时间</th>
-                <th className="py-3 px-3.5 font-medium text-right">操作</th>
+              <tr className="border-b border-apple-hairline bg-apple-canvas-parchment text-apple-ink-muted-48">
+                <th className="py-3 px-3.5 font-semibold">日期</th>
+                <th className="py-3 px-3.5 font-semibold">适用国家 / 地区</th>
+                <th className="py-3 px-3.5 font-semibold">类型</th>
+                <th className="py-3 px-3.5 font-semibold">节假日 / 调休名称</th>
+                <th className="py-3 px-3.5 font-semibold">创建时间</th>
+                <th className="py-3 px-3.5 font-semibold text-right">操作</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-apple-divider-soft">
               {items.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-12 text-center text-slate-400">
+                  <td colSpan={6} className="py-12 text-center text-apple-ink-muted-48">
                     {loading
                       ? '加载中...'
-                      : '暂无自定义节假日或调休工作日配置（可通过右上角「一键同步全年节假日」自动导入，或手动新增）'}
+                      : '暂无自定义节假日或调休工作日配置（可通过右上角「导入年度离线 JSON（零公网出站）」批量导入，或手动新增）'}
                   </td>
                 </tr>
               ) : (
                 items.map((row) => {
                   const dt = HOLIDAY_DAY_TYPE_META[row.day_type];
                   return (
-                    <tr key={row.id} className="hover:bg-slate-50/70">
-                      <td className="py-3 px-3.5 font-mono font-semibold text-slate-900">
+                    <tr key={row.id} className="hover:bg-apple-canvas-parchment/60">
+                      <td className="py-3 px-3.5 font-mono font-semibold text-apple-ink">
                         <span className="inline-flex items-center gap-1.5">
-                          <Calendar className="h-3.5 w-3.5 text-slate-400" />
+                          <Calendar className="h-3.5 w-3.5 text-apple-ink-muted-48" />
                           {row.calendar_date}
                         </span>
                       </td>
@@ -320,8 +452,8 @@ export function HolidayCalendarPanel({ profile }: { profile: AdminProfile | null
                           {dt?.label ?? `类型${row.day_type}`}
                         </Badge>
                       </td>
-                      <td className="py-3 px-3.5 text-slate-700">{row.name || '-'}</td>
-                      <td className="py-3 px-3.5 font-mono text-slate-400">
+                      <td className="py-3 px-3.5 text-apple-ink-muted-80">{row.name || '-'}</td>
+                      <td className="py-3 px-3.5 font-mono text-apple-ink-muted-48">
                         {formatDateTime(row.created_at)}
                       </td>
                       <td className="py-3 px-3.5 text-right whitespace-nowrap">
@@ -347,7 +479,7 @@ export function HolidayCalendarPanel({ profile }: { profile: AdminProfile | null
                             </Button>
                           </div>
                         ) : (
-                          <span className="text-slate-400">-</span>
+                          <span className="text-apple-ink-muted-48">-</span>
                         )}
                       </td>
                     </tr>
@@ -431,60 +563,110 @@ export function HolidayCalendarPanel({ profile }: { profile: AdminProfile | null
         </form>
       </Modal>
 
-      {/* 一键从 Nager.Date 同步全年节假日弹窗 */}
+      {/* 导入年度离线 JSON 弹窗（零公网出站） */}
       <Modal
-        open={syncOpen}
-        onClose={() => setSyncOpen(false)}
-        title="从 Nager.Date 一键同步全年节假日"
-        subtitle="由后端请求 Nager.Date 公共节假日服务（支持配置切换内网私有化 Docker 地址），同步后仍可手动单条修改或增加调休"
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        title="导入年度离线 JSON（零公网出站）"
+        subtitle="符合 PCI DSS 账务隔离红线，后端不访问公网接口。支持上传或粘贴标准节假日 JSON 数组，兼容 Nager.Date 离线导出格式。"
         size="md"
         footer={
           <>
-            <Button type="button" variant="secondary" onClick={() => setSyncOpen(false)} disabled={syncing}>
+            <Button type="button" variant="secondary" onClick={() => setImportOpen(false)} disabled={importing}>
               取消
             </Button>
-            <Button type="submit" form="holiday-sync-form" disabled={syncing}>
-              <CloudDownload className="h-3.5 w-3.5" />
-              {syncing ? '正在拉取并入库...' : '立即同步全年'}
+            <Button type="submit" form="holiday-import-form" disabled={importing}>
+              <FileUp className="h-3.5 w-3.5" />
+              {importing ? '正在校验并入库...' : '确认离线导入'}
             </Button>
           </>
         }
       >
-        <form id="holiday-sync-form" onSubmit={(e) => void handleSync(e)} className="space-y-4">
-          {syncErr && <Alert tone="red">{syncErr}</Alert>}
+        <form id="holiday-import-form" onSubmit={(e) => void handleImport(e)} className="space-y-4">
+          {importErr && <Alert tone="red">{importErr}</Alert>}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <Label required>国家 / 地区 (ISO2)</Label>
+              <Label>默认国家 / 地区 (ISO2)</Label>
               <CountrySelect
-                value={syncCountry}
-                onChange={setSyncCountry}
+                value={importCountry}
+                emptyLabel="通用国际日历"
+                onChange={setImportCountry}
               />
             </div>
             <div>
-              <Label required>目标年份</Label>
+              <Label>校验目标年份（可选）</Label>
               <Input
                 type="number"
                 min={2000}
                 max={2100}
-                value={syncYear}
-                onChange={(e) => setSyncYear(e.target.value)}
+                value={importYear}
+                onChange={(e) => setImportYear(e.target.value)}
+                placeholder="留空则不限制年份"
               />
             </div>
           </div>
 
-          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-2.5 text-xs text-slate-700">
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Label required>节假日 JSON 内容</Label>
+              <div className="flex items-center gap-2">
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="application/json,.json"
+                  className="hidden"
+                  onChange={(e) => void handleJsonFilePick(e)}
+                />
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  <FileUp className="h-3.5 w-3.5" />
+                  选择本地 .json 文件
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setImportJsonText(SAMPLE_OFFLINE_JSON);
+                    setImportFileName('');
+                    setImportErr('');
+                  }}
+                >
+                  填充示例
+                </Button>
+              </div>
+            </div>
+            {importFileName && (
+              <p className="text-xs text-apple-ink-muted-48">
+                已载入文件：<span className="font-mono text-apple-ink">{importFileName}</span>
+              </p>
+            )}
+            <Textarea
+              rows={7}
+              value={importJsonText}
+              onChange={(e) => setImportJsonText(e.target.value)}
+              placeholder={SAMPLE_OFFLINE_JSON}
+              className="font-mono text-xs"
+            />
+          </div>
+
+          <div className="rounded-apple-md border border-apple-hairline bg-apple-canvas-parchment p-3.5 space-y-2.5 text-xs text-apple-ink-muted-80">
             <label className="flex items-start gap-2 cursor-pointer">
               <input
                 type="checkbox"
-                checked={syncOverwrite}
-                onChange={(e) => setSyncOverwrite(e.target.checked)}
-                className="mt-0.5 rounded border-slate-300"
+                checked={importOverwrite}
+                onChange={(e) => setImportOverwrite(e.target.checked)}
+                className="mt-0.5 rounded border-apple-hairline"
               />
               <span>
-                <strong>覆盖已存在的同日记录</strong>
-                <span className="block text-[11px] text-slate-500">
-                  默认不勾选：自动跳过库中已有的日期，防止冲掉你手动改过的调休工作日或节假日备注。
+                <strong className="font-semibold text-apple-ink">覆盖已存在的同日记录</strong>
+                <span className="block text-xs text-apple-ink-muted-48">
+                  默认不勾选：自动跳过库中已有的日期，防止冲掉已手工调整的调休工作日或备注。
                 </span>
               </span>
             </label>
@@ -492,14 +674,14 @@ export function HolidayCalendarPanel({ profile }: { profile: AdminProfile | null
             <label className="flex items-start gap-2 cursor-pointer">
               <input
                 type="checkbox"
-                checked={syncIncludeRegional}
-                onChange={(e) => setSyncIncludeRegional(e.target.checked)}
-                className="mt-0.5 rounded border-slate-300"
+                checked={importIncludeRegional}
+                onChange={(e) => setImportIncludeRegional(e.target.checked)}
+                className="mt-0.5 rounded border-apple-hairline"
               />
               <span>
-                <strong>包含地方/州级假日 (global=false)</strong>
-                <span className="block text-[11px] text-slate-500">
-                  默认不勾选：仅导入全国性法定节假日，避免个别州假期导致整体 T+N 顺延。
+                <strong className="font-semibold text-apple-ink">包含地方 / 州级假日 (global=false)</strong>
+                <span className="block text-xs text-apple-ink-muted-48">
+                  导入 Nager.Date 离线快照时默认仅导入全国性假日，避免个别州假期影响整体 T+N 顺延。
                 </span>
               </span>
             </label>

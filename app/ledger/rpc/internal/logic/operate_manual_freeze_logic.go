@@ -102,6 +102,62 @@ func (l *OperateManualFreezeLogic) OperateManualFreeze(in *pb.OperateManualFreez
 			freezeNo = opFzNo
 		}
 
+		// 解冻路径先锁台账并强制校验冻结类型与可解冻总额（严禁越权解冻代付/拒付/退款/提现等系统业务冻结）
+		type lockedFreezeRow struct {
+			ID             int64           `db:"id"`
+			FreezeNo       string          `db:"freeze_no"`
+			FreezeType     int64           `db:"freeze_type"`
+			UnfrozenAmount decimal.Decimal `db:"unfrozen_amount"`
+			DeductedAmount decimal.Decimal `db:"deducted_amount"`
+			RemainAmount   decimal.Decimal `db:"remain_amount"`
+		}
+		var targetSingleRow *lockedFreezeRow
+		var fifoRows []lockedFreezeRow
+
+		if in.Action == 2 {
+			if targetFzNo := strings.TrimSpace(in.FreezeNo); targetFzNo != "" {
+				var fzRow lockedFreezeRow
+				err := session.QueryRowCtx(ctx, &fzRow,
+					`SELECT id, freeze_no, freeze_type, unfrozen_amount, deducted_amount, remain_amount
+					   FROM t_ledger_freeze_record
+					  WHERE freeze_no = ? AND account_id = ?
+					    FOR UPDATE`, targetFzNo, acc.ID,
+				)
+				if err != nil {
+					if errors.Is(err, sql.ErrNoRows) || errors.Is(err, sqlx.ErrNotFound) {
+						return status.Errorf(codes.NotFound, "freeze record %s not found on account %d", targetFzNo, acc.ID)
+					}
+					return err
+				}
+				if fzRow.FreezeType != kernel.FreezeTypeManual {
+					return kernel.ErrNonManualFreezeDeny
+				}
+				if fzRow.RemainAmount.LessThan(amt) {
+					return kernel.ErrInsufficientFrozen
+				}
+				targetSingleRow = &fzRow
+			} else {
+				if err := session.QueryRowsCtx(ctx, &fifoRows,
+					`SELECT id, freeze_no, freeze_type, unfrozen_amount, deducted_amount, remain_amount
+					   FROM t_ledger_freeze_record
+					  WHERE account_id = ? AND freeze_type = ? AND status IN (1, 2)
+					  ORDER BY created_at ASC, id ASC
+					    FOR UPDATE`, acc.ID, kernel.FreezeTypeManual,
+				); err != nil {
+					return err
+				}
+				totalManualRemain := decimal.Zero
+				for _, r := range fifoRows {
+					if r.RemainAmount.IsPositive() {
+						totalManualRemain = money.RoundAmount(totalManualRemain.Add(r.RemainAmount))
+					}
+				}
+				if totalManualRemain.LessThan(amt) {
+					return kernel.ErrInsufficientFrozen
+				}
+			}
+		}
+
 		plan, err := kernel.PlanManualFreezeOp(kernel.ManualFreezeOpInput{
 			FreezeNo:        opFzNo,
 			Action:          in.Action,
@@ -121,41 +177,20 @@ func (l *OperateManualFreezeLogic) OperateManualFreeze(in *pb.OperateManualFreez
 				`INSERT INTO t_ledger_freeze_record
 					(freeze_no, account_id, owner_type, owner_id, currency, freeze_type, biz_no,
 					 freeze_amount, unfrozen_amount, deducted_amount, remain_amount, status, freeze_journal_no, reason, operator_type, operator_id)
-				 VALUES (?, ?, ?, ?, ?, 4, ?, ?, 0, 0, ?, 1, ?, ?, 2, ?)`,
-				freezeNo, acc.ID, acc.OwnerType, acc.OwnerID, acc.Currency,
+				 VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, 1, ?, ?, 2, ?)`,
+				freezeNo, acc.ID, acc.OwnerType, acc.OwnerID, acc.Currency, kernel.FreezeTypeManual,
 				idemKey, amt.StringFixed(money.DBAmountScale), amt.StringFixed(money.DBAmountScale),
 				journalNo, reason, in.OperatorId,
 			); err != nil {
 				return err
 			}
 			evictFreezeNos = append(evictFreezeNos, freezeNo)
-		} else if targetFzNo := strings.TrimSpace(in.FreezeNo); targetFzNo != "" {
-			var fzRow struct {
-				ID             int64           `db:"id"`
-				UnfrozenAmount decimal.Decimal `db:"unfrozen_amount"`
-				DeductedAmount decimal.Decimal `db:"deducted_amount"`
-				RemainAmount   decimal.Decimal `db:"remain_amount"`
-			}
-			err := session.QueryRowCtx(ctx, &fzRow,
-				`SELECT id, unfrozen_amount, deducted_amount, remain_amount
-				   FROM t_ledger_freeze_record
-				  WHERE freeze_no = ? AND account_id = ?
-				    FOR UPDATE`, targetFzNo, acc.ID,
-			)
-			if err != nil {
-				if errors.Is(err, sql.ErrNoRows) || errors.Is(err, sqlx.ErrNotFound) {
-					return status.Errorf(codes.NotFound, "freeze record %s not found on account %d", targetFzNo, acc.ID)
-				}
-				return err
-			}
-			if fzRow.RemainAmount.LessThan(amt) {
-				return kernel.ErrInsufficientFrozen
-			}
-			newUnfrozen := money.RoundAmount(fzRow.UnfrozenAmount.Add(amt))
-			newRemain := money.RoundAmount(fzRow.RemainAmount.Sub(amt))
+		} else if targetSingleRow != nil {
+			newUnfrozen := money.RoundAmount(targetSingleRow.UnfrozenAmount.Add(amt))
+			newRemain := money.RoundAmount(targetSingleRow.RemainAmount.Sub(amt))
 			newStatus := int64(kernel.FreezeStatusPartial)
 			if newRemain.IsZero() {
-				if fzRow.DeductedAmount.IsPositive() {
+				if targetSingleRow.DeductedAmount.IsPositive() {
 					newStatus = kernel.FreezeStatusMixedComplete
 				} else {
 					newStatus = kernel.FreezeStatusAllUnfrozen
@@ -167,32 +202,16 @@ func (l *OperateManualFreezeLogic) OperateManualFreeze(in *pb.OperateManualFreez
 				  WHERE id = ?`,
 				newUnfrozen.StringFixed(money.DBAmountScale),
 				newRemain.StringFixed(money.DBAmountScale),
-				newStatus, fzRow.ID,
+				newStatus, targetSingleRow.ID,
 			); err != nil {
 				return err
 			}
-			freezeNo = targetFzNo
-			evictFreezeNos = append(evictFreezeNos, targetFzNo)
+			freezeNo = targetSingleRow.FreezeNo
+			evictFreezeNos = append(evictFreezeNos, targetSingleRow.FreezeNo)
 		} else {
-			// 未指定原冻结单号时，按 FIFO 同步核减在冻的风控/人工冻结台账（若有）
-			var rows []struct {
-				ID             int64           `db:"id"`
-				FreezeNo       string          `db:"freeze_no"`
-				UnfrozenAmount decimal.Decimal `db:"unfrozen_amount"`
-				DeductedAmount decimal.Decimal `db:"deducted_amount"`
-				RemainAmount   decimal.Decimal `db:"remain_amount"`
-			}
-			if err := session.QueryRowsCtx(ctx, &rows,
-				`SELECT id, freeze_no, unfrozen_amount, deducted_amount, remain_amount
-				   FROM t_ledger_freeze_record
-				  WHERE account_id = ? AND freeze_type = 4 AND status IN (1, 2)
-				  ORDER BY created_at ASC, id ASC
-				    FOR UPDATE`, acc.ID,
-			); err != nil {
-				return err
-			}
+			// 未指定原冻结单号时，按已锁定的风控/人工冻结台账（freeze_type=4）严格 FIFO 全额核减
 			rem := amt
-			for _, r := range rows {
+			for _, r := range fifoRows {
 				if rem.LessThanOrEqual(decimal.Zero) {
 					break
 				}

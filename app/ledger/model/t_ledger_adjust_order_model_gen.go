@@ -25,8 +25,9 @@ var (
 	tLedgerAdjustOrderRowsExpectAutoSet   = strings.Join(stringx.Remove(tLedgerAdjustOrderFieldNames, "`id`", "`create_at`", "`create_time`", "`created_at`", "`update_at`", "`update_time`", "`updated_at`"), ",")
 	tLedgerAdjustOrderRowsWithPlaceHolder = strings.Join(stringx.Remove(tLedgerAdjustOrderFieldNames, "`id`", "`create_at`", "`create_time`", "`created_at`", "`update_at`", "`update_time`", "`updated_at`"), "=?,") + "=?"
 
-	cacheTLedgerAdjustOrderIdPrefix       = "cache:tLedgerAdjustOrder:id:"
-	cacheTLedgerAdjustOrderAdjustNoPrefix = "cache:tLedgerAdjustOrder:adjustNo:"
+	cacheTLedgerAdjustOrderIdPrefix           = "cache:tLedgerAdjustOrder:id:"
+	cacheTLedgerAdjustOrderAdjustNoPrefix     = "cache:tLedgerAdjustOrder:adjustNo:"
+	cacheTLedgerAdjustOrderExtRequestIdPrefix = "cache:tLedgerAdjustOrder:extRequestId:"
 )
 
 type (
@@ -34,6 +35,7 @@ type (
 		Insert(ctx context.Context, data *TLedgerAdjustOrder) (sql.Result, error)
 		FindOne(ctx context.Context, id int64) (*TLedgerAdjustOrder, error)
 		FindOneByAdjustNo(ctx context.Context, adjustNo string) (*TLedgerAdjustOrder, error)
+		FindOneByExtRequestId(ctx context.Context, extRequestId sql.NullString) (*TLedgerAdjustOrder, error)
 		Update(ctx context.Context, data *TLedgerAdjustOrder) error
 		Delete(ctx context.Context, id int64) error
 	}
@@ -56,7 +58,7 @@ type (
 		Amount        decimal.Decimal `db:"amount"`         // 调整金额(正数)
 		Status        int64           `db:"status"`         // 审批状态(1:待审核; 2:已通过并入账; 3:已驳回; 4:已撤回)
 		SourceChannel int64           `db:"source_channel"` // 发起渠道(1:运营后台; 2:Telegram群指令; 3:Lark群指令)
-		ExtRequestId  string          `db:"ext_request_id"` // 外部群指令唯一标识(如chat_id:message_id)
+		ExtRequestId  sql.NullString  `db:"ext_request_id"` // 外部幂等请求唯一标识(如chat_id:message_id或幂等键)
 		JournalNo     string          `db:"journal_no"`     // 入账凭证号
 		Reason        string          `db:"reason"`         // 调账原因
 		Attachments   sql.NullString  `db:"attachments"`    // 凭证附件(JSON, 存对象存储Key)
@@ -83,11 +85,12 @@ func (m *defaultTLedgerAdjustOrderModel) Delete(ctx context.Context, id int64) e
 	}
 
 	tLedgerAdjustOrderAdjustNoKey := fmt.Sprintf("%s%v", cacheTLedgerAdjustOrderAdjustNoPrefix, data.AdjustNo)
+	tLedgerAdjustOrderExtRequestIdKey := fmt.Sprintf("%s%v", cacheTLedgerAdjustOrderExtRequestIdPrefix, data.ExtRequestId)
 	tLedgerAdjustOrderIdKey := fmt.Sprintf("%s%v", cacheTLedgerAdjustOrderIdPrefix, id)
 	_, err = m.ExecCtx(ctx, func(ctx context.Context, conn sqlx.SqlConn) (result sql.Result, err error) {
 		query := fmt.Sprintf("delete from %s where `id` = ?", m.table)
 		return conn.ExecCtx(ctx, query, id)
-	}, tLedgerAdjustOrderAdjustNoKey, tLedgerAdjustOrderIdKey)
+	}, tLedgerAdjustOrderAdjustNoKey, tLedgerAdjustOrderExtRequestIdKey, tLedgerAdjustOrderIdKey)
 	return err
 }
 
@@ -128,13 +131,34 @@ func (m *defaultTLedgerAdjustOrderModel) FindOneByAdjustNo(ctx context.Context, 
 	}
 }
 
+func (m *defaultTLedgerAdjustOrderModel) FindOneByExtRequestId(ctx context.Context, extRequestId sql.NullString) (*TLedgerAdjustOrder, error) {
+	tLedgerAdjustOrderExtRequestIdKey := fmt.Sprintf("%s%v", cacheTLedgerAdjustOrderExtRequestIdPrefix, extRequestId)
+	var resp TLedgerAdjustOrder
+	err := m.QueryRowIndexCtx(ctx, &resp, tLedgerAdjustOrderExtRequestIdKey, m.formatPrimary, func(ctx context.Context, conn sqlx.SqlConn, v any) (i any, e error) {
+		query := fmt.Sprintf("select %s from %s where `ext_request_id` = ? limit 1", tLedgerAdjustOrderRows, m.table)
+		if err := conn.QueryRowCtx(ctx, &resp, query, extRequestId); err != nil {
+			return nil, err
+		}
+		return resp.Id, nil
+	}, m.queryPrimary)
+	switch err {
+	case nil:
+		return &resp, nil
+	case sqlc.ErrNotFound:
+		return nil, ErrNotFound
+	default:
+		return nil, err
+	}
+}
+
 func (m *defaultTLedgerAdjustOrderModel) Insert(ctx context.Context, data *TLedgerAdjustOrder) (sql.Result, error) {
 	tLedgerAdjustOrderAdjustNoKey := fmt.Sprintf("%s%v", cacheTLedgerAdjustOrderAdjustNoPrefix, data.AdjustNo)
+	tLedgerAdjustOrderExtRequestIdKey := fmt.Sprintf("%s%v", cacheTLedgerAdjustOrderExtRequestIdPrefix, data.ExtRequestId)
 	tLedgerAdjustOrderIdKey := fmt.Sprintf("%s%v", cacheTLedgerAdjustOrderIdPrefix, data.Id)
 	ret, err := m.ExecCtx(ctx, func(ctx context.Context, conn sqlx.SqlConn) (result sql.Result, err error) {
 		query := fmt.Sprintf("insert into %s (%s) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", m.table, tLedgerAdjustOrderRowsExpectAutoSet)
 		return conn.ExecCtx(ctx, query, data.AdjustNo, data.AccountId, data.OwnerType, data.OwnerId, data.Currency, data.PoolType, data.Direction, data.AdjustType, data.Amount, data.Status, data.SourceChannel, data.ExtRequestId, data.JournalNo, data.Reason, data.Attachments, data.ApplicantId, data.ReviewerId, data.ReviewedAt, data.RejectReason)
-	}, tLedgerAdjustOrderAdjustNoKey, tLedgerAdjustOrderIdKey)
+	}, tLedgerAdjustOrderAdjustNoKey, tLedgerAdjustOrderExtRequestIdKey, tLedgerAdjustOrderIdKey)
 	return ret, err
 }
 
@@ -145,11 +169,12 @@ func (m *defaultTLedgerAdjustOrderModel) Update(ctx context.Context, newData *TL
 	}
 
 	tLedgerAdjustOrderAdjustNoKey := fmt.Sprintf("%s%v", cacheTLedgerAdjustOrderAdjustNoPrefix, data.AdjustNo)
+	tLedgerAdjustOrderExtRequestIdKey := fmt.Sprintf("%s%v", cacheTLedgerAdjustOrderExtRequestIdPrefix, data.ExtRequestId)
 	tLedgerAdjustOrderIdKey := fmt.Sprintf("%s%v", cacheTLedgerAdjustOrderIdPrefix, data.Id)
 	_, err = m.ExecCtx(ctx, func(ctx context.Context, conn sqlx.SqlConn) (result sql.Result, err error) {
 		query := fmt.Sprintf("update %s set %s where `id` = ?", m.table, tLedgerAdjustOrderRowsWithPlaceHolder)
 		return conn.ExecCtx(ctx, query, newData.AdjustNo, newData.AccountId, newData.OwnerType, newData.OwnerId, newData.Currency, newData.PoolType, newData.Direction, newData.AdjustType, newData.Amount, newData.Status, newData.SourceChannel, newData.ExtRequestId, newData.JournalNo, newData.Reason, newData.Attachments, newData.ApplicantId, newData.ReviewerId, newData.ReviewedAt, newData.RejectReason, newData.Id)
-	}, tLedgerAdjustOrderAdjustNoKey, tLedgerAdjustOrderIdKey)
+	}, tLedgerAdjustOrderAdjustNoKey, tLedgerAdjustOrderExtRequestIdKey, tLedgerAdjustOrderIdKey)
 	return err
 }
 

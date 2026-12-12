@@ -80,6 +80,13 @@ func (l *ReviewDepositOrderLogic) ReviewDepositOrder(in *pb.ReviewDepositOrderRe
 			return status.Errorf(codes.FailedPrecondition, "deposit order %s already in status %d", depositNo, order.Status)
 		}
 
+		// 强制 Maker-Checker 双人复核隔离：审批通过/驳回严禁与发起人为同一账号；取消仅限原发起人或非自审流程
+		if (in.Action == 1 || in.Action == 2) && order.ApplicantId > 0 {
+			if err := kernel.ValidateMakerChecker(uint64(order.ApplicantId), in.ReviewerId); err != nil {
+				return err
+			}
+		}
+
 		now := time.Now().UTC()
 		remark := strings.TrimSpace(in.Remark)
 		if remark == "" {
@@ -89,12 +96,14 @@ func (l *ReviewDepositOrderLogic) ReviewDepositOrder(in *pb.ReviewDepositOrderRe
 		if in.Action == 1 {
 			mKey := accountKey{OwnerType: kernel.OwnerMerchant, OwnerID: order.MerchantId, SubType: kernel.SubTypeMain, Currency: order.TargetCurrency}
 			cKey := accountKey{OwnerType: kernel.OwnerPlatform, OwnerID: 0, SubType: kernel.SubTypePlatformClearing, Currency: order.TargetCurrency}
-			accounts, err := ensureAndLockAccountsTx(ctx, session, []accountKey{mKey, cKey})
+			aKey := accountKey{OwnerType: kernel.OwnerPlatform, OwnerID: 0, SubType: kernel.SubTypePlatformAdvance, Currency: order.TargetCurrency}
+			accounts, err := ensureAndLockAccountsTx(ctx, session, []accountKey{mKey, cKey, aKey})
 			if err != nil {
 				return err
 			}
 			merchantAcc := accounts[mKey]
 			clearingAcc := accounts[cKey]
+			advanceAcc := accounts[aKey]
 
 			journalNo, duplicate, err := insertOpsJournalIdempotentTx(
 				ctx, session, l.svcCtx.IDGen,
@@ -106,11 +115,24 @@ func (l *ReviewDepositOrderLogic) ReviewDepositOrder(in *pb.ReviewDepositOrderRe
 				return err
 			}
 			if !duplicate {
-				plan, err := kernel.PlanDepositCredit(kernel.DepositCreditInput{
+				policy, err := loadPolicyTx(ctx, session, merchantAcc.ID)
+				if err != nil {
+					return err
+				}
+				pendingDeducts, openAdvances, err := loadWaterfallSnapshotsTx(ctx, session, merchantAcc.ID)
+				if err != nil {
+					return err
+				}
+				// 内充审核入账严格执行三级自动抵扣瀑布：待补扣队列 FIFO -> 已预支 FIFO 归还 -> 定额保缺口补足
+				plan, err := kernel.PlanDepositCreditWithWaterfall(kernel.DepositWaterfallInput{
 					DepositNo:       depositNo,
 					CreditAmount:    order.CreditAmount,
 					MerchantAccount: merchantAcc,
 					ClearingAccount: clearingAcc,
+					AdvanceAccount:  advanceAcc,
+					Policy:          policy,
+					PendingDeducts:  pendingDeducts,
+					OpenAdvances:    openAdvances,
 				})
 				if err != nil {
 					return err
@@ -118,13 +140,23 @@ func (l *ReviewDepositOrderLogic) ReviewDepositOrder(in *pb.ReviewDepositOrderRe
 				if err := applyAccountDeltasAndEntriesTx(ctx, session, l.svcCtx.IDGen, journalNo, plan.Deltas, plan.Entries); err != nil {
 					return err
 				}
+				if err := applyWaterfallSubLedgersTx(
+					ctx, session, l.svcCtx.IDGen, now, journalNo, depositNo, merchantAcc,
+					plan.PendingDeductApplies, plan.AdvanceRepayApplies, plan.FixedReserveFilled,
+					"商户内充入账缺口自动补足定额保证金",
+				); err != nil {
+					return err
+				}
 				if err := outbox.InsertSessionTx(ctx, session, l.svcCtx.IDGen.Next("EV"), "trade.ledger.deposit_completed", depositNo, map[string]any{
-					"deposit_no":      depositNo,
-					"journal_no":      journalNo,
-					"merchant_id":     order.MerchantId,
-					"target_currency": order.TargetCurrency,
-					"credit_amount":   order.CreditAmount.StringFixed(6),
-					"reviewer_id":     in.ReviewerId,
+					"deposit_no":           depositNo,
+					"journal_no":           journalNo,
+					"merchant_id":          order.MerchantId,
+					"target_currency":      order.TargetCurrency,
+					"credit_amount":        order.CreditAmount.StringFixed(6),
+					"pending_deduct_total": plan.PendingDeductTotal.StringFixed(6),
+					"advance_repaid_total": plan.AdvanceRepaidTotal.StringFixed(6),
+					"fixed_reserve_filled": plan.FixedReserveFilled.StringFixed(6),
+					"reviewer_id":          in.ReviewerId,
 				}); err != nil {
 					return err
 				}

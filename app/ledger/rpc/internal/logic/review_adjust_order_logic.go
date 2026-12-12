@@ -91,6 +91,9 @@ func (l *ReviewAdjustOrderLogic) ReviewAdjustOrder(in *pb.ReviewAdjustOrderReq) 
 
 		now := time.Now().UTC()
 		if in.Action == 1 {
+			if order.PoolType != kernel.PoolAvailable {
+				return kernel.ErrSubLedgerPoolAdjustDeny
+			}
 			targetKey, err := findAccountKeyTx(ctx, session, uint64(order.AccountId))
 			if err != nil {
 				return err

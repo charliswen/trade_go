@@ -52,6 +52,7 @@ func financeRoutes(svcCtx *svc.ServiceContext) []RouteSpec {
 		// 3C: 节假日日历、返佣规则/方案/结算单与三方对账
 		{Method: http.MethodGet, Path: "/v1/finance/holidays", Auth: AuthPerm, Perms: []string{perm.FinanceView}, Handler: listFinanceHolidaysHandler(svcCtx)},
 		{Method: http.MethodPost, Path: "/v1/finance/holidays", Auth: AuthPerm, Perms: []string{perm.FinancePolicyEdit}, Handler: upsertFinanceHolidayHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/finance/holidays/import", Auth: AuthPerm, Perms: []string{perm.FinancePolicyEdit}, Handler: importFinanceHolidaysHandler(svcCtx)},
 		{Method: http.MethodPost, Path: "/v1/finance/holidays/sync", Auth: AuthPerm, Perms: []string{perm.FinancePolicyEdit}, Handler: syncFinanceHolidaysHandler(svcCtx)},
 		{Method: http.MethodDelete, Path: "/v1/finance/holidays/:id", Auth: AuthPerm, Perms: []string{perm.FinancePolicyEdit}, Handler: deleteFinanceHolidayHandler(svcCtx)},
 		{Method: http.MethodGet, Path: "/v1/finance/commission-rules", Auth: AuthPerm, Perms: []string{perm.FinanceView}, Handler: listFinanceCommissionRulesHandler(svcCtx)},

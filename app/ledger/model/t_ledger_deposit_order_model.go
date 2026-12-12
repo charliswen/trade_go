@@ -30,7 +30,7 @@ func NewTLedgerDepositOrderModel(conn sqlx.SqlConn, c cache.CacheConf, opts ...c
 	}
 }
 
-// EvictCache 清理内充单主键及 deposit_no 唯一索引缓存。
+// EvictCache 清理内充单主键、deposit_no 及 ext_request_id 唯一索引缓存。
 func (m *customTLedgerDepositOrderModel) EvictCache(ctx context.Context, data *TLedgerDepositOrder) error {
 	if data == nil {
 		return nil
@@ -38,5 +38,6 @@ func (m *customTLedgerDepositOrderModel) EvictCache(ctx context.Context, data *T
 	return m.DelCacheCtx(ctx,
 		fmt.Sprintf("%s%v", cacheTLedgerDepositOrderIdPrefix, data.Id),
 		fmt.Sprintf("%s%v", cacheTLedgerDepositOrderDepositNoPrefix, data.DepositNo),
+		fmt.Sprintf("%s%v", cacheTLedgerDepositOrderExtRequestIdPrefix, data.ExtRequestId),
 	)
 }

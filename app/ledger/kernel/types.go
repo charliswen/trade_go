@@ -60,6 +60,9 @@ const (
 	BizPayoutUnfreeze      = "PAYOUT_UNFREEZE"   // 代付明确终态失败解冻退回
 	BizPayoutPartial       = "PAYOUT_PARTIAL"    // 代付部分成功实扣/退回
 	BizDisputeDeduct       = "DISPUTE_DEDUCT"    // 退款/预拒付/正式拒付扣款
+	BizDisputeReverse      = "DISPUTE_REVERSE"   // 正式拒付胜诉/撤销反向退还本金
+	BizSettleRelease       = "SETTLE_RELEASE"    // 待结算在途资金到期释放至可用余额
+	BizReserveRelease      = "RESERVE_RELEASE"   // 滚动保证金到期释放至可用余额
 	BizDepositCredit       = "DEPOSIT_CREDIT"    // 商户内充审核通过入账
 	BizWithdrawFreeze      = "WITHDRAW_FREEZE"   // 商户提现下单预冻结
 	BizWithdrawComplete    = "WITHDRAW_COMPLETE" // 商户提现打款完成实扣
@@ -119,6 +122,15 @@ const (
 	ReconcileDiffIgnored  int64 = 4 // 挂账忽略
 )
 
+// 冻结类型常量（对应 t_ledger_freeze_record.freeze_type）。
+const (
+	FreezeTypePayout   int64 = 1 // 代付业务冻结（禁止人工解冻）
+	FreezeTypeDispute  int64 = 2 // 拒付业务冻结（禁止人工解冻）
+	FreezeTypeRefund   int64 = 3 // 退款业务冻结（禁止人工解冻）
+	FreezeTypeManual   int64 = 4 // 风控/人工冻结（允许人工解冻）
+	FreezeTypeWithdraw int64 = 5 // 提现申请预冻结（禁止人工解冻，仅提现驳回/取消时系统解冻）
+)
+
 // 冻结台账状态常量（对应 t_ledger_freeze_record.status）。
 const (
 	FreezeStatusActive        int64 = 1 // 冻结中
@@ -151,9 +163,12 @@ var (
 	ErrAdvanceLimitExceed    = errors.New("ledger: advance amount exceeds limit")
 	ErrSameAccountTransfer   = errors.New("ledger: cannot transfer to same account")
 	ErrCurrencyMismatch      = errors.New("ledger: currency mismatch")
-	ErrInvalidHoliday        = errors.New("ledger: invalid holiday calendar entry")
-	ErrInvalidCommissionRule = errors.New("ledger: invalid commission rule")
-	ErrInvalidCommissionPlan = errors.New("ledger: invalid commission plan")
+	ErrInvalidHoliday          = errors.New("ledger: invalid holiday calendar entry")
+	ErrInvalidCommissionRule   = errors.New("ledger: invalid commission rule")
+	ErrInvalidCommissionPlan   = errors.New("ledger: invalid commission plan")
+	ErrNonManualFreezeDeny     = errors.New("ledger: only manual/risk freeze (freeze_type=4) can be manually unfrozen")
+	ErrSubLedgerPoolAdjustDeny = errors.New("ledger: direct manual adjust is restricted to available pool to preserve sub-ledger consistency")
+	ErrAccountHasBalance       = errors.New("ledger: cannot close account with non-zero pool balance or open pending deducts")
 )
 
 // AccountState 表示已加行锁（FOR UPDATE）的账户六池余额快照。
@@ -307,9 +322,10 @@ type PayinCreditInput struct {
 	ClearingAccount AccountState
 	FeeAccount      AccountState
 	AdvanceAccount  AccountState
-	Policy          PolicySnapshot
-	PendingDeducts  []PendingDeductSnapshot // 按 created_at ASC
-	OpenAdvances    []AdvanceSnapshot       // 按 created_at ASC
+	Policy           PolicySnapshot
+	HolidayOverrides map[string]int64        // T+N 工作日结算所需的节假日覆盖表（YYYY-MM-DD -> 1休市/2调休工作日）
+	PendingDeducts   []PendingDeductSnapshot // 按 created_at ASC
+	OpenAdvances     []AdvanceSnapshot       // 按 created_at ASC
 }
 
 // PayinCreditPlan 是代收入账的完整不可变记账计划。
@@ -368,6 +384,59 @@ type PayoutSettlePlan struct {
 	Deltas          map[int64]*AccountDelta
 	Entries         []EntryLeg
 	AfterMerchant   AccountState
+}
+
+// DepositWaterfallInput 封装商户内充审核入账并触发三级自动抵扣瀑布所需的输入。
+type DepositWaterfallInput struct {
+	DepositNo       string
+	CreditAmount    decimal.Decimal
+	MerchantAccount AccountState
+	ClearingAccount AccountState
+	AdvanceAccount  AccountState
+	Policy          PolicySnapshot
+	PendingDeducts  []PendingDeductSnapshot
+	OpenAdvances    []AdvanceSnapshot
+}
+
+// WaterfallCreditPlan 返回附带三级自动抵扣瀑布结果（待补扣 -> 预支归还 -> 定额保补足）的通用入账/释放计划。
+type WaterfallCreditPlan struct {
+	Deltas               map[int64]*AccountDelta
+	Entries              []EntryLeg
+	AfterMerchant        AccountState
+	PendingDeductApplies []PendingDeductApply
+	PendingDeductTotal   decimal.Decimal
+	AdvanceRepayApplies  []AdvanceRepayApply
+	AdvanceRepaidTotal   decimal.Decimal
+	FixedReserveFilled   decimal.Decimal
+}
+
+// PoolReleaseInput 封装待结算在途资金（PoolPending）或滚动保证金（PoolRollingReserve）到期释放至可用余额的输入。
+type PoolReleaseInput struct {
+	BizType         string // BizSettleRelease 或 BizReserveRelease
+	BizNo           string
+	SourcePool      int64 // PoolPending(2) 或 PoolRollingReserve(4)
+	ReleaseAmount   decimal.Decimal
+	MerchantAccount AccountState
+	ClearingAccount AccountState
+	AdvanceAccount  AccountState
+	Policy          PolicySnapshot
+	PendingDeducts  []PendingDeductSnapshot
+	OpenAdvances    []AdvanceSnapshot
+}
+
+// DisputeReverseInput 封装正式拒付胜诉/撤销反向退还商户本金的输入。
+type DisputeReverseInput struct {
+	BizNo           string
+	PrincipalAmount decimal.Decimal
+	MerchantAccount AccountState
+	ClearingAccount AccountState
+}
+
+// DisputeReversePlan 返回拒付胜诉/撤销反向退还商户本金的复式分录计划。
+type DisputeReversePlan struct {
+	Deltas        map[int64]*AccountDelta
+	Entries       []EntryLeg
+	AfterMerchant AccountState
 }
 
 // DisputeDeductInput 封装退款/预拒付/正式拒付扣款输入。

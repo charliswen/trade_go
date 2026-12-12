@@ -87,6 +87,12 @@ func (l *PayCommissionStatementLogic) PayCommissionStatement(in *pb.PayCommissio
 		if stmt.Status != kernel.StatementStatusApproved {
 			return status.Errorf(codes.FailedPrecondition, "commission statement %s must be approved (status=2) before payout, current=%d", statementNo, stmt.Status)
 		}
+		// 强制返佣审发分离（Maker-Checker）：打款/发放人严禁与结算单审核人为同一账号
+		if stmt.ReviewerId > 0 {
+			if err := kernel.ValidateMakerChecker(uint64(stmt.ReviewerId), in.PaidBy); err != nil {
+				return err
+			}
+		}
 		if !stmt.NetPayableAmount.IsPositive() {
 			return status.Errorf(codes.FailedPrecondition, "commission statement %s net_payable_amount=%s must be positive", statementNo, stmt.NetPayableAmount)
 		}

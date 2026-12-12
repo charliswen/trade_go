@@ -43,7 +43,7 @@ func (l *ListWithdrawOrdersLogic) ListWithdrawOrders(in *pb.ListWithdrawOrdersRe
 		"id", "withdraw_no", "account_id", "merchant_id", "merchant_no", "currency",
 		"apply_amount", "fee_amount", "payout_currency", "base_fx_rate", "fx_markup_rate",
 		"fx_rate", "payout_amount", "wallet_address", "wallet_network", "is_first_test",
-		"source_channel", "status", "freeze_no", "journal_no", "transfer_voucher", "tx_hash",
+		"source_channel", "ext_request_id", "status", "freeze_no", "journal_no", "transfer_voucher", "tx_hash",
 		"reject_reason", "applicant_id", "reviewer_id", "reviewed_at", "payer_id",
 		"completed_at", "remark", "created_at", "updated_at",
 	}

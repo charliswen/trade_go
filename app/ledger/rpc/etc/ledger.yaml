@@ -15,5 +15,11 @@ MerchantRpc:
   Timeout: 3000
 
 HolidaySync:
-  BaseURL: "https://date.nager.at"
+  AllowOutbound: false
+  BaseURL: ""
   TimeoutMs: 10000
+
+SettlementWorker:
+  Enabled: true
+  IntervalSeconds: 60
+  BatchSize: 100

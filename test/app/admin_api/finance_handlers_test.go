@@ -59,6 +59,7 @@ type stubLedgerRPC struct {
 	lastUpsertHolidayReq     *ledgerpb.UpsertHolidayReq
 	lastDeleteHolidayReq     *ledgerpb.DeleteHolidayReq
 	lastSyncHolidaysReq      *ledgerpb.SyncHolidaysReq
+	lastImportHolidaysReq    *ledgerpb.ImportHolidaysReq
 	lastListRulesReq         *ledgerpb.ListCommissionRulesReq
 	lastUpsertRuleReq        *ledgerpb.UpsertCommissionRuleReq
 	lastListPlansReq         *ledgerpb.ListCommissionPlansReq
@@ -99,6 +100,18 @@ func (s *stubLedgerRPC) SettlePayout(_ context.Context, _ *ledgerpb.SettlePayout
 
 func (s *stubLedgerRPC) DeductForDispute(_ context.Context, _ *ledgerpb.DeductForDisputeReq, _ ...grpc.CallOption) (*ledgerpb.DeductForDisputeResp, error) {
 	return &ledgerpb.DeductForDisputeResp{}, nil
+}
+
+func (s *stubLedgerRPC) ReverseDisputeDeduct(_ context.Context, _ *ledgerpb.ReverseDisputeDeductReq, _ ...grpc.CallOption) (*ledgerpb.ReverseDisputeDeductResp, error) {
+	return &ledgerpb.ReverseDisputeDeductResp{}, nil
+}
+
+func (s *stubLedgerRPC) RunDueSettlements(_ context.Context, _ *ledgerpb.RunDueSettlementsReq, _ ...grpc.CallOption) (*ledgerpb.RunDueSettlementsResp, error) {
+	return &ledgerpb.RunDueSettlementsResp{}, nil
+}
+
+func (s *stubLedgerRPC) RunDueReserves(_ context.Context, _ *ledgerpb.RunDueReservesReq, _ ...grpc.CallOption) (*ledgerpb.RunDueReservesResp, error) {
+	return &ledgerpb.RunDueReservesResp{}, nil
 }
 
 func (s *stubLedgerRPC) ListLedgerEntries(_ context.Context, in *ledgerpb.ListLedgerEntriesReq, _ ...grpc.CallOption) (*ledgerpb.ListLedgerEntriesResp, error) {
@@ -340,6 +353,14 @@ func (s *stubLedgerRPC) SyncHolidays(_ context.Context, in *ledgerpb.SyncHoliday
 		return nil, s.err
 	}
 	return &ledgerpb.SyncHolidaysResp{FetchedCount: 12, InsertedCount: 10, SkippedCount: 2}, nil
+}
+
+func (s *stubLedgerRPC) ImportHolidays(_ context.Context, in *ledgerpb.ImportHolidaysReq, _ ...grpc.CallOption) (*ledgerpb.ImportHolidaysResp, error) {
+	s.lastImportHolidaysReq = in
+	if s.err != nil {
+		return nil, s.err
+	}
+	return &ledgerpb.ImportHolidaysResp{TotalCount: uint32(len(in.Items)), InsertedCount: uint32(len(in.Items))}, nil
 }
 
 func (s *stubLedgerRPC) ListCommissionRules(_ context.Context, in *ledgerpb.ListCommissionRulesReq, _ ...grpc.CallOption) (*ledgerpb.ListCommissionRulesResp, error) {
@@ -868,6 +889,15 @@ func TestFinance3CSettlementCommissionAndReconcile(t *testing.T) {
 	}
 	if rec := performFinanceReq(rt, admin, http.MethodPost, "/v1/finance/holidays/sync", `{"country_code":"BR","year":2026,"overwrite":true,"include_regional":false}`); rec.Code != http.StatusOK || stub.lastSyncHolidaysReq.CountryCode != "BR" || stub.lastSyncHolidaysReq.Year != 2026 || !stub.lastSyncHolidaysReq.Overwrite {
 		t.Fatalf("sync holidays failed: code=%d req=%+v", rec.Code, stub.lastSyncHolidaysReq)
+	}
+	if rec := performFinanceReq(rt, admin, http.MethodPost, "/v1/finance/holidays/import", `{"country_code":"BR","year":2026,"overwrite":true,"items":[{"calendar_date":"2026-01-01","day_type":1,"name":"New Year"}]}`); rec.Code != http.StatusOK || stub.lastImportHolidaysReq == nil || stub.lastImportHolidaysReq.CountryCode != "BR" || stub.lastImportHolidaysReq.OperatorId != 5001 || len(stub.lastImportHolidaysReq.Items) != 1 {
+		t.Fatalf("import holidays failed: code=%d req=%+v", rec.Code, stub.lastImportHolidaysReq)
+	}
+	if rec := performFinanceReq(rt, viewOnly, http.MethodPost, "/v1/finance/holidays/import", `{"country_code":"BR","items":[{"calendar_date":"2026-01-01","day_type":1}]}`); rec.Code != http.StatusForbidden {
+		t.Fatalf("viewOnly should get 403 on POST holidays/import, got %d", rec.Code)
+	}
+	if rec := performFinanceReq(rt, admin, http.MethodPost, "/v1/finance/withdraws", `{"merchant_id":101,"currency":"BRL","apply_amount":"100","wallet_address":"T123","ext_request_id":"WDR-IDEM-001"}`); rec.Code != http.StatusCreated || stub.lastCreateWithdrawReq == nil || stub.lastCreateWithdrawReq.ExtRequestId != "WDR-IDEM-001" {
+		t.Fatalf("create withdraw ext_request_id forwarding failed: code=%d req=%+v", rec.Code, stub.lastCreateWithdrawReq)
 	}
 	if rec := performFinanceReq(rt, viewOnly, http.MethodPost, "/v1/finance/holidays/sync", `{"country_code":"BR","year":2026}`); rec.Code != http.StatusForbidden {
 		t.Fatalf("viewOnly should get 403 on POST holidays/sync, got %d", rec.Code)

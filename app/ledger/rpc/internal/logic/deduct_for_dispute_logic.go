@@ -57,6 +57,7 @@ func (l *DeductForDisputeLogic) DeductForDispute(in *pb.DeductForDisputeReq) (*p
 	}
 
 	var resp pb.DeductForDisputeResp
+	var mutatedAccID uint64
 	txErr := l.svcCtx.DB.TransactCtx(l.ctx, func(ctx context.Context, session sqlx.Session) error {
 		mKey := accountKey{OwnerType: kernel.OwnerMerchant, OwnerID: int64(in.MerchantId), SubType: kernel.SubTypeMain, Currency: currency}
 		cKey := accountKey{OwnerType: kernel.OwnerPlatform, OwnerID: 0, SubType: kernel.SubTypePlatformClearing, Currency: currency}
@@ -67,6 +68,7 @@ func (l *DeductForDisputeLogic) DeductForDispute(in *pb.DeductForDisputeReq) (*p
 			return err
 		}
 		merchantAcc := accounts[mKey]
+		mutatedAccID = uint64(merchantAcc.ID)
 
 		// 以 (DISPUTE_DEDUCT, biz_no, source_type) 作为全局幂等键，允许同一单据分项扣本金与争议费
 		totalReq := money.RoundAmount(principalAmt.Add(feeAmt))
@@ -79,10 +81,12 @@ func (l *DeductForDisputeLogic) DeductForDispute(in *pb.DeductForDisputeReq) (*p
 			return err
 		}
 		if duplicate {
+			deducted, pendingAmt, pendingNo := queryDisputeDeductReplayTx(ctx, session, journalNo, merchantAcc.ID, bizNo, in.SourceType)
 			resp = pb.DeductForDisputeResp{
 				JournalNo:           journalNo,
-				DeductedAmount:      decimal.Zero.StringFixed(6),
-				PendingDeductAmount: decimal.Zero.StringFixed(6),
+				DeductedAmount:      deducted.StringFixed(6),
+				PendingDeductAmount: pendingAmt.StringFixed(6),
+				PendingDeductNo:     pendingNo,
 			}
 			return nil
 		}
@@ -156,5 +160,41 @@ func (l *DeductForDisputeLogic) DeductForDispute(in *pb.DeductForDisputeReq) (*p
 	if txErr != nil {
 		return nil, mapKernelErr(txErr)
 	}
+	if mutatedAccID > 0 {
+		if acc, err := findLiveAccountByID(l.ctx, l.svcCtx.DB, mutatedAccID); err == nil {
+			_ = l.svcCtx.AccountModel.EvictCache(l.ctx, acc)
+		}
+	}
 	return &resp, nil
+}
+
+// queryDisputeDeductReplayTx 在争议扣款幂等重放时回查真实已扣金额与待补扣单号/金额，防止重试方拿到全 0 误判。
+func queryDisputeDeductReplayTx(ctx context.Context, session sqlx.Session, journalNo string, merchantAccID int64, bizNo string, sourceType int32) (deducted, pendingAmt decimal.Decimal, pendingNo string) {
+	var entryAmts []decimal.Decimal
+	if err := session.QueryRowsCtx(ctx, &entryAmts,
+		`SELECT amount
+		   FROM t_ledger_entry
+		  WHERE journal_no = ? AND account_id = ? AND pool_type = ? AND direction = ?`,
+		journalNo, merchantAccID, kernel.PoolAvailable, kernel.DirDebit,
+	); err == nil {
+		for _, a := range entryAmts {
+			deducted = money.RoundAmount(deducted.Add(a))
+		}
+	}
+	var pdRow struct {
+		DeductNo    string          `db:"deduct_no"`
+		TotalAmount decimal.Decimal `db:"total_amount"`
+	}
+	if err := session.QueryRowCtx(ctx, &pdRow,
+		`SELECT deduct_no, total_amount
+		   FROM t_ledger_pending_deduct
+		  WHERE account_id = ? AND biz_no = ? AND source_type = ?
+		  ORDER BY id DESC
+		  LIMIT 1`,
+		merchantAccID, bizNo, sourceType,
+	); err == nil {
+		pendingNo = pdRow.DeductNo
+		pendingAmt = pdRow.TotalAmount
+	}
+	return deducted, pendingAmt, pendingNo
 }

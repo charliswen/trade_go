@@ -72,20 +72,12 @@ func (l *CreateDepositOrderLogic) CreateDepositOrder(in *pb.CreateDepositOrderRe
 
 	extReqID := strings.TrimSpace(in.ExtRequestId)
 	if extReqID != "" {
-		var existing model.TLedgerDepositOrder
-		err := l.svcCtx.DB.QueryRowCtx(l.ctx, &existing,
-			`SELECT id, deposit_no, account_id, merchant_id, merchant_no, origin_currency, origin_amount,
-			        target_currency, fx_rate, credit_amount, merchant_voucher, platform_voucher,
-			        status, source_channel, ext_request_id, journal_no, reject_reason,
-			        applicant_id, reviewer_id, reviewed_at, completed_at, remark, created_at, updated_at
-			   FROM t_ledger_deposit_order
-			  WHERE ext_request_id = ?
-			  LIMIT 1`, extReqID)
-		if err == nil {
-			return &pb.CreateDepositOrderResp{Order: toDepositOrderInfo(&existing)}, nil
+		existing, qErr := l.svcCtx.DepositOrderModel.FindOneByExtRequestId(l.ctx, nullStr(extReqID))
+		if qErr == nil && existing != nil {
+			return &pb.CreateDepositOrderResp{Order: toDepositOrderInfo(existing)}, nil
 		}
-		if !errors.Is(err, sql.ErrNoRows) && !errors.Is(err, sqlx.ErrNotFound) {
-			return nil, status.Errorf(codes.Internal, "check ext_request_id failed: %v", err)
+		if qErr != nil && !errors.Is(qErr, model.ErrNotFound) && !errors.Is(qErr, sql.ErrNoRows) {
+			return nil, status.Errorf(codes.Internal, "check ext_request_id failed: %v", qErr)
 		}
 	}
 
@@ -107,26 +99,28 @@ func (l *CreateDepositOrderLogic) CreateDepositOrder(in *pb.CreateDepositOrderRe
 		}
 
 		depositNo = l.svcCtx.IDGen.Next(idgen.PrefixDeposit)
-		_, err = l.svcCtx.DepositOrderModel.Insert(ctx, &model.TLedgerDepositOrder{
-			DepositNo:       depositNo,
-			AccountId:       acc.ID,
-			MerchantId:      int64(in.MerchantId),
-			MerchantNo:      strings.TrimSpace(in.MerchantNo),
-			OriginCurrency:  originCcy,
-			OriginAmount:    originAmt,
-			TargetCurrency:  targetCcy,
-			FxRate:          fxRate,
-			CreditAmount:    creditAmt,
-			MerchantVoucher: nullStr(in.MerchantVoucher),
-			Status:          1,
-			SourceChannel:   sourceCh,
-			ExtRequestId:    extReqID,
-			ApplicantId:     int64(in.ApplicantId),
-			Remark:          strings.TrimSpace(in.Remark),
-		})
+		// 必须走事务内 session.ExecCtx 落库，保证账户检查与建单原子一致，并依赖 uk_ext_request_id 消除并发重放
+		_, err = session.ExecCtx(ctx,
+			`INSERT INTO t_ledger_deposit_order
+				(deposit_no, account_id, merchant_id, merchant_no, origin_currency, origin_amount,
+				 target_currency, fx_rate, credit_amount, merchant_voucher, platform_voucher,
+				 status, source_channel, ext_request_id, journal_no, reject_reason,
+				 applicant_id, reviewer_id, remark)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, 1, ?, ?, '', '', ?, 0, ?)`,
+			depositNo, acc.ID, int64(in.MerchantId), strings.TrimSpace(in.MerchantNo),
+			originCcy, originAmt.StringFixed(money.DBAmountScale),
+			targetCcy, fxRate.StringFixed(money.DBRateScale), creditAmt.StringFixed(money.DBAmountScale),
+			nullStr(in.MerchantVoucher), sourceCh, nullStr(extReqID),
+			int64(in.ApplicantId), strings.TrimSpace(in.Remark),
+		)
 		return err
 	})
 	if txErr != nil {
+		if extReqID != "" && isMySQLDuplicateErr(txErr) {
+			if existing, qErr := l.svcCtx.DepositOrderModel.FindOneByExtRequestId(l.ctx, nullStr(extReqID)); qErr == nil && existing != nil {
+				return &pb.CreateDepositOrderResp{Order: toDepositOrderInfo(existing)}, nil
+			}
+		}
 		return nil, mapKernelErr(txErr)
 	}
 

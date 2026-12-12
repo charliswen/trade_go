@@ -2,6 +2,8 @@ package logic
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"strings"
 
 	"github.com/zeromicro/go-zero/core/logx"
@@ -84,6 +86,17 @@ func (l *CreateWithdrawOrderLogic) CreateWithdrawOrder(in *pb.CreateWithdrawOrde
 		return nil, status.Error(codes.InvalidArgument, "fx_rate must be positive when specified")
 	}
 
+	extReqID := strings.TrimSpace(in.ExtRequestId)
+	if extReqID != "" {
+		existing, qErr := l.svcCtx.WithdrawOrderModel.FindOneByExtRequestId(l.ctx, nullStr(extReqID))
+		if qErr == nil && existing != nil {
+			return &pb.CreateWithdrawOrderResp{Order: toWithdrawOrderInfo(existing)}, nil
+		}
+		if qErr != nil && !errors.Is(qErr, model.ErrNotFound) && !errors.Is(qErr, sql.ErrNoRows) {
+			return nil, status.Errorf(codes.Internal, "check withdraw ext_request_id failed: %v", qErr)
+		}
+	}
+
 	sourceCh := int64(in.SourceChannel)
 	if sourceCh <= 0 {
 		sourceCh = 2 // 2: 运营后台（支持传入 1/2/3/4）
@@ -133,6 +146,26 @@ func (l *CreateWithdrawOrderLogic) CreateWithdrawOrder(in *pb.CreateWithdrawOrde
 		withdrawNo = l.svcCtx.IDGen.Next(idgen.PrefixWithdraw)
 		freezeNo := l.svcCtx.IDGen.Next("FZ")
 
+		// 强原子性写入提现单（使用当前事务 session，且依赖 uk_ext_request_id 彻底消除并发双倍冻资与幽灵单）
+		if _, err := session.ExecCtx(ctx,
+			`INSERT INTO t_ledger_withdraw_order
+				(withdraw_no, account_id, merchant_id, merchant_no, currency,
+				 apply_amount, fee_amount, payout_currency, base_fx_rate, fx_markup_rate,
+				 fx_rate, payout_amount, wallet_address, wallet_network, is_first_test,
+				 source_channel, ext_request_id, status, freeze_no, journal_no,
+				 transfer_voucher, tx_hash, reject_reason, applicant_id, reviewer_id,
+				 payer_id, remark)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, '', NULL, '', '', ?, 0, 0, ?)`,
+			withdrawNo, merchantAcc.ID, int64(in.MerchantId), strings.TrimSpace(in.MerchantNo), currency,
+			applyAmt.StringFixed(money.DBAmountScale), quote.FeeAmount.StringFixed(money.DBAmountScale),
+			payoutCcy, quote.BaseFxRate.StringFixed(money.DBRateScale), quote.FxMarkupRate.StringFixed(money.DBRateScale),
+			quote.ExecRate.StringFixed(money.DBRateScale), quote.PayoutAmount.StringFixed(money.DBAmountScale),
+			walletAddr, strings.ToUpper(strings.TrimSpace(in.WalletNetwork)), boolToInt64(in.IsFirstTest),
+			sourceCh, nullStr(extReqID), freezeNo, int64(in.ApplicantId), strings.TrimSpace(in.Remark),
+		); err != nil {
+			return err
+		}
+
 		journalNo, _, err := insertOpsJournalIdempotentTx(
 			ctx, session, l.svcCtx.IDGen,
 			kernel.BizWithdrawFreeze, withdrawNo, 1,
@@ -154,40 +187,17 @@ func (l *CreateWithdrawOrderLogic) CreateWithdrawOrder(in *pb.CreateWithdrawOrde
 			return err
 		}
 
+		// 提现冻结独立标记 freeze_type=5（kernel.FreezeTypeWithdraw），与风控/人工冻结（4）彻底隔离，严禁人工解冻接口越权解冻
 		if _, err := session.ExecCtx(ctx,
 			`INSERT INTO t_ledger_freeze_record
 				(freeze_no, account_id, owner_type, owner_id, currency, freeze_type, biz_no,
 				 freeze_amount, unfrozen_amount, deducted_amount, remain_amount, status, freeze_journal_no, reason, operator_type, operator_id)
-			 VALUES (?, ?, ?, ?, ?, 4, ?, ?, 0, 0, ?, 1, ?, '商户提现申请预冻结', 2, ?)`,
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, 1, ?, '商户提现申请预冻结', 2, ?)`,
 			freezeNo, merchantAcc.ID, merchantAcc.OwnerType, merchantAcc.OwnerID, currency,
-			withdrawNo, applyAmt.StringFixed(money.DBAmountScale), applyAmt.StringFixed(money.DBAmountScale),
+			kernel.FreezeTypeWithdraw, withdrawNo,
+			applyAmt.StringFixed(money.DBAmountScale), applyAmt.StringFixed(money.DBAmountScale),
 			journalNo, in.ApplicantId,
 		); err != nil {
-			return err
-		}
-
-		if _, err := l.svcCtx.WithdrawOrderModel.Insert(ctx, &model.TLedgerWithdrawOrder{
-			WithdrawNo:     withdrawNo,
-			AccountId:      merchantAcc.ID,
-			MerchantId:     int64(in.MerchantId),
-			MerchantNo:     strings.TrimSpace(in.MerchantNo),
-			Currency:       currency,
-			ApplyAmount:    applyAmt,
-			FeeAmount:      quote.FeeAmount,
-			PayoutCurrency: payoutCcy,
-			BaseFxRate:     quote.BaseFxRate,
-			FxMarkupRate:   quote.FxMarkupRate,
-			FxRate:         quote.ExecRate,
-			PayoutAmount:   quote.PayoutAmount,
-			WalletAddress:  walletAddr,
-			WalletNetwork:  strings.ToUpper(strings.TrimSpace(in.WalletNetwork)),
-			IsFirstTest:    boolToInt64(in.IsFirstTest),
-			SourceChannel:  sourceCh,
-			Status:         1,
-			FreezeNo:       freezeNo,
-			ApplicantId:    int64(in.ApplicantId),
-			Remark:         strings.TrimSpace(in.Remark),
-		}); err != nil {
 			return err
 		}
 
@@ -206,6 +216,12 @@ func (l *CreateWithdrawOrderLogic) CreateWithdrawOrder(in *pb.CreateWithdrawOrde
 		})
 	})
 	if txErr != nil {
+		// 并发相同 ext_request_id 命中唯一约束（1062）时，幂等回查已落库提现单返回（此时本事务已回滚，绝无双倍冻资）
+		if extReqID != "" && isMySQLDuplicateErr(txErr) {
+			if existing, qErr := l.svcCtx.WithdrawOrderModel.FindOneByExtRequestId(l.ctx, nullStr(extReqID)); qErr == nil && existing != nil {
+				return &pb.CreateWithdrawOrderResp{Order: toWithdrawOrderInfo(existing)}, nil
+			}
+		}
 		return nil, mapKernelErr(txErr)
 	}
 

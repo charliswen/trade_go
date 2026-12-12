@@ -151,7 +151,7 @@ export function DepositOrdersPanel({
         target_currency: cTargetCurrency.trim().toUpperCase(),
         fx_rate: cFxRate.trim() || undefined,
         merchant_voucher: cMerchantVoucher.trim() || undefined,
-        source_channel: 2,
+        source_channel: 1,
         ext_request_id: cExtReqId.trim() || undefined,
         remark: cRemark.trim() || undefined,
       });

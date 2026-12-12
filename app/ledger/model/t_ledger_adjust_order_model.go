@@ -30,7 +30,7 @@ func NewTLedgerAdjustOrderModel(conn sqlx.SqlConn, c cache.CacheConf, opts ...ca
 	}
 }
 
-// EvictCache 清理人工调账单主键及 adjust_no 唯一索引缓存。
+// EvictCache 清理人工调账单主键、adjust_no 及 ext_request_id 唯一索引缓存。
 func (m *customTLedgerAdjustOrderModel) EvictCache(ctx context.Context, data *TLedgerAdjustOrder) error {
 	if data == nil {
 		return nil
@@ -38,5 +38,6 @@ func (m *customTLedgerAdjustOrderModel) EvictCache(ctx context.Context, data *TL
 	return m.DelCacheCtx(ctx,
 		fmt.Sprintf("%s%v", cacheTLedgerAdjustOrderIdPrefix, data.Id),
 		fmt.Sprintf("%s%v", cacheTLedgerAdjustOrderAdjustNoPrefix, data.AdjustNo),
+		fmt.Sprintf("%s%v", cacheTLedgerAdjustOrderExtRequestIdPrefix, data.ExtRequestId),
 	)
 }

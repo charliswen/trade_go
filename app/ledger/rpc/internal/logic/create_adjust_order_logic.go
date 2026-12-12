@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"github.com/zeromicro/go-zero/core/logx"
-	"github.com/zeromicro/go-zero/core/stores/sqlx"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
@@ -39,8 +38,8 @@ func (l *CreateAdjustOrderLogic) CreateAdjustOrder(in *pb.CreateAdjustOrderReq) 
 	if in.AccountId == 0 {
 		return nil, status.Error(codes.InvalidArgument, "account_id is required")
 	}
-	if int64(in.PoolType) < kernel.PoolAvailable || int64(in.PoolType) > kernel.PoolAdvance {
-		return nil, status.Error(codes.InvalidArgument, "pool_type must be in [1, 6]")
+	if int64(in.PoolType) != kernel.PoolAvailable {
+		return nil, mapKernelErr(kernel.ErrSubLedgerPoolAdjustDeny)
 	}
 	if int64(in.Direction) != kernel.DirCredit && int64(in.Direction) != kernel.DirDebit {
 		return nil, status.Error(codes.InvalidArgument, "direction must be 1(credit) or 2(debit)")
@@ -62,19 +61,12 @@ func (l *CreateAdjustOrderLogic) CreateAdjustOrder(in *pb.CreateAdjustOrderReq) 
 
 	extReqID := strings.TrimSpace(in.ExtRequestId)
 	if extReqID != "" {
-		var existing model.TLedgerAdjustOrder
-		err := l.svcCtx.DB.QueryRowCtx(l.ctx, &existing,
-			`SELECT id, adjust_no, account_id, owner_type, owner_id, currency, pool_type, direction,
-			        adjust_type, amount, status, source_channel, ext_request_id, journal_no, reason,
-			        attachments, applicant_id, reviewer_id, reviewed_at, reject_reason, created_at, updated_at
-			   FROM t_ledger_adjust_order
-			  WHERE ext_request_id = ?
-			  LIMIT 1`, extReqID)
-		if err == nil {
-			return &pb.CreateAdjustOrderResp{Order: toAdjustOrderInfo(&existing)}, nil
+		existing, qErr := l.svcCtx.AdjustOrderModel.FindOneByExtRequestId(l.ctx, nullStr(extReqID))
+		if qErr == nil && existing != nil {
+			return &pb.CreateAdjustOrderResp{Order: toAdjustOrderInfo(existing)}, nil
 		}
-		if !errors.Is(err, sql.ErrNoRows) && !errors.Is(err, sqlx.ErrNotFound) {
-			return nil, status.Errorf(codes.Internal, "check ext_request_id failed: %v", err)
+		if qErr != nil && !errors.Is(qErr, model.ErrNotFound) && !errors.Is(qErr, sql.ErrNoRows) {
+			return nil, status.Errorf(codes.Internal, "check ext_request_id failed: %v", qErr)
 		}
 	}
 
@@ -104,11 +96,16 @@ func (l *CreateAdjustOrderLogic) CreateAdjustOrder(in *pb.CreateAdjustOrderReq) 
 		Amount:        amt,
 		Status:        1,
 		SourceChannel: sourceCh,
-		ExtRequestId:  extReqID,
+		ExtRequestId:  nullStr(extReqID),
 		Reason:        reason,
 		Attachments:   nullStr(in.Attachments),
 		ApplicantId:   int64(in.ApplicantId),
 	}); err != nil {
+		if extReqID != "" && isMySQLDuplicateErr(err) {
+			if existing, qErr := l.svcCtx.AdjustOrderModel.FindOneByExtRequestId(l.ctx, nullStr(extReqID)); qErr == nil && existing != nil {
+				return &pb.CreateAdjustOrderResp{Order: toAdjustOrderInfo(existing)}, nil
+			}
+		}
 		return nil, status.Errorf(codes.Internal, "insert adjust order failed: %v", err)
 	}
 

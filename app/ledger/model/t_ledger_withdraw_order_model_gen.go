@@ -25,14 +25,16 @@ var (
 	tLedgerWithdrawOrderRowsExpectAutoSet   = strings.Join(stringx.Remove(tLedgerWithdrawOrderFieldNames, "`id`", "`create_at`", "`create_time`", "`created_at`", "`update_at`", "`update_time`", "`updated_at`"), ",")
 	tLedgerWithdrawOrderRowsWithPlaceHolder = strings.Join(stringx.Remove(tLedgerWithdrawOrderFieldNames, "`id`", "`create_at`", "`create_time`", "`created_at`", "`update_at`", "`update_time`", "`updated_at`"), "=?,") + "=?"
 
-	cacheTLedgerWithdrawOrderIdPrefix         = "cache:tLedgerWithdrawOrder:id:"
-	cacheTLedgerWithdrawOrderWithdrawNoPrefix = "cache:tLedgerWithdrawOrder:withdrawNo:"
+	cacheTLedgerWithdrawOrderIdPrefix           = "cache:tLedgerWithdrawOrder:id:"
+	cacheTLedgerWithdrawOrderExtRequestIdPrefix = "cache:tLedgerWithdrawOrder:extRequestId:"
+	cacheTLedgerWithdrawOrderWithdrawNoPrefix   = "cache:tLedgerWithdrawOrder:withdrawNo:"
 )
 
 type (
 	tLedgerWithdrawOrderModel interface {
 		Insert(ctx context.Context, data *TLedgerWithdrawOrder) (sql.Result, error)
 		FindOne(ctx context.Context, id int64) (*TLedgerWithdrawOrder, error)
+		FindOneByExtRequestId(ctx context.Context, extRequestId sql.NullString) (*TLedgerWithdrawOrder, error)
 		FindOneByWithdrawNo(ctx context.Context, withdrawNo string) (*TLedgerWithdrawOrder, error)
 		Update(ctx context.Context, data *TLedgerWithdrawOrder) error
 		Delete(ctx context.Context, id int64) error
@@ -61,6 +63,7 @@ type (
 		WalletNetwork   string          `db:"wallet_network"`   // 收款网络/渠道(如TRC20/ERC20/SWIFT)
 		IsFirstTest     int64           `db:"is_first_test"`    // 是否首次提现小额测试(0:否; 1:是)
 		SourceChannel   int64           `db:"source_channel"`   // 发起渠道(1:商户后台; 2:运营后台; 3:API; 4:Telegram/Lark群)
+		ExtRequestId    sql.NullString  `db:"ext_request_id"`   // 外部幂等请求唯一标识(防重复提现与双倍冻资)
 		Status          int64           `db:"status"`           // 状态(1:待审核; 2:审核通过待打款; 3:已完成; 4:已拒绝; 5:已取消)
 		FreezeNo        string          `db:"freeze_no"`        // 关联冻结单号
 		JournalNo       string          `db:"journal_no"`       // 最终扣款账务凭证号
@@ -91,12 +94,13 @@ func (m *defaultTLedgerWithdrawOrderModel) Delete(ctx context.Context, id int64)
 		return err
 	}
 
+	tLedgerWithdrawOrderExtRequestIdKey := fmt.Sprintf("%s%v", cacheTLedgerWithdrawOrderExtRequestIdPrefix, data.ExtRequestId)
 	tLedgerWithdrawOrderIdKey := fmt.Sprintf("%s%v", cacheTLedgerWithdrawOrderIdPrefix, id)
 	tLedgerWithdrawOrderWithdrawNoKey := fmt.Sprintf("%s%v", cacheTLedgerWithdrawOrderWithdrawNoPrefix, data.WithdrawNo)
 	_, err = m.ExecCtx(ctx, func(ctx context.Context, conn sqlx.SqlConn) (result sql.Result, err error) {
 		query := fmt.Sprintf("delete from %s where `id` = ?", m.table)
 		return conn.ExecCtx(ctx, query, id)
-	}, tLedgerWithdrawOrderIdKey, tLedgerWithdrawOrderWithdrawNoKey)
+	}, tLedgerWithdrawOrderExtRequestIdKey, tLedgerWithdrawOrderIdKey, tLedgerWithdrawOrderWithdrawNoKey)
 	return err
 }
 
@@ -107,6 +111,26 @@ func (m *defaultTLedgerWithdrawOrderModel) FindOne(ctx context.Context, id int64
 		query := fmt.Sprintf("select %s from %s where `id` = ? limit 1", tLedgerWithdrawOrderRows, m.table)
 		return conn.QueryRowCtx(ctx, v, query, id)
 	})
+	switch err {
+	case nil:
+		return &resp, nil
+	case sqlc.ErrNotFound:
+		return nil, ErrNotFound
+	default:
+		return nil, err
+	}
+}
+
+func (m *defaultTLedgerWithdrawOrderModel) FindOneByExtRequestId(ctx context.Context, extRequestId sql.NullString) (*TLedgerWithdrawOrder, error) {
+	tLedgerWithdrawOrderExtRequestIdKey := fmt.Sprintf("%s%v", cacheTLedgerWithdrawOrderExtRequestIdPrefix, extRequestId)
+	var resp TLedgerWithdrawOrder
+	err := m.QueryRowIndexCtx(ctx, &resp, tLedgerWithdrawOrderExtRequestIdKey, m.formatPrimary, func(ctx context.Context, conn sqlx.SqlConn, v any) (i any, e error) {
+		query := fmt.Sprintf("select %s from %s where `ext_request_id` = ? limit 1", tLedgerWithdrawOrderRows, m.table)
+		if err := conn.QueryRowCtx(ctx, &resp, query, extRequestId); err != nil {
+			return nil, err
+		}
+		return resp.Id, nil
+	}, m.queryPrimary)
 	switch err {
 	case nil:
 		return &resp, nil
@@ -138,12 +162,13 @@ func (m *defaultTLedgerWithdrawOrderModel) FindOneByWithdrawNo(ctx context.Conte
 }
 
 func (m *defaultTLedgerWithdrawOrderModel) Insert(ctx context.Context, data *TLedgerWithdrawOrder) (sql.Result, error) {
+	tLedgerWithdrawOrderExtRequestIdKey := fmt.Sprintf("%s%v", cacheTLedgerWithdrawOrderExtRequestIdPrefix, data.ExtRequestId)
 	tLedgerWithdrawOrderIdKey := fmt.Sprintf("%s%v", cacheTLedgerWithdrawOrderIdPrefix, data.Id)
 	tLedgerWithdrawOrderWithdrawNoKey := fmt.Sprintf("%s%v", cacheTLedgerWithdrawOrderWithdrawNoPrefix, data.WithdrawNo)
 	ret, err := m.ExecCtx(ctx, func(ctx context.Context, conn sqlx.SqlConn) (result sql.Result, err error) {
-		query := fmt.Sprintf("insert into %s (%s) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", m.table, tLedgerWithdrawOrderRowsExpectAutoSet)
-		return conn.ExecCtx(ctx, query, data.WithdrawNo, data.AccountId, data.MerchantId, data.MerchantNo, data.Currency, data.ApplyAmount, data.FeeAmount, data.PayoutCurrency, data.BaseFxRate, data.FxMarkupRate, data.FxRate, data.PayoutAmount, data.WalletAddress, data.WalletNetwork, data.IsFirstTest, data.SourceChannel, data.Status, data.FreezeNo, data.JournalNo, data.TransferVoucher, data.TxHash, data.RejectReason, data.ApplicantId, data.ReviewerId, data.ReviewedAt, data.PayerId, data.CompletedAt, data.Remark)
-	}, tLedgerWithdrawOrderIdKey, tLedgerWithdrawOrderWithdrawNoKey)
+		query := fmt.Sprintf("insert into %s (%s) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", m.table, tLedgerWithdrawOrderRowsExpectAutoSet)
+		return conn.ExecCtx(ctx, query, data.WithdrawNo, data.AccountId, data.MerchantId, data.MerchantNo, data.Currency, data.ApplyAmount, data.FeeAmount, data.PayoutCurrency, data.BaseFxRate, data.FxMarkupRate, data.FxRate, data.PayoutAmount, data.WalletAddress, data.WalletNetwork, data.IsFirstTest, data.SourceChannel, data.ExtRequestId, data.Status, data.FreezeNo, data.JournalNo, data.TransferVoucher, data.TxHash, data.RejectReason, data.ApplicantId, data.ReviewerId, data.ReviewedAt, data.PayerId, data.CompletedAt, data.Remark)
+	}, tLedgerWithdrawOrderExtRequestIdKey, tLedgerWithdrawOrderIdKey, tLedgerWithdrawOrderWithdrawNoKey)
 	return ret, err
 }
 
@@ -153,12 +178,13 @@ func (m *defaultTLedgerWithdrawOrderModel) Update(ctx context.Context, newData *
 		return err
 	}
 
+	tLedgerWithdrawOrderExtRequestIdKey := fmt.Sprintf("%s%v", cacheTLedgerWithdrawOrderExtRequestIdPrefix, data.ExtRequestId)
 	tLedgerWithdrawOrderIdKey := fmt.Sprintf("%s%v", cacheTLedgerWithdrawOrderIdPrefix, data.Id)
 	tLedgerWithdrawOrderWithdrawNoKey := fmt.Sprintf("%s%v", cacheTLedgerWithdrawOrderWithdrawNoPrefix, data.WithdrawNo)
 	_, err = m.ExecCtx(ctx, func(ctx context.Context, conn sqlx.SqlConn) (result sql.Result, err error) {
 		query := fmt.Sprintf("update %s set %s where `id` = ?", m.table, tLedgerWithdrawOrderRowsWithPlaceHolder)
-		return conn.ExecCtx(ctx, query, newData.WithdrawNo, newData.AccountId, newData.MerchantId, newData.MerchantNo, newData.Currency, newData.ApplyAmount, newData.FeeAmount, newData.PayoutCurrency, newData.BaseFxRate, newData.FxMarkupRate, newData.FxRate, newData.PayoutAmount, newData.WalletAddress, newData.WalletNetwork, newData.IsFirstTest, newData.SourceChannel, newData.Status, newData.FreezeNo, newData.JournalNo, newData.TransferVoucher, newData.TxHash, newData.RejectReason, newData.ApplicantId, newData.ReviewerId, newData.ReviewedAt, newData.PayerId, newData.CompletedAt, newData.Remark, newData.Id)
-	}, tLedgerWithdrawOrderIdKey, tLedgerWithdrawOrderWithdrawNoKey)
+		return conn.ExecCtx(ctx, query, newData.WithdrawNo, newData.AccountId, newData.MerchantId, newData.MerchantNo, newData.Currency, newData.ApplyAmount, newData.FeeAmount, newData.PayoutCurrency, newData.BaseFxRate, newData.FxMarkupRate, newData.FxRate, newData.PayoutAmount, newData.WalletAddress, newData.WalletNetwork, newData.IsFirstTest, newData.SourceChannel, newData.ExtRequestId, newData.Status, newData.FreezeNo, newData.JournalNo, newData.TransferVoucher, newData.TxHash, newData.RejectReason, newData.ApplicantId, newData.ReviewerId, newData.ReviewedAt, newData.PayerId, newData.CompletedAt, newData.Remark, newData.Id)
+	}, tLedgerWithdrawOrderExtRequestIdKey, tLedgerWithdrawOrderIdKey, tLedgerWithdrawOrderWithdrawNoKey)
 	return err
 }
 

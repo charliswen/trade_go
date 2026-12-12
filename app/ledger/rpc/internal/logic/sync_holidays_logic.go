@@ -21,12 +21,12 @@ import (
 )
 
 const (
-	defaultNagerBaseURL   = "https://date.nager.at"
 	defaultNagerTimeoutMs = 10000
 	maxNagerRespBytes     = 2 << 20 // 2 MiB 安全读取上限
 )
 
-// SyncHolidaysLogic 从 Nager.Date（支持 Docker 私有化部署根地址）拉取指定国家全年法定节假日并同步入库。
+// SyncHolidaysLogic 仅在非生产环境且显式启用内网/开发出站开关时，从配置的 Nager.Date 地址拉取全年节假日。
+// 生产环境（Mode == "pro"）受 PCI DSS 零公网出站红线约束，必须使用 ImportHolidays 离线 JSON 导入接口。
 type SyncHolidaysLogic struct {
 	ctx    context.Context
 	svcCtx *svc.ServiceContext
@@ -42,8 +42,12 @@ func NewSyncHolidaysLogic(ctx context.Context, svcCtx *svc.ServiceContext) *Sync
 	}
 }
 
-// SyncHolidays 请求 Nager.Date PublicHolidays 接口，清洗合并后按 overwrite 策略入库（默认跳过已有日期以保留人工调整）。
+// SyncHolidays 请求配置的 Nager.Date PublicHolidays 接口，清洗合并后按 overwrite 策略入库（默认跳过已有日期以保留人工调整）。
 func (l *SyncHolidaysLogic) SyncHolidays(in *pb.SyncHolidaysReq) (*pb.SyncHolidaysResp, error) {
+	if strings.EqualFold(strings.TrimSpace(l.svcCtx.Config.Mode), "pro") || !l.svcCtx.Config.HolidaySync.AllowOutbound {
+		return nil, status.Error(codes.FailedPrecondition, "outbound holiday sync is disabled by PCI DSS policy; please use offline JSON import (ImportHolidays)")
+	}
+
 	cc := strings.ToUpper(strings.TrimSpace(in.CountryCode))
 	if len(cc) != 2 || cc[0] < 'A' || cc[0] > 'Z' || cc[1] < 'A' || cc[1] > 'Z' {
 		return nil, status.Error(codes.InvalidArgument, "country_code must be 2 ASCII letters (e.g. BR, US, SG)")
@@ -54,7 +58,7 @@ func (l *SyncHolidaysLogic) SyncHolidays(in *pb.SyncHolidaysReq) (*pb.SyncHolida
 
 	baseURL := strings.TrimRight(strings.TrimSpace(l.svcCtx.Config.HolidaySync.BaseURL), "/")
 	if baseURL == "" {
-		baseURL = defaultNagerBaseURL
+		return nil, status.Error(codes.FailedPrecondition, "HolidaySync.BaseURL is empty; configure an internal mirror or use offline JSON import")
 	}
 	timeoutMs := l.svcCtx.Config.HolidaySync.TimeoutMs
 	if timeoutMs <= 0 {

@@ -24,24 +24,14 @@ type RedisStreamPublisher struct {
 
 // NewRedisStreamPublisher 创建连接到指定 Redis 地址的 Stream Outbox 投递器。
 func NewRedisStreamPublisher(addrs []string, pass, prefix string) *RedisStreamPublisher {
+	return newRedisStreamPublisher(redisx.NewUniversalClient(addrs, pass, false, false), prefix)
+}
+
+func newRedisStreamPublisher(client goredis.UniversalClient, prefix string) *RedisStreamPublisher {
 	if strings.TrimSpace(prefix) == "" {
 		prefix = DefaultStreamPrefix
 	}
-	var client goredis.UniversalClient
-	if len(addrs) > 1 {
-		client = goredis.NewClusterClient(&goredis.ClusterOptions{Addrs: addrs, Password: pass})
-	} else {
-		addr := "127.0.0.1:6379"
-		if len(addrs) == 1 && strings.TrimSpace(addrs[0]) != "" {
-			addr = strings.TrimSpace(addrs[0])
-		}
-		client = goredis.NewClient(&goredis.Options{Addr: addr, Password: pass})
-	}
-	return &RedisStreamPublisher{
-		client: client,
-		prefix: prefix,
-		maxLen: 100000,
-	}
+	return &RedisStreamPublisher{client: client, prefix: prefix, maxLen: 100000}
 }
 
 // SetSourceService 设置事件来源服务标识（写入 Redis Stream 信封字段 source_service）。
@@ -197,13 +187,14 @@ func StartServiceRelay(ctx context.Context, serviceName string, db sqlx.SqlConn,
 			}
 		}
 		if len(addrs) > 0 {
-			rp := NewRedisStreamPublisher(addrs, cacheConf[0].Pass, opts.StreamPrefix)
+			cacheNode := cacheConf[0]
+			client := redisx.NewUniversalClient(addrs, cacheNode.Pass, cacheNode.Tls, cacheNode.Type == "cluster")
+			rp := newRedisStreamPublisher(client, opts.StreamPrefix)
 			rp.SetSourceService(serviceName)
 			basePub = rp
 			closeFns = append(closeFns, func() { _ = rp.Close() })
 
-			redisLock = redisx.NewClient(addrs, cacheConf[0].Pass)
-			closeFns = append(closeFns, func() { _ = redisLock.Close() })
+			redisLock = redisx.WrapUniversalClient(client)
 		}
 	}
 

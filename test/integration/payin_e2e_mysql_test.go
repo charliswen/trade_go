@@ -197,6 +197,7 @@ func TestPayinEndToEndFullChainWithMySQL(t *testing.T) {
 	}
 
 	merchantCfg := writeCfg("merchant.yaml", fmt.Sprintf(`Name: merchant.rpc
+Mode: test
 ListenOn: 127.0.0.1:%d
 DB:
   DataSource: %q
@@ -216,6 +217,7 @@ Cache:
 `, channelPort, dsnFor("trade_channel"), redisAddr))
 
 	ledgerCfg := writeCfg("ledger.yaml", fmt.Sprintf(`Name: ledger.rpc
+Mode: test
 ListenOn: 127.0.0.1:%d
 DB:
   DataSource: %q

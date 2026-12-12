@@ -34,7 +34,7 @@ type ServiceContext struct {
 // NewServiceContext 初始化 trade_merchant 数据库连接及商户域全部依赖。
 func NewServiceContext(c config.Config) *ServiceContext {
 	conn := sqlx.NewMysql(c.DB.DataSource)
-	gen, err := idgen.NewGenerator(1)
+	gen, err := idgen.NewServiceGenerator(1, c.Mode)
 	if err != nil {
 		panic(err)
 	}

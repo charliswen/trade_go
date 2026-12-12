@@ -13,8 +13,9 @@ DB:
   DataSource: "${TRADE_NOTIFY_MYSQL_DSN}"
 
 Cache:
-  - Host: redis-0.trade.svc.cluster.local:6379
-    Type: node
+  - Host: "redis-0.trade.svc.cluster.local:6379,redis-1.trade.svc.cluster.local:6379,redis-2.trade.svc.cluster.local:6379"
+    Type: cluster
+    Tls: true
     Pass: "${TRADE_REDIS_PASSWORD}"
 
 Webhook:
@@ -32,3 +33,23 @@ OutboxRelay:
   PollIntervalSeconds: 5
   BatchSize: 100
   StreamPrefix: "trade:outbox:"
+
+PayinRpc:
+  Etcd:
+    Hosts:
+      - etcd-0.trade.svc.cluster.local:2379
+      - etcd-1.trade.svc.cluster.local:2379
+      - etcd-2.trade.svc.cluster.local:2379
+    Key: payin.rpc
+  NonBlock: true
+  Timeout: 2000
+
+PayoutRpc:
+  Etcd:
+    Hosts:
+      - etcd-0.trade.svc.cluster.local:2379
+      - etcd-1.trade.svc.cluster.local:2379
+      - etcd-2.trade.svc.cluster.local:2379
+    Key: payout.rpc
+  NonBlock: true
+  Timeout: 2000

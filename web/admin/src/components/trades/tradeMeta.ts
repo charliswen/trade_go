@@ -17,7 +17,7 @@ export const PAYIN_STATUS_MAP: Record<number, StatusMeta> = {
   8: { label: '预授权已撤销', tone: 'amber' },
 };
 
-/** 代付主订单状态（对齐 app/payout/statemachine/state.go: 1~8） */
+/** 代付主订单状态（对齐 app/payout/statemachine/state.go: 1~9） */
 export const PAYOUT_STATUS_MAP: Record<number, StatusMeta> = {
   1: { label: '待二次确认', tone: 'amber' },
   2: { label: '待出款排队', tone: 'slate' },
@@ -27,6 +27,7 @@ export const PAYOUT_STATUS_MAP: Record<number, StatusMeta> = {
   6: { label: '全额失败', tone: 'red' },
   7: { label: '已拒绝 / 取消', tone: 'slate' },
   8: { label: '待收款人领取', tone: 'indigo' },
+  9: { label: '待确认资金冻结', tone: 'amber' },
 };
 
 /** 代收退款单状态（t_payin_refund.status） */
@@ -147,8 +148,9 @@ export const PAYOUT_FAIL_STAGE_LABELS: Record<number, string> = {
   9: '平台落库',
 };
 
-/** 代付二次确认状态（t_payout_confirm.status: 1~4） */
+/** 代付二次确认状态（t_payout_confirm.status: 0~4） */
 export const PAYOUT_CONFIRM_STATUS_MAP: Record<number, StatusMeta> = {
+  0: { label: '待确认资金冻结', tone: 'slate' },
   1: { label: '待确认', tone: 'amber' },
   2: { label: '已通过', tone: 'green' },
   3: { label: '已拒绝', tone: 'red' },

@@ -46,7 +46,7 @@ func NewServiceContext(c config.Config) *ServiceContext {
 		panic("im_rpc: AllowPrivateNetwork is forbidden in pro mode")
 	}
 	conn := sqlx.NewMysql(c.DB.DataSource)
-	gen, err := idgen.NewGenerator(8)
+	gen, err := idgen.NewServiceGenerator(8, c.Mode)
 	if err != nil {
 		panic(err)
 	}

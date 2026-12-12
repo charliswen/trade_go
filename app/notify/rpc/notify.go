@@ -35,31 +35,26 @@ func main() {
 	if c.Webhook.RetryIntervalSeconds > 0 {
 		interval := time.Duration(c.Webhook.RetryIntervalSeconds) * time.Second
 		batchSize := c.Webhook.RetryBatchSize
-		// 代收域与代付域分别独立调度阶梯重试，互不阻塞
-		go func() {
-			ticker := time.NewTicker(interval)
-			defer ticker.Stop()
-			for {
-				select {
-				case <-retryCtx.Done():
-					return
-				case <-ticker.C:
-					logic.RunPayinRetryBatch(retryCtx, svcCtx, batchSize)
+		// 分别调度商户投递和订单回写，原订单服务故障时不会阻塞回调投递。
+		for _, run := range []func(context.Context){
+			func(ctx context.Context) { logic.RunPayinRetryBatch(ctx, svcCtx, batchSize) },
+			func(ctx context.Context) { logic.RunPayoutRetryBatch(ctx, svcCtx, batchSize) },
+			func(ctx context.Context) { logic.RunNotifyStatusSyncBatch(ctx, svcCtx, 1, batchSize) },
+			func(ctx context.Context) { logic.RunNotifyStatusSyncBatch(ctx, svcCtx, 2, batchSize) },
+		} {
+			go func() {
+				ticker := time.NewTicker(interval)
+				defer ticker.Stop()
+				for {
+					select {
+					case <-retryCtx.Done():
+						return
+					case <-ticker.C:
+						run(retryCtx)
+					}
 				}
-			}
-		}()
-		go func() {
-			ticker := time.NewTicker(interval)
-			defer ticker.Stop()
-			for {
-				select {
-				case <-retryCtx.Done():
-					return
-				case <-ticker.C:
-					logic.RunPayoutRetryBatch(retryCtx, svcCtx, batchSize)
-				}
-			}
-		}()
+			}()
+		}
 	}
 
 	stopOutbox := outbox.StartServiceRelay(retryCtx, "notify_rpc", svcCtx.DB, c.Cache, outbox.ServiceRelayOptions{

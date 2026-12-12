@@ -43,3 +43,24 @@ func TestProbeLivezAndReadyz(t *testing.T) {
 		t.Fatal("expected nil zrpc client checker to return error")
 	}
 }
+
+// TestReadyzKeepsHealthyTradeRoutes 验证代付和非关键依赖同时掉线时，仍可接收代收流量。
+func TestReadyzKeepsHealthyTradeRoutes(t *testing.T) {
+	p := health.NewProbe("gateway", time.Second)
+	unavailable := func(context.Context) error { return errors.New("unavailable") }
+	p.RegisterOptional("merchant", unavailable)
+	p.RegisterAlternative("trade", "payout", unavailable)
+	p.RegisterAlternative("trade", "payin", func(context.Context) error { return nil })
+
+	check := func(want int) {
+		t.Helper()
+		rec := httptest.NewRecorder()
+		p.ReadyzHandler(rec, httptest.NewRequest(http.MethodGet, "/readyz", nil))
+		if rec.Code != want {
+			t.Fatalf("readyz=%d, want %d, body=%s", rec.Code, want, rec.Body)
+		}
+	}
+	check(http.StatusOK)
+	p.RegisterAlternative("trade", "payin", unavailable)
+	check(http.StatusServiceUnavailable)
+}

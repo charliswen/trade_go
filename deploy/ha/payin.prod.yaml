@@ -13,11 +13,12 @@ DB:
   DataSource: "${TRADE_PAYIN_MYSQL_DSN}"
 
 Cache:
-  - Host: redis-0.trade.svc.cluster.local:6379
-    Type: node
+  - Host: "redis-0.trade.svc.cluster.local:6379,redis-1.trade.svc.cluster.local:6379,redis-2.trade.svc.cluster.local:6379"
+    Type: cluster
+    Tls: true
     Pass: "${TRADE_REDIS_PASSWORD}"
 
-# 生产密钥须通过环境变量 TRADE_PAYIN_CRED_KEY_V1 或 KMS 注入
+# 生产密钥须通过环境变量 PAYIN_CRED_KEY_V1 或 KMS 注入
 CredentialCrypto:
   CurrentVersion: v1
 

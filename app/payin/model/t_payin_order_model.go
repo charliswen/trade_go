@@ -17,6 +17,7 @@ type (
 	// TPayinOrderModel 扩展代收订单表的自定义原子状态机 CAS 与防超退更新方法。
 	TPayinOrderModel interface {
 		tPayinOrderModel
+		SetNotifyStatus(ctx context.Context, order *TPayinOrder, target int32) (bool, error)
 		// UpdateStatusCAS 以当前状态为乐观锁条件原子推进订单状态并同步淘汰三组行缓存，返回是否命中更新。
 		UpdateStatusCAS(ctx context.Context, order *TPayinOrder, expectedStatus int64) (bool, error)
 		// IncrementRefundedAmountCAS 原子累加已退款金额（严格校验 refunded_amount + delta <= actual_paid_amount 防并发超退）并淘汰行缓存。
@@ -173,4 +174,17 @@ func (m *customTPayinOrderModel) FindPlatformUserNoMapByOrderNos(ctx context.Con
 		out[r.OrderNo] = r.PlatformUserNo
 	}
 	return out, nil
+}
+
+// SetNotifyStatus 只修改通知状态。发送中不得覆盖终态，失败结果不得覆盖成功。
+func (m *customTPayinOrderModel) SetNotifyStatus(ctx context.Context, order *TPayinOrder, target int32) (bool, error) {
+	query := fmt.Sprintf("UPDATE %s SET notify_status=? WHERE id=? AND notify_status<>? AND notify_status<>2 AND (?<>1 OR notify_status=0)", m.table)
+	res, err := m.ExecCtx(ctx, func(ctx context.Context, conn sqlx.SqlConn) (sql.Result, error) {
+		return conn.ExecCtx(ctx, query, target, order.Id, target, target)
+	}, m.cacheKeys(order)...)
+	if err != nil {
+		return false, err
+	}
+	changed, err := res.RowsAffected()
+	return changed == 1, err
 }

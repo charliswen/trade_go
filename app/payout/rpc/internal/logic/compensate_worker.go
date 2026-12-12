@@ -19,7 +19,10 @@ import (
 	"trade_go/app/payout/statemachine"
 )
 
-const defaultPayoutOrderSyncInterval = 60 * time.Second
+const (
+	defaultPayoutOrderSyncInterval = 60 * time.Second
+	payoutSubmissionRecoveryDelay  = 60 * time.Second
+)
 
 // PayoutOrderSyncTracker 按各个 MID 配置的同步开关与间隔秒数定时轮询未终态代付订单。
 type PayoutOrderSyncTracker struct {
@@ -158,6 +161,8 @@ func RunPayoutCompensationBatch(ctx context.Context, svcCtx *svc.ServiceContext,
 	if batchSize <= 0 {
 		batchSize = 50
 	}
+
+	recoverPayoutFreezes(ctx, svcCtx, batchSize)
 
 	// 1. 补结算：终态但账务凭证号仍为空的代付订单
 	if svcCtx.LedgerRpc != nil {
@@ -327,7 +332,7 @@ func RunPayoutCompensationBatch(ctx context.Context, svcCtx *svc.ServiceContext,
 	if svcCtx.ChannelRpc != nil {
 		var queuedIDs []int64
 		if err := svcCtx.DB.QueryRowsCtx(ctx, &queuedIDs,
-			"SELECT `id` FROM `t_payout_order` WHERE `status` = ? AND `freeze_no` <> '' AND `updated_at` <= UTC_TIMESTAMP() - INTERVAL 60 SECOND ORDER BY `id` ASC LIMIT ?",
+			"SELECT `id` FROM `t_payout_order` WHERE `status` = ? AND dispatch_ready=1 AND `freeze_no` <> '' AND `updated_at` <= UTC_TIMESTAMP() - INTERVAL 60 SECOND ORDER BY `updated_at`, `id` LIMIT ?",
 			statemachine.OrderStatusQueued, batchSize,
 		); err == nil {
 			for _, id := range queuedIDs {
@@ -359,9 +364,37 @@ func RunPayoutCompensationBatch(ctx context.Context, svcCtx *svc.ServiceContext,
 				}
 				if dErr := dispatchPayoutToChannel(callCtx, svcCtx, order, nil, "comp-payout-queued-"+order.OrderNo, 0, nil); dErr != nil {
 					logx.Errorf("payout compensation redispatch queued order failed order_no=%s: %v", order.OrderNo, dErr)
+					_, _ = svcCtx.DB.ExecCtx(ctx, "UPDATE t_payout_order SET updated_at=UTC_TIMESTAMP() WHERE id=? AND status=? AND dispatch_ready=1", id, statemachine.OrderStatusQueued)
 				}
 				cancel()
 			}
+		}
+	}
+
+	// 历史排队单没有可证明尚未派发的标记；新单发出指令后也可能在回包前中断。两类都只查原通道。
+	if svcCtx.ChannelRpc != nil {
+		var uncertain []string
+		err := svcCtx.DB.QueryRowsCtx(ctx, &uncertain, `SELECT order_no FROM t_payout_order
+    WHERE status IN (?,?) AND dispatch_ready=0 AND freeze_no<>'' AND channel_order_no=''
+      AND updated_at <= ? ORDER BY updated_at, id LIMIT ?`,
+			statemachine.OrderStatusQueued, statemachine.OrderStatusProcessing, time.Now().UTC().Add(-payoutSubmissionRecoveryDelay), batchSize)
+		if err != nil {
+			logx.WithContext(ctx).Errorf("scan uncertain payout submissions: %v", err)
+		}
+		for _, orderNo := range uncertain {
+			if ctx.Err() != nil {
+				return
+			}
+			callCtx, cancel := context.WithTimeout(ctx, 8*time.Second)
+			_, err := NewSyncPayoutOrderLogic(callCtx, svcCtx).SyncPayoutOrder(&pb.SyncPayoutOrderReq{
+				OrderNo: orderNo, TraceId: "recover-payout-submit-" + orderNo, TriggerType: 1,
+			})
+			cancel()
+			if err != nil {
+				logx.WithContext(ctx).Errorf("recover payout submission order_no=%s: %v", orderNo, err)
+			}
+			_, _ = svcCtx.DB.ExecCtx(ctx, "UPDATE t_payout_order SET updated_at=UTC_TIMESTAMP() WHERE order_no=? AND status IN (?,?) AND dispatch_ready=0",
+				orderNo, statemachine.OrderStatusQueued, statemachine.OrderStatusProcessing)
 		}
 	}
 

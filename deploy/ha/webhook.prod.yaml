@@ -1,0 +1,29 @@
+Name: trade-webhook
+Host: 0.0.0.0
+Port: 18093
+Mode: pro
+Timeout: 20000
+
+ChannelRpc:
+  Etcd:
+    Hosts: &etcdHosts
+      - etcd-0.trade.svc.cluster.local:2379
+      - etcd-1.trade.svc.cluster.local:2379
+      - etcd-2.trade.svc.cluster.local:2379
+    Key: channel.rpc
+  NonBlock: true
+  Timeout: 6000
+
+PayinRpc:
+  Etcd:
+    Hosts: *etcdHosts
+    Key: payin.rpc
+  NonBlock: true
+  Timeout: 10000
+
+PayoutRpc:
+  Etcd:
+    Hosts: *etcdHosts
+    Key: payout.rpc
+  NonBlock: true
+  Timeout: 10000

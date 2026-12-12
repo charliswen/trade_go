@@ -66,8 +66,10 @@ func (l *FreezeForPayoutLogic) FreezeForPayout(in *pb.FreezeForPayoutReq) (*pb.F
 		}
 		if duplicate {
 			var freezeNo string
-			_ = session.QueryRowCtx(ctx, &freezeNo,
-				`SELECT freeze_no FROM t_ledger_freeze_record WHERE freeze_type = 1 AND biz_no = ? LIMIT 1`, orderNo)
+			if err := session.QueryRowCtx(ctx, &freezeNo,
+				`SELECT freeze_no FROM t_ledger_freeze_record WHERE freeze_type = 1 AND biz_no = ? LIMIT 1`, orderNo); err != nil {
+				return err
+			}
 			resp = pb.FreezeForPayoutResp{
 				FreezeNo:  freezeNo,
 				JournalNo: journalNo,

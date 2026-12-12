@@ -24,6 +24,7 @@ type AuthConf struct {
 type RedisConf struct {
 	Addrs    []string `json:",optional"` // Redis 节点地址列表（为空时回退至单机内存防重放）
 	Password string   `json:",optional"` // Redis 认证密码
+	Tls      bool     `json:",optional"` // 使用 TLS 连接 Redis，校验节点证书
 }
 
 // Config 包含 HTTP 监听配置、OpenAPI 鉴权配置、可选 Redis 防重放配置以及商户/代收/代付下游 RPC 客户端配置。

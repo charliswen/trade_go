@@ -49,13 +49,10 @@ func (l *UpdatePayoutNotifyStatusLogic) UpdatePayoutNotifyStatus(in *pb.UpdatePa
 		}
 		return nil, status.Errorf(codes.Internal, "query payout order for notify status: %v", err)
 	}
-	if int32(order.NotifyStatus) == statemachine.NotifyStatusSucceeded || int32(order.NotifyStatus) == target {
-		return &pb.UpdatePayoutNotifyStatusResp{Updated: false}, nil
-	}
 
-	order.NotifyStatus = int64(target)
-	if err := l.svcCtx.OrderModel.Update(l.ctx, order); err != nil {
+	changed, err := l.svcCtx.OrderModel.SetNotifyStatus(l.ctx, order, target)
+	if err != nil {
 		return nil, status.Errorf(codes.Internal, "update payout order notify_status: %v", err)
 	}
-	return &pb.UpdatePayoutNotifyStatusResp{Updated: true}, nil
+	return &pb.UpdatePayoutNotifyStatusResp{Updated: changed}, nil
 }

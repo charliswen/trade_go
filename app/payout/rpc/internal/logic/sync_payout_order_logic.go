@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"time"
 
 	"github.com/zeromicro/go-zero/core/logx"
 	"google.golang.org/grpc/codes"
@@ -38,7 +39,7 @@ func (l *SyncPayoutOrderLogic) SyncPayoutOrder(in *pb.SyncPayoutOrderReq) (*pb.S
 	if orderNo == "" {
 		return nil, status.Error(codes.InvalidArgument, "order_no is required")
 	}
-	order, err := l.svcCtx.OrderModel.FindOneByOrderNo(l.ctx, orderNo)
+	order, err := l.svcCtx.OrderModel.FindOneByOrderNoFresh(l.ctx, orderNo)
 	if err != nil {
 		if errors.Is(err, model.ErrNotFound) {
 			return nil, status.Error(codes.NotFound, "payout order not found")
@@ -47,6 +48,25 @@ func (l *SyncPayoutOrderLogic) SyncPayoutOrder(in *pb.SyncPayoutOrderReq) (*pb.S
 	}
 	if statemachine.IsOrderTerminal(int32(order.Status)) && order.LedgerJournalNo != "" {
 		return &pb.SyncPayoutOrderResp{Transitioned: false, Order: orderToPB(order)}, nil
+	}
+
+	if order.Status == int64(statemachine.OrderStatusFreezePending) || order.Status == int64(statemachine.OrderStatusPendingConfirm) {
+		return &pb.SyncPayoutOrderResp{Order: orderToPB(order)}, nil
+	}
+	if order.Status == int64(statemachine.OrderStatusQueued) {
+		var ready bool
+		if err := l.svcCtx.DB.QueryRowCtx(l.ctx, &ready, "SELECT dispatch_ready FROM t_payout_order WHERE id=?", order.Id); err != nil {
+			return nil, status.Errorf(codes.Unavailable, "check payout dispatch state: %v", err)
+		}
+		if ready {
+			return &pb.SyncPayoutOrderResp{Order: orderToPB(order)}, nil
+		}
+	}
+
+	// 无上游单号且刚提交派发时先等待提交 RPC 收尾，避免把通道尚未建单当成终态。
+	if order.Status == int64(statemachine.OrderStatusProcessing) && order.ChannelOrderNo == "" &&
+		time.Since(order.UpdatedAt) < payoutSubmissionRecoveryDelay {
+		return &pb.SyncPayoutOrderResp{Order: orderToPB(order)}, nil
 	}
 
 	triggerType := in.TriggerType
@@ -67,6 +87,9 @@ func (l *SyncPayoutOrderLogic) SyncPayoutOrder(in *pb.SyncPayoutOrderReq) (*pb.S
 	if err != nil {
 		return nil, status.Errorf(codes.Unavailable, "channel QueryPayout failed: %v", err)
 	}
+	if qResp == nil {
+		return nil, status.Error(codes.Unavailable, "channel QueryPayout returned no result")
+	}
 
 	evType := statemachine.EventManualSync
 	opType := int32(3)
@@ -76,6 +99,9 @@ func (l *SyncPayoutOrderLogic) SyncPayoutOrder(in *pb.SyncPayoutOrderReq) (*pb.S
 	}
 	targetStd := qResp.StandardStatus
 	upperStd := strings.ToUpper(strings.TrimSpace(targetStd))
+	if upperStd == "FINAL_FAIL" && !qResp.IsFinalFail {
+		targetStd = "UNKNOWN"
+	}
 	if qResp.Unclaimed && (upperStd == "PENDING" || upperStd == "PROCESSING") {
 		targetStd = "UNCLAIMED"
 	}

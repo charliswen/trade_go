@@ -1,0 +1,38 @@
+Name: ledger.rpc
+ListenOn: 0.0.0.0:19003
+Mode: pro
+
+Etcd:
+  Hosts: &etcdHosts
+    - etcd-0.trade.svc.cluster.local:2379
+    - etcd-1.trade.svc.cluster.local:2379
+    - etcd-2.trade.svc.cluster.local:2379
+  Key: ledger.rpc
+
+DB:
+  # 使用高可用写入地址，并启用经校验的 TLS。
+  DataSource: "${TRADE_LEDGER_MYSQL_DSN}"
+
+Cache:
+  - Host: "redis-0.trade.svc.cluster.local:6379,redis-1.trade.svc.cluster.local:6379,redis-2.trade.svc.cluster.local:6379"
+    Type: cluster
+    Tls: true
+    Pass: "${TRADE_REDIS_PASSWORD}"
+
+MerchantRpc:
+  Etcd:
+    Hosts: *etcdHosts
+    Key: merchant.rpc
+  NonBlock: true
+  Timeout: 3000
+
+SettlementWorker:
+  Enabled: true
+  IntervalSeconds: 60
+  BatchSize: 100
+
+OutboxRelay:
+  Enabled: true
+  PollIntervalSeconds: 5
+  BatchSize: 100
+  StreamPrefix: "trade:outbox:"

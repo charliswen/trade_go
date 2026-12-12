@@ -78,6 +78,7 @@ func TestLedgerRPCEndToEndWithMySQL(t *testing.T) {
 
 	cfgFile := filepath.Join(t.TempDir(), "ledger_test.yaml")
 	cfgYAML := fmt.Sprintf(`Name: ledger.rpc.test
+Mode: test
 ListenOn: %s
 DB:
   DataSource: %q

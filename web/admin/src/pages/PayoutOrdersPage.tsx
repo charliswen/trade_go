@@ -1405,7 +1405,7 @@ export function PayoutOrdersPage() {
                   }}
                 >
                   <option value="">确认状态：全部</option>
-                  {Object.entries(PAYOUT_CONFIRM_STATUS_MAP).map(([k, v]) => (
+                  {Object.entries(PAYOUT_CONFIRM_STATUS_MAP).filter(([key]) => key !== '0').map(([k, v]) => (
                     <option key={k} value={k}>
                       {v.label}
                     </option>

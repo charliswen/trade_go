@@ -519,8 +519,9 @@ func enqueueMerchantPayinNotify(ctx context.Context, svcCtx *svc.ServiceContext,
 		logx.WithContext(ctx).Errorf("enqueue merchant payin notify failed order_no=%s: %v", order.OrderNo, err)
 		return
 	}
+	if changed, err := svcCtx.OrderModel.SetNotifyStatus(ctx, order, statemachine.NotifyStatusSending); err == nil && changed {
 	order.NotifyStatus = int64(statemachine.NotifyStatusSending)
-	_ = svcCtx.OrderModel.Update(ctx, order)
+	}
 	appendOrderLog(ctx, svcCtx, &model.TPayinOrderLog{
 		OrderNo:      order.OrderNo,
 		MerchantId:   order.MerchantId,

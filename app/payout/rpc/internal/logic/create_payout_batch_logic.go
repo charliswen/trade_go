@@ -196,7 +196,7 @@ func (l *CreatePayoutBatchLogic) CreatePayoutBatch(in *pb.CreatePayoutBatchReq) 
 	}
 
 	// 4. 实时回算批次进度（含全拒单立即标记失败/完成）
-	if updated := refreshPayoutBatchProgress(l.ctx, l.svcCtx, batchNo, rejected); updated != nil {
+	if updated := refreshPayoutBatchProgress(l.ctx, l.svcCtx, batchNo); updated != nil {
 		batch = updated
 	}
 
@@ -234,7 +234,7 @@ func batchToPB(b *model.TPayoutBatch) *pb.PayoutBatchInfo {
 }
 
 // refreshPayoutBatchProgress 基于 t_payout_order 子单实况聚合更新 t_payout_batch 的成功/失败笔数、成功金额与批次终态。
-func refreshPayoutBatchProgress(ctx context.Context, svcCtx *svc.ServiceContext, batchNo string, preRejected ...int64) *model.TPayoutBatch {
+func refreshPayoutBatchProgress(ctx context.Context, svcCtx *svc.ServiceContext, batchNo string) *model.TPayoutBatch {
 	batchNo = strings.TrimSpace(batchNo)
 	if svcCtx == nil || svcCtx.BatchModel == nil || svcCtx.DB == nil || batchNo == "" {
 		return nil
@@ -266,10 +266,7 @@ func refreshPayoutBatchProgress(ctx context.Context, svcCtx *svc.ServiceContext,
 	}
 
 	var preRej int64
-	if len(preRejected) > 0 && preRejected[0] > 0 {
-		preRej = preRejected[0]
-	}
-	if batch.TotalCount > agg.TotalOrders && preRej == 0 {
+	if batch.TotalCount > agg.TotalOrders {
 		// 建批阶段被前置校验拒绝的笔数已计入总笔数差额
 		preRej = batch.TotalCount - agg.TotalOrders
 	}

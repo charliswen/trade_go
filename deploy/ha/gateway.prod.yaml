@@ -18,6 +18,7 @@ Redis:
     - redis-0.trade.svc.cluster.local:6379
     - redis-1.trade.svc.cluster.local:6379
     - redis-2.trade.svc.cluster.local:6379
+  Tls: true
   Password: "${TRADE_REDIS_PASSWORD}"
 
 MerchantRpc:

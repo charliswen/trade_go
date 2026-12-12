@@ -5,6 +5,9 @@ package idgen
 
 import (
 	"fmt"
+	"os"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
 )
@@ -54,6 +57,23 @@ func NewGenerator(nodeID uint16) (*Generator, error) {
 	}, nil
 }
 
+// NewServiceGenerator 为每个进程读取独立节点号。生产环境缺少节点号时拒绝启动，
+// 避免多个副本静默使用同一个默认值。开发和测试环境保留单实例的默认值。
+func NewServiceGenerator(defaultNode uint16, mode string) (*Generator, error) {
+	raw := strings.TrimSpace(os.Getenv("TRADE_IDGEN_NODE_ID"))
+	if raw == "" {
+		if strings.EqualFold(strings.TrimSpace(mode), "pro") {
+			return nil, fmt.Errorf("idgen: TRADE_IDGEN_NODE_ID is required in production")
+		}
+		return NewGenerator(defaultNode)
+	}
+	node, err := strconv.ParseUint(raw, 10, 10)
+	if err != nil {
+		return nil, fmt.Errorf("idgen: TRADE_IDGEN_NODE_ID must be an integer in [0, 1023]")
+	}
+	return NewGenerator(uint16(node))
+}
+
 // Next 生成带指定 2 位前缀的全局唯一单号（例如 PI261201...）。
 func (g *Generator) Next(prefix string) string {
 	g.mu.Lock()
@@ -81,6 +101,7 @@ func (g *Generator) Next(prefix string) string {
 	g.lastMs = ms
 
 	// 当天已过毫秒数（0 ~ 86399999），定长 8 位输出以保证字典序与时间序一致
+	now = time.UnixMilli(ms).UTC()
 	sodMs := (now.Hour()*3600+now.Minute()*60+now.Second())*1000 + now.Nanosecond()/1e6
 	return fmt.Sprintf("%s%s%08d%04d%04d", prefix, now.Format("060102"), sodMs, g.nodeID, g.seq)
 }

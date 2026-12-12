@@ -44,7 +44,7 @@ func (l *CancelPayoutOrderLogic) CancelPayoutOrder(in *pb.CancelPayoutOrderReq) 
 	if orderNo == "" {
 		return nil, status.Error(codes.InvalidArgument, "order_no is required")
 	}
-	order, err := l.svcCtx.OrderModel.FindOneByOrderNo(l.ctx, orderNo)
+	order, err := l.svcCtx.OrderModel.FindOneByOrderNoFresh(l.ctx, orderNo)
 	if err != nil {
 		if errors.Is(err, model.ErrNotFound) {
 			return nil, status.Error(codes.NotFound, "payout order not found")
@@ -62,6 +62,20 @@ func (l *CancelPayoutOrderLogic) CancelPayoutOrder(in *pb.CancelPayoutOrderReq) 
 	}
 	if statemachine.IsOrderTerminal(cur) {
 		return nil, status.Errorf(codes.FailedPrecondition, "cannot cancel terminal payout order in status %d", cur)
+	}
+
+	// 派发请求可能已经在上游受理，结果未知期间先查单，避免撤单与派发并行而提前解冻。
+	if cur == statemachine.OrderStatusFreezePending || (cur == statemachine.OrderStatusProcessing && order.ChannelOrderNo == "") {
+		return nil, status.Error(codes.FailedPrecondition, "payout freeze or submission result is pending")
+	}
+	if cur == statemachine.OrderStatusQueued {
+		var ready bool
+		if err := l.svcCtx.DB.QueryRowCtx(l.ctx, &ready, "SELECT dispatch_ready FROM t_payout_order WHERE id=?", order.Id); err != nil {
+			return nil, status.Errorf(codes.Unavailable, "check payout dispatch state: %v", err)
+		}
+		if !ready {
+			return nil, status.Error(codes.FailedPrecondition, "payout submission result is pending")
+		}
 	}
 
 	reason := firstNonEmpty(strings.TrimSpace(in.Reason), "payout canceled by operator")
@@ -83,7 +97,7 @@ func (l *CancelPayoutOrderLogic) CancelPayoutOrder(in *pb.CancelPayoutOrderReq) 
 			}
 			if !won {
 				// 并发下已被审批通过或拒绝，重查最新订单状态重新判断，绝不绕过上游撤单校验
-				latest, findErr := l.svcCtx.OrderModel.FindOneByOrderNo(l.ctx, orderNo)
+				latest, findErr := l.svcCtx.OrderModel.FindOneByOrderNoFresh(l.ctx, orderNo)
 				if findErr != nil {
 					return nil, status.Errorf(codes.Internal, "reload payout order after confirm race: %v", findErr)
 				}

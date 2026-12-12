@@ -47,7 +47,7 @@ func NewServiceContext(c config.Config) *ServiceContext {
 		panic(err)
 	}
 	conn := sqlx.NewMysql(c.DB.DataSource)
-	gen, err := idgen.NewGenerator(3)
+	gen, err := idgen.NewServiceGenerator(3, c.Mode)
 	if err != nil {
 		panic(err)
 	}

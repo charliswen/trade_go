@@ -163,7 +163,7 @@ func (l *ApproveConfirmLogic) ApproveConfirm(in *pb.ApproveConfirmReq) (*pb.Appr
 				return nil
 			}
 			resOrd, err := session.ExecCtx(ctx,
-				"UPDATE `t_payout_order` SET `status`=? WHERE `id`=? AND `status`=?",
+				"UPDATE `t_payout_order` SET `status`=?, dispatch_ready=1 WHERE `id`=? AND `status`=?",
 				int64(statemachine.OrderStatusQueued), order.Id, int64(statemachine.OrderStatusPendingConfirm),
 			)
 			if err != nil {

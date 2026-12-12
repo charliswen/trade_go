@@ -10,6 +10,7 @@ import (
 
 	"github.com/shopspring/decimal"
 	"github.com/zeromicro/go-zero/core/logx"
+	"github.com/zeromicro/go-zero/core/stores/sqlx"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
@@ -25,7 +26,6 @@ import (
 	"trade_go/pkg/crypto"
 	"trade_go/pkg/httpx"
 	"trade_go/pkg/idgen"
-	"trade_go/pkg/mask"
 	"trade_go/pkg/money"
 	"trade_go/pkg/outbox"
 	"trade_go/pkg/userprofile"
@@ -522,40 +522,7 @@ func (l *CreatePayoutOrderLogic) CreatePayoutOrder(in *pb.CreatePayoutOrderReq) 
 		}
 	}
 
-	// 8. 资金安全铁律：先在账务域强一致预冻结（available -> frozen），冻结失败绝不派发上游！
-	freezeResp, err := l.svcCtx.LedgerRpc.FreezeForPayout(l.ctx, &ledgerpb.FreezeForPayoutReq{
-		IdempotencyKey: "PAYOUT_FREEZE:" + orderNo,
-		OrderNo:        orderNo,
-		MerchantId:     merchantID,
-		Currency:       currency,
-		FreezeAmount:   deductPlan.ActualDeductAmount.String(),
-		TraceId:        strings.TrimSpace(in.TraceId),
-	})
-	if err != nil {
-		recordCreateFail(l.ctx, l.svcCtx, &model.TPayoutCreateFail{
-			MerchantId:      int64(merchantID),
-			MerchantNo:      merchantNo,
-			MerchantOrderNo: merchantOrderNo,
-			OrderNo:         orderNo,
-			MethodCode:      methodCode,
-			Currency:        currency,
-			Amount:          applyAmt,
-			HasValidAmount:  1,
-			FailStage:       int64(statemachine.FailStageBalanceFreeze),
-			StdErrorCode:    "INSUFFICIENT_BALANCE",
-			FailReason:      err.Error(),
-		})
-		if st, ok := status.FromError(err); ok {
-			return nil, status.Error(st.Code(), st.Message())
-		}
-		return nil, status.Errorf(codes.FailedPrecondition, "freeze balance for payout failed: %v", err)
-	}
-
-	// 9. 落库代付主订单
-	initStatus := statemachine.OrderStatusQueued
-	if requireConfirm {
-		initStatus = statemachine.OrderStatusPendingConfirm
-	}
+	// 先保存稳定的代付单号，再用该单号请求账务冻结。
 	partialMode := statemachine.PartialRefundModeManual
 	if primary.SupportPartialAutoRefund {
 		partialMode = statemachine.PartialRefundModeAuto
@@ -609,10 +576,9 @@ func (l *CreatePayoutOrderLogic) CreatePayoutOrder(in *pb.CreatePayoutOrderReq) 
 		ChannelCode:         primary.ChannelCode,
 		AccountCode:         primary.AccountCode,
 		ChannelProductId:    int64(primary.ProductId),
-		FreezeNo:            freezeResp.FreezeNo,
 		NotifyUrl:           notifyURL,
 		ClientIp:            strings.TrimSpace(in.ClientIp),
-		Status:              int64(initStatus),
+		Status:              int64(statemachine.OrderStatusFreezePending),
 		PartialRefundMode:   int64(partialMode),
 		PartialRefundStatus: int64(statemachine.PartialRefundStatusNone),
 		NotifyStatus:        int64(statemachine.NotifyStatusNone),
@@ -620,116 +586,55 @@ func (l *CreatePayoutOrderLogic) CreatePayoutOrder(in *pb.CreatePayoutOrderReq) 
 		Remark:              truncateStr(strings.TrimSpace(in.Remark), 500),
 	}
 
-	res, err := l.svcCtx.OrderModel.Insert(l.ctx, order)
-	if err != nil {
-		// 极低概率并发写库失败时立即解冻刚冻结的资金；若解冻 RPC 恰好抖动失败，落本地 Outbox 补偿事件由后台自愈重试，杜绝资金挂账
-		if _, rbErr := l.svcCtx.LedgerRpc.SettlePayout(l.ctx, &ledgerpb.SettlePayoutReq{
-			IdempotencyKey: "PAYOUT_ROLLBACK:" + orderNo,
-			OrderNo:        orderNo,
-			MerchantId:     merchantID,
-			Currency:       currency,
-			Outcome:        "FINAL_FAIL",
-			UnfreezeAmount: deductPlan.ActualDeductAmount.String(),
-			SubSeq:         1,
-			TraceId:        strings.TrimSpace(in.TraceId),
-		}); rbErr != nil {
-			l.Errorf("payout insert rollback SettlePayout failed order_no=%s freeze_no=%s (enqueuing outbox compensation): %v", orderNo, freezeResp.FreezeNo, rbErr)
-			writePayoutOutbox(l.ctx, l.svcCtx, TopicPayoutFreezeRollback, orderNo, map[string]any{
-				"order_no":        orderNo,
-				"freeze_no":       freezeResp.FreezeNo,
-				"merchant_id":     merchantID,
-				"currency":        currency,
-				"unfreeze_amount": deductPlan.ActualDeductAmount.String(),
-				"trace_id":        strings.TrimSpace(in.TraceId),
-			})
-		}
-		if dup, dupErr := l.svcCtx.OrderModel.FindOneByMerchantIdMerchantOrderNo(l.ctx, int64(merchantID), merchantOrderNo); dupErr == nil && dup != nil {
-			return &pb.CreatePayoutOrderResp{Order: orderToPB(dup)}, nil
-		}
-		return nil, status.Errorf(codes.Internal, "insert payout order failed: %v", err)
-	}
-	if id, idErr := res.LastInsertId(); idErr == nil {
-		order.Id = id
-	}
-	if uErr := l.svcCtx.OrderModel.UpdateUserIdentity(l.ctx, order, memberID, platformUserNo); uErr != nil {
-		l.Errorf("payout update user identity failed order_no=%s platform_user_no=%s err=%v", order.OrderNo, platformUserNo, uErr)
-	}
-	if hErr := l.svcCtx.OrderModel.UpdatePayeeAccountHash(l.ctx, order, accountHash); hErr != nil {
-		l.Errorf("payout update payee_account_hash failed order_no=%s err=%v", order.OrderNo, hErr)
-	}
-
-	appendOrderLog(l.ctx, l.svcCtx, &model.TPayoutOrderLog{
-		OrderNo:      order.OrderNo,
-		MerchantId:   order.MerchantId,
-		EventType:    int64(statemachine.EventCreate),
-		FromStatus:   0,
-		ToStatus:     order.Status,
-		ChannelCode:  primary.ChannelCode,
-		OperatorType: 4, // 商户 API
-		TraceId:      strings.TrimSpace(in.TraceId),
-		ResultCode:   statemachine.OrderStatusName(initStatus),
-		Remark:       fmt.Sprintf("frozen %s (freeze_no=%s), primary=%s/%s", deductPlan.ActualDeductAmount.String(), freezeResp.FreezeNo, primary.ChannelCode, primary.AccountCode),
-	})
-
-	// 10. 命中二次确认阈值：落库 t_payout_confirm + 写 Outbox 告警并挂起，暂不派发上游
+	var confirmNo string
 	if requireConfirm {
-		confirmNo := l.svcCtx.IDGen.Next("CF")
-		expAt := time.Now().UTC().Add(time.Duration(confirmTimeoutMin) * time.Minute)
-		_, cErr := l.svcCtx.ConfirmModel.Insert(l.ctx, &model.TPayoutConfirm{
-			ConfirmNo:        confirmNo,
-			OrderNo:          order.OrderNo,
-			MerchantId:       order.MerchantId,
-			MerchantNo:       order.MerchantNo,
-			Currency:         order.Currency,
-			Amount:           order.ApplyAmount,
-			ConfirmReason:    confirmReason,
-			AllowedApprovers: confirmApprovers,
-			Status:           int64(statemachine.ConfirmStatusPending),
-			ExpireAt:         sql.NullTime{Time: expAt, Valid: true},
-		})
-		if cErr != nil {
-			return nil, status.Errorf(codes.Internal, "insert payout confirm record: %v", cErr)
+		confirmNo = l.svcCtx.IDGen.Next("CF")
+	}
+	err = l.svcCtx.DB.TransactCtx(l.ctx, func(ctx context.Context, session sqlx.Session) error {
+		if err := model.InsertFreezeIntentTx(ctx, session, order, memberID, platformUserNo, accountHash); err != nil {
+			return err
 		}
-		writePayoutOutbox(l.ctx, l.svcCtx, outbox.TopicPayoutConfirmRequired, order.OrderNo, map[string]any{
-			"confirm_no":           confirmNo,
-			"order_no":             order.OrderNo,
-			"merchant_id":          order.MerchantId,
-			"merchant_no":          order.MerchantNo,
-			"currency":             order.Currency,
-			"apply_amount":         order.ApplyAmount.String(),
-			"confirm_reason":       confirmReason,
-			"allowed_approvers":    confirmApprovers,
-			"expire_at":            expAt.UTC().Format(time.RFC3339),
-			"payee_name":           order.PayeeName,
-			"payee_account_masked": mask.Secret(order.PayeeAccount),
-			"risk_score":           riskScore,
-			"risk_eval_no":         riskEvalNo,
-			"trace_id":             strings.TrimSpace(in.TraceId),
-			"occurred_at":          time.Now().UTC().Format(time.RFC3339Nano),
-		})
-		pbOrder := orderToPB(order)
-		pbOrder.MemberId = memberID
-		pbOrder.PlatformUserNo = platformUserNo
-		pbOrder.RiskScore = riskScore
-		pbOrder.RiskDecision = riskDecision
-		pbOrder.RiskEvalNo = riskEvalNo
-		return &pb.CreatePayoutOrderResp{
-			Order:          pbOrder,
-			RequireConfirm: true,
-			ConfirmNo:      confirmNo,
-		}, nil
+		if !requireConfirm {
+			return nil
+		}
+		// 状态 0 的确认记录只保存审批参数，账务冻结确认后才对审批和催办开放。
+		_, err := session.ExecCtx(ctx, `INSERT INTO t_payout_confirm
+   (confirm_no,order_no,merchant_id,merchant_no,currency,amount,confirm_reason,allowed_approvers,risk_score,risk_eval_no,status,expire_at)
+   VALUES (?,?,?,?,?,?,?,?,?,?,0,TIMESTAMPADD(MINUTE,?,UTC_TIMESTAMP()))`,
+			confirmNo, order.OrderNo, order.MerchantId, order.MerchantNo, order.Currency, order.ApplyAmount,
+			confirmReason, confirmApprovers, riskScore, riskEvalNo, confirmTimeoutMin)
+		return err
+	})
+	if err != nil {
+		if dup, dupErr := l.svcCtx.OrderModel.FindOneByMerchantIdMerchantOrderNo(l.ctx, int64(merchantID), merchantOrderNo); dupErr == nil && dup != nil {
+			if !dup.ApplyAmount.Equal(applyAmt) || dup.Currency != currency || dup.MethodCode != methodCode {
+				return nil, status.Error(codes.AlreadyExists, "merchant_order_no already exists with different amount/currency/method")
+			}
+			return &pb.CreatePayoutOrderResp{Order: orderToPB(dup), RequireConfirm: dup.Status == int64(statemachine.OrderStatusPendingConfirm)}, nil
+		}
+		return nil, status.Errorf(codes.Internal, "persist payout freeze intent: %v", err)
 	}
-
-	// 11. 正常派发上游代付（支持明确终态失败时安全级联切换备通道，并仅在内存态透传卡号与扩展参数，绝不落库明文 PAN）
-	userCtx := &payoutUserContext{
-		MemberID:       memberID,
-		PlatformUserNo: platformUserNo,
-		Profile:        resolvedProfile,
-		RawAccountNo:   accountNo,
-		RawExtraJSON:   rawExtraParam,
+	_ = l.svcCtx.OrderModel.EvictCache(l.ctx, order)
+	if err := finishPayoutFreeze(l.ctx, l.svcCtx, order, strings.TrimSpace(in.TraceId)); err != nil {
+		if status.Code(err) != codes.Unavailable {
+			recordCreateFail(l.ctx, l.svcCtx, &model.TPayoutCreateFail{
+				MerchantId: order.MerchantId, MerchantNo: order.MerchantNo, MerchantOrderNo: order.MerchantOrderNo,
+				OrderNo: order.OrderNo, MethodCode: order.MethodCode, Currency: order.Currency, Amount: order.ApplyAmount,
+				HasValidAmount: 1, FailStage: int64(statemachine.FailStageBalanceFreeze), StdErrorCode: "FREEZE_REJECTED", FailReason: err.Error(),
+			})
+			return nil, err
+		}
+		l.Errorf("payout freeze pending order_no=%s: %v", order.OrderNo, err)
 	}
-	if err := dispatchPayoutToChannel(l.ctx, l.svcCtx, order, routeResp.Candidates, strings.TrimSpace(in.TraceId), in.T1UnixMs, userCtx); err != nil {
-		return nil, err
+	// 订单已被受理。只对已确认冻结且无需审批的订单做同步派发，其他由恢复任务接管。
+	if order.Status == int64(statemachine.OrderStatusQueued) {
+		userCtx := &payoutUserContext{
+			MemberID: memberID, PlatformUserNo: platformUserNo, Profile: resolvedProfile,
+			RawAccountNo: accountNo, RawExtraJSON: rawExtraParam,
+		}
+		if err := dispatchPayoutToChannel(l.ctx, l.svcCtx, order, routeResp.Candidates, strings.TrimSpace(in.TraceId), in.T1UnixMs, userCtx); err != nil {
+			l.Errorf("payout dispatch pending order_no=%s: %v", order.OrderNo, err)
+		}
 	}
 	pbOrder := orderToPB(order)
 	pbOrder.MemberId = memberID
@@ -737,10 +642,14 @@ func (l *CreatePayoutOrderLogic) CreatePayoutOrder(in *pb.CreatePayoutOrderReq) 
 	pbOrder.RiskScore = riskScore
 	pbOrder.RiskDecision = riskDecision
 	pbOrder.RiskEvalNo = riskEvalNo
-	return &pb.CreatePayoutOrderResp{
-		Order:          pbOrder,
-		RequireConfirm: false,
-	}, nil
+	resp := &pb.CreatePayoutOrderResp{
+		Order: pbOrder, RequireConfirm: order.Status == int64(statemachine.OrderStatusPendingConfirm),
+	}
+	if resp.RequireConfirm {
+		resp.ConfirmNo = confirmNo
+	}
+	return resp, nil
+
 }
 
 // resolvePayoutEndUser 调用 merchant_rpc.ResolveEndUser 将商户用户编号（或收款账号兜底号）映射为平台统一编号（EU），

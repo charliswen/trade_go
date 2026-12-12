@@ -137,7 +137,7 @@ func NewServiceContext(c config.Config) *ServiceContext {
 		ds.SetCounterStore(dispatchStore)
 	}
 
-	gen, err := idgen.NewGenerator(3)
+	gen, err := idgen.NewServiceGenerator(3, c.Mode)
 	if err != nil {
 		panic(err)
 	}

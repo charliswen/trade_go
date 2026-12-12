@@ -79,6 +79,7 @@ func TestMerchantRPCEndToEndWithMySQL(t *testing.T) {
 
 	cfgFile := filepath.Join(t.TempDir(), "merchant_test.yaml")
 	cfgYAML := fmt.Sprintf(`Name: merchant.rpc.test
+Mode: test
 ListenOn: %s
 DB:
   DataSource: %q

@@ -117,16 +117,16 @@ func NewServiceContext(c config.Config) *ServiceContext {
 	opsZRPC := zrpc.MustNewClient(c.OpsRpc)
 
 	probe := health.NewProbe(c.Name, 2*time.Second)
-	probe.Register("merchant_rpc", health.ZRPCClientChecker("merchant_rpc", merchantZRPC))
-	probe.Register("channel_rpc", health.ZRPCClientChecker("channel_rpc", channelZRPC))
-	probe.Register("ledger_rpc", health.ZRPCClientChecker("ledger_rpc", ledgerZRPC))
-	probe.Register("payin_rpc", health.ZRPCClientChecker("payin_rpc", payinZRPC))
-	probe.Register("payout_rpc", health.ZRPCClientChecker("payout_rpc", payoutZRPC))
-	probe.Register("risk_rpc", health.ZRPCClientChecker("risk_rpc", riskZRPC))
-	probe.Register("notify_rpc", health.ZRPCClientChecker("notify_rpc", notifyZRPC))
-	probe.Register("im_rpc", health.ZRPCClientChecker("im_rpc", imZRPC))
-	probe.Register("analytics_rpc", health.ZRPCClientChecker("analytics_rpc", analyticsZRPC))
-	probe.Register("ops_rpc", health.ZRPCClientChecker("ops_rpc", opsZRPC))
+	probe.RegisterOptional("merchant_rpc", health.ZRPCClientChecker("merchant_rpc", merchantZRPC))
+	probe.RegisterOptional("channel_rpc", health.ZRPCClientChecker("channel_rpc", channelZRPC))
+	probe.RegisterOptional("ledger_rpc", health.ZRPCClientChecker("ledger_rpc", ledgerZRPC))
+	probe.RegisterOptional("payin_rpc", health.ZRPCClientChecker("payin_rpc", payinZRPC))
+	probe.RegisterOptional("payout_rpc", health.ZRPCClientChecker("payout_rpc", payoutZRPC))
+	probe.RegisterOptional("risk_rpc", health.ZRPCClientChecker("risk_rpc", riskZRPC))
+	probe.RegisterOptional("notify_rpc", health.ZRPCClientChecker("notify_rpc", notifyZRPC))
+	probe.RegisterOptional("im_rpc", health.ZRPCClientChecker("im_rpc", imZRPC))
+	probe.RegisterOptional("analytics_rpc", health.ZRPCClientChecker("analytics_rpc", analyticsZRPC))
+	probe.RegisterOptional("ops_rpc", health.ZRPCClientChecker("ops_rpc", opsZRPC))
 
 	return &ServiceContext{
 		Config:         c,

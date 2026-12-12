@@ -110,9 +110,10 @@ func DeliverWebhookTask(ctx context.Context, svcCtx *svc.ServiceContext, task *w
 
 	if err := updateTaskRecord(ctx, svcCtx, task); err != nil {
 		logx.WithContext(ctx).Errorf("update %s webhook task failed notify_no=%s: %v", task.Domain, task.NotifyNo, err)
+	} else {
+		// 先保存本地投递结果。跨域回写失败时由扫描任务补偿，无需再次发送商户 HTTP。
+		syncOrderNotifyStatus(ctx, svcCtx, task, res.IsSuccess, traceID)
 	}
-	// 将投递终态（成功=2 / 死信失败=3）异步安全回写至原代收/代付订单的 notify_status
-	syncOrderNotifyStatus(ctx, svcCtx, task, res.IsSuccess, traceID)
 	if enteredDeadLetter && svcCtx.DB != nil && svcCtx.IDGen != nil {
 		_ = outbox.InsertSessionTx(ctx, svcCtx.DB, svcCtx.IDGen.Next("EV"), outbox.TopicNotifyWebhookDeadLetter, task.NotifyNo, map[string]any{
 			"notify_no":        task.NotifyNo,
@@ -147,32 +148,47 @@ func syncOrderNotifyStatus(ctx context.Context, svcCtx *svc.ServiceContext, task
 	}
 	cbCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
+	var table string
+	var rpcErr error
 	switch task.BizType {
-	case 1: // 代收订单回调
+	case 1:
 		if svcCtx.PayinRpc == nil {
 			return
 		}
-		if _, err := svcCtx.PayinRpc.UpdatePayinNotifyStatus(cbCtx, &payinpb.UpdatePayinNotifyStatusReq{
-			OrderNo:      task.OrderNo,
-			NotifyStatus: targetStatus,
-			NotifyNo:     task.NotifyNo,
-			TraceId:      traceID,
-		}); err != nil {
-			logx.WithContext(ctx).Errorf("sync payin notify_status failed order_no=%s status=%d: %v", task.OrderNo, targetStatus, err)
-		}
-	case 2: // 代付订单回调
+		table = "t_notify_payin_task"
+		_, rpcErr = svcCtx.PayinRpc.UpdatePayinNotifyStatus(cbCtx, &payinpb.UpdatePayinNotifyStatusReq{
+			OrderNo: task.OrderNo, NotifyStatus: targetStatus, NotifyNo: task.NotifyNo, TraceId: traceID,
+		})
+	case 2:
 		if svcCtx.PayoutRpc == nil {
 			return
 		}
-		if _, err := svcCtx.PayoutRpc.UpdatePayoutNotifyStatus(cbCtx, &payoutpb.UpdatePayoutNotifyStatusReq{
-			OrderNo:      task.OrderNo,
-			NotifyStatus: targetStatus,
-			NotifyNo:     task.NotifyNo,
-			TraceId:      traceID,
-		}); err != nil {
-			logx.WithContext(ctx).Errorf("sync payout notify_status failed order_no=%s status=%d: %v", task.OrderNo, targetStatus, err)
-		}
+		table = "t_notify_payout_task"
+		_, rpcErr = svcCtx.PayoutRpc.UpdatePayoutNotifyStatus(cbCtx, &payoutpb.UpdatePayoutNotifyStatusReq{
+			OrderNo: task.OrderNo, NotifyStatus: targetStatus, NotifyNo: task.NotifyNo, TraceId: traceID,
+		})
+	default:
+		return
 	}
+	if rpcErr != nil {
+		logx.WithContext(ctx).Errorf("sync notify_status failed order_no=%s status=%d: %v", task.OrderNo, targetStatus, rpcErr)
+	}
+	if svcCtx.DB == nil {
+		return
+	}
+	var dbErr error
+	if rpcErr == nil {
+		// 补发可能已经改变投递终态，只确认当前这次结果。
+		_, dbErr = svcCtx.DB.ExecCtx(ctx, "UPDATE "+table+" SET synced_delivery_status=?, next_status_sync_at=NULL WHERE id=? AND status=?",
+			task.Status, task.Id, task.Status)
+	} else {
+		_, dbErr = svcCtx.DB.ExecCtx(ctx, "UPDATE "+table+" SET next_status_sync_at=UTC_TIMESTAMP() + INTERVAL 30 SECOND WHERE id=? AND status=? AND synced_delivery_status<>?",
+			task.Id, task.Status, task.Status)
+	}
+	if dbErr != nil {
+		logx.WithContext(ctx).Errorf("record notify_status synchronization notify_no=%s: %v", task.NotifyNo, dbErr)
+	}
+
 }
 
 // DispatchWebhookAsync 将首次商户回调投递交由受控并发池异步执行，彻底解耦上游交易主链路与慢商户 HTTP 耗时。
@@ -250,6 +266,47 @@ func RunPayoutRetryBatch(ctx context.Context, svcCtx *svc.ServiceContext, batchS
 		processed++
 	}
 	return processed
+}
+
+// RunNotifyStatusSyncBatch 只重试订单状态回写，已完成的商户 HTTP 投递不会再次执行。
+func RunNotifyStatusSyncBatch(ctx context.Context, svcCtx *svc.ServiceContext, bizType int64, batchSize int) {
+	if svcCtx.DB == nil {
+		return
+	}
+	if batchSize <= 0 {
+		batchSize = 50
+	}
+	table := "t_notify_payin_task"
+	if bizType == 2 {
+		table = "t_notify_payout_task"
+	}
+	if (bizType == 1 && svcCtx.PayinRpc == nil) || (bizType == 2 && svcCtx.PayoutRpc == nil) {
+		return
+	}
+	var tasks []struct {
+		Id       uint64 `db:"id"`
+		NotifyNo string `db:"notify_no"`
+		OrderNo  string `db:"order_no"`
+		BizType  int64  `db:"biz_type"`
+		Status   int64  `db:"status"`
+		TraceId  string `db:"trace_id"`
+	}
+	err := svcCtx.DB.QueryRowsCtx(ctx, &tasks, "SELECT id, notify_no, order_no, biz_type, status, trace_id FROM "+table+
+		" WHERE biz_type=? AND status IN (?,?) AND synced_delivery_status<>status"+
+		" AND (next_status_sync_at IS NULL OR next_status_sync_at<=UTC_TIMESTAMP()) ORDER BY id LIMIT ?",
+		bizType, dispatcher.TaskStatusSucceeded, dispatcher.TaskStatusDeadLetter, batchSize)
+	if err != nil {
+		logx.WithContext(ctx).Errorf("scan webhook status synchronization table=%s: %v", table, err)
+		return
+	}
+	for i := range tasks {
+		if ctx.Err() != nil {
+			return
+		}
+		row := tasks[i]
+		task := &webhookTaskRecord{Id: row.Id, NotifyNo: row.NotifyNo, OrderNo: row.OrderNo, BizType: row.BizType, Status: row.Status, TraceId: row.TraceId}
+		syncOrderNotifyStatus(ctx, svcCtx, task, task.Status == int64(dispatcher.TaskStatusSucceeded), task.TraceId)
+	}
 }
 
 // RunRetryBatch 兼容保留的聚合入口：依次触发代收域与代付域各一轮到期任务重试。

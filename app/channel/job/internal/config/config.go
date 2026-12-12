@@ -33,6 +33,7 @@ type BalanceSyncConf struct {
 // Config 汇总 channel-job 所需的数据库、Redis、密钥环与后台任务调度配置。
 type Config struct {
 	Name string `json:",default=channel.job"`
+	Mode string `json:",default=dev"` // 生产模式要求各进程配置独立发号节点
 	DB   struct {
 		DataSource string // trade_channel MySQL DSN
 	}

@@ -1,6 +1,7 @@
 // Command channel_job 运行渠道域后台守护任务：
 //  1. trade_channel.t_outbox_event 异步中继投递（Outbox Relay Worker）；
 //  2. 启用中上游通道子商户的四维余额定时巡检与低水位预警（BalanceSyncWorker）。
+//
 // 支持 `-once` 单轮模式（便于 K8s CronJob 或发布前冒烟验证）与常驻守护模式（优雅响应 SIGINT/SIGTERM）。
 package main
 
@@ -51,7 +52,7 @@ func main() {
 	if err != nil {
 		panic(err)
 	}
-	gen, err := idgen.NewGenerator(4)
+	gen, err := idgen.NewServiceGenerator(4, c.Mode)
 	if err != nil {
 		panic(err)
 	}

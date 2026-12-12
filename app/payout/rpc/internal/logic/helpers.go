@@ -355,7 +355,10 @@ func dispatchPayoutToChannel(ctx context.Context, svcCtx *svc.ServiceContext, or
 			GroupIds:     groupIDs,
 			AgentChain:   agentChain,
 		})
-		if err != nil || routeResp == nil || len(routeResp.Candidates) == 0 {
+		if err != nil {
+			return status.Errorf(codes.Unavailable, "select payout dispatch route: %v", err)
+		}
+		if routeResp == nil || len(routeResp.Candidates) == 0 {
 			// 尚未调用上游任何渠道，路由为空可安全判失败并解冻
 			_, _, transErr := applyPayoutTransition(ctx, svcCtx, order, payoutTransitionInput{
 				TraceID:        traceID,
@@ -376,14 +379,16 @@ func dispatchPayoutToChannel(ctx context.Context, svcCtx *svc.ServiceContext, or
 	var routeTrace []map[string]any
 
 	for idx, cand := range candidates {
+		previous := *order
+		next := previous
 		if idx > 0 || order.ChannelCode != cand.ChannelCode || order.AccountCode != cand.AccountCode {
-			order.ChannelCode = cand.ChannelCode
-			order.AccountCode = cand.AccountCode
-			order.ChannelProductId = int64(cand.ProductId)
+			next.ChannelCode = cand.ChannelCode
+			next.AccountCode = cand.AccountCode
+			next.ChannelProductId = int64(cand.ProductId)
 			if cand.SupportPartialAutoRefund {
-				order.PartialRefundMode = int64(statemachine.PartialRefundModeAuto)
+				next.PartialRefundMode = int64(statemachine.PartialRefundModeAuto)
 			} else {
-				order.PartialRefundMode = int64(statemachine.PartialRefundModeManual)
+				next.PartialRefundMode = int64(statemachine.PartialRefundModeManual)
 			}
 			// 切换备通道时同步重算新通道上游成本与平台毛利（不改写已冻结的商户应扣额，保持资金守恒）
 			if svcCtx.ChannelRpc != nil {
@@ -398,13 +403,47 @@ func dispatchPayoutToChannel(ctx context.Context, svcCtx *svc.ServiceContext, or
 					Amount:           order.PayeeReceiveAmount.String(),
 				}); cErr == nil && costResp != nil && costResp.Matched {
 					if parsedCost, pErr := money.Parse(costResp.FeeAmount); pErr == nil {
-						order.ChannelCostFee = money.RoundAmount(parsedCost)
-						order.PlatformProfit = money.RoundAmount(order.MerchantFee.Sub(order.ChannelCostFee).Sub(order.AgentCommission).Add(order.ChannelRebate))
+						next.ChannelCostFee = money.RoundAmount(parsedCost)
+						next.PlatformProfit = money.RoundAmount(order.MerchantFee.Sub(next.ChannelCostFee).Sub(order.AgentCommission).Add(order.ChannelRebate))
 					}
 				}
 			}
-			_ = svcCtx.OrderModel.Update(ctx, order)
 		}
+
+		// 扣款指令发出前先提交尝试通道。恢复任务只能查这个通道，只有收到明确拒绝的调用者才能继续切备。
+		next.Status = int64(statemachine.OrderStatusProcessing)
+		var result sql.Result
+		var claimErr error
+		if idx == 0 {
+			result, claimErr = svcCtx.DB.ExecCtx(ctx, `UPDATE t_payout_order SET status=?, dispatch_ready=0,
+    channel_code=?, account_code=?, channel_product_id=?, partial_refund_mode=?, channel_cost_fee=?, platform_profit=?
+    WHERE id=? AND status=? AND dispatch_ready=1 AND freeze_no<>''`,
+				next.Status, next.ChannelCode, next.AccountCode, next.ChannelProductId, next.PartialRefundMode,
+				next.ChannelCostFee, next.PlatformProfit, next.Id, statemachine.OrderStatusQueued)
+		} else {
+			result, claimErr = svcCtx.DB.ExecCtx(ctx, `UPDATE t_payout_order SET channel_code=?, account_code=?,
+    channel_product_id=?, partial_refund_mode=?, channel_cost_fee=?, platform_profit=?
+    WHERE id=? AND status=? AND channel_code=? AND account_code=? AND channel_order_no=''`,
+				next.ChannelCode, next.AccountCode, next.ChannelProductId, next.PartialRefundMode, next.ChannelCostFee,
+				next.PlatformProfit, next.Id, statemachine.OrderStatusProcessing, previous.ChannelCode, previous.AccountCode)
+		}
+		if claimErr != nil {
+			return status.Errorf(codes.Unavailable, "claim payout dispatch: %v", claimErr)
+		}
+		won, err := result.RowsAffected()
+		if err != nil {
+			return status.Errorf(codes.Unavailable, "check payout dispatch claim: %v", err)
+		}
+		if won != 1 {
+			latest, err := svcCtx.OrderModel.FindOneByOrderNoFresh(ctx, order.OrderNo)
+			if err != nil {
+				return status.Errorf(codes.Unavailable, "reload claimed payout order: %v", err)
+			}
+			*order = *latest
+			return nil
+		}
+		*order = next
+		_ = svcCtx.OrderModel.EvictCache(ctx, order)
 
 		// 安全红线：严禁将商户 notify_url 透传给上游通道，NotifyUrl 留空由 channel-rpc 自动注入平台 https://{callback_domain}/webhook/{token}
 		chResp, callErr := svcCtx.ChannelRpc.CreatePayout(ctx, &chpb.CreatePayoutReq{
@@ -446,7 +485,11 @@ func dispatchPayoutToChannel(ctx context.Context, svcCtx *svc.ServiceContext, or
 		lastResp = chResp
 		lastErr = callErr
 
-		if callErr != nil {
+		if callErr != nil || chResp == nil {
+			if callErr == nil {
+				callErr = errors.New("empty channel payout result")
+				lastErr = callErr
+			}
 			routeTrace = append(routeTrace, map[string]any{
 				"channel_code": cand.ChannelCode, "account_code": cand.AccountCode, "error": callErr.Error(),
 			})
@@ -522,7 +565,7 @@ func dispatchPayoutToChannel(ctx context.Context, svcCtx *svc.ServiceContext, or
 			chLogID = lastResp.ChannelLogId
 			chOrderNo = lastResp.ChannelOrderNo
 		}
-		// 从 QUEUED 推进到 PROCESSING，保持冻结态
+		// 保持已提交的 PROCESSING 状态，等待回调或查单确认。
 		_, _, _ = applyPayoutTransition(ctx, svcCtx, order, payoutTransitionInput{
 			TraceID:        traceID,
 			EventType:      statemachine.EventUpstreamSubmit,
@@ -954,8 +997,9 @@ func enqueueMerchantPayoutNotify(ctx context.Context, svcCtx *svc.ServiceContext
 		logx.WithContext(ctx).Errorf("enqueue merchant payout notify failed order_no=%s: %v", order.OrderNo, err)
 		return
 	}
+	if changed, err := svcCtx.OrderModel.SetNotifyStatus(ctx, order, statemachine.NotifyStatusSending); err == nil && changed {
 	order.NotifyStatus = int64(statemachine.NotifyStatusSending)
-	_ = svcCtx.OrderModel.Update(ctx, order)
+	}
 	appendOrderLog(ctx, svcCtx, &model.TPayoutOrderLog{
 		OrderNo:      order.OrderNo,
 		MerchantId:   order.MerchantId,

@@ -2,9 +2,15 @@ package logic
 
 import (
 	"context"
+	"fmt"
+	"github.com/zeromicro/go-zero/core/stores/sqlx"
+	"os"
 	"testing"
+	"time"
 
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	"trade_go/app/notify/dispatcher"
 	"trade_go/app/notify/rpc/internal/svc"
@@ -27,10 +33,14 @@ func (s *stubNotifyPayinRPC) UpdatePayinNotifyStatus(_ context.Context, in *payi
 type stubNotifyPayoutRPC struct {
 	payout.Payout
 	calls []*payoutpb.UpdatePayoutNotifyStatusReq
+	err   error
 }
 
 func (s *stubNotifyPayoutRPC) UpdatePayoutNotifyStatus(_ context.Context, in *payoutpb.UpdatePayoutNotifyStatusReq, _ ...grpc.CallOption) (*payoutpb.UpdatePayoutNotifyStatusResp, error) {
 	s.calls = append(s.calls, in)
+	if s.err != nil {
+		return nil, s.err
+	}
 	return &payoutpb.UpdatePayoutNotifyStatusResp{Updated: true}, nil
 }
 
@@ -74,5 +84,51 @@ func TestSyncOrderNotifyStatus(t *testing.T) {
 	}, false, "tr-3")
 	if len(payoutStub.calls) != 1 || payoutStub.calls[0].NotifyStatus != 3 || payoutStub.calls[0].OrderNo != "PO001" {
 		t.Fatalf("expected payout notify_status=3, got %+v", payoutStub.calls)
+	}
+}
+
+// TestNotifyStatusRecoveryWithMySQL 验证订单服务故障后终态会补写，且恢复不再次触发商户 HTTP。
+func TestNotifyStatusRecoveryWithMySQL(t *testing.T) {
+	dsn := os.Getenv("TRADE_NOTIFY_RECOVERY_TEST_DSN")
+	if dsn == "" {
+		t.Skip("需要隔离的通知 MySQL 测试实例")
+	}
+	db := sqlx.NewMysql(dsn)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	no := fmt.Sprintf("REC-%d", time.Now().UnixNano())
+	res, err := db.ExecCtx(ctx, `INSERT INTO t_notify_payout_task
+  (notify_no, order_no, merchant_id, biz_type, event_type, notify_url, status)
+  VALUES (?,?,1,2,'PAYOUT_SUCCESS','https://merchant.example/callback',?)`, no, no, dispatcher.TaskStatusSucceeded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id, err := res.LastInsertId()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _, _ = db.ExecCtx(context.Background(), "DELETE FROM t_notify_payout_task WHERE id=?", id) })
+	orderRPC := &stubNotifyPayoutRPC{err: status.Error(codes.Unavailable, "payout offline")}
+	svcCtx := &svc.ServiceContext{DB: db, PayoutRpc: orderRPC}
+	RunNotifyStatusSyncBatch(ctx, svcCtx, 2, 10)
+	RunNotifyStatusSyncBatch(ctx, svcCtx, 2, 10)
+	if len(orderRPC.calls) != 1 {
+		t.Fatalf("expected one attempt before backoff, got %d", len(orderRPC.calls))
+	}
+	if _, err := db.ExecCtx(ctx, "UPDATE t_notify_payout_task SET next_status_sync_at=UTC_TIMESTAMP() WHERE id=?", id); err != nil {
+		t.Fatal(err)
+	}
+	orderRPC.err = nil
+	RunNotifyStatusSyncBatch(ctx, svcCtx, 2, 10)
+	RunNotifyStatusSyncBatch(ctx, svcCtx, 2, 10)
+	if len(orderRPC.calls) != 2 || orderRPC.calls[1].NotifyStatus != 2 || orderRPC.calls[1].OrderNo != no {
+		t.Fatalf("expected one successful writeback after recovery, got %+v", orderRPC.calls)
+	}
+	var synced int32
+	if err := db.QueryRowCtx(ctx, &synced, "SELECT synced_delivery_status FROM t_notify_payout_task WHERE id=?", id); err != nil {
+		t.Fatal(err)
+	}
+	if synced != dispatcher.TaskStatusSucceeded {
+		t.Fatalf("status synchronization marker = %d", synced)
 	}
 }

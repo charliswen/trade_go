@@ -73,6 +73,8 @@ CREATE TABLE IF NOT EXISTS `t_notify_payin_task` (
   `sign_type` varchar(16) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'RSA2' COMMENT '签名算法(RSA2/Ed25519/HMAC_SHA256)',
   `payload_json` text COLLATE utf8mb4_unicode_ci COMMENT '标准化通知报文体(JSON, 不含敏感明文密钥)',
   `status` tinyint(4) NOT NULL DEFAULT '1' COMMENT '状态(1:待发送; 2:发送中; 3:投递成功; 4:等待重试; 5:死信失败; 6:已人工关闭)',
+  `synced_delivery_status` tinyint(4) NOT NULL DEFAULT 0 COMMENT '已回写到原订单的通知任务终态',
+  `next_status_sync_at` datetime DEFAULT NULL COMMENT '下次状态回写时间',
   `retry_count` int(11) unsigned NOT NULL DEFAULT '0' COMMENT '自动已尝试次数',
   `max_retry_count` int(11) unsigned NOT NULL DEFAULT '8' COMMENT '最大自动重试次数',
   `manual_resend_count` int(11) unsigned NOT NULL DEFAULT '0' COMMENT '人工补发次数',
@@ -86,6 +88,7 @@ CREATE TABLE IF NOT EXISTS `t_notify_payin_task` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_notify_no` (`notify_no`),
   UNIQUE KEY `uk_biz_order_event` (`biz_type`,`order_no`,`event_type`),
+  KEY `idx_delivery_status_sync` (`status`,`synced_delivery_status`,`id`),
   KEY `idx_status_retry` (`status`,`next_retry_at`),
   KEY `idx_merchant_biz_created` (`merchant_id`,`biz_type`,`created_at`),
   KEY `idx_order_no` (`order_no`)
@@ -130,6 +133,8 @@ CREATE TABLE IF NOT EXISTS `t_notify_payout_task` (
   `sign_type` varchar(16) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'RSA2' COMMENT '签名算法(RSA2/Ed25519/HMAC_SHA256)',
   `payload_json` text COLLATE utf8mb4_unicode_ci COMMENT '标准化通知报文体(JSON, 不含敏感明文密钥)',
   `status` tinyint(4) NOT NULL DEFAULT '1' COMMENT '状态(1:待发送; 2:发送中; 3:投递成功; 4:等待重试; 5:死信失败; 6:已人工关闭)',
+  `synced_delivery_status` tinyint(4) NOT NULL DEFAULT 0 COMMENT '已回写到原订单的通知任务终态',
+  `next_status_sync_at` datetime DEFAULT NULL COMMENT '下次状态回写时间',
   `retry_count` int(11) unsigned NOT NULL DEFAULT '0' COMMENT '自动已尝试次数',
   `max_retry_count` int(11) unsigned NOT NULL DEFAULT '8' COMMENT '最大自动重试次数',
   `manual_resend_count` int(11) unsigned NOT NULL DEFAULT '0' COMMENT '人工补发次数',
@@ -143,6 +148,7 @@ CREATE TABLE IF NOT EXISTS `t_notify_payout_task` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_notify_no` (`notify_no`),
   UNIQUE KEY `uk_biz_order_event` (`biz_type`,`order_no`,`event_type`),
+  KEY `idx_delivery_status_sync` (`status`,`synced_delivery_status`,`id`),
   KEY `idx_status_retry` (`status`,`next_retry_at`),
   KEY `idx_merchant_biz_created` (`merchant_id`,`biz_type`,`created_at`),
   KEY `idx_order_no` (`order_no`)

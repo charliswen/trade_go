@@ -7,6 +7,7 @@ package redisx
 
 import (
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -79,11 +80,16 @@ type Client struct {
 
 // NewClient 基于节点地址（支持单节点与集群）与密码创建生产级 Redis 工具客户端。
 func NewClient(addrs []string, password string) *Client {
-	uc := red.NewUniversalClient(&red.UniversalOptions{
-		Addrs:    addrs,
-		Password: password,
-	})
-	return WrapUniversalClient(uc)
+	return WrapUniversalClient(NewUniversalClient(addrs, password, false, false))
+}
+
+// NewUniversalClient 按配置连接 Redis 单节点或集群。TLS 使用系统信任链校验服务器证书。
+func NewUniversalClient(addrs []string, password string, useTLS, cluster bool) red.UniversalClient {
+	opts := &red.UniversalOptions{Addrs: addrs, Password: password, IsClusterMode: cluster}
+	if useTLS {
+		opts.TLSConfig = &tls.Config{MinVersion: tls.VersionTLS12}
+	}
+	return red.NewUniversalClient(opts)
 }
 
 // WrapUniversalClient 包装已有的 go-redis UniversalClient。

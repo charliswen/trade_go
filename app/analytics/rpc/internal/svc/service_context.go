@@ -26,7 +26,7 @@ type ServiceContext struct {
 // NewServiceContext 初始化 trade_analytics 数据库连接与统计报表域依赖。
 func NewServiceContext(c config.Config) *ServiceContext {
 	conn := sqlx.NewMysql(c.DB.DataSource)
-	gen, err := idgen.NewGenerator(9)
+	gen, err := idgen.NewServiceGenerator(9, c.Mode)
 	if err != nil {
 		panic(err)
 	}

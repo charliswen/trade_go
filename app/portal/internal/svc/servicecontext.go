@@ -76,11 +76,11 @@ func NewServiceContext(c config.Config) *ServiceContext {
 		probe.Register("redis_session", redisStore.Ping)
 	}
 	probe.Register("merchant_rpc", health.ZRPCClientChecker("merchant_rpc", merchantZRPC))
-	probe.Register("channel_rpc", health.ZRPCClientChecker("channel_rpc", channelZRPC))
-	probe.Register("ledger_rpc", health.ZRPCClientChecker("ledger_rpc", ledgerZRPC))
-	probe.Register("payin_rpc", health.ZRPCClientChecker("payin_rpc", payinZRPC))
-	probe.Register("payout_rpc", health.ZRPCClientChecker("payout_rpc", payoutZRPC))
-	probe.Register("notify_rpc", health.ZRPCClientChecker("notify_rpc", notifyZRPC))
+	probe.RegisterOptional("channel_rpc", health.ZRPCClientChecker("channel_rpc", channelZRPC))
+	probe.RegisterOptional("ledger_rpc", health.ZRPCClientChecker("ledger_rpc", ledgerZRPC))
+	probe.RegisterOptional("payin_rpc", health.ZRPCClientChecker("payin_rpc", payinZRPC))
+	probe.RegisterOptional("payout_rpc", health.ZRPCClientChecker("payout_rpc", payoutZRPC))
+	probe.RegisterOptional("notify_rpc", health.ZRPCClientChecker("notify_rpc", notifyZRPC))
 
 	return &ServiceContext{
 		Config:      c,

@@ -26,7 +26,7 @@ type ServiceContext struct {
 // NewServiceContext 初始化 trade_risk 数据库连接与风控域依赖。
 func NewServiceContext(c config.Config) *ServiceContext {
 	conn := sqlx.NewMysql(c.DB.DataSource)
-	gen, err := idgen.NewGenerator(6)
+	gen, err := idgen.NewServiceGenerator(6, c.Mode)
 	if err != nil {
 		panic(err)
 	}

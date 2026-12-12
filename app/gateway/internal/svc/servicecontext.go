@@ -58,7 +58,7 @@ func NewServiceContext(c config.Config) *ServiceContext {
 			}
 		}
 		if len(addrs) > 0 {
-			redisCli = redisx.NewClient(addrs, c.Redis.Password)
+			redisCli = redisx.WrapUniversalClient(redisx.NewUniversalClient(addrs, c.Redis.Password, c.Redis.Tls, false))
 			nonceStore = &redisNonceStore{client: redisCli}
 		}
 	}
@@ -96,9 +96,9 @@ func NewServiceContext(c config.Config) *ServiceContext {
 	if redisCli != nil {
 		probe.Register("redis", redisCli.Ping)
 	}
-	probe.Register("merchant_rpc", health.ZRPCClientChecker("merchant_rpc", merchantZRPC))
-	probe.Register("payin_rpc", health.ZRPCClientChecker("payin_rpc", payinZRPC))
-	probe.Register("payout_rpc", health.ZRPCClientChecker("payout_rpc", payoutZRPC))
+	probe.RegisterOptional("merchant_rpc", health.ZRPCClientChecker("merchant_rpc", merchantZRPC))
+	probe.RegisterAlternative("trade_rpc", "payin_rpc", health.ZRPCClientChecker("payin_rpc", payinZRPC))
+	probe.RegisterAlternative("trade_rpc", "payout_rpc", health.ZRPCClientChecker("payout_rpc", payoutZRPC))
 
 	return &ServiceContext{
 		Config:      c,

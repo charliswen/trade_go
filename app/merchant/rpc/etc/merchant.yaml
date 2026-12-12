@@ -1,5 +1,6 @@
 Name: merchant.rpc
 ListenOn: 127.0.0.1:19001
+Mode: dev
 
 DB:
   # 启动时请通过本地覆盖配置或环境变量替换为实际连接串

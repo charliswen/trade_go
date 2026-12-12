@@ -180,9 +180,9 @@ func TestPayoutEndToEndFullChainWithMySQL(t *testing.T) {
 		return p
 	}
 
-	merchantCfg := writeCfg("merchant.yaml", fmt.Sprintf("Name: merchant.rpc\nListenOn: 127.0.0.1:%d\nDB:\n  DataSource: %q\nCache:\n  - Host: %s\n    Type: node\n", merchantPort, dsnFor("trade_merchant"), redisAddr))
+	merchantCfg := writeCfg("merchant.yaml", fmt.Sprintf("Name: merchant.rpc\nMode: test\nListenOn: 127.0.0.1:%d\nDB:\n  DataSource: %q\nCache:\n  - Host: %s\n    Type: node\n", merchantPort, dsnFor("trade_merchant"), redisAddr))
 	channelCfg := writeCfg("channel.yaml", fmt.Sprintf("Name: channel.rpc\nListenOn: 127.0.0.1:%d\nMode: dev\nDB:\n  DataSource: %q\nCache:\n  - Host: %s\n    Type: node\n", channelPort, dsnFor("trade_channel"), redisAddr))
-	ledgerCfg := writeCfg("ledger.yaml", fmt.Sprintf("Name: ledger.rpc\nListenOn: 127.0.0.1:%d\nDB:\n  DataSource: %q\nCache:\n  - Host: %s\n    Type: node\n", ledgerPort, dsnFor("trade_ledger"), redisAddr))
+	ledgerCfg := writeCfg("ledger.yaml", fmt.Sprintf("Name: ledger.rpc\nMode: test\nListenOn: 127.0.0.1:%d\nDB:\n  DataSource: %q\nCache:\n  - Host: %s\n    Type: node\n", ledgerPort, dsnFor("trade_ledger"), redisAddr))
 	notifyCfg := writeCfg("notify.yaml", fmt.Sprintf("Name: notify.rpc\nListenOn: 127.0.0.1:%d\nMode: dev\nDB:\n  DataSource: %q\nCache:\n  - Host: %s\n    Type: node\nWebhook:\n  HTTPTimeoutMs: 5000\n  SignSecret: %q\n  AllowPrivateNetwork: true\n  MaxRetryCount: 3\n  RetryIntervalSeconds: 0\n", notifyPort, dsnFor("trade_notify"), redisAddr, notifySignSecret))
 	payoutCfg := writeCfg("payout.yaml", fmt.Sprintf(`Name: payout.rpc
 ListenOn: 127.0.0.1:%d

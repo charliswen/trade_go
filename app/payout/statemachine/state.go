@@ -1,5 +1,5 @@
 // Package statemachine 定义代付交易域（trade_payout）的纯内存、零 float64 状态机与资金分拆计算：
-//   - 严格对齐 sql/trade_payout.sql 中 t_payout_order.status（1~8）状态枚举；
+//   - 严格对齐 sql/trade_payout.sql 中 t_payout_order.status（1~9）状态枚举；
 //   - 铁律：UNKNOWN / 超时永不推进为失败或触发解冻；
 //   - 铁律：部分成功必须满足 0 < success_amount < apply_amount 且 failed_amount = apply_amount - success_amount。
 package statemachine
@@ -24,6 +24,7 @@ const (
 	OrderStatusFailed         int32 = 6 // 全额失败（终态，已解冻退回）
 	OrderStatusCanceled       int32 = 7 // 已拒绝 / 已取消（终态，已解冻退回）
 	OrderStatusUnclaimed      int32 = 8 // 待收款人领取（H5 Claim Link 模式）
+	OrderStatusFreezePending  int32 = 9 // 订单已持久化，等待确认账务冻结结果
 )
 
 // 扣款方式（对应 t_payout_order.deduct_mode）。
@@ -169,6 +170,8 @@ func OrderStatusName(status int32) string {
 		return "CANCELED"
 	case OrderStatusUnclaimed:
 		return "UNCLAIMED"
+	case OrderStatusFreezePending:
+		return "FREEZE_PENDING"
 	default:
 		return "UNKNOWN"
 	}

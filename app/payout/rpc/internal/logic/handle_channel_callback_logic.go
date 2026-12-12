@@ -46,14 +46,14 @@ func (l *HandleChannelCallbackLogic) HandleChannelCallback(in *pb.HandleChannelC
 		err   error
 	)
 	if orderNo != "" {
-		order, err = l.svcCtx.OrderModel.FindOneByOrderNo(l.ctx, orderNo)
+		order, err = l.svcCtx.OrderModel.FindOneByOrderNoFresh(l.ctx, orderNo)
 	}
 	if (order == nil || errors.Is(err, model.ErrNotFound)) && chOrderNo != "" {
 		var resolvedOrderNo string
 		qErr := l.svcCtx.DB.QueryRowCtx(l.ctx, &resolvedOrderNo,
 			"SELECT `order_no` FROM `t_payout_order` WHERE `channel_order_no` = ? ORDER BY `id` DESC LIMIT 1", chOrderNo)
 		if qErr == nil && resolvedOrderNo != "" {
-			order, err = l.svcCtx.OrderModel.FindOneByOrderNo(l.ctx, resolvedOrderNo)
+			order, err = l.svcCtx.OrderModel.FindOneByOrderNoFresh(l.ctx, resolvedOrderNo)
 		}
 	}
 	if (order == nil || errors.Is(err, model.ErrNotFound)) && claimToken != "" {
@@ -61,7 +61,7 @@ func (l *HandleChannelCallbackLogic) HandleChannelCallback(in *pb.HandleChannelC
 		qErr := l.svcCtx.DB.QueryRowCtx(l.ctx, &resolvedOrderNo,
 			"SELECT `order_no` FROM `t_payout_order` WHERE `draw_token` = ? ORDER BY `id` DESC LIMIT 1", claimToken)
 		if qErr == nil && resolvedOrderNo != "" {
-			order, err = l.svcCtx.OrderModel.FindOneByOrderNo(l.ctx, resolvedOrderNo)
+			order, err = l.svcCtx.OrderModel.FindOneByOrderNoFresh(l.ctx, resolvedOrderNo)
 		}
 	}
 	if err != nil || order == nil {

@@ -34,15 +34,15 @@ func NewServiceContext(c config.Config) *ServiceContext {
 
 	probe := health.NewProbe(c.Name, 2*time.Second)
 	probe.Register("channel_rpc", health.ZRPCClientChecker("channel_rpc", channelZRPC))
-	probe.Register("payin_rpc", health.ZRPCClientChecker("payin_rpc", payinZRPC))
-	probe.Register("payout_rpc", health.ZRPCClientChecker("payout_rpc", payoutZRPC))
+	probe.RegisterAlternative("trade_rpc", "payin_rpc", health.ZRPCClientChecker("payin_rpc", payinZRPC))
+	probe.RegisterAlternative("trade_rpc", "payout_rpc", health.ZRPCClientChecker("payout_rpc", payoutZRPC))
 
 	var imCli im.Im
 	isPro := strings.EqualFold(strings.TrimSpace(c.Mode), "pro")
 	hasImTarget := len(c.ImRpc.Endpoints) > 0 || strings.TrimSpace(c.ImRpc.Target) != "" || len(c.ImRpc.Etcd.Hosts) > 0
 	if !isPro && hasImTarget {
 		imZRPC := zrpc.MustNewClient(c.ImRpc)
-		probe.Register("im_rpc", health.ZRPCClientChecker("im_rpc", imZRPC))
+		probe.RegisterOptional("im_rpc", health.ZRPCClientChecker("im_rpc", imZRPC))
 		imCli = im.NewIm(imZRPC)
 	}
 

@@ -27,6 +27,7 @@ type ServiceContext struct {
 	IDGen                *idgen.Generator                  // 代付单号生成器（节点 ID=5）
 	AEAD                 *crypto.VersionedAEAD             // 商户代付对称密钥 AEAD 加解密器
 	OrderModel           model.TPayoutOrderModel           // 代付主订单 Model
+	BatchModel           model.TPayoutBatchModel           // 批量代付批次 Model
 	OrderLogModel        model.TPayoutOrderLogModel        // 代付状态机操作流水 Model
 	ConfirmModel         model.TPayoutConfirmModel         // 大额/突发二次确认单 Model
 	PartialRefundModel   model.TPayoutPartialRefundModel   // 代付部分成功退回任务 Model
@@ -65,6 +66,7 @@ func NewServiceContext(c config.Config) *ServiceContext {
 		IDGen:                gen,
 		AEAD:                 aead,
 		OrderModel:           model.NewTPayoutOrderModel(conn, c.Cache),
+		BatchModel:           model.NewTPayoutBatchModel(conn, c.Cache),
 		OrderLogModel:        model.NewTPayoutOrderLogModel(conn, c.Cache),
 		ConfirmModel:         model.NewTPayoutConfirmModel(conn, c.Cache),
 		PartialRefundModel:   model.NewTPayoutPartialRefundModel(conn, c.Cache),

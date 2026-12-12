@@ -536,6 +536,32 @@ export function PayoutOrdersPage() {
     }
   };
 
+  const handleRemindConfirm = async (confirmNo: string) => {
+    try {
+      const res = await tradeApi.remindPayoutConfirm(confirmNo);
+      setNotice({
+        tone: 'green',
+        text: `已触发催办通知（${confirmNo}，累计催办 ${res.confirm?.remind_count ?? 1} 次）`,
+      });
+      await loadConfirms();
+    } catch (err) {
+      setNotice({ tone: 'red', text: err instanceof Error ? err.message : '手动催办失败' });
+    }
+  };
+
+  const handleUpdateFailStatus = async (failNo: string, nextStatus: number) => {
+    try {
+      await tradeApi.updatePayoutCreateFail(failNo, {
+        handle_status: nextStatus,
+        handle_remark: nextStatus === 2 ? '运营已核查并解决' : '运营跟进处理中',
+      });
+      setNotice({ tone: 'green', text: `失败记录 ${failNo} 跟进状态已更新` });
+      await loadFails();
+    } catch (err) {
+      setNotice({ tone: 'red', text: err instanceof Error ? err.message : '更新跟进状态失败' });
+    }
+  };
+
   const handlePartialSubmit = async () => {
     if (!partialTarget) return;
     if (partialAction === 'submit' && partialVerifyNote.trim().length < 4) return;
@@ -1461,6 +1487,14 @@ export function PayoutOrdersPage() {
                                 <Button
                                   type="button"
                                   size="sm"
+                                  variant="secondary"
+                                  onClick={() => void handleRemindConfirm(c.confirm_no)}
+                                >
+                                  催办{c.remind_count ? `(${c.remind_count})` : ''}
+                                </Button>
+                                <Button
+                                  type="button"
+                                  size="sm"
                                   onClick={() => {
                                     setConfirmModal({ item: c, approved: true });
                                     setConfirmRemark('');
@@ -1742,19 +1776,20 @@ export function PayoutOrdersPage() {
                     <th className="px-4 py-3 font-semibold text-right">申请金额</th>
                     <th className="px-4 py-3 font-semibold">失败阶段 / 上游通道</th>
                     <th className="px-4 py-3 font-semibold">错误码与原因</th>
-                    <th className="px-4 py-3 font-semibold">发生时间</th>
+                    <th className="px-4 py-3 font-semibold">跟进状态 / 发生时间</th>
+                    <th className="px-4 py-3 font-semibold text-right">操作</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-apple-divider-soft">
                   {failLoading ? (
                     <tr>
-                      <td colSpan={6} className="px-4 py-12 text-center text-apple-ink-muted-48">
+                      <td colSpan={7} className="px-4 py-12 text-center text-apple-ink-muted-48">
                         正在加载拉单失败记录…
                       </td>
                     </tr>
                   ) : fails.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="px-4 py-12 text-center text-apple-ink-muted-48">
+                      <td colSpan={7} className="px-4 py-12 text-center text-apple-ink-muted-48">
                         暂无拉单失败记录
                       </td>
                     </tr>
@@ -1789,8 +1824,42 @@ export function PayoutOrdersPage() {
                           </div>
                           <div className="text-apple-ink-muted-80 break-all">{f.fail_reason || '—'}</div>
                         </td>
-                        <td className="px-4 py-3 font-mono text-apple-ink-muted-48">
-                          {formatUtcTime(f.created_at)}
+                        <td className="px-4 py-3">
+                          <Badge
+                            tone={
+                              f.handle_status === 2 ? 'green' : f.handle_status === 1 ? 'indigo' : 'amber'
+                            }
+                          >
+                            {f.handle_status === 2 ? '已解决' : f.handle_status === 1 ? '处理中' : '待跟进'}
+                          </Badge>
+                          <div className="mt-1 font-mono text-apple-ink-muted-48">
+                            {formatUtcTime(f.created_at)}
+                          </div>
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          {f.fail_no && f.handle_status !== 2 ? (
+                            <div className="inline-flex items-center gap-1.5">
+                              {f.handle_status !== 1 && (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="secondary"
+                                  onClick={() => void handleUpdateFailStatus(f.fail_no!, 1)}
+                                >
+                                  跟进中
+                                </Button>
+                              )}
+                              <Button
+                                type="button"
+                                size="sm"
+                                onClick={() => void handleUpdateFailStatus(f.fail_no!, 2)}
+                              >
+                                标已解决
+                              </Button>
+                            </div>
+                          ) : (
+                            <span className="text-apple-ink-muted-48">已闭环</span>
+                          )}
                         </td>
                       </tr>
                     ))

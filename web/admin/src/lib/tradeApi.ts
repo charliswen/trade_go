@@ -198,6 +198,8 @@ export interface PayoutConfirmInfo {
   reject_reason?: string;
   expire_at?: string;
   created_at?: string;
+  remind_count?: number;
+  last_reminded_at?: string;
 }
 
 export interface PayoutPartialRefundInfo {
@@ -236,6 +238,56 @@ export interface PayoutCreateFailInfo {
   raw_error_code?: string;
   fail_reason?: string;
   created_at?: string;
+  handle_status?: number;
+  handle_remark?: string;
+  handler_id?: number;
+  handled_at?: string;
+}
+
+export interface PayoutBatchInfo {
+  id?: number;
+  batch_no: string;
+  merchant_id?: number;
+  merchant_no?: string;
+  currency?: string;
+  total_count?: number;
+  total_amount?: string;
+  success_count?: number;
+  success_amount?: string;
+  failed_count?: number;
+  status?: number;
+  file_key?: string;
+  operator_id?: number;
+  remark?: string;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface PayoutBatchItemInput {
+  merchant_order_no?: string;
+  method_code: string;
+  country_code?: string;
+  apply_amount: string;
+  payee_type?: string;
+  bank_code?: string;
+  bank_name?: string;
+  account_no: string;
+  account_name: string;
+  routing_no?: string;
+  swift_bic?: string;
+  member_id?: string;
+  payee_phone?: string;
+  payee_email?: string;
+  remark?: string;
+}
+
+export interface PayoutBatchItemResult {
+  index: number;
+  merchant_order_no?: string;
+  order_no?: string;
+  accepted?: boolean;
+  require_confirm?: boolean;
+  error_msg?: string;
 }
 
 // --- 退款 / 预拒付 / 正式拒付 / 时间轴 ---
@@ -618,6 +670,65 @@ export const tradeApi = {
     http<{ total?: number; items?: PayoutCreateFailInfo[] }>('/v1/payout/create-fails', {
       query: params,
     }),
+  updatePayoutCreateFail: (
+    failNo: string,
+    body: { handle_status: number; handle_remark?: string },
+  ) =>
+    http<{ item?: PayoutCreateFailInfo }>(
+      `/v1/payout/create-fails/${encodeURIComponent(failNo)}`,
+      { method: 'PUT', body },
+    ),
+  remindPayoutConfirm: (confirmNo: string, note?: string) =>
+    http<{ confirm?: PayoutConfirmInfo }>(
+      `/v1/payout/confirms/${encodeURIComponent(confirmNo)}/remind`,
+      { method: 'POST', body: { note } },
+    ),
+  releasePayoutBurstHold: (policyId: number, reason?: string) =>
+    http<{ policy?: Record<string, unknown> }>(
+      `/v1/payout/policies/${encodeURIComponent(String(policyId))}/release-burst`,
+      { method: 'POST', body: { reason } },
+    ),
+  listPayoutBatches: (params?: {
+    page?: number;
+    page_size?: number;
+    merchant_id?: number;
+    batch_no?: string;
+    currency?: string;
+    status?: number;
+    start_time?: string;
+    end_time?: string;
+  }) => http<{ total?: number; items?: PayoutBatchInfo[] }>('/v1/payout/batches', { query: params }),
+  createPayoutBatch: (body: {
+    merchant_id?: number;
+    merchant_no?: string;
+    currency: string;
+    file_key?: string;
+    remark?: string;
+    auto_execute?: boolean;
+    items: PayoutBatchItemInput[];
+  }) =>
+    http<{
+      batch?: PayoutBatchInfo;
+      accepted_count?: number;
+      rejected_count?: number;
+      results?: PayoutBatchItemResult[];
+    }>('/v1/payout/batches', { method: 'POST', body }),
+  getPayoutBatch: (batchNo: string, page = 1, pageSize = 50) =>
+    http<{
+      batch?: PayoutBatchInfo;
+      orders_total?: number;
+      orders?: PayoutOrderInfo[];
+    }>(`/v1/payout/batches/${encodeURIComponent(batchNo)}`, {
+      query: { page, page_size: pageSize },
+    }),
+  operatePayoutBatch: (
+    batchNo: string,
+    body: { action: 'approve' | 'reject' | 'refresh_stats'; reason?: string },
+  ) =>
+    http<{ batch?: PayoutBatchInfo }>(
+      `/v1/payout/batches/${encodeURIComponent(batchNo)}/operate`,
+      { method: 'POST', body },
+    ),
 
   // 退款
   listPayinRefunds: (params?: {

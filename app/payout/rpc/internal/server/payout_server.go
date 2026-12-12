@@ -93,6 +93,42 @@ func (s *PayoutServer) ListPayoutCreateFails(ctx context.Context, in *pb.ListPay
 	return l.ListPayoutCreateFails(in)
 }
 
+func (s *PayoutServer) UpdatePayoutCreateFail(ctx context.Context, in *pb.UpdatePayoutCreateFailReq) (*pb.UpdatePayoutCreateFailResp, error) {
+	l := logic.NewUpdatePayoutCreateFailLogic(ctx, s.svcCtx)
+	return l.UpdatePayoutCreateFail(in)
+}
+
+// 批量代付、手动催办与突发挂起解除
+func (s *PayoutServer) CreatePayoutBatch(ctx context.Context, in *pb.CreatePayoutBatchReq) (*pb.CreatePayoutBatchResp, error) {
+	l := logic.NewCreatePayoutBatchLogic(ctx, s.svcCtx)
+	return l.CreatePayoutBatch(in)
+}
+
+func (s *PayoutServer) ListPayoutBatches(ctx context.Context, in *pb.ListPayoutBatchesReq) (*pb.ListPayoutBatchesResp, error) {
+	l := logic.NewListPayoutBatchesLogic(ctx, s.svcCtx)
+	return l.ListPayoutBatches(in)
+}
+
+func (s *PayoutServer) GetPayoutBatch(ctx context.Context, in *pb.GetPayoutBatchReq) (*pb.GetPayoutBatchResp, error) {
+	l := logic.NewGetPayoutBatchLogic(ctx, s.svcCtx)
+	return l.GetPayoutBatch(in)
+}
+
+func (s *PayoutServer) OperatePayoutBatch(ctx context.Context, in *pb.OperatePayoutBatchReq) (*pb.OperatePayoutBatchResp, error) {
+	l := logic.NewOperatePayoutBatchLogic(ctx, s.svcCtx)
+	return l.OperatePayoutBatch(in)
+}
+
+func (s *PayoutServer) RemindPayoutConfirm(ctx context.Context, in *pb.RemindPayoutConfirmReq) (*pb.RemindPayoutConfirmResp, error) {
+	l := logic.NewRemindPayoutConfirmLogic(ctx, s.svcCtx)
+	return l.RemindPayoutConfirm(in)
+}
+
+func (s *PayoutServer) ReleaseBurstHold(ctx context.Context, in *pb.ReleaseBurstHoldReq) (*pb.ReleaseBurstHoldResp, error) {
+	l := logic.NewReleaseBurstHoldLogic(ctx, s.svcCtx)
+	return l.ReleaseBurstHold(in)
+}
+
 // 代付接入安全管理
 func (s *PayoutServer) ListPayoutMerchantKeys(ctx context.Context, in *pb.ListPayoutMerchantKeysReq) (*pb.ListPayoutMerchantKeysResp, error) {
 	l := logic.NewListPayoutMerchantKeysLogic(ctx, s.svcCtx)

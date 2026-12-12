@@ -17,13 +17,13 @@ import (
 )
 
 // TestMenuCatalogIntegrity 校验收单菜单权威目录（menu.Catalog）满足 platform_admin 6.5 节全部契约：
-// 通过 Validate 校验、所有权限码均已注册、包含 6 个一级分组与 24 个页面项。
+// 通过 Validate 校验、所有权限码均已注册、包含 6 个一级分组与 25 个页面项。
 func TestMenuCatalogIntegrity(t *testing.T) {
 	if err := menu.Validate(menu.Catalog); err != nil {
 		t.Fatalf("official menu catalog failed validation: %v", err)
 	}
-	if len(menu.Catalog) != 6 || menu.CountItems(menu.Catalog) != 24 {
-		t.Fatalf("expected 6 groups and 24 items, got %d groups and %d items", len(menu.Catalog), menu.CountItems(menu.Catalog))
+	if len(menu.Catalog) != 6 || menu.CountItems(menu.Catalog) != 25 {
+		t.Fatalf("expected 6 groups and 25 items, got %d groups and %d items", len(menu.Catalog), menu.CountItems(menu.Catalog))
 	}
 }
 
@@ -114,8 +114,8 @@ func TestMenuValidateFailFastGuards(t *testing.T) {
 // TestFilterForUser 验证超管可见全量菜单分组，普通管理员仅可见授权页面及非空分组，空分组自动裁剪。
 func TestFilterForUser(t *testing.T) {
 	all := menu.FilterForUser(menu.Catalog, true, nil)
-	if len(all) != 6 || menu.CountItems(all) != 24 {
-		t.Fatalf("super admin expected 6 groups / 24 items, got %d / %d", len(all), menu.CountItems(all))
+	if len(all) != 6 || menu.CountItems(all) != 25 {
+		t.Fatalf("super admin expected 6 groups / 25 items, got %d / %d", len(all), menu.CountItems(all))
 	}
 
 	channelOnly := menu.FilterForUser(menu.Catalog, false, map[string]struct{}{

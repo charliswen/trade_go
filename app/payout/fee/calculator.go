@@ -38,6 +38,14 @@ const (
 	CalcModeRatePlusFix int32 = 3 // 比例 + 固定
 )
 
+// 阶梯维度枚举（对应 t_payout_fee_rule.tier_type）。
+const (
+	TierTypeNone          int32 = 0 // 不限阶梯
+	TierTypeSingleAmount  int32 = 1 // 单笔金额阶梯
+	TierTypeDailyVolume   int32 = 2 // 商户日累计量阶梯
+	TierTypeMonthlyVolume int32 = 3 // 商户月累计量阶梯
+)
+
 // Rule 表示一条参与计费匹配的商户代付收费规则。
 type Rule struct {
 	RuleCode      string
@@ -48,7 +56,7 @@ type Rule struct {
 	CountryCode   string
 	Currency      string
 	ChannelCode   string
-	TierType      int32 // 0:不限; 1:单笔金额阶梯
+	TierType      int32 // 0:不限; 1:单笔金额; 2:日累计量; 3:月累计量
 	TierMinAmount decimal.Decimal
 	TierMaxAmount decimal.Decimal
 	CalcMode      int32
@@ -66,17 +74,19 @@ type Rule struct {
 
 // CalcInput 描述一次代付手续费试算请求的全部上下文维度。
 type CalcInput struct {
-	FeeScene     int32
-	MerchantID   uint64
-	AppID        uint64
-	BusinessType string
-	GroupIDs     []uint64
-	MethodCode   string
-	CountryCode  string
-	Currency     string
-	ChannelCode  string
-	Amount       decimal.Decimal
-	Now          time.Time
+	FeeScene      int32
+	MerchantID    uint64
+	AppID         uint64
+	BusinessType  string
+	GroupIDs      []uint64
+	MethodCode    string
+	CountryCode   string
+	Currency      string
+	ChannelCode   string
+	Amount        decimal.Decimal
+	DailyVolume   decimal.Decimal // 商户当日同币种累计有效代付金额（用于 TierType=2）
+	MonthlyVolume decimal.Decimal // 商户当月同币种累计有效代付金额（用于 TierType=3）
+	Now           time.Time
 }
 
 // CalcResult 保存命中的代付收费规则、精确手续费以及落库不可变快照。
@@ -146,18 +156,34 @@ func Calculate(in CalcInput, rules []Rule) CalcResult {
 			continue
 		}
 
-		// 单笔金额阶梯过滤（tier_type = 1）
-		if r.TierType == 1 {
-			if r.TierMinAmount.IsPositive() && in.Amount.LessThan(r.TierMinAmount) {
+		// 阶梯区间过滤：严格区分单笔金额（1）、日累计量（2）、月累计量（3），防止累计量阶梯误匹配任意金额
+		var tierMetric decimal.Decimal
+		tierMatched := false
+		switch r.TierType {
+		case TierTypeNone:
+		case TierTypeSingleAmount:
+			tierMetric = in.Amount
+			tierMatched = true
+		case TierTypeDailyVolume:
+			tierMetric = in.DailyVolume
+			tierMatched = true
+		case TierTypeMonthlyVolume:
+			tierMetric = in.MonthlyVolume
+			tierMatched = true
+		default:
+			continue
+		}
+		if tierMatched {
+			if r.TierMinAmount.IsPositive() && tierMetric.LessThan(r.TierMinAmount) {
 				continue
 			}
-			if r.TierMaxAmount.IsPositive() && in.Amount.GreaterThan(r.TierMaxAmount) {
+			if r.TierMaxAmount.IsPositive() && tierMetric.GreaterThan(r.TierMaxAmount) {
 				continue
 			}
 		}
 
 		spec := int(r.TargetType) * 100
-		if r.TierType == 1 {
+		if tierMatched {
 			spec += 5
 		}
 		if rm := strings.ToUpper(strings.TrimSpace(r.MethodCode)); rm != "" {
@@ -229,8 +255,8 @@ func Calculate(in CalcInput, rules []Rule) CalcResult {
 	if feeCur == "" {
 		feeCur = currency
 	}
-	snapshot := fmt.Sprintf("code=%s;v=%d;mode=%d;rate=%s;fixed=%s;min=%s;max=%s",
-		best.RuleCode, best.Version, best.CalcMode,
+	snapshot := fmt.Sprintf("code=%s;v=%d;tier=%d;mode=%d;rate=%s;fixed=%s;min=%s;max=%s",
+		best.RuleCode, best.Version, best.TierType, best.CalcMode,
 		best.Rate.String(), best.FixedFee.String(), best.MinFee.String(), best.MaxFee.String())
 
 	return CalcResult{

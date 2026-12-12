@@ -385,6 +385,24 @@ func dispatchPayoutToChannel(ctx context.Context, svcCtx *svc.ServiceContext, or
 			} else {
 				order.PartialRefundMode = int64(statemachine.PartialRefundModeManual)
 			}
+			// 切换备通道时同步重算新通道上游成本与平台毛利（不改写已冻结的商户应扣额，保持资金守恒）
+			if svcCtx.ChannelRpc != nil {
+				if costResp, cErr := svcCtx.ChannelRpc.EstimateChannelCost(ctx, &chpb.EstimateChannelCostReq{
+					ChannelCode:      cand.ChannelCode,
+					ChannelAccountId: cand.ChannelAccountId,
+					ChannelProductId: cand.ProductId,
+					BizType:          2,
+					FeeScene:         1,
+					IsCommercial:     -1,
+					Currency:         order.Currency,
+					Amount:           order.PayeeReceiveAmount.String(),
+				}); cErr == nil && costResp != nil && costResp.Matched {
+					if parsedCost, pErr := money.Parse(costResp.FeeAmount); pErr == nil {
+						order.ChannelCostFee = money.RoundAmount(parsedCost)
+						order.PlatformProfit = money.RoundAmount(order.MerchantFee.Sub(order.ChannelCostFee).Sub(order.AgentCommission).Add(order.ChannelRebate))
+					}
+				}
+			}
 			_ = svcCtx.OrderModel.Update(ctx, order)
 		}
 
@@ -885,6 +903,9 @@ func applyPayoutTransition(ctx context.Context, svcCtx *svc.ServiceContext, orde
 		}
 		if int32(order.NotifyStatus) == statemachine.NotifyStatusNone && strings.TrimSpace(order.NotifyUrl) != "" && svcCtx.NotifyRpc != nil {
 			enqueueMerchantPayoutNotify(ctx, svcCtx, order, eventType, in.TraceID)
+		}
+		if strings.TrimSpace(order.BatchNo) != "" {
+			refreshPayoutBatchProgress(ctx, svcCtx, order.BatchNo)
 		}
 	}
 

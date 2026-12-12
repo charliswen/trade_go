@@ -119,6 +119,12 @@ var Catalog = []platformclient.MenuGroup{
 				Permissions: []string{perm.TradePayoutView},
 			},
 			{
+				Path:        "/ext/acquiring/trades/payout-batches",
+				Label:       "批量代付 (Batch)",
+				Src:         "/acquiring/trades/payout-batches",
+				Permissions: []string{perm.TradePayoutView},
+			},
+			{
 				Path:        "/ext/acquiring/trades/refunds",
 				Label:       "退款管理",
 				Src:         "/acquiring/trades/refunds",

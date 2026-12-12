@@ -214,6 +214,13 @@ export const NAV_GROUPS: NavGroupConfig[] = [
         implemented: true,
       },
       {
+        to: '/trades/payout-batches',
+        label: '批量代付 (Batch)',
+        permissions: ['acquiring.trade.payout_view'],
+        icon: FileSpreadsheet,
+        implemented: true,
+      },
+      {
         to: '/trades/refunds',
         label: '退款管理',
         permissions: ['acquiring.dispute.view'],

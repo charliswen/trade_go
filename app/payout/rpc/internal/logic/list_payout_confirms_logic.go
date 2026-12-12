@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/zeromicro/go-zero/core/logx"
 	"google.golang.org/grpc/codes"
@@ -67,26 +66,8 @@ func (l *ListPayoutConfirmsLogic) ListPayoutConfirms(in *pb.ListPayoutConfirmsRe
 		return nil, status.Errorf(codes.Internal, "list payout confirms: %v", err)
 	}
 	items := make([]*pb.PayoutConfirmInfo, 0, len(rows))
-	for _, r := range rows {
-		exp := ""
-		if r.ExpireAt.Valid {
-			exp = r.ExpireAt.Time.UTC().Format(time.RFC3339)
-		}
-		items = append(items, &pb.PayoutConfirmInfo{
-			Id:            uint64(r.Id),
-			ConfirmNo:     r.ConfirmNo,
-			OrderNo:       r.OrderNo,
-			MerchantId:    uint64(r.MerchantId),
-			MerchantNo:    r.MerchantNo,
-			Currency:      r.Currency,
-			Amount:        r.Amount.String(),
-			ConfirmReason: int32(r.ConfirmReason),
-			Status:        int32(r.Status),
-			ConfirmedBy:   r.ConfirmedBy,
-			RejectReason:  r.RejectReason,
-			ExpireAt:      exp,
-			CreatedAt:     r.CreatedAt.UTC().Format(time.RFC3339),
-		})
+	for i := range rows {
+		items = append(items, payoutConfirmToPB(&rows[i]))
 	}
 	return &pb.ListPayoutConfirmsResp{Total: total, Items: items}, nil
 }

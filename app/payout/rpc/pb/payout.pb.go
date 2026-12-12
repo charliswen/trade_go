@@ -503,6 +503,8 @@ type CreatePayoutOrderReq struct {
 	PayeeStreet1    string                 `protobuf:"bytes,34,opt,name=payee_street1,json=payeeStreet1,proto3" json:"payee_street1,omitempty"`
 	PayeePostalCode string                 `protobuf:"bytes,35,opt,name=payee_postal_code,json=payeePostalCode,proto3" json:"payee_postal_code,omitempty"`
 	PayeeBirthday   string                 `protobuf:"bytes,36,opt,name=payee_birthday,json=payeeBirthday,proto3" json:"payee_birthday,omitempty"`
+	BatchNo         string                 `protobuf:"bytes,37,opt,name=batch_no,json=batchNo,proto3" json:"batch_no,omitempty"`              // 所属批量代付批次号（PB...，单笔为空）
+	IsUnclaimed     bool                   `protobuf:"varint,38,opt,name=is_unclaimed,json=isUnclaimed,proto3" json:"is_unclaimed,omitempty"` // 是否以待领取链接模式发起（需商户策略 unclaimed_enabled=true）
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
@@ -787,6 +789,20 @@ func (x *CreatePayoutOrderReq) GetPayeeBirthday() string {
 		return x.PayeeBirthday
 	}
 	return ""
+}
+
+func (x *CreatePayoutOrderReq) GetBatchNo() string {
+	if x != nil {
+		return x.BatchNo
+	}
+	return ""
+}
+
+func (x *CreatePayoutOrderReq) GetIsUnclaimed() bool {
+	if x != nil {
+		return x.IsUnclaimed
+	}
+	return false
 }
 
 type CreatePayoutOrderResp struct {
@@ -2263,22 +2279,24 @@ func (x *ListPayoutOrderLogsResp) GetItems() []*PayoutOrderLogInfo {
 }
 
 type PayoutConfirmInfo struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            uint64                 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
-	ConfirmNo     string                 `protobuf:"bytes,2,opt,name=confirm_no,json=confirmNo,proto3" json:"confirm_no,omitempty"`
-	OrderNo       string                 `protobuf:"bytes,3,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"`
-	MerchantId    uint64                 `protobuf:"varint,4,opt,name=merchant_id,json=merchantId,proto3" json:"merchant_id,omitempty"`
-	MerchantNo    string                 `protobuf:"bytes,5,opt,name=merchant_no,json=merchantNo,proto3" json:"merchant_no,omitempty"`
-	Currency      string                 `protobuf:"bytes,6,opt,name=currency,proto3" json:"currency,omitempty"`
-	Amount        string                 `protobuf:"bytes,7,opt,name=amount,proto3" json:"amount,omitempty"`
-	ConfirmReason int32                  `protobuf:"varint,8,opt,name=confirm_reason,json=confirmReason,proto3" json:"confirm_reason,omitempty"`
-	Status        int32                  `protobuf:"varint,9,opt,name=status,proto3" json:"status,omitempty"`
-	ConfirmedBy   string                 `protobuf:"bytes,10,opt,name=confirmed_by,json=confirmedBy,proto3" json:"confirmed_by,omitempty"`
-	RejectReason  string                 `protobuf:"bytes,11,opt,name=reject_reason,json=rejectReason,proto3" json:"reject_reason,omitempty"`
-	ExpireAt      string                 `protobuf:"bytes,12,opt,name=expire_at,json=expireAt,proto3" json:"expire_at,omitempty"`
-	CreatedAt     string                 `protobuf:"bytes,13,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Id             uint64                 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	ConfirmNo      string                 `protobuf:"bytes,2,opt,name=confirm_no,json=confirmNo,proto3" json:"confirm_no,omitempty"`
+	OrderNo        string                 `protobuf:"bytes,3,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"`
+	MerchantId     uint64                 `protobuf:"varint,4,opt,name=merchant_id,json=merchantId,proto3" json:"merchant_id,omitempty"`
+	MerchantNo     string                 `protobuf:"bytes,5,opt,name=merchant_no,json=merchantNo,proto3" json:"merchant_no,omitempty"`
+	Currency       string                 `protobuf:"bytes,6,opt,name=currency,proto3" json:"currency,omitempty"`
+	Amount         string                 `protobuf:"bytes,7,opt,name=amount,proto3" json:"amount,omitempty"`
+	ConfirmReason  int32                  `protobuf:"varint,8,opt,name=confirm_reason,json=confirmReason,proto3" json:"confirm_reason,omitempty"`
+	Status         int32                  `protobuf:"varint,9,opt,name=status,proto3" json:"status,omitempty"`
+	ConfirmedBy    string                 `protobuf:"bytes,10,opt,name=confirmed_by,json=confirmedBy,proto3" json:"confirmed_by,omitempty"`
+	RejectReason   string                 `protobuf:"bytes,11,opt,name=reject_reason,json=rejectReason,proto3" json:"reject_reason,omitempty"`
+	ExpireAt       string                 `protobuf:"bytes,12,opt,name=expire_at,json=expireAt,proto3" json:"expire_at,omitempty"`
+	CreatedAt      string                 `protobuf:"bytes,13,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	RemindCount    int32                  `protobuf:"varint,14,opt,name=remind_count,json=remindCount,proto3" json:"remind_count,omitempty"`           // 已催办提醒次数
+	LastRemindedAt string                 `protobuf:"bytes,15,opt,name=last_reminded_at,json=lastRemindedAt,proto3" json:"last_reminded_at,omitempty"` // 最近一次催办时间（RFC3339）
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *PayoutConfirmInfo) Reset() {
@@ -2398,6 +2416,20 @@ func (x *PayoutConfirmInfo) GetExpireAt() string {
 func (x *PayoutConfirmInfo) GetCreatedAt() string {
 	if x != nil {
 		return x.CreatedAt
+	}
+	return ""
+}
+
+func (x *PayoutConfirmInfo) GetRemindCount() int32 {
+	if x != nil {
+		return x.RemindCount
+	}
+	return 0
+}
+
+func (x *PayoutConfirmInfo) GetLastRemindedAt() string {
+	if x != nil {
+		return x.LastRemindedAt
 	}
 	return ""
 }
@@ -2847,6 +2879,10 @@ type PayoutCreateFailInfo struct {
 	RawErrorCode    string                 `protobuf:"bytes,13,opt,name=raw_error_code,json=rawErrorCode,proto3" json:"raw_error_code,omitempty"`
 	FailReason      string                 `protobuf:"bytes,14,opt,name=fail_reason,json=failReason,proto3" json:"fail_reason,omitempty"`
 	CreatedAt       string                 `protobuf:"bytes,15,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	HandleStatus    int32                  `protobuf:"varint,16,opt,name=handle_status,json=handleStatus,proto3" json:"handle_status,omitempty"` // 运营处理状态（0:待跟进 1:处理中 2:已解决）
+	HandleRemark    string                 `protobuf:"bytes,17,opt,name=handle_remark,json=handleRemark,proto3" json:"handle_remark,omitempty"`  // 处置备注
+	HandlerId       uint64                 `protobuf:"varint,18,opt,name=handler_id,json=handlerId,proto3" json:"handler_id,omitempty"`          // 处理人 ID
+	HandledAt       string                 `protobuf:"bytes,19,opt,name=handled_at,json=handledAt,proto3" json:"handled_at,omitempty"`           // 处理时间（RFC3339）
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
@@ -2982,6 +3018,34 @@ func (x *PayoutCreateFailInfo) GetFailReason() string {
 func (x *PayoutCreateFailInfo) GetCreatedAt() string {
 	if x != nil {
 		return x.CreatedAt
+	}
+	return ""
+}
+
+func (x *PayoutCreateFailInfo) GetHandleStatus() int32 {
+	if x != nil {
+		return x.HandleStatus
+	}
+	return 0
+}
+
+func (x *PayoutCreateFailInfo) GetHandleRemark() string {
+	if x != nil {
+		return x.HandleRemark
+	}
+	return ""
+}
+
+func (x *PayoutCreateFailInfo) GetHandlerId() uint64 {
+	if x != nil {
+		return x.HandlerId
+	}
+	return 0
+}
+
+func (x *PayoutCreateFailInfo) GetHandledAt() string {
+	if x != nil {
+		return x.HandledAt
 	}
 	return ""
 }
@@ -6679,6 +6743,1325 @@ func (x *UpdatePayoutNotifyStatusResp) GetUpdated() bool {
 	return false
 }
 
+type PayoutBatchInfo struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            uint64                 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	BatchNo       string                 `protobuf:"bytes,2,opt,name=batch_no,json=batchNo,proto3" json:"batch_no,omitempty"`
+	MerchantId    uint64                 `protobuf:"varint,3,opt,name=merchant_id,json=merchantId,proto3" json:"merchant_id,omitempty"`
+	MerchantNo    string                 `protobuf:"bytes,4,opt,name=merchant_no,json=merchantNo,proto3" json:"merchant_no,omitempty"`
+	Currency      string                 `protobuf:"bytes,5,opt,name=currency,proto3" json:"currency,omitempty"`
+	TotalCount    int64                  `protobuf:"varint,6,opt,name=total_count,json=totalCount,proto3" json:"total_count,omitempty"`
+	TotalAmount   string                 `protobuf:"bytes,7,opt,name=total_amount,json=totalAmount,proto3" json:"total_amount,omitempty"`
+	SuccessCount  int64                  `protobuf:"varint,8,opt,name=success_count,json=successCount,proto3" json:"success_count,omitempty"`
+	SuccessAmount string                 `protobuf:"bytes,9,opt,name=success_amount,json=successAmount,proto3" json:"success_amount,omitempty"`
+	FailedCount   int64                  `protobuf:"varint,10,opt,name=failed_count,json=failedCount,proto3" json:"failed_count,omitempty"`
+	Status        int32                  `protobuf:"varint,11,opt,name=status,proto3" json:"status,omitempty"` // 1:校验中; 2:待确认; 3:处理中; 4:已完成; 5:已驳回/失败
+	FileKey       string                 `protobuf:"bytes,12,opt,name=file_key,json=fileKey,proto3" json:"file_key,omitempty"`
+	OperatorId    uint64                 `protobuf:"varint,13,opt,name=operator_id,json=operatorId,proto3" json:"operator_id,omitempty"`
+	Remark        string                 `protobuf:"bytes,14,opt,name=remark,proto3" json:"remark,omitempty"`
+	CreatedAt     string                 `protobuf:"bytes,15,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	UpdatedAt     string                 `protobuf:"bytes,16,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PayoutBatchInfo) Reset() {
+	*x = PayoutBatchInfo{}
+	mi := &file_app_payout_rpc_payout_proto_msgTypes[70]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PayoutBatchInfo) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PayoutBatchInfo) ProtoMessage() {}
+
+func (x *PayoutBatchInfo) ProtoReflect() protoreflect.Message {
+	mi := &file_app_payout_rpc_payout_proto_msgTypes[70]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PayoutBatchInfo.ProtoReflect.Descriptor instead.
+func (*PayoutBatchInfo) Descriptor() ([]byte, []int) {
+	return file_app_payout_rpc_payout_proto_rawDescGZIP(), []int{70}
+}
+
+func (x *PayoutBatchInfo) GetId() uint64 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+func (x *PayoutBatchInfo) GetBatchNo() string {
+	if x != nil {
+		return x.BatchNo
+	}
+	return ""
+}
+
+func (x *PayoutBatchInfo) GetMerchantId() uint64 {
+	if x != nil {
+		return x.MerchantId
+	}
+	return 0
+}
+
+func (x *PayoutBatchInfo) GetMerchantNo() string {
+	if x != nil {
+		return x.MerchantNo
+	}
+	return ""
+}
+
+func (x *PayoutBatchInfo) GetCurrency() string {
+	if x != nil {
+		return x.Currency
+	}
+	return ""
+}
+
+func (x *PayoutBatchInfo) GetTotalCount() int64 {
+	if x != nil {
+		return x.TotalCount
+	}
+	return 0
+}
+
+func (x *PayoutBatchInfo) GetTotalAmount() string {
+	if x != nil {
+		return x.TotalAmount
+	}
+	return ""
+}
+
+func (x *PayoutBatchInfo) GetSuccessCount() int64 {
+	if x != nil {
+		return x.SuccessCount
+	}
+	return 0
+}
+
+func (x *PayoutBatchInfo) GetSuccessAmount() string {
+	if x != nil {
+		return x.SuccessAmount
+	}
+	return ""
+}
+
+func (x *PayoutBatchInfo) GetFailedCount() int64 {
+	if x != nil {
+		return x.FailedCount
+	}
+	return 0
+}
+
+func (x *PayoutBatchInfo) GetStatus() int32 {
+	if x != nil {
+		return x.Status
+	}
+	return 0
+}
+
+func (x *PayoutBatchInfo) GetFileKey() string {
+	if x != nil {
+		return x.FileKey
+	}
+	return ""
+}
+
+func (x *PayoutBatchInfo) GetOperatorId() uint64 {
+	if x != nil {
+		return x.OperatorId
+	}
+	return 0
+}
+
+func (x *PayoutBatchInfo) GetRemark() string {
+	if x != nil {
+		return x.Remark
+	}
+	return ""
+}
+
+func (x *PayoutBatchInfo) GetCreatedAt() string {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return ""
+}
+
+func (x *PayoutBatchInfo) GetUpdatedAt() string {
+	if x != nil {
+		return x.UpdatedAt
+	}
+	return ""
+}
+
+type PayoutBatchItemInput struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	MerchantOrderNo string                 `protobuf:"bytes,1,opt,name=merchant_order_no,json=merchantOrderNo,proto3" json:"merchant_order_no,omitempty"`
+	MethodCode      string                 `protobuf:"bytes,2,opt,name=method_code,json=methodCode,proto3" json:"method_code,omitempty"`
+	CountryCode     string                 `protobuf:"bytes,3,opt,name=country_code,json=countryCode,proto3" json:"country_code,omitempty"`
+	ApplyAmount     string                 `protobuf:"bytes,4,opt,name=apply_amount,json=applyAmount,proto3" json:"apply_amount,omitempty"`
+	PayeeType       string                 `protobuf:"bytes,5,opt,name=payee_type,json=payeeType,proto3" json:"payee_type,omitempty"`
+	BankCode        string                 `protobuf:"bytes,6,opt,name=bank_code,json=bankCode,proto3" json:"bank_code,omitempty"`
+	BankName        string                 `protobuf:"bytes,7,opt,name=bank_name,json=bankName,proto3" json:"bank_name,omitempty"`
+	AccountNo       string                 `protobuf:"bytes,8,opt,name=account_no,json=accountNo,proto3" json:"account_no,omitempty"`
+	AccountName     string                 `protobuf:"bytes,9,opt,name=account_name,json=accountName,proto3" json:"account_name,omitempty"`
+	RoutingNo       string                 `protobuf:"bytes,10,opt,name=routing_no,json=routingNo,proto3" json:"routing_no,omitempty"`
+	SwiftBic        string                 `protobuf:"bytes,11,opt,name=swift_bic,json=swiftBic,proto3" json:"swift_bic,omitempty"`
+	MemberId        string                 `protobuf:"bytes,12,opt,name=member_id,json=memberId,proto3" json:"member_id,omitempty"`
+	PayeePhone      string                 `protobuf:"bytes,13,opt,name=payee_phone,json=payeePhone,proto3" json:"payee_phone,omitempty"`
+	PayeeEmail      string                 `protobuf:"bytes,14,opt,name=payee_email,json=payeeEmail,proto3" json:"payee_email,omitempty"`
+	Remark          string                 `protobuf:"bytes,15,opt,name=remark,proto3" json:"remark,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *PayoutBatchItemInput) Reset() {
+	*x = PayoutBatchItemInput{}
+	mi := &file_app_payout_rpc_payout_proto_msgTypes[71]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PayoutBatchItemInput) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PayoutBatchItemInput) ProtoMessage() {}
+
+func (x *PayoutBatchItemInput) ProtoReflect() protoreflect.Message {
+	mi := &file_app_payout_rpc_payout_proto_msgTypes[71]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PayoutBatchItemInput.ProtoReflect.Descriptor instead.
+func (*PayoutBatchItemInput) Descriptor() ([]byte, []int) {
+	return file_app_payout_rpc_payout_proto_rawDescGZIP(), []int{71}
+}
+
+func (x *PayoutBatchItemInput) GetMerchantOrderNo() string {
+	if x != nil {
+		return x.MerchantOrderNo
+	}
+	return ""
+}
+
+func (x *PayoutBatchItemInput) GetMethodCode() string {
+	if x != nil {
+		return x.MethodCode
+	}
+	return ""
+}
+
+func (x *PayoutBatchItemInput) GetCountryCode() string {
+	if x != nil {
+		return x.CountryCode
+	}
+	return ""
+}
+
+func (x *PayoutBatchItemInput) GetApplyAmount() string {
+	if x != nil {
+		return x.ApplyAmount
+	}
+	return ""
+}
+
+func (x *PayoutBatchItemInput) GetPayeeType() string {
+	if x != nil {
+		return x.PayeeType
+	}
+	return ""
+}
+
+func (x *PayoutBatchItemInput) GetBankCode() string {
+	if x != nil {
+		return x.BankCode
+	}
+	return ""
+}
+
+func (x *PayoutBatchItemInput) GetBankName() string {
+	if x != nil {
+		return x.BankName
+	}
+	return ""
+}
+
+func (x *PayoutBatchItemInput) GetAccountNo() string {
+	if x != nil {
+		return x.AccountNo
+	}
+	return ""
+}
+
+func (x *PayoutBatchItemInput) GetAccountName() string {
+	if x != nil {
+		return x.AccountName
+	}
+	return ""
+}
+
+func (x *PayoutBatchItemInput) GetRoutingNo() string {
+	if x != nil {
+		return x.RoutingNo
+	}
+	return ""
+}
+
+func (x *PayoutBatchItemInput) GetSwiftBic() string {
+	if x != nil {
+		return x.SwiftBic
+	}
+	return ""
+}
+
+func (x *PayoutBatchItemInput) GetMemberId() string {
+	if x != nil {
+		return x.MemberId
+	}
+	return ""
+}
+
+func (x *PayoutBatchItemInput) GetPayeePhone() string {
+	if x != nil {
+		return x.PayeePhone
+	}
+	return ""
+}
+
+func (x *PayoutBatchItemInput) GetPayeeEmail() string {
+	if x != nil {
+		return x.PayeeEmail
+	}
+	return ""
+}
+
+func (x *PayoutBatchItemInput) GetRemark() string {
+	if x != nil {
+		return x.Remark
+	}
+	return ""
+}
+
+type CreatePayoutBatchReq struct {
+	state         protoimpl.MessageState  `protogen:"open.v1"`
+	TraceId       string                  `protobuf:"bytes,1,opt,name=trace_id,json=traceId,proto3" json:"trace_id,omitempty"`
+	MerchantId    uint64                  `protobuf:"varint,2,opt,name=merchant_id,json=merchantId,proto3" json:"merchant_id,omitempty"`
+	MerchantNo    string                  `protobuf:"bytes,3,opt,name=merchant_no,json=merchantNo,proto3" json:"merchant_no,omitempty"`
+	AppId         uint64                  `protobuf:"varint,4,opt,name=app_id,json=appId,proto3" json:"app_id,omitempty"`
+	Currency      string                  `protobuf:"bytes,5,opt,name=currency,proto3" json:"currency,omitempty"`
+	FileKey       string                  `protobuf:"bytes,6,opt,name=file_key,json=fileKey,proto3" json:"file_key,omitempty"`
+	Remark        string                  `protobuf:"bytes,7,opt,name=remark,proto3" json:"remark,omitempty"`
+	OperatorId    uint64                  `protobuf:"varint,8,opt,name=operator_id,json=operatorId,proto3" json:"operator_id,omitempty"`
+	AutoExecute   bool                    `protobuf:"varint,9,opt,name=auto_execute,json=autoExecute,proto3" json:"auto_execute,omitempty"` // true=校验通过后直接逐笔派发; false=进入待确认(2)待人工审批放行
+	Items         []*PayoutBatchItemInput `protobuf:"bytes,10,rep,name=items,proto3" json:"items,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreatePayoutBatchReq) Reset() {
+	*x = CreatePayoutBatchReq{}
+	mi := &file_app_payout_rpc_payout_proto_msgTypes[72]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreatePayoutBatchReq) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreatePayoutBatchReq) ProtoMessage() {}
+
+func (x *CreatePayoutBatchReq) ProtoReflect() protoreflect.Message {
+	mi := &file_app_payout_rpc_payout_proto_msgTypes[72]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreatePayoutBatchReq.ProtoReflect.Descriptor instead.
+func (*CreatePayoutBatchReq) Descriptor() ([]byte, []int) {
+	return file_app_payout_rpc_payout_proto_rawDescGZIP(), []int{72}
+}
+
+func (x *CreatePayoutBatchReq) GetTraceId() string {
+	if x != nil {
+		return x.TraceId
+	}
+	return ""
+}
+
+func (x *CreatePayoutBatchReq) GetMerchantId() uint64 {
+	if x != nil {
+		return x.MerchantId
+	}
+	return 0
+}
+
+func (x *CreatePayoutBatchReq) GetMerchantNo() string {
+	if x != nil {
+		return x.MerchantNo
+	}
+	return ""
+}
+
+func (x *CreatePayoutBatchReq) GetAppId() uint64 {
+	if x != nil {
+		return x.AppId
+	}
+	return 0
+}
+
+func (x *CreatePayoutBatchReq) GetCurrency() string {
+	if x != nil {
+		return x.Currency
+	}
+	return ""
+}
+
+func (x *CreatePayoutBatchReq) GetFileKey() string {
+	if x != nil {
+		return x.FileKey
+	}
+	return ""
+}
+
+func (x *CreatePayoutBatchReq) GetRemark() string {
+	if x != nil {
+		return x.Remark
+	}
+	return ""
+}
+
+func (x *CreatePayoutBatchReq) GetOperatorId() uint64 {
+	if x != nil {
+		return x.OperatorId
+	}
+	return 0
+}
+
+func (x *CreatePayoutBatchReq) GetAutoExecute() bool {
+	if x != nil {
+		return x.AutoExecute
+	}
+	return false
+}
+
+func (x *CreatePayoutBatchReq) GetItems() []*PayoutBatchItemInput {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+type PayoutBatchItemResult struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	Index           int32                  `protobuf:"varint,1,opt,name=index,proto3" json:"index,omitempty"`
+	MerchantOrderNo string                 `protobuf:"bytes,2,opt,name=merchant_order_no,json=merchantOrderNo,proto3" json:"merchant_order_no,omitempty"`
+	OrderNo         string                 `protobuf:"bytes,3,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"`
+	Accepted        bool                   `protobuf:"varint,4,opt,name=accepted,proto3" json:"accepted,omitempty"`
+	RequireConfirm  bool                   `protobuf:"varint,5,opt,name=require_confirm,json=requireConfirm,proto3" json:"require_confirm,omitempty"`
+	ErrorMsg        string                 `protobuf:"bytes,6,opt,name=error_msg,json=errorMsg,proto3" json:"error_msg,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *PayoutBatchItemResult) Reset() {
+	*x = PayoutBatchItemResult{}
+	mi := &file_app_payout_rpc_payout_proto_msgTypes[73]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PayoutBatchItemResult) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PayoutBatchItemResult) ProtoMessage() {}
+
+func (x *PayoutBatchItemResult) ProtoReflect() protoreflect.Message {
+	mi := &file_app_payout_rpc_payout_proto_msgTypes[73]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PayoutBatchItemResult.ProtoReflect.Descriptor instead.
+func (*PayoutBatchItemResult) Descriptor() ([]byte, []int) {
+	return file_app_payout_rpc_payout_proto_rawDescGZIP(), []int{73}
+}
+
+func (x *PayoutBatchItemResult) GetIndex() int32 {
+	if x != nil {
+		return x.Index
+	}
+	return 0
+}
+
+func (x *PayoutBatchItemResult) GetMerchantOrderNo() string {
+	if x != nil {
+		return x.MerchantOrderNo
+	}
+	return ""
+}
+
+func (x *PayoutBatchItemResult) GetOrderNo() string {
+	if x != nil {
+		return x.OrderNo
+	}
+	return ""
+}
+
+func (x *PayoutBatchItemResult) GetAccepted() bool {
+	if x != nil {
+		return x.Accepted
+	}
+	return false
+}
+
+func (x *PayoutBatchItemResult) GetRequireConfirm() bool {
+	if x != nil {
+		return x.RequireConfirm
+	}
+	return false
+}
+
+func (x *PayoutBatchItemResult) GetErrorMsg() string {
+	if x != nil {
+		return x.ErrorMsg
+	}
+	return ""
+}
+
+type CreatePayoutBatchResp struct {
+	state         protoimpl.MessageState   `protogen:"open.v1"`
+	Batch         *PayoutBatchInfo         `protobuf:"bytes,1,opt,name=batch,proto3" json:"batch,omitempty"`
+	AcceptedCount int64                    `protobuf:"varint,2,opt,name=accepted_count,json=acceptedCount,proto3" json:"accepted_count,omitempty"`
+	RejectedCount int64                    `protobuf:"varint,3,opt,name=rejected_count,json=rejectedCount,proto3" json:"rejected_count,omitempty"`
+	Results       []*PayoutBatchItemResult `protobuf:"bytes,4,rep,name=results,proto3" json:"results,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreatePayoutBatchResp) Reset() {
+	*x = CreatePayoutBatchResp{}
+	mi := &file_app_payout_rpc_payout_proto_msgTypes[74]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreatePayoutBatchResp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreatePayoutBatchResp) ProtoMessage() {}
+
+func (x *CreatePayoutBatchResp) ProtoReflect() protoreflect.Message {
+	mi := &file_app_payout_rpc_payout_proto_msgTypes[74]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreatePayoutBatchResp.ProtoReflect.Descriptor instead.
+func (*CreatePayoutBatchResp) Descriptor() ([]byte, []int) {
+	return file_app_payout_rpc_payout_proto_rawDescGZIP(), []int{74}
+}
+
+func (x *CreatePayoutBatchResp) GetBatch() *PayoutBatchInfo {
+	if x != nil {
+		return x.Batch
+	}
+	return nil
+}
+
+func (x *CreatePayoutBatchResp) GetAcceptedCount() int64 {
+	if x != nil {
+		return x.AcceptedCount
+	}
+	return 0
+}
+
+func (x *CreatePayoutBatchResp) GetRejectedCount() int64 {
+	if x != nil {
+		return x.RejectedCount
+	}
+	return 0
+}
+
+func (x *CreatePayoutBatchResp) GetResults() []*PayoutBatchItemResult {
+	if x != nil {
+		return x.Results
+	}
+	return nil
+}
+
+type ListPayoutBatchesReq struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Page          int64                  `protobuf:"varint,1,opt,name=page,proto3" json:"page,omitempty"`
+	PageSize      int64                  `protobuf:"varint,2,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	MerchantId    uint64                 `protobuf:"varint,3,opt,name=merchant_id,json=merchantId,proto3" json:"merchant_id,omitempty"`
+	BatchNo       string                 `protobuf:"bytes,4,opt,name=batch_no,json=batchNo,proto3" json:"batch_no,omitempty"`
+	Currency      string                 `protobuf:"bytes,5,opt,name=currency,proto3" json:"currency,omitempty"`
+	Status        int32                  `protobuf:"varint,6,opt,name=status,proto3" json:"status,omitempty"`
+	StartTime     string                 `protobuf:"bytes,7,opt,name=start_time,json=startTime,proto3" json:"start_time,omitempty"`
+	EndTime       string                 `protobuf:"bytes,8,opt,name=end_time,json=endTime,proto3" json:"end_time,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListPayoutBatchesReq) Reset() {
+	*x = ListPayoutBatchesReq{}
+	mi := &file_app_payout_rpc_payout_proto_msgTypes[75]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListPayoutBatchesReq) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListPayoutBatchesReq) ProtoMessage() {}
+
+func (x *ListPayoutBatchesReq) ProtoReflect() protoreflect.Message {
+	mi := &file_app_payout_rpc_payout_proto_msgTypes[75]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListPayoutBatchesReq.ProtoReflect.Descriptor instead.
+func (*ListPayoutBatchesReq) Descriptor() ([]byte, []int) {
+	return file_app_payout_rpc_payout_proto_rawDescGZIP(), []int{75}
+}
+
+func (x *ListPayoutBatchesReq) GetPage() int64 {
+	if x != nil {
+		return x.Page
+	}
+	return 0
+}
+
+func (x *ListPayoutBatchesReq) GetPageSize() int64 {
+	if x != nil {
+		return x.PageSize
+	}
+	return 0
+}
+
+func (x *ListPayoutBatchesReq) GetMerchantId() uint64 {
+	if x != nil {
+		return x.MerchantId
+	}
+	return 0
+}
+
+func (x *ListPayoutBatchesReq) GetBatchNo() string {
+	if x != nil {
+		return x.BatchNo
+	}
+	return ""
+}
+
+func (x *ListPayoutBatchesReq) GetCurrency() string {
+	if x != nil {
+		return x.Currency
+	}
+	return ""
+}
+
+func (x *ListPayoutBatchesReq) GetStatus() int32 {
+	if x != nil {
+		return x.Status
+	}
+	return 0
+}
+
+func (x *ListPayoutBatchesReq) GetStartTime() string {
+	if x != nil {
+		return x.StartTime
+	}
+	return ""
+}
+
+func (x *ListPayoutBatchesReq) GetEndTime() string {
+	if x != nil {
+		return x.EndTime
+	}
+	return ""
+}
+
+type ListPayoutBatchesResp struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Total         int64                  `protobuf:"varint,1,opt,name=total,proto3" json:"total,omitempty"`
+	Items         []*PayoutBatchInfo     `protobuf:"bytes,2,rep,name=items,proto3" json:"items,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListPayoutBatchesResp) Reset() {
+	*x = ListPayoutBatchesResp{}
+	mi := &file_app_payout_rpc_payout_proto_msgTypes[76]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListPayoutBatchesResp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListPayoutBatchesResp) ProtoMessage() {}
+
+func (x *ListPayoutBatchesResp) ProtoReflect() protoreflect.Message {
+	mi := &file_app_payout_rpc_payout_proto_msgTypes[76]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListPayoutBatchesResp.ProtoReflect.Descriptor instead.
+func (*ListPayoutBatchesResp) Descriptor() ([]byte, []int) {
+	return file_app_payout_rpc_payout_proto_rawDescGZIP(), []int{76}
+}
+
+func (x *ListPayoutBatchesResp) GetTotal() int64 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
+}
+
+func (x *ListPayoutBatchesResp) GetItems() []*PayoutBatchInfo {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+type GetPayoutBatchReq struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	BatchNo       string                 `protobuf:"bytes,1,opt,name=batch_no,json=batchNo,proto3" json:"batch_no,omitempty"`
+	Page          int64                  `protobuf:"varint,2,opt,name=page,proto3" json:"page,omitempty"`
+	PageSize      int64                  `protobuf:"varint,3,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetPayoutBatchReq) Reset() {
+	*x = GetPayoutBatchReq{}
+	mi := &file_app_payout_rpc_payout_proto_msgTypes[77]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetPayoutBatchReq) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetPayoutBatchReq) ProtoMessage() {}
+
+func (x *GetPayoutBatchReq) ProtoReflect() protoreflect.Message {
+	mi := &file_app_payout_rpc_payout_proto_msgTypes[77]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetPayoutBatchReq.ProtoReflect.Descriptor instead.
+func (*GetPayoutBatchReq) Descriptor() ([]byte, []int) {
+	return file_app_payout_rpc_payout_proto_rawDescGZIP(), []int{77}
+}
+
+func (x *GetPayoutBatchReq) GetBatchNo() string {
+	if x != nil {
+		return x.BatchNo
+	}
+	return ""
+}
+
+func (x *GetPayoutBatchReq) GetPage() int64 {
+	if x != nil {
+		return x.Page
+	}
+	return 0
+}
+
+func (x *GetPayoutBatchReq) GetPageSize() int64 {
+	if x != nil {
+		return x.PageSize
+	}
+	return 0
+}
+
+type GetPayoutBatchResp struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Batch         *PayoutBatchInfo       `protobuf:"bytes,1,opt,name=batch,proto3" json:"batch,omitempty"`
+	OrdersTotal   int64                  `protobuf:"varint,2,opt,name=orders_total,json=ordersTotal,proto3" json:"orders_total,omitempty"`
+	Orders        []*PayoutOrderInfo     `protobuf:"bytes,3,rep,name=orders,proto3" json:"orders,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetPayoutBatchResp) Reset() {
+	*x = GetPayoutBatchResp{}
+	mi := &file_app_payout_rpc_payout_proto_msgTypes[78]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetPayoutBatchResp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetPayoutBatchResp) ProtoMessage() {}
+
+func (x *GetPayoutBatchResp) ProtoReflect() protoreflect.Message {
+	mi := &file_app_payout_rpc_payout_proto_msgTypes[78]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetPayoutBatchResp.ProtoReflect.Descriptor instead.
+func (*GetPayoutBatchResp) Descriptor() ([]byte, []int) {
+	return file_app_payout_rpc_payout_proto_rawDescGZIP(), []int{78}
+}
+
+func (x *GetPayoutBatchResp) GetBatch() *PayoutBatchInfo {
+	if x != nil {
+		return x.Batch
+	}
+	return nil
+}
+
+func (x *GetPayoutBatchResp) GetOrdersTotal() int64 {
+	if x != nil {
+		return x.OrdersTotal
+	}
+	return 0
+}
+
+func (x *GetPayoutBatchResp) GetOrders() []*PayoutOrderInfo {
+	if x != nil {
+		return x.Orders
+	}
+	return nil
+}
+
+type OperatePayoutBatchReq struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	TraceId       string                 `protobuf:"bytes,1,opt,name=trace_id,json=traceId,proto3" json:"trace_id,omitempty"`
+	BatchNo       string                 `protobuf:"bytes,2,opt,name=batch_no,json=batchNo,proto3" json:"batch_no,omitempty"`
+	Action        string                 `protobuf:"bytes,3,opt,name=action,proto3" json:"action,omitempty"` // approve | reject | refresh_stats
+	Reason        string                 `protobuf:"bytes,4,opt,name=reason,proto3" json:"reason,omitempty"`
+	OperatorId    uint64                 `protobuf:"varint,5,opt,name=operator_id,json=operatorId,proto3" json:"operator_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OperatePayoutBatchReq) Reset() {
+	*x = OperatePayoutBatchReq{}
+	mi := &file_app_payout_rpc_payout_proto_msgTypes[79]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OperatePayoutBatchReq) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OperatePayoutBatchReq) ProtoMessage() {}
+
+func (x *OperatePayoutBatchReq) ProtoReflect() protoreflect.Message {
+	mi := &file_app_payout_rpc_payout_proto_msgTypes[79]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OperatePayoutBatchReq.ProtoReflect.Descriptor instead.
+func (*OperatePayoutBatchReq) Descriptor() ([]byte, []int) {
+	return file_app_payout_rpc_payout_proto_rawDescGZIP(), []int{79}
+}
+
+func (x *OperatePayoutBatchReq) GetTraceId() string {
+	if x != nil {
+		return x.TraceId
+	}
+	return ""
+}
+
+func (x *OperatePayoutBatchReq) GetBatchNo() string {
+	if x != nil {
+		return x.BatchNo
+	}
+	return ""
+}
+
+func (x *OperatePayoutBatchReq) GetAction() string {
+	if x != nil {
+		return x.Action
+	}
+	return ""
+}
+
+func (x *OperatePayoutBatchReq) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *OperatePayoutBatchReq) GetOperatorId() uint64 {
+	if x != nil {
+		return x.OperatorId
+	}
+	return 0
+}
+
+type OperatePayoutBatchResp struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Batch         *PayoutBatchInfo       `protobuf:"bytes,1,opt,name=batch,proto3" json:"batch,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OperatePayoutBatchResp) Reset() {
+	*x = OperatePayoutBatchResp{}
+	mi := &file_app_payout_rpc_payout_proto_msgTypes[80]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OperatePayoutBatchResp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OperatePayoutBatchResp) ProtoMessage() {}
+
+func (x *OperatePayoutBatchResp) ProtoReflect() protoreflect.Message {
+	mi := &file_app_payout_rpc_payout_proto_msgTypes[80]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OperatePayoutBatchResp.ProtoReflect.Descriptor instead.
+func (*OperatePayoutBatchResp) Descriptor() ([]byte, []int) {
+	return file_app_payout_rpc_payout_proto_rawDescGZIP(), []int{80}
+}
+
+func (x *OperatePayoutBatchResp) GetBatch() *PayoutBatchInfo {
+	if x != nil {
+		return x.Batch
+	}
+	return nil
+}
+
+// 运营手动催办待确认代付单（递增 remind_count、更新 last_reminded_at 并写 Outbox 告警）。
+type RemindPayoutConfirmReq struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	TraceId       string                 `protobuf:"bytes,1,opt,name=trace_id,json=traceId,proto3" json:"trace_id,omitempty"`
+	ConfirmNo     string                 `protobuf:"bytes,2,opt,name=confirm_no,json=confirmNo,proto3" json:"confirm_no,omitempty"`
+	OperatorId    uint64                 `protobuf:"varint,3,opt,name=operator_id,json=operatorId,proto3" json:"operator_id,omitempty"`
+	Note          string                 `protobuf:"bytes,4,opt,name=note,proto3" json:"note,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RemindPayoutConfirmReq) Reset() {
+	*x = RemindPayoutConfirmReq{}
+	mi := &file_app_payout_rpc_payout_proto_msgTypes[81]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RemindPayoutConfirmReq) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RemindPayoutConfirmReq) ProtoMessage() {}
+
+func (x *RemindPayoutConfirmReq) ProtoReflect() protoreflect.Message {
+	mi := &file_app_payout_rpc_payout_proto_msgTypes[81]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RemindPayoutConfirmReq.ProtoReflect.Descriptor instead.
+func (*RemindPayoutConfirmReq) Descriptor() ([]byte, []int) {
+	return file_app_payout_rpc_payout_proto_rawDescGZIP(), []int{81}
+}
+
+func (x *RemindPayoutConfirmReq) GetTraceId() string {
+	if x != nil {
+		return x.TraceId
+	}
+	return ""
+}
+
+func (x *RemindPayoutConfirmReq) GetConfirmNo() string {
+	if x != nil {
+		return x.ConfirmNo
+	}
+	return ""
+}
+
+func (x *RemindPayoutConfirmReq) GetOperatorId() uint64 {
+	if x != nil {
+		return x.OperatorId
+	}
+	return 0
+}
+
+func (x *RemindPayoutConfirmReq) GetNote() string {
+	if x != nil {
+		return x.Note
+	}
+	return ""
+}
+
+type RemindPayoutConfirmResp struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Confirm       *PayoutConfirmInfo     `protobuf:"bytes,1,opt,name=confirm,proto3" json:"confirm,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RemindPayoutConfirmResp) Reset() {
+	*x = RemindPayoutConfirmResp{}
+	mi := &file_app_payout_rpc_payout_proto_msgTypes[82]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RemindPayoutConfirmResp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RemindPayoutConfirmResp) ProtoMessage() {}
+
+func (x *RemindPayoutConfirmResp) ProtoReflect() protoreflect.Message {
+	mi := &file_app_payout_rpc_payout_proto_msgTypes[82]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RemindPayoutConfirmResp.ProtoReflect.Descriptor instead.
+func (*RemindPayoutConfirmResp) Descriptor() ([]byte, []int) {
+	return file_app_payout_rpc_payout_proto_rawDescGZIP(), []int{82}
+}
+
+func (x *RemindPayoutConfirmResp) GetConfirm() *PayoutConfirmInfo {
+	if x != nil {
+		return x.Confirm
+	}
+	return nil
+}
+
+// 解除商户短时突发挂起状态（burst_hold_active 1 -> 0，并记录 burst_released_at）。
+type ReleaseBurstHoldReq struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	PolicyId      uint64                 `protobuf:"varint,1,opt,name=policy_id,json=policyId,proto3" json:"policy_id,omitempty"`
+	MerchantId    uint64                 `protobuf:"varint,2,opt,name=merchant_id,json=merchantId,proto3" json:"merchant_id,omitempty"`
+	OperatorId    uint64                 `protobuf:"varint,3,opt,name=operator_id,json=operatorId,proto3" json:"operator_id,omitempty"`
+	Reason        string                 `protobuf:"bytes,4,opt,name=reason,proto3" json:"reason,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReleaseBurstHoldReq) Reset() {
+	*x = ReleaseBurstHoldReq{}
+	mi := &file_app_payout_rpc_payout_proto_msgTypes[83]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReleaseBurstHoldReq) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReleaseBurstHoldReq) ProtoMessage() {}
+
+func (x *ReleaseBurstHoldReq) ProtoReflect() protoreflect.Message {
+	mi := &file_app_payout_rpc_payout_proto_msgTypes[83]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReleaseBurstHoldReq.ProtoReflect.Descriptor instead.
+func (*ReleaseBurstHoldReq) Descriptor() ([]byte, []int) {
+	return file_app_payout_rpc_payout_proto_rawDescGZIP(), []int{83}
+}
+
+func (x *ReleaseBurstHoldReq) GetPolicyId() uint64 {
+	if x != nil {
+		return x.PolicyId
+	}
+	return 0
+}
+
+func (x *ReleaseBurstHoldReq) GetMerchantId() uint64 {
+	if x != nil {
+		return x.MerchantId
+	}
+	return 0
+}
+
+func (x *ReleaseBurstHoldReq) GetOperatorId() uint64 {
+	if x != nil {
+		return x.OperatorId
+	}
+	return 0
+}
+
+func (x *ReleaseBurstHoldReq) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+type ReleaseBurstHoldResp struct {
+	state         protoimpl.MessageState    `protogen:"open.v1"`
+	Policy        *PayoutMerchantPolicyInfo `protobuf:"bytes,1,opt,name=policy,proto3" json:"policy,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReleaseBurstHoldResp) Reset() {
+	*x = ReleaseBurstHoldResp{}
+	mi := &file_app_payout_rpc_payout_proto_msgTypes[84]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReleaseBurstHoldResp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReleaseBurstHoldResp) ProtoMessage() {}
+
+func (x *ReleaseBurstHoldResp) ProtoReflect() protoreflect.Message {
+	mi := &file_app_payout_rpc_payout_proto_msgTypes[84]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReleaseBurstHoldResp.ProtoReflect.Descriptor instead.
+func (*ReleaseBurstHoldResp) Descriptor() ([]byte, []int) {
+	return file_app_payout_rpc_payout_proto_rawDescGZIP(), []int{84}
+}
+
+func (x *ReleaseBurstHoldResp) GetPolicy() *PayoutMerchantPolicyInfo {
+	if x != nil {
+		return x.Policy
+	}
+	return nil
+}
+
+// 运营更新代付下单失败记录的跟进状态与处置备注（t_payout_create_fail）。
+type UpdatePayoutCreateFailReq struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	FailNo        string                 `protobuf:"bytes,1,opt,name=fail_no,json=failNo,proto3" json:"fail_no,omitempty"`
+	HandleStatus  int32                  `protobuf:"varint,2,opt,name=handle_status,json=handleStatus,proto3" json:"handle_status,omitempty"` // 0:待跟进; 1:处理中; 2:已解决
+	HandleRemark  string                 `protobuf:"bytes,3,opt,name=handle_remark,json=handleRemark,proto3" json:"handle_remark,omitempty"`
+	HandlerId     uint64                 `protobuf:"varint,4,opt,name=handler_id,json=handlerId,proto3" json:"handler_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdatePayoutCreateFailReq) Reset() {
+	*x = UpdatePayoutCreateFailReq{}
+	mi := &file_app_payout_rpc_payout_proto_msgTypes[85]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdatePayoutCreateFailReq) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdatePayoutCreateFailReq) ProtoMessage() {}
+
+func (x *UpdatePayoutCreateFailReq) ProtoReflect() protoreflect.Message {
+	mi := &file_app_payout_rpc_payout_proto_msgTypes[85]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdatePayoutCreateFailReq.ProtoReflect.Descriptor instead.
+func (*UpdatePayoutCreateFailReq) Descriptor() ([]byte, []int) {
+	return file_app_payout_rpc_payout_proto_rawDescGZIP(), []int{85}
+}
+
+func (x *UpdatePayoutCreateFailReq) GetFailNo() string {
+	if x != nil {
+		return x.FailNo
+	}
+	return ""
+}
+
+func (x *UpdatePayoutCreateFailReq) GetHandleStatus() int32 {
+	if x != nil {
+		return x.HandleStatus
+	}
+	return 0
+}
+
+func (x *UpdatePayoutCreateFailReq) GetHandleRemark() string {
+	if x != nil {
+		return x.HandleRemark
+	}
+	return ""
+}
+
+func (x *UpdatePayoutCreateFailReq) GetHandlerId() uint64 {
+	if x != nil {
+		return x.HandlerId
+	}
+	return 0
+}
+
+type UpdatePayoutCreateFailResp struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Item          *PayoutCreateFailInfo  `protobuf:"bytes,1,opt,name=item,proto3" json:"item,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdatePayoutCreateFailResp) Reset() {
+	*x = UpdatePayoutCreateFailResp{}
+	mi := &file_app_payout_rpc_payout_proto_msgTypes[86]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdatePayoutCreateFailResp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdatePayoutCreateFailResp) ProtoMessage() {}
+
+func (x *UpdatePayoutCreateFailResp) ProtoReflect() protoreflect.Message {
+	mi := &file_app_payout_rpc_payout_proto_msgTypes[86]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdatePayoutCreateFailResp.ProtoReflect.Descriptor instead.
+func (*UpdatePayoutCreateFailResp) Descriptor() ([]byte, []int) {
+	return file_app_payout_rpc_payout_proto_rawDescGZIP(), []int{86}
+}
+
+func (x *UpdatePayoutCreateFailResp) GetItem() *PayoutCreateFailInfo {
+	if x != nil {
+		return x.Item
+	}
+	return nil
+}
+
 var File_app_payout_rpc_payout_proto protoreflect.FileDescriptor
 
 const file_app_payout_rpc_payout_proto_rawDesc = "" +
@@ -6748,7 +8131,7 @@ const file_app_payout_rpc_payout_proto_rawDesc = "" +
 	"\n" +
 	"claimed_at\x181 \x01(\tR\tclaimedAt\x12(\n" +
 	"\x10receipt_file_key\x182 \x01(\tR\x0ereceiptFileKey\x12\x1b\n" +
-	"\tclient_ip\x183 \x01(\tR\bclientIp\"\xa7\t\n" +
+	"\tclient_ip\x183 \x01(\tR\bclientIp\"\xe5\t\n" +
 	"\x14CreatePayoutOrderReq\x12\x19\n" +
 	"\btrace_id\x18\x01 \x01(\tR\atraceId\x12\x1f\n" +
 	"\vmerchant_id\x18\x02 \x01(\x04R\n" +
@@ -6802,7 +8185,9 @@ const file_app_payout_rpc_payout_proto_rawDesc = "" +
 	"payee_city\x18! \x01(\tR\tpayeeCity\x12#\n" +
 	"\rpayee_street1\x18\" \x01(\tR\fpayeeStreet1\x12*\n" +
 	"\x11payee_postal_code\x18# \x01(\tR\x0fpayeePostalCode\x12%\n" +
-	"\x0epayee_birthday\x18$ \x01(\tR\rpayeeBirthday\"\x8e\x01\n" +
+	"\x0epayee_birthday\x18$ \x01(\tR\rpayeeBirthday\x12\x19\n" +
+	"\bbatch_no\x18% \x01(\tR\abatchNo\x12!\n" +
+	"\fis_unclaimed\x18& \x01(\bR\visUnclaimed\"\x8e\x01\n" +
 	"\x15CreatePayoutOrderResp\x12-\n" +
 	"\x05order\x18\x01 \x01(\v2\x17.payout.PayoutOrderInfoR\x05order\x12'\n" +
 	"\x0frequire_confirm\x18\x02 \x01(\bR\x0erequireConfirm\x12\x1d\n" +
@@ -6947,7 +8332,7 @@ const file_app_payout_rpc_payout_proto_rawDesc = "" +
 	"\tpage_size\x18\x03 \x01(\x03R\bpageSize\"a\n" +
 	"\x17ListPayoutOrderLogsResp\x12\x14\n" +
 	"\x05total\x18\x01 \x01(\x03R\x05total\x120\n" +
-	"\x05items\x18\x02 \x03(\v2\x1a.payout.PayoutOrderLogInfoR\x05items\"\x96\x03\n" +
+	"\x05items\x18\x02 \x03(\v2\x1a.payout.PayoutOrderLogInfoR\x05items\"\xe3\x03\n" +
 	"\x11PayoutConfirmInfo\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x1d\n" +
 	"\n" +
@@ -6966,7 +8351,9 @@ const file_app_payout_rpc_payout_proto_rawDesc = "" +
 	"\rreject_reason\x18\v \x01(\tR\frejectReason\x12\x1b\n" +
 	"\texpire_at\x18\f \x01(\tR\bexpireAt\x12\x1d\n" +
 	"\n" +
-	"created_at\x18\r \x01(\tR\tcreatedAt\"\x9c\x01\n" +
+	"created_at\x18\r \x01(\tR\tcreatedAt\x12!\n" +
+	"\fremind_count\x18\x0e \x01(\x05R\vremindCount\x12(\n" +
+	"\x10last_reminded_at\x18\x0f \x01(\tR\x0elastRemindedAt\"\x9c\x01\n" +
 	"\x15ListPayoutConfirmsReq\x12\x12\n" +
 	"\x04page\x18\x01 \x01(\x03R\x04page\x12\x1b\n" +
 	"\tpage_size\x18\x02 \x01(\x03R\bpageSize\x12\x1f\n" +
@@ -7010,7 +8397,7 @@ const file_app_payout_rpc_payout_proto_rawDesc = "" +
 	"\x06status\x18\x05 \x01(\x05R\x06status\"k\n" +
 	"\x1cListPayoutPartialRefundsResp\x12\x14\n" +
 	"\x05total\x18\x01 \x01(\x03R\x05total\x125\n" +
-	"\x05items\x18\x02 \x03(\v2\x1f.payout.PayoutPartialRefundInfoR\x05items\"\xeb\x03\n" +
+	"\x05items\x18\x02 \x03(\v2\x1f.payout.PayoutPartialRefundInfoR\x05items\"\xf3\x04\n" +
 	"\x14PayoutCreateFailInfo\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x17\n" +
 	"\afail_no\x18\x02 \x01(\tR\x06failNo\x12\x1f\n" +
@@ -7033,7 +8420,13 @@ const file_app_payout_rpc_payout_proto_rawDesc = "" +
 	"\vfail_reason\x18\x0e \x01(\tR\n" +
 	"failReason\x12\x1d\n" +
 	"\n" +
-	"created_at\x18\x0f \x01(\tR\tcreatedAt\"\xb7\x01\n" +
+	"created_at\x18\x0f \x01(\tR\tcreatedAt\x12#\n" +
+	"\rhandle_status\x18\x10 \x01(\x05R\fhandleStatus\x12#\n" +
+	"\rhandle_remark\x18\x11 \x01(\tR\fhandleRemark\x12\x1d\n" +
+	"\n" +
+	"handler_id\x18\x12 \x01(\x04R\thandlerId\x12\x1d\n" +
+	"\n" +
+	"handled_at\x18\x13 \x01(\tR\thandledAt\"\xb7\x01\n" +
 	"\x18ListPayoutCreateFailsReq\x12\x12\n" +
 	"\x04page\x18\x01 \x01(\x03R\x04page\x12\x1b\n" +
 	"\tpage_size\x18\x02 \x01(\x03R\bpageSize\x12\x1f\n" +
@@ -7430,7 +8823,138 @@ const file_app_payout_rpc_payout_proto_rawDesc = "" +
 	"\tnotify_no\x18\x03 \x01(\tR\bnotifyNo\x12\x19\n" +
 	"\btrace_id\x18\x04 \x01(\tR\atraceId\"8\n" +
 	"\x1cUpdatePayoutNotifyStatusResp\x12\x18\n" +
-	"\aupdated\x18\x01 \x01(\bR\aupdated2\xb1\x15\n" +
+	"\aupdated\x18\x01 \x01(\bR\aupdated\"\xf7\x03\n" +
+	"\x0fPayoutBatchInfo\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x19\n" +
+	"\bbatch_no\x18\x02 \x01(\tR\abatchNo\x12\x1f\n" +
+	"\vmerchant_id\x18\x03 \x01(\x04R\n" +
+	"merchantId\x12\x1f\n" +
+	"\vmerchant_no\x18\x04 \x01(\tR\n" +
+	"merchantNo\x12\x1a\n" +
+	"\bcurrency\x18\x05 \x01(\tR\bcurrency\x12\x1f\n" +
+	"\vtotal_count\x18\x06 \x01(\x03R\n" +
+	"totalCount\x12!\n" +
+	"\ftotal_amount\x18\a \x01(\tR\vtotalAmount\x12#\n" +
+	"\rsuccess_count\x18\b \x01(\x03R\fsuccessCount\x12%\n" +
+	"\x0esuccess_amount\x18\t \x01(\tR\rsuccessAmount\x12!\n" +
+	"\ffailed_count\x18\n" +
+	" \x01(\x03R\vfailedCount\x12\x16\n" +
+	"\x06status\x18\v \x01(\x05R\x06status\x12\x19\n" +
+	"\bfile_key\x18\f \x01(\tR\afileKey\x12\x1f\n" +
+	"\voperator_id\x18\r \x01(\x04R\n" +
+	"operatorId\x12\x16\n" +
+	"\x06remark\x18\x0e \x01(\tR\x06remark\x12\x1d\n" +
+	"\n" +
+	"created_at\x18\x0f \x01(\tR\tcreatedAt\x12\x1d\n" +
+	"\n" +
+	"updated_at\x18\x10 \x01(\tR\tupdatedAt\"\xf7\x03\n" +
+	"\x14PayoutBatchItemInput\x12*\n" +
+	"\x11merchant_order_no\x18\x01 \x01(\tR\x0fmerchantOrderNo\x12\x1f\n" +
+	"\vmethod_code\x18\x02 \x01(\tR\n" +
+	"methodCode\x12!\n" +
+	"\fcountry_code\x18\x03 \x01(\tR\vcountryCode\x12!\n" +
+	"\fapply_amount\x18\x04 \x01(\tR\vapplyAmount\x12\x1d\n" +
+	"\n" +
+	"payee_type\x18\x05 \x01(\tR\tpayeeType\x12\x1b\n" +
+	"\tbank_code\x18\x06 \x01(\tR\bbankCode\x12\x1b\n" +
+	"\tbank_name\x18\a \x01(\tR\bbankName\x12\x1d\n" +
+	"\n" +
+	"account_no\x18\b \x01(\tR\taccountNo\x12!\n" +
+	"\faccount_name\x18\t \x01(\tR\vaccountName\x12\x1d\n" +
+	"\n" +
+	"routing_no\x18\n" +
+	" \x01(\tR\troutingNo\x12\x1b\n" +
+	"\tswift_bic\x18\v \x01(\tR\bswiftBic\x12\x1b\n" +
+	"\tmember_id\x18\f \x01(\tR\bmemberId\x12\x1f\n" +
+	"\vpayee_phone\x18\r \x01(\tR\n" +
+	"payeePhone\x12\x1f\n" +
+	"\vpayee_email\x18\x0e \x01(\tR\n" +
+	"payeeEmail\x12\x16\n" +
+	"\x06remark\x18\x0f \x01(\tR\x06remark\"\xd1\x02\n" +
+	"\x14CreatePayoutBatchReq\x12\x19\n" +
+	"\btrace_id\x18\x01 \x01(\tR\atraceId\x12\x1f\n" +
+	"\vmerchant_id\x18\x02 \x01(\x04R\n" +
+	"merchantId\x12\x1f\n" +
+	"\vmerchant_no\x18\x03 \x01(\tR\n" +
+	"merchantNo\x12\x15\n" +
+	"\x06app_id\x18\x04 \x01(\x04R\x05appId\x12\x1a\n" +
+	"\bcurrency\x18\x05 \x01(\tR\bcurrency\x12\x19\n" +
+	"\bfile_key\x18\x06 \x01(\tR\afileKey\x12\x16\n" +
+	"\x06remark\x18\a \x01(\tR\x06remark\x12\x1f\n" +
+	"\voperator_id\x18\b \x01(\x04R\n" +
+	"operatorId\x12!\n" +
+	"\fauto_execute\x18\t \x01(\bR\vautoExecute\x122\n" +
+	"\x05items\x18\n" +
+	" \x03(\v2\x1c.payout.PayoutBatchItemInputR\x05items\"\xd6\x01\n" +
+	"\x15PayoutBatchItemResult\x12\x14\n" +
+	"\x05index\x18\x01 \x01(\x05R\x05index\x12*\n" +
+	"\x11merchant_order_no\x18\x02 \x01(\tR\x0fmerchantOrderNo\x12\x19\n" +
+	"\border_no\x18\x03 \x01(\tR\aorderNo\x12\x1a\n" +
+	"\baccepted\x18\x04 \x01(\bR\baccepted\x12'\n" +
+	"\x0frequire_confirm\x18\x05 \x01(\bR\x0erequireConfirm\x12\x1b\n" +
+	"\terror_msg\x18\x06 \x01(\tR\berrorMsg\"\xcd\x01\n" +
+	"\x15CreatePayoutBatchResp\x12-\n" +
+	"\x05batch\x18\x01 \x01(\v2\x17.payout.PayoutBatchInfoR\x05batch\x12%\n" +
+	"\x0eaccepted_count\x18\x02 \x01(\x03R\racceptedCount\x12%\n" +
+	"\x0erejected_count\x18\x03 \x01(\x03R\rrejectedCount\x127\n" +
+	"\aresults\x18\x04 \x03(\v2\x1d.payout.PayoutBatchItemResultR\aresults\"\xf1\x01\n" +
+	"\x14ListPayoutBatchesReq\x12\x12\n" +
+	"\x04page\x18\x01 \x01(\x03R\x04page\x12\x1b\n" +
+	"\tpage_size\x18\x02 \x01(\x03R\bpageSize\x12\x1f\n" +
+	"\vmerchant_id\x18\x03 \x01(\x04R\n" +
+	"merchantId\x12\x19\n" +
+	"\bbatch_no\x18\x04 \x01(\tR\abatchNo\x12\x1a\n" +
+	"\bcurrency\x18\x05 \x01(\tR\bcurrency\x12\x16\n" +
+	"\x06status\x18\x06 \x01(\x05R\x06status\x12\x1d\n" +
+	"\n" +
+	"start_time\x18\a \x01(\tR\tstartTime\x12\x19\n" +
+	"\bend_time\x18\b \x01(\tR\aendTime\"\\\n" +
+	"\x15ListPayoutBatchesResp\x12\x14\n" +
+	"\x05total\x18\x01 \x01(\x03R\x05total\x12-\n" +
+	"\x05items\x18\x02 \x03(\v2\x17.payout.PayoutBatchInfoR\x05items\"_\n" +
+	"\x11GetPayoutBatchReq\x12\x19\n" +
+	"\bbatch_no\x18\x01 \x01(\tR\abatchNo\x12\x12\n" +
+	"\x04page\x18\x02 \x01(\x03R\x04page\x12\x1b\n" +
+	"\tpage_size\x18\x03 \x01(\x03R\bpageSize\"\x97\x01\n" +
+	"\x12GetPayoutBatchResp\x12-\n" +
+	"\x05batch\x18\x01 \x01(\v2\x17.payout.PayoutBatchInfoR\x05batch\x12!\n" +
+	"\forders_total\x18\x02 \x01(\x03R\vordersTotal\x12/\n" +
+	"\x06orders\x18\x03 \x03(\v2\x17.payout.PayoutOrderInfoR\x06orders\"\x9e\x01\n" +
+	"\x15OperatePayoutBatchReq\x12\x19\n" +
+	"\btrace_id\x18\x01 \x01(\tR\atraceId\x12\x19\n" +
+	"\bbatch_no\x18\x02 \x01(\tR\abatchNo\x12\x16\n" +
+	"\x06action\x18\x03 \x01(\tR\x06action\x12\x16\n" +
+	"\x06reason\x18\x04 \x01(\tR\x06reason\x12\x1f\n" +
+	"\voperator_id\x18\x05 \x01(\x04R\n" +
+	"operatorId\"G\n" +
+	"\x16OperatePayoutBatchResp\x12-\n" +
+	"\x05batch\x18\x01 \x01(\v2\x17.payout.PayoutBatchInfoR\x05batch\"\x87\x01\n" +
+	"\x16RemindPayoutConfirmReq\x12\x19\n" +
+	"\btrace_id\x18\x01 \x01(\tR\atraceId\x12\x1d\n" +
+	"\n" +
+	"confirm_no\x18\x02 \x01(\tR\tconfirmNo\x12\x1f\n" +
+	"\voperator_id\x18\x03 \x01(\x04R\n" +
+	"operatorId\x12\x12\n" +
+	"\x04note\x18\x04 \x01(\tR\x04note\"N\n" +
+	"\x17RemindPayoutConfirmResp\x123\n" +
+	"\aconfirm\x18\x01 \x01(\v2\x19.payout.PayoutConfirmInfoR\aconfirm\"\x8c\x01\n" +
+	"\x13ReleaseBurstHoldReq\x12\x1b\n" +
+	"\tpolicy_id\x18\x01 \x01(\x04R\bpolicyId\x12\x1f\n" +
+	"\vmerchant_id\x18\x02 \x01(\x04R\n" +
+	"merchantId\x12\x1f\n" +
+	"\voperator_id\x18\x03 \x01(\x04R\n" +
+	"operatorId\x12\x16\n" +
+	"\x06reason\x18\x04 \x01(\tR\x06reason\"P\n" +
+	"\x14ReleaseBurstHoldResp\x128\n" +
+	"\x06policy\x18\x01 \x01(\v2 .payout.PayoutMerchantPolicyInfoR\x06policy\"\x9d\x01\n" +
+	"\x19UpdatePayoutCreateFailReq\x12\x17\n" +
+	"\afail_no\x18\x01 \x01(\tR\x06failNo\x12#\n" +
+	"\rhandle_status\x18\x02 \x01(\x05R\fhandleStatus\x12#\n" +
+	"\rhandle_remark\x18\x03 \x01(\tR\fhandleRemark\x12\x1d\n" +
+	"\n" +
+	"handler_id\x18\x04 \x01(\x04R\thandlerId\"N\n" +
+	"\x1aUpdatePayoutCreateFailResp\x120\n" +
+	"\x04item\x18\x01 \x01(\v2\x1c.payout.PayoutCreateFailInfoR\x04item2\xfb\x19\n" +
 	"\x06Payout\x12P\n" +
 	"\x11CreatePayoutOrder\x12\x1c.payout.CreatePayoutOrderReq\x1a\x1d.payout.CreatePayoutOrderResp\x12G\n" +
 	"\x0eGetPayoutOrder\x12\x19.payout.GetPayoutOrderReq\x1a\x1a.payout.GetPayoutOrderResp\x12M\n" +
@@ -7446,6 +8970,13 @@ const file_app_payout_rpc_payout_proto_rawDesc = "" +
 	"\x12ListPayoutConfirms\x12\x1d.payout.ListPayoutConfirmsReq\x1a\x1e.payout.ListPayoutConfirmsResp\x12e\n" +
 	"\x18ListPayoutPartialRefunds\x12#.payout.ListPayoutPartialRefundsReq\x1a$.payout.ListPayoutPartialRefundsResp\x12\\\n" +
 	"\x15ListPayoutCreateFails\x12 .payout.ListPayoutCreateFailsReq\x1a!.payout.ListPayoutCreateFailsResp\x12_\n" +
+	"\x16UpdatePayoutCreateFail\x12!.payout.UpdatePayoutCreateFailReq\x1a\".payout.UpdatePayoutCreateFailResp\x12P\n" +
+	"\x11CreatePayoutBatch\x12\x1c.payout.CreatePayoutBatchReq\x1a\x1d.payout.CreatePayoutBatchResp\x12P\n" +
+	"\x11ListPayoutBatches\x12\x1c.payout.ListPayoutBatchesReq\x1a\x1d.payout.ListPayoutBatchesResp\x12G\n" +
+	"\x0eGetPayoutBatch\x12\x19.payout.GetPayoutBatchReq\x1a\x1a.payout.GetPayoutBatchResp\x12S\n" +
+	"\x12OperatePayoutBatch\x12\x1d.payout.OperatePayoutBatchReq\x1a\x1e.payout.OperatePayoutBatchResp\x12V\n" +
+	"\x13RemindPayoutConfirm\x12\x1e.payout.RemindPayoutConfirmReq\x1a\x1f.payout.RemindPayoutConfirmResp\x12M\n" +
+	"\x10ReleaseBurstHold\x12\x1b.payout.ReleaseBurstHoldReq\x1a\x1c.payout.ReleaseBurstHoldResp\x12_\n" +
 	"\x16ListPayoutMerchantKeys\x12!.payout.ListPayoutMerchantKeysReq\x1a\".payout.ListPayoutMerchantKeysResp\x12b\n" +
 	"\x17CreatePayoutMerchantKey\x12\".payout.CreatePayoutMerchantKeyReq\x1a#.payout.CreatePayoutMerchantKeyResp\x12t\n" +
 	"\x1dUpdatePayoutMerchantKeyStatus\x12(.payout.UpdatePayoutMerchantKeyStatusReq\x1a).payout.UpdatePayoutMerchantKeyStatusResp\x12\\\n" +
@@ -7474,7 +9005,7 @@ func file_app_payout_rpc_payout_proto_rawDescGZIP() []byte {
 	return file_app_payout_rpc_payout_proto_rawDescData
 }
 
-var file_app_payout_rpc_payout_proto_msgTypes = make([]protoimpl.MessageInfo, 70)
+var file_app_payout_rpc_payout_proto_msgTypes = make([]protoimpl.MessageInfo, 87)
 var file_app_payout_rpc_payout_proto_goTypes = []any{
 	(*PayoutOrderInfo)(nil),                   // 0: payout.PayoutOrderInfo
 	(*CreatePayoutOrderReq)(nil),              // 1: payout.CreatePayoutOrderReq
@@ -7546,6 +9077,23 @@ var file_app_payout_rpc_payout_proto_goTypes = []any{
 	(*GetPayoutReceiptResp)(nil),              // 67: payout.GetPayoutReceiptResp
 	(*UpdatePayoutNotifyStatusReq)(nil),       // 68: payout.UpdatePayoutNotifyStatusReq
 	(*UpdatePayoutNotifyStatusResp)(nil),      // 69: payout.UpdatePayoutNotifyStatusResp
+	(*PayoutBatchInfo)(nil),                   // 70: payout.PayoutBatchInfo
+	(*PayoutBatchItemInput)(nil),              // 71: payout.PayoutBatchItemInput
+	(*CreatePayoutBatchReq)(nil),              // 72: payout.CreatePayoutBatchReq
+	(*PayoutBatchItemResult)(nil),             // 73: payout.PayoutBatchItemResult
+	(*CreatePayoutBatchResp)(nil),             // 74: payout.CreatePayoutBatchResp
+	(*ListPayoutBatchesReq)(nil),              // 75: payout.ListPayoutBatchesReq
+	(*ListPayoutBatchesResp)(nil),             // 76: payout.ListPayoutBatchesResp
+	(*GetPayoutBatchReq)(nil),                 // 77: payout.GetPayoutBatchReq
+	(*GetPayoutBatchResp)(nil),                // 78: payout.GetPayoutBatchResp
+	(*OperatePayoutBatchReq)(nil),             // 79: payout.OperatePayoutBatchReq
+	(*OperatePayoutBatchResp)(nil),            // 80: payout.OperatePayoutBatchResp
+	(*RemindPayoutConfirmReq)(nil),            // 81: payout.RemindPayoutConfirmReq
+	(*RemindPayoutConfirmResp)(nil),           // 82: payout.RemindPayoutConfirmResp
+	(*ReleaseBurstHoldReq)(nil),               // 83: payout.ReleaseBurstHoldReq
+	(*ReleaseBurstHoldResp)(nil),              // 84: payout.ReleaseBurstHoldResp
+	(*UpdatePayoutCreateFailReq)(nil),         // 85: payout.UpdatePayoutCreateFailReq
+	(*UpdatePayoutCreateFailResp)(nil),        // 86: payout.UpdatePayoutCreateFailResp
 }
 var file_app_payout_rpc_payout_proto_depIdxs = []int32{
 	0,  // 0: payout.CreatePayoutOrderResp.order:type_name -> payout.PayoutOrderInfo
@@ -7570,69 +9118,93 @@ var file_app_payout_rpc_payout_proto_depIdxs = []int32{
 	58, // 19: payout.ListPayoutMerchantPoliciesResp.items:type_name -> payout.PayoutMerchantPolicyInfo
 	58, // 20: payout.UpsertPayoutMerchantPolicyResp.item:type_name -> payout.PayoutMerchantPolicyInfo
 	63, // 21: payout.ResolvePayoutAPIAuthResp.keys:type_name -> payout.PayoutAuthKeyMaterial
-	1,  // 22: payout.Payout.CreatePayoutOrder:input_type -> payout.CreatePayoutOrderReq
-	3,  // 23: payout.Payout.GetPayoutOrder:input_type -> payout.GetPayoutOrderReq
-	5,  // 24: payout.Payout.ListPayoutOrders:input_type -> payout.ListPayoutOrdersReq
-	7,  // 25: payout.Payout.ApproveConfirm:input_type -> payout.ApproveConfirmReq
-	9,  // 26: payout.Payout.HandleChannelCallback:input_type -> payout.HandleChannelCallbackReq
-	11, // 27: payout.Payout.SyncPayoutOrder:input_type -> payout.SyncPayoutOrderReq
-	13, // 28: payout.Payout.CancelPayoutOrder:input_type -> payout.CancelPayoutOrderReq
-	66, // 29: payout.Payout.GetPayoutReceipt:input_type -> payout.GetPayoutReceiptReq
-	68, // 30: payout.Payout.UpdatePayoutNotifyStatus:input_type -> payout.UpdatePayoutNotifyStatusReq
-	15, // 31: payout.Payout.ProcessPartialRefund:input_type -> payout.ProcessPartialRefundReq
-	18, // 32: payout.Payout.ListPayoutOrderLogs:input_type -> payout.ListPayoutOrderLogsReq
-	21, // 33: payout.Payout.ListPayoutConfirms:input_type -> payout.ListPayoutConfirmsReq
-	24, // 34: payout.Payout.ListPayoutPartialRefunds:input_type -> payout.ListPayoutPartialRefundsReq
-	27, // 35: payout.Payout.ListPayoutCreateFails:input_type -> payout.ListPayoutCreateFailsReq
-	30, // 36: payout.Payout.ListPayoutMerchantKeys:input_type -> payout.ListPayoutMerchantKeysReq
-	32, // 37: payout.Payout.CreatePayoutMerchantKey:input_type -> payout.CreatePayoutMerchantKeyReq
-	34, // 38: payout.Payout.UpdatePayoutMerchantKeyStatus:input_type -> payout.UpdatePayoutMerchantKeyStatusReq
-	37, // 39: payout.Payout.ListPayoutMerchantIPs:input_type -> payout.ListPayoutMerchantIPsReq
-	39, // 40: payout.Payout.UpsertPayoutMerchantIP:input_type -> payout.UpsertPayoutMerchantIPReq
-	41, // 41: payout.Payout.DeletePayoutMerchantIP:input_type -> payout.DeletePayoutMerchantIPReq
-	44, // 42: payout.Payout.ListPayoutMerchantWebhooks:input_type -> payout.ListPayoutMerchantWebhooksReq
-	46, // 43: payout.Payout.UpsertPayoutMerchantWebhook:input_type -> payout.UpsertPayoutMerchantWebhookReq
-	49, // 44: payout.Payout.ListPayoutMerchantProducts:input_type -> payout.ListPayoutMerchantProductsReq
-	51, // 45: payout.Payout.UpsertPayoutMerchantProduct:input_type -> payout.UpsertPayoutMerchantProductReq
-	54, // 46: payout.Payout.ListPayoutFeeRules:input_type -> payout.ListPayoutFeeRulesReq
-	56, // 47: payout.Payout.UpsertPayoutFeeRule:input_type -> payout.UpsertPayoutFeeRuleReq
-	59, // 48: payout.Payout.ListPayoutMerchantPolicies:input_type -> payout.ListPayoutMerchantPoliciesReq
-	61, // 49: payout.Payout.UpsertPayoutMerchantPolicy:input_type -> payout.UpsertPayoutMerchantPolicyReq
-	64, // 50: payout.Payout.ResolvePayoutAPIAuth:input_type -> payout.ResolvePayoutAPIAuthReq
-	2,  // 51: payout.Payout.CreatePayoutOrder:output_type -> payout.CreatePayoutOrderResp
-	4,  // 52: payout.Payout.GetPayoutOrder:output_type -> payout.GetPayoutOrderResp
-	6,  // 53: payout.Payout.ListPayoutOrders:output_type -> payout.ListPayoutOrdersResp
-	8,  // 54: payout.Payout.ApproveConfirm:output_type -> payout.ApproveConfirmResp
-	10, // 55: payout.Payout.HandleChannelCallback:output_type -> payout.HandleChannelCallbackResp
-	12, // 56: payout.Payout.SyncPayoutOrder:output_type -> payout.SyncPayoutOrderResp
-	14, // 57: payout.Payout.CancelPayoutOrder:output_type -> payout.CancelPayoutOrderResp
-	67, // 58: payout.Payout.GetPayoutReceipt:output_type -> payout.GetPayoutReceiptResp
-	69, // 59: payout.Payout.UpdatePayoutNotifyStatus:output_type -> payout.UpdatePayoutNotifyStatusResp
-	16, // 60: payout.Payout.ProcessPartialRefund:output_type -> payout.ProcessPartialRefundResp
-	19, // 61: payout.Payout.ListPayoutOrderLogs:output_type -> payout.ListPayoutOrderLogsResp
-	22, // 62: payout.Payout.ListPayoutConfirms:output_type -> payout.ListPayoutConfirmsResp
-	25, // 63: payout.Payout.ListPayoutPartialRefunds:output_type -> payout.ListPayoutPartialRefundsResp
-	28, // 64: payout.Payout.ListPayoutCreateFails:output_type -> payout.ListPayoutCreateFailsResp
-	31, // 65: payout.Payout.ListPayoutMerchantKeys:output_type -> payout.ListPayoutMerchantKeysResp
-	33, // 66: payout.Payout.CreatePayoutMerchantKey:output_type -> payout.CreatePayoutMerchantKeyResp
-	35, // 67: payout.Payout.UpdatePayoutMerchantKeyStatus:output_type -> payout.UpdatePayoutMerchantKeyStatusResp
-	38, // 68: payout.Payout.ListPayoutMerchantIPs:output_type -> payout.ListPayoutMerchantIPsResp
-	40, // 69: payout.Payout.UpsertPayoutMerchantIP:output_type -> payout.UpsertPayoutMerchantIPResp
-	42, // 70: payout.Payout.DeletePayoutMerchantIP:output_type -> payout.DeletePayoutMerchantIPResp
-	45, // 71: payout.Payout.ListPayoutMerchantWebhooks:output_type -> payout.ListPayoutMerchantWebhooksResp
-	47, // 72: payout.Payout.UpsertPayoutMerchantWebhook:output_type -> payout.UpsertPayoutMerchantWebhookResp
-	50, // 73: payout.Payout.ListPayoutMerchantProducts:output_type -> payout.ListPayoutMerchantProductsResp
-	52, // 74: payout.Payout.UpsertPayoutMerchantProduct:output_type -> payout.UpsertPayoutMerchantProductResp
-	55, // 75: payout.Payout.ListPayoutFeeRules:output_type -> payout.ListPayoutFeeRulesResp
-	57, // 76: payout.Payout.UpsertPayoutFeeRule:output_type -> payout.UpsertPayoutFeeRuleResp
-	60, // 77: payout.Payout.ListPayoutMerchantPolicies:output_type -> payout.ListPayoutMerchantPoliciesResp
-	62, // 78: payout.Payout.UpsertPayoutMerchantPolicy:output_type -> payout.UpsertPayoutMerchantPolicyResp
-	65, // 79: payout.Payout.ResolvePayoutAPIAuth:output_type -> payout.ResolvePayoutAPIAuthResp
-	51, // [51:80] is the sub-list for method output_type
-	22, // [22:51] is the sub-list for method input_type
-	22, // [22:22] is the sub-list for extension type_name
-	22, // [22:22] is the sub-list for extension extendee
-	0,  // [0:22] is the sub-list for field type_name
+	71, // 22: payout.CreatePayoutBatchReq.items:type_name -> payout.PayoutBatchItemInput
+	70, // 23: payout.CreatePayoutBatchResp.batch:type_name -> payout.PayoutBatchInfo
+	73, // 24: payout.CreatePayoutBatchResp.results:type_name -> payout.PayoutBatchItemResult
+	70, // 25: payout.ListPayoutBatchesResp.items:type_name -> payout.PayoutBatchInfo
+	70, // 26: payout.GetPayoutBatchResp.batch:type_name -> payout.PayoutBatchInfo
+	0,  // 27: payout.GetPayoutBatchResp.orders:type_name -> payout.PayoutOrderInfo
+	70, // 28: payout.OperatePayoutBatchResp.batch:type_name -> payout.PayoutBatchInfo
+	20, // 29: payout.RemindPayoutConfirmResp.confirm:type_name -> payout.PayoutConfirmInfo
+	58, // 30: payout.ReleaseBurstHoldResp.policy:type_name -> payout.PayoutMerchantPolicyInfo
+	26, // 31: payout.UpdatePayoutCreateFailResp.item:type_name -> payout.PayoutCreateFailInfo
+	1,  // 32: payout.Payout.CreatePayoutOrder:input_type -> payout.CreatePayoutOrderReq
+	3,  // 33: payout.Payout.GetPayoutOrder:input_type -> payout.GetPayoutOrderReq
+	5,  // 34: payout.Payout.ListPayoutOrders:input_type -> payout.ListPayoutOrdersReq
+	7,  // 35: payout.Payout.ApproveConfirm:input_type -> payout.ApproveConfirmReq
+	9,  // 36: payout.Payout.HandleChannelCallback:input_type -> payout.HandleChannelCallbackReq
+	11, // 37: payout.Payout.SyncPayoutOrder:input_type -> payout.SyncPayoutOrderReq
+	13, // 38: payout.Payout.CancelPayoutOrder:input_type -> payout.CancelPayoutOrderReq
+	66, // 39: payout.Payout.GetPayoutReceipt:input_type -> payout.GetPayoutReceiptReq
+	68, // 40: payout.Payout.UpdatePayoutNotifyStatus:input_type -> payout.UpdatePayoutNotifyStatusReq
+	15, // 41: payout.Payout.ProcessPartialRefund:input_type -> payout.ProcessPartialRefundReq
+	18, // 42: payout.Payout.ListPayoutOrderLogs:input_type -> payout.ListPayoutOrderLogsReq
+	21, // 43: payout.Payout.ListPayoutConfirms:input_type -> payout.ListPayoutConfirmsReq
+	24, // 44: payout.Payout.ListPayoutPartialRefunds:input_type -> payout.ListPayoutPartialRefundsReq
+	27, // 45: payout.Payout.ListPayoutCreateFails:input_type -> payout.ListPayoutCreateFailsReq
+	85, // 46: payout.Payout.UpdatePayoutCreateFail:input_type -> payout.UpdatePayoutCreateFailReq
+	72, // 47: payout.Payout.CreatePayoutBatch:input_type -> payout.CreatePayoutBatchReq
+	75, // 48: payout.Payout.ListPayoutBatches:input_type -> payout.ListPayoutBatchesReq
+	77, // 49: payout.Payout.GetPayoutBatch:input_type -> payout.GetPayoutBatchReq
+	79, // 50: payout.Payout.OperatePayoutBatch:input_type -> payout.OperatePayoutBatchReq
+	81, // 51: payout.Payout.RemindPayoutConfirm:input_type -> payout.RemindPayoutConfirmReq
+	83, // 52: payout.Payout.ReleaseBurstHold:input_type -> payout.ReleaseBurstHoldReq
+	30, // 53: payout.Payout.ListPayoutMerchantKeys:input_type -> payout.ListPayoutMerchantKeysReq
+	32, // 54: payout.Payout.CreatePayoutMerchantKey:input_type -> payout.CreatePayoutMerchantKeyReq
+	34, // 55: payout.Payout.UpdatePayoutMerchantKeyStatus:input_type -> payout.UpdatePayoutMerchantKeyStatusReq
+	37, // 56: payout.Payout.ListPayoutMerchantIPs:input_type -> payout.ListPayoutMerchantIPsReq
+	39, // 57: payout.Payout.UpsertPayoutMerchantIP:input_type -> payout.UpsertPayoutMerchantIPReq
+	41, // 58: payout.Payout.DeletePayoutMerchantIP:input_type -> payout.DeletePayoutMerchantIPReq
+	44, // 59: payout.Payout.ListPayoutMerchantWebhooks:input_type -> payout.ListPayoutMerchantWebhooksReq
+	46, // 60: payout.Payout.UpsertPayoutMerchantWebhook:input_type -> payout.UpsertPayoutMerchantWebhookReq
+	49, // 61: payout.Payout.ListPayoutMerchantProducts:input_type -> payout.ListPayoutMerchantProductsReq
+	51, // 62: payout.Payout.UpsertPayoutMerchantProduct:input_type -> payout.UpsertPayoutMerchantProductReq
+	54, // 63: payout.Payout.ListPayoutFeeRules:input_type -> payout.ListPayoutFeeRulesReq
+	56, // 64: payout.Payout.UpsertPayoutFeeRule:input_type -> payout.UpsertPayoutFeeRuleReq
+	59, // 65: payout.Payout.ListPayoutMerchantPolicies:input_type -> payout.ListPayoutMerchantPoliciesReq
+	61, // 66: payout.Payout.UpsertPayoutMerchantPolicy:input_type -> payout.UpsertPayoutMerchantPolicyReq
+	64, // 67: payout.Payout.ResolvePayoutAPIAuth:input_type -> payout.ResolvePayoutAPIAuthReq
+	2,  // 68: payout.Payout.CreatePayoutOrder:output_type -> payout.CreatePayoutOrderResp
+	4,  // 69: payout.Payout.GetPayoutOrder:output_type -> payout.GetPayoutOrderResp
+	6,  // 70: payout.Payout.ListPayoutOrders:output_type -> payout.ListPayoutOrdersResp
+	8,  // 71: payout.Payout.ApproveConfirm:output_type -> payout.ApproveConfirmResp
+	10, // 72: payout.Payout.HandleChannelCallback:output_type -> payout.HandleChannelCallbackResp
+	12, // 73: payout.Payout.SyncPayoutOrder:output_type -> payout.SyncPayoutOrderResp
+	14, // 74: payout.Payout.CancelPayoutOrder:output_type -> payout.CancelPayoutOrderResp
+	67, // 75: payout.Payout.GetPayoutReceipt:output_type -> payout.GetPayoutReceiptResp
+	69, // 76: payout.Payout.UpdatePayoutNotifyStatus:output_type -> payout.UpdatePayoutNotifyStatusResp
+	16, // 77: payout.Payout.ProcessPartialRefund:output_type -> payout.ProcessPartialRefundResp
+	19, // 78: payout.Payout.ListPayoutOrderLogs:output_type -> payout.ListPayoutOrderLogsResp
+	22, // 79: payout.Payout.ListPayoutConfirms:output_type -> payout.ListPayoutConfirmsResp
+	25, // 80: payout.Payout.ListPayoutPartialRefunds:output_type -> payout.ListPayoutPartialRefundsResp
+	28, // 81: payout.Payout.ListPayoutCreateFails:output_type -> payout.ListPayoutCreateFailsResp
+	86, // 82: payout.Payout.UpdatePayoutCreateFail:output_type -> payout.UpdatePayoutCreateFailResp
+	74, // 83: payout.Payout.CreatePayoutBatch:output_type -> payout.CreatePayoutBatchResp
+	76, // 84: payout.Payout.ListPayoutBatches:output_type -> payout.ListPayoutBatchesResp
+	78, // 85: payout.Payout.GetPayoutBatch:output_type -> payout.GetPayoutBatchResp
+	80, // 86: payout.Payout.OperatePayoutBatch:output_type -> payout.OperatePayoutBatchResp
+	82, // 87: payout.Payout.RemindPayoutConfirm:output_type -> payout.RemindPayoutConfirmResp
+	84, // 88: payout.Payout.ReleaseBurstHold:output_type -> payout.ReleaseBurstHoldResp
+	31, // 89: payout.Payout.ListPayoutMerchantKeys:output_type -> payout.ListPayoutMerchantKeysResp
+	33, // 90: payout.Payout.CreatePayoutMerchantKey:output_type -> payout.CreatePayoutMerchantKeyResp
+	35, // 91: payout.Payout.UpdatePayoutMerchantKeyStatus:output_type -> payout.UpdatePayoutMerchantKeyStatusResp
+	38, // 92: payout.Payout.ListPayoutMerchantIPs:output_type -> payout.ListPayoutMerchantIPsResp
+	40, // 93: payout.Payout.UpsertPayoutMerchantIP:output_type -> payout.UpsertPayoutMerchantIPResp
+	42, // 94: payout.Payout.DeletePayoutMerchantIP:output_type -> payout.DeletePayoutMerchantIPResp
+	45, // 95: payout.Payout.ListPayoutMerchantWebhooks:output_type -> payout.ListPayoutMerchantWebhooksResp
+	47, // 96: payout.Payout.UpsertPayoutMerchantWebhook:output_type -> payout.UpsertPayoutMerchantWebhookResp
+	50, // 97: payout.Payout.ListPayoutMerchantProducts:output_type -> payout.ListPayoutMerchantProductsResp
+	52, // 98: payout.Payout.UpsertPayoutMerchantProduct:output_type -> payout.UpsertPayoutMerchantProductResp
+	55, // 99: payout.Payout.ListPayoutFeeRules:output_type -> payout.ListPayoutFeeRulesResp
+	57, // 100: payout.Payout.UpsertPayoutFeeRule:output_type -> payout.UpsertPayoutFeeRuleResp
+	60, // 101: payout.Payout.ListPayoutMerchantPolicies:output_type -> payout.ListPayoutMerchantPoliciesResp
+	62, // 102: payout.Payout.UpsertPayoutMerchantPolicy:output_type -> payout.UpsertPayoutMerchantPolicyResp
+	65, // 103: payout.Payout.ResolvePayoutAPIAuth:output_type -> payout.ResolvePayoutAPIAuthResp
+	68, // [68:104] is the sub-list for method output_type
+	32, // [32:68] is the sub-list for method input_type
+	32, // [32:32] is the sub-list for extension type_name
+	32, // [32:32] is the sub-list for extension extendee
+	0,  // [0:32] is the sub-list for field type_name
 }
 
 func init() { file_app_payout_rpc_payout_proto_init() }
@@ -7646,7 +9218,7 @@ func file_app_payout_rpc_payout_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_app_payout_rpc_payout_proto_rawDesc), len(file_app_payout_rpc_payout_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   70,
+			NumMessages:   87,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

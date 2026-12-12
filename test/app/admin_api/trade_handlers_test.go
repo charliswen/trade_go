@@ -123,6 +123,48 @@ type stubTradePayoutRPC struct {
 	lastPartialRefundReq  *payoutpb.ProcessPartialRefundReq
 	lastListReq           *payoutpb.ListPayoutOrdersReq
 	lastReceiptReq        *payoutpb.GetPayoutReceiptReq
+	lastListBatchesReq    *payoutpb.ListPayoutBatchesReq
+	lastCreateBatchReq    *payoutpb.CreatePayoutBatchReq
+	lastGetBatchReq       *payoutpb.GetPayoutBatchReq
+	lastOperateBatchReq   *payoutpb.OperatePayoutBatchReq
+	lastRemindReq         *payoutpb.RemindPayoutConfirmReq
+	lastReleaseBurstReq   *payoutpb.ReleaseBurstHoldReq
+	lastUpdateFailReq     *payoutpb.UpdatePayoutCreateFailReq
+}
+
+func (s *stubTradePayoutRPC) ListPayoutBatches(_ context.Context, in *payoutpb.ListPayoutBatchesReq, _ ...grpc.CallOption) (*payoutpb.ListPayoutBatchesResp, error) {
+	s.lastListBatchesReq = in
+	return &payoutpb.ListPayoutBatchesResp{Total: 1, Items: []*payoutpb.PayoutBatchInfo{{BatchNo: "PB2612120001"}}}, nil
+}
+
+func (s *stubTradePayoutRPC) CreatePayoutBatch(_ context.Context, in *payoutpb.CreatePayoutBatchReq, _ ...grpc.CallOption) (*payoutpb.CreatePayoutBatchResp, error) {
+	s.lastCreateBatchReq = in
+	return &payoutpb.CreatePayoutBatchResp{Batch: &payoutpb.PayoutBatchInfo{BatchNo: "PB2612120001"}, AcceptedCount: int64(len(in.Items))}, nil
+}
+
+func (s *stubTradePayoutRPC) GetPayoutBatch(_ context.Context, in *payoutpb.GetPayoutBatchReq, _ ...grpc.CallOption) (*payoutpb.GetPayoutBatchResp, error) {
+	s.lastGetBatchReq = in
+	return &payoutpb.GetPayoutBatchResp{Batch: &payoutpb.PayoutBatchInfo{BatchNo: in.BatchNo}}, nil
+}
+
+func (s *stubTradePayoutRPC) OperatePayoutBatch(_ context.Context, in *payoutpb.OperatePayoutBatchReq, _ ...grpc.CallOption) (*payoutpb.OperatePayoutBatchResp, error) {
+	s.lastOperateBatchReq = in
+	return &payoutpb.OperatePayoutBatchResp{Batch: &payoutpb.PayoutBatchInfo{BatchNo: in.BatchNo, Status: 3}}, nil
+}
+
+func (s *stubTradePayoutRPC) RemindPayoutConfirm(_ context.Context, in *payoutpb.RemindPayoutConfirmReq, _ ...grpc.CallOption) (*payoutpb.RemindPayoutConfirmResp, error) {
+	s.lastRemindReq = in
+	return &payoutpb.RemindPayoutConfirmResp{Confirm: &payoutpb.PayoutConfirmInfo{ConfirmNo: in.ConfirmNo, RemindCount: 1}}, nil
+}
+
+func (s *stubTradePayoutRPC) ReleaseBurstHold(_ context.Context, in *payoutpb.ReleaseBurstHoldReq, _ ...grpc.CallOption) (*payoutpb.ReleaseBurstHoldResp, error) {
+	s.lastReleaseBurstReq = in
+	return &payoutpb.ReleaseBurstHoldResp{Policy: &payoutpb.PayoutMerchantPolicyInfo{Id: in.PolicyId}}, nil
+}
+
+func (s *stubTradePayoutRPC) UpdatePayoutCreateFail(_ context.Context, in *payoutpb.UpdatePayoutCreateFailReq, _ ...grpc.CallOption) (*payoutpb.UpdatePayoutCreateFailResp, error) {
+	s.lastUpdateFailReq = in
+	return &payoutpb.UpdatePayoutCreateFailResp{Item: &payoutpb.PayoutCreateFailInfo{FailNo: in.FailNo, HandleStatus: in.HandleStatus}}, nil
 }
 
 func (s *stubTradePayoutRPC) ListPayoutOrders(_ context.Context, in *payoutpb.ListPayoutOrdersReq, _ ...grpc.CallOption) (*payoutpb.ListPayoutOrdersResp, error) {
@@ -309,5 +351,55 @@ func TestP1ATradeRoutesForwarding(t *testing.T) {
 	rt.ServeHTTP(rec6, req6.WithContext(adminauth.WithAdminContext(req6.Context(), adminCtx)))
 	if rec6.Code != http.StatusOK || payinStub.lastVoidReq == nil || payinStub.lastVoidReq.OrderNo != "PI2612129002" || payinStub.lastVoidReq.Reason != "customer cancelled" || payinStub.lastVoidReq.OperatorId != 8001 {
 		t.Fatalf("POST /v1/payin/orders/:order_no/void failed: status=%d req=%+v", rec6.Code, payinStub.lastVoidReq)
+	}
+
+	// 6. P1-D 批量代付、手动催办、突发解除与失败跟进路由验证
+	req7 := httptest.NewRequest(http.MethodGet, "/v1/payout/batches?batch_no=PB2612120001&currency=USD&status=3", nil)
+	rec7 := httptest.NewRecorder()
+	rt.ServeHTTP(rec7, req7.WithContext(adminauth.WithAdminContext(req7.Context(), adminCtx)))
+	if rec7.Code != http.StatusOK || payoutStub.lastListBatchesReq == nil || payoutStub.lastListBatchesReq.BatchNo != "PB2612120001" {
+		t.Fatalf("GET /v1/payout/batches failed: status=%d req=%+v", rec7.Code, payoutStub.lastListBatchesReq)
+	}
+
+	req8 := httptest.NewRequest(http.MethodPost, "/v1/payout/batches", bytes.NewBufferString(`{"merchant_id":1001,"currency":"USD","auto_execute":true,"items":[{"method_code":"PIX","apply_amount":"50.00","account_no":"a@b.com","account_name":"Alice"}]}`))
+	rec8 := httptest.NewRecorder()
+	rt.ServeHTTP(rec8, req8.WithContext(adminauth.WithAdminContext(req8.Context(), adminCtx)))
+	if rec8.Code != http.StatusOK || payoutStub.lastCreateBatchReq == nil || len(payoutStub.lastCreateBatchReq.Items) != 1 || payoutStub.lastCreateBatchReq.OperatorId != 8001 {
+		t.Fatalf("POST /v1/payout/batches failed: status=%d req=%+v", rec8.Code, payoutStub.lastCreateBatchReq)
+	}
+
+	req9 := httptest.NewRequest(http.MethodGet, "/v1/payout/batches/PB2612120001?page=1&page_size=20", nil)
+	rec9 := httptest.NewRecorder()
+	rt.ServeHTTP(rec9, req9.WithContext(adminauth.WithAdminContext(req9.Context(), adminCtx)))
+	if rec9.Code != http.StatusOK || payoutStub.lastGetBatchReq == nil || payoutStub.lastGetBatchReq.BatchNo != "PB2612120001" {
+		t.Fatalf("GET /v1/payout/batches/:batch_no failed: status=%d", rec9.Code)
+	}
+
+	req10 := httptest.NewRequest(http.MethodPost, "/v1/payout/batches/PB2612120001/operate", bytes.NewBufferString(`{"action":"approve","reason":"ok"}`))
+	rec10 := httptest.NewRecorder()
+	rt.ServeHTTP(rec10, req10.WithContext(adminauth.WithAdminContext(req10.Context(), adminCtx)))
+	if rec10.Code != http.StatusOK || payoutStub.lastOperateBatchReq == nil || payoutStub.lastOperateBatchReq.Action != "approve" {
+		t.Fatalf("POST /v1/payout/batches/:batch_no/operate failed: status=%d", rec10.Code)
+	}
+
+	req11 := httptest.NewRequest(http.MethodPost, "/v1/payout/confirms/CF2612120001/remind", bytes.NewBufferString(`{"note":"urgent"}`))
+	rec11 := httptest.NewRecorder()
+	rt.ServeHTTP(rec11, req11.WithContext(adminauth.WithAdminContext(req11.Context(), adminCtx)))
+	if rec11.Code != http.StatusOK || payoutStub.lastRemindReq == nil || payoutStub.lastRemindReq.ConfirmNo != "CF2612120001" {
+		t.Fatalf("POST /v1/payout/confirms/:confirm_no/remind failed: status=%d", rec11.Code)
+	}
+
+	req12 := httptest.NewRequest(http.MethodPost, "/v1/payout/policies/42/release-burst", bytes.NewBufferString(`{"reason":"verified normal traffic"}`))
+	rec12 := httptest.NewRecorder()
+	rt.ServeHTTP(rec12, req12.WithContext(adminauth.WithAdminContext(req12.Context(), adminCtx)))
+	if rec12.Code != http.StatusOK || payoutStub.lastReleaseBurstReq == nil || payoutStub.lastReleaseBurstReq.PolicyId != 42 {
+		t.Fatalf("POST /v1/payout/policies/:id/release-burst failed: status=%d", rec12.Code)
+	}
+
+	req13 := httptest.NewRequest(http.MethodPut, "/v1/payout/create-fails/CF_FAIL_01", bytes.NewBufferString(`{"handle_status":2,"handle_remark":"fixed"}`))
+	rec13 := httptest.NewRecorder()
+	rt.ServeHTTP(rec13, req13.WithContext(adminauth.WithAdminContext(req13.Context(), adminCtx)))
+	if rec13.Code != http.StatusOK || payoutStub.lastUpdateFailReq == nil || payoutStub.lastUpdateFailReq.FailNo != "CF_FAIL_01" || payoutStub.lastUpdateFailReq.HandleStatus != 2 {
+		t.Fatalf("PUT /v1/payout/create-fails/:fail_no failed: status=%d", rec13.Code)
 	}
 }

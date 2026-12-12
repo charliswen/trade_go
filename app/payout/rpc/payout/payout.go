@@ -18,18 +18,24 @@ type (
 	ApproveConfirmResp                = pb.ApproveConfirmResp
 	CancelPayoutOrderReq              = pb.CancelPayoutOrderReq
 	CancelPayoutOrderResp             = pb.CancelPayoutOrderResp
+	CreatePayoutBatchReq              = pb.CreatePayoutBatchReq
+	CreatePayoutBatchResp             = pb.CreatePayoutBatchResp
 	CreatePayoutMerchantKeyReq        = pb.CreatePayoutMerchantKeyReq
 	CreatePayoutMerchantKeyResp       = pb.CreatePayoutMerchantKeyResp
 	CreatePayoutOrderReq              = pb.CreatePayoutOrderReq
 	CreatePayoutOrderResp             = pb.CreatePayoutOrderResp
 	DeletePayoutMerchantIPReq         = pb.DeletePayoutMerchantIPReq
 	DeletePayoutMerchantIPResp        = pb.DeletePayoutMerchantIPResp
+	GetPayoutBatchReq                 = pb.GetPayoutBatchReq
+	GetPayoutBatchResp                = pb.GetPayoutBatchResp
 	GetPayoutOrderReq                 = pb.GetPayoutOrderReq
 	GetPayoutOrderResp                = pb.GetPayoutOrderResp
 	GetPayoutReceiptReq               = pb.GetPayoutReceiptReq
 	GetPayoutReceiptResp              = pb.GetPayoutReceiptResp
 	HandleChannelCallbackReq          = pb.HandleChannelCallbackReq
 	HandleChannelCallbackResp         = pb.HandleChannelCallbackResp
+	ListPayoutBatchesReq              = pb.ListPayoutBatchesReq
+	ListPayoutBatchesResp             = pb.ListPayoutBatchesResp
 	ListPayoutConfirmsReq             = pb.ListPayoutConfirmsReq
 	ListPayoutConfirmsResp            = pb.ListPayoutConfirmsResp
 	ListPayoutCreateFailsReq          = pb.ListPayoutCreateFailsReq
@@ -52,7 +58,12 @@ type (
 	ListPayoutOrdersResp              = pb.ListPayoutOrdersResp
 	ListPayoutPartialRefundsReq       = pb.ListPayoutPartialRefundsReq
 	ListPayoutPartialRefundsResp      = pb.ListPayoutPartialRefundsResp
+	OperatePayoutBatchReq             = pb.OperatePayoutBatchReq
+	OperatePayoutBatchResp            = pb.OperatePayoutBatchResp
 	PayoutAuthKeyMaterial             = pb.PayoutAuthKeyMaterial
+	PayoutBatchInfo                   = pb.PayoutBatchInfo
+	PayoutBatchItemInput              = pb.PayoutBatchItemInput
+	PayoutBatchItemResult             = pb.PayoutBatchItemResult
 	PayoutConfirmInfo                 = pb.PayoutConfirmInfo
 	PayoutCreateFailInfo              = pb.PayoutCreateFailInfo
 	PayoutFeeRuleInfo                 = pb.PayoutFeeRuleInfo
@@ -66,10 +77,16 @@ type (
 	PayoutPartialRefundInfo           = pb.PayoutPartialRefundInfo
 	ProcessPartialRefundReq           = pb.ProcessPartialRefundReq
 	ProcessPartialRefundResp          = pb.ProcessPartialRefundResp
+	ReleaseBurstHoldReq               = pb.ReleaseBurstHoldReq
+	ReleaseBurstHoldResp              = pb.ReleaseBurstHoldResp
+	RemindPayoutConfirmReq            = pb.RemindPayoutConfirmReq
+	RemindPayoutConfirmResp           = pb.RemindPayoutConfirmResp
 	ResolvePayoutAPIAuthReq           = pb.ResolvePayoutAPIAuthReq
 	ResolvePayoutAPIAuthResp          = pb.ResolvePayoutAPIAuthResp
 	SyncPayoutOrderReq                = pb.SyncPayoutOrderReq
 	SyncPayoutOrderResp               = pb.SyncPayoutOrderResp
+	UpdatePayoutCreateFailReq         = pb.UpdatePayoutCreateFailReq
+	UpdatePayoutCreateFailResp        = pb.UpdatePayoutCreateFailResp
 	UpdatePayoutMerchantKeyStatusReq  = pb.UpdatePayoutMerchantKeyStatusReq
 	UpdatePayoutMerchantKeyStatusResp = pb.UpdatePayoutMerchantKeyStatusResp
 	UpdatePayoutNotifyStatusReq       = pb.UpdatePayoutNotifyStatusReq
@@ -100,6 +117,14 @@ type (
 		ListPayoutConfirms(ctx context.Context, in *ListPayoutConfirmsReq, opts ...grpc.CallOption) (*ListPayoutConfirmsResp, error)
 		ListPayoutPartialRefunds(ctx context.Context, in *ListPayoutPartialRefundsReq, opts ...grpc.CallOption) (*ListPayoutPartialRefundsResp, error)
 		ListPayoutCreateFails(ctx context.Context, in *ListPayoutCreateFailsReq, opts ...grpc.CallOption) (*ListPayoutCreateFailsResp, error)
+		UpdatePayoutCreateFail(ctx context.Context, in *UpdatePayoutCreateFailReq, opts ...grpc.CallOption) (*UpdatePayoutCreateFailResp, error)
+		// 批量代付、手动催办与突发挂起解除
+		CreatePayoutBatch(ctx context.Context, in *CreatePayoutBatchReq, opts ...grpc.CallOption) (*CreatePayoutBatchResp, error)
+		ListPayoutBatches(ctx context.Context, in *ListPayoutBatchesReq, opts ...grpc.CallOption) (*ListPayoutBatchesResp, error)
+		GetPayoutBatch(ctx context.Context, in *GetPayoutBatchReq, opts ...grpc.CallOption) (*GetPayoutBatchResp, error)
+		OperatePayoutBatch(ctx context.Context, in *OperatePayoutBatchReq, opts ...grpc.CallOption) (*OperatePayoutBatchResp, error)
+		RemindPayoutConfirm(ctx context.Context, in *RemindPayoutConfirmReq, opts ...grpc.CallOption) (*RemindPayoutConfirmResp, error)
+		ReleaseBurstHold(ctx context.Context, in *ReleaseBurstHoldReq, opts ...grpc.CallOption) (*ReleaseBurstHoldResp, error)
 		// 代付接入安全管理
 		ListPayoutMerchantKeys(ctx context.Context, in *ListPayoutMerchantKeysReq, opts ...grpc.CallOption) (*ListPayoutMerchantKeysResp, error)
 		CreatePayoutMerchantKey(ctx context.Context, in *CreatePayoutMerchantKeyReq, opts ...grpc.CallOption) (*CreatePayoutMerchantKeyResp, error)
@@ -199,6 +224,42 @@ func (m *defaultPayout) ListPayoutPartialRefunds(ctx context.Context, in *ListPa
 func (m *defaultPayout) ListPayoutCreateFails(ctx context.Context, in *ListPayoutCreateFailsReq, opts ...grpc.CallOption) (*ListPayoutCreateFailsResp, error) {
 	client := pb.NewPayoutClient(m.cli.Conn())
 	return client.ListPayoutCreateFails(ctx, in, opts...)
+}
+
+func (m *defaultPayout) UpdatePayoutCreateFail(ctx context.Context, in *UpdatePayoutCreateFailReq, opts ...grpc.CallOption) (*UpdatePayoutCreateFailResp, error) {
+	client := pb.NewPayoutClient(m.cli.Conn())
+	return client.UpdatePayoutCreateFail(ctx, in, opts...)
+}
+
+// 批量代付、手动催办与突发挂起解除
+func (m *defaultPayout) CreatePayoutBatch(ctx context.Context, in *CreatePayoutBatchReq, opts ...grpc.CallOption) (*CreatePayoutBatchResp, error) {
+	client := pb.NewPayoutClient(m.cli.Conn())
+	return client.CreatePayoutBatch(ctx, in, opts...)
+}
+
+func (m *defaultPayout) ListPayoutBatches(ctx context.Context, in *ListPayoutBatchesReq, opts ...grpc.CallOption) (*ListPayoutBatchesResp, error) {
+	client := pb.NewPayoutClient(m.cli.Conn())
+	return client.ListPayoutBatches(ctx, in, opts...)
+}
+
+func (m *defaultPayout) GetPayoutBatch(ctx context.Context, in *GetPayoutBatchReq, opts ...grpc.CallOption) (*GetPayoutBatchResp, error) {
+	client := pb.NewPayoutClient(m.cli.Conn())
+	return client.GetPayoutBatch(ctx, in, opts...)
+}
+
+func (m *defaultPayout) OperatePayoutBatch(ctx context.Context, in *OperatePayoutBatchReq, opts ...grpc.CallOption) (*OperatePayoutBatchResp, error) {
+	client := pb.NewPayoutClient(m.cli.Conn())
+	return client.OperatePayoutBatch(ctx, in, opts...)
+}
+
+func (m *defaultPayout) RemindPayoutConfirm(ctx context.Context, in *RemindPayoutConfirmReq, opts ...grpc.CallOption) (*RemindPayoutConfirmResp, error) {
+	client := pb.NewPayoutClient(m.cli.Conn())
+	return client.RemindPayoutConfirm(ctx, in, opts...)
+}
+
+func (m *defaultPayout) ReleaseBurstHold(ctx context.Context, in *ReleaseBurstHoldReq, opts ...grpc.CallOption) (*ReleaseBurstHoldResp, error) {
+	client := pb.NewPayoutClient(m.cli.Conn())
+	return client.ReleaseBurstHold(ctx, in, opts...)
 }
 
 // 代付接入安全管理

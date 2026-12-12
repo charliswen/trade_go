@@ -183,6 +183,22 @@ func (l *CreatePayoutOrderLogic) CreatePayoutOrder(in *pb.CreatePayoutOrderReq) 
 	requireConfirm := false
 
 	if policy != nil {
+		if in.IsUnclaimed && policy.UnclaimedEnabled != 1 {
+			reason := "unclaimed payout link mode is disabled by merchant payout policy"
+			recordCreateFail(l.ctx, l.svcCtx, &model.TPayoutCreateFail{
+				MerchantId:      int64(merchantID),
+				MerchantNo:      merchantNo,
+				MerchantOrderNo: merchantOrderNo,
+				MethodCode:      methodCode,
+				Currency:        currency,
+				Amount:          applyAmt,
+				HasValidAmount:  1,
+				FailStage:       int64(statemachine.FailStageMerchantCheck),
+				StdErrorCode:    "UNCLAIMED_PAYOUT_DISABLED",
+				FailReason:      reason,
+			})
+			return nil, status.Error(codes.PermissionDenied, reason)
+		}
 		if policy.DeductMode == int64(statemachine.DeductModeInternal) {
 			deductMode = statemachine.DeductModeInternal
 		}
@@ -208,13 +224,22 @@ func (l *CreatePayoutOrderLogic) CreatePayoutOrder(in *pb.CreatePayoutOrderReq) 
 		if policy.ConfirmTimeoutMin > 0 {
 			confirmTimeoutMin = policy.ConfirmTimeoutMin
 		}
+		// 短时突发订单量检测：窗口内代付笔数达到阈值时，自动置位 burst_hold_active=1 挂起后续订单待二次确认
+		burstTriggered := policy.BurstHoldActive == 1
+		if !burstTriggered && policy.BurstWindowSec > 0 && policy.BurstCountThreshold > 0 {
+			if l.detectAndActivateBurstHold(policy, merchantID) {
+				burstTriggered = true
+			}
+		}
 		if confirmThreshold.IsPositive() && applyAmt.GreaterThanOrEqual(confirmThreshold) {
 			requireConfirm = true
 			confirmReason = 1 // 1: 单笔金额超阈值
-		} else if policy.BurstHoldActive == 1 {
+		} else if burstTriggered {
 			requireConfirm = true
 			confirmReason = 2 // 2: 短时订单量突发挂起
 		}
+	} else if in.IsUnclaimed {
+		return nil, status.Error(codes.PermissionDenied, "unclaimed payout link mode requires merchant payout policy enabled")
 	}
 
 	// 4.5 终端用户编号校验与转换（默认必填；老商户策略显式开启 allow_empty_member_id 时按收款账号生成脱敏兜底号）
@@ -438,20 +463,23 @@ func (l *CreatePayoutOrderLogic) CreatePayoutOrder(in *pb.CreatePayoutOrderReq) 
 		return nil, status.Errorf(codes.FailedPrecondition, "no available payout route: %s", reason)
 	}
 
-	// 7. 核算商户代付手续费、外扣/内扣分拆与通道成本快照
+	// 7. 核算商户代付手续费（含日/月累计量阶梯）、外扣/内扣分拆与通道成本快照
 	primary := routeResp.Candidates[0]
+	dailyVol, monthlyVol := l.queryMerchantPayoutVolumes(merchantID, currency)
 	feeRules, _ := loadActiveFeeRules(l.ctx, l.svcCtx, fee.ScenePayoutSuccess)
 	feeRes := fee.Calculate(fee.CalcInput{
-		FeeScene:     fee.ScenePayoutSuccess,
-		MerchantID:   merchantID,
-		AppID:        in.AppId,
-		BusinessType: businessType,
-		GroupIDs:     groupIDs,
-		MethodCode:   methodCode,
-		CountryCode:  countryCode,
-		Currency:     currency,
-		ChannelCode:  primary.ChannelCode,
-		Amount:       applyAmt,
+		FeeScene:      fee.ScenePayoutSuccess,
+		MerchantID:    merchantID,
+		AppID:         in.AppId,
+		BusinessType:  businessType,
+		GroupIDs:      groupIDs,
+		MethodCode:    methodCode,
+		CountryCode:   countryCode,
+		Currency:      currency,
+		ChannelCode:   primary.ChannelCode,
+		Amount:        applyAmt,
+		DailyVolume:   dailyVol.Add(applyAmt),
+		MonthlyVolume: monthlyVol.Add(applyAmt),
 	}, feeRules)
 
 	deductPlan, err := statemachine.ComputeDeductPlan(deductMode, applyAmt, feeRes.FeeAmount)
@@ -460,6 +488,39 @@ func (l *CreatePayoutOrderLogic) CreatePayoutOrder(in *pb.CreatePayoutOrderReq) 
 	}
 	channelCostFee := l.estimateChannelCost(primary.ChannelCode, primary.ChannelAccountId, primary.ProductId, currency, deductPlan.PayeeReceiveAmount)
 	platformProfit := money.RoundAmount(feeRes.FeeAmount.Sub(channelCostFee))
+
+	// 7.5 可用余额比例上限风控校验（policy.balance_ratio_limit < 1 时限制单笔实扣不得超过可用余额指定比例，防盗刷掏空账户）
+	if policy != nil && policy.BalanceRatioLimit.IsPositive() && policy.BalanceRatioLimit.LessThan(decimal.NewFromInt(1)) && l.svcCtx.LedgerRpc != nil {
+		accResp, accErr := l.svcCtx.LedgerRpc.GetAccount(l.ctx, &ledgerpb.GetAccountReq{
+			OwnerType:      1, // 1: 商户
+			OwnerId:        merchantID,
+			Currency:       currency,
+			AccountSubType: "MAIN",
+		})
+		if accErr == nil && accResp != nil && accResp.Account != nil {
+			if avail, pErr := money.Parse(accResp.Account.AvailableBalance); pErr == nil && avail.IsPositive() {
+				maxAllowed := money.RoundAmount(avail.Mul(policy.BalanceRatioLimit))
+				if deductPlan.ActualDeductAmount.GreaterThan(maxAllowed) {
+					reason := fmt.Sprintf("payout deduct amount %s exceeds balance_ratio_limit (%s of available %s = %s)",
+						deductPlan.ActualDeductAmount.String(), policy.BalanceRatioLimit.String(), avail.String(), maxAllowed.String())
+					recordCreateFail(l.ctx, l.svcCtx, &model.TPayoutCreateFail{
+						MerchantId:      int64(merchantID),
+						MerchantNo:      merchantNo,
+						MerchantOrderNo: merchantOrderNo,
+						OrderNo:         orderNo,
+						MethodCode:      methodCode,
+						Currency:        currency,
+						Amount:          applyAmt,
+						HasValidAmount:  1,
+						FailStage:       int64(statemachine.FailStageRiskReject),
+						StdErrorCode:    "BALANCE_RATIO_LIMIT_EXCEEDED",
+						FailReason:      reason,
+					})
+					return nil, status.Error(codes.FailedPrecondition, reason)
+				}
+			}
+		}
+	}
 
 	// 8. 资金安全铁律：先在账务域强一致预冻结（available -> frozen），冻结失败绝不派发上游！
 	freezeResp, err := l.svcCtx.LedgerRpc.FreezeForPayout(l.ctx, &ledgerpb.FreezeForPayoutReq{
@@ -515,6 +576,7 @@ func (l *CreatePayoutOrderLogic) CreatePayoutOrder(in *pb.CreatePayoutOrderReq) 
 		BusinessType:        businessType,
 		AppId:               int64(in.AppId),
 		MerchantOrderNo:     merchantOrderNo,
+		BatchNo:             truncateStr(strings.TrimSpace(in.BatchNo), 64),
 		OrderFrom:           orderFrom,
 		MethodCode:          methodCode,
 		CountryCode:         countryCode,
@@ -543,6 +605,7 @@ func (l *CreatePayoutOrderLogic) CreatePayoutOrder(in *pb.CreatePayoutOrderReq) 
 		PayeeName:           accountName,
 		PayeePhone:          resolvedProfile.Phone,
 		PayeeEmail:          resolvedProfile.Email,
+		IsUnclaimed:         boolToInt64(in.IsUnclaimed),
 		ChannelCode:         primary.ChannelCode,
 		AccountCode:         primary.AccountCode,
 		ChannelProductId:    int64(primary.ProductId),
@@ -793,7 +856,89 @@ func (l *CreatePayoutOrderLogic) validateMerchantProduct(merchantID, appID uint6
 	if best.MaxAmount.IsPositive() && amt.GreaterThan(best.MaxAmount) {
 		return status.Errorf(codes.InvalidArgument, "apply_amount %s exceeds merchant max_amount %s", amt.String(), best.MaxAmount.String())
 	}
+	// 商户日代付总额上限校验（UTC 自然日累计，排除已失败与已取消订单）
+	if best.DailyLimit.IsPositive() {
+		dayStart := time.Now().UTC().Truncate(24 * time.Hour)
+		var usedRaw sql.NullString
+		qErr := l.svcCtx.DB.QueryRowCtx(l.ctx, &usedRaw,
+			"SELECT COALESCE(SUM(`apply_amount`), 0) FROM `t_payout_order` WHERE `merchant_id` = ? AND `method_code` = ? AND `currency` = ? AND `status` NOT IN (6, 7) AND `created_at` >= ?",
+			merchantID, methodCode, currency, dayStart,
+		)
+		if qErr == nil && usedRaw.Valid {
+			if usedAmt, pErr := money.Parse(usedRaw.String); pErr == nil {
+				if usedAmt.Add(amt).GreaterThan(best.DailyLimit) {
+					return status.Errorf(codes.FailedPrecondition,
+						"merchant daily payout limit exceeded: used=%s + current=%s > daily_limit=%s (%s)",
+						usedAmt.String(), amt.String(), best.DailyLimit.String(), currency)
+				}
+			}
+		}
+	}
 	return nil
+}
+
+// detectAndActivateBurstHold 检测商户在 burst_window_sec 秒窗口内的代付笔数是否触及短时突发阈值；
+// 若命中则自动置位 burst_hold_active=1 并写 Outbox 告警事件，持续拦截后续订单进入二次确认直至人工解除。
+func (l *CreatePayoutOrderLogic) detectAndActivateBurstHold(policy *model.TPayoutMerchantPolicy, merchantID uint64) bool {
+	if policy == nil || policy.BurstWindowSec <= 0 || policy.BurstCountThreshold <= 0 {
+		return false
+	}
+	since := time.Now().UTC().Add(-time.Duration(policy.BurstWindowSec) * time.Second)
+	var cnt int64
+	if err := l.svcCtx.DB.QueryRowCtx(l.ctx, &cnt,
+		"SELECT COUNT(1) FROM `t_payout_order` WHERE `merchant_id` = ? AND `status` NOT IN (6, 7) AND `created_at` >= ?",
+		merchantID, since,
+	); err != nil {
+		return false
+	}
+	// 当前正在创建的这笔加上窗口内已有笔数达到阈值即触发突发挂起
+	if cnt+1 < policy.BurstCountThreshold {
+		return false
+	}
+	policy.BurstHoldActive = 1
+	_ = l.svcCtx.MerchantPolicyModel.Update(l.ctx, policy)
+	writePayoutOutbox(l.ctx, l.svcCtx, "trade.payout.burst_hold_triggered", fmt.Sprintf("M%d", merchantID), map[string]any{
+		"policy_id":             policy.Id,
+		"merchant_id":           merchantID,
+		"currency":              policy.Currency,
+		"burst_window_sec":      policy.BurstWindowSec,
+		"burst_count_threshold": policy.BurstCountThreshold,
+		"observed_count":        cnt + 1,
+		"occurred_at":           time.Now().UTC().Format(time.RFC3339Nano),
+	})
+	return true
+}
+
+// queryMerchantPayoutVolumes 查询商户当日（UTC）与当月（UTC）同币种有效代付累计金额，供阶梯计费（TierType=2/3）匹配。
+func (l *CreatePayoutOrderLogic) queryMerchantPayoutVolumes(merchantID uint64, currency string) (daily, monthly decimal.Decimal) {
+	now := time.Now().UTC()
+	dayStart := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
+	monthStart := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC)
+	var dayRaw, monthRaw sql.NullString
+	if err := l.svcCtx.DB.QueryRowCtx(l.ctx, &dayRaw,
+		"SELECT COALESCE(SUM(`apply_amount`), 0) FROM `t_payout_order` WHERE `merchant_id` = ? AND `currency` = ? AND `status` NOT IN (6, 7) AND `created_at` >= ?",
+		merchantID, currency, dayStart,
+	); err == nil && dayRaw.Valid {
+		if v, pErr := money.Parse(dayRaw.String); pErr == nil {
+			daily = v
+		}
+	}
+	if err := l.svcCtx.DB.QueryRowCtx(l.ctx, &monthRaw,
+		"SELECT COALESCE(SUM(`apply_amount`), 0) FROM `t_payout_order` WHERE `merchant_id` = ? AND `currency` = ? AND `status` NOT IN (6, 7) AND `created_at` >= ?",
+		merchantID, currency, monthStart,
+	); err == nil && monthRaw.Valid {
+		if v, pErr := money.Parse(monthRaw.String); pErr == nil {
+			monthly = v
+		}
+	}
+	return daily, monthly
+}
+
+func boolToInt64(b bool) int64 {
+	if b {
+		return 1
+	}
+	return 0
 }
 
 func (l *CreatePayoutOrderLogic) findMerchantPolicy(merchantID, appID uint64, currency string) *model.TPayoutMerchantPolicy {

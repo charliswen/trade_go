@@ -364,7 +364,76 @@ func RunPayoutCompensationBatch(ctx context.Context, svcCtx *svc.ServiceContext,
 			}
 		}
 	}
+
+	// 5. 二次确认定时催办巡检：按商户策略 confirm_remind_1_min / confirm_remind_2_min 自动发送首次与二次催办事件
+	runPayoutConfirmReminders(ctx, svcCtx, batchSize)
+
 	return settled, notified, timedOut
+}
+
+// runPayoutConfirmReminders 扫描待确认代付单，按策略配置的首次/二次催办间隔递增 remind_count 并写入催办 Outbox 事件。
+func runPayoutConfirmReminders(ctx context.Context, svcCtx *svc.ServiceContext, batchSize int) int {
+	if svcCtx == nil || svcCtx.DB == nil || svcCtx.ConfirmModel == nil {
+		return 0
+	}
+	var confirmIDs []int64
+	if err := svcCtx.DB.QueryRowsCtx(ctx, &confirmIDs,
+		"SELECT `id` FROM `t_payout_confirm` WHERE `status` = ? AND `remind_count` < 2 ORDER BY `created_at` ASC LIMIT ?",
+		statemachine.ConfirmStatusPending, batchSize,
+	); err != nil || len(confirmIDs) == 0 {
+		return 0
+	}
+
+	now := time.Now().UTC().Truncate(time.Second)
+	reminded := 0
+	for _, id := range confirmIDs {
+		if ctx.Err() != nil {
+			return reminded
+		}
+		cf, err := svcCtx.ConfirmModel.FindOne(ctx, id)
+		if err != nil || cf == nil || int32(cf.Status) != statemachine.ConfirmStatusPending || cf.RemindCount >= 2 {
+			continue
+		}
+		// 读取商户策略催办阈值（默认 10 分钟首次、20 分钟二次）
+		remind1Min, remind2Min := int64(10), int64(20)
+		if svcCtx.MerchantPolicyModel != nil {
+			if p, pErr := svcCtx.MerchantPolicyModel.FindOneByMerchantIdAppIdCurrency(ctx, cf.MerchantId, 0, cf.Currency); pErr == nil && p != nil {
+				remind1Min, remind2Min = p.ConfirmRemind1Min, p.ConfirmRemind2Min
+			} else if p, pErr := svcCtx.MerchantPolicyModel.FindOneByMerchantIdAppIdCurrency(ctx, cf.MerchantId, 0, ""); pErr == nil && p != nil {
+				remind1Min, remind2Min = p.ConfirmRemind1Min, p.ConfirmRemind2Min
+			}
+		}
+		elapsedMin := int64(now.Sub(cf.CreatedAt.UTC()).Minutes())
+		nextCount := int64(0)
+		if cf.RemindCount == 0 && remind1Min > 0 && elapsedMin >= remind1Min {
+			nextCount = 1
+		} else if cf.RemindCount == 1 && remind2Min > 0 && elapsedMin >= remind2Min {
+			nextCount = 2
+		}
+		if nextCount == 0 {
+			continue
+		}
+		cf.RemindCount = nextCount
+		cf.LastRemindedAt = sql.NullTime{Time: now, Valid: true}
+		if updErr := svcCtx.ConfirmModel.Update(ctx, cf); updErr != nil {
+			continue
+		}
+		writePayoutOutbox(ctx, svcCtx, "trade.payout.confirm_reminded", cf.ConfirmNo, map[string]any{
+			"confirm_no":        cf.ConfirmNo,
+			"order_no":          cf.OrderNo,
+			"merchant_id":       cf.MerchantId,
+			"merchant_no":       cf.MerchantNo,
+			"currency":          cf.Currency,
+			"amount":            cf.Amount.String(),
+			"confirm_reason":    cf.ConfirmReason,
+			"allowed_approvers": cf.AllowedApprovers,
+			"remind_count":      cf.RemindCount,
+			"trigger":           "scheduled",
+			"reminded_at":       now.Format(time.RFC3339),
+		})
+		reminded++
+	}
+	return reminded
 }
 
 // StartPayoutMaintenanceLoop 启动 payout-rpc 后台自愈补偿循环，周期执行漏结算补单、漏通知补推与二次确认超时解冻。

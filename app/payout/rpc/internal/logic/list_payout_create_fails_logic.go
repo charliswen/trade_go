@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/zeromicro/go-zero/core/logx"
 	"google.golang.org/grpc/codes"
@@ -67,24 +66,8 @@ func (l *ListPayoutCreateFailsLogic) ListPayoutCreateFails(in *pb.ListPayoutCrea
 		return nil, status.Errorf(codes.Internal, "list payout create fails: %v", err)
 	}
 	items := make([]*pb.PayoutCreateFailInfo, 0, len(rows))
-	for _, r := range rows {
-		items = append(items, &pb.PayoutCreateFailInfo{
-			Id:              uint64(r.Id),
-			FailNo:          r.FailNo,
-			MerchantId:      uint64(r.MerchantId),
-			MerchantNo:      r.MerchantNo,
-			MerchantOrderNo: r.MerchantOrderNo,
-			OrderNo:         r.OrderNo,
-			MethodCode:      r.MethodCode,
-			Currency:        r.Currency,
-			Amount:          r.Amount.String(),
-			ChannelCode:     r.ChannelCode,
-			FailStage:       int32(r.FailStage),
-			StdErrorCode:    r.StdErrorCode,
-			RawErrorCode:    r.RawErrorCode,
-			FailReason:      r.FailReason,
-			CreatedAt:       r.CreatedAt.UTC().Format(time.RFC3339),
-		})
+	for i := range rows {
+		items = append(items, payoutCreateFailToPB(&rows[i]))
 	}
 	return &pb.ListPayoutCreateFailsResp{Total: total, Items: items}, nil
 }

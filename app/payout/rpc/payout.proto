@@ -95,6 +95,8 @@ message CreatePayoutOrderReq {
   string payee_street1 = 34;
   string payee_postal_code = 35;
   string payee_birthday = 36;
+  string batch_no = 37;    // 所属批量代付批次号（PB...，单笔为空）
+  bool is_unclaimed = 38;  // 是否以待领取链接模式发起（需商户策略 unclaimed_enabled=true）
 }
 
 message CreatePayoutOrderResp {
@@ -269,6 +271,8 @@ message PayoutConfirmInfo {
   string reject_reason = 11;
   string expire_at = 12;
   string created_at = 13;
+  int32 remind_count = 14;     // 已催办提醒次数
+  string last_reminded_at = 15;// 最近一次催办时间（RFC3339）
 }
 
 message ListPayoutConfirmsReq {
@@ -333,6 +337,10 @@ message PayoutCreateFailInfo {
   string raw_error_code = 13;
   string fail_reason = 14;
   string created_at = 15;
+  int32 handle_status = 16;   // 运营处理状态（0:待跟进 1:处理中 2:已解决）
+  string handle_remark = 17;  // 处置备注
+  uint64 handler_id = 18;     // 处理人 ID
+  string handled_at = 19;     // 处理时间（RFC3339）
 }
 
 message ListPayoutCreateFailsReq {
@@ -746,6 +754,152 @@ message UpdatePayoutNotifyStatusResp {
   bool updated = 1;
 }
 
+// ============================================================================
+// 批量代付（t_payout_batch）、二次确认手动催办、突发解除与失败跟进处置
+// ============================================================================
+
+message PayoutBatchInfo {
+  uint64 id = 1;
+  string batch_no = 2;
+  uint64 merchant_id = 3;
+  string merchant_no = 4;
+  string currency = 5;
+  int64 total_count = 6;
+  string total_amount = 7;
+  int64 success_count = 8;
+  string success_amount = 9;
+  int64 failed_count = 10;
+  int32 status = 11; // 1:校验中; 2:待确认; 3:处理中; 4:已完成; 5:已驳回/失败
+  string file_key = 12;
+  uint64 operator_id = 13;
+  string remark = 14;
+  string created_at = 15;
+  string updated_at = 16;
+}
+
+message PayoutBatchItemInput {
+  string merchant_order_no = 1;
+  string method_code = 2;
+  string country_code = 3;
+  string apply_amount = 4;
+  string payee_type = 5;
+  string bank_code = 6;
+  string bank_name = 7;
+  string account_no = 8;
+  string account_name = 9;
+  string routing_no = 10;
+  string swift_bic = 11;
+  string member_id = 12;
+  string payee_phone = 13;
+  string payee_email = 14;
+  string remark = 15;
+}
+
+message CreatePayoutBatchReq {
+  string trace_id = 1;
+  uint64 merchant_id = 2;
+  string merchant_no = 3;
+  uint64 app_id = 4;
+  string currency = 5;
+  string file_key = 6;
+  string remark = 7;
+  uint64 operator_id = 8;
+  bool auto_execute = 9; // true=校验通过后直接逐笔派发; false=进入待确认(2)待人工审批放行
+  repeated PayoutBatchItemInput items = 10;
+}
+
+message PayoutBatchItemResult {
+  int32 index = 1;
+  string merchant_order_no = 2;
+  string order_no = 3;
+  bool accepted = 4;
+  bool require_confirm = 5;
+  string error_msg = 6;
+}
+
+message CreatePayoutBatchResp {
+  PayoutBatchInfo batch = 1;
+  int64 accepted_count = 2;
+  int64 rejected_count = 3;
+  repeated PayoutBatchItemResult results = 4;
+}
+
+message ListPayoutBatchesReq {
+  int64 page = 1;
+  int64 page_size = 2;
+  uint64 merchant_id = 3;
+  string batch_no = 4;
+  string currency = 5;
+  int32 status = 6;
+  string start_time = 7;
+  string end_time = 8;
+}
+
+message ListPayoutBatchesResp {
+  int64 total = 1;
+  repeated PayoutBatchInfo items = 2;
+}
+
+message GetPayoutBatchReq {
+  string batch_no = 1;
+  int64 page = 2;
+  int64 page_size = 3;
+}
+
+message GetPayoutBatchResp {
+  PayoutBatchInfo batch = 1;
+  int64 orders_total = 2;
+  repeated PayoutOrderInfo orders = 3;
+}
+
+message OperatePayoutBatchReq {
+  string trace_id = 1;
+  string batch_no = 2;
+  string action = 3; // approve | reject | refresh_stats
+  string reason = 4;
+  uint64 operator_id = 5;
+}
+
+message OperatePayoutBatchResp {
+  PayoutBatchInfo batch = 1;
+}
+
+// 运营手动催办待确认代付单（递增 remind_count、更新 last_reminded_at 并写 Outbox 告警）。
+message RemindPayoutConfirmReq {
+  string trace_id = 1;
+  string confirm_no = 2;
+  uint64 operator_id = 3;
+  string note = 4;
+}
+
+message RemindPayoutConfirmResp {
+  PayoutConfirmInfo confirm = 1;
+}
+
+// 解除商户短时突发挂起状态（burst_hold_active 1 -> 0，并记录 burst_released_at）。
+message ReleaseBurstHoldReq {
+  uint64 policy_id = 1;
+  uint64 merchant_id = 2;
+  uint64 operator_id = 3;
+  string reason = 4;
+}
+
+message ReleaseBurstHoldResp {
+  PayoutMerchantPolicyInfo policy = 1;
+}
+
+// 运营更新代付下单失败记录的跟进状态与处置备注（t_payout_create_fail）。
+message UpdatePayoutCreateFailReq {
+  string fail_no = 1;
+  int32 handle_status = 2; // 0:待跟进; 1:处理中; 2:已解决
+  string handle_remark = 3;
+  uint64 handler_id = 4;
+}
+
+message UpdatePayoutCreateFailResp {
+  PayoutCreateFailInfo item = 1;
+}
+
 service Payout {
   rpc CreatePayoutOrder(CreatePayoutOrderReq) returns (CreatePayoutOrderResp);
   rpc GetPayoutOrder(GetPayoutOrderReq) returns (GetPayoutOrderResp);
@@ -761,6 +915,15 @@ service Payout {
   rpc ListPayoutConfirms(ListPayoutConfirmsReq) returns (ListPayoutConfirmsResp);
   rpc ListPayoutPartialRefunds(ListPayoutPartialRefundsReq) returns (ListPayoutPartialRefundsResp);
   rpc ListPayoutCreateFails(ListPayoutCreateFailsReq) returns (ListPayoutCreateFailsResp);
+  rpc UpdatePayoutCreateFail(UpdatePayoutCreateFailReq) returns (UpdatePayoutCreateFailResp);
+
+  // 批量代付、手动催办与突发挂起解除
+  rpc CreatePayoutBatch(CreatePayoutBatchReq) returns (CreatePayoutBatchResp);
+  rpc ListPayoutBatches(ListPayoutBatchesReq) returns (ListPayoutBatchesResp);
+  rpc GetPayoutBatch(GetPayoutBatchReq) returns (GetPayoutBatchResp);
+  rpc OperatePayoutBatch(OperatePayoutBatchReq) returns (OperatePayoutBatchResp);
+  rpc RemindPayoutConfirm(RemindPayoutConfirmReq) returns (RemindPayoutConfirmResp);
+  rpc ReleaseBurstHold(ReleaseBurstHoldReq) returns (ReleaseBurstHoldResp);
 
   // 代付接入安全管理
   rpc ListPayoutMerchantKeys(ListPayoutMerchantKeysReq) returns (ListPayoutMerchantKeysResp);

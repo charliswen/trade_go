@@ -33,6 +33,13 @@ const (
 	Payout_ListPayoutConfirms_FullMethodName            = "/payout.Payout/ListPayoutConfirms"
 	Payout_ListPayoutPartialRefunds_FullMethodName      = "/payout.Payout/ListPayoutPartialRefunds"
 	Payout_ListPayoutCreateFails_FullMethodName         = "/payout.Payout/ListPayoutCreateFails"
+	Payout_UpdatePayoutCreateFail_FullMethodName        = "/payout.Payout/UpdatePayoutCreateFail"
+	Payout_CreatePayoutBatch_FullMethodName             = "/payout.Payout/CreatePayoutBatch"
+	Payout_ListPayoutBatches_FullMethodName             = "/payout.Payout/ListPayoutBatches"
+	Payout_GetPayoutBatch_FullMethodName                = "/payout.Payout/GetPayoutBatch"
+	Payout_OperatePayoutBatch_FullMethodName            = "/payout.Payout/OperatePayoutBatch"
+	Payout_RemindPayoutConfirm_FullMethodName           = "/payout.Payout/RemindPayoutConfirm"
+	Payout_ReleaseBurstHold_FullMethodName              = "/payout.Payout/ReleaseBurstHold"
 	Payout_ListPayoutMerchantKeys_FullMethodName        = "/payout.Payout/ListPayoutMerchantKeys"
 	Payout_CreatePayoutMerchantKey_FullMethodName       = "/payout.Payout/CreatePayoutMerchantKey"
 	Payout_UpdatePayoutMerchantKeyStatus_FullMethodName = "/payout.Payout/UpdatePayoutMerchantKeyStatus"
@@ -68,6 +75,14 @@ type PayoutClient interface {
 	ListPayoutConfirms(ctx context.Context, in *ListPayoutConfirmsReq, opts ...grpc.CallOption) (*ListPayoutConfirmsResp, error)
 	ListPayoutPartialRefunds(ctx context.Context, in *ListPayoutPartialRefundsReq, opts ...grpc.CallOption) (*ListPayoutPartialRefundsResp, error)
 	ListPayoutCreateFails(ctx context.Context, in *ListPayoutCreateFailsReq, opts ...grpc.CallOption) (*ListPayoutCreateFailsResp, error)
+	UpdatePayoutCreateFail(ctx context.Context, in *UpdatePayoutCreateFailReq, opts ...grpc.CallOption) (*UpdatePayoutCreateFailResp, error)
+	// 批量代付、手动催办与突发挂起解除
+	CreatePayoutBatch(ctx context.Context, in *CreatePayoutBatchReq, opts ...grpc.CallOption) (*CreatePayoutBatchResp, error)
+	ListPayoutBatches(ctx context.Context, in *ListPayoutBatchesReq, opts ...grpc.CallOption) (*ListPayoutBatchesResp, error)
+	GetPayoutBatch(ctx context.Context, in *GetPayoutBatchReq, opts ...grpc.CallOption) (*GetPayoutBatchResp, error)
+	OperatePayoutBatch(ctx context.Context, in *OperatePayoutBatchReq, opts ...grpc.CallOption) (*OperatePayoutBatchResp, error)
+	RemindPayoutConfirm(ctx context.Context, in *RemindPayoutConfirmReq, opts ...grpc.CallOption) (*RemindPayoutConfirmResp, error)
+	ReleaseBurstHold(ctx context.Context, in *ReleaseBurstHoldReq, opts ...grpc.CallOption) (*ReleaseBurstHoldResp, error)
 	// 代付接入安全管理
 	ListPayoutMerchantKeys(ctx context.Context, in *ListPayoutMerchantKeysReq, opts ...grpc.CallOption) (*ListPayoutMerchantKeysResp, error)
 	CreatePayoutMerchantKey(ctx context.Context, in *CreatePayoutMerchantKeyReq, opts ...grpc.CallOption) (*CreatePayoutMerchantKeyResp, error)
@@ -230,6 +245,76 @@ func (c *payoutClient) ListPayoutCreateFails(ctx context.Context, in *ListPayout
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ListPayoutCreateFailsResp)
 	err := c.cc.Invoke(ctx, Payout_ListPayoutCreateFails_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *payoutClient) UpdatePayoutCreateFail(ctx context.Context, in *UpdatePayoutCreateFailReq, opts ...grpc.CallOption) (*UpdatePayoutCreateFailResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdatePayoutCreateFailResp)
+	err := c.cc.Invoke(ctx, Payout_UpdatePayoutCreateFail_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *payoutClient) CreatePayoutBatch(ctx context.Context, in *CreatePayoutBatchReq, opts ...grpc.CallOption) (*CreatePayoutBatchResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CreatePayoutBatchResp)
+	err := c.cc.Invoke(ctx, Payout_CreatePayoutBatch_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *payoutClient) ListPayoutBatches(ctx context.Context, in *ListPayoutBatchesReq, opts ...grpc.CallOption) (*ListPayoutBatchesResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListPayoutBatchesResp)
+	err := c.cc.Invoke(ctx, Payout_ListPayoutBatches_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *payoutClient) GetPayoutBatch(ctx context.Context, in *GetPayoutBatchReq, opts ...grpc.CallOption) (*GetPayoutBatchResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetPayoutBatchResp)
+	err := c.cc.Invoke(ctx, Payout_GetPayoutBatch_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *payoutClient) OperatePayoutBatch(ctx context.Context, in *OperatePayoutBatchReq, opts ...grpc.CallOption) (*OperatePayoutBatchResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(OperatePayoutBatchResp)
+	err := c.cc.Invoke(ctx, Payout_OperatePayoutBatch_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *payoutClient) RemindPayoutConfirm(ctx context.Context, in *RemindPayoutConfirmReq, opts ...grpc.CallOption) (*RemindPayoutConfirmResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RemindPayoutConfirmResp)
+	err := c.cc.Invoke(ctx, Payout_RemindPayoutConfirm_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *payoutClient) ReleaseBurstHold(ctx context.Context, in *ReleaseBurstHoldReq, opts ...grpc.CallOption) (*ReleaseBurstHoldResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ReleaseBurstHoldResp)
+	err := c.cc.Invoke(ctx, Payout_ReleaseBurstHold_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -404,6 +489,14 @@ type PayoutServer interface {
 	ListPayoutConfirms(context.Context, *ListPayoutConfirmsReq) (*ListPayoutConfirmsResp, error)
 	ListPayoutPartialRefunds(context.Context, *ListPayoutPartialRefundsReq) (*ListPayoutPartialRefundsResp, error)
 	ListPayoutCreateFails(context.Context, *ListPayoutCreateFailsReq) (*ListPayoutCreateFailsResp, error)
+	UpdatePayoutCreateFail(context.Context, *UpdatePayoutCreateFailReq) (*UpdatePayoutCreateFailResp, error)
+	// 批量代付、手动催办与突发挂起解除
+	CreatePayoutBatch(context.Context, *CreatePayoutBatchReq) (*CreatePayoutBatchResp, error)
+	ListPayoutBatches(context.Context, *ListPayoutBatchesReq) (*ListPayoutBatchesResp, error)
+	GetPayoutBatch(context.Context, *GetPayoutBatchReq) (*GetPayoutBatchResp, error)
+	OperatePayoutBatch(context.Context, *OperatePayoutBatchReq) (*OperatePayoutBatchResp, error)
+	RemindPayoutConfirm(context.Context, *RemindPayoutConfirmReq) (*RemindPayoutConfirmResp, error)
+	ReleaseBurstHold(context.Context, *ReleaseBurstHoldReq) (*ReleaseBurstHoldResp, error)
 	// 代付接入安全管理
 	ListPayoutMerchantKeys(context.Context, *ListPayoutMerchantKeysReq) (*ListPayoutMerchantKeysResp, error)
 	CreatePayoutMerchantKey(context.Context, *CreatePayoutMerchantKeyReq) (*CreatePayoutMerchantKeyResp, error)
@@ -473,6 +566,27 @@ func (UnimplementedPayoutServer) ListPayoutPartialRefunds(context.Context, *List
 }
 func (UnimplementedPayoutServer) ListPayoutCreateFails(context.Context, *ListPayoutCreateFailsReq) (*ListPayoutCreateFailsResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListPayoutCreateFails not implemented")
+}
+func (UnimplementedPayoutServer) UpdatePayoutCreateFail(context.Context, *UpdatePayoutCreateFailReq) (*UpdatePayoutCreateFailResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpdatePayoutCreateFail not implemented")
+}
+func (UnimplementedPayoutServer) CreatePayoutBatch(context.Context, *CreatePayoutBatchReq) (*CreatePayoutBatchResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method CreatePayoutBatch not implemented")
+}
+func (UnimplementedPayoutServer) ListPayoutBatches(context.Context, *ListPayoutBatchesReq) (*ListPayoutBatchesResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListPayoutBatches not implemented")
+}
+func (UnimplementedPayoutServer) GetPayoutBatch(context.Context, *GetPayoutBatchReq) (*GetPayoutBatchResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetPayoutBatch not implemented")
+}
+func (UnimplementedPayoutServer) OperatePayoutBatch(context.Context, *OperatePayoutBatchReq) (*OperatePayoutBatchResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method OperatePayoutBatch not implemented")
+}
+func (UnimplementedPayoutServer) RemindPayoutConfirm(context.Context, *RemindPayoutConfirmReq) (*RemindPayoutConfirmResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method RemindPayoutConfirm not implemented")
+}
+func (UnimplementedPayoutServer) ReleaseBurstHold(context.Context, *ReleaseBurstHoldReq) (*ReleaseBurstHoldResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method ReleaseBurstHold not implemented")
 }
 func (UnimplementedPayoutServer) ListPayoutMerchantKeys(context.Context, *ListPayoutMerchantKeysReq) (*ListPayoutMerchantKeysResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListPayoutMerchantKeys not implemented")
@@ -788,6 +902,132 @@ func _Payout_ListPayoutCreateFails_Handler(srv interface{}, ctx context.Context,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(PayoutServer).ListPayoutCreateFails(ctx, req.(*ListPayoutCreateFailsReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Payout_UpdatePayoutCreateFail_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdatePayoutCreateFailReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PayoutServer).UpdatePayoutCreateFail(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Payout_UpdatePayoutCreateFail_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PayoutServer).UpdatePayoutCreateFail(ctx, req.(*UpdatePayoutCreateFailReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Payout_CreatePayoutBatch_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CreatePayoutBatchReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PayoutServer).CreatePayoutBatch(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Payout_CreatePayoutBatch_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PayoutServer).CreatePayoutBatch(ctx, req.(*CreatePayoutBatchReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Payout_ListPayoutBatches_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListPayoutBatchesReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PayoutServer).ListPayoutBatches(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Payout_ListPayoutBatches_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PayoutServer).ListPayoutBatches(ctx, req.(*ListPayoutBatchesReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Payout_GetPayoutBatch_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetPayoutBatchReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PayoutServer).GetPayoutBatch(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Payout_GetPayoutBatch_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PayoutServer).GetPayoutBatch(ctx, req.(*GetPayoutBatchReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Payout_OperatePayoutBatch_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(OperatePayoutBatchReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PayoutServer).OperatePayoutBatch(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Payout_OperatePayoutBatch_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PayoutServer).OperatePayoutBatch(ctx, req.(*OperatePayoutBatchReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Payout_RemindPayoutConfirm_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RemindPayoutConfirmReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PayoutServer).RemindPayoutConfirm(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Payout_RemindPayoutConfirm_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PayoutServer).RemindPayoutConfirm(ctx, req.(*RemindPayoutConfirmReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Payout_ReleaseBurstHold_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ReleaseBurstHoldReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PayoutServer).ReleaseBurstHold(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Payout_ReleaseBurstHold_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PayoutServer).ReleaseBurstHold(ctx, req.(*ReleaseBurstHoldReq))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -1124,6 +1364,34 @@ var Payout_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ListPayoutCreateFails",
 			Handler:    _Payout_ListPayoutCreateFails_Handler,
+		},
+		{
+			MethodName: "UpdatePayoutCreateFail",
+			Handler:    _Payout_UpdatePayoutCreateFail_Handler,
+		},
+		{
+			MethodName: "CreatePayoutBatch",
+			Handler:    _Payout_CreatePayoutBatch_Handler,
+		},
+		{
+			MethodName: "ListPayoutBatches",
+			Handler:    _Payout_ListPayoutBatches_Handler,
+		},
+		{
+			MethodName: "GetPayoutBatch",
+			Handler:    _Payout_GetPayoutBatch_Handler,
+		},
+		{
+			MethodName: "OperatePayoutBatch",
+			Handler:    _Payout_OperatePayoutBatch_Handler,
+		},
+		{
+			MethodName: "RemindPayoutConfirm",
+			Handler:    _Payout_RemindPayoutConfirm_Handler,
+		},
+		{
+			MethodName: "ReleaseBurstHold",
+			Handler:    _Payout_ReleaseBurstHold_Handler,
 		},
 		{
 			MethodName: "ListPayoutMerchantKeys",

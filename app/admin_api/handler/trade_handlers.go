@@ -44,9 +44,18 @@ func tradeRoutes(svcCtx *svc.ServiceContext) []RouteSpec {
 		{Method: http.MethodPost, Path: "/v1/payout/orders/:order_no/cancel", Auth: AuthPerm, Perms: []string{perm.TradePayoutSync}, Handler: cancelPayoutOrderHandler(svcCtx)},
 		{Method: http.MethodGet, Path: "/v1/payout/confirms", Auth: AuthPerm, Perms: []string{perm.TradePayoutView}, Handler: listPayoutConfirmsHandler(svcCtx)},
 		{Method: http.MethodPost, Path: "/v1/payout/confirms/approve", Auth: AuthPerm, Perms: []string{perm.TradePayoutConfirm}, Handler: approvePayoutConfirmHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/payout/confirms/:confirm_no/remind", Auth: AuthPerm, Perms: []string{perm.TradePayoutConfirm}, Handler: remindPayoutConfirmHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/payout/policies/:id/release-burst", Auth: AuthPerm, Perms: []string{perm.TradePayoutConfirm}, Handler: releasePayoutBurstHoldHandler(svcCtx)},
 		{Method: http.MethodGet, Path: "/v1/payout/partial-refunds", Auth: AuthPerm, Perms: []string{perm.TradePayoutView}, Handler: listPayoutPartialRefundsHandler(svcCtx)},
 		{Method: http.MethodPost, Path: "/v1/payout/partial-refunds/process", Auth: AuthPerm, Perms: []string{perm.TradePayoutPartialRefund}, Handler: processPayoutPartialRefundHandler(svcCtx)},
 		{Method: http.MethodGet, Path: "/v1/payout/create-fails", Auth: AuthPerm, Perms: []string{perm.TradePayoutView}, Handler: listPayoutCreateFailsHandler(svcCtx)},
+		{Method: http.MethodPut, Path: "/v1/payout/create-fails/:fail_no", Auth: AuthPerm, Perms: []string{perm.TradePayoutSync}, Handler: updatePayoutCreateFailHandler(svcCtx)},
+
+		// 批量代付批次创建、列表、详情与审批/驳回/重算
+		{Method: http.MethodGet, Path: "/v1/payout/batches", Auth: AuthPerm, Perms: []string{perm.TradePayoutView}, Handler: listPayoutBatchesHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/payout/batches", Auth: AuthPerm, Perms: []string{perm.TradePayoutConfirm}, Handler: createPayoutBatchHandler(svcCtx)},
+		{Method: http.MethodGet, Path: "/v1/payout/batches/:batch_no", Auth: AuthPerm, Perms: []string{perm.TradePayoutView}, Handler: getPayoutBatchHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/payout/batches/:batch_no/operate", Auth: AuthPerm, Perms: []string{perm.TradePayoutConfirm}, Handler: operatePayoutBatchHandler(svcCtx)},
 	}
 	specs = append(specs, disputeRoutes(svcCtx)...)
 	return append(specs, accessRoutes(svcCtx)...)

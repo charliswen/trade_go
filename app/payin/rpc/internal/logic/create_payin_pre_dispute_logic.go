@@ -48,7 +48,7 @@ func (l *CreatePayinPreDisputeLogic) CreatePayinPreDispute(in *pb.CreatePayinPre
 	merchantOrderNo := strings.TrimSpace(in.MerchantOrderNo)
 
 	// 先尝试匹配原代收订单，便于在手工登记/批量导入仅传 order_no 时自动补齐 channel_code 与币种
-	order, err := matchPayinOrder(l.ctx, l.svcCtx, orderNo, channelOrderNo, merchantOrderNo)
+	order, err := matchPayinOrder(l.ctx, l.svcCtx, channelCode, orderNo, channelOrderNo, merchantOrderNo)
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "match original payin order: %v", err)
 	}

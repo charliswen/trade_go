@@ -674,7 +674,7 @@ export function PayinPreDisputesPage() {
                               onClick={() => {
                                 setActionModal({
                                   item,
-                                  action: 'trigger_refund',
+                                  action: 'auto_refund',
                                   title: '发起联动退款止损',
                                 });
                                 setActionRemark('');

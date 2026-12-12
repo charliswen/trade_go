@@ -1,7 +1,10 @@
-// Package config 定义代收交易域 RPC 服务（payin-rpc）的配置结构。
+// Package config 定义代收交易域 RPC 服务（payin-rpc）的配置结构与生产模式 PCI DSS 护栏。
 package config
 
 import (
+	"fmt"
+	"strings"
+
 	"github.com/zeromicro/go-zero/core/stores/cache"
 	"github.com/zeromicro/go-zero/zrpc"
 )
@@ -39,4 +42,34 @@ type Config struct {
 		BatchSize           int    `json:",default=100"`  // 单批捞取事件数
 		StreamPrefix        string `json:",default=trade:outbox:"`
 	}
+}
+
+// ValidateConfig 在生产模式（Mode == "pro"）下强校验代收域 PCI DSS 安全基线（Fail-Fast）：
+// 1. 数据库连接串严禁使用开发占位口令（change_me / dev-only），且必须启用经校验的 TLS；
+// 2. Redis 缓存节点必须启用 TLS 并配置非占位访问口令。
+func ValidateConfig(c Config) error {
+	if !strings.EqualFold(strings.TrimSpace(c.Mode), "pro") {
+		return nil
+	}
+	dsn := strings.TrimSpace(c.DB.DataSource)
+	if dsn == "" {
+		return fmt.Errorf("payin-rpc: DB.DataSource is required in pro mode")
+	}
+	lowerDSN := strings.ToLower(dsn)
+	if strings.Contains(lowerDSN, "change_me") || strings.Contains(lowerDSN, "change-me") || strings.Contains(lowerDSN, "dev-only") {
+		return fmt.Errorf("payin-rpc: DB.DataSource must not use a development placeholder password in pro mode")
+	}
+	if !strings.Contains(lowerDSN, "tls=") || strings.Contains(lowerDSN, "tls=false") || strings.Contains(lowerDSN, "tls=skip-verify") {
+		return fmt.Errorf("payin-rpc: DB.DataSource must enforce verified TLS (tls=true or custom CA) in pro mode")
+	}
+	for i, node := range c.Cache {
+		if !node.Tls {
+			return fmt.Errorf("payin-rpc: Cache[%d] must enable TLS (Tls: true) in pro mode", i)
+		}
+		lowerPass := strings.ToLower(strings.TrimSpace(node.Pass))
+		if lowerPass == "" || strings.Contains(lowerPass, "change_me") || strings.Contains(lowerPass, "change-me") || strings.Contains(lowerPass, "dev-only") {
+			return fmt.Errorf("payin-rpc: Cache[%d] must configure a non-placeholder password in pro mode", i)
+		}
+	}
+	return nil
 }

@@ -53,6 +53,37 @@ func (l *ClosePayinOrderLogic) ClosePayinOrder(in *pb.ClosePayinOrderReq) (*pb.C
 		return nil, status.Errorf(codes.FailedPrecondition, "cannot close payin order in status %d", cur)
 	}
 
+	// 资金安全红线：对已派发上游且处于 PENDING(2) 的订单，关单前必须先主动向上游查单确认尚未支付成功，
+	// 防止用户刚完成支付即被平台自动关单造成长款/掉单资损。
+	if cur == statemachine.OrderStatusPending && strings.TrimSpace(order.ChannelCode) != "" && l.svcCtx.ChannelRpc != nil {
+		syncResp, sErr := NewSyncPayinOrderLogic(l.ctx, l.svcCtx).SyncPayinOrder(&pb.SyncPayinOrderReq{
+			TraceId:     strings.TrimSpace(in.TraceId),
+			OrderNo:     order.OrderNo,
+			TriggerType: 1,
+			OperatorId:  in.OperatorId,
+		})
+		if sErr != nil {
+			return nil, status.Errorf(codes.Unavailable, "pre-close upstream query failed (order kept open to prevent dropped payment): %v", sErr)
+		}
+		if syncResp != nil && syncResp.Order != nil && syncResp.Order.Status != statemachine.OrderStatusPending && syncResp.Order.Status != statemachine.OrderStatusInit {
+			return &pb.ClosePayinOrderResp{
+				Closed:        syncResp.Order.Status == statemachine.OrderStatusClosed,
+				CurrentStatus: syncResp.Order.Status,
+			}, nil
+		}
+		// 查单确认仍为 PENDING 后回读最新订单快照（兼容并发回调已抢先推进）
+		if latest, rErr := l.svcCtx.OrderModel.FindOneByOrderNo(l.ctx, orderNo); rErr == nil && latest != nil {
+			order = latest
+			cur = int32(order.Status)
+			if cur == statemachine.OrderStatusClosed {
+				return &pb.ClosePayinOrderResp{Closed: false, CurrentStatus: cur}, nil
+			}
+			if !statemachine.CanTransition(cur, statemachine.OrderStatusClosed) {
+				return &pb.ClosePayinOrderResp{Closed: false, CurrentStatus: cur}, nil
+			}
+		}
+	}
+
 	updated := *order
 	updated.Status = int64(statemachine.OrderStatusClosed)
 	updated.FailReason = truncateStr(firstNonEmpty(strings.TrimSpace(in.Reason), "order closed"), 500)

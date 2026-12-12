@@ -31,7 +31,7 @@ CREATE TABLE IF NOT EXISTS `t_payin_card_ext` (
   `merchant_id` bigint(20) unsigned NOT NULL COMMENT '商户ID',
   `card_scheme` varchar(32) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '卡组织(VISA/MASTERCARD/AMEX/JCB/UNIONPAY)',
   `card_type` varchar(16) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '卡种(CREDIT/DEBIT/PREPAID)',
-  `card_bin` varchar(12) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '卡BIN(前6~8位)',
+  `card_bin` varchar(6) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '卡BIN(前6位, PCI SSC 强制截断)',
   `card_last4` char(4) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '卡号后4位',
   `card_fingerprint` varchar(128) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '合规卡片指纹(PSP/卡组织返回, 用于风控历史匹配)',
   `network_token` varchar(128) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '卡组织网络令牌(如有)',

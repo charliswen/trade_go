@@ -2,6 +2,7 @@
 package svc
 
 import (
+	"strings"
 	"time"
 
 	"github.com/zeromicro/go-zero/zrpc"
@@ -25,17 +26,25 @@ type ServiceContext struct {
 }
 
 // NewServiceContext 初始化 webhook 服务上下文并注册下游 RPC 连接就绪探针。
+// PCI DSS [P0-0] 红线：Mode == "pro" 下不初始化 ImRpc 且关闭公网 /webhook/im/* 路由，解除强依赖。
 func NewServiceContext(c config.Config) *ServiceContext {
 	channelZRPC := zrpc.MustNewClient(c.ChannelRpc)
 	payinZRPC := zrpc.MustNewClient(c.PayinRpc)
 	payoutZRPC := zrpc.MustNewClient(c.PayoutRpc)
-	imZRPC := zrpc.MustNewClient(c.ImRpc)
 
 	probe := health.NewProbe(c.Name, 2*time.Second)
 	probe.Register("channel_rpc", health.ZRPCClientChecker("channel_rpc", channelZRPC))
 	probe.Register("payin_rpc", health.ZRPCClientChecker("payin_rpc", payinZRPC))
 	probe.Register("payout_rpc", health.ZRPCClientChecker("payout_rpc", payoutZRPC))
-	probe.Register("im_rpc", health.ZRPCClientChecker("im_rpc", imZRPC))
+
+	var imCli im.Im
+	isPro := strings.EqualFold(strings.TrimSpace(c.Mode), "pro")
+	hasImTarget := len(c.ImRpc.Endpoints) > 0 || strings.TrimSpace(c.ImRpc.Target) != "" || len(c.ImRpc.Etcd.Hosts) > 0
+	if !isPro && hasImTarget {
+		imZRPC := zrpc.MustNewClient(c.ImRpc)
+		probe.Register("im_rpc", health.ZRPCClientChecker("im_rpc", imZRPC))
+		imCli = im.NewIm(imZRPC)
+	}
 
 	return &ServiceContext{
 		Config:      c,
@@ -43,6 +52,6 @@ func NewServiceContext(c config.Config) *ServiceContext {
 		ChannelRpc:  channel.NewChannel(channelZRPC),
 		PayinRpc:    payin.NewPayin(payinZRPC),
 		PayoutRpc:   payout.NewPayout(payoutZRPC),
-		ImRpc:       im.NewIm(imZRPC),
+		ImRpc:       imCli,
 	}
 }

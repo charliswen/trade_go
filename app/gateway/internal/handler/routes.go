@@ -15,6 +15,7 @@ import (
 	payinpb "trade_go/app/payin/rpc/pb"
 	payoutpb "trade_go/app/payout/rpc/pb"
 	"trade_go/pkg/errx"
+	"trade_go/pkg/merchantdto"
 	"trade_go/pkg/trace"
 )
 
@@ -65,7 +66,9 @@ func createPayinHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 			writeGRPCError(w, r, "create payin failed", err)
 			return
 		}
-		writeJSON(w, http.StatusOK, resp)
+		writeJSON(w, http.StatusOK, &merchantdto.CreatePayinResp{
+			Order: merchantdto.FromPayinOrder(resp.Order),
+		})
 	}
 }
 
@@ -84,7 +87,9 @@ func queryPayinHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 			writeGRPCError(w, r, "query payin failed", err)
 			return
 		}
-		writeJSON(w, http.StatusOK, resp)
+		writeJSON(w, http.StatusOK, &merchantdto.GetPayinResp{
+			Order: merchantdto.FromPayinOrder(resp.Order),
+		})
 	}
 }
 
@@ -118,7 +123,11 @@ func createPayoutHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 			writeGRPCError(w, r, "create payout failed", err)
 			return
 		}
-		writeJSON(w, http.StatusOK, resp)
+		writeJSON(w, http.StatusOK, &merchantdto.CreatePayoutResp{
+			Order:          merchantdto.FromPayoutOrder(resp.Order),
+			RequireConfirm: resp.RequireConfirm,
+			ConfirmNo:      resp.ConfirmNo,
+		})
 	}
 }
 
@@ -137,7 +146,9 @@ func queryPayoutHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 			writeGRPCError(w, r, "query payout failed", err)
 			return
 		}
-		writeJSON(w, http.StatusOK, resp)
+		writeJSON(w, http.StatusOK, &merchantdto.GetPayoutResp{
+			Order: merchantdto.FromPayoutOrder(resp.Order),
+		})
 	}
 }
 

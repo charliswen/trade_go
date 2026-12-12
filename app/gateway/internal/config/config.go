@@ -1,7 +1,10 @@
-// Package config 定义商户 OpenAPI 网关服务（gateway）的配置结构。
+// Package config 定义商户 OpenAPI 网关服务（gateway）的配置结构与生产模式 PCI DSS 护栏。
 package config
 
 import (
+	"fmt"
+	"strings"
+
 	"github.com/zeromicro/go-zero/rest"
 	"github.com/zeromicro/go-zero/zrpc"
 )
@@ -31,4 +34,31 @@ type Config struct {
 	MerchantRpc zrpc.RpcClientConf // 商户配置与准入校验 RPC
 	PayinRpc    zrpc.RpcClientConf // 代收交易核心 RPC
 	PayoutRpc   zrpc.RpcClientConf // 代付交易核心 RPC
+}
+
+// ValidateConfig 在生产模式（Mode == "pro"）下强校验 OpenAPI 网关安全基线（PCI DSS [P0-2]/[P0-3]）：
+// 1. 严禁关闭 OpenAPI 鉴权开关（Auth.Enabled 必须为 true）；
+// 2. 严禁退化至单机内存 Nonce 防重放（必须配置分布式 Redis 地址与非占位口令）。
+func ValidateConfig(c Config) error {
+	if !strings.EqualFold(strings.TrimSpace(c.Mode), "pro") {
+		return nil
+	}
+	if !c.Auth.Enabled {
+		return fmt.Errorf("gateway: Auth.Enabled must be true in pro mode (PCI DSS guardrail)")
+	}
+	hasRedisAddr := false
+	for _, addr := range c.Redis.Addrs {
+		if strings.TrimSpace(addr) != "" {
+			hasRedisAddr = true
+			break
+		}
+	}
+	if !hasRedisAddr {
+		return fmt.Errorf("gateway: Redis.Addrs is required in pro mode for distributed nonce replay protection")
+	}
+	lowerPass := strings.ToLower(strings.TrimSpace(c.Redis.Password))
+	if lowerPass == "" || strings.Contains(lowerPass, "change_me") || strings.Contains(lowerPass, "change-me") || strings.Contains(lowerPass, "dev-only") {
+		return fmt.Errorf("gateway: Redis.Password must be set to a non-placeholder secret in pro mode")
+	}
+	return nil
 }

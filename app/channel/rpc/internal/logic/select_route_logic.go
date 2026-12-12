@@ -459,7 +459,8 @@ func (l *SelectRouteLogic) evaluateRouteCore(in *pb.SelectRouteReq, evalTime tim
 	}
 
 	// PCI 防护：若调用方误传超过 8 位数字的卡号片段（疑似 PAN），在进入路由与链路日志前强制截断为前 6 位 BIN
-	cardBIN := strings.TrimSpace(in.CardBin)
+	// PCI SSC [P0-4B]：卡 BIN 强制截断为最多前 6 位数字
+	cardBIN := mask.TruncateCardBIN(in.CardBin)
 	if countASCIIDigits(cardBIN) > 8 {
 		cardBIN = mask.TruncateCardBIN(cardBIN)
 	}

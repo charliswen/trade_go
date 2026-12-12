@@ -23,7 +23,7 @@ message EvaluateTransactionReq {
   string merchant_order_no = 15;
   repeated uint64 group_ids = 16; // 商户所属商户组 ID（用于分组级风控规则匹配）
   string member_id = 17;          // 商户侧终端会员 ID（用于 merchant_member 频次限流）
-  string card_bin = 18;           // 卡 BIN 前 6~8 位
+  string card_bin = 18;           // 卡 BIN 前 6 位（PCI SSC 强制截断）
   string card_last4 = 19;         // 卡号后 4 位（仅脱敏统计）
   string card_brand = 20;         // 卡组织（VISA / MASTERCARD 等）
   string issuer_country = 21;     // 发卡行国家码

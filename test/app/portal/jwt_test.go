@@ -1,6 +1,7 @@
 package portal_test
 
 import (
+	"context"
 	"encoding/base64"
 	"errors"
 	"net/http"
@@ -130,5 +131,76 @@ func TestJWTMiddleware(t *testing.T) {
 	handler(rec3, req3)
 	if rec3.Code != http.StatusOK || gotSess.ClientIP != "198.51.100.7" {
 		t.Fatalf("spoofed XFF must be ignored, got status=%d ip=%s", rec3.Code, gotSess.ClientIP)
+	}
+}
+
+// TestJWTIdleTimeoutAndRevocation 验证 PCI Req 8.2.8 的 15 分钟空闲滑动超时、单会话登出吊销及改密全量吊销能力。
+func TestJWTIdleTimeoutAndRevocation(t *testing.T) {
+	now := time.Date(2026, 12, 12, 12, 0, 0, 0, time.UTC)
+	mgr, err := auth.NewJWTManager("test-portal-jwt-secret-key-0123456789", 2*time.Hour)
+	if err != nil {
+		t.Fatalf("NewJWTManager: %v", err)
+	}
+	mgr.SetIdleTimeout(15 * time.Minute)
+	mgr.SetNowFunc(func() time.Time { return now })
+
+	tok1, _, err := mgr.Issue(auth.Session{UserID: 501, MerchantID: 601, MerchantNo: "M601", UserName: "ops"})
+	if err != nil {
+		t.Fatalf("Issue tok1: %v", err)
+	}
+
+	// 10 分钟后活跃访问应放行并刷新空闲滑动窗口
+	now = now.Add(10 * time.Minute)
+	sess1, err := mgr.Verify(tok1)
+	if err != nil {
+		t.Fatalf("Verify at +10m should succeed: %v", err)
+	}
+
+	// 再过 10 分钟（距上次活跃仅 10 分钟，距签发已 20 分钟）仍应保持活跃
+	now = now.Add(10 * time.Minute)
+	if _, err := mgr.Verify(tok1); err != nil {
+		t.Fatalf("Verify at +20m with sliding touch should succeed: %v", err)
+	}
+
+	// 连续空闲 16 分钟超过 15 分钟红线，必须返回 ErrIdleTimeout
+	now = now.Add(16 * time.Minute)
+	if _, err := mgr.Verify(tok1); !errors.Is(err, auth.ErrIdleTimeout) {
+		t.Fatalf("expected ErrIdleTimeout after 16m idle, got %v", err)
+	}
+
+	// 登出吊销单个会话（不影响同用户另一会话）
+	tok2, _, err := mgr.Issue(auth.Session{UserID: 501, MerchantID: 601, MerchantNo: "M601", UserName: "ops"})
+	if err != nil {
+		t.Fatalf("Issue tok2: %v", err)
+	}
+	sess2, err := mgr.Verify(tok2)
+	if err != nil || sess2.SessionID == "" || sess2.SessionID == sess1.SessionID {
+		t.Fatalf("expected distinct SessionID, got err=%v sess2=%+v", err, sess2)
+	}
+	if err := mgr.RevokeSession(context.Background(), sess2.SessionID); err != nil {
+		t.Fatalf("RevokeSession: %v", err)
+	}
+	if _, err := mgr.Verify(tok2); !errors.Is(err, auth.ErrSessionRevoked) {
+		t.Fatalf("expected ErrSessionRevoked after logout, got %v", err)
+	}
+
+	// 改密/冻结全量吊销用户历史会话，同时新签发会话不受影响
+	tokOld, _, err := mgr.Issue(auth.Session{UserID: 502, MerchantID: 602, MerchantNo: "M602", UserName: "admin"})
+	if err != nil {
+		t.Fatalf("Issue tokOld: %v", err)
+	}
+	if err := mgr.RevokeUserSessions(context.Background(), 502); err != nil {
+		t.Fatalf("RevokeUserSessions: %v", err)
+	}
+	if _, err := mgr.Verify(tokOld); !errors.Is(err, auth.ErrSessionRevoked) {
+		t.Fatalf("expected ErrSessionRevoked for pre-cutoff token, got %v", err)
+	}
+	now = now.Add(2 * time.Second)
+	tokNew, _, err := mgr.Issue(auth.Session{UserID: 502, MerchantID: 602, MerchantNo: "M602", UserName: "admin"})
+	if err != nil {
+		t.Fatalf("Issue tokNew: %v", err)
+	}
+	if _, err := mgr.Verify(tokNew); err != nil {
+		t.Fatalf("post-cutoff newly issued token should pass, got %v", err)
 	}
 }

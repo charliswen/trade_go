@@ -12,5 +12,5 @@ type Config struct {
 	ChannelRpc zrpc.RpcClientConf // 渠道回调验签与报文标准化解析
 	PayinRpc   zrpc.RpcClientConf // 代收订单终态流转
 	PayoutRpc  zrpc.RpcClientConf // 代付订单终态流转
-	ImRpc      zrpc.RpcClientConf // IM 群机器人双向指令处理
+	ImRpc      zrpc.RpcClientConf `json:",optional"` // 可选：IM 群机器人双向指令处理（生产模式 PCI 红线自动禁用）
 }

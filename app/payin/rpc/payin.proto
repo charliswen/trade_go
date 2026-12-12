@@ -74,7 +74,7 @@ message CreatePayinOrderReq {
   int64 t1_unix_ms = 21;
   repeated uint64 group_ids = 22;
   repeated uint64 agent_chain = 23;
-  string card_bin = 24;         // 可选：卡 BIN（前 6~8 位，供卡 BIN 路由与事前风控使用）
+  string card_bin = 24;         // 可选：卡 BIN（前 6 位，PCI SSC 强制截断，供卡 BIN 路由与事前风控使用）
   string card_fingerprint = 25; // 可选：脱敏卡指纹（禁止传明文 PAN）
   string payer_first_name = 26; // 可选：付款人名
   string payer_last_name = 27;  // 可选：付款人姓

@@ -196,7 +196,7 @@ func RunPayinCompensationBatch(ctx context.Context, svcCtx *svc.ServiceContext, 
 			if ctx.Err() != nil {
 				return
 			}
-			callCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+			callCtx, cancel := context.WithTimeout(ctx, 8*time.Second)
 			resp, err := NewClosePayinOrderLogic(callCtx, svcCtx).ClosePayinOrder(&pb.ClosePayinOrderReq{
 				TraceId:    "comp-payin-expire-" + orderNo,
 				OrderNo:    orderNo,

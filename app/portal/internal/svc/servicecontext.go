@@ -34,19 +34,35 @@ type ServiceContext struct {
 	NotifyRpc   notify.Notify
 }
 
-// NewServiceContext 初始化 portal 服务上下文；生产模式（pro）严禁使用内置开发默认 JWT 密钥。
+// NewServiceContext 初始化 portal 服务上下文；生产模式（pro）严禁使用内置开发默认 JWT 密钥且强制启用分布式会话吊销与 15 分钟空闲超时。
 func NewServiceContext(c config.Config) *ServiceContext {
 	secret := strings.TrimSpace(os.Getenv("PORTAL_JWT_SECRET"))
 	if secret == "" {
 		secret = strings.TrimSpace(c.Auth.JWTSecret)
 	}
-	if strings.EqualFold(strings.TrimSpace(c.Mode), "pro") && (secret == "" || secret == defaultDevPortalJWTSecret) {
-		panic("portal: Auth.JWTSecret or PORTAL_JWT_SECRET must be set to a non-default secret in pro mode")
+	if err := config.ValidateConfig(c, secret); err != nil {
+		panic(err)
 	}
 	ttl := time.Duration(c.Auth.TokenTTLSeconds) * time.Second
 	jwtMgr, err := auth.NewJWTManager(secret, ttl)
 	if err != nil {
 		panic(err)
+	}
+	if c.Auth.IdleTimeoutSeconds > 0 {
+		jwtMgr.SetIdleTimeout(time.Duration(c.Auth.IdleTimeoutSeconds) * time.Second)
+	}
+	var redisStore *auth.RedisSessionStore
+	if len(c.Redis.Addrs) > 0 {
+		addrs := make([]string, 0, len(c.Redis.Addrs))
+		for _, a := range c.Redis.Addrs {
+			if t := strings.TrimSpace(a); t != "" {
+				addrs = append(addrs, t)
+			}
+		}
+		if len(addrs) > 0 {
+			redisStore = auth.NewRedisSessionStore(addrs, c.Redis.Password)
+			jwtMgr.SetSessionStore(redisStore)
+		}
 	}
 	merchantZRPC := zrpc.MustNewClient(c.MerchantRpc)
 	channelZRPC := zrpc.MustNewClient(c.ChannelRpc)
@@ -56,6 +72,9 @@ func NewServiceContext(c config.Config) *ServiceContext {
 	notifyZRPC := zrpc.MustNewClient(c.NotifyRpc)
 
 	probe := health.NewProbe(c.Name, 2*time.Second)
+	if redisStore != nil {
+		probe.Register("redis_session", redisStore.Ping)
+	}
 	probe.Register("merchant_rpc", health.ZRPCClientChecker("merchant_rpc", merchantZRPC))
 	probe.Register("channel_rpc", health.ZRPCClientChecker("channel_rpc", channelZRPC))
 	probe.Register("ledger_rpc", health.ZRPCClientChecker("ledger_rpc", ledgerZRPC))

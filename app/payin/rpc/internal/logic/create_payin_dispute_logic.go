@@ -49,7 +49,7 @@ func (l *CreatePayinDisputeLogic) CreatePayinDispute(in *pb.CreatePayinDisputeRe
 	channelOrderNo := strings.TrimSpace(in.ChannelOrderNo)
 	merchantOrderNo := strings.TrimSpace(in.MerchantOrderNo)
 
-	order, err := matchPayinOrder(l.ctx, l.svcCtx, orderNo, channelOrderNo, merchantOrderNo)
+	order, err := matchPayinOrder(l.ctx, l.svcCtx, channelCode, orderNo, channelOrderNo, merchantOrderNo)
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "match original payin order: %v", err)
 	}

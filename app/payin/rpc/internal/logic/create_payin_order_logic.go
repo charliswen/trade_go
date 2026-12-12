@@ -25,6 +25,7 @@ import (
 	"trade_go/pkg/crypto"
 	"trade_go/pkg/httpx"
 	"trade_go/pkg/idgen"
+	"trade_go/pkg/mask"
 	"trade_go/pkg/money"
 	"trade_go/pkg/outbox"
 	"trade_go/pkg/userprofile"
@@ -206,6 +207,8 @@ func (l *CreatePayinOrderLogic) CreatePayinOrder(in *pb.CreatePayinOrderReq) (*p
 	}
 
 	// 4.5 事前风控评估（统一枚举 1:放行 2:强3DS 3:人工复核 4:拦截；支持超时降级策略）
+	// PCI SSC [P0-4B]：与卡号末 4 位同库流转的卡 BIN 强制截断为最多前 6 位
+	cardBin := mask.TruncateCardBIN(in.CardBin)
 	orderNo := l.svcCtx.IDGen.Next(idgen.PrefixPayin)
 	var (
 		riskScore    int64
@@ -234,7 +237,7 @@ func (l *CreatePayinOrderLogic) CreatePayinOrder(in *pb.CreatePayinOrderReq) (*p
 			ClientIp:        strings.TrimSpace(in.ClientIp),
 			DeviceId:        strings.TrimSpace(in.DeviceId),
 			MemberId:        strings.TrimSpace(in.MemberId),
-			CardBin:         strings.TrimSpace(in.CardBin),
+			CardBin:         cardBin,
 			CardFingerprint: strings.TrimSpace(in.CardFingerprint),
 			EmailHash:       hashOptionalPII(in.PayerEmail),
 			PhoneHash:       hashOptionalPII(in.PayerPhone),
@@ -321,7 +324,7 @@ func (l *CreatePayinOrderLogic) CreatePayinOrder(in *pb.CreatePayinOrderReq) (*p
 		CountryCode:  countryCode,
 		Currency:     currency,
 		Amount:       amt.String(),
-		CardBin:      strings.TrimSpace(in.CardBin),
+		CardBin:      cardBin,
 		Mcc:          mcc,
 		GroupIds:     groupIDs,
 		AgentChain:   agentChain,

@@ -35,7 +35,11 @@ type ServiceContext struct {
 }
 
 // NewServiceContext 初始化 gateway 服务上下文并装配代收/代付两套独立 OpenAPI 鉴权中间件、短 TTL 容灾凭据缓存、限流器与依赖就绪探针。
+// 生产模式（pro）启动前强制校验 Auth.Enabled=true 与分布式 Redis Nonce 配置。
 func NewServiceContext(c config.Config) *ServiceContext {
+	if err := config.ValidateConfig(c); err != nil {
+		panic(err)
+	}
 	merchantZRPC := zrpc.MustNewClient(c.MerchantRpc)
 	payinZRPC := zrpc.MustNewClient(c.PayinRpc)
 	payoutZRPC := zrpc.MustNewClient(c.PayoutRpc)

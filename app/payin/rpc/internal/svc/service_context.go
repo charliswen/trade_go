@@ -45,8 +45,11 @@ type ServiceContext struct {
 	RiskRpc              risk.Risk                        // 风控域 RPC 客户端（可选）
 }
 
-// NewServiceContext 初始化 trade_payin 数据库连接、AEAD 密钥环与跨服务 RPC 依赖。
+// NewServiceContext 初始化 trade_payin 数据库连接、AEAD 密钥环与跨服务 RPC 依赖，并在生产模式启动前执行 PCI 配置强校验。
 func NewServiceContext(c config.Config) *ServiceContext {
+	if err := config.ValidateConfig(c); err != nil {
+		panic(err)
+	}
 	conn := sqlx.NewMysql(c.DB.DataSource)
 	gen, err := idgen.NewGenerator(4)
 	if err != nil {

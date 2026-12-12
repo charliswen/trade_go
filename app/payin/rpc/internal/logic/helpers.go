@@ -259,6 +259,49 @@ func applyPayinTransition(ctx context.Context, svcCtx *svc.ServiceContext, order
 	fromStatus := int32(order.Status)
 	transitioned := false
 
+	// 资金安全红线：已关闭（CLOSED）或已失败（FAILED）的订单收到上游迟到 SUCCESS 回调时，
+	// 严禁静默丢弃返回 200 ACK！必须落盘异常审计轨迹并可靠写入 Outbox 长款/掉单告警事件。
+	if (fromStatus == statemachine.OrderStatusClosed || fromStatus == statemachine.OrderStatusFailed) &&
+		targetStatus == statemachine.OrderStatusSuccess {
+		paidStr := strings.TrimSpace(in.PaidAmount)
+		if paidStr == "" {
+			paidStr = order.Amount.String()
+		}
+		appendOrderLog(ctx, svcCtx, &model.TPayinOrderLog{
+			OrderNo:      order.OrderNo,
+			MerchantId:   order.MerchantId,
+			EventType:    int64(in.EventType),
+			FromStatus:   int64(fromStatus),
+			ToStatus:     int64(fromStatus),
+			ChannelCode:  order.ChannelCode,
+			ChannelLogId: int64(in.ChannelLogID),
+			OperatorType: int64(in.OperatorType),
+			OperatorId:   int64(in.OperatorID),
+			TraceId:      in.TraceID,
+			ResultCode:   "LATE_SUCCESS_ON_CLOSED",
+			Remark: fmt.Sprintf("ALERT: received late upstream SUCCESS on %s order (ch_order=%s paid=%s %s); manual reconciliation required",
+				statemachine.OrderStatusName(fromStatus), firstNonEmpty(in.ChannelOrderNo, order.ChannelOrderNo), paidStr, order.Currency),
+		})
+		if outErr := outbox.InsertSessionTx(ctx, svcCtx.DB, svcCtx.IDGen.Next("EV"), "trade.payin.late_success_on_closed", order.OrderNo, map[string]any{
+			"order_no":         order.OrderNo,
+			"merchant_id":      order.MerchantId,
+			"merchant_no":      order.MerchantNo,
+			"merchant_order_no": order.MerchantOrderNo,
+			"channel_code":     order.ChannelCode,
+			"account_code":     order.AccountCode,
+			"channel_order_no": firstNonEmpty(in.ChannelOrderNo, order.ChannelOrderNo),
+			"current_status":   statemachine.OrderStatusName(fromStatus),
+			"paid_amount":      paidStr,
+			"currency":         order.Currency,
+			"channel_log_id":   in.ChannelLogID,
+			"trace_id":         in.TraceID,
+			"occurred_at":      time.Now().UTC().Format(time.RFC3339Nano),
+		}); outErr != nil {
+			return false, fromStatus, status.Errorf(codes.Unavailable, "persist late_success_on_closed alert outbox failed: %v", outErr)
+		}
+		return false, fromStatus, nil
+	}
+
 	if statemachine.CanTransition(fromStatus, targetStatus) {
 		updated := *order
 		updated.Status = int64(targetStatus)

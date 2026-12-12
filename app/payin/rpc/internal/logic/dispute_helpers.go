@@ -151,12 +151,19 @@ func timelineToPB(r *model.TPayinCaseTimeline) *pb.PayinCaseTimelineInfo {
 	}
 }
 
-// matchPayinOrder 依次按平台订单号、上游渠道单号、商户订单号匹配原始代收订单。
-// 若均未命中则返回 (nil, nil)，由调用方落为「待人工匹配（MatchStatusManualPending）」且严禁自动扣款。
-func matchPayinOrder(ctx context.Context, svcCtx *svc.ServiceContext, orderNo, channelOrderNo, merchantOrderNo string) (*model.TPayinOrder, error) {
+// matchPayinOrder 依次按平台订单号、上游渠道单号、商户订单号唯一匹配原始代收订单（带通道归属与歧义防串单校验）。
+// 安全红线：
+//   - 若指定 channelCode 与命中原单渠道不符，拒绝自动匹配；
+//   - 按 channel_order_no 或 merchant_order_no 命中多条记录（跨商户同单号歧义）时返回 (nil, nil)，
+//     落为「待人工匹配（MatchStatusManualPending）」且严禁自动扣款，杜绝跨商户串单误扣。
+func matchPayinOrder(ctx context.Context, svcCtx *svc.ServiceContext, channelCode, orderNo, channelOrderNo, merchantOrderNo string) (*model.TPayinOrder, error) {
+	ch := strings.TrimSpace(channelCode)
 	if s := strings.TrimSpace(orderNo); s != "" {
 		o, err := svcCtx.OrderModel.FindOneByOrderNo(ctx, s)
 		if err == nil && o != nil {
+			if ch != "" && o.ChannelCode != "" && !strings.EqualFold(o.ChannelCode, ch) {
+				return nil, nil
+			}
 			return o, nil
 		}
 		if err != nil && !errors.Is(err, model.ErrNotFound) {
@@ -165,24 +172,43 @@ func matchPayinOrder(ctx context.Context, svcCtx *svc.ServiceContext, orderNo, c
 	}
 	if s := strings.TrimSpace(channelOrderNo); s != "" {
 		var rows []model.TPayinOrder
-		err := svcCtx.DB.QueryRowsCtx(ctx, &rows,
-			"SELECT `id`,`order_no` FROM `t_payin_order` WHERE `channel_order_no` = ? ORDER BY `id` DESC LIMIT 1", s)
+		var err error
+		if ch != "" {
+			err = svcCtx.DB.QueryRowsCtx(ctx, &rows,
+				"SELECT `id`,`order_no` FROM `t_payin_order` WHERE `channel_order_no` = ? AND `channel_code` = ? LIMIT 2", s, ch)
+		} else {
+			err = svcCtx.DB.QueryRowsCtx(ctx, &rows,
+				"SELECT `id`,`order_no` FROM `t_payin_order` WHERE `channel_order_no` = ? LIMIT 2", s)
+		}
 		if err != nil {
 			return nil, err
 		}
-		if len(rows) > 0 {
+		if len(rows) == 1 {
 			return svcCtx.OrderModel.FindOneByOrderNo(ctx, rows[0].OrderNo)
+		}
+		// 命中多笔歧义订单时宁可转人工匹配，绝不任意取最新一条导致跨商户误扣
+		if len(rows) > 1 {
+			return nil, nil
 		}
 	}
 	if s := strings.TrimSpace(merchantOrderNo); s != "" {
 		var rows []model.TPayinOrder
-		err := svcCtx.DB.QueryRowsCtx(ctx, &rows,
-			"SELECT `id`,`order_no` FROM `t_payin_order` WHERE `merchant_order_no` = ? ORDER BY `id` DESC LIMIT 1", s)
+		var err error
+		if ch != "" {
+			err = svcCtx.DB.QueryRowsCtx(ctx, &rows,
+				"SELECT `id`,`order_no` FROM `t_payin_order` WHERE `merchant_order_no` = ? AND `channel_code` = ? LIMIT 2", s, ch)
+		} else {
+			err = svcCtx.DB.QueryRowsCtx(ctx, &rows,
+				"SELECT `id`,`order_no` FROM `t_payin_order` WHERE `merchant_order_no` = ? LIMIT 2", s)
+		}
 		if err != nil {
 			return nil, err
 		}
-		if len(rows) > 0 {
+		if len(rows) == 1 {
 			return svcCtx.OrderModel.FindOneByOrderNo(ctx, rows[0].OrderNo)
+		}
+		if len(rows) > 1 {
+			return nil, nil
 		}
 	}
 	return nil, nil

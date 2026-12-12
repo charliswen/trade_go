@@ -19,6 +19,8 @@ type (
 		InsertTx(ctx context.Context, session sqlx.Session, data *TPayinRefund) (sql.Result, error)
 		// EvictCache 事务提交后主动淘汰 id / idempotent_key / refund_no 三组行缓存（含负缓存防穿透）。
 		EvictCache(ctx context.Context, id int64, idempotentKey, refundNo string) error
+		// ClaimTerminalCAS 仅当退款单处于待处理/退款中（status IN (1, 2)）时原子抢占目标终态并淘汰行缓存，防止并发重复累加原单已退金额。
+		ClaimTerminalCAS(ctx context.Context, ref *TPayinRefund, targetStatus int64) (bool, error)
 	}
 
 	customTPayinRefundModel struct {
@@ -62,4 +64,31 @@ func (m *customTPayinRefundModel) EvictCache(ctx context.Context, id int64, idem
 		return nil
 	}
 	return m.DelCacheCtx(ctx, keys...)
+}
+
+// ClaimTerminalCAS 通过数据库 CAS（WHERE id = ? AND status IN (1, 2)）确保单笔退款单仅能被推进终态一次。
+func (m *customTPayinRefundModel) ClaimTerminalCAS(ctx context.Context, ref *TPayinRefund, targetStatus int64) (bool, error) {
+	if ref == nil || ref.Id == 0 {
+		return false, nil
+	}
+	query := fmt.Sprintf(
+		"UPDATE %s SET `status` = ?, `channel_refund_no` = ?, `deduct_status` = ?, `fail_reason` = ?, `completed_at` = ? WHERE `id` = ? AND `status` IN (1, 2)",
+		m.table,
+	)
+	keys := []string{
+		fmt.Sprintf("%s%v", cacheTPayinRefundIdPrefix, ref.Id),
+		fmt.Sprintf("%s%v", cacheTPayinRefundIdempotentKeyPrefix, ref.IdempotentKey),
+		fmt.Sprintf("%s%v", cacheTPayinRefundRefundNoPrefix, ref.RefundNo),
+	}
+	res, err := m.ExecCtx(ctx, func(ctx context.Context, conn sqlx.SqlConn) (sql.Result, error) {
+		return conn.ExecCtx(ctx, query, targetStatus, ref.ChannelRefundNo, ref.DeductStatus, ref.FailReason, ref.CompletedAt, ref.Id)
+	}, keys...)
+	if err != nil {
+		return false, err
+	}
+	affected, err := res.RowsAffected()
+	if err != nil {
+		return false, err
+	}
+	return affected == 1, nil
 }

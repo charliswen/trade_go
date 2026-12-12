@@ -297,16 +297,35 @@ func finalizeRefundOutcome(ctx context.Context, svcCtx *svc.ServiceContext, ref 
 	case "SUCCESS":
 		transitioned := false
 		if int32(ref.Status) != statemachine.RefundStatusSuccess {
-			ok, casErr := svcCtx.OrderModel.IncrementRefundedAmountCAS(ctx, order, ref.RefundAmount)
-			if casErr != nil || !ok {
-				ref.Status = int64(statemachine.RefundStatusFailed)
-				ref.FailReason = "concurrent refund exceeded refundable amount"
-				_ = svcCtx.RefundModel.Update(ctx, ref)
-				return false, status.Error(codes.FailedPrecondition, ref.FailReason)
+			// 先通过数据库 CAS（status IN (1,2) -> 3）原子抢占退款单终态，防止并发回调重复累加原单 refunded_amount
+			claimRef := *ref
+			claimRef.Status = int64(statemachine.RefundStatusSuccess)
+			claimRef.CompletedAt = sql.NullTime{Time: time.Now().UTC(), Valid: true}
+			claimed, claimErr := svcCtx.RefundModel.ClaimTerminalCAS(ctx, &claimRef, int64(statemachine.RefundStatusSuccess))
+			if claimErr != nil {
+				return false, status.Errorf(codes.Internal, "claim refund terminal status cas: %v", claimErr)
 			}
-			ref.Status = int64(statemachine.RefundStatusSuccess)
-			ref.CompletedAt = sql.NullTime{Time: time.Now().UTC(), Valid: true}
-			transitioned = true
+			if claimed {
+				ok, casErr := svcCtx.OrderModel.IncrementRefundedAmountCAS(ctx, order, ref.RefundAmount)
+				if casErr != nil || !ok {
+					// 极端并发下原单已退金额超限：回退该退款单为失败终态并报错
+					claimRef.Status = int64(statemachine.RefundStatusFailed)
+					claimRef.FailReason = "concurrent refund exceeded refundable amount"
+					_ = svcCtx.RefundModel.Update(ctx, &claimRef)
+					*ref = claimRef
+					return false, status.Error(codes.FailedPrecondition, claimRef.FailReason)
+				}
+				*ref = claimRef
+				transitioned = true
+			} else {
+				// 并发下已被其他协程推进：重载最新状态，避免重复累加原单已退金额
+				if latest, fErr := svcCtx.RefundModel.FindOne(ctx, ref.Id); fErr == nil && latest != nil {
+					*ref = *latest
+				}
+				if int32(ref.Status) != statemachine.RefundStatusSuccess {
+					return false, nil
+				}
+			}
 		}
 
 		// 调用 ledger-rpc.DeductForDispute 扣减商户退款本金 + 处理费（余额不足自动转入待补扣队列）
@@ -390,10 +409,18 @@ func finalizeRefundOutcome(ctx context.Context, svcCtx *svc.ServiceContext, ref 
 		}
 		return transitioned, nil
 	case "FINAL_FAIL", "FAILED":
-		ref.Status = int64(statemachine.RefundStatusFailed)
-		ref.DeductStatus = int64(statemachine.DeductStatusNone)
-		ref.FailReason = truncateStr(firstNonEmpty(failReason, "channel rejected refund"), 500)
-		_ = svcCtx.RefundModel.Update(ctx, ref)
+		claimRef := *ref
+		claimRef.Status = int64(statemachine.RefundStatusFailed)
+		claimRef.DeductStatus = int64(statemachine.DeductStatusNone)
+		claimRef.FailReason = truncateStr(firstNonEmpty(failReason, "channel rejected refund"), 500)
+		claimed, claimErr := svcCtx.RefundModel.ClaimTerminalCAS(ctx, &claimRef, int64(statemachine.RefundStatusFailed))
+		if claimErr != nil {
+			return false, status.Errorf(codes.Internal, "claim refund failed status cas: %v", claimErr)
+		}
+		if !claimed {
+			return false, nil
+		}
+		*ref = claimRef
 		insertRefundTimeline(ctx, svcCtx, ref, "STATUS_CHANGE", "PENDING", "FAILED", 3, operatorID, ref.FailReason)
 		return true, nil
 	default:

@@ -32,12 +32,13 @@ func NewHandleChannelCallbackLogic(ctx context.Context, svcCtx *svc.ServiceConte
 	}
 }
 
-// HandleChannelCallback 根据 order_no（或兜底 channel_order_no）定位代付订单并驱动原子状态机流转。
+// HandleChannelCallback 根据 order_no（或兜底 channel_order_no / draw_token）定位代付订单并驱动原子状态机流转。
 func (l *HandleChannelCallbackLogic) HandleChannelCallback(in *pb.HandleChannelCallbackReq) (*pb.HandleChannelCallbackResp, error) {
 	orderNo := strings.TrimSpace(in.OrderNo)
 	chOrderNo := strings.TrimSpace(in.ChannelOrderNo)
-	if orderNo == "" && chOrderNo == "" {
-		return nil, status.Error(codes.InvalidArgument, "order_no or channel_order_no is required")
+	claimToken := strings.TrimSpace(in.ClaimToken)
+	if orderNo == "" && chOrderNo == "" && claimToken == "" {
+		return nil, status.Error(codes.InvalidArgument, "order_no, channel_order_no or claim_token is required")
 	}
 
 	var (
@@ -55,9 +56,17 @@ func (l *HandleChannelCallbackLogic) HandleChannelCallback(in *pb.HandleChannelC
 			order, err = l.svcCtx.OrderModel.FindOneByOrderNo(l.ctx, resolvedOrderNo)
 		}
 	}
+	if (order == nil || errors.Is(err, model.ErrNotFound)) && claimToken != "" {
+		var resolvedOrderNo string
+		qErr := l.svcCtx.DB.QueryRowCtx(l.ctx, &resolvedOrderNo,
+			"SELECT `order_no` FROM `t_payout_order` WHERE `draw_token` = ? ORDER BY `id` DESC LIMIT 1", claimToken)
+		if qErr == nil && resolvedOrderNo != "" {
+			order, err = l.svcCtx.OrderModel.FindOneByOrderNo(l.ctx, resolvedOrderNo)
+		}
+	}
 	if err != nil || order == nil {
 		if errors.Is(err, model.ErrNotFound) || order == nil {
-			return nil, status.Errorf(codes.NotFound, "payout order not found (order_no=%s channel_order_no=%s)", orderNo, chOrderNo)
+			return nil, status.Errorf(codes.NotFound, "payout order not found (order_no=%s channel_order_no=%s claim_token=%s)", orderNo, chOrderNo, claimToken)
 		}
 		return nil, status.Errorf(codes.Internal, "query payout order for callback: %v", err)
 	}
@@ -76,8 +85,9 @@ func (l *HandleChannelCallbackLogic) HandleChannelCallback(in *pb.HandleChannelC
 		SuccessAmount:  in.SuccessAmount,
 		ChannelLogID:   in.ChannelLogId,
 		IsUnclaimed:    in.Unclaimed,
-		DrawToken:      in.ClaimToken,
-		DrawURL:        in.ClaimUrl,
+		IsConfirm:      in.IsConfirm,
+		DrawToken:      claimToken,
+		DrawURL:        strings.TrimSpace(in.ClaimUrl),
 		StdErrorCode:   in.StdErrorCode,
 		RawErrorCode:   in.RawErrorCode,
 		FailReason:     in.FailReason,

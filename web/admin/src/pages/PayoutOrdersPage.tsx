@@ -5,17 +5,21 @@ import {
   ArrowRight,
   Ban,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Clock,
   Download,
   ExternalLink,
+  FileText,
   Landmark,
   RefreshCw,
   Search,
+  Send,
   ShieldCheck,
   Wallet,
   XCircle,
 } from 'lucide-react';
-import { adminApi, type CurrencyInfo, type MerchantInfo } from '@/lib/api';
+import { adminApi, type ChannelInfo, type CurrencyInfo, type MerchantInfo } from '@/lib/api';
 import {
   tradeApi,
   type PayoutConfirmInfo,
@@ -23,13 +27,13 @@ import {
   type PayoutOrderInfo,
   type PayoutOrderLogInfo,
   type PayoutPartialRefundInfo,
+  type PayoutReceiptInfo,
 } from '@/lib/tradeApi';
 import {
   exportRowsToCsv,
   formatMoney,
   formatUtcTime,
   getStatusMeta,
-  matchesTimeRange,
   NOTIFY_STATUS_MAP,
   ORDER_LOG_OPERATOR_LABELS,
   PARTIAL_REFUND_STATUS_MAP,
@@ -79,6 +83,20 @@ function maskPayeeAccount(raw?: string): string {
   return `${s.slice(0, 4)}****${s.slice(-4)}`;
 }
 
+/** 将本地 datetime-local 值转为服务端 RFC3339 时间参数 */
+function toPayoutServerTimeParam(localVal: string): string | undefined {
+  const s = localVal.trim();
+  if (!s) return undefined;
+  const d = new Date(s);
+  if (Number.isNaN(d.getTime())) return s;
+  return d.toISOString();
+}
+
+function formatPayoutLocalDateTime(d: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 export function PayoutOrdersPage() {
   const navigate = useNavigate();
   const [subTab, setSubTab] = useState<SubTab>('orders');
@@ -86,18 +104,31 @@ export function PayoutOrdersPage() {
 
   // 基础字典
   const [merchants, setMerchants] = useState<MerchantInfo[]>([]);
+  const [channels, setChannels] = useState<ChannelInfo[]>([]);
   const [currencies, setCurrencies] = useState<CurrencyInfo[]>([]);
 
-  // 1. 主订单
+  // 1. 主订单（每个查询维度完全独立，走服务端精确/时间窗过滤）
   const [orders, setOrders] = useState<PayoutOrderInfo[]>([]);
   const [orderTotal, setOrderTotal] = useState(0);
   const [orderPage, setOrderPage] = useState(1);
   const [orderLoading, setOrderLoading] = useState(false);
   const [orderNoFilter, setOrderNoFilter] = useState('');
+  const [merchantOrderNoFilter, setMerchantOrderNoFilter] = useState('');
+  const [channelOrderNoFilter, setChannelOrderNoFilter] = useState('');
   const [merchantIdFilter, setMerchantIdFilter] = useState('');
   const [currencyFilter, setCurrencyFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [channelFilter, setChannelFilter] = useState('');
+  const [accountCodeFilter, setAccountCodeFilter] = useState('');
+  const [methodFilter, setMethodFilter] = useState('');
+  const [notifyFilter, setNotifyFilter] = useState('');
+  const [deductModeFilter, setDeductModeFilter] = useState('');
+  const [batchNoFilter, setBatchNoFilter] = useState('');
+  const [memberIdFilter, setMemberIdFilter] = useState('');
+  const [platformUserNoFilter, setPlatformUserNoFilter] = useState('');
+  const [payeeNameFilter, setPayeeNameFilter] = useState('');
+  const [payeeAccountFilter, setPayeeAccountFilter] = useState('');
+  const [showMoreFilters, setShowMoreFilters] = useState(false);
   const [quickRange, setQuickRange] = useState<QuickTimeRange>('all');
   const [startAt, setStartAt] = useState('');
   const [endAt, setEndAt] = useState('');
@@ -133,6 +164,12 @@ export function PayoutOrdersPage() {
   const [detailLogs, setDetailLogs] = useState<PayoutOrderLogInfo[]>([]);
   const [detailLoading, setDetailLoading] = useState(false);
   const [syncingNo, setSyncingNo] = useState('');
+  const [resendingNo, setResendingNo] = useState('');
+
+  // 电子回执单弹窗
+  const [receiptOpen, setReceiptOpen] = useState(false);
+  const [receiptLoading, setReceiptLoading] = useState(false);
+  const [receiptData, setReceiptData] = useState<PayoutReceiptInfo | null>(null);
 
   // 安全撤单弹窗
   const [cancelTarget, setCancelTarget] = useState<PayoutOrderInfo | null>(null);
@@ -159,13 +196,15 @@ export function PayoutOrdersPage() {
   useEffect(() => {
     void (async () => {
       try {
-        const [mRes, cRes, cfBadge, prBadge] = await Promise.all([
+        const [mRes, chRes, cRes, cfBadge, prBadge] = await Promise.all([
           adminApi.listMerchants({ page: 1, page_size: 200 }),
+          adminApi.listChannels(),
           adminApi.listCurrencies({ status: 1 }),
           tradeApi.listPayoutConfirms({ page: 1, page_size: 1, status: 1 }),
           tradeApi.listPayoutPartialRefunds({ page: 1, page_size: 1, status: 1 }),
         ]);
         setMerchants(mRes.items ?? []);
+        setChannels(chRes.items ?? []);
         setCurrencies(cRes.items ?? []);
         setPendingConfirmBadge(cfBadge.total ?? 0);
         setPendingPartialBadge(prBadge.total ?? 0);
@@ -183,6 +222,28 @@ export function PayoutOrdersPage() {
     return map;
   }, [merchants]);
 
+  const extraFilterCount = useMemo(
+    () =>
+      [
+        batchNoFilter,
+        accountCodeFilter,
+        deductModeFilter,
+        memberIdFilter,
+        platformUserNoFilter,
+        payeeNameFilter,
+        payeeAccountFilter,
+      ].filter((v) => v.trim() !== '').length,
+    [
+      batchNoFilter,
+      accountCodeFilter,
+      deductModeFilter,
+      memberIdFilter,
+      platformUserNoFilter,
+      payeeNameFilter,
+      payeeAccountFilter,
+    ],
+  );
+
   const loadOrders = useCallback(async () => {
     setOrderLoading(true);
     try {
@@ -190,10 +251,23 @@ export function PayoutOrdersPage() {
         page: orderPage,
         page_size: pageSize,
         order_no: orderNoFilter.trim() || undefined,
+        merchant_order_no: merchantOrderNoFilter.trim() || undefined,
+        channel_order_no: channelOrderNoFilter.trim() || undefined,
         merchant_id: merchantIdFilter ? Number(merchantIdFilter) : undefined,
         currency: currencyFilter || undefined,
         channel_code: channelFilter.trim() || undefined,
+        account_code: accountCodeFilter.trim() || undefined,
+        method_code: methodFilter.trim() || undefined,
         status: statusFilter ? Number(statusFilter) : undefined,
+        notify_status: notifyFilter !== '' ? Number(notifyFilter) : undefined,
+        deduct_mode: deductModeFilter ? Number(deductModeFilter) : undefined,
+        batch_no: batchNoFilter.trim() || undefined,
+        member_id: memberIdFilter.trim() || undefined,
+        platform_user_no: platformUserNoFilter.trim() || undefined,
+        payee_name: payeeNameFilter.trim() || undefined,
+        payee_account: payeeAccountFilter.trim() || undefined,
+        start_time: toPayoutServerTimeParam(startAt),
+        end_time: toPayoutServerTimeParam(endAt),
       });
       setOrders(res.items ?? []);
       setOrderTotal(res.total ?? 0);
@@ -202,7 +276,28 @@ export function PayoutOrdersPage() {
     } finally {
       setOrderLoading(false);
     }
-  }, [orderPage, pageSize, orderNoFilter, merchantIdFilter, currencyFilter, channelFilter, statusFilter]);
+  }, [
+    orderPage,
+    pageSize,
+    orderNoFilter,
+    merchantOrderNoFilter,
+    channelOrderNoFilter,
+    merchantIdFilter,
+    currencyFilter,
+    channelFilter,
+    accountCodeFilter,
+    methodFilter,
+    statusFilter,
+    notifyFilter,
+    deductModeFilter,
+    batchNoFilter,
+    memberIdFilter,
+    platformUserNoFilter,
+    payeeNameFilter,
+    payeeAccountFilter,
+    startAt,
+    endAt,
+  ]);
 
   const loadConfirms = useCallback(async () => {
     setConfirmLoading(true);
@@ -271,10 +366,27 @@ export function PayoutOrdersPage() {
     if (subTab === 'fails') void loadFails();
   }, [subTab, loadOrders, loadConfirms, loadPartials, loadFails]);
 
-  const visibleOrders = useMemo(
-    () => orders.filter((o) => matchesTimeRange(o.created_at, quickRange, startAt, endAt)),
-    [orders, quickRange, startAt, endAt],
-  );
+  const applyQuickRange = (range: QuickTimeRange) => {
+    setQuickRange(range);
+    setOrderPage(1);
+    if (range === 'all') {
+      setStartAt('');
+      setEndAt('');
+      return;
+    }
+    const now = new Date();
+    const start = new Date(now);
+    if (range === 'today') {
+      start.setHours(0, 0, 0, 0);
+    } else if (range === '7d') {
+      start.setDate(start.getDate() - 7);
+      start.setHours(0, 0, 0, 0);
+    }
+    setStartAt(formatPayoutLocalDateTime(start));
+    setEndAt(formatPayoutLocalDateTime(now));
+  };
+
+  const visibleOrders = orders;
 
   const kpiStats = useMemo(() => {
     const success = orders.filter((o) => o.status === 4).length;
@@ -353,6 +465,47 @@ export function PayoutOrdersPage() {
       setNotice({ tone: 'red', text: err instanceof Error ? err.message : '撤单失败' });
     } finally {
       setCanceling(false);
+    }
+  };
+
+  const handleResendNotify = async (order: PayoutOrderInfo) => {
+    setResendingNo(order.order_no);
+    setNotice(null);
+    try {
+      const res = await tradeApi.resendOrderWebhook({
+        order_no: order.order_no,
+        biz_domain: 'payout',
+      });
+      setNotice({
+        tone: res.accepted ? 'green' : 'amber',
+        text: res.accepted
+          ? `代付单 ${order.order_no} 商户回调已补发成功${res.notify_no ? `（通知号：${res.notify_no}）` : ''}`
+          : `代付单 ${order.order_no} 回调已重推，但商户端未返回成功回执，请前往回调日志排查`,
+      });
+      await loadOrders();
+      if (detailOrder?.order_no === order.order_no) {
+        await openDetail(order);
+      }
+    } catch (err) {
+      setNotice({ tone: 'red', text: err instanceof Error ? err.message : '补发商户回调失败' });
+    } finally {
+      setResendingNo('');
+    }
+  };
+
+  const handleOpenReceipt = async (order: PayoutOrderInfo) => {
+    setReceiptOpen(true);
+    setReceiptLoading(true);
+    setReceiptData(null);
+    setNotice(null);
+    try {
+      const res = await tradeApi.getPayoutReceipt(order.order_no);
+      setReceiptData(res);
+    } catch (err) {
+      setReceiptOpen(false);
+      setNotice({ tone: 'red', text: err instanceof Error ? err.message : '获取出款电子回执失败' });
+    } finally {
+      setReceiptLoading(false);
     }
   };
 
@@ -679,12 +832,16 @@ export function PayoutOrdersPage() {
             />
           </div>
 
-          <Card className="p-3.5 space-y-3">
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-[1.6fr_1.1fr_0.8fr_1fr_0.9fr_auto] gap-2 items-center">
-              <div className="relative min-w-0">
-                <Search className="h-3.5 w-3.5 text-apple-ink-muted-48 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Card className="p-4 space-y-3">
+            {/* 核心独立查询条件（每个字段独立输入，杜绝单框混查） */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div>
+                <Label htmlFor="po-order-no" className="mb-1">
+                  平台代付单号
+                </Label>
                 <Input
-                  className="h-9 pl-8 text-xs"
+                  id="po-order-no"
+                  className="h-9 text-xs font-mono"
                   value={orderNoFilter}
                   onChange={(e) => setOrderNoFilter(e.target.value)}
                   onKeyDown={(e) => {
@@ -693,66 +850,326 @@ export function PayoutOrdersPage() {
                       void loadOrders();
                     }
                   }}
-                  placeholder="搜索平台代付单号 (PO...)"
+                  placeholder="精确输入 PO..."
+                />
+              </div>
+              <div>
+                <Label htmlFor="po-merchant-order-no" className="mb-1">
+                  商户代付单号
+                </Label>
+                <Input
+                  id="po-merchant-order-no"
+                  className="h-9 text-xs font-mono"
+                  value={merchantOrderNoFilter}
+                  onChange={(e) => setMerchantOrderNoFilter(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      setOrderPage(1);
+                      void loadOrders();
+                    }
+                  }}
+                  placeholder="精确输入商户单号"
+                />
+              </div>
+              <div>
+                <Label htmlFor="po-channel-order-no" className="mb-1">
+                  上游渠道单号
+                </Label>
+                <Input
+                  id="po-channel-order-no"
+                  className="h-9 text-xs font-mono"
+                  value={channelOrderNoFilter}
+                  onChange={(e) => setChannelOrderNoFilter(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      setOrderPage(1);
+                      void loadOrders();
+                    }
+                  }}
+                  placeholder="精确输入上游流水号"
+                />
+              </div>
+              <div>
+                <Label htmlFor="po-merchant" className="mb-1">
+                  所属商户
+                </Label>
+                <Select
+                  id="po-merchant"
+                  className="h-9 text-xs"
+                  value={merchantIdFilter}
+                  onChange={(e) => {
+                    setMerchantIdFilter(e.target.value);
+                    setOrderPage(1);
+                  }}
+                >
+                  <option value="">全部商户</option>
+                  {merchants.map((m) => (
+                    <option key={m.id} value={String(m.id)}>
+                      {m.merchant_no} · {m.merchant_name}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+              <div>
+                <Label htmlFor="po-channel" className="mb-1">
+                  出款通道
+                </Label>
+                <Select
+                  id="po-channel"
+                  className="h-9 text-xs font-mono"
+                  value={channelFilter}
+                  onChange={(e) => {
+                    setChannelFilter(e.target.value);
+                    setOrderPage(1);
+                  }}
+                >
+                  <option value="">全部通道</option>
+                  {channels.map((ch) => (
+                    <option key={ch.channel_code} value={ch.channel_code}>
+                      {ch.channel_code} · {ch.channel_name}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+              <div>
+                <Label htmlFor="po-method" className="mb-1">
+                  出款方式
+                </Label>
+                <Input
+                  id="po-method"
+                  className="h-9 text-xs font-mono"
+                  value={methodFilter}
+                  onChange={(e) => setMethodFilter(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      setOrderPage(1);
+                      void loadOrders();
+                    }
+                  }}
+                  placeholder="如 PIX / BANK_TRANSFER / PAYPAL"
+                />
+              </div>
+              <div>
+                <Label htmlFor="po-currency" className="mb-1">
+                  出款币种
+                </Label>
+                <Select
+                  id="po-currency"
+                  className="h-9 text-xs font-mono"
+                  value={currencyFilter}
+                  onChange={(e) => {
+                    setCurrencyFilter(e.target.value);
+                    setOrderPage(1);
+                  }}
+                >
+                  <option value="">全部币种</option>
+                  {currencies.map((c) => (
+                    <option key={c.code} value={c.code}>
+                      {c.code}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+              <div>
+                <Label htmlFor="po-status" className="mb-1">
+                  订单状态
+                </Label>
+                <Select
+                  id="po-status"
+                  className="h-9 text-xs"
+                  value={statusFilter}
+                  onChange={(e) => {
+                    setStatusFilter(e.target.value);
+                    setOrderPage(1);
+                  }}
+                >
+                  <option value="">全部状态</option>
+                  {Object.entries(PAYOUT_STATUS_MAP).map(([k, v]) => (
+                    <option key={k} value={k}>
+                      {k} · {v.label}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+            </div>
+
+            {showMoreFilters && (
+              <div className="pt-3 border-t border-apple-divider-soft grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div>
+                  <Label htmlFor="po-notify" className="mb-1">
+                    回调状态
+                  </Label>
+                  <Select
+                    id="po-notify"
+                    className="h-9 text-xs"
+                    value={notifyFilter}
+                    onChange={(e) => {
+                      setNotifyFilter(e.target.value);
+                      setOrderPage(1);
+                    }}
+                  >
+                    <option value="">全部回调状态</option>
+                    {Object.entries(NOTIFY_STATUS_MAP).map(([k, v]) => (
+                      <option key={k} value={k}>
+                        {v.label}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+                <div>
+                  <Label htmlFor="po-deduct-mode" className="mb-1">
+                    扣费模式
+                  </Label>
+                  <Select
+                    id="po-deduct-mode"
+                    className="h-9 text-xs"
+                    value={deductModeFilter}
+                    onChange={(e) => {
+                      setDeductModeFilter(e.target.value);
+                      setOrderPage(1);
+                    }}
+                  >
+                    <option value="">全部模式</option>
+                    <option value="1">1 · 外扣（商户另付手续费）</option>
+                    <option value="2">2 · 内扣（收款人实收扣费）</option>
+                  </Select>
+                </div>
+                <div>
+                  <Label htmlFor="po-account-code" className="mb-1">
+                    通道账户 / MID
+                  </Label>
+                  <Input
+                    id="po-account-code"
+                    className="h-9 text-xs font-mono"
+                    value={accountCodeFilter}
+                    onChange={(e) => setAccountCodeFilter(e.target.value)}
+                    placeholder="输入通道账户编码"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="po-batch-no" className="mb-1">
+                    批量代付批次号
+                  </Label>
+                  <Input
+                    id="po-batch-no"
+                    className="h-9 text-xs font-mono"
+                    value={batchNoFilter}
+                    onChange={(e) => setBatchNoFilter(e.target.value)}
+                    placeholder="输入批次号"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="po-member-id" className="mb-1">
+                    商户用户编号
+                  </Label>
+                  <Input
+                    id="po-member-id"
+                    className="h-9 text-xs font-mono"
+                    value={memberIdFilter}
+                    onChange={(e) => setMemberIdFilter(e.target.value)}
+                    placeholder="商户传入 member_id"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="po-platform-user" className="mb-1">
+                    平台用户编号
+                  </Label>
+                  <Input
+                    id="po-platform-user"
+                    className="h-9 text-xs font-mono"
+                    value={platformUserNoFilter}
+                    onChange={(e) => setPlatformUserNoFilter(e.target.value)}
+                    placeholder="输入 EU..."
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="po-payee-name" className="mb-1">
+                    收款人姓名
+                  </Label>
+                  <Input
+                    id="po-payee-name"
+                    className="h-9 text-xs"
+                    value={payeeNameFilter}
+                    onChange={(e) => setPayeeNameFilter(e.target.value)}
+                    placeholder="支持模糊匹配"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="po-payee-account" className="mb-1">
+                    收款账号 / 卡尾号
+                  </Label>
+                  <Input
+                    id="po-payee-account"
+                    className="h-9 text-xs font-mono"
+                    value={payeeAccountFilter}
+                    onChange={(e) => setPayeeAccountFilter(e.target.value)}
+                    placeholder="精确账号或卡号后4位"
+                  />
+                </div>
+              </div>
+            )}
+
+            <div className="pt-3 border-t border-apple-divider-soft flex flex-wrap items-center justify-between gap-2.5 text-xs">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-apple-ink-muted-48 font-medium">下单时间：</span>
+                {(
+                  [
+                    ['all', '全部'],
+                    ['today', '今天'],
+                    ['7d', '近 7 天'],
+                  ] as const
+                ).map(([val, label]) => (
+                  <button
+                    key={val}
+                    type="button"
+                    onClick={() => applyQuickRange(val)}
+                    className={`rounded-apple-sm border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
+                      quickRange === val
+                        ? 'border-apple-primary bg-apple-primary/8 text-apple-primary font-semibold'
+                        : 'border-apple-hairline bg-apple-canvas text-apple-ink-muted-80 hover:text-apple-ink'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+                <span className="text-apple-ink-muted-48">起</span>
+                <input
+                  type="datetime-local"
+                  value={startAt}
+                  onChange={(e) => {
+                    setStartAt(e.target.value);
+                    setQuickRange('all');
+                    setOrderPage(1);
+                  }}
+                  className="h-8 rounded-apple-sm border border-apple-hairline bg-apple-canvas px-2.5 font-mono text-xs text-apple-ink focus:border-apple-primary-focus focus:outline-none"
+                />
+                <span className="text-apple-ink-muted-48">至</span>
+                <input
+                  type="datetime-local"
+                  value={endAt}
+                  onChange={(e) => {
+                    setEndAt(e.target.value);
+                    setQuickRange('all');
+                    setOrderPage(1);
+                  }}
+                  className="h-8 rounded-apple-sm border border-apple-hairline bg-apple-canvas px-2.5 font-mono text-xs text-apple-ink focus:border-apple-primary-focus focus:outline-none"
                 />
               </div>
 
-              <Select
-                className="h-9 text-xs"
-                value={merchantIdFilter}
-                onChange={(e) => {
-                  setMerchantIdFilter(e.target.value);
-                  setOrderPage(1);
-                }}
-              >
-                <option value="">商户：全部</option>
-                {merchants.map((m) => (
-                  <option key={m.id} value={String(m.id)}>
-                    {m.merchant_no} · {m.merchant_name}
-                  </option>
-                ))}
-              </Select>
-
-              <Select
-                className="h-9 text-xs font-mono"
-                value={currencyFilter}
-                onChange={(e) => {
-                  setCurrencyFilter(e.target.value);
-                  setOrderPage(1);
-                }}
-              >
-                <option value="">币种：全部</option>
-                {currencies.map((c) => (
-                  <option key={c.code} value={c.code}>
-                    {c.code}
-                  </option>
-                ))}
-              </Select>
-
-              <Select
-                className="h-9 text-xs"
-                value={statusFilter}
-                onChange={(e) => {
-                  setStatusFilter(e.target.value);
-                  setOrderPage(1);
-                }}
-              >
-                <option value="">状态：全部</option>
-                {Object.entries(PAYOUT_STATUS_MAP).map(([k, v]) => (
-                  <option key={k} value={k}>
-                    {k} · {v.label}
-                  </option>
-                ))}
-              </Select>
-
-              <Input
-                className="h-9 text-xs font-mono"
-                value={channelFilter}
-                onChange={(e) => setChannelFilter(e.target.value)}
-                placeholder="出款通道编码"
-              />
-
-              <div className="flex items-center gap-1.5 justify-end">
+              <div className="flex flex-wrap items-center gap-1.5 ml-auto">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => setShowMoreFilters((v) => !v)}
+                >
+                  {showMoreFilters ? (
+                    <ChevronUp className="h-3.5 w-3.5" />
+                  ) : (
+                    <ChevronDown className="h-3.5 w-3.5" />
+                  )}
+                  更多条件{extraFilterCount > 0 ? ` (${extraFilterCount})` : ''}
+                </Button>
                 <Button
                   type="button"
                   size="sm"
@@ -761,6 +1178,7 @@ export function PayoutOrdersPage() {
                     void loadOrders();
                   }}
                 >
+                  <Search className="h-3.5 w-3.5" />
                   查询
                 </Button>
                 <Button
@@ -769,10 +1187,21 @@ export function PayoutOrdersPage() {
                   variant="secondary"
                   onClick={() => {
                     setOrderNoFilter('');
+                    setMerchantOrderNoFilter('');
+                    setChannelOrderNoFilter('');
                     setMerchantIdFilter('');
                     setCurrencyFilter('');
                     setStatusFilter('');
                     setChannelFilter('');
+                    setAccountCodeFilter('');
+                    setMethodFilter('');
+                    setNotifyFilter('');
+                    setDeductModeFilter('');
+                    setBatchNoFilter('');
+                    setMemberIdFilter('');
+                    setPlatformUserNoFilter('');
+                    setPayeeNameFilter('');
+                    setPayeeAccountFilter('');
                     setQuickRange('all');
                     setStartAt('');
                     setEndAt('');
@@ -791,60 +1220,6 @@ export function PayoutOrdersPage() {
                   <Download className="h-3.5 w-3.5" />
                   导出
                 </Button>
-              </div>
-            </div>
-
-            <div className="pt-2.5 border-t border-apple-divider-soft flex flex-wrap items-center justify-between gap-2.5 text-xs">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-apple-ink-muted-48 font-medium">下单时间（服务器时间）：</span>
-                {(
-                  [
-                    ['all', '全部'],
-                    ['today', '今天'],
-                    ['7d', '近 7 天'],
-                  ] as const
-                ).map(([val, label]) => (
-                  <button
-                    key={val}
-                    type="button"
-                    onClick={() => {
-                      setQuickRange(val);
-                      if (val !== 'all') {
-                        setStartAt('');
-                        setEndAt('');
-                      }
-                    }}
-                    className={`rounded-apple-sm border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
-                      quickRange === val
-                        ? 'border-apple-primary bg-apple-primary/8 text-apple-primary font-semibold'
-                        : 'border-apple-hairline bg-apple-canvas text-apple-ink-muted-80 hover:text-apple-ink'
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-              <div className="flex flex-wrap items-center gap-2 text-apple-ink-muted-48">
-                <span>起</span>
-                <input
-                  type="datetime-local"
-                  value={startAt}
-                  onChange={(e) => {
-                    setStartAt(e.target.value);
-                    setQuickRange('all');
-                  }}
-                  className="h-8 rounded-apple-sm border border-apple-hairline bg-apple-canvas px-2.5 font-mono text-xs text-apple-ink focus:border-apple-primary-focus focus:outline-none"
-                />
-                <span>至</span>
-                <input
-                  type="datetime-local"
-                  value={endAt}
-                  onChange={(e) => {
-                    setEndAt(e.target.value);
-                    setQuickRange('all');
-                  }}
-                  className="h-8 rounded-apple-sm border border-apple-hairline bg-apple-canvas px-2.5 font-mono text-xs text-apple-ink focus:border-apple-primary-focus focus:outline-none"
-                />
               </div>
             </div>
           </Card>
@@ -1475,7 +1850,10 @@ export function PayoutOrdersPage() {
                     查单同步上游状态
                   </Button>
                 )}
-                {(detailOrder.status === 1 || detailOrder.status === 2) && (
+                {(detailOrder.status === 1 ||
+                  detailOrder.status === 2 ||
+                  detailOrder.status === 3 ||
+                  detailOrder.status === 8) && (
                   <Button
                     type="button"
                     size="sm"
@@ -1486,9 +1864,38 @@ export function PayoutOrdersPage() {
                     }}
                   >
                     <Ban className="h-3.5 w-3.5" />
-                    安全撤单并解冻
+                    {detailOrder.status === 3 || detailOrder.status === 8
+                      ? '向上游请求撤单'
+                      : '安全撤单并解冻'}
                   </Button>
                 )}
+                {(detailOrder.status === 4 || detailOrder.status === 5) && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => void handleOpenReceipt(detailOrder)}
+                  >
+                    <FileText className="h-3.5 w-3.5" />
+                    电子回执单
+                  </Button>
+                )}
+                {(detailOrder.status === 4 ||
+                  detailOrder.status === 5 ||
+                  detailOrder.status === 6 ||
+                  detailOrder.status === 7) &&
+                  (detailOrder.notify_url || (detailOrder.notify_status ?? 0) > 0) && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      disabled={resendingNo === detailOrder.order_no}
+                      onClick={() => void handleResendNotify(detailOrder)}
+                    >
+                      <Send className="h-3.5 w-3.5" />
+                      {resendingNo === detailOrder.order_no ? '补发中…' : '补发商户回调'}
+                    </Button>
+                  )}
               </div>
               <Button type="button" size="sm" variant="secondary" onClick={() => setDetailOrder(null)}>
                 关闭
@@ -1823,6 +2230,93 @@ export function PayoutOrdersPage() {
             />
           </div>
         </div>
+      </Modal>
+
+      {/* 代付电子回执单预览弹窗 */}
+      <Modal
+        open={receiptOpen}
+        onClose={() => setReceiptOpen(false)}
+        title="出款电子回执单"
+        subtitle={
+          receiptData?.order_no
+            ? `平台单号 ${receiptData.order_no} · 上游流水 ${receiptData.channel_order_no || '—'}`
+            : detailOrder?.order_no
+        }
+        footer={
+          <Button type="button" size="sm" variant="secondary" onClick={() => setReceiptOpen(false)}>
+            关闭
+          </Button>
+        }
+      >
+        {receiptLoading ? (
+          <div className="py-10 text-center text-xs text-apple-ink-muted-48">
+            正在向上游通道拉取电子回执单…
+          </div>
+        ) : receiptData ? (
+          <div className="space-y-3 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div className="rounded-apple-md border border-apple-divider-soft bg-apple-surface-pearl px-3 py-2">
+                <div className="text-apple-ink-muted-48">回执类型</div>
+                <div className="mt-0.5 font-mono font-semibold text-apple-ink">
+                  {receiptData.receipt_type || 'STRUCTURED'}
+                </div>
+              </div>
+              <div className="rounded-apple-md border border-apple-divider-soft bg-apple-surface-pearl px-3 py-2">
+                <div className="text-apple-ink-muted-48">银行参考号</div>
+                <div className="mt-0.5 font-mono font-semibold text-apple-ink">
+                  {receiptData.bank_reference_no || '—'}
+                </div>
+              </div>
+            </div>
+            {receiptData.receipt_url && (
+              <div className="rounded-apple-md border border-apple-hairline bg-apple-canvas p-3 flex items-center justify-between gap-2">
+                <div className="truncate font-mono text-apple-ink-muted-80">
+                  {receiptData.receipt_url}
+                </div>
+                <a
+                  href={receiptData.receipt_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 font-semibold text-apple-primary hover:underline shrink-0"
+                >
+                  打开回执
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </a>
+              </div>
+            )}
+            {receiptData.content_base64 && (
+              <div className="space-y-2">
+                {receiptData.content_type?.startsWith('image/') && (
+                  <img
+                    src={`data:${receiptData.content_type};base64,${receiptData.content_base64}`}
+                    alt={receiptData.file_name || 'payout-receipt'}
+                    className="max-h-96 w-full object-contain rounded-apple-md border border-apple-hairline"
+                  />
+                )}
+                <a
+                  href={`data:${receiptData.content_type || 'application/octet-stream'};base64,${receiptData.content_base64}`}
+                  download={receiptData.file_name || `${receiptData.order_no || 'receipt'}.pdf`}
+                  className="inline-flex items-center gap-1.5 font-semibold text-apple-primary hover:underline"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  下载回执文件（{receiptData.file_name || receiptData.content_type || 'attachment'}）
+                </a>
+              </div>
+            )}
+            {receiptData.structured_json && (
+              <pre className="rounded-apple-md border border-apple-hairline bg-apple-surface-pearl p-3 font-mono text-xs text-apple-ink overflow-x-auto max-h-64">
+                {receiptData.structured_json}
+              </pre>
+            )}
+            {!receiptData.receipt_url &&
+              !receiptData.content_base64 &&
+              !receiptData.structured_json && (
+                <Alert tone="amber">
+                  上游通道暂未返回电子回执文件（{receiptData.raw_message || receiptData.raw_code || '无附带载荷'}）。
+                </Alert>
+              )}
+          </div>
+        ) : null}
       </Modal>
     </div>
   );

@@ -114,6 +114,7 @@ func (l *CancelPayoutOrderLogic) CancelPayoutOrder(in *pb.CancelPayoutOrderReq) 
 			Currency:       order.Currency,
 			Reason:         reason,
 			OperatorId:     in.OperatorId,
+			ClaimToken:     order.DrawToken,
 		})
 		if cErr != nil {
 			return nil, status.Errorf(codes.Unavailable, "channel CancelPayout failed (funds remain frozen): %v", cErr)

@@ -39,11 +39,16 @@ func (l *QueryPayoutLogic) QueryPayout(in *pb.QueryPayoutReq) (*pb.QueryPayoutRe
 		return nil, status.Error(codes.InvalidArgument, "channel_code or account_code is required")
 	}
 
+	var extra map[string]any
+	if tok := strings.TrimSpace(in.ClaimToken); tok != "" {
+		extra = map[string]any{"claim_token": tok}
+	}
 	t2 := time.Now().UTC()
 	resp, callErr := l.svcCtx.Dispatcher.QueryPayout(l.ctx, targetCode, adapter.QueryPayoutRequest{
 		OrderNo:        in.OrderNo,
 		ChannelOrderNo: in.ChannelOrderNo,
 		Currency:       strings.ToUpper(strings.TrimSpace(in.Currency)),
+		Extra:          extra,
 	})
 	if grpcErr := mapAdapterErr(targetCode, callErr); grpcErr != nil {
 		return nil, grpcErr

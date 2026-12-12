@@ -10,10 +10,13 @@ import (
 	"time"
 
 	"github.com/zeromicro/go-zero/core/stores/sqlx"
+	"github.com/zeromicro/go-zero/zrpc"
 
 	"trade_go/app/notify/dispatcher"
 	"trade_go/app/notify/model"
 	"trade_go/app/notify/rpc/internal/config"
+	"trade_go/app/payin/rpc/payin"
+	"trade_go/app/payout/rpc/payout"
 	"trade_go/pkg/crypto"
 	"trade_go/pkg/httpx"
 	"trade_go/pkg/idgen"
@@ -35,6 +38,8 @@ type ServiceContext struct {
 	PayoutTaskModel    model.TNotifyPayoutTaskModel // 代付域（代付）Webhook 任务 Model
 	PayoutLogModel     model.TNotifyPayoutLogModel  // 代付域每次投递 HTTP 响应流水 Model
 	MockLogModel       model.TNotifyMockLogModel    // 授权测试模拟回调审计日志 Model
+	PayinRpc           payin.Payin                  // 可选：回写代收订单 notify_status
+	PayoutRpc          payout.Payout                // 可选：回写代付订单 notify_status
 }
 
 // ValidateSecurityConfig 校验 notify-rpc 安全启动基线（pro 模式强制启用平台 RSA2 非对称回签并禁止放行内网地址）。
@@ -86,6 +91,14 @@ func NewServiceContext(c config.Config) *ServiceContext {
 	if asyncConc <= 0 {
 		asyncConc = 32
 	}
+	var payinCli payin.Payin
+	if len(c.PayinRpc.Endpoints) > 0 || strings.TrimSpace(c.PayinRpc.Target) != "" || c.PayinRpc.Etcd.Key != "" {
+		payinCli = payin.NewPayin(zrpc.MustNewClient(c.PayinRpc))
+	}
+	var payoutCli payout.Payout
+	if len(c.PayoutRpc.Endpoints) > 0 || strings.TrimSpace(c.PayoutRpc.Target) != "" || c.PayoutRpc.Etcd.Key != "" {
+		payoutCli = payout.NewPayout(zrpc.MustNewClient(c.PayoutRpc))
+	}
 	return &ServiceContext{
 		Config:             c,
 		DB:                 conn,
@@ -100,5 +113,7 @@ func NewServiceContext(c config.Config) *ServiceContext {
 		PayoutTaskModel:    model.NewTNotifyPayoutTaskModel(conn, c.Cache),
 		PayoutLogModel:     model.NewTNotifyPayoutLogModel(conn, c.Cache),
 		MockLogModel:       model.NewTNotifyMockLogModel(conn, c.Cache),
+		PayinRpc:           payinCli,
+		PayoutRpc:          payoutCli,
 	}
 }

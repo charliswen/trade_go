@@ -38,6 +38,10 @@ func orderToPB(o *model.TPayoutOrder) *pb.PayoutOrderInfo {
 	if o.CompletedAt.Valid {
 		completedAt = o.CompletedAt.Time.UTC().Format(time.RFC3339)
 	}
+	claimedAt := ""
+	if o.ClaimedAt.Valid {
+		claimedAt = o.ClaimedAt.Time.UTC().Format(time.RFC3339)
+	}
 	return &pb.PayoutOrderInfo{
 		Id:                  uint64(o.Id),
 		OrderNo:             o.OrderNo,
@@ -79,6 +83,12 @@ func orderToPB(o *model.TPayoutOrder) *pb.PayoutOrderInfo {
 		FailReason:          o.FailReason,
 		NotifyUrl:           o.NotifyUrl,
 		CompletedAt:         completedAt,
+		BatchNo:             o.BatchNo,
+		IsUnclaimed:         o.IsUnclaimed == 1,
+		DrawToken:           o.DrawToken,
+		ClaimedAt:           claimedAt,
+		ReceiptFileKey:      o.ReceiptFileKey,
+		ClientIp:            o.ClientIp,
 	}
 }
 
@@ -551,6 +561,7 @@ type payoutTransitionInput struct {
 	SuccessAmount  string // PARTIAL_SUCCESS 时必填且需满足 0 < success < apply
 	ChannelLogID   uint64
 	IsUnclaimed    bool
+	IsConfirm      bool
 	DrawToken      string
 	DrawURL        string
 	StdErrorCode   string
@@ -627,6 +638,14 @@ func applyPayoutTransition(ctx context.Context, svcCtx *svc.ServiceContext, orde
 		}
 
 		now := time.Now().UTC()
+		// 从待领取（UNCLAIMED）进入处理中或成功终态，或收到上游二次确认（IsConfirm）时记录领取确认时间
+		if (fromStatus == statemachine.OrderStatusUnclaimed &&
+			(targetStatus == statemachine.OrderStatusProcessing || targetStatus == statemachine.OrderStatusSuccess || targetStatus == statemachine.OrderStatusPartialSuccess)) ||
+			(in.IsConfirm && targetStatus != statemachine.OrderStatusUnclaimed) {
+			if !updated.ClaimedAt.Valid {
+				updated.ClaimedAt = sql.NullTime{Time: now, Valid: true}
+			}
+		}
 		expectedPayeeAmt := order.PayeeReceiveAmount
 		if !expectedPayeeAmt.IsPositive() {
 			expectedPayeeAmt = order.ApplyAmount
@@ -684,6 +703,51 @@ func applyPayoutTransition(ctx context.Context, svcCtx *svc.ServiceContext, orde
 				TraceId:      in.TraceID,
 				ResultCode:   firstNonEmpty(in.StdErrorCode, statemachine.OrderStatusName(targetStatus)),
 				Remark:       firstNonEmpty(in.FailReason, fmt.Sprintf("status transitioned %d -> %d", fromStatus, targetStatus)),
+			})
+		}
+	} else if !statemachine.IsOrderTerminal(fromStatus) && (in.IsConfirm || strings.TrimSpace(in.DrawToken) != "" || strings.TrimSpace(in.DrawURL) != "" || (strings.TrimSpace(in.ChannelOrderNo) != "" && order.ChannelOrderNo == "")) {
+		// 处理上游同态二次确认回调（如 PayPlus PAYOUT.ORDER.CREATE_CONFIRM）或迟补的 H5 领取链接/凭证，确保落库与轨迹完整不丢失
+		metaChanged := false
+		updated := *order
+		if chNo := strings.TrimSpace(in.ChannelOrderNo); chNo != "" && updated.ChannelOrderNo == "" {
+			updated.ChannelOrderNo = chNo
+			metaChanged = true
+		}
+		if tok := strings.TrimSpace(in.DrawToken); tok != "" && updated.DrawToken != tok {
+			updated.DrawToken = tok
+			metaChanged = true
+		}
+		if u := strings.TrimSpace(in.DrawURL); u != "" && updated.DrawUrl != u {
+			updated.DrawUrl = u
+			metaChanged = true
+		}
+		if in.IsUnclaimed && updated.IsUnclaimed == 0 {
+			updated.IsUnclaimed = 1
+			metaChanged = true
+		}
+		if in.IsConfirm && !updated.ClaimedAt.Valid {
+			updated.ClaimedAt = sql.NullTime{Time: time.Now().UTC(), Valid: true}
+			metaChanged = true
+		}
+		if metaChanged {
+			if ok, uErr := svcCtx.OrderModel.UpdateStatusCAS(ctx, &updated, int64(fromStatus)); uErr == nil && ok {
+				*order = updated
+			}
+		}
+		if in.IsConfirm {
+			appendOrderLog(ctx, svcCtx, &model.TPayoutOrderLog{
+				OrderNo:      order.OrderNo,
+				MerchantId:   order.MerchantId,
+				EventType:    int64(in.EventType),
+				FromStatus:   int64(fromStatus),
+				ToStatus:     order.Status,
+				ChannelCode:  order.ChannelCode,
+				ChannelLogId: int64(in.ChannelLogID),
+				OperatorType: int64(in.OperatorType),
+				OperatorId:   int64(in.OperatorID),
+				TraceId:      in.TraceID,
+				ResultCode:   "CREATE_CONFIRM",
+				Remark:       firstNonEmpty(in.FailReason, "upstream payout create_confirm received (claim_token="+updated.DrawToken+")"),
 			})
 		}
 	}

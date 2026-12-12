@@ -26,6 +26,8 @@ const (
 	Payout_HandleChannelCallback_FullMethodName         = "/payout.Payout/HandleChannelCallback"
 	Payout_SyncPayoutOrder_FullMethodName               = "/payout.Payout/SyncPayoutOrder"
 	Payout_CancelPayoutOrder_FullMethodName             = "/payout.Payout/CancelPayoutOrder"
+	Payout_GetPayoutReceipt_FullMethodName              = "/payout.Payout/GetPayoutReceipt"
+	Payout_UpdatePayoutNotifyStatus_FullMethodName      = "/payout.Payout/UpdatePayoutNotifyStatus"
 	Payout_ProcessPartialRefund_FullMethodName          = "/payout.Payout/ProcessPartialRefund"
 	Payout_ListPayoutOrderLogs_FullMethodName           = "/payout.Payout/ListPayoutOrderLogs"
 	Payout_ListPayoutConfirms_FullMethodName            = "/payout.Payout/ListPayoutConfirms"
@@ -59,6 +61,8 @@ type PayoutClient interface {
 	HandleChannelCallback(ctx context.Context, in *HandleChannelCallbackReq, opts ...grpc.CallOption) (*HandleChannelCallbackResp, error)
 	SyncPayoutOrder(ctx context.Context, in *SyncPayoutOrderReq, opts ...grpc.CallOption) (*SyncPayoutOrderResp, error)
 	CancelPayoutOrder(ctx context.Context, in *CancelPayoutOrderReq, opts ...grpc.CallOption) (*CancelPayoutOrderResp, error)
+	GetPayoutReceipt(ctx context.Context, in *GetPayoutReceiptReq, opts ...grpc.CallOption) (*GetPayoutReceiptResp, error)
+	UpdatePayoutNotifyStatus(ctx context.Context, in *UpdatePayoutNotifyStatusReq, opts ...grpc.CallOption) (*UpdatePayoutNotifyStatusResp, error)
 	ProcessPartialRefund(ctx context.Context, in *ProcessPartialRefundReq, opts ...grpc.CallOption) (*ProcessPartialRefundResp, error)
 	ListPayoutOrderLogs(ctx context.Context, in *ListPayoutOrderLogsReq, opts ...grpc.CallOption) (*ListPayoutOrderLogsResp, error)
 	ListPayoutConfirms(ctx context.Context, in *ListPayoutConfirmsReq, opts ...grpc.CallOption) (*ListPayoutConfirmsResp, error)
@@ -156,6 +160,26 @@ func (c *payoutClient) CancelPayoutOrder(ctx context.Context, in *CancelPayoutOr
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(CancelPayoutOrderResp)
 	err := c.cc.Invoke(ctx, Payout_CancelPayoutOrder_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *payoutClient) GetPayoutReceipt(ctx context.Context, in *GetPayoutReceiptReq, opts ...grpc.CallOption) (*GetPayoutReceiptResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetPayoutReceiptResp)
+	err := c.cc.Invoke(ctx, Payout_GetPayoutReceipt_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *payoutClient) UpdatePayoutNotifyStatus(ctx context.Context, in *UpdatePayoutNotifyStatusReq, opts ...grpc.CallOption) (*UpdatePayoutNotifyStatusResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdatePayoutNotifyStatusResp)
+	err := c.cc.Invoke(ctx, Payout_UpdatePayoutNotifyStatus_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -373,6 +397,8 @@ type PayoutServer interface {
 	HandleChannelCallback(context.Context, *HandleChannelCallbackReq) (*HandleChannelCallbackResp, error)
 	SyncPayoutOrder(context.Context, *SyncPayoutOrderReq) (*SyncPayoutOrderResp, error)
 	CancelPayoutOrder(context.Context, *CancelPayoutOrderReq) (*CancelPayoutOrderResp, error)
+	GetPayoutReceipt(context.Context, *GetPayoutReceiptReq) (*GetPayoutReceiptResp, error)
+	UpdatePayoutNotifyStatus(context.Context, *UpdatePayoutNotifyStatusReq) (*UpdatePayoutNotifyStatusResp, error)
 	ProcessPartialRefund(context.Context, *ProcessPartialRefundReq) (*ProcessPartialRefundResp, error)
 	ListPayoutOrderLogs(context.Context, *ListPayoutOrderLogsReq) (*ListPayoutOrderLogsResp, error)
 	ListPayoutConfirms(context.Context, *ListPayoutConfirmsReq) (*ListPayoutConfirmsResp, error)
@@ -426,6 +452,12 @@ func (UnimplementedPayoutServer) SyncPayoutOrder(context.Context, *SyncPayoutOrd
 }
 func (UnimplementedPayoutServer) CancelPayoutOrder(context.Context, *CancelPayoutOrderReq) (*CancelPayoutOrderResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method CancelPayoutOrder not implemented")
+}
+func (UnimplementedPayoutServer) GetPayoutReceipt(context.Context, *GetPayoutReceiptReq) (*GetPayoutReceiptResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetPayoutReceipt not implemented")
+}
+func (UnimplementedPayoutServer) UpdatePayoutNotifyStatus(context.Context, *UpdatePayoutNotifyStatusReq) (*UpdatePayoutNotifyStatusResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpdatePayoutNotifyStatus not implemented")
 }
 func (UnimplementedPayoutServer) ProcessPartialRefund(context.Context, *ProcessPartialRefundReq) (*ProcessPartialRefundResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method ProcessPartialRefund not implemented")
@@ -630,6 +662,42 @@ func _Payout_CancelPayoutOrder_Handler(srv interface{}, ctx context.Context, dec
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(PayoutServer).CancelPayoutOrder(ctx, req.(*CancelPayoutOrderReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Payout_GetPayoutReceipt_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetPayoutReceiptReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PayoutServer).GetPayoutReceipt(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Payout_GetPayoutReceipt_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PayoutServer).GetPayoutReceipt(ctx, req.(*GetPayoutReceiptReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Payout_UpdatePayoutNotifyStatus_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdatePayoutNotifyStatusReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PayoutServer).UpdatePayoutNotifyStatus(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Payout_UpdatePayoutNotifyStatus_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PayoutServer).UpdatePayoutNotifyStatus(ctx, req.(*UpdatePayoutNotifyStatusReq))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -1028,6 +1096,14 @@ var Payout_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "CancelPayoutOrder",
 			Handler:    _Payout_CancelPayoutOrder_Handler,
+		},
+		{
+			MethodName: "GetPayoutReceipt",
+			Handler:    _Payout_GetPayoutReceipt_Handler,
+		},
+		{
+			MethodName: "UpdatePayoutNotifyStatus",
+			Handler:    _Payout_UpdatePayoutNotifyStatus_Handler,
 		},
 		{
 			MethodName: "ProcessPartialRefund",

@@ -15,6 +15,8 @@ import (
 
 	"trade_go/app/admin_api/handler"
 	"trade_go/app/admin_api/svc"
+	"trade_go/app/notify/rpc/notify"
+	notifypb "trade_go/app/notify/rpc/pb"
 	"trade_go/app/payin/rpc/payin"
 	payinpb "trade_go/app/payin/rpc/pb"
 	"trade_go/app/payout/rpc/payout"
@@ -25,7 +27,13 @@ import (
 
 type stubTradePayinRPC struct {
 	payin.Payin
-	lastListReq *payinpb.ListPayinOrdersReq
+	lastListReq       *payinpb.ListPayinOrdersReq
+	lastSyncRefundReq *payinpb.SyncPayinRefundReq
+}
+
+func (s *stubTradePayinRPC) SyncPayinRefund(_ context.Context, in *payinpb.SyncPayinRefundReq, _ ...grpc.CallOption) (*payinpb.SyncPayinRefundResp, error) {
+	s.lastSyncRefundReq = in
+	return &payinpb.SyncPayinRefundResp{Transitioned: true, Refund: &payinpb.PayinRefundInfo{RefundNo: in.RefundNo, Status: 3}}, nil
 }
 
 func (s *stubTradePayinRPC) ListPayinOrders(_ context.Context, in *payinpb.ListPayinOrdersReq, _ ...grpc.CallOption) (*payinpb.ListPayinOrdersResp, error) {
@@ -91,9 +99,31 @@ func TestPayinOrdersListFiltersForwarding(t *testing.T) {
 
 type stubTradePayoutRPC struct {
 	payout.Payout
-	err                    error
-	lastApproveConfirmReq  *payoutpb.ApproveConfirmReq
-	lastPartialRefundReq   *payoutpb.ProcessPartialRefundReq
+	err                   error
+	lastApproveConfirmReq *payoutpb.ApproveConfirmReq
+	lastPartialRefundReq  *payoutpb.ProcessPartialRefundReq
+	lastListReq           *payoutpb.ListPayoutOrdersReq
+	lastReceiptReq        *payoutpb.GetPayoutReceiptReq
+}
+
+func (s *stubTradePayoutRPC) ListPayoutOrders(_ context.Context, in *payoutpb.ListPayoutOrdersReq, _ ...grpc.CallOption) (*payoutpb.ListPayoutOrdersResp, error) {
+	s.lastListReq = in
+	return &payoutpb.ListPayoutOrdersResp{Total: 0}, nil
+}
+
+func (s *stubTradePayoutRPC) GetPayoutReceipt(_ context.Context, in *payoutpb.GetPayoutReceiptReq, _ ...grpc.CallOption) (*payoutpb.GetPayoutReceiptResp, error) {
+	s.lastReceiptReq = in
+	return &payoutpb.GetPayoutReceiptResp{OrderNo: in.OrderNo, ReceiptType: "URL", ReceiptUrl: "https://receipt.example.com/1"}, nil
+}
+
+type stubTradeNotifyRPC struct {
+	notify.Notify
+	lastResendReq *notifypb.ResendWebhookReq
+}
+
+func (s *stubTradeNotifyRPC) ResendWebhook(_ context.Context, in *notifypb.ResendWebhookReq, _ ...grpc.CallOption) (*notifypb.ResendWebhookResp, error) {
+	s.lastResendReq = in
+	return &notifypb.ResendWebhookResp{Accepted: true, NotifyNo: "NI2612120001"}, nil
 }
 
 func (s *stubTradePayoutRPC) ApproveConfirm(_ context.Context, in *payoutpb.ApproveConfirmReq, _ ...grpc.CallOption) (*payoutpb.ApproveConfirmResp, error) {
@@ -178,5 +208,72 @@ func TestPayoutConfirmApproverSpoofingBlockedAndPartialRefundMapping(t *testing.
 	rt.ServeHTTP(rec3, req3.WithContext(adminauth.WithAdminContext(req3.Context(), adminCtx)))
 	if rec3.Code != http.StatusForbidden {
 		t.Fatalf("expected 403 Forbidden for maker-checker violation, got %d body=%s", rec3.Code, rec3.Body.String())
+	}
+}
+
+// TestP1ATradeRoutesForwarding 验证 P1-A 新增/扩展路由：
+// 1. GET /v1/payout/orders 全量独立多维参数透传（含 notify_status=0 -> HasNotifyStatus=true）；
+// 2. GET /v1/payout/orders/:order_no/receipt 电子回执透传；
+// 3. POST /v1/payin/refunds/:refund_no/sync 退款主动查单；
+// 4. POST /v1/notify/resend 支持按 order_no + biz_domain 补发商户回调。
+func TestP1ATradeRoutesForwarding(t *testing.T) {
+	payinStub := &stubTradePayinRPC{}
+	payoutStub := &stubTradePayoutRPC{}
+	notifyStub := &stubTradeNotifyRPC{}
+	svcCtx := &svc.ServiceContext{
+		HealthProbe: health.NewProbe("trade-admin-api-test", time.Second),
+		PayinRpc:    payinStub,
+		PayoutRpc:   payoutStub,
+		NotifyRpc:   notifyStub,
+	}
+	rt := router.NewRouter()
+	for _, sp := range handler.BuildRouteSpecs(svcCtx) {
+		if err := rt.Handle(sp.Method, sp.Path, sp.Handler); err != nil {
+			t.Fatalf("handle %s %s: %v", sp.Method, sp.Path, err)
+		}
+	}
+	adminCtx := &adminauth.AdminContext{BizDomain: "acquiring", AccountID: 8001, LoginName: "ops_lead", IsSuper: true}
+
+	// 1. 代付多维独立查询
+	req1 := httptest.NewRequest(
+		http.MethodGet,
+		"/v1/payout/orders?merchant_order_no=MPO1&channel_order_no=CHPO1&batch_no=BT1&account_code=MID1&method_code=PIX&deduct_mode=2&notify_status=0&member_id=U1&platform_user_no=EU1&payee_name=Alice&payee_account=1234&statuses=3,8&start_time=2026-12-01&end_time=2026-12-12",
+		nil,
+	)
+	rec1 := httptest.NewRecorder()
+	rt.ServeHTTP(rec1, req1.WithContext(adminauth.WithAdminContext(req1.Context(), adminCtx)))
+	if rec1.Code != http.StatusOK {
+		t.Fatalf("GET /v1/payout/orders status=%d body=%s", rec1.Code, rec1.Body.String())
+	}
+	got := payoutStub.lastListReq
+	if got == nil || got.MerchantOrderNo != "MPO1" || got.ChannelOrderNo != "CHPO1" || got.BatchNo != "BT1" ||
+		got.AccountCode != "MID1" || got.MethodCode != "PIX" || got.DeductMode != 2 ||
+		!got.HasNotifyStatus || got.NotifyStatus != 0 || got.MemberId != "U1" || got.PlatformUserNo != "EU1" ||
+		got.PayeeName != "Alice" || got.PayeeAccount != "1234" || len(got.Statuses) != 2 {
+		t.Fatalf("unexpected payout list forwarding: %+v", got)
+	}
+
+	// 2. 代付电子回执单
+	req2 := httptest.NewRequest(http.MethodGet, "/v1/payout/orders/PO2612120001/receipt?format=PDF&lang=en", nil)
+	rec2 := httptest.NewRecorder()
+	rt.ServeHTTP(rec2, req2.WithContext(adminauth.WithAdminContext(req2.Context(), adminCtx)))
+	if rec2.Code != http.StatusOK || payoutStub.lastReceiptReq == nil || payoutStub.lastReceiptReq.OrderNo != "PO2612120001" || payoutStub.lastReceiptReq.Format != "PDF" {
+		t.Fatalf("GET /v1/payout/orders/:order_no/receipt failed: status=%d req=%+v", rec2.Code, payoutStub.lastReceiptReq)
+	}
+
+	// 3. 退款主动查单
+	req3 := httptest.NewRequest(http.MethodPost, "/v1/payin/refunds/RF2612120001/sync", nil)
+	rec3 := httptest.NewRecorder()
+	rt.ServeHTTP(rec3, req3.WithContext(adminauth.WithAdminContext(req3.Context(), adminCtx)))
+	if rec3.Code != http.StatusOK || payinStub.lastSyncRefundReq == nil || payinStub.lastSyncRefundReq.RefundNo != "RF2612120001" {
+		t.Fatalf("POST /v1/payin/refunds/:refund_no/sync failed: status=%d req=%+v", rec3.Code, payinStub.lastSyncRefundReq)
+	}
+
+	// 4. 按订单号补发商户回调
+	req4 := httptest.NewRequest(http.MethodPost, "/v1/notify/resend", bytes.NewBufferString(`{"order_no":"PI2612120001","biz_domain":"payin"}`))
+	rec4 := httptest.NewRecorder()
+	rt.ServeHTTP(rec4, req4.WithContext(adminauth.WithAdminContext(req4.Context(), adminCtx)))
+	if rec4.Code != http.StatusOK || notifyStub.lastResendReq == nil || notifyStub.lastResendReq.OrderNo != "PI2612120001" || notifyStub.lastResendReq.BizDomain != "payin" {
+		t.Fatalf("POST /v1/notify/resend by order_no failed: status=%d req=%+v", rec4.Code, notifyStub.lastResendReq)
 	}
 }

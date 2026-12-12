@@ -5191,6 +5191,7 @@ type QueryPayoutReq struct {
 	TriggerType    int32                  `protobuf:"varint,6,opt,name=trigger_type,json=triggerType,proto3" json:"trigger_type,omitempty"` // 1:定时查单; 3:人工核实
 	OperatorId     uint64                 `protobuf:"varint,7,opt,name=operator_id,json=operatorId,proto3" json:"operator_id,omitempty"`
 	Currency       string                 `protobuf:"bytes,8,opt,name=currency,proto3" json:"currency,omitempty"`
+	ClaimToken     string                 `protobuf:"bytes,9,opt,name=claim_token,json=claimToken,proto3" json:"claim_token,omitempty"` // 可选：代付待领取/二次确认凭证（PayPlus H5 查单 reference_id）
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -5277,6 +5278,13 @@ func (x *QueryPayoutReq) GetOperatorId() uint64 {
 func (x *QueryPayoutReq) GetCurrency() string {
 	if x != nil {
 		return x.Currency
+	}
+	return ""
+}
+
+func (x *QueryPayoutReq) GetClaimToken() string {
+	if x != nil {
+		return x.ClaimToken
 	}
 	return ""
 }
@@ -5665,6 +5673,7 @@ type CancelPayoutReq struct {
 	Currency       string                 `protobuf:"bytes,6,opt,name=currency,proto3" json:"currency,omitempty"`
 	Reason         string                 `protobuf:"bytes,7,opt,name=reason,proto3" json:"reason,omitempty"`
 	OperatorId     uint64                 `protobuf:"varint,8,opt,name=operator_id,json=operatorId,proto3" json:"operator_id,omitempty"`
+	ClaimToken     string                 `protobuf:"bytes,9,opt,name=claim_token,json=claimToken,proto3" json:"claim_token,omitempty"` // 可选：代付待领取/二次确认凭证（PayPlus H5 撤单 reference_id）
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -5753,6 +5762,13 @@ func (x *CancelPayoutReq) GetOperatorId() uint64 {
 		return x.OperatorId
 	}
 	return 0
+}
+
+func (x *CancelPayoutReq) GetClaimToken() string {
+	if x != nil {
+		return x.ClaimToken
+	}
+	return ""
 }
 
 type CancelPayoutResp struct {
@@ -18553,7 +18569,7 @@ const file_app_channel_rpc_channel_proto_rawDesc = "" +
 	"\x0fstandard_status\x18\x03 \x01(\tR\x0estandardStatus\x12\x19\n" +
 	"\braw_code\x18\x04 \x01(\tR\arawCode\x12\x1f\n" +
 	"\vraw_message\x18\x05 \x01(\tR\n" +
-	"rawMessage\"\x96\x02\n" +
+	"rawMessage\"\xb7\x02\n" +
 	"\x0eQueryPayoutReq\x12\x19\n" +
 	"\btrace_id\x18\x01 \x01(\tR\atraceId\x12\x19\n" +
 	"\border_no\x18\x02 \x01(\tR\aorderNo\x12(\n" +
@@ -18563,7 +18579,9 @@ const file_app_channel_rpc_channel_proto_rawDesc = "" +
 	"\ftrigger_type\x18\x06 \x01(\x05R\vtriggerType\x12\x1f\n" +
 	"\voperator_id\x18\a \x01(\x04R\n" +
 	"operatorId\x12\x1a\n" +
-	"\bcurrency\x18\b \x01(\tR\bcurrency\"\xe2\x04\n" +
+	"\bcurrency\x18\b \x01(\tR\bcurrency\x12\x1f\n" +
+	"\vclaim_token\x18\t \x01(\tR\n" +
+	"claimToken\"\xe2\x04\n" +
 	"\x0fQueryPayoutResp\x12$\n" +
 	"\x0echannel_log_id\x18\x01 \x01(\x04R\fchannelLogId\x12(\n" +
 	"\x10channel_order_no\x18\x02 \x01(\tR\x0echannelOrderNo\x12'\n" +
@@ -18605,7 +18623,7 @@ const file_app_channel_rpc_channel_proto_rawDesc = "" +
 	"\x11payment_reference\x18\x06 \x01(\tR\x10paymentReference\x12\x19\n" +
 	"\braw_code\x18\a \x01(\tR\arawCode\x12\x1f\n" +
 	"\vraw_message\x18\b \x01(\tR\n" +
-	"rawMessage\"\x8c\x02\n" +
+	"rawMessage\"\xad\x02\n" +
 	"\x0fCancelPayoutReq\x12\x19\n" +
 	"\btrace_id\x18\x01 \x01(\tR\atraceId\x12\x19\n" +
 	"\border_no\x18\x02 \x01(\tR\aorderNo\x12(\n" +
@@ -18615,7 +18633,9 @@ const file_app_channel_rpc_channel_proto_rawDesc = "" +
 	"\bcurrency\x18\x06 \x01(\tR\bcurrency\x12\x16\n" +
 	"\x06reason\x18\a \x01(\tR\x06reason\x12\x1f\n" +
 	"\voperator_id\x18\b \x01(\x04R\n" +
-	"operatorId\"\xe5\x01\n" +
+	"operatorId\x12\x1f\n" +
+	"\vclaim_token\x18\t \x01(\tR\n" +
+	"claimToken\"\xe5\x01\n" +
 	"\x10CancelPayoutResp\x12$\n" +
 	"\x0echannel_log_id\x18\x01 \x01(\x04R\fchannelLogId\x12(\n" +
 	"\x10channel_order_no\x18\x02 \x01(\tR\x0echannelOrderNo\x12'\n" +

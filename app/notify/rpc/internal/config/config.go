@@ -30,4 +30,6 @@ type Config struct {
 		BatchSize           int    `json:",default=100"`  // 单批捞取事件数
 		StreamPrefix        string `json:",default=trade:outbox:"`
 	}
+	PayinRpc  zrpc.RpcClientConf `json:",optional"` // 可选：回写代收订单 notify_status 终态
+	PayoutRpc zrpc.RpcClientConf `json:",optional"` // 可选：回写代付订单 notify_status 终态
 }

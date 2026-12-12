@@ -26,6 +26,8 @@ type (
 	DeletePayoutMerchantIPResp        = pb.DeletePayoutMerchantIPResp
 	GetPayoutOrderReq                 = pb.GetPayoutOrderReq
 	GetPayoutOrderResp                = pb.GetPayoutOrderResp
+	GetPayoutReceiptReq               = pb.GetPayoutReceiptReq
+	GetPayoutReceiptResp              = pb.GetPayoutReceiptResp
 	HandleChannelCallbackReq          = pb.HandleChannelCallbackReq
 	HandleChannelCallbackResp         = pb.HandleChannelCallbackResp
 	ListPayoutConfirmsReq             = pb.ListPayoutConfirmsReq
@@ -70,6 +72,8 @@ type (
 	SyncPayoutOrderResp               = pb.SyncPayoutOrderResp
 	UpdatePayoutMerchantKeyStatusReq  = pb.UpdatePayoutMerchantKeyStatusReq
 	UpdatePayoutMerchantKeyStatusResp = pb.UpdatePayoutMerchantKeyStatusResp
+	UpdatePayoutNotifyStatusReq       = pb.UpdatePayoutNotifyStatusReq
+	UpdatePayoutNotifyStatusResp      = pb.UpdatePayoutNotifyStatusResp
 	UpsertPayoutFeeRuleReq            = pb.UpsertPayoutFeeRuleReq
 	UpsertPayoutFeeRuleResp           = pb.UpsertPayoutFeeRuleResp
 	UpsertPayoutMerchantIPReq         = pb.UpsertPayoutMerchantIPReq
@@ -89,6 +93,8 @@ type (
 		HandleChannelCallback(ctx context.Context, in *HandleChannelCallbackReq, opts ...grpc.CallOption) (*HandleChannelCallbackResp, error)
 		SyncPayoutOrder(ctx context.Context, in *SyncPayoutOrderReq, opts ...grpc.CallOption) (*SyncPayoutOrderResp, error)
 		CancelPayoutOrder(ctx context.Context, in *CancelPayoutOrderReq, opts ...grpc.CallOption) (*CancelPayoutOrderResp, error)
+		GetPayoutReceipt(ctx context.Context, in *GetPayoutReceiptReq, opts ...grpc.CallOption) (*GetPayoutReceiptResp, error)
+		UpdatePayoutNotifyStatus(ctx context.Context, in *UpdatePayoutNotifyStatusReq, opts ...grpc.CallOption) (*UpdatePayoutNotifyStatusResp, error)
 		ProcessPartialRefund(ctx context.Context, in *ProcessPartialRefundReq, opts ...grpc.CallOption) (*ProcessPartialRefundResp, error)
 		ListPayoutOrderLogs(ctx context.Context, in *ListPayoutOrderLogsReq, opts ...grpc.CallOption) (*ListPayoutOrderLogsResp, error)
 		ListPayoutConfirms(ctx context.Context, in *ListPayoutConfirmsReq, opts ...grpc.CallOption) (*ListPayoutConfirmsResp, error)
@@ -158,6 +164,16 @@ func (m *defaultPayout) SyncPayoutOrder(ctx context.Context, in *SyncPayoutOrder
 func (m *defaultPayout) CancelPayoutOrder(ctx context.Context, in *CancelPayoutOrderReq, opts ...grpc.CallOption) (*CancelPayoutOrderResp, error) {
 	client := pb.NewPayoutClient(m.cli.Conn())
 	return client.CancelPayoutOrder(ctx, in, opts...)
+}
+
+func (m *defaultPayout) GetPayoutReceipt(ctx context.Context, in *GetPayoutReceiptReq, opts ...grpc.CallOption) (*GetPayoutReceiptResp, error) {
+	client := pb.NewPayoutClient(m.cli.Conn())
+	return client.GetPayoutReceipt(ctx, in, opts...)
+}
+
+func (m *defaultPayout) UpdatePayoutNotifyStatus(ctx context.Context, in *UpdatePayoutNotifyStatusReq, opts ...grpc.CallOption) (*UpdatePayoutNotifyStatusResp, error) {
+	client := pb.NewPayoutClient(m.cli.Conn())
+	return client.UpdatePayoutNotifyStatus(ctx, in, opts...)
 }
 
 func (m *defaultPayout) ProcessPartialRefund(ctx context.Context, in *ProcessPartialRefundReq, opts ...grpc.CallOption) (*ProcessPartialRefundResp, error) {

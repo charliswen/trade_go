@@ -11,6 +11,7 @@ import {
   RefreshCw,
   RotateCcw,
   Search,
+  Send,
   ShieldAlert,
 } from 'lucide-react';
 import { adminApi, type ChannelInfo, type CurrencyInfo, type MerchantInfo } from '@/lib/api';
@@ -135,6 +136,7 @@ export function PayinOrdersPage() {
   const [detailLogs, setDetailLogs] = useState<PayinOrderLogInfo[]>([]);
   const [detailLoading, setDetailLoading] = useState(false);
   const [syncingNo, setSyncingNo] = useState('');
+  const [resendingNo, setResendingNo] = useState('');
 
   // 人工关单弹窗
   const [closeTarget, setCloseTarget] = useState<PayinOrderInfo | null>(null);
@@ -362,6 +364,31 @@ export function PayinOrdersPage() {
       setNotice({ tone: 'red', text: err instanceof Error ? err.message : '查单同步失败' });
     } finally {
       setSyncingNo('');
+    }
+  };
+
+  const handleResendNotify = async (order: PayinOrderInfo) => {
+    setResendingNo(order.order_no);
+    setNotice(null);
+    try {
+      const res = await tradeApi.resendOrderWebhook({
+        order_no: order.order_no,
+        biz_domain: 'payin',
+      });
+      setNotice({
+        tone: res.accepted ? 'green' : 'amber',
+        text: res.accepted
+          ? `订单 ${order.order_no} 商户回调已补发成功${res.notify_no ? `（通知号：${res.notify_no}）` : ''}`
+          : `订单 ${order.order_no} 回调已重推，但商户端未返回成功回执，请前往回调日志排查`,
+      });
+      await loadOrders();
+      if (detailOrder?.order_no === order.order_no) {
+        await openDetail(order);
+      }
+    } catch (err) {
+      setNotice({ tone: 'red', text: err instanceof Error ? err.message : '补发商户回调失败' });
+    } finally {
+      setResendingNo('');
     }
   };
 
@@ -1602,6 +1629,19 @@ export function PayinOrdersPage() {
                     人工关单
                   </Button>
                 )}
+                {(detailOrder.status === 4 || detailOrder.status === 5 || detailOrder.status === 6) &&
+                  (detailOrder.notify_url || (detailOrder.notify_status ?? 0) > 0) && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      disabled={resendingNo === detailOrder.order_no}
+                      onClick={() => void handleResendNotify(detailOrder)}
+                    >
+                      <Send className="h-3.5 w-3.5" />
+                      {resendingNo === detailOrder.order_no ? '补发中…' : '补发商户回调'}
+                    </Button>
+                  )}
                 {detailOrder.status === 4 && (
                   <Button
                     type="button"

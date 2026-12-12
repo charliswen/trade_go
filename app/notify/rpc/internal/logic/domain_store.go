@@ -261,3 +261,60 @@ func findTaskByNotifyNo(ctx context.Context, svcCtx *svc.ServiceContext, notifyN
 		return fromPayoutTask(t), nil
 	}
 }
+
+// findLatestTaskByOrderNo 按业务订单号查找对应分表中最新的一条正式通知任务（支持按 biz_domain 或单号前缀直查单表）。
+func findLatestTaskByOrderNo(ctx context.Context, svcCtx *svc.ServiceContext, orderNo, bizDomain string) (*webhookTaskRecord, error) {
+	if svcCtx == nil || svcCtx.DB == nil {
+		return nil, model.ErrNotFound
+	}
+	domain := dispatcher.NormalizeBizDomain(bizDomain)
+	if domain == "" {
+		domain = dispatcher.InferDomainFromRef("", orderNo)
+	}
+	queryTable := func(table string) (string, error) {
+		var notifyNo string
+		err := svcCtx.DB.QueryRowCtx(ctx, &notifyNo,
+			"SELECT `notify_no` FROM `"+table+"` WHERE `order_no` = ? ORDER BY `id` DESC LIMIT 1", orderNo)
+		if err != nil {
+			return "", err
+		}
+		return notifyNo, nil
+	}
+	switch domain {
+	case dispatcher.BizDomainPayin:
+		nno, err := queryTable("t_notify_payin_task")
+		if err != nil {
+			return nil, err
+		}
+		t, err := svcCtx.PayinTaskModel.FindOneByNotifyNo(ctx, nno)
+		if err != nil {
+			return nil, err
+		}
+		return fromPayinTask(t), nil
+	case dispatcher.BizDomainPayout:
+		nno, err := queryTable("t_notify_payout_task")
+		if err != nil {
+			return nil, err
+		}
+		t, err := svcCtx.PayoutTaskModel.FindOneByNotifyNo(ctx, nno)
+		if err != nil {
+			return nil, err
+		}
+		return fromPayoutTask(t), nil
+	default:
+		if nno, err := queryTable("t_notify_payin_task"); err == nil && nno != "" {
+			if t, fErr := svcCtx.PayinTaskModel.FindOneByNotifyNo(ctx, nno); fErr == nil {
+				return fromPayinTask(t), nil
+			}
+		}
+		nno, err := queryTable("t_notify_payout_task")
+		if err != nil {
+			return nil, err
+		}
+		t, err := svcCtx.PayoutTaskModel.FindOneByNotifyNo(ctx, nno)
+		if err != nil {
+			return nil, err
+		}
+		return fromPayoutTask(t), nil
+	}
+}

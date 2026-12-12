@@ -83,6 +83,7 @@ export function PayinRefundsPage() {
 
   // 批量导入与时间轴
   const [importOpen, setImportOpen] = useState(false);
+  const [syncingRefundNo, setSyncingRefundNo] = useState('');
   const [timelineTarget, setTimelineTarget] = useState<{ caseNo: string; orderNo?: string } | null>(
     null,
   );
@@ -148,6 +149,25 @@ export function PayinRefundsPage() {
   useEffect(() => {
     void loadList();
   }, [loadList]);
+
+  const handleSyncRefund = async (refund: PayinRefundInfo) => {
+    setSyncingRefundNo(refund.refund_no);
+    setNotice(null);
+    try {
+      const res = await tradeApi.syncPayinRefund(refund.refund_no);
+      setNotice({
+        tone: 'green',
+        text: res.transitioned
+          ? `退款单 ${refund.refund_no} 上游查单成功，终态已更新`
+          : `退款单 ${refund.refund_no} 上游查单完成，当前状态暂无变化`,
+      });
+      await loadList();
+    } catch (err) {
+      setNotice({ tone: 'red', text: err instanceof Error ? err.message : '退款上游查单失败' });
+    } finally {
+      setSyncingRefundNo('');
+    }
+  };
 
   const visibleItems = useMemo(() => {
     return items.filter((r) => {
@@ -592,6 +612,11 @@ export function PayinRefundsPage() {
                         <Badge tone={r.reason_code === 4 ? 'indigo' : 'slate'}>
                           {REFUND_REASON_LABELS[r.reason_code ?? 0] ?? `原因 #${r.reason_code ?? 0}`}
                         </Badge>
+                        {r.source_pre_dispute_no && (
+                          <div className="mt-1 font-mono text-apple-primary">
+                            关联预拒付：{r.source_pre_dispute_no}
+                          </div>
+                        )}
                         {r.reason_detail && (
                           <div className="mt-1 text-apple-ink-muted-80 break-all">{r.reason_detail}</div>
                         )}
@@ -619,17 +644,33 @@ export function PayinRefundsPage() {
                         className="px-4 py-3 align-top text-right"
                         onClick={(e) => e.stopPropagation()}
                       >
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="secondary"
-                          onClick={() =>
-                            setTimelineTarget({ caseNo: r.refund_no, orderNo: r.order_no })
-                          }
-                        >
-                          <History className="h-3.5 w-3.5" />
-                          时间轴
-                        </Button>
+                        <div className="inline-flex items-center gap-1.5">
+                          {(r.status === 1 || r.status === 2) && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="secondary"
+                              disabled={syncingRefundNo === r.refund_no}
+                              onClick={() => void handleSyncRefund(r)}
+                            >
+                              <RefreshCw
+                                className={`h-3.5 w-3.5 ${syncingRefundNo === r.refund_no ? 'animate-spin' : ''}`}
+                              />
+                              查单
+                            </Button>
+                          )}
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="secondary"
+                            onClick={() =>
+                              setTimelineTarget({ caseNo: r.refund_no, orderNo: r.order_no })
+                            }
+                          >
+                            <History className="h-3.5 w-3.5" />
+                            时间轴
+                          </Button>
+                        </div>
                       </td>
                     </tr>
                   );

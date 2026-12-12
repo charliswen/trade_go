@@ -68,6 +68,16 @@ func (s *PayinServer) CreateRefund(ctx context.Context, in *pb.CreateRefundReq) 
 	return l.CreateRefund(in)
 }
 
+func (s *PayinServer) SyncPayinRefund(ctx context.Context, in *pb.SyncPayinRefundReq) (*pb.SyncPayinRefundResp, error) {
+	l := logic.NewSyncPayinRefundLogic(ctx, s.svcCtx)
+	return l.SyncPayinRefund(in)
+}
+
+func (s *PayinServer) UpdatePayinNotifyStatus(ctx context.Context, in *pb.UpdatePayinNotifyStatusReq) (*pb.UpdatePayinNotifyStatusResp, error) {
+	l := logic.NewUpdatePayinNotifyStatusLogic(ctx, s.svcCtx)
+	return l.UpdatePayinNotifyStatus(in)
+}
+
 func (s *PayinServer) ListPayinRefunds(ctx context.Context, in *pb.ListPayinRefundsReq) (*pb.ListPayinRefundsResp, error) {
 	l := logic.NewListPayinRefundsLogic(ctx, s.svcCtx)
 	return l.ListPayinRefunds(in)

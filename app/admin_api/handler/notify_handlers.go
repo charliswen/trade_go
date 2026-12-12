@@ -3,6 +3,7 @@ package handler
 import (
 	"encoding/json"
 	"net/http"
+	"strings"
 
 	"trade_go/app/admin_api/perm"
 	"trade_go/app/admin_api/svc"
@@ -64,25 +65,35 @@ func listWebhookLogsHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	}
 }
 
-// resendWebhookHandler 运营人工补发商户正式 Webhook 通知（POST /v1/notify/resend）。
+// resendWebhookHandler 运营人工补发商户正式 Webhook 通知（POST /v1/notify/resend），支持按 notify_no 或 order_no 触发。
 func resendWebhookHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ac, _ := adminauth.FromContext(r.Context())
 		var body struct {
-			NotifyNo string `json:"notify_no"`
+			NotifyNo  string `json:"notify_no"`
+			OrderNo   string `json:"order_no"`
+			BizDomain string `json:"biz_domain"`
 		}
-		if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.NotifyNo == "" {
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 			errx.WriteError(w, r, errx.BadRequest("invalid resend webhook body"))
+			return
+		}
+		notifyNo := strings.TrimSpace(body.NotifyNo)
+		orderNo := strings.TrimSpace(body.OrderNo)
+		if notifyNo == "" && orderNo == "" {
+			errx.WriteError(w, r, errx.BadRequest("notify_no or order_no is required"))
 			return
 		}
 		resp, err := svcCtx.NotifyRpc.ResendWebhook(r.Context(), &notifypb.ResendWebhookReq{
 			TraceId:     trace.FromContext(r.Context()),
-			NotifyNo:    body.NotifyNo,
+			NotifyNo:    notifyNo,
+			OrderNo:     orderNo,
+			BizDomain:   strings.TrimSpace(body.BizDomain),
 			OperatorId:  ac.AccountID,
 			TriggerType: 3, // 3: 运营人工补发
 		})
 		if err != nil {
-			errx.WriteError(w, r, errx.Internal("failed to resend webhook", err))
+			writeTradeRPCError(w, r, "failed to resend webhook", err)
 			return
 		}
 		writeJSON(w, http.StatusOK, resp)

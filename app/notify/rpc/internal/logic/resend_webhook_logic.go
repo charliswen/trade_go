@@ -30,23 +30,32 @@ func NewResendWebhookLogic(ctx context.Context, svcCtx *svc.ServiceContext) *Res
 	}
 }
 
-// ResendWebhook 根据 notify_no 自动路由到代收域或代付域任务表，立即执行一次人工补发并记录对应投递日志。
+// ResendWebhook 根据 notify_no（或兜底 order_no + biz_domain）自动路由到代收域或代付域任务表，立即执行一次人工补发并记录对应投递日志。
 func (l *ResendWebhookLogic) ResendWebhook(in *pb.ResendWebhookReq) (*pb.ResendWebhookResp, error) {
 	notifyNo := strings.TrimSpace(in.NotifyNo)
-	if notifyNo == "" {
-		return nil, status.Error(codes.InvalidArgument, "notify_no is required")
+	orderNo := strings.TrimSpace(in.OrderNo)
+	if notifyNo == "" && orderNo == "" {
+		return nil, status.Error(codes.InvalidArgument, "notify_no or order_no is required")
 	}
 
-	task, err := findTaskByNotifyNo(l.ctx, l.svcCtx, notifyNo)
+	var (
+		task *webhookTaskRecord
+		err  error
+	)
+	if notifyNo != "" {
+		task, err = findTaskByNotifyNo(l.ctx, l.svcCtx, notifyNo)
+	} else {
+		task, err = findLatestTaskByOrderNo(l.ctx, l.svcCtx, orderNo, in.BizDomain)
+	}
 	if err != nil {
 		if errors.Is(err, model.ErrNotFound) {
-			return nil, status.Errorf(codes.NotFound, "webhook task %q not found", notifyNo)
+			return nil, status.Errorf(codes.NotFound, "webhook task not found (notify_no=%q order_no=%q)", notifyNo, orderNo)
 		}
 		return nil, status.Errorf(codes.Internal, "query webhook task: %v", err)
 	}
 	if in.MerchantId > 0 && task.MerchantId != in.MerchantId {
 		// 严格按商户归属隔离，不泄露他人通知任务存在性
-		return nil, status.Errorf(codes.NotFound, "webhook task %q not found", notifyNo)
+		return nil, status.Errorf(codes.NotFound, "webhook task %q not found", task.NotifyNo)
 	}
 
 	triggerType := in.TriggerType
@@ -54,5 +63,5 @@ func (l *ResendWebhookLogic) ResendWebhook(in *pb.ResendWebhookReq) (*pb.ResendW
 		triggerType = 3 // 默认归类为运营人工补发
 	}
 	res := DeliverWebhookTask(l.ctx, l.svcCtx, task, triggerType, in.OperatorId, strings.TrimSpace(in.TraceId))
-	return &pb.ResendWebhookResp{Accepted: res.IsSuccess}, nil
+	return &pb.ResendWebhookResp{Accepted: res.IsSuccess, NotifyNo: task.NotifyNo}, nil
 }

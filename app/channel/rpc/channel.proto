@@ -614,6 +614,7 @@ message QueryPayoutReq {
   int32 trigger_type = 6; // 1:定时查单; 3:人工核实
   uint64 operator_id = 7;
   string currency = 8;
+  string claim_token = 9; // 可选：代付待领取/二次确认凭证（PayPlus H5 查单 reference_id）
 }
 
 message QueryPayoutResp {
@@ -669,6 +670,7 @@ message CancelPayoutReq {
   string currency = 6;
   string reason = 7;
   uint64 operator_id = 8;
+  string claim_token = 9; // 可选：代付待领取/二次确认凭证（PayPlus H5 撤单 reference_id）
 }
 
 message CancelPayoutResp {

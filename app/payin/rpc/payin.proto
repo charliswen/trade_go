@@ -228,6 +228,7 @@ message CreateRefundReq {
   uint64 operator_id = 7;
   int32 operator_type = 8; // 1:系统自动; 2:运营人工; 3:商户发起
   string merchant_refund_no = 9;
+  string source_pre_dispute_no = 10; // 可选：由预拒付单自动/手动触发退款时的来源预拒付单号
 }
 
 message CreateRefundResp {
@@ -262,6 +263,33 @@ message PayinRefundInfo {
   string pending_deduct_no = 20;
   string fail_reason = 21;
   string created_at = 22;
+  string source_pre_dispute_no = 23; // 来源预拒付单号（如由预拒付触发）
+  string completed_at = 24;          // 退款完成时间（RFC3339）
+}
+
+// 主动向上游查单同步代收退款终态（PENDING/REFUNDING -> SUCCESS/FAILED 并联动回写预拒付）。
+message SyncPayinRefundReq {
+  string trace_id = 1;
+  string refund_no = 2;
+  int32 trigger_type = 3; // 1:定时补偿查单; 3:运营人工同步
+  uint64 operator_id = 4;
+}
+
+message SyncPayinRefundResp {
+  bool transitioned = 1;
+  PayinRefundInfo refund = 2;
+}
+
+// 回写代收订单商户回调投递终态（由 notify-rpc 投递成功或进入死信失败后调用）。
+message UpdatePayinNotifyStatusReq {
+  string order_no = 1;
+  int32 notify_status = 2; // 2:通知成功; 3:通知失败
+  string notify_no = 3;
+  string trace_id = 4;
+}
+
+message UpdatePayinNotifyStatusResp {
+  bool updated = 1;
 }
 
 message ListPayinRefundsReq {
@@ -850,6 +878,8 @@ service Payin {
   rpc ClosePayinOrder(ClosePayinOrderReq) returns (ClosePayinOrderResp);
   rpc ListPayinOrderLogs(ListPayinOrderLogsReq) returns (ListPayinOrderLogsResp);
   rpc CreateRefund(CreateRefundReq) returns (CreateRefundResp);
+  rpc SyncPayinRefund(SyncPayinRefundReq) returns (SyncPayinRefundResp);
+  rpc UpdatePayinNotifyStatus(UpdatePayinNotifyStatusReq) returns (UpdatePayinNotifyStatusResp);
   rpc ListPayinRefunds(ListPayinRefundsReq) returns (ListPayinRefundsResp);
   rpc ListPayinCreateFails(ListPayinCreateFailsReq) returns (ListPayinCreateFailsResp);
 

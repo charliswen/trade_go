@@ -320,6 +320,8 @@ type ResendWebhookReq struct {
 	OperatorId    uint64                 `protobuf:"varint,3,opt,name=operator_id,json=operatorId,proto3" json:"operator_id,omitempty"`
 	TriggerType   int32                  `protobuf:"varint,4,opt,name=trigger_type,json=triggerType,proto3" json:"trigger_type,omitempty"` // 3:运营补发; 4:商户自助补发
 	MerchantId    uint64                 `protobuf:"varint,5,opt,name=merchant_id,json=merchantId,proto3" json:"merchant_id,omitempty"`    // 可选：>0 时强制校验通知任务归属该商户，防越权补发
+	OrderNo       string                 `protobuf:"bytes,6,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"`              // 可选：当 notify_no 为空时，按 order_no 查找最近一条正式通知任务补发
+	BizDomain     string                 `protobuf:"bytes,7,opt,name=biz_domain,json=bizDomain,proto3" json:"biz_domain,omitempty"`        // 可选：配合 order_no 定位物理分表（"payin" / "payout"）
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -389,9 +391,24 @@ func (x *ResendWebhookReq) GetMerchantId() uint64 {
 	return 0
 }
 
+func (x *ResendWebhookReq) GetOrderNo() string {
+	if x != nil {
+		return x.OrderNo
+	}
+	return ""
+}
+
+func (x *ResendWebhookReq) GetBizDomain() string {
+	if x != nil {
+		return x.BizDomain
+	}
+	return ""
+}
+
 type ResendWebhookResp struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Accepted      bool                   `protobuf:"varint,1,opt,name=accepted,proto3" json:"accepted,omitempty"`
+	NotifyNo      string                 `protobuf:"bytes,2,opt,name=notify_no,json=notifyNo,proto3" json:"notify_no,omitempty"` // 实际执行补发的通知任务号
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -431,6 +448,13 @@ func (x *ResendWebhookResp) GetAccepted() bool {
 		return x.Accepted
 	}
 	return false
+}
+
+func (x *ResendWebhookResp) GetNotifyNo() string {
+	if x != nil {
+		return x.NotifyNo
+	}
+	return ""
 }
 
 type SendMockCallbackReq struct {
@@ -1078,7 +1102,7 @@ const file_app_notify_rpc_notify_proto_rawDesc = "" +
 	"\fpayload_json\x18\n" +
 	" \x01(\tR\vpayloadJson\"1\n" +
 	"\x12EnqueueWebhookResp\x12\x1b\n" +
-	"\tnotify_no\x18\x01 \x01(\tR\bnotifyNo\"\xaf\x01\n" +
+	"\tnotify_no\x18\x01 \x01(\tR\bnotifyNo\"\xe9\x01\n" +
 	"\x10ResendWebhookReq\x12\x19\n" +
 	"\btrace_id\x18\x01 \x01(\tR\atraceId\x12\x1b\n" +
 	"\tnotify_no\x18\x02 \x01(\tR\bnotifyNo\x12\x1f\n" +
@@ -1086,9 +1110,13 @@ const file_app_notify_rpc_notify_proto_rawDesc = "" +
 	"operatorId\x12!\n" +
 	"\ftrigger_type\x18\x04 \x01(\x05R\vtriggerType\x12\x1f\n" +
 	"\vmerchant_id\x18\x05 \x01(\x04R\n" +
-	"merchantId\"/\n" +
+	"merchantId\x12\x19\n" +
+	"\border_no\x18\x06 \x01(\tR\aorderNo\x12\x1d\n" +
+	"\n" +
+	"biz_domain\x18\a \x01(\tR\tbizDomain\"L\n" +
 	"\x11ResendWebhookResp\x12\x1a\n" +
-	"\baccepted\x18\x01 \x01(\bR\baccepted\"\xf2\x02\n" +
+	"\baccepted\x18\x01 \x01(\bR\baccepted\x12\x1b\n" +
+	"\tnotify_no\x18\x02 \x01(\tR\bnotifyNo\"\xf2\x02\n" +
 	"\x13SendMockCallbackReq\x12\x19\n" +
 	"\btrace_id\x18\x01 \x01(\tR\atraceId\x12\x1f\n" +
 	"\vmerchant_id\x18\x02 \x01(\x04R\n" +

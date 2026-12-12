@@ -59,10 +59,10 @@ func (m *customTPayoutOrderModel) cacheKeys(order *TPayoutOrder) []string {
 	}
 }
 
-// UpdateStatusCAS 仅当数据库当前 status == expectedStatus 时推进代付订单状态、成功/失败金额、回执与错误码。
+// UpdateStatusCAS 仅当数据库当前 status == expectedStatus 时推进代付订单状态、成功/失败金额、回执、领取时间与错误码。
 func (m *customTPayoutOrderModel) UpdateStatusCAS(ctx context.Context, order *TPayoutOrder, expectedStatus int64) (bool, error) {
 	query := fmt.Sprintf(
-		"UPDATE %s SET `status`=?, `channel_order_no`=?, `success_amount`=?, `failed_amount`=?, `refunded_amount`=?, `pending_refund_amount`=?, `partial_refund_mode`=?, `partial_refund_status`=?, `ledger_journal_no`=?, `is_unclaimed`=?, `draw_token`=?, `draw_url`=?, `std_error_code`=?, `raw_error_code`=?, `fail_reason`=?, `completed_at`=? WHERE `id`=? AND `status`=?",
+		"UPDATE %s SET `status`=?, `channel_order_no`=?, `success_amount`=?, `failed_amount`=?, `refunded_amount`=?, `pending_refund_amount`=?, `partial_refund_mode`=?, `partial_refund_status`=?, `ledger_journal_no`=?, `is_unclaimed`=?, `draw_token`=?, `draw_url`=?, `claimed_at`=?, `std_error_code`=?, `raw_error_code`=?, `fail_reason`=?, `completed_at`=? WHERE `id`=? AND `status`=?",
 		m.table,
 	)
 	res, err := m.ExecCtx(ctx, func(ctx context.Context, conn sqlx.SqlConn) (sql.Result, error) {
@@ -79,6 +79,7 @@ func (m *customTPayoutOrderModel) UpdateStatusCAS(ctx context.Context, order *TP
 			order.IsUnclaimed,
 			order.DrawToken,
 			order.DrawUrl,
+			order.ClaimedAt,
 			order.StdErrorCode,
 			order.RawErrorCode,
 			order.FailReason,

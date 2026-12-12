@@ -28,6 +28,8 @@ const (
 	Payin_ClosePayinOrder_FullMethodName              = "/payin.Payin/ClosePayinOrder"
 	Payin_ListPayinOrderLogs_FullMethodName           = "/payin.Payin/ListPayinOrderLogs"
 	Payin_CreateRefund_FullMethodName                 = "/payin.Payin/CreateRefund"
+	Payin_SyncPayinRefund_FullMethodName              = "/payin.Payin/SyncPayinRefund"
+	Payin_UpdatePayinNotifyStatus_FullMethodName      = "/payin.Payin/UpdatePayinNotifyStatus"
 	Payin_ListPayinRefunds_FullMethodName             = "/payin.Payin/ListPayinRefunds"
 	Payin_ListPayinCreateFails_FullMethodName         = "/payin.Payin/ListPayinCreateFails"
 	Payin_ListPayinMerchantKeys_FullMethodName        = "/payin.Payin/ListPayinMerchantKeys"
@@ -65,6 +67,8 @@ type PayinClient interface {
 	ClosePayinOrder(ctx context.Context, in *ClosePayinOrderReq, opts ...grpc.CallOption) (*ClosePayinOrderResp, error)
 	ListPayinOrderLogs(ctx context.Context, in *ListPayinOrderLogsReq, opts ...grpc.CallOption) (*ListPayinOrderLogsResp, error)
 	CreateRefund(ctx context.Context, in *CreateRefundReq, opts ...grpc.CallOption) (*CreateRefundResp, error)
+	SyncPayinRefund(ctx context.Context, in *SyncPayinRefundReq, opts ...grpc.CallOption) (*SyncPayinRefundResp, error)
+	UpdatePayinNotifyStatus(ctx context.Context, in *UpdatePayinNotifyStatusReq, opts ...grpc.CallOption) (*UpdatePayinNotifyStatusResp, error)
 	ListPayinRefunds(ctx context.Context, in *ListPayinRefundsReq, opts ...grpc.CallOption) (*ListPayinRefundsResp, error)
 	ListPayinCreateFails(ctx context.Context, in *ListPayinCreateFailsReq, opts ...grpc.CallOption) (*ListPayinCreateFailsResp, error)
 	// 代收接入安全管理
@@ -185,6 +189,26 @@ func (c *payinClient) CreateRefund(ctx context.Context, in *CreateRefundReq, opt
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(CreateRefundResp)
 	err := c.cc.Invoke(ctx, Payin_CreateRefund_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *payinClient) SyncPayinRefund(ctx context.Context, in *SyncPayinRefundReq, opts ...grpc.CallOption) (*SyncPayinRefundResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SyncPayinRefundResp)
+	err := c.cc.Invoke(ctx, Payin_SyncPayinRefund_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *payinClient) UpdatePayinNotifyStatus(ctx context.Context, in *UpdatePayinNotifyStatusReq, opts ...grpc.CallOption) (*UpdatePayinNotifyStatusResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdatePayinNotifyStatusResp)
+	err := c.cc.Invoke(ctx, Payin_UpdatePayinNotifyStatus_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -424,6 +448,8 @@ type PayinServer interface {
 	ClosePayinOrder(context.Context, *ClosePayinOrderReq) (*ClosePayinOrderResp, error)
 	ListPayinOrderLogs(context.Context, *ListPayinOrderLogsReq) (*ListPayinOrderLogsResp, error)
 	CreateRefund(context.Context, *CreateRefundReq) (*CreateRefundResp, error)
+	SyncPayinRefund(context.Context, *SyncPayinRefundReq) (*SyncPayinRefundResp, error)
+	UpdatePayinNotifyStatus(context.Context, *UpdatePayinNotifyStatusReq) (*UpdatePayinNotifyStatusResp, error)
 	ListPayinRefunds(context.Context, *ListPayinRefundsReq) (*ListPayinRefundsResp, error)
 	ListPayinCreateFails(context.Context, *ListPayinCreateFailsReq) (*ListPayinCreateFailsResp, error)
 	// 代收接入安全管理
@@ -486,6 +512,12 @@ func (UnimplementedPayinServer) ListPayinOrderLogs(context.Context, *ListPayinOr
 }
 func (UnimplementedPayinServer) CreateRefund(context.Context, *CreateRefundReq) (*CreateRefundResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method CreateRefund not implemented")
+}
+func (UnimplementedPayinServer) SyncPayinRefund(context.Context, *SyncPayinRefundReq) (*SyncPayinRefundResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method SyncPayinRefund not implemented")
+}
+func (UnimplementedPayinServer) UpdatePayinNotifyStatus(context.Context, *UpdatePayinNotifyStatusReq) (*UpdatePayinNotifyStatusResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpdatePayinNotifyStatus not implemented")
 }
 func (UnimplementedPayinServer) ListPayinRefunds(context.Context, *ListPayinRefundsReq) (*ListPayinRefundsResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListPayinRefunds not implemented")
@@ -732,6 +764,42 @@ func _Payin_CreateRefund_Handler(srv interface{}, ctx context.Context, dec func(
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(PayinServer).CreateRefund(ctx, req.(*CreateRefundReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Payin_SyncPayinRefund_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SyncPayinRefundReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PayinServer).SyncPayinRefund(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Payin_SyncPayinRefund_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PayinServer).SyncPayinRefund(ctx, req.(*SyncPayinRefundReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Payin_UpdatePayinNotifyStatus_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdatePayinNotifyStatusReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PayinServer).UpdatePayinNotifyStatus(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Payin_UpdatePayinNotifyStatus_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PayinServer).UpdatePayinNotifyStatus(ctx, req.(*UpdatePayinNotifyStatusReq))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -1174,6 +1242,14 @@ var Payin_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "CreateRefund",
 			Handler:    _Payin_CreateRefund_Handler,
+		},
+		{
+			MethodName: "SyncPayinRefund",
+			Handler:    _Payin_SyncPayinRefund_Handler,
+		},
+		{
+			MethodName: "UpdatePayinNotifyStatus",
+			Handler:    _Payin_UpdatePayinNotifyStatus_Handler,
 		},
 		{
 			MethodName: "ListPayinRefunds",

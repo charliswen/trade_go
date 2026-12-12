@@ -16,3 +16,15 @@ Webhook:
   MaxRetryCount: 8
   RetryIntervalSeconds: 10
   RetryBatchSize: 50
+
+PayinRpc:
+  Endpoints:
+    - 127.0.0.1:19004
+  NonBlock: true
+  Timeout: 2000
+
+PayoutRpc:
+  Endpoints:
+    - 127.0.0.1:19005
+  NonBlock: true
+  Timeout: 2000

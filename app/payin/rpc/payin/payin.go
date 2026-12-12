@@ -79,8 +79,12 @@ type (
 	ResolvePayinAPIAuthResp          = pb.ResolvePayinAPIAuthResp
 	SyncPayinOrderReq                = pb.SyncPayinOrderReq
 	SyncPayinOrderResp               = pb.SyncPayinOrderResp
+	SyncPayinRefundReq               = pb.SyncPayinRefundReq
+	SyncPayinRefundResp              = pb.SyncPayinRefundResp
 	UpdatePayinMerchantKeyStatusReq  = pb.UpdatePayinMerchantKeyStatusReq
 	UpdatePayinMerchantKeyStatusResp = pb.UpdatePayinMerchantKeyStatusResp
+	UpdatePayinNotifyStatusReq       = pb.UpdatePayinNotifyStatusReq
+	UpdatePayinNotifyStatusResp      = pb.UpdatePayinNotifyStatusResp
 	UpsertPayinFeeRuleReq            = pb.UpsertPayinFeeRuleReq
 	UpsertPayinFeeRuleResp           = pb.UpsertPayinFeeRuleResp
 	UpsertPayinMerchantIPReq         = pb.UpsertPayinMerchantIPReq
@@ -100,6 +104,8 @@ type (
 		ClosePayinOrder(ctx context.Context, in *ClosePayinOrderReq, opts ...grpc.CallOption) (*ClosePayinOrderResp, error)
 		ListPayinOrderLogs(ctx context.Context, in *ListPayinOrderLogsReq, opts ...grpc.CallOption) (*ListPayinOrderLogsResp, error)
 		CreateRefund(ctx context.Context, in *CreateRefundReq, opts ...grpc.CallOption) (*CreateRefundResp, error)
+		SyncPayinRefund(ctx context.Context, in *SyncPayinRefundReq, opts ...grpc.CallOption) (*SyncPayinRefundResp, error)
+		UpdatePayinNotifyStatus(ctx context.Context, in *UpdatePayinNotifyStatusReq, opts ...grpc.CallOption) (*UpdatePayinNotifyStatusResp, error)
 		ListPayinRefunds(ctx context.Context, in *ListPayinRefundsReq, opts ...grpc.CallOption) (*ListPayinRefundsResp, error)
 		ListPayinCreateFails(ctx context.Context, in *ListPayinCreateFailsReq, opts ...grpc.CallOption) (*ListPayinCreateFailsResp, error)
 		// 代收接入安全管理
@@ -182,6 +188,16 @@ func (m *defaultPayin) ListPayinOrderLogs(ctx context.Context, in *ListPayinOrde
 func (m *defaultPayin) CreateRefund(ctx context.Context, in *CreateRefundReq, opts ...grpc.CallOption) (*CreateRefundResp, error) {
 	client := pb.NewPayinClient(m.cli.Conn())
 	return client.CreateRefund(ctx, in, opts...)
+}
+
+func (m *defaultPayin) SyncPayinRefund(ctx context.Context, in *SyncPayinRefundReq, opts ...grpc.CallOption) (*SyncPayinRefundResp, error) {
+	client := pb.NewPayinClient(m.cli.Conn())
+	return client.SyncPayinRefund(ctx, in, opts...)
+}
+
+func (m *defaultPayin) UpdatePayinNotifyStatus(ctx context.Context, in *UpdatePayinNotifyStatusReq, opts ...grpc.CallOption) (*UpdatePayinNotifyStatusResp, error) {
+	client := pb.NewPayinClient(m.cli.Conn())
+	return client.UpdatePayinNotifyStatus(ctx, in, opts...)
 }
 
 func (m *defaultPayin) ListPayinRefunds(ctx context.Context, in *ListPayinRefundsReq, opts ...grpc.CallOption) (*ListPayinRefundsResp, error) {

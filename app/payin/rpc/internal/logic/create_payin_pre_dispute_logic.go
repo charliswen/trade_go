@@ -229,14 +229,15 @@ func triggerPreDisputeAutoRefund(ctx context.Context, svcCtx *svc.ServiceContext
 
 	before := preDisputeStatusName(rec.Status)
 	refResp, err := NewCreateRefundLogic(ctx, svcCtx).CreateRefund(&pb.CreateRefundReq{
-		TraceId:       traceID,
-		IdempotentKey: "PRE_DISPUTE_REFUND:" + rec.PreDisputeNo,
-		OrderNo:       order.OrderNo,
-		RefundAmount:  refundAmt.String(),
-		ReasonType:    4, // 4: 预拒付自动退款
-		ReasonDetail:  fmt.Sprintf("预拒付 %s 联动自动退款", rec.PreDisputeNo),
-		OperatorId:    uint64(operatorID),
-		OperatorType:  1,
+		TraceId:            traceID,
+		IdempotentKey:      "PRE_DISPUTE_REFUND:" + rec.PreDisputeNo,
+		OrderNo:            order.OrderNo,
+		RefundAmount:       refundAmt.String(),
+		ReasonType:         4, // 4: 预拒付自动退款
+		ReasonDetail:       fmt.Sprintf("预拒付 %s 联动自动退款", rec.PreDisputeNo),
+		OperatorId:         uint64(operatorID),
+		OperatorType:       1,
+		SourcePreDisputeNo: rec.PreDisputeNo,
 	})
 	if err != nil {
 		rec.RefundStatus = int64(statemachine.PreDisputeRefundFailed)

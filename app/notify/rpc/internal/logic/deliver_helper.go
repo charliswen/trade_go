@@ -9,6 +9,8 @@ import (
 
 	"trade_go/app/notify/dispatcher"
 	"trade_go/app/notify/rpc/internal/svc"
+	payinpb "trade_go/app/payin/rpc/pb"
+	payoutpb "trade_go/app/payout/rpc/pb"
 	"trade_go/pkg/outbox"
 )
 
@@ -109,6 +111,8 @@ func DeliverWebhookTask(ctx context.Context, svcCtx *svc.ServiceContext, task *w
 	if err := updateTaskRecord(ctx, svcCtx, task); err != nil {
 		logx.WithContext(ctx).Errorf("update %s webhook task failed notify_no=%s: %v", task.Domain, task.NotifyNo, err)
 	}
+	// 将投递终态（成功=2 / 死信失败=3）异步安全回写至原代收/代付订单的 notify_status
+	syncOrderNotifyStatus(ctx, svcCtx, task, res.IsSuccess, traceID)
 	if enteredDeadLetter && svcCtx.DB != nil && svcCtx.IDGen != nil {
 		_ = outbox.InsertSessionTx(ctx, svcCtx.DB, svcCtx.IDGen.Next("EV"), outbox.TopicNotifyWebhookDeadLetter, task.NotifyNo, map[string]any{
 			"notify_no":        task.NotifyNo,
@@ -126,6 +130,49 @@ func DeliverWebhookTask(ctx context.Context, svcCtx *svc.ServiceContext, task *w
 		})
 	}
 	return res
+}
+
+// syncOrderNotifyStatus 将商户回调投递终态（成功=2 / 死信失败=3）通过域内 RPC 回写原订单表，保持数据库物理隔离。
+func syncOrderNotifyStatus(ctx context.Context, svcCtx *svc.ServiceContext, task *webhookTaskRecord, succeeded bool, traceID string) {
+	if svcCtx == nil || task == nil || task.OrderNo == "" {
+		return
+	}
+	var targetStatus int32
+	if succeeded {
+		targetStatus = 2 // 2: 通知成功
+	} else if task.Status == int64(dispatcher.TaskStatusDeadLetter) {
+		targetStatus = 3 // 3: 通知失败
+	} else {
+		return
+	}
+	cbCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	switch task.BizType {
+	case 1: // 代收订单回调
+		if svcCtx.PayinRpc == nil {
+			return
+		}
+		if _, err := svcCtx.PayinRpc.UpdatePayinNotifyStatus(cbCtx, &payinpb.UpdatePayinNotifyStatusReq{
+			OrderNo:      task.OrderNo,
+			NotifyStatus: targetStatus,
+			NotifyNo:     task.NotifyNo,
+			TraceId:      traceID,
+		}); err != nil {
+			logx.WithContext(ctx).Errorf("sync payin notify_status failed order_no=%s status=%d: %v", task.OrderNo, targetStatus, err)
+		}
+	case 2: // 代付订单回调
+		if svcCtx.PayoutRpc == nil {
+			return
+		}
+		if _, err := svcCtx.PayoutRpc.UpdatePayoutNotifyStatus(cbCtx, &payoutpb.UpdatePayoutNotifyStatusReq{
+			OrderNo:      task.OrderNo,
+			NotifyStatus: targetStatus,
+			NotifyNo:     task.NotifyNo,
+			TraceId:      traceID,
+		}); err != nil {
+			logx.WithContext(ctx).Errorf("sync payout notify_status failed order_no=%s status=%d: %v", task.OrderNo, targetStatus, err)
+		}
+	}
 }
 
 // DispatchWebhookAsync 将首次商户回调投递交由受控并发池异步执行，彻底解耦上游交易主链路与慢商户 HTTP 耗时。

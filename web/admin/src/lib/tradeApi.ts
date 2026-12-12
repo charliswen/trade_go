@@ -112,10 +112,20 @@ export interface PayoutOrderInfo {
   channel_order_no?: string;
   freeze_no?: string;
   ledger_journal_no?: string;
+  deduct_mode?: number;
   bank_code?: string;
   payee_account?: string;
   payee_name?: string;
   draw_url?: string;
+  draw_token?: string;
+  is_unclaimed?: boolean;
+  claimed_at?: string;
+  batch_no?: string;
+  member_id?: string;
+  platform_user_no?: string;
+  receipt_file_key?: string;
+  client_ip?: string;
+  notify_url?: string;
   status?: number;
   notify_status?: number;
   partial_refund_mode?: number;
@@ -223,7 +233,26 @@ export interface PayinRefundInfo {
   ledger_journal_no?: string;
   pending_deduct_no?: string;
   fail_reason?: string;
+  source_pre_dispute_no?: string;
+  completed_at?: string;
   created_at?: string;
+}
+
+export interface PayoutReceiptInfo {
+  order_no?: string;
+  channel_order_no?: string;
+  bank_reference_no?: string;
+  receipt_type?: string;
+  content_type?: string;
+  file_name?: string;
+  receipt_url?: string;
+  url_expires_at?: string;
+  content_base64?: string;
+  html_content?: string;
+  structured_json?: string;
+  issued_at?: string;
+  raw_code?: string;
+  raw_message?: string;
 }
 
 export interface PayinPreDisputeInfo {
@@ -450,9 +479,23 @@ export const tradeApi = {
     page_size?: number;
     merchant_id?: number;
     channel_code?: string;
+    account_code?: string;
     currency?: string;
     status?: number;
+    statuses?: string;
     order_no?: string;
+    merchant_order_no?: string;
+    channel_order_no?: string;
+    batch_no?: string;
+    method_code?: string;
+    deduct_mode?: number;
+    notify_status?: number;
+    member_id?: string;
+    platform_user_no?: string;
+    payee_name?: string;
+    payee_account?: string;
+    start_time?: string;
+    end_time?: string;
   }) => http<{ total?: number; items?: PayoutOrderInfo[] }>('/v1/payout/orders', { query: params }),
   getPayoutOrder: (orderNo: string) =>
     http<{ order?: PayoutOrderInfo }>(`/v1/payout/orders/${encodeURIComponent(orderNo)}`),
@@ -461,6 +504,10 @@ export const tradeApi = {
       `/v1/payout/orders/${encodeURIComponent(orderNo)}/logs`,
       { query: { page, page_size: pageSize } },
     ),
+  getPayoutReceipt: (orderNo: string, params?: { format?: string; lang?: string }) =>
+    http<PayoutReceiptInfo>(`/v1/payout/orders/${encodeURIComponent(orderNo)}/receipt`, {
+      query: params,
+    }),
   syncPayoutOrder: (orderNo: string) =>
     http<{ transitioned?: boolean; order?: PayoutOrderInfo }>(
       `/v1/payout/orders/${encodeURIComponent(orderNo)}/sync`,
@@ -540,6 +587,16 @@ export const tradeApi = {
       ledger_journal_no?: string;
       pending_deduct_no?: string;
     }>('/v1/payin/refunds', { method: 'POST', body }),
+  syncPayinRefund: (refundNo: string) =>
+    http<{ transitioned?: boolean; refund?: PayinRefundInfo }>(
+      `/v1/payin/refunds/${encodeURIComponent(refundNo)}/sync`,
+      { method: 'POST' },
+    ),
+  resendOrderWebhook: (body: { notify_no?: string; order_no?: string; biz_domain?: 'payin' | 'payout' }) =>
+    http<{ accepted?: boolean; notify_no?: string }>('/v1/notify/resend', {
+      method: 'POST',
+      body,
+    }),
   batchImportPayinRefunds: (items: Partial<CreateRefundPayload>[]) =>
     http<BatchImportResp>('/v1/payin/refunds/batch-import', {
       method: 'POST',

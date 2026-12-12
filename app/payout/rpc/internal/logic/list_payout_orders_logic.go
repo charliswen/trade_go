@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/zeromicro/go-zero/core/logx"
 	"google.golang.org/grpc/codes"
@@ -14,7 +15,7 @@ import (
 	"trade_go/app/payout/rpc/pb"
 )
 
-// ListPayoutOrdersLogic 支持多维条件分页检索代付订单列表。
+// ListPayoutOrdersLogic 支持全量独立多维条件与服务端时间窗分页检索代付订单列表。
 type ListPayoutOrdersLogic struct {
 	ctx    context.Context
 	svcCtx *svc.ServiceContext
@@ -30,7 +31,27 @@ func NewListPayoutOrdersLogic(ctx context.Context, svcCtx *svc.ServiceContext) *
 	}
 }
 
-// ListPayoutOrders 分页查询 t_payout_order。
+// parsePayoutQueryTime 解析客户端传入的查询时间（兼容 RFC3339 / YYYY-MM-DD HH:MM:SS / YYYY-MM-DD）。
+func parsePayoutQueryTime(raw string, endOfDay bool) (time.Time, bool) {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return time.Time{}, false
+	}
+	for _, layout := range []string{time.RFC3339, "2006-01-02 15:04:05", "2006-01-02T15:04:05"} {
+		if t, err := time.Parse(layout, s); err == nil {
+			return t.UTC(), true
+		}
+	}
+	if t, err := time.Parse("2006-01-02", s); err == nil {
+		if endOfDay {
+			return t.UTC().Add(24*time.Hour - time.Second), true
+		}
+		return t.UTC(), true
+	}
+	return time.Time{}, false
+}
+
+// ListPayoutOrders 分页查询 t_payout_order（每个过滤维度独立生效，杜绝单输入框混查）。
 func (l *ListPayoutOrdersLogic) ListPayoutOrders(in *pb.ListPayoutOrdersReq) (*pb.ListPayoutOrdersResp, error) {
 	page, pageSize := normalizePage(in.Page, in.PageSize)
 
@@ -44,11 +65,26 @@ func (l *ListPayoutOrdersLogic) ListPayoutOrders(in *pb.ListPayoutOrdersReq) (*p
 		conds = append(conds, "`channel_code` = ?")
 		args = append(args, ch)
 	}
+	if acc := strings.TrimSpace(in.AccountCode); acc != "" {
+		conds = append(conds, "`account_code` = ?")
+		args = append(args, acc)
+	}
 	if cur := strings.ToUpper(strings.TrimSpace(in.Currency)); cur != "" {
 		conds = append(conds, "`currency` = ?")
 		args = append(args, cur)
 	}
-	if in.Status > 0 {
+	if len(in.Statuses) > 0 {
+		ph := make([]string, 0, len(in.Statuses))
+		for _, st := range in.Statuses {
+			if st > 0 {
+				ph = append(ph, "?")
+				args = append(args, st)
+			}
+		}
+		if len(ph) > 0 {
+			conds = append(conds, "`status` IN ("+strings.Join(ph, ",")+")")
+		}
+	} else if in.Status > 0 {
 		conds = append(conds, "`status` = ?")
 		args = append(args, in.Status)
 	}
@@ -60,10 +96,53 @@ func (l *ListPayoutOrdersLogic) ListPayoutOrders(in *pb.ListPayoutOrdersReq) (*p
 		conds = append(conds, "`merchant_order_no` = ?")
 		args = append(args, mo)
 	}
+	if chOrderNo := strings.TrimSpace(in.ChannelOrderNo); chOrderNo != "" {
+		conds = append(conds, "`channel_order_no` = ?")
+		args = append(args, chOrderNo)
+	}
+	if batchNo := strings.TrimSpace(in.BatchNo); batchNo != "" {
+		conds = append(conds, "`batch_no` = ?")
+		args = append(args, batchNo)
+	}
 	if mc := strings.ToUpper(strings.TrimSpace(in.MethodCode)); mc != "" {
 		conds = append(conds, "`method_code` = ?")
 		args = append(args, mc)
 	}
+	if in.DeductMode > 0 {
+		conds = append(conds, "`deduct_mode` = ?")
+		args = append(args, in.DeductMode)
+	}
+	if in.HasNotifyStatus {
+		conds = append(conds, "`notify_status` = ?")
+		args = append(args, in.NotifyStatus)
+	}
+	if memberID := strings.TrimSpace(in.MemberId); memberID != "" {
+		conds = append(conds, "`member_id` = ?")
+		args = append(args, memberID)
+	}
+	if platformUserNo := strings.TrimSpace(in.PlatformUserNo); platformUserNo != "" {
+		conds = append(conds, "`platform_user_no` = ?")
+		args = append(args, platformUserNo)
+	}
+	if payeeName := strings.TrimSpace(in.PayeeName); payeeName != "" {
+		conds = append(conds, "`payee_name` LIKE ?")
+		args = append(args, "%"+payeeName+"%")
+	}
+	if payeeAcct := strings.TrimSpace(in.PayeeAccount); payeeAcct != "" {
+		// 兼容明文账号哈希检索（PCI 卡出款零明文落库）与脱敏后四位/账号后缀检索
+		acctHash := hashPayeeAccount(payeeAcct, looksLikeCardPAN(payeeAcct))
+		conds = append(conds, "(`payee_account` = ? OR `payee_account_hash` = ? OR `payee_account` LIKE ?)")
+		args = append(args, payeeAcct, acctHash, "%"+payeeAcct)
+	}
+	if st, ok := parsePayoutQueryTime(in.StartTime, false); ok {
+		conds = append(conds, "`created_at` >= ?")
+		args = append(args, st)
+	}
+	if et, ok := parsePayoutQueryTime(in.EndTime, true); ok {
+		conds = append(conds, "`created_at` <= ?")
+		args = append(args, et)
+	}
+
 	where := ""
 	if len(conds) > 0 {
 		where = "WHERE " + strings.Join(conds, " AND ")

@@ -50,6 +50,12 @@ message PayoutOrderInfo {
   string risk_eval_no = 43; // 风控评估流水号
   string member_id = 44;        // 商户原始用户编号（或老商户收款账号兜底编号）
   string platform_user_no = 45; // 平台统一用户编号（EU...）
+  string batch_no = 46;         // 批量代付批次号（单笔为空）
+  bool is_unclaimed = 47;       // 是否曾进入待领取态（H5/PayPal）
+  string draw_token = 48;       // 上游待领取/确认凭证
+  string claimed_at = 49;       // 收款人实际领取确认时间（RFC3339）
+  string receipt_file_key = 50; // 电子回执文件键/地址
+  string client_ip = 51;        // 发起方 IP
 }
 
 message CreatePayoutOrderReq {
@@ -117,6 +123,19 @@ message ListPayoutOrdersReq {
   string order_no = 7;
   string merchant_order_no = 8;
   string method_code = 9;
+  string channel_order_no = 10; // 上游渠道订单号（独立精确查询）
+  string batch_no = 11;         // 批次号（独立精确查询）
+  string account_code = 12;     // 通道账户 / MID 编码
+  int32 deduct_mode = 13;       // 扣费模式（1:外扣 2:内扣）
+  bool has_notify_status = 14;  // 是否启用回调状态过滤（区分 0=未通知 与 不限）
+  int32 notify_status = 15;     // 回调状态（0:未通知 1:通知中 2:通知成功 3:通知失败）
+  string member_id = 16;        // 商户用户编号（独立精确查询）
+  string platform_user_no = 17; // 平台统一用户编号（独立精确查询）
+  string payee_name = 18;       // 收款人姓名（模糊查询）
+  string payee_account = 19;    // 收款账号/卡尾号（精确/掩码尾号匹配）
+  string start_time = 20;       // 创建时间起（RFC3339 / YYYY-MM-DD HH:MM:SS / YYYY-MM-DD）
+  string end_time = 21;         // 创建时间止
+  repeated int32 statuses = 22; // 可选：多状态联合筛选
 }
 
 message ListPayoutOrdersResp {
@@ -687,6 +706,46 @@ message ResolvePayoutAPIAuthResp {
   repeated PayoutAuthKeyMaterial keys = 2;
 }
 
+// 获取代付出款电子回执单（直连 channel-rpc.GetPayoutReceipt）。
+message GetPayoutReceiptReq {
+  string trace_id = 1;
+  string order_no = 2;
+  string format = 3; // 可选：URL / BASE64 / IMAGE / PDF / HTML / STRUCTURED
+  string lang = 4;   // 可选：zh / en
+  bool show_fee = 5;
+  bool show_remark = 6;
+  bool use_actual_amount = 7;
+}
+
+message GetPayoutReceiptResp {
+  string order_no = 1;
+  string channel_order_no = 2;
+  string bank_reference_no = 3;
+  string receipt_type = 4;
+  string content_type = 5;
+  string file_name = 6;
+  string receipt_url = 7;
+  string url_expires_at = 8;
+  string content_base64 = 9;
+  string html_content = 10;
+  string structured_json = 11;
+  string issued_at = 12;
+  string raw_code = 13;
+  string raw_message = 14;
+}
+
+// 回写代付订单商户回调投递终态（由 notify-rpc 投递成功或进入死信失败后调用）。
+message UpdatePayoutNotifyStatusReq {
+  string order_no = 1;
+  int32 notify_status = 2; // 2:通知成功; 3:通知失败
+  string notify_no = 3;
+  string trace_id = 4;
+}
+
+message UpdatePayoutNotifyStatusResp {
+  bool updated = 1;
+}
+
 service Payout {
   rpc CreatePayoutOrder(CreatePayoutOrderReq) returns (CreatePayoutOrderResp);
   rpc GetPayoutOrder(GetPayoutOrderReq) returns (GetPayoutOrderResp);
@@ -695,6 +754,8 @@ service Payout {
   rpc HandleChannelCallback(HandleChannelCallbackReq) returns (HandleChannelCallbackResp);
   rpc SyncPayoutOrder(SyncPayoutOrderReq) returns (SyncPayoutOrderResp);
   rpc CancelPayoutOrder(CancelPayoutOrderReq) returns (CancelPayoutOrderResp);
+  rpc GetPayoutReceipt(GetPayoutReceiptReq) returns (GetPayoutReceiptResp);
+  rpc UpdatePayoutNotifyStatus(UpdatePayoutNotifyStatusReq) returns (UpdatePayoutNotifyStatusResp);
   rpc ProcessPartialRefund(ProcessPartialRefundReq) returns (ProcessPartialRefundResp);
   rpc ListPayoutOrderLogs(ListPayoutOrderLogsReq) returns (ListPayoutOrderLogsResp);
   rpc ListPayoutConfirms(ListPayoutConfirmsReq) returns (ListPayoutConfirmsResp);

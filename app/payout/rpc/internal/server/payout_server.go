@@ -58,6 +58,16 @@ func (s *PayoutServer) CancelPayoutOrder(ctx context.Context, in *pb.CancelPayou
 	return l.CancelPayoutOrder(in)
 }
 
+func (s *PayoutServer) GetPayoutReceipt(ctx context.Context, in *pb.GetPayoutReceiptReq) (*pb.GetPayoutReceiptResp, error) {
+	l := logic.NewGetPayoutReceiptLogic(ctx, s.svcCtx)
+	return l.GetPayoutReceipt(in)
+}
+
+func (s *PayoutServer) UpdatePayoutNotifyStatus(ctx context.Context, in *pb.UpdatePayoutNotifyStatusReq) (*pb.UpdatePayoutNotifyStatusResp, error) {
+	l := logic.NewUpdatePayoutNotifyStatusLogic(ctx, s.svcCtx)
+	return l.UpdatePayoutNotifyStatus(in)
+}
+
 func (s *PayoutServer) ProcessPartialRefund(ctx context.Context, in *pb.ProcessPartialRefundReq) (*pb.ProcessPartialRefundResp, error) {
 	l := logic.NewProcessPartialRefundLogic(ctx, s.svcCtx)
 	return l.ProcessPartialRefund(in)

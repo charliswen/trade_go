@@ -141,6 +141,7 @@ func (l *CreateRefundLogic) CreateRefund(in *pb.CreateRefundReq) (*pb.CreateRefu
 		MerchantDeductAmount: deductTotal,
 		ReasonCode:           reasonCode,
 		ReasonDetail:         truncateStr(strings.TrimSpace(in.ReasonDetail), 500),
+		SourcePreDisputeNo:   truncateStr(strings.TrimSpace(in.SourcePreDisputeNo), 64),
 		Status:               int64(statemachine.RefundStatusPending),
 		DeductStatus:         int64(statemachine.DeductStatusPending),
 		OperatorType:         opType,
@@ -360,6 +361,8 @@ func finalizeRefundOutcome(ctx context.Context, svcCtx *svc.ServiceContext, ref 
 		_ = svcCtx.RefundModel.Update(ctx, ref)
 		insertRefundTimeline(ctx, svcCtx, ref, "REFUND", "PENDING", "SUCCESS", 3, operatorID,
 			fmt.Sprintf("channel_refund_no=%s journal=%s pending_deduct=%s", ref.ChannelRefundNo, ref.LedgerJournalNo, ref.PendingDeductNo))
+		// 若由预拒付触发，退款异步成功后自动回写预拒付案件为已解决（止损闭环）
+		syncPreDisputeOnRefundOutcome(ctx, svcCtx, ref, true, "", operatorID)
 
 		if transitioned {
 			writePayinOutbox(ctx, svcCtx, "trade.payin.refund_succeeded", ref.RefundNo, map[string]any{
@@ -422,12 +425,89 @@ func finalizeRefundOutcome(ctx context.Context, svcCtx *svc.ServiceContext, ref 
 		}
 		*ref = claimRef
 		insertRefundTimeline(ctx, svcCtx, ref, "STATUS_CHANGE", "PENDING", "FAILED", 3, operatorID, ref.FailReason)
+		// 若由预拒付触发，退款异步失败后自动回写预拒付案件为 REFUND_FAILED 提醒运营人工介入
+		syncPreDisputeOnRefundOutcome(ctx, svcCtx, ref, false, ref.FailReason, operatorID)
+		// 退款失败同样向商户入队异步通知（REFUND_FAIL）
+		if svcCtx.NotifyRpc != nil && order != nil && strings.TrimSpace(order.NotifyUrl) != "" {
+			payload, _ := json.Marshal(map[string]any{
+				"event_type":         "REFUND_FAIL",
+				"refund_no":          ref.RefundNo,
+				"order_no":           order.OrderNo,
+				"merchant_order_no":  order.MerchantOrderNo,
+				"merchant_refund_no": ref.MerchantRefundNo,
+				"currency":           order.Currency,
+				"refund_amount":      ref.RefundAmount.String(),
+				"fail_reason":        ref.FailReason,
+				"status":             "FAILED",
+			})
+			_, _ = svcCtx.NotifyRpc.EnqueueWebhook(ctx, &notifypb.EnqueueWebhookReq{
+				TraceId:         traceID,
+				BizType:         3, // 3: 退款
+				EventType:       "REFUND_FAIL",
+				OrderNo:         ref.RefundNo,
+				MerchantOrderNo: order.MerchantOrderNo,
+				MerchantId:      uint64(order.MerchantId),
+				AppId:           uint64(order.AppId),
+				NotifyUrl:       order.NotifyUrl,
+				SignType:        "HMAC-SHA256",
+				PayloadJson:     string(payload),
+			})
+		}
 		return true, nil
 	default:
-		// PENDING / UNKNOWN 保持退款中等待查单或回调
+		// PENDING / REFUNDING 保持退款中等待查单或回调
+		if (std == "PENDING" || std == "REFUNDING" || std == "PROCESSING") && int32(ref.Status) == statemachine.RefundStatusInit {
+			ref.Status = int64(statemachine.RefundStatusPending)
+		}
 		_ = svcCtx.RefundModel.Update(ctx, ref)
 		return false, nil
 	}
+}
+
+// syncPreDisputeOnRefundOutcome 当退款异步推进至终态（成功或失败）时，自动回写关联预拒付单的状态与时间轴，
+// 避免预拒付案件长期滞留在「自动退款中(AUTO_REFUNDING)」。
+func syncPreDisputeOnRefundOutcome(ctx context.Context, svcCtx *svc.ServiceContext, ref *model.TPayinRefund, succeeded bool, failReason string, operatorID int64) {
+	if svcCtx == nil || svcCtx.PreDisputeModel == nil || ref == nil {
+		return
+	}
+	preNo := strings.TrimSpace(ref.SourcePreDisputeNo)
+	if preNo == "" {
+		return
+	}
+	rec, err := svcCtx.PreDisputeModel.FindOneByPreDisputeNo(ctx, preNo)
+	if err != nil || rec == nil {
+		return
+	}
+	// 仅对尚未进入已解决/已转正式拒付/已关闭的预拒付案件执行回写
+	curStatus := int32(rec.Status)
+	if curStatus == statemachine.PreDisputeStatusResolved ||
+		curStatus == statemachine.PreDisputeStatusConvertedDispute ||
+		curStatus == statemachine.PreDisputeStatusClosed {
+		return
+	}
+	before := preDisputeStatusName(rec.Status)
+	rec.RefundNo = ref.RefundNo
+	rec.RefundAmount = ref.RefundAmount
+	if succeeded {
+		rec.RefundStatus = int64(statemachine.PreDisputeRefundSuccess)
+		rec.RefundFailReason = ""
+		rec.Status = int64(statemachine.PreDisputeStatusResolved)
+		rec.ResolvedAt = sql.NullTime{Time: time.Now().UTC(), Valid: true}
+	} else {
+		rec.RefundStatus = int64(statemachine.PreDisputeRefundFailed)
+		rec.RefundFailReason = truncateStr(firstNonEmpty(failReason, "async refund failed"), 500)
+		rec.Status = int64(statemachine.PreDisputeStatusRefundFailed)
+	}
+	if uErr := svcCtx.PreDisputeModel.Update(ctx, rec); uErr != nil {
+		logx.WithContext(ctx).Errorf("sync pre-dispute %s on refund %s failed: %v", preNo, ref.RefundNo, uErr)
+		return
+	}
+	detail := fmt.Sprintf("async refund %s succeeded (amount=%s)", ref.RefundNo, ref.RefundAmount.String())
+	if !succeeded {
+		detail = fmt.Sprintf("async refund %s failed: %s", ref.RefundNo, rec.RefundFailReason)
+	}
+	insertCaseTimeline(ctx, svcCtx, statemachine.CaseTypePreDispute, rec.PreDisputeNo, rec.OrderNo, rec.MerchantId,
+		"REFUND", before, preDisputeStatusName(rec.Status), 3, operatorID, detail)
 }
 
 func (l *CreateRefundLogic) appendTimeline(ref *model.TPayinRefund, action, before, after string, triggerSource, operatorID int64, detail string) {

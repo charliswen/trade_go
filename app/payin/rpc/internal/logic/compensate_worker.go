@@ -209,6 +209,29 @@ func RunPayinCompensationBatch(ctx context.Context, svcCtx *svc.ServiceContext, 
 			}
 		}
 	}
+
+	// 4. 在途退款查单自愈：扫描近 7 天内滞留超过 3 分钟的 PENDING/REFUNDING 退款单，主动查单推进终态并回写预拒付
+	if svcCtx.ChannelRpc != nil {
+		var stuckRefundNos []string
+		if err := svcCtx.DB.QueryRowsCtx(ctx, &stuckRefundNos,
+			"SELECT `refund_no` FROM `t_payin_refund` WHERE `status` IN (?, ?) AND `created_at` <= UTC_TIMESTAMP() - INTERVAL 3 MINUTE AND `created_at` >= UTC_TIMESTAMP() - INTERVAL 7 DAY ORDER BY `id` ASC LIMIT ?",
+			statemachine.RefundStatusInit, statemachine.RefundStatusPending, batchSize,
+		); err == nil {
+			for _, refundNo := range stuckRefundNos {
+				if ctx.Err() != nil {
+					return
+				}
+				callCtx, cancel := context.WithTimeout(ctx, 8*time.Second)
+				_, _ = NewSyncPayinRefundLogic(callCtx, svcCtx).SyncPayinRefund(&pb.SyncPayinRefundReq{
+					TraceId:     "comp-payin-refund-" + refundNo,
+					RefundNo:    refundNo,
+					TriggerType: 1,
+					OperatorId:  0,
+				})
+				cancel()
+			}
+		}
+	}
 	return credited, notified, expired
 }
 

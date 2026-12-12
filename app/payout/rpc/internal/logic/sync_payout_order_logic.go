@@ -62,6 +62,7 @@ func (l *SyncPayoutOrderLogic) SyncPayoutOrder(in *pb.SyncPayoutOrderReq) (*pb.S
 		TriggerType:    triggerType,
 		OperatorId:     in.OperatorId,
 		Currency:       order.Currency,
+		ClaimToken:     order.DrawToken,
 	})
 	if err != nil {
 		return nil, status.Errorf(codes.Unavailable, "channel QueryPayout failed: %v", err)

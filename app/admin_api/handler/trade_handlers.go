@@ -28,14 +28,16 @@ func tradeRoutes(svcCtx *svc.ServiceContext) []RouteSpec {
 		{Method: http.MethodPost, Path: "/v1/payin/orders/:order_no/close", Auth: AuthPerm, Perms: []string{perm.TradePayinSync}, Handler: closePayinOrderHandler(svcCtx)},
 		{Method: http.MethodGet, Path: "/v1/payin/create-fails", Auth: AuthPerm, Perms: []string{perm.TradePayinView}, Handler: listPayinCreateFailsHandler(svcCtx)},
 
-		// 代收退款查询与发起
+		// 代收退款查询、发起与主动查单同步
 		{Method: http.MethodGet, Path: "/v1/payin/refunds", Auth: AuthPerm, Perms: []string{perm.DisputeView}, Handler: listPayinRefundsHandler(svcCtx)},
 		{Method: http.MethodPost, Path: "/v1/payin/refunds", Auth: AuthPerm, Perms: []string{perm.DisputeRefundOperate}, Handler: createPayinRefundHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/payin/refunds/:refund_no/sync", Auth: AuthPerm, Perms: []string{perm.DisputeRefundOperate}, Handler: syncPayinRefundHandler(svcCtx)},
 
-		// 代付订单、轨迹、补单、撤单、二次确认审批与部分成功人工退回
+		// 代付订单、轨迹、补单、撤单、电子回执、二次确认审批与部分成功人工退回
 		{Method: http.MethodGet, Path: "/v1/payout/orders", Auth: AuthPerm, Perms: []string{perm.TradePayoutView}, Handler: listPayoutOrdersHandler(svcCtx)},
 		{Method: http.MethodGet, Path: "/v1/payout/orders/:order_no", Auth: AuthPerm, Perms: []string{perm.TradePayoutView}, Handler: getPayoutOrderHandler(svcCtx)},
 		{Method: http.MethodGet, Path: "/v1/payout/orders/:order_no/logs", Auth: AuthPerm, Perms: []string{perm.TradePayoutView}, Handler: listPayoutOrderLogsHandler(svcCtx)},
+		{Method: http.MethodGet, Path: "/v1/payout/orders/:order_no/receipt", Auth: AuthPerm, Perms: []string{perm.TradePayoutView}, Handler: getPayoutReceiptHandler(svcCtx)},
 		{Method: http.MethodPost, Path: "/v1/payout/orders/:order_no/sync", Auth: AuthPerm, Perms: []string{perm.TradePayoutSync}, Handler: syncPayoutOrderHandler(svcCtx)},
 		{Method: http.MethodPost, Path: "/v1/payout/orders/:order_no/cancel", Auth: AuthPerm, Perms: []string{perm.TradePayoutSync}, Handler: cancelPayoutOrderHandler(svcCtx)},
 		{Method: http.MethodGet, Path: "/v1/payout/confirms", Auth: AuthPerm, Perms: []string{perm.TradePayoutView}, Handler: listPayoutConfirmsHandler(svcCtx)},
@@ -249,21 +251,70 @@ func createPayinRefundHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	}
 }
 
-// listPayoutOrdersHandler 分页查询代付订单列表（GET /v1/payout/orders）。
+// syncPayinRefundHandler 运营主动向上游查单同步代收退款终态（POST /v1/payin/refunds/:refund_no/sync）。
+func syncPayinRefundHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		ac, _ := adminauth.FromContext(r.Context())
+		refundNo := strings.TrimSpace(pathvar.Vars(r)["refund_no"])
+		if refundNo == "" {
+			errx.WriteError(w, r, errx.BadRequest("refund_no is required"))
+			return
+		}
+		resp, err := svcCtx.PayinRpc.SyncPayinRefund(r.Context(), &payinpb.SyncPayinRefundReq{
+			TraceId:     trace.FromContext(r.Context()),
+			RefundNo:    refundNo,
+			TriggerType: 3, // 3: 运营人工同步
+			OperatorId:  ac.AccountID,
+		})
+		if err != nil {
+			writeTradeRPCError(w, r, "failed to sync payin refund", err)
+			return
+		}
+		writeJSON(w, http.StatusOK, resp)
+	}
+}
+
+// listPayoutOrdersHandler 分页查询代付订单列表（GET /v1/payout/orders），全部查询维度独立传参。
 func listPayoutOrdersHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
-		resp, err := svcCtx.PayoutRpc.ListPayoutOrders(r.Context(), &payoutpb.ListPayoutOrdersReq{
-			Page:        parseInt64(q.Get("page"), 1),
-			PageSize:    parseInt64(q.Get("page_size"), 20),
-			MerchantId:  uint64(parseInt64(q.Get("merchant_id"), 0)),
-			ChannelCode: q.Get("channel_code"),
-			Currency:    q.Get("currency"),
-			Status:      int32(parseInt64(q.Get("status"), 0)),
-			OrderNo:     q.Get("order_no"),
-		})
+		req := &payoutpb.ListPayoutOrdersReq{
+			Page:            parseInt64(q.Get("page"), 1),
+			PageSize:        parseInt64(q.Get("page_size"), 20),
+			MerchantId:      uint64(parseInt64(q.Get("merchant_id"), 0)),
+			ChannelCode:     strings.TrimSpace(q.Get("channel_code")),
+			AccountCode:     strings.TrimSpace(q.Get("account_code")),
+			Currency:        strings.TrimSpace(q.Get("currency")),
+			Status:          int32(parseInt64(q.Get("status"), 0)),
+			OrderNo:         strings.TrimSpace(q.Get("order_no")),
+			MerchantOrderNo: strings.TrimSpace(q.Get("merchant_order_no")),
+			ChannelOrderNo:  strings.TrimSpace(q.Get("channel_order_no")),
+			BatchNo:         strings.TrimSpace(q.Get("batch_no")),
+			MethodCode:      strings.TrimSpace(q.Get("method_code")),
+			DeductMode:      int32(parseInt64(q.Get("deduct_mode"), 0)),
+			MemberId:        strings.TrimSpace(q.Get("member_id")),
+			PlatformUserNo:  strings.TrimSpace(q.Get("platform_user_no")),
+			PayeeName:       strings.TrimSpace(q.Get("payee_name")),
+			PayeeAccount:    strings.TrimSpace(q.Get("payee_account")),
+			StartTime:       strings.TrimSpace(q.Get("start_time")),
+			EndTime:         strings.TrimSpace(q.Get("end_time")),
+		}
+		if rawStatuses := strings.TrimSpace(q.Get("statuses")); rawStatuses != "" {
+			for _, part := range strings.Split(rawStatuses, ",") {
+				if v, err := strconv.Atoi(strings.TrimSpace(part)); err == nil && v > 0 {
+					req.Statuses = append(req.Statuses, int32(v))
+				}
+			}
+		}
+		if rawNotify := strings.TrimSpace(q.Get("notify_status")); rawNotify != "" {
+			if v, err := strconv.Atoi(rawNotify); err == nil {
+				req.HasNotifyStatus = true
+				req.NotifyStatus = int32(v)
+			}
+		}
+		resp, err := svcCtx.PayoutRpc.ListPayoutOrders(r.Context(), req)
 		if err != nil {
-			errx.WriteError(w, r, errx.Internal("failed to list payout orders", err))
+			writeTradeRPCError(w, r, "failed to list payout orders", err)
 			return
 		}
 		writeJSON(w, http.StatusOK, resp)

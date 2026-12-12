@@ -40,12 +40,17 @@ func (l *CancelPayoutLogic) CancelPayout(in *pb.CancelPayoutReq) (*pb.CancelPayo
 		return nil, status.Error(codes.InvalidArgument, "channel_code or account_code is required")
 	}
 
+	var extra map[string]any
+	if tok := strings.TrimSpace(in.ClaimToken); tok != "" {
+		extra = map[string]any{"claim_token": tok}
+	}
 	t2 := time.Now().UTC()
 	resp, callErr := l.svcCtx.Dispatcher.CancelPayout(l.ctx, targetCode, adapter.CancelPayoutRequest{
 		OrderNo:        in.OrderNo,
 		ChannelOrderNo: in.ChannelOrderNo,
 		Currency:       strings.ToUpper(strings.TrimSpace(in.Currency)),
 		Reason:         in.Reason,
+		Extra:          extra,
 	})
 	if grpcErr := mapAdapterErr(targetCode, callErr); grpcErr != nil {
 		return nil, grpcErr

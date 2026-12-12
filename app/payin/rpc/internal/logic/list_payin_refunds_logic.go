@@ -76,31 +76,45 @@ func (l *ListPayinRefundsLogic) ListPayinRefunds(in *pb.ListPayinRefundsReq) (*p
 	}
 
 	items := make([]*pb.PayinRefundInfo, 0, len(rows))
-	for _, r := range rows {
-		items = append(items, &pb.PayinRefundInfo{
-			Id:                   uint64(r.Id),
-			RefundNo:             r.RefundNo,
-			IdempotentKey:        r.IdempotentKey,
-			OrderNo:              r.OrderNo,
-			MerchantId:           uint64(r.MerchantId),
-			MerchantOrderNo:      r.MerchantOrderNo,
-			MerchantRefundNo:     r.MerchantRefundNo,
-			ChannelCode:          r.ChannelCode,
-			ChannelRefundNo:      r.ChannelRefundNo,
-			Currency:             r.Currency,
-			OrderAmount:          r.OrderAmount.String(),
-			RefundAmount:         r.RefundAmount.String(),
-			RefundFee:            r.RefundFee.String(),
-			MerchantDeductAmount: r.MerchantDeductAmount.String(),
-			ReasonCode:           int32(r.ReasonCode),
-			ReasonDetail:         r.ReasonDetail,
-			Status:               int32(r.Status),
-			DeductStatus:         int32(r.DeductStatus),
-			LedgerJournalNo:      r.LedgerJournalNo,
-			PendingDeductNo:      r.PendingDeductNo,
-			FailReason:           r.FailReason,
-			CreatedAt:            r.CreatedAt.UTC().Format(time.RFC3339),
-		})
+	for i := range rows {
+		items = append(items, refundToPB(&rows[i]))
 	}
 	return &pb.ListPayinRefundsResp{Total: total, Items: items}, nil
+}
+
+// refundToPB 将代收退款模型转换为标准 Protobuf 视图（含来源预拒付单号与完成时间）。
+func refundToPB(r *model.TPayinRefund) *pb.PayinRefundInfo {
+	if r == nil {
+		return nil
+	}
+	completedAt := ""
+	if r.CompletedAt.Valid {
+		completedAt = r.CompletedAt.Time.UTC().Format(time.RFC3339)
+	}
+	return &pb.PayinRefundInfo{
+		Id:                   uint64(r.Id),
+		RefundNo:             r.RefundNo,
+		IdempotentKey:        r.IdempotentKey,
+		OrderNo:              r.OrderNo,
+		MerchantId:           uint64(r.MerchantId),
+		MerchantOrderNo:      r.MerchantOrderNo,
+		MerchantRefundNo:     r.MerchantRefundNo,
+		ChannelCode:          r.ChannelCode,
+		ChannelRefundNo:      r.ChannelRefundNo,
+		Currency:             r.Currency,
+		OrderAmount:          r.OrderAmount.String(),
+		RefundAmount:         r.RefundAmount.String(),
+		RefundFee:            r.RefundFee.String(),
+		MerchantDeductAmount: r.MerchantDeductAmount.String(),
+		ReasonCode:           int32(r.ReasonCode),
+		ReasonDetail:         r.ReasonDetail,
+		Status:               int32(r.Status),
+		DeductStatus:         int32(r.DeductStatus),
+		LedgerJournalNo:      r.LedgerJournalNo,
+		PendingDeductNo:      r.PendingDeductNo,
+		FailReason:           r.FailReason,
+		CreatedAt:            r.CreatedAt.UTC().Format(time.RFC3339),
+		SourcePreDisputeNo:   r.SourcePreDisputeNo,
+		CompletedAt:          completedAt,
+	}
 }

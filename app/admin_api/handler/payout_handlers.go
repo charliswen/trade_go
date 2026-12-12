@@ -46,6 +46,32 @@ func listPayoutOrderLogsHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	}
 }
 
+// getPayoutReceiptHandler 获取成功/部分成功代付订单的电子出款回执单（GET /v1/payout/orders/:order_no/receipt）。
+func getPayoutReceiptHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		orderNo := strings.TrimSpace(pathvar.Vars(r)["order_no"])
+		if orderNo == "" {
+			errx.WriteError(w, r, errx.BadRequest("order_no is required"))
+			return
+		}
+		resp, err := svcCtx.PayoutRpc.GetPayoutReceipt(r.Context(), &payoutpb.GetPayoutReceiptReq{
+			TraceId:         trace.FromContext(r.Context()),
+			OrderNo:         orderNo,
+			Format:          strings.TrimSpace(q.Get("format")),
+			Lang:            strings.TrimSpace(q.Get("lang")),
+			ShowFee:         strings.EqualFold(q.Get("show_fee"), "true"),
+			ShowRemark:      strings.EqualFold(q.Get("show_remark"), "true"),
+			UseActualAmount: strings.EqualFold(q.Get("use_actual_amount"), "true"),
+		})
+		if err != nil {
+			writeTradeRPCError(w, r, "failed to get payout receipt", err)
+			return
+		}
+		writeJSON(w, http.StatusOK, resp)
+	}
+}
+
 // syncPayoutOrderHandler 运营手动向上游查单同步代付状态（POST /v1/payout/orders/:order_no/sync）。
 func syncPayoutOrderHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {

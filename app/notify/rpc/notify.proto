@@ -42,10 +42,13 @@ message ResendWebhookReq {
   uint64 operator_id = 3;
   int32 trigger_type = 4; // 3:运营补发; 4:商户自助补发
   uint64 merchant_id = 5; // 可选：>0 时强制校验通知任务归属该商户，防越权补发
+  string order_no = 6;    // 可选：当 notify_no 为空时，按 order_no 查找最近一条正式通知任务补发
+  string biz_domain = 7;  // 可选：配合 order_no 定位物理分表（"payin" / "payout"）
 }
 
 message ResendWebhookResp {
   bool accepted = 1;
+  string notify_no = 2; // 实际执行补发的通知任务号
 }
 
 message SendMockCallbackReq {

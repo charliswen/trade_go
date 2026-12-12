@@ -27,6 +27,7 @@ type ServiceContext struct {
 	IDGen                *idgen.Generator                 // 代收单号生成器（节点 ID=4）
 	AEAD                 *crypto.VersionedAEAD            // 商户代收对称密钥 AEAD 加解密器
 	OrderModel           model.TPayinOrderModel           // 代收主订单 Model
+	CardExtModel         model.TPayinCardExtModel         // 国际卡交易扩展表 Model（PCI 合规 6+4 / 3DS / 预授权状态）
 	OrderLogModel        model.TPayinOrderLogModel        // 代收状态机操作流水 Model
 	RefundModel          model.TPayinRefundModel          // 代收退款单 Model
 	PreDisputeModel      model.TPayinPreDisputeModel      // 预拒付管理 Model
@@ -66,6 +67,7 @@ func NewServiceContext(c config.Config) *ServiceContext {
 		IDGen:                gen,
 		AEAD:                 aead,
 		OrderModel:           model.NewTPayinOrderModel(conn, c.Cache),
+		CardExtModel:         model.NewTPayinCardExtModel(conn, c.Cache),
 		OrderLogModel:        model.NewTPayinOrderLogModel(conn, c.Cache),
 		RefundModel:          model.NewTPayinRefundModel(conn, c.Cache),
 		PreDisputeModel:      model.NewTPayinPreDisputeModel(conn, c.Cache),

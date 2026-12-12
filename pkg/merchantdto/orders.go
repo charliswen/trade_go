@@ -17,6 +17,7 @@ type PayinOrder struct {
 	MerchantNo       string `json:"merchant_no,omitempty"`
 	AppID            uint64 `json:"app_id,omitempty"`
 	MethodCode       string `json:"method_code"`
+	TradeMode        int32  `json:"trade_mode,omitempty"`
 	CountryCode      string `json:"country_code,omitempty"`
 	Currency         string `json:"currency"`
 	Amount           string `json:"amount"`
@@ -50,6 +51,81 @@ type GetPayinResp struct {
 type ListPayinResp struct {
 	Total int64         `json:"total"`
 	Items []*PayinOrder `json:"items"`
+}
+
+// PayinRefund 商户侧可见的代收退款白名单视图（严禁暴露通道编码与上游退款成本）。
+type PayinRefund struct {
+	RefundNo             string `json:"refund_no"`
+	OrderNo              string `json:"order_no"`
+	MerchantOrderNo      string `json:"merchant_order_no,omitempty"`
+	MerchantRefundNo     string `json:"merchant_refund_no,omitempty"`
+	Currency             string `json:"currency"`
+	OrderAmount          string `json:"order_amount"`
+	RefundAmount         string `json:"refund_amount"`
+	RefundFee            string `json:"refund_fee,omitempty"`
+	MerchantDeductAmount string `json:"merchant_deduct_amount,omitempty"`
+	ReasonCode           int32  `json:"reason_code,omitempty"`
+	ReasonDetail         string `json:"reason_detail,omitempty"`
+	Status               int32  `json:"status"`
+	DeductStatus         int32  `json:"deduct_status"`
+	FailReason           string `json:"fail_reason,omitempty"`
+	CompletedAt          string `json:"completed_at,omitempty"`
+	CreatedAt            string `json:"created_at,omitempty"`
+}
+
+// CreateRefundResp 商户侧发起退款白名单响应。
+type CreateRefundResp struct {
+	RefundNo     string `json:"refund_no"`
+	Status       int32  `json:"status"`
+	DeductStatus int32  `json:"deduct_status"`
+	RefundFee    string `json:"refund_fee,omitempty"`
+}
+
+// ListRefundResp 商户侧查询退款白名单响应。
+type ListRefundResp struct {
+	Total int64          `json:"total"`
+	Items []*PayinRefund `json:"items"`
+}
+
+// ClosePayinResp 商户侧主动关单白名单响应。
+type ClosePayinResp struct {
+	Closed        bool  `json:"closed"`
+	CurrentStatus int32 `json:"current_status"`
+}
+
+// CapturePayinResp 商户侧国际卡预授权请款白名单响应。
+type CapturePayinResp struct {
+	Captured       bool        `json:"captured"`
+	CapturedAmount string      `json:"captured_amount"`
+	Order          *PayinOrder `json:"order,omitempty"`
+}
+
+// VoidPayinResp 商户侧国际卡预授权撤销白名单响应。
+type VoidPayinResp struct {
+	Voided bool        `json:"voided"`
+	Order  *PayinOrder `json:"order,omitempty"`
+}
+
+// CheckoutSessionResp 托管收银台只读最小白名单会话响应（严禁泄露商户配置/通道成本/风控信息）。
+type CheckoutSessionResp struct {
+	OrderNo           string `json:"order_no"`
+	MerchantOrderNo   string `json:"merchant_order_no,omitempty"`
+	MerchantNo        string `json:"merchant_no,omitempty"`
+	Subject           string `json:"subject,omitempty"`
+	MethodCode        string `json:"method_code"`
+	CountryCode       string `json:"country_code,omitempty"`
+	Currency          string `json:"currency"`
+	Amount            string `json:"amount"`
+	TradeMode         int32  `json:"trade_mode,omitempty"`
+	Status            int32  `json:"status"`
+	StatusName        string `json:"status_name"`
+	HostedRedirectURL string `json:"hosted_redirect_url,omitempty"`
+	ReturnURL         string `json:"return_url,omitempty"`
+	IsSandbox         bool   `json:"is_sandbox,omitempty"`
+	ExpiredAt         string `json:"expired_at,omitempty"`
+	CreatedAt         string `json:"created_at,omitempty"`
+	PaidAt            string `json:"paid_at,omitempty"`
+	FailReason        string `json:"fail_reason,omitempty"`
 }
 
 // PayoutOrder 商户侧可见的代付订单白名单视图。
@@ -113,6 +189,7 @@ func FromPayinOrder(o *payinpb.PayinOrderInfo) *PayinOrder {
 		MerchantNo:       o.MerchantNo,
 		AppID:            o.AppId,
 		MethodCode:       o.MethodCode,
+		TradeMode:        o.TradeMode,
 		CountryCode:      o.CountryCode,
 		Currency:         o.Currency,
 		Amount:           o.Amount,
@@ -142,6 +219,69 @@ func FromPayinOrderList(total int64, items []*payinpb.PayinOrderInfo) *ListPayin
 		}
 	}
 	return &ListPayinResp{Total: total, Items: out}
+}
+
+// FromPayinRefund 将内部 payinpb.PayinRefundInfo 按严格白名单裁剪为商户侧退款 DTO。
+func FromPayinRefund(r *payinpb.PayinRefundInfo) *PayinRefund {
+	if r == nil {
+		return nil
+	}
+	return &PayinRefund{
+		RefundNo:             r.RefundNo,
+		OrderNo:              r.OrderNo,
+		MerchantOrderNo:      r.MerchantOrderNo,
+		MerchantRefundNo:     r.MerchantRefundNo,
+		Currency:             r.Currency,
+		OrderAmount:          r.OrderAmount,
+		RefundAmount:         r.RefundAmount,
+		RefundFee:            r.RefundFee,
+		MerchantDeductAmount: r.MerchantDeductAmount,
+		ReasonCode:           r.ReasonCode,
+		ReasonDetail:         r.ReasonDetail,
+		Status:               r.Status,
+		DeductStatus:         r.DeductStatus,
+		FailReason:           mask.SanitizeTextPAN(r.FailReason),
+		CompletedAt:          r.CompletedAt,
+		CreatedAt:            r.CreatedAt,
+	}
+}
+
+// FromPayinRefundList 批量裁剪代收退款列表为商户侧 DTO。
+func FromPayinRefundList(total int64, items []*payinpb.PayinRefundInfo) *ListRefundResp {
+	out := make([]*PayinRefund, 0, len(items))
+	for _, it := range items {
+		if dto := FromPayinRefund(it); dto != nil {
+			out = append(out, dto)
+		}
+	}
+	return &ListRefundResp{Total: total, Items: out}
+}
+
+// FromCheckoutSession 将收银台会话 Proto 转为最小白名单 JSON 响应。
+func FromCheckoutSession(s *payinpb.GetCheckoutSessionResp) *CheckoutSessionResp {
+	if s == nil {
+		return nil
+	}
+	return &CheckoutSessionResp{
+		OrderNo:           s.OrderNo,
+		MerchantOrderNo:   s.MerchantOrderNo,
+		MerchantNo:        s.MerchantNo,
+		Subject:           s.Subject,
+		MethodCode:        s.MethodCode,
+		CountryCode:       s.CountryCode,
+		Currency:          s.Currency,
+		Amount:            s.Amount,
+		TradeMode:         s.TradeMode,
+		Status:            s.Status,
+		StatusName:        s.StatusName,
+		HostedRedirectURL: s.HostedRedirectUrl,
+		ReturnURL:         s.ReturnUrl,
+		IsSandbox:         s.IsSandbox,
+		ExpiredAt:         s.ExpiredAt,
+		CreatedAt:         s.CreatedAt,
+		PaidAt:            s.PaidAt,
+		FailReason:        mask.SanitizeTextPAN(s.FailReason),
+	}
 }
 
 // FromPayoutOrder 将内部 payoutpb.PayoutOrderInfo 按严格白名单裁剪为商户侧 DTO，并对可能包含卡号的字段做 PCI 兜底脱敏。

@@ -83,6 +83,7 @@ func (l *CreatePayinLogic) CreatePayin(in *pb.CreatePayinReq) (*pb.CreatePayinRe
 		Currency:    strings.ToUpper(in.Currency),
 		MinorUnit:   in.MinorUnit,
 		Amount:      amt,
+		Preauth:     in.Preauth,
 		Subject:     in.Subject,
 		ClientIP:    in.ClientIp,
 		ReturnURL:   in.ReturnUrl,
@@ -122,6 +123,7 @@ func (l *CreatePayinLogic) CreatePayin(in *pb.CreatePayinReq) (*pb.CreatePayinRe
 		upstreamUserID                                                      = cachedUpstreamUserID
 		httpStatus                                                          int64
 		adapterErr                                                          *adapter.NormalizedError
+		cardMeta                                                            *pb.PayinCardMeta
 	)
 	if callErr != nil {
 		// 资金安全铁律：上游网络超时或传输错误一律映射为 UNKNOWN，严禁直接判为 FINAL_FAIL
@@ -153,6 +155,7 @@ func (l *CreatePayinLogic) CreatePayin(in *pb.CreatePayinReq) (*pb.CreatePayinRe
 		reqPayload = resp.Transport.MaskedRequest
 		respPayload = resp.Transport.MaskedResponse
 		httpStatus = int64(resp.Transport.HTTPStatus)
+		cardMeta = cardMetaToPB(resp.CardMeta)
 	}
 
 	// 通过 t_channel_error_mapping 归一化上游错误码与容灾控制标记，并同步驱动熔断统计与日/月限额累计
@@ -217,5 +220,6 @@ func (l *CreatePayinLogic) CreatePayin(in *pb.CreatePayinReq) (*pb.CreatePayinRe
 		I18NKey:        normErr.I18nKey,
 		UpstreamUserId: upstreamUserID,
 		PlatformUserNo: in.PlatformUserNo,
+		CardMeta:       cardMeta,
 	}, nil
 }

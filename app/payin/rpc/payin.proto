@@ -83,10 +83,41 @@ message CreatePayinOrderReq {
   string payer_street1 = 30;    // 可选：付款人街道地址
   string payer_postal_code = 31;// 可选：付款人邮编
   string payer_birthday = 32;   // 可选：付款人出生日期（YYYY-MM-DD）
+  int32 trade_mode = 33;        // 交易模式（0/1:SALE直接扣款; 2:AUTH_ONLY国际卡预授权）
 }
 
 message CreatePayinOrderResp {
   PayinOrderInfo order = 1;
+}
+
+// PayinCardExtInfo 为 PCI DSS 合规的国际信用卡扩展元数据视图（严禁包含明文 PAN / CVV）。
+message PayinCardExtInfo {
+  string order_no = 1;
+  string card_scheme = 2;
+  string card_type = 3;
+  string card_bin = 4;          // 前 6 位 BIN（PCI Req 3.5.1 强制截断）
+  string card_last4 = 5;        // 卡号后 4 位
+  string card_fingerprint = 6;  // 合规卡片指纹
+  string network_token = 7;
+  string card_exp_month = 8;
+  string card_exp_year = 9;
+  string card_holder_name = 10;
+  string issuer_country = 11;
+  bool is_commercial = 12;
+  string billing_descriptor = 13;
+  string auth_code = 14;
+  string arn = 15;
+  string rrn = 16;
+  string three_ds_version = 17;
+  int32 three_ds_status = 18;   // 0:未启用 1:无感通过 2:Challenge中 3:Challenge通过 4:失败 5:豁免
+  string eci = 19;
+  string ds_trans_id = 20;
+  string acs_trans_id = 21;
+  string authorized_amount = 22;
+  string captured_amount = 23;
+  int32 capture_status = 24;    // 0:非预授权 1:待请款 2:部分请款 3:全部请款 4:已撤销VOID
+  string captured_at = 25;
+  string voided_at = 26;
 }
 
 message GetPayinOrderReq {
@@ -97,6 +128,7 @@ message GetPayinOrderReq {
 
 message GetPayinOrderResp {
   PayinOrderInfo order = 1;
+  PayinCardExtInfo card_ext = 2; // 国际卡交易扩展元数据（如有）
 }
 
 message ListPayinOrdersReq {
@@ -187,6 +219,67 @@ message ClosePayinOrderReq {
 message ClosePayinOrderResp {
   bool closed = 1;
   int32 current_status = 2;
+}
+
+// 国际卡预授权请款请求（支持全额或部分请款，仅 AUTHORIZED 状态允许操作）。
+message CapturePayinOrderReq {
+  string trace_id = 1;
+  string order_no = 2;
+  uint64 merchant_id = 3;       // 商户 OpenAPI 调用时必填，用于防越权校验（运营后台传 0）
+  string capture_amount = 4;    // 留空或 <=0 默认全额请款，否则按指定金额部分请款
+  string idempotent_key = 5;    // 可选请款幂等键
+  string remark = 6;
+  int32 operator_type = 7;      // 1:系统; 3:运营人员; 4:商户API
+  uint64 operator_id = 8;
+}
+
+message CapturePayinOrderResp {
+  bool captured = 1;
+  string captured_amount = 2;
+  PayinOrderInfo order = 3;
+  PayinCardExtInfo card_ext = 4;
+}
+
+// 国际卡预授权撤销请求（仅未请款的 AUTHORIZED 状态允许操作）。
+message VoidPayinOrderReq {
+  string trace_id = 1;
+  string order_no = 2;
+  uint64 merchant_id = 3;       // 商户 OpenAPI 调用时必填，用于防越权校验（运营后台传 0）
+  string reason = 4;
+  int32 operator_type = 5;      // 1:系统超期释放; 3:运营人员; 4:商户API
+  uint64 operator_id = 6;
+}
+
+message VoidPayinOrderResp {
+  bool voided = 1;
+  PayinOrderInfo order = 2;
+  PayinCardExtInfo card_ext = 3;
+}
+
+// 面向 web/checkout 托管收银台的只读最小白名单会话请求（严禁返回任何商户密钥/通道成本/风控信息）。
+message GetCheckoutSessionReq {
+  string order_no = 1;
+}
+
+message GetCheckoutSessionResp {
+  string order_no = 1;
+  string merchant_order_no = 2;
+  string merchant_no = 3;
+  string subject = 4;
+  string method_code = 5;
+  string country_code = 6;
+  string currency = 7;
+  string amount = 8;
+  int32 trade_mode = 9;
+  int32 status = 10;
+  string status_name = 11;
+  string hosted_redirect_url = 12; // 第三方 PCI L1 PSP 托管收银台跳转链接（或安全支付引导链接）
+  string return_url = 13;          // 商户同步回跳地址
+  bool is_sandbox = 14;            // 是否处于沙盒测试通道
+  string expired_at = 15;          // 订单过期时间（RFC3339）
+  string created_at = 16;          // 创建时间（RFC3339）
+  string paid_at = 17;             // 支付完成时间（RFC3339）
+  string fail_reason = 18;         // 脱敏失败说明（如有）
 }
 
 message PayinOrderLogInfo {
@@ -876,6 +969,9 @@ service Payin {
   rpc HandleRefundCallback(HandleRefundCallbackReq) returns (HandleRefundCallbackResp);
   rpc SyncPayinOrder(SyncPayinOrderReq) returns (SyncPayinOrderResp);
   rpc ClosePayinOrder(ClosePayinOrderReq) returns (ClosePayinOrderResp);
+  rpc CapturePayinOrder(CapturePayinOrderReq) returns (CapturePayinOrderResp);
+  rpc VoidPayinOrder(VoidPayinOrderReq) returns (VoidPayinOrderResp);
+  rpc GetCheckoutSession(GetCheckoutSessionReq) returns (GetCheckoutSessionResp);
   rpc ListPayinOrderLogs(ListPayinOrderLogsReq) returns (ListPayinOrderLogsResp);
   rpc CreateRefund(CreateRefundReq) returns (CreateRefundResp);
   rpc SyncPayinRefund(SyncPayinRefundReq) returns (SyncPayinRefundResp);

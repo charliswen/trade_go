@@ -21,6 +21,8 @@ type (
 	BatchAssignChannelPoliciesResp = pb.BatchAssignChannelPoliciesResp
 	CancelPayoutReq                = pb.CancelPayoutReq
 	CancelPayoutResp               = pb.CancelPayoutResp
+	CapturePayinReq                = pb.CapturePayinReq
+	CapturePayinResp               = pb.CapturePayinResp
 	CardBinInfo                    = pb.CardBinInfo
 	ChannelAccountInfo             = pb.ChannelAccountInfo
 	ChannelAuditLogInfo            = pb.ChannelAuditLogInfo
@@ -123,6 +125,7 @@ type (
 	ListRoutingEventsResp          = pb.ListRoutingEventsResp
 	ParseCallbackReq               = pb.ParseCallbackReq
 	ParseCallbackResp              = pb.ParseCallbackResp
+	PayinCardMeta                  = pb.PayinCardMeta
 	PaymentMethodInfo              = pb.PaymentMethodInfo
 	QueryBalanceReq                = pb.QueryBalanceReq
 	QueryBalanceResp               = pb.QueryBalanceResp
@@ -193,6 +196,8 @@ type (
 	UpsertRoutePolicyResp          = pb.UpsertRoutePolicyResp
 	UpsertRouteRuleReq             = pb.UpsertRouteRuleReq
 	UpsertRouteRuleResp            = pb.UpsertRouteRuleResp
+	VoidPayinReq                   = pb.VoidPayinReq
+	VoidPayinResp                  = pb.VoidPayinResp
 
 	Channel interface {
 		ListCurrencies(ctx context.Context, in *ListCurrenciesReq, opts ...grpc.CallOption) (*ListCurrenciesResp, error)
@@ -259,6 +264,8 @@ type (
 		SelectRoute(ctx context.Context, in *SelectRouteReq, opts ...grpc.CallOption) (*SelectRouteResp, error)
 		CreatePayin(ctx context.Context, in *CreatePayinReq, opts ...grpc.CallOption) (*CreatePayinResp, error)
 		QueryPayin(ctx context.Context, in *QueryPayinReq, opts ...grpc.CallOption) (*QueryPayinResp, error)
+		CapturePayin(ctx context.Context, in *CapturePayinReq, opts ...grpc.CallOption) (*CapturePayinResp, error)
+		VoidPayin(ctx context.Context, in *VoidPayinReq, opts ...grpc.CallOption) (*VoidPayinResp, error)
 		CreateRefund(ctx context.Context, in *CreateRefundReq, opts ...grpc.CallOption) (*CreateRefundResp, error)
 		QueryRefund(ctx context.Context, in *QueryRefundReq, opts ...grpc.CallOption) (*QueryRefundResp, error)
 		CreatePayout(ctx context.Context, in *CreatePayoutReq, opts ...grpc.CallOption) (*CreatePayoutResp, error)
@@ -598,6 +605,16 @@ func (m *defaultChannel) CreatePayin(ctx context.Context, in *CreatePayinReq, op
 func (m *defaultChannel) QueryPayin(ctx context.Context, in *QueryPayinReq, opts ...grpc.CallOption) (*QueryPayinResp, error) {
 	client := pb.NewChannelClient(m.cli.Conn())
 	return client.QueryPayin(ctx, in, opts...)
+}
+
+func (m *defaultChannel) CapturePayin(ctx context.Context, in *CapturePayinReq, opts ...grpc.CallOption) (*CapturePayinResp, error) {
+	client := pb.NewChannelClient(m.cli.Conn())
+	return client.CapturePayin(ctx, in, opts...)
+}
+
+func (m *defaultChannel) VoidPayin(ctx context.Context, in *VoidPayinReq, opts ...grpc.CallOption) (*VoidPayinResp, error) {
+	client := pb.NewChannelClient(m.cli.Conn())
+	return client.VoidPayin(ctx, in, opts...)
 }
 
 func (m *defaultChannel) CreateRefund(ctx context.Context, in *CreateRefundReq, opts ...grpc.CallOption) (*CreateRefundResp, error) {

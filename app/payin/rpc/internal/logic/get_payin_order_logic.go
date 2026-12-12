@@ -60,5 +60,11 @@ func (l *GetPayinOrderLogic) GetPayinOrder(in *pb.GetPayinOrderReq) (*pb.GetPayi
 	if pNo, pErr := l.svcCtx.OrderModel.FindPlatformUserNoByOrderNo(l.ctx, order.OrderNo); pErr == nil {
 		pbOrder.PlatformUserNo = pNo
 	}
-	return &pb.GetPayinOrderResp{Order: pbOrder}, nil
+	var pbCardExt *pb.PayinCardExtInfo
+	if l.svcCtx.CardExtModel != nil {
+		if ext, extErr := l.svcCtx.CardExtModel.FindOneByOrderNo(l.ctx, order.OrderNo); extErr == nil && ext != nil {
+			pbCardExt = cardExtToPB(ext)
+		}
+	}
+	return &pb.GetPayinOrderResp{Order: pbOrder, CardExt: pbCardExt}, nil
 }

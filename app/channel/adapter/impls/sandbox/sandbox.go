@@ -27,8 +27,11 @@ const AdapterCode = "sandbox"
 // defaultSandboxBalance 为沙盒通道余额查询返回的固定可用测试余额。
 var defaultSandboxBalance = decimal.NewFromInt(1000000)
 
-// 编译期接口契约断言。
-var _ adapter.ChannelAdapter = (*Adapter)(nil)
+// 编译期接口契约断言（含预授权请款/撤销扩展能力）。
+var (
+	_ adapter.ChannelAdapter = (*Adapter)(nil)
+	_ adapter.PreauthAdapter = (*Adapter)(nil)
+)
 
 // CallbackPayload 定义沙盒收银台按钮或后台手动模拟回调提交的标准 JSON 载荷。
 type CallbackPayload struct {
@@ -69,6 +72,7 @@ func (a *Adapter) Metadata() adapter.ChannelMetadata {
 			SupportsPayoutCancel:  true,
 			SupportsPayoutReceipt: true,
 			SupportsRefund:        true,
+			SupportsPreauth:       true,
 			SupportsPartialPayout: true,
 			SupportsBalance:       true,
 		},
@@ -102,20 +106,107 @@ func (a *Adapter) CreatePayin(_ context.Context, cred adapter.AccountCredentials
 		exp = time.Now().UTC().Add(time.Duration(req.ExpireSeconds) * time.Second)
 	}
 
+	respStatus := adapter.StatusPending
+	if req.Preauth {
+		// 沙盒预授权下单默认支持通过 extra["auto_authorize"]=true 立即返回 AUTHORIZED，方便联调 Capture/Void；
+		// 未指定时默认进入 PENDING，由收银台模拟按钮推进。
+		if autoAuth, ok := req.Extra["auto_authorize"].(bool); ok && autoAuth {
+			respStatus = adapter.StatusAuthorized
+		}
+	}
+
+	var cardMeta *adapter.CardMeta
+	if strings.EqualFold(strings.TrimSpace(req.MethodCode), "CARD") || req.Preauth {
+		holder := "SANDBOX CARDHOLDER"
+		if req.Payer != nil && strings.TrimSpace(req.Payer.FullName) != "" {
+			holder = strings.TrimSpace(req.Payer.FullName)
+		}
+		cardMeta = &adapter.CardMeta{
+			CardScheme:        "VISA",
+			CardType:          "CREDIT",
+			CardBin:           "411111",
+			CardLast4:         "1111",
+			CardFingerprint:   "sbx_fp_" + req.OrderNo,
+			CardExpMonth:      "12",
+			CardExpYear:       "2030",
+			CardHolderName:    holder,
+			IssuerCountry:     firstNonEmpty(strings.ToUpper(strings.TrimSpace(req.CountryCode)), "US"),
+			BillingDescriptor: "TRADEGO*SANDBOX",
+			AuthCode:          "SBXAUTH",
+			ThreeDSVersion:    "2.2.0",
+			ThreeDSStatus:     1,
+			ECI:               "05",
+		}
+	}
+
 	return &adapter.PayinResponse{
 		ChannelOrderNo: chOrderNo,
-		Status:         adapter.StatusPending,
+		Status:         respStatus,
 		Amount:         req.Amount,
 		Currency:       ccy,
+		CardMasked:     "411111******1111",
+		CardMeta:       cardMeta,
 		Checkout: &adapter.CheckoutAction{
 			Type:        adapter.ActionRedirectURL,
 			RedirectURL: checkoutURL,
 			ExpiresAt:   &exp,
 		},
 		Transport: buildTransport("/sandbox/payin/create", map[string]any{
-			"order_no": req.OrderNo, "currency": ccy, "amount": req.Amount.String(),
+			"order_no": req.OrderNo, "currency": ccy, "amount": req.Amount.String(), "preauth": req.Preauth,
 		}, map[string]any{
-			"channel_order_no": chOrderNo, "status": string(adapter.StatusPending), "checkout_url": checkoutURL,
+			"channel_order_no": chOrderNo, "status": string(respStatus), "checkout_url": checkoutURL,
+		}),
+	}, nil
+}
+
+// CapturePayin 对沙盒预授权订单执行全额或部分请款，返回终态 SUCCESS 与模拟清分参考号（AuthCode/ARN/RRN）。
+func (a *Adapter) CapturePayin(_ context.Context, _ adapter.AccountCredentials, req adapter.CaptureRequest) (*adapter.PayinResponse, error) {
+	if strings.TrimSpace(req.OrderNo) == "" && strings.TrimSpace(req.ChannelOrderNo) == "" {
+		return nil, fmt.Errorf("%w: order_no or channel_order_no is required", adapter.ErrInvalidRequest)
+	}
+	if !req.Amount.IsPositive() {
+		return nil, fmt.Errorf("%w: positive capture amount is required", adapter.ErrInvalidRequest)
+	}
+	chOrderNo := firstNonEmpty(req.ChannelOrderNo, "SBX_PI_"+req.OrderNo)
+	ccy := normalizeCurrency(req.Currency)
+	now := time.Now().UTC()
+	refSuffix := strings.TrimSpace(req.CaptureNo)
+	if refSuffix == "" {
+		refSuffix = req.OrderNo
+	}
+	return &adapter.PayinResponse{
+		ChannelOrderNo: chOrderNo,
+		Status:         adapter.StatusSuccess,
+		Amount:         req.Amount,
+		ActualAmount:   req.Amount,
+		Currency:       ccy,
+		PaidAt:         &now,
+		CardMeta: &adapter.CardMeta{
+			AuthCode: "SBXCAP",
+			ARN:      "ARN" + refSuffix,
+			RRN:      "RRN" + refSuffix,
+		},
+		Transport: buildTransport("/sandbox/payin/capture", map[string]any{
+			"order_no": req.OrderNo, "channel_order_no": chOrderNo, "capture_no": req.CaptureNo, "amount": req.Amount.String(), "currency": ccy,
+		}, map[string]any{
+			"channel_order_no": chOrderNo, "status": string(adapter.StatusSuccess), "captured_amount": req.Amount.String(),
+		}),
+	}, nil
+}
+
+// VoidPayin 对沙盒预授权订单执行撤销解冻，返回终态 VOIDED。
+func (a *Adapter) VoidPayin(_ context.Context, _ adapter.AccountCredentials, req adapter.VoidRequest) (*adapter.PayinResponse, error) {
+	if strings.TrimSpace(req.OrderNo) == "" && strings.TrimSpace(req.ChannelOrderNo) == "" {
+		return nil, fmt.Errorf("%w: order_no or channel_order_no is required", adapter.ErrInvalidRequest)
+	}
+	chOrderNo := firstNonEmpty(req.ChannelOrderNo, "SBX_PI_"+req.OrderNo)
+	return &adapter.PayinResponse{
+		ChannelOrderNo: chOrderNo,
+		Status:         adapter.StatusVoided,
+		Transport: buildTransport("/sandbox/payin/void", map[string]any{
+			"order_no": req.OrderNo, "channel_order_no": chOrderNo, "reason": req.Reason,
+		}, map[string]any{
+			"channel_order_no": chOrderNo, "status": string(adapter.StatusVoided),
 		}),
 	}, nil
 }
@@ -323,7 +414,7 @@ func (a *Adapter) ParseCallback(_ context.Context, cred adapter.AccountCredentia
 			return nil, fmt.Errorf("%w: partial payout amount conservation violated (%s + %s != %s)",
 				adapter.ErrInvalidRequest, successAmt.String(), failedAmt.String(), amount.String())
 		}
-	case adapter.StatusPending:
+	case adapter.StatusPending, adapter.StatusAuthorized, adapter.StatusVoided:
 	default:
 		stdStatus = adapter.StatusUnknown
 	}

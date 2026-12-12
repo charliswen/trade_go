@@ -48,6 +48,35 @@ export interface PayinOrderInfo {
   created_at?: string;
 }
 
+export interface PayinCardExtInfo {
+  order_no: string;
+  card_scheme?: string;
+  card_type?: string;
+  card_bin?: string;
+  card_last4?: string;
+  card_fingerprint?: string;
+  network_token?: string;
+  card_exp_month?: string;
+  card_exp_year?: string;
+  card_holder_name?: string;
+  issuer_country?: string;
+  is_commercial?: boolean;
+  billing_descriptor?: string;
+  auth_code?: string;
+  arn?: string;
+  rrn?: string;
+  three_ds_version?: string;
+  three_ds_status?: number;
+  eci?: string;
+  ds_trans_id?: string;
+  acs_trans_id?: string;
+  authorized_amount?: string;
+  captured_amount?: string;
+  capture_status?: number;
+  captured_at?: string;
+  voided_at?: string;
+}
+
 export interface PayinOrderLogInfo {
   id?: number;
   order_no?: string;
@@ -440,7 +469,9 @@ export const tradeApi = {
     end_time?: string;
   }) => http<{ total?: number; items?: PayinOrderInfo[] }>('/v1/payin/orders', { query: params }),
   getPayinOrder: (orderNo: string) =>
-    http<{ order?: PayinOrderInfo }>(`/v1/payin/orders/${encodeURIComponent(orderNo)}`),
+    http<{ order?: PayinOrderInfo; card_ext?: PayinCardExtInfo }>(
+      `/v1/payin/orders/${encodeURIComponent(orderNo)}`,
+    ),
   listPayinOrderLogs: (orderNo: string, page = 1, pageSize = 50) =>
     http<{ total?: number; items?: PayinOrderLogInfo[] }>(
       `/v1/payin/orders/${encodeURIComponent(orderNo)}/logs`,
@@ -456,6 +487,25 @@ export const tradeApi = {
       `/v1/payin/orders/${encodeURIComponent(orderNo)}/close`,
       { method: 'POST', body: { reason } },
     ),
+  capturePayinOrder: (
+    orderNo: string,
+    body: { capture_amount?: string; idempotent_key?: string; remark?: string },
+  ) =>
+    http<{
+      captured?: boolean;
+      captured_amount?: string;
+      order?: PayinOrderInfo;
+      card_ext?: PayinCardExtInfo;
+    }>(`/v1/payin/orders/${encodeURIComponent(orderNo)}/capture`, { method: 'POST', body }),
+  voidPayinOrder: (orderNo: string, reason: string) =>
+    http<{
+      voided?: boolean;
+      order?: PayinOrderInfo;
+      card_ext?: PayinCardExtInfo;
+    }>(`/v1/payin/orders/${encodeURIComponent(orderNo)}/void`, {
+      method: 'POST',
+      body: { reason },
+    }),
   listPayinCreateFails: (params?: {
     page?: number;
     page_size?: number;

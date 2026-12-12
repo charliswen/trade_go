@@ -411,13 +411,43 @@ func applyPayinTransition(ctx context.Context, svcCtx *svc.ServiceContext, order
 		}
 	}
 
-	// 终态（成功 / 失败）时写 Outbox 并触发商户异步回调通知
-	if int32(order.Status) == statemachine.OrderStatusSuccess || int32(order.Status) == statemachine.OrderStatusFailed {
+	// 预授权冻结成功（AUTHORIZED）：记录 Outbox 并在卡扩展表标记待请款状态，通知商户 PAYIN_AUTHORIZED
+	if int32(order.Status) == statemachine.OrderStatusAuthorized && transitioned {
+		authAmt := order.Amount
+		capPending := CardCaptureStatusPending
+		upsertPayinCardExt(ctx, svcCtx, order, cardExtPatch{
+			AuthorizedAmount: &authAmt,
+			CaptureStatus:    &capPending,
+		})
+		writePayinOutbox(ctx, svcCtx, "trade.payin.authorized", order.OrderNo, map[string]any{
+			"order_no":          order.OrderNo,
+			"merchant_id":       order.MerchantId,
+			"merchant_no":       order.MerchantNo,
+			"merchant_order_no": order.MerchantOrderNo,
+			"currency":          order.Currency,
+			"amount":            order.Amount.String(),
+			"status":            statemachine.OrderStatusName(int32(order.Status)),
+			"trace_id":          in.TraceID,
+			"occurred_at":       time.Now().UTC().Format(time.RFC3339Nano),
+		})
+		if strings.TrimSpace(order.NotifyUrl) != "" && svcCtx.NotifyRpc != nil {
+			enqueueMerchantPayinNotify(ctx, svcCtx, order, "PAYIN_AUTHORIZED", in.TraceID)
+		}
+	}
+
+	// 终态（成功 / 失败 / 预授权已撤销）时写 Outbox 并触发商户异步回调通知
+	if int32(order.Status) == statemachine.OrderStatusSuccess ||
+		int32(order.Status) == statemachine.OrderStatusFailed ||
+		int32(order.Status) == statemachine.OrderStatusVoided {
 		eventType := "PAYIN_SUCCESS"
 		topic := "trade.payin.succeeded"
-		if int32(order.Status) == statemachine.OrderStatusFailed {
+		switch int32(order.Status) {
+		case statemachine.OrderStatusFailed:
 			eventType = "PAYIN_FAIL"
 			topic = "trade.payin.failed"
+		case statemachine.OrderStatusVoided:
+			eventType = "PAYIN_VOIDED"
+			topic = "trade.payin.voided"
 		}
 		if transitioned {
 			writePayinOutbox(ctx, svcCtx, topic, order.OrderNo, map[string]any{
@@ -446,7 +476,7 @@ func applyPayinTransition(ctx context.Context, svcCtx *svc.ServiceContext, order
 				"occurred_at":        time.Now().UTC().Format(time.RFC3339Nano),
 			})
 		}
-		if int32(order.NotifyStatus) == statemachine.NotifyStatusNone && strings.TrimSpace(order.NotifyUrl) != "" && svcCtx.NotifyRpc != nil {
+		if (int32(order.NotifyStatus) == statemachine.NotifyStatusNone || transitioned) && strings.TrimSpace(order.NotifyUrl) != "" && svcCtx.NotifyRpc != nil {
 			enqueueMerchantPayinNotify(ctx, svcCtx, order, eventType, in.TraceID)
 		}
 	}

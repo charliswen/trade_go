@@ -26,6 +26,8 @@ func tradeRoutes(svcCtx *svc.ServiceContext) []RouteSpec {
 		{Method: http.MethodGet, Path: "/v1/payin/orders/:order_no/logs", Auth: AuthPerm, Perms: []string{perm.TradePayinView}, Handler: listPayinOrderLogsHandler(svcCtx)},
 		{Method: http.MethodPost, Path: "/v1/payin/orders/:order_no/sync", Auth: AuthPerm, Perms: []string{perm.TradePayinSync}, Handler: syncPayinOrderHandler(svcCtx)},
 		{Method: http.MethodPost, Path: "/v1/payin/orders/:order_no/close", Auth: AuthPerm, Perms: []string{perm.TradePayinSync}, Handler: closePayinOrderHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/payin/orders/:order_no/capture", Auth: AuthPerm, Perms: []string{perm.TradePayinSync}, Handler: capturePayinOrderHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/payin/orders/:order_no/void", Auth: AuthPerm, Perms: []string{perm.TradePayinSync}, Handler: voidPayinOrderHandler(svcCtx)},
 		{Method: http.MethodGet, Path: "/v1/payin/create-fails", Auth: AuthPerm, Perms: []string{perm.TradePayinView}, Handler: listPayinCreateFailsHandler(svcCtx)},
 
 		// 代收退款查询、发起与主动查单同步
@@ -173,6 +175,58 @@ func closePayinOrderHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 		})
 		if err != nil {
 			writeTradeRPCError(w, r, "failed to close payin order", err)
+			return
+		}
+		writeJSON(w, http.StatusOK, resp)
+	}
+}
+
+// capturePayinOrderHandler 运营对已预授权代收订单执行全额或部分请款（POST /v1/payin/orders/:order_no/capture）。
+func capturePayinOrderHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		ac, _ := adminauth.FromContext(r.Context())
+		orderNo := strings.TrimSpace(pathvar.Vars(r)["order_no"])
+		var body struct {
+			CaptureAmount string `json:"capture_amount"`
+			IdempotentKey string `json:"idempotent_key"`
+			Remark        string `json:"remark"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		resp, err := svcCtx.PayinRpc.CapturePayinOrder(r.Context(), &payinpb.CapturePayinOrderReq{
+			TraceId:       trace.FromContext(r.Context()),
+			OrderNo:       orderNo,
+			CaptureAmount: strings.TrimSpace(body.CaptureAmount),
+			IdempotentKey: strings.TrimSpace(body.IdempotentKey),
+			Remark:        strings.TrimSpace(body.Remark),
+			OperatorType:  3, // 3: 运营人工
+			OperatorId:    ac.AccountID,
+		})
+		if err != nil {
+			writeTradeRPCError(w, r, "failed to capture payin order", err)
+			return
+		}
+		writeJSON(w, http.StatusOK, resp)
+	}
+}
+
+// voidPayinOrderHandler 运营撤销未请款的国际卡预授权订单（POST /v1/payin/orders/:order_no/void）。
+func voidPayinOrderHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		ac, _ := adminauth.FromContext(r.Context())
+		orderNo := strings.TrimSpace(pathvar.Vars(r)["order_no"])
+		var body struct {
+			Reason string `json:"reason"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		resp, err := svcCtx.PayinRpc.VoidPayinOrder(r.Context(), &payinpb.VoidPayinOrderReq{
+			TraceId:      trace.FromContext(r.Context()),
+			OrderNo:      orderNo,
+			Reason:       strings.TrimSpace(body.Reason),
+			OperatorType: 3, // 3: 运营人工
+			OperatorId:   ac.AccountID,
+		})
+		if err != nil {
+			writeTradeRPCError(w, r, "failed to void payin order", err)
 			return
 		}
 		writeJSON(w, http.StatusOK, resp)

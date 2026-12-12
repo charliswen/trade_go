@@ -377,6 +377,13 @@ func (l *CreatePayinOrderLogic) CreatePayinOrder(in *pb.CreatePayinOrderReq) (*p
 	if orderFrom <= 0 {
 		orderFrom = 1
 	}
+	tradeMode := int64(in.TradeMode)
+	if tradeMode == 0 {
+		tradeMode = 1 // 默认 1: SALE 直接扣款
+	}
+	if tradeMode != 1 && tradeMode != 2 {
+		return nil, status.Errorf(codes.InvalidArgument, "unsupported trade_mode: %d (allowed: 1=SALE, 2=AUTH_ONLY)", tradeMode)
+	}
 	order := &model.TPayinOrder{
 		OrderNo:          orderNo,
 		MerchantId:       int64(merchantID),
@@ -385,7 +392,7 @@ func (l *CreatePayinOrderLogic) CreatePayinOrder(in *pb.CreatePayinOrderReq) (*p
 		AppId:            int64(in.AppId),
 		MerchantOrderNo:  merchantOrderNo,
 		OrderFrom:        orderFrom,
-		TradeMode:        1, // 1: SALE 直接扣款
+		TradeMode:        tradeMode,
 		MethodCode:       methodCode,
 		CountryCode:      countryCode,
 		Currency:         currency,
@@ -519,6 +526,7 @@ func (l *CreatePayinOrderLogic) CreatePayinOrder(in *pb.CreatePayinOrderReq) (*p
 			PayerStreet1:      resolvedProfile.Street1,
 			PayerPostalCode:   resolvedProfile.PostalCode,
 			PayerBirthday:     resolvedProfile.Birthday,
+			Preauth:           tradeMode == 2,
 		})
 		lastCand = cand
 		lastResp = chResp
@@ -563,6 +571,22 @@ func (l *CreatePayinOrderLogic) CreatePayinOrder(in *pb.CreatePayinOrderReq) (*p
 				FailReason:     chResp.RawMessage,
 			}); transErr != nil {
 				return nil, transErr
+			}
+			// 国际卡/预授权或上游返回卡元数据时，幂等落库 t_payin_card_ext（PCI Req 3.5.1 强制 6 位 BIN）
+			if isCardPayinMethod(methodCode) || tradeMode == 2 || cardBin != "" || strings.TrimSpace(in.CardFingerprint) != "" || chResp.CardMeta != nil {
+				patch := cardExtPatch{
+					CardBin:           cardBin,
+					CardFingerprint:   strings.TrimSpace(in.CardFingerprint),
+					BillingDescriptor: billingDescriptor,
+					Meta:              chResp.CardMeta,
+				}
+				if tradeMode == 2 {
+					authAmt := amt
+					capStatus := CardCaptureStatusPending
+					patch.AuthorizedAmount = &authAmt
+					patch.CaptureStatus = &capStatus
+				}
+				upsertPayinCardExt(l.ctx, l.svcCtx, order, patch)
 			}
 			pbOrder := orderToPB(order)
 			pbOrder.PlatformUserNo = platformUserNo

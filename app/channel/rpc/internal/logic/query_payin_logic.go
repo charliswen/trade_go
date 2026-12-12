@@ -63,6 +63,7 @@ func (l *QueryPayinLogic) QueryPayin(in *pb.QueryPayinReq) (*pb.QueryPayinResp, 
 		errMsg      string
 		httpStatus  int64
 		adapterErr  *adapter.NormalizedError
+		cardMeta    *pb.PayinCardMeta
 	)
 	if callErr != nil {
 		errMsg = callErr.Error()
@@ -87,6 +88,7 @@ func (l *QueryPayinLogic) QueryPayin(in *pb.QueryPayinReq) (*pb.QueryPayinResp, 
 		reqPayload = resp.Transport.MaskedRequest
 		respPayload = resp.Transport.MaskedResponse
 		httpStatus = int64(resp.Transport.HTTPStatus)
+		cardMeta = cardMetaToPB(resp.CardMeta)
 	}
 
 	stdStatus, normErr := normalizeUpstreamError(l.ctx, l.svcCtx, in.ChannelCode, 1, rawCode, stdStatus, adapterErr)
@@ -129,5 +131,6 @@ func (l *QueryPayinLogic) QueryPayin(in *pb.QueryPayinReq) (*pb.QueryPayinResp, 
 		I18NKey:        normErr.I18nKey,
 		PaidAmount:     paidAmtStr,
 		Currency:       respCcy,
+		CardMeta:       cardMeta,
 	}, nil
 }

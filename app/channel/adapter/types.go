@@ -40,17 +40,19 @@ type StandardStatus string
 const (
 	StatusPending        StandardStatus = "PENDING"         // 上游已受理/处理中
 	StatusRequiresAction StandardStatus = "REQUIRES_ACTION" // 待用户交互（3DS 挑战/收银台跳转/扫码）
+	StatusAuthorized     StandardStatus = "AUTHORIZED"      // 国际卡预授权冻结成功（待请款或撤销）
 	StatusSuccess        StandardStatus = "SUCCESS"         // 明确终态成功
 	StatusPartialSuccess StandardStatus = "PARTIAL_SUCCESS" // 部分成功（部分收款或部分代付，需核对成功/失败金额）
 	StatusOverpaid       StandardStatus = "OVERPAID"        // 超额收款终态（本地转账/VA 实付大于下单金额）
 	StatusFinalFail      StandardStatus = "FINAL_FAIL"      // 明确终态失败（仅上游给出确定失败码时返回）
+	StatusVoided         StandardStatus = "VOIDED"          // 预授权已撤销解冻（终态）
 	StatusUnknown        StandardStatus = "UNKNOWN"         // 状态不明（超时/异常/未映射码，需后续查单核实）
 )
 
 // IsFinal 判断标准状态是否为业务终态。
 func (s StandardStatus) IsFinal() bool {
 	switch s {
-	case StatusSuccess, StatusPartialSuccess, StatusOverpaid, StatusFinalFail:
+	case StatusSuccess, StatusPartialSuccess, StatusOverpaid, StatusFinalFail, StatusVoided:
 		return true
 	default:
 		return false
@@ -363,6 +365,31 @@ type PayinRequest struct {
 	Extra           map[string]any  // 渠道差异化扩展字段（含沙盒场景触发参数）
 }
 
+// CardMeta 描述国际卡交易返回或回调携带的 PCI DSS 合规脱敏卡扩展元数据（严禁包含明文 PAN / CVV）。
+type CardMeta struct {
+	CardScheme        string // 卡组织（VISA/MASTERCARD/AMEX/JCB/UNIONPAY）
+	CardType          string // 卡种（CREDIT/DEBIT/PREPAID）
+	CardBin           string // 卡 BIN（严格截断为前 6 位，PCI Req 3.5.1）
+	CardLast4         string // 卡号末 4 位
+	CardFingerprint   string // 合规卡片指纹（PSP/卡组织返回）
+	NetworkToken      string // 卡组织网络令牌（如有）
+	CardExpMonth      string // 有效期月（MM）
+	CardExpYear       string // 有效期年（YYYY）
+	CardHolderName    string // 持卡人姓名
+	IssuerCountry     string // 发卡行国家码（ISO-2）
+	IsCommercial      bool   // 是否商务卡
+	BillingDescriptor string // 实际账单描述符
+	AuthCode          string // 发卡行授权码
+	ARN               string // Acquirer Reference Number
+	RRN               string // Retrieval Reference Number
+	ThreeDSVersion    string // 3DS 版本（如 2.1.0 / 2.2.0）
+	ThreeDSStatus     int32  // 3DS 状态（0:未启用 1:无感通过 2:Challenge中 3:Challenge通过 4:失败 5:豁免）
+	ECI               string // ECI 值（如 05/02/06）
+	CAVV              string // 3DS 认证密文（CAVV/AAV）
+	DSTransID         string // 目录服务器交易 ID
+	ACSTransID        string // ACS 交易 ID
+}
+
 // PayinResponse 统一下单、查单、请款或撤销的代收响应结果。
 type PayinResponse struct {
 	ChannelOrderNo string           // 上游渠道返回的交易单号
@@ -373,6 +400,7 @@ type PayinResponse struct {
 	Currency       string           // 订单币种
 	Checkout       *CheckoutAction  // 收银台动作与前端指引信息
 	CardMasked     string           // 脱敏卡号（前六后四或后四位，卡交易可选返回）
+	CardMeta       *CardMeta        // PCI 合规卡扩展元数据（3DS / 6+4 / ARN / RRN / AuthCode）
 	PaymentToken   string           // 支付令牌（MIT 复购场景可选返回）
 	UpstreamUserID string           // 上游返回的客户/用户编号（用于持久化至 t_channel_user_binding 供同用户复用）
 	Is3DS          *bool            // 是否触发 3DS（卡交易可选返回）
@@ -592,6 +620,7 @@ type CallbackResult struct {
 	Currency         string          // 币种
 	BankReferenceNo  string          // 银行参考号 / UTR / 交易 Hash
 	CardMasked       string          // 脱敏卡号（卡交易可选）
+	CardMeta         *CardMeta       // PCI 合规卡扩展元数据（可选）
 	PaymentToken     string          // MIT 支付令牌（卡交易可选）
 	Is3DS            *bool           // 是否触发 3DS（卡交易可选）
 	PaidAt           *time.Time      // 上游完成时间（UTC）

@@ -232,6 +232,32 @@ func RunPayinCompensationBatch(ctx context.Context, svcCtx *svc.ServiceContext, 
 			}
 		}
 	}
+	// 5. 国际卡预授权超期自动释放：超过 7 天仍处于 AUTHORIZED 未请款的订单，自动发起 Void 释放持卡人授权额度
+	if svcCtx.ChannelRpc != nil {
+		var expiredAuthOrderNos []string
+		if err := svcCtx.DB.QueryRowsCtx(ctx, &expiredAuthOrderNos,
+			"SELECT `order_no` FROM `t_payin_order` WHERE `status` = ? AND `trade_mode` = 2 AND `created_at` <= UTC_TIMESTAMP() - INTERVAL 7 DAY ORDER BY `id` ASC LIMIT ?",
+			statemachine.OrderStatusAuthorized, batchSize,
+		); err == nil {
+			for _, orderNo := range expiredAuthOrderNos {
+				if ctx.Err() != nil {
+					return
+				}
+				callCtx, cancel := context.WithTimeout(ctx, 8*time.Second)
+				resp, vErr := NewVoidPayinOrderLogic(callCtx, svcCtx).VoidPayinOrder(&pb.VoidPayinOrderReq{
+					TraceId:      "comp-payin-preauth-void-" + orderNo,
+					OrderNo:      orderNo,
+					Reason:       "auto voided after 7-day preauth expiration",
+					OperatorType: 1, // 1: 系统定时释放
+					OperatorId:   0,
+				})
+				cancel()
+				if vErr == nil && resp != nil && resp.Voided {
+					expired++
+				}
+			}
+		}
+	}
 	return credited, notified, expired
 }
 

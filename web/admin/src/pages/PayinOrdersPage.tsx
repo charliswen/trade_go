@@ -17,6 +17,7 @@ import {
 import { adminApi, type ChannelInfo, type CurrencyInfo, type MerchantInfo } from '@/lib/api';
 import {
   tradeApi,
+  type PayinCardExtInfo,
   type PayinCreateFailInfo,
   type PayinOrderInfo,
   type PayinOrderLogInfo,
@@ -55,6 +56,23 @@ import {
 type SubTab = 'orders' | 'fails';
 
 const METHOD_OPTIONS = ['CARD', 'APPLE_PAY', 'GOOGLE_PAY', 'PIX', 'SPEI', 'SEPA', 'FPX', 'GCASH'];
+
+const THREE_DS_STATUS_LABELS: Record<number, { label: string; tone: 'slate' | 'green' | 'amber' | 'red' | 'indigo' }> = {
+  0: { label: '未启用', tone: 'slate' },
+  1: { label: '无感通过', tone: 'green' },
+  2: { label: 'Challenge 中', tone: 'amber' },
+  3: { label: 'Challenge 通过', tone: 'green' },
+  4: { label: '3DS 失败', tone: 'red' },
+  5: { label: 'TRA 豁免', tone: 'indigo' },
+};
+
+const CAPTURE_STATUS_LABELS: Record<number, { label: string; tone: 'slate' | 'amber' | 'indigo' | 'green' | 'red' }> = {
+  0: { label: '非预授权 (SALE)', tone: 'slate' },
+  1: { label: '待请款', tone: 'amber' },
+  2: { label: '部分请款', tone: 'indigo' },
+  3: { label: '已全部请款', tone: 'green' },
+  4: { label: '已撤销 (VOID)', tone: 'slate' },
+};
 
 const FAIL_HANDLE_STATUS_MAP: Record<number, { label: string; tone: 'amber' | 'indigo' | 'green' }> = {
   0: { label: '待跟进', tone: 'amber' },
@@ -133,10 +151,20 @@ export function PayinOrdersPage() {
 
   // 详情抽屉
   const [detailOrder, setDetailOrder] = useState<PayinOrderInfo | null>(null);
+  const [detailCardExt, setDetailCardExt] = useState<PayinCardExtInfo | null>(null);
   const [detailLogs, setDetailLogs] = useState<PayinOrderLogInfo[]>([]);
   const [detailLoading, setDetailLoading] = useState(false);
   const [syncingNo, setSyncingNo] = useState('');
   const [resendingNo, setResendingNo] = useState('');
+
+  // 预授权请款 / 撤销弹窗
+  const [captureTarget, setCaptureTarget] = useState<PayinOrderInfo | null>(null);
+  const [captureAmount, setCaptureAmount] = useState('');
+  const [captureRemark, setCaptureRemark] = useState('');
+  const [capturing, setCapturing] = useState(false);
+  const [voidTarget, setVoidTarget] = useState<PayinOrderInfo | null>(null);
+  const [voidReason, setVoidReason] = useState('');
+  const [voiding, setVoiding] = useState(false);
 
   // 人工关单弹窗
   const [closeTarget, setCloseTarget] = useState<PayinOrderInfo | null>(null);
@@ -329,6 +357,7 @@ export function PayinOrdersPage() {
 
   const openDetail = async (order: PayinOrderInfo) => {
     setDetailOrder(order);
+    setDetailCardExt(null);
     setDetailLogs([]);
     setDetailLoading(true);
     try {
@@ -337,11 +366,66 @@ export function PayinOrdersPage() {
         tradeApi.listPayinOrderLogs(order.order_no, 1, 50),
       ]);
       if (detailRes.order) setDetailOrder(detailRes.order);
+      setDetailCardExt(detailRes.card_ext ?? null);
       setDetailLogs(logsRes.items ?? []);
     } catch (err) {
       setNotice({ tone: 'red', text: err instanceof Error ? err.message : '获取订单详情失败' });
     } finally {
       setDetailLoading(false);
+    }
+  };
+
+  const handleCaptureConfirm = async () => {
+    if (!captureTarget) return;
+    setCapturing(true);
+    try {
+      const res = await tradeApi.capturePayinOrder(captureTarget.order_no, {
+        capture_amount: captureAmount.trim() || undefined,
+        remark: captureRemark.trim() || undefined,
+      });
+      setNotice({
+        tone: res.captured ? 'green' : 'amber',
+        text: res.captured
+          ? `预授权单 ${captureTarget.order_no} 已请款成功（金额 ${res.captured_amount || captureTarget.amount}）`
+          : `预授权单 ${captureTarget.order_no} 请款请求已受理，请稍后查单确认`,
+      });
+      const targetOrder = res.order ?? captureTarget;
+      setCaptureTarget(null);
+      setCaptureAmount('');
+      setCaptureRemark('');
+      await loadOrders();
+      if (detailOrder?.order_no === targetOrder.order_no) {
+        await openDetail(targetOrder);
+      }
+    } catch (err) {
+      setNotice({ tone: 'red', text: err instanceof Error ? err.message : '预授权请款失败' });
+    } finally {
+      setCapturing(false);
+    }
+  };
+
+  const handleVoidConfirm = async () => {
+    if (!voidTarget) return;
+    setVoiding(true);
+    try {
+      const res = await tradeApi.voidPayinOrder(voidTarget.order_no, voidReason.trim());
+      setNotice({
+        tone: res.voided ? 'green' : 'amber',
+        text: res.voided
+          ? `预授权单 ${voidTarget.order_no} 已撤销（VOIDED），持卡人授权额度已释放`
+          : `预授权单 ${voidTarget.order_no} 撤销结果待确认`,
+      });
+      const targetOrder = res.order ?? voidTarget;
+      setVoidTarget(null);
+      setVoidReason('');
+      await loadOrders();
+      if (detailOrder?.order_no === targetOrder.order_no) {
+        await openDetail(targetOrder);
+      }
+    } catch (err) {
+      setNotice({ tone: 'red', text: err instanceof Error ? err.message : '预授权撤销失败' });
+    } finally {
+      setVoiding(false);
     }
   };
 
@@ -1629,6 +1713,34 @@ export function PayinOrdersPage() {
                     人工关单
                   </Button>
                 )}
+                {detailOrder.status === 3 && (
+                  <>
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => {
+                        setCaptureTarget(detailOrder);
+                        setCaptureAmount(detailOrder.amount ?? '');
+                        setCaptureRemark('');
+                      }}
+                    >
+                      <ArrowRight className="h-3.5 w-3.5" />
+                      预授权请款 (Capture)
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="danger"
+                      onClick={() => {
+                        setVoidTarget(detailOrder);
+                        setVoidReason('');
+                      }}
+                    >
+                      <Ban className="h-3.5 w-3.5" />
+                      撤销预授权 (Void)
+                    </Button>
+                  </>
+                )}
                 {(detailOrder.status === 4 || detailOrder.status === 5 || detailOrder.status === 6) &&
                   (detailOrder.notify_url || (detailOrder.notify_status ?? 0) > 0) && (
                     <Button
@@ -1791,6 +1903,77 @@ export function PayinOrdersPage() {
               </div>
             </div>
 
+            {detailCardExt && (
+              <div className="rounded-apple-md border border-apple-hairline bg-apple-surface-pearl p-3.5 space-y-2.5 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="font-semibold text-apple-ink">
+                    国际卡交易扩展与 3DS / 预授权元数据（t_payin_card_ext · PCI Req 3.5.1）
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <Badge tone={getStatusMeta(THREE_DS_STATUS_LABELS, detailCardExt.three_ds_status).tone}>
+                      3DS {detailCardExt.three_ds_version || ''} ·{' '}
+                      {getStatusMeta(THREE_DS_STATUS_LABELS, detailCardExt.three_ds_status).label}
+                    </Badge>
+                    <Badge tone={getStatusMeta(CAPTURE_STATUS_LABELS, detailCardExt.capture_status).tone}>
+                      {getStatusMeta(CAPTURE_STATUS_LABELS, detailCardExt.capture_status).label}
+                    </Badge>
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  <div>
+                    <div className="text-apple-ink-muted-48">卡组织 / 卡种</div>
+                    <div className="font-mono text-apple-ink mt-0.5">
+                      {detailCardExt.card_scheme || '—'} / {detailCardExt.card_type || '—'}
+                      {detailCardExt.is_commercial ? ' · 商务卡' : ''}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-apple-ink-muted-48">脱敏卡号 (6+4) / 发卡国</div>
+                    <div className="font-mono text-apple-ink mt-0.5">
+                      {detailCardExt.card_bin ? `${detailCardExt.card_bin}******${detailCardExt.card_last4 || '****'}` : '—'}
+                      {detailCardExt.issuer_country ? ` (${detailCardExt.issuer_country})` : ''}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-apple-ink-muted-48">授权码 / ECI</div>
+                    <div className="font-mono text-apple-ink mt-0.5">
+                      {detailCardExt.auth_code || '—'} / {detailCardExt.eci || '—'}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-apple-ink-muted-48">预授权 / 已请款</div>
+                    <div className="font-mono text-apple-ink mt-0.5 tabular-nums">
+                      {formatMoney(detailCardExt.authorized_amount)} / {formatMoney(detailCardExt.captured_amount)}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-apple-ink-muted-48">ARN 追踪号</div>
+                    <div className="font-mono text-apple-ink mt-0.5 truncate" title={detailCardExt.arn}>
+                      {detailCardExt.arn || '—'}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-apple-ink-muted-48">RRN 参考号</div>
+                    <div className="font-mono text-apple-ink mt-0.5 truncate" title={detailCardExt.rrn}>
+                      {detailCardExt.rrn || '—'}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-apple-ink-muted-48">账单描述符</div>
+                    <div className="font-mono text-apple-ink mt-0.5 truncate">
+                      {detailCardExt.billing_descriptor || '—'}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-apple-ink-muted-48">卡片指纹</div>
+                    <div className="font-mono text-apple-ink mt-0.5 truncate" title={detailCardExt.card_fingerprint}>
+                      {detailCardExt.card_fingerprint || '—'}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
             {detailOrder.pay_url && (
               <div className="rounded-apple-md border border-apple-hairline bg-apple-surface-pearl px-3.5 py-2.5 text-xs flex items-center justify-between gap-2">
                 <div className="min-w-0">
@@ -1864,6 +2047,97 @@ export function PayinOrdersPage() {
               value={closeReason}
               onChange={(e) => setCloseReason(e.target.value)}
               placeholder="例如：消费者超时未完成 3DS 验证，运营确认关单"
+            />
+          </div>
+        </div>
+      </Modal>
+
+      {/* 国际卡预授权请款弹窗 */}
+      <Modal
+        open={Boolean(captureTarget)}
+        onClose={() => setCaptureTarget(null)}
+        title="国际卡预授权请款 (Capture)"
+        subtitle={captureTarget ? `订单号：${captureTarget.order_no} · 预授权金额：${formatMoney(captureTarget.amount, captureTarget.currency)}` : ''}
+        size="sm"
+        footer={
+          <>
+            <Button type="button" variant="secondary" onClick={() => setCaptureTarget(null)}>
+              取消
+            </Button>
+            <Button
+              type="button"
+              disabled={capturing}
+              onClick={() => void handleCaptureConfirm()}
+            >
+              {capturing ? '请款中…' : '确认请款'}
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-3">
+          <Alert tone="indigo">
+            支持全额请款或输入小于预授权金额的部分请款；请款成功后订单将推进为交易成功并触发商户账务入账。
+          </Alert>
+          <div>
+            <Label htmlFor="capture-amount">请款金额（留空默认全额）</Label>
+            <Input
+              id="capture-amount"
+              className="mt-1.5 font-mono"
+              value={captureAmount}
+              onChange={(e) => setCaptureAmount(e.target.value)}
+              placeholder={captureTarget?.amount ?? '0.00'}
+            />
+          </div>
+          <div>
+            <Label htmlFor="capture-remark">操作备注</Label>
+            <Textarea
+              id="capture-remark"
+              rows={2}
+              className="mt-1.5"
+              value={captureRemark}
+              onChange={(e) => setCaptureRemark(e.target.value)}
+              placeholder="例如：商户确认发货后执行请款"
+            />
+          </div>
+        </div>
+      </Modal>
+
+      {/* 国际卡预授权撤销弹窗 */}
+      <Modal
+        open={Boolean(voidTarget)}
+        onClose={() => setVoidTarget(null)}
+        title="撤销国际卡预授权 (Void)"
+        subtitle={voidTarget ? `订单号：${voidTarget.order_no}` : ''}
+        size="sm"
+        footer={
+          <>
+            <Button type="button" variant="secondary" onClick={() => setVoidTarget(null)}>
+              取消
+            </Button>
+            <Button
+              type="button"
+              variant="danger"
+              disabled={voiding || !voidReason.trim()}
+              onClick={() => void handleVoidConfirm()}
+            >
+              {voiding ? '撤销中…' : '确认撤销'}
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-3">
+          <Alert tone="amber">
+            撤销后订单将进入不可逆终态「预授权已撤销 (VOIDED)」，并立即释放持卡人冻结额度。
+          </Alert>
+          <div>
+            <Label htmlFor="void-reason">撤销原因 *</Label>
+            <Textarea
+              id="void-reason"
+              rows={3}
+              className="mt-1.5"
+              value={voidReason}
+              onChange={(e) => setVoidReason(e.target.value)}
+              placeholder="例如：商户取消订单，请求提前释放持卡人预授权额度"
             />
           </div>
         </div>

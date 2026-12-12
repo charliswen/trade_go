@@ -4,9 +4,11 @@ package handler
 import (
 	"encoding/json"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/zeromicro/go-zero/rest"
+	"github.com/zeromicro/go-zero/rest/pathvar"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
@@ -29,6 +31,14 @@ func RegisterHandlers(server *rest.Server, svcCtx *svc.ServiceContext) {
 		// 代收 OpenAPI（独立代收鉴权 + 代收 IP 白名单中间件）
 		{Method: http.MethodPost, Path: "/api/v1/payin/orders", Handler: trace.Middleware(svcCtx.PayinAuth(createPayinHandler(svcCtx)))},
 		{Method: http.MethodGet, Path: "/api/v1/payin/orders/query", Handler: trace.Middleware(svcCtx.PayinAuth(queryPayinHandler(svcCtx)))},
+		{Method: http.MethodPost, Path: "/api/v1/payin/orders/close", Handler: trace.Middleware(svcCtx.PayinAuth(closePayinHandler(svcCtx)))},
+		{Method: http.MethodPost, Path: "/api/v1/payin/orders/capture", Handler: trace.Middleware(svcCtx.PayinAuth(capturePayinHandler(svcCtx)))},
+		{Method: http.MethodPost, Path: "/api/v1/payin/orders/void", Handler: trace.Middleware(svcCtx.PayinAuth(voidPayinHandler(svcCtx)))},
+		{Method: http.MethodPost, Path: "/api/v1/payin/refunds", Handler: trace.Middleware(svcCtx.PayinAuth(createPayinRefundHandler(svcCtx)))},
+		{Method: http.MethodGet, Path: "/api/v1/payin/refunds/query", Handler: trace.Middleware(svcCtx.PayinAuth(queryPayinRefundHandler(svcCtx)))},
+
+		// 托管收银台只读会话查询（面向 web/checkout 消费者端，最小白名单字段，绝不暴露敏感数据）
+		{Method: http.MethodGet, Path: "/api/v1/checkout/sessions/:order_no", Handler: trace.Middleware(getCheckoutSessionHandler(svcCtx))},
 
 		// 代付 OpenAPI（独立代付鉴权 + 代付 IP 白名单中间件）
 		{Method: http.MethodPost, Path: "/api/v1/payout/orders", Handler: trace.Middleware(svcCtx.PayoutAuth(createPayoutHandler(svcCtx)))},
@@ -90,6 +100,245 @@ func queryPayinHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 		writeJSON(w, http.StatusOK, &merchantdto.GetPayinResp{
 			Order: merchantdto.FromPayinOrder(resp.Order),
 		})
+	}
+}
+
+// resolveMerchantPayinOrderNo 校验并返回归属于当前鉴权商户的平台代收单号（支持 order_no 或 merchant_order_no），
+// 从入口层彻底杜绝跨商户越权关单、请款、撤销或退款。
+func resolveMerchantPayinOrderNo(r *http.Request, svcCtx *svc.ServiceContext, orderNo, merchantOrderNo string) (string, uint64, error) {
+	var merchantID uint64
+	if ac, ok := auth.FromContext(r.Context()); ok && ac.MerchantID > 0 {
+		merchantID = ac.MerchantID
+	}
+	orderNo = strings.TrimSpace(orderNo)
+	merchantOrderNo = strings.TrimSpace(merchantOrderNo)
+	if orderNo == "" && merchantOrderNo == "" {
+		return "", merchantID, status.Error(codes.InvalidArgument, "order_no or merchant_order_no is required")
+	}
+	getResp, err := svcCtx.PayinRpc.GetPayinOrder(r.Context(), &payinpb.GetPayinOrderReq{
+		OrderNo:         orderNo,
+		MerchantId:      merchantID,
+		MerchantOrderNo: merchantOrderNo,
+	})
+	if err != nil {
+		return "", merchantID, err
+	}
+	if getResp == nil || getResp.Order == nil {
+		return "", merchantID, status.Error(codes.NotFound, "payin order not found")
+	}
+	return getResp.Order.OrderNo, merchantID, nil
+}
+
+// closePayinHandler 商户主动关闭未支付代收订单（POST /api/v1/payin/orders/close）。
+func closePayinHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			OrderNo         string `json:"order_no"`
+			MerchantOrderNo string `json:"merchant_order_no"`
+			Reason          string `json:"reason"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			errx.WriteError(w, r, errx.BadRequest("invalid close payin request body"))
+			return
+		}
+		orderNo, _, err := resolveMerchantPayinOrderNo(r, svcCtx, body.OrderNo, body.MerchantOrderNo)
+		if err != nil {
+			writeGRPCError(w, r, "close payin order failed", err)
+			return
+		}
+		resp, err := svcCtx.PayinRpc.ClosePayinOrder(r.Context(), &payinpb.ClosePayinOrderReq{
+			TraceId: trace.FromContext(r.Context()),
+			OrderNo: orderNo,
+			Reason:  strings.TrimSpace(body.Reason),
+		})
+		if err != nil {
+			writeGRPCError(w, r, "close payin order failed", err)
+			return
+		}
+		writeJSON(w, http.StatusOK, &merchantdto.ClosePayinResp{
+			Closed:        resp.Closed,
+			CurrentStatus: resp.CurrentStatus,
+		})
+	}
+}
+
+// capturePayinHandler 商户对已预授权订单发起全额或部分请款（POST /api/v1/payin/orders/capture）。
+func capturePayinHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			OrderNo         string `json:"order_no"`
+			MerchantOrderNo string `json:"merchant_order_no"`
+			CaptureAmount   string `json:"capture_amount"`
+			IdempotentKey   string `json:"idempotent_key"`
+			Remark          string `json:"remark"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			errx.WriteError(w, r, errx.BadRequest("invalid capture payin request body"))
+			return
+		}
+		orderNo, merchantID, err := resolveMerchantPayinOrderNo(r, svcCtx, body.OrderNo, body.MerchantOrderNo)
+		if err != nil {
+			writeGRPCError(w, r, "capture payin order failed", err)
+			return
+		}
+		resp, err := svcCtx.PayinRpc.CapturePayinOrder(r.Context(), &payinpb.CapturePayinOrderReq{
+			TraceId:       trace.FromContext(r.Context()),
+			OrderNo:       orderNo,
+			MerchantId:    merchantID,
+			CaptureAmount: strings.TrimSpace(body.CaptureAmount),
+			IdempotentKey: strings.TrimSpace(body.IdempotentKey),
+			Remark:        strings.TrimSpace(body.Remark),
+			OperatorType:  4, // 4: 商户 API
+		})
+		if err != nil {
+			writeGRPCError(w, r, "capture payin order failed", err)
+			return
+		}
+		writeJSON(w, http.StatusOK, &merchantdto.CapturePayinResp{
+			Captured:       resp.Captured,
+			CapturedAmount: resp.CapturedAmount,
+			Order:          merchantdto.FromPayinOrder(resp.Order),
+		})
+	}
+}
+
+// voidPayinHandler 商户撤销未请款的国际卡预授权订单（POST /api/v1/payin/orders/void）。
+func voidPayinHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			OrderNo         string `json:"order_no"`
+			MerchantOrderNo string `json:"merchant_order_no"`
+			Reason          string `json:"reason"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			errx.WriteError(w, r, errx.BadRequest("invalid void payin request body"))
+			return
+		}
+		orderNo, merchantID, err := resolveMerchantPayinOrderNo(r, svcCtx, body.OrderNo, body.MerchantOrderNo)
+		if err != nil {
+			writeGRPCError(w, r, "void payin order failed", err)
+			return
+		}
+		resp, err := svcCtx.PayinRpc.VoidPayinOrder(r.Context(), &payinpb.VoidPayinOrderReq{
+			TraceId:      trace.FromContext(r.Context()),
+			OrderNo:      orderNo,
+			MerchantId:   merchantID,
+			Reason:       strings.TrimSpace(body.Reason),
+			OperatorType: 4, // 4: 商户 API
+		})
+		if err != nil {
+			writeGRPCError(w, r, "void payin order failed", err)
+			return
+		}
+		writeJSON(w, http.StatusOK, &merchantdto.VoidPayinResp{
+			Voided: resp.Voided,
+			Order:  merchantdto.FromPayinOrder(resp.Order),
+		})
+	}
+}
+
+// createPayinRefundHandler 商户发起代收全额或部分退款（POST /api/v1/payin/refunds）。
+func createPayinRefundHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			OrderNo          string `json:"order_no"`
+			MerchantOrderNo  string `json:"merchant_order_no"`
+			MerchantRefundNo string `json:"merchant_refund_no"`
+			IdempotentKey    string `json:"idempotent_key"`
+			RefundAmount     string `json:"refund_amount"`
+			ReasonType       int32  `json:"reason_type"`
+			ReasonDetail     string `json:"reason_detail"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			errx.WriteError(w, r, errx.BadRequest("invalid refund request body"))
+			return
+		}
+		orderNo, merchantID, err := resolveMerchantPayinOrderNo(r, svcCtx, body.OrderNo, body.MerchantOrderNo)
+		if err != nil {
+			writeGRPCError(w, r, "create payin refund failed", err)
+			return
+		}
+		idemKey := strings.TrimSpace(body.IdempotentKey)
+		if idemKey == "" && strings.TrimSpace(body.MerchantRefundNo) != "" {
+			idemKey = "MREF:" + strings.TrimSpace(body.MerchantRefundNo)
+			if merchantID > 0 {
+				idemKey = "MREF:" + orderNo + ":" + strings.TrimSpace(body.MerchantRefundNo)
+			}
+		}
+		reasonType := body.ReasonType
+		if reasonType <= 0 {
+			reasonType = 3 // 默认 3: 商户与消费者协商退款
+		}
+		resp, err := svcCtx.PayinRpc.CreateRefund(r.Context(), &payinpb.CreateRefundReq{
+			TraceId:          trace.FromContext(r.Context()),
+			IdempotentKey:    idemKey,
+			OrderNo:          orderNo,
+			RefundAmount:     strings.TrimSpace(body.RefundAmount),
+			ReasonType:       reasonType,
+			ReasonDetail:     strings.TrimSpace(body.ReasonDetail),
+			OperatorType:     3, // 3: 商户发起
+			MerchantRefundNo: strings.TrimSpace(body.MerchantRefundNo),
+		})
+		if err != nil {
+			writeGRPCError(w, r, "create payin refund failed", err)
+			return
+		}
+		writeJSON(w, http.StatusOK, &merchantdto.CreateRefundResp{
+			RefundNo:     resp.RefundNo,
+			Status:       resp.Status,
+			DeductStatus: resp.DeductStatus,
+			RefundFee:    resp.RefundFee,
+		})
+	}
+}
+
+// queryPayinRefundHandler 商户按退款单号或原代收单号查询退款记录（GET /api/v1/payin/refunds/query）。
+func queryPayinRefundHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		req := &payinpb.ListPayinRefundsReq{
+			Page:     1,
+			PageSize: 50,
+			RefundNo: strings.TrimSpace(q.Get("refund_no")),
+			OrderNo:  strings.TrimSpace(q.Get("order_no")),
+		}
+		if ac, ok := auth.FromContext(r.Context()); ok && ac.MerchantID > 0 {
+			req.MerchantId = ac.MerchantID
+		}
+		if req.RefundNo == "" && req.OrderNo == "" {
+			errx.WriteError(w, r, errx.BadRequest("refund_no or order_no is required"))
+			return
+		}
+		resp, err := svcCtx.PayinRpc.ListPayinRefunds(r.Context(), req)
+		if err != nil {
+			writeGRPCError(w, r, "query payin refunds failed", err)
+			return
+		}
+		writeJSON(w, http.StatusOK, merchantdto.FromPayinRefundList(resp.Total, resp.Items))
+	}
+}
+
+// getCheckoutSessionHandler 为 web/checkout 托管收银台提供只读最小白名单订单摘要（GET /api/v1/checkout/sessions/:order_no）。
+func getCheckoutSessionHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		orderNo := strings.TrimSpace(pathvar.Vars(r)["order_no"])
+		if orderNo == "" {
+			orderNo = strings.TrimSpace(r.URL.Query().Get("order_no"))
+		}
+		if orderNo == "" {
+			errx.WriteError(w, r, errx.BadRequest("order_no is required"))
+			return
+		}
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("Cache-Control", "no-store")
+		resp, err := svcCtx.PayinRpc.GetCheckoutSession(r.Context(), &payinpb.GetCheckoutSessionReq{
+			OrderNo: orderNo,
+		})
+		if err != nil {
+			writeGRPCError(w, r, "get checkout session failed", err)
+			return
+		}
+		writeJSON(w, http.StatusOK, merchantdto.FromCheckoutSession(resp))
 	}
 }
 

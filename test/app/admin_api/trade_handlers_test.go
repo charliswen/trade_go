@@ -29,6 +29,25 @@ type stubTradePayinRPC struct {
 	payin.Payin
 	lastListReq       *payinpb.ListPayinOrdersReq
 	lastSyncRefundReq *payinpb.SyncPayinRefundReq
+	lastCaptureReq    *payinpb.CapturePayinOrderReq
+	lastVoidReq       *payinpb.VoidPayinOrderReq
+}
+
+func (s *stubTradePayinRPC) CapturePayinOrder(_ context.Context, in *payinpb.CapturePayinOrderReq, _ ...grpc.CallOption) (*payinpb.CapturePayinOrderResp, error) {
+	s.lastCaptureReq = in
+	return &payinpb.CapturePayinOrderResp{
+		Captured:       true,
+		CapturedAmount: in.CaptureAmount,
+		Order:          &payinpb.PayinOrderInfo{OrderNo: in.OrderNo, Status: 4, TradeMode: 2},
+	}, nil
+}
+
+func (s *stubTradePayinRPC) VoidPayinOrder(_ context.Context, in *payinpb.VoidPayinOrderReq, _ ...grpc.CallOption) (*payinpb.VoidPayinOrderResp, error) {
+	s.lastVoidReq = in
+	return &payinpb.VoidPayinOrderResp{
+		Voided: true,
+		Order:  &payinpb.PayinOrderInfo{OrderNo: in.OrderNo, Status: 8, TradeMode: 2},
+	}, nil
 }
 
 func (s *stubTradePayinRPC) SyncPayinRefund(_ context.Context, in *payinpb.SyncPayinRefundReq, _ ...grpc.CallOption) (*payinpb.SyncPayinRefundResp, error) {
@@ -275,5 +294,20 @@ func TestP1ATradeRoutesForwarding(t *testing.T) {
 	rt.ServeHTTP(rec4, req4.WithContext(adminauth.WithAdminContext(req4.Context(), adminCtx)))
 	if rec4.Code != http.StatusOK || notifyStub.lastResendReq == nil || notifyStub.lastResendReq.OrderNo != "PI2612120001" || notifyStub.lastResendReq.BizDomain != "payin" {
 		t.Fatalf("POST /v1/notify/resend by order_no failed: status=%d req=%+v", rec4.Code, notifyStub.lastResendReq)
+	}
+
+	// 5. P1-C 国际卡预授权请款与撤销路由转发
+	req5 := httptest.NewRequest(http.MethodPost, "/v1/payin/orders/PI2612129001/capture", bytes.NewBufferString(`{"capture_amount":"65.50","remark":"partial capture"}`))
+	rec5 := httptest.NewRecorder()
+	rt.ServeHTTP(rec5, req5.WithContext(adminauth.WithAdminContext(req5.Context(), adminCtx)))
+	if rec5.Code != http.StatusOK || payinStub.lastCaptureReq == nil || payinStub.lastCaptureReq.OrderNo != "PI2612129001" || payinStub.lastCaptureReq.CaptureAmount != "65.50" || payinStub.lastCaptureReq.OperatorId != 8001 {
+		t.Fatalf("POST /v1/payin/orders/:order_no/capture failed: status=%d req=%+v", rec5.Code, payinStub.lastCaptureReq)
+	}
+
+	req6 := httptest.NewRequest(http.MethodPost, "/v1/payin/orders/PI2612129002/void", bytes.NewBufferString(`{"reason":"customer cancelled"}`))
+	rec6 := httptest.NewRecorder()
+	rt.ServeHTTP(rec6, req6.WithContext(adminauth.WithAdminContext(req6.Context(), adminCtx)))
+	if rec6.Code != http.StatusOK || payinStub.lastVoidReq == nil || payinStub.lastVoidReq.OrderNo != "PI2612129002" || payinStub.lastVoidReq.Reason != "customer cancelled" || payinStub.lastVoidReq.OperatorId != 8001 {
+		t.Fatalf("POST /v1/payin/orders/:order_no/void failed: status=%d req=%+v", rec6.Code, payinStub.lastVoidReq)
 	}
 }

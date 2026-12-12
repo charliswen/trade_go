@@ -83,6 +83,8 @@ const (
 	Channel_SelectRoute_FullMethodName                = "/channel.Channel/SelectRoute"
 	Channel_CreatePayin_FullMethodName                = "/channel.Channel/CreatePayin"
 	Channel_QueryPayin_FullMethodName                 = "/channel.Channel/QueryPayin"
+	Channel_CapturePayin_FullMethodName               = "/channel.Channel/CapturePayin"
+	Channel_VoidPayin_FullMethodName                  = "/channel.Channel/VoidPayin"
 	Channel_CreateRefund_FullMethodName               = "/channel.Channel/CreateRefund"
 	Channel_QueryRefund_FullMethodName                = "/channel.Channel/QueryRefund"
 	Channel_CreatePayout_FullMethodName               = "/channel.Channel/CreatePayout"
@@ -161,6 +163,8 @@ type ChannelClient interface {
 	SelectRoute(ctx context.Context, in *SelectRouteReq, opts ...grpc.CallOption) (*SelectRouteResp, error)
 	CreatePayin(ctx context.Context, in *CreatePayinReq, opts ...grpc.CallOption) (*CreatePayinResp, error)
 	QueryPayin(ctx context.Context, in *QueryPayinReq, opts ...grpc.CallOption) (*QueryPayinResp, error)
+	CapturePayin(ctx context.Context, in *CapturePayinReq, opts ...grpc.CallOption) (*CapturePayinResp, error)
+	VoidPayin(ctx context.Context, in *VoidPayinReq, opts ...grpc.CallOption) (*VoidPayinResp, error)
 	CreateRefund(ctx context.Context, in *CreateRefundReq, opts ...grpc.CallOption) (*CreateRefundResp, error)
 	QueryRefund(ctx context.Context, in *QueryRefundReq, opts ...grpc.CallOption) (*QueryRefundResp, error)
 	CreatePayout(ctx context.Context, in *CreatePayoutReq, opts ...grpc.CallOption) (*CreatePayoutResp, error)
@@ -819,6 +823,26 @@ func (c *channelClient) QueryPayin(ctx context.Context, in *QueryPayinReq, opts 
 	return out, nil
 }
 
+func (c *channelClient) CapturePayin(ctx context.Context, in *CapturePayinReq, opts ...grpc.CallOption) (*CapturePayinResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CapturePayinResp)
+	err := c.cc.Invoke(ctx, Channel_CapturePayin_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *channelClient) VoidPayin(ctx context.Context, in *VoidPayinReq, opts ...grpc.CallOption) (*VoidPayinResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(VoidPayinResp)
+	err := c.cc.Invoke(ctx, Channel_VoidPayin_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *channelClient) CreateRefund(ctx context.Context, in *CreateRefundReq, opts ...grpc.CallOption) (*CreateRefundResp, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(CreateRefundResp)
@@ -967,6 +991,8 @@ type ChannelServer interface {
 	SelectRoute(context.Context, *SelectRouteReq) (*SelectRouteResp, error)
 	CreatePayin(context.Context, *CreatePayinReq) (*CreatePayinResp, error)
 	QueryPayin(context.Context, *QueryPayinReq) (*QueryPayinResp, error)
+	CapturePayin(context.Context, *CapturePayinReq) (*CapturePayinResp, error)
+	VoidPayin(context.Context, *VoidPayinReq) (*VoidPayinResp, error)
 	CreateRefund(context.Context, *CreateRefundReq) (*CreateRefundResp, error)
 	QueryRefund(context.Context, *QueryRefundReq) (*QueryRefundResp, error)
 	CreatePayout(context.Context, *CreatePayoutReq) (*CreatePayoutResp, error)
@@ -1176,6 +1202,12 @@ func (UnimplementedChannelServer) CreatePayin(context.Context, *CreatePayinReq) 
 }
 func (UnimplementedChannelServer) QueryPayin(context.Context, *QueryPayinReq) (*QueryPayinResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method QueryPayin not implemented")
+}
+func (UnimplementedChannelServer) CapturePayin(context.Context, *CapturePayinReq) (*CapturePayinResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method CapturePayin not implemented")
+}
+func (UnimplementedChannelServer) VoidPayin(context.Context, *VoidPayinReq) (*VoidPayinResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method VoidPayin not implemented")
 }
 func (UnimplementedChannelServer) CreateRefund(context.Context, *CreateRefundReq) (*CreateRefundResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method CreateRefund not implemented")
@@ -2374,6 +2406,42 @@ func _Channel_QueryPayin_Handler(srv interface{}, ctx context.Context, dec func(
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Channel_CapturePayin_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CapturePayinReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ChannelServer).CapturePayin(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Channel_CapturePayin_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ChannelServer).CapturePayin(ctx, req.(*CapturePayinReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Channel_VoidPayin_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(VoidPayinReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ChannelServer).VoidPayin(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Channel_VoidPayin_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ChannelServer).VoidPayin(ctx, req.(*VoidPayinReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _Channel_CreateRefund_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(CreateRefundReq)
 	if err := dec(in); err != nil {
@@ -2780,6 +2848,14 @@ var Channel_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "QueryPayin",
 			Handler:    _Channel_QueryPayin_Handler,
+		},
+		{
+			MethodName: "CapturePayin",
+			Handler:    _Channel_CapturePayin_Handler,
+		},
+		{
+			MethodName: "VoidPayin",
+			Handler:    _Channel_VoidPayin_Handler,
 		},
 		{
 			MethodName: "CreateRefund",

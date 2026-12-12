@@ -58,6 +58,21 @@ func (s *PayinServer) ClosePayinOrder(ctx context.Context, in *pb.ClosePayinOrde
 	return l.ClosePayinOrder(in)
 }
 
+func (s *PayinServer) CapturePayinOrder(ctx context.Context, in *pb.CapturePayinOrderReq) (*pb.CapturePayinOrderResp, error) {
+	l := logic.NewCapturePayinOrderLogic(ctx, s.svcCtx)
+	return l.CapturePayinOrder(in)
+}
+
+func (s *PayinServer) VoidPayinOrder(ctx context.Context, in *pb.VoidPayinOrderReq) (*pb.VoidPayinOrderResp, error) {
+	l := logic.NewVoidPayinOrderLogic(ctx, s.svcCtx)
+	return l.VoidPayinOrder(in)
+}
+
+func (s *PayinServer) GetCheckoutSession(ctx context.Context, in *pb.GetCheckoutSessionReq) (*pb.GetCheckoutSessionResp, error) {
+	l := logic.NewGetCheckoutSessionLogic(ctx, s.svcCtx)
+	return l.GetCheckoutSession(in)
+}
+
 func (s *PayinServer) ListPayinOrderLogs(ctx context.Context, in *pb.ListPayinOrderLogsReq) (*pb.ListPayinOrderLogsResp, error) {
 	l := logic.NewListPayinOrderLogsLogic(ctx, s.svcCtx)
 	return l.ListPayinOrderLogs(in)

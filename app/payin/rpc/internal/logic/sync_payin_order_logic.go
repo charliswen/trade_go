@@ -91,6 +91,9 @@ func (l *SyncPayinOrderLogic) SyncPayinOrder(in *pb.SyncPayinOrderReq) (*pb.Sync
 	if err != nil {
 		return nil, err
 	}
+	if qResp.CardMeta != nil {
+		upsertPayinCardExt(l.ctx, l.svcCtx, order, cardExtPatch{Meta: qResp.CardMeta})
+	}
 	return &pb.SyncPayinOrderResp{
 		Transitioned: transitioned,
 		Order:        orderToPB(order),

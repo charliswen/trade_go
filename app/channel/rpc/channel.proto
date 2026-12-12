@@ -393,12 +393,38 @@ message CreatePayinReq {
   string payer_street1 = 31;
   string payer_postal_code = 32;
   string payer_birthday = 33;
+  bool preauth = 34; // 是否发起国际卡预授权（AUTH_ONLY）
+}
+
+// PayinCardMeta 为上游返回或回调携带的 PCI DSS 合规脱敏卡扩展元数据（严禁包含明文 PAN / CVV）。
+message PayinCardMeta {
+  string card_scheme = 1;
+  string card_type = 2;
+  string card_bin = 3;           // 严格前 6 位 BIN
+  string card_last4 = 4;         // 末 4 位
+  string card_fingerprint = 5;
+  string network_token = 6;
+  string card_exp_month = 7;
+  string card_exp_year = 8;
+  string card_holder_name = 9;
+  string issuer_country = 10;
+  bool is_commercial = 11;
+  string billing_descriptor = 12;
+  string auth_code = 13;
+  string arn = 14;
+  string rrn = 15;
+  string three_ds_version = 16;
+  int32 three_ds_status = 17;
+  string eci = 18;
+  string cavv = 19;
+  string ds_trans_id = 20;
+  string acs_trans_id = 21;
 }
 
 message CreatePayinResp {
   uint64 channel_log_id = 1;
   string channel_order_no = 2;
-  string standard_status = 3; // PENDING / SUCCESS / FINAL_FAIL / UNKNOWN
+  string standard_status = 3; // PENDING / AUTHORIZED / SUCCESS / FINAL_FAIL / UNKNOWN
   string pay_url = 4;
   string raw_code = 5;
   string raw_message = 6;
@@ -410,6 +436,7 @@ message CreatePayinResp {
   string i18n_key = 12;      // 多语言错误提示 Key
   string upstream_user_id = 13; // 上游返回或命中的用户编号
   string platform_user_no = 14; // 平台统一用户编号
+  PayinCardMeta card_meta = 15; // PCI 合规卡扩展元数据（如有）
 }
 
 // Coarse-grained standard payout dispatch RPC called by payout-rpc.
@@ -580,6 +607,57 @@ message QueryPayinResp {
   string i18n_key = 10;
   string paid_amount = 11; // 上游实际入账金额（decimal 字符串，用于识别少付/超付）
   string currency = 12;    // 上游返回币种
+  PayinCardMeta card_meta = 13; // PCI 合规卡扩展元数据（如有）
+}
+
+// 国际卡预授权请款请求（AUTH_ONLY -> CAPTURED）。
+message CapturePayinReq {
+  string trace_id = 1;
+  string order_no = 2;
+  uint64 merchant_id = 3;
+  string channel_order_no = 4;
+  string channel_code = 5;
+  string account_code = 6;
+  string capture_no = 7;
+  string currency = 8;
+  int32 minor_unit = 9;
+  string amount = 10; // decimal 字符串（全额或部分请款）
+  int32 trigger_type = 11; // 1:系统; 3:运营人工; 4:商户API
+  uint64 operator_id = 12;
+}
+
+message CapturePayinResp {
+  uint64 channel_log_id = 1;
+  string channel_order_no = 2;
+  string standard_status = 3; // SUCCESS / PENDING / FINAL_FAIL / UNKNOWN
+  string captured_amount = 4;
+  string raw_code = 5;
+  string raw_message = 6;
+  string std_code = 7;
+  PayinCardMeta card_meta = 8;
+}
+
+// 国际卡预授权撤销请求（AUTH_ONLY -> VOIDED）。
+message VoidPayinReq {
+  string trace_id = 1;
+  string order_no = 2;
+  uint64 merchant_id = 3;
+  string channel_order_no = 4;
+  string channel_code = 5;
+  string account_code = 6;
+  string currency = 7;
+  string reason = 8;
+  int32 trigger_type = 9; // 1:系统自动释放; 3:运营人工; 4:商户API
+  uint64 operator_id = 10;
+}
+
+message VoidPayinResp {
+  uint64 channel_log_id = 1;
+  string channel_order_no = 2;
+  string standard_status = 3; // VOIDED / FINAL_FAIL / UNKNOWN
+  string raw_code = 4;
+  string raw_message = 5;
+  string std_code = 6;
 }
 
 // 上游代收退款派发请求。
@@ -2085,6 +2163,8 @@ service Channel {
   rpc SelectRoute(SelectRouteReq) returns (SelectRouteResp);
   rpc CreatePayin(CreatePayinReq) returns (CreatePayinResp);
   rpc QueryPayin(QueryPayinReq) returns (QueryPayinResp);
+  rpc CapturePayin(CapturePayinReq) returns (CapturePayinResp);
+  rpc VoidPayin(VoidPayinReq) returns (VoidPayinResp);
   rpc CreateRefund(CreateRefundReq) returns (CreateRefundResp);
   rpc QueryRefund(QueryRefundReq) returns (QueryRefundResp);
   rpc CreatePayout(CreatePayoutReq) returns (CreatePayoutResp);

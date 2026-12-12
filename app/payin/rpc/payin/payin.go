@@ -14,6 +14,8 @@ import (
 )
 
 type (
+	CapturePayinOrderReq             = pb.CapturePayinOrderReq
+	CapturePayinOrderResp            = pb.CapturePayinOrderResp
 	ClosePayinOrderReq               = pb.ClosePayinOrderReq
 	ClosePayinOrderResp              = pb.ClosePayinOrderResp
 	CreatePayinDisputeReq            = pb.CreatePayinDisputeReq
@@ -28,6 +30,8 @@ type (
 	CreateRefundResp                 = pb.CreateRefundResp
 	DeletePayinMerchantIPReq         = pb.DeletePayinMerchantIPReq
 	DeletePayinMerchantIPResp        = pb.DeletePayinMerchantIPResp
+	GetCheckoutSessionReq            = pb.GetCheckoutSessionReq
+	GetCheckoutSessionResp           = pb.GetCheckoutSessionResp
 	GetPayinOrderReq                 = pb.GetPayinOrderReq
 	GetPayinOrderResp                = pb.GetPayinOrderResp
 	HandleChannelCallbackReq         = pb.HandleChannelCallbackReq
@@ -63,6 +67,7 @@ type (
 	ListPayinRefundsReq              = pb.ListPayinRefundsReq
 	ListPayinRefundsResp             = pb.ListPayinRefundsResp
 	PayinAuthKeyMaterial             = pb.PayinAuthKeyMaterial
+	PayinCardExtInfo                 = pb.PayinCardExtInfo
 	PayinCaseTimelineInfo            = pb.PayinCaseTimelineInfo
 	PayinCreateFailInfo              = pb.PayinCreateFailInfo
 	PayinDisputeInfo                 = pb.PayinDisputeInfo
@@ -93,6 +98,8 @@ type (
 	UpsertPayinMerchantProductResp   = pb.UpsertPayinMerchantProductResp
 	UpsertPayinMerchantWebhookReq    = pb.UpsertPayinMerchantWebhookReq
 	UpsertPayinMerchantWebhookResp   = pb.UpsertPayinMerchantWebhookResp
+	VoidPayinOrderReq                = pb.VoidPayinOrderReq
+	VoidPayinOrderResp               = pb.VoidPayinOrderResp
 
 	Payin interface {
 		CreatePayinOrder(ctx context.Context, in *CreatePayinOrderReq, opts ...grpc.CallOption) (*CreatePayinOrderResp, error)
@@ -102,6 +109,9 @@ type (
 		HandleRefundCallback(ctx context.Context, in *HandleRefundCallbackReq, opts ...grpc.CallOption) (*HandleRefundCallbackResp, error)
 		SyncPayinOrder(ctx context.Context, in *SyncPayinOrderReq, opts ...grpc.CallOption) (*SyncPayinOrderResp, error)
 		ClosePayinOrder(ctx context.Context, in *ClosePayinOrderReq, opts ...grpc.CallOption) (*ClosePayinOrderResp, error)
+		CapturePayinOrder(ctx context.Context, in *CapturePayinOrderReq, opts ...grpc.CallOption) (*CapturePayinOrderResp, error)
+		VoidPayinOrder(ctx context.Context, in *VoidPayinOrderReq, opts ...grpc.CallOption) (*VoidPayinOrderResp, error)
+		GetCheckoutSession(ctx context.Context, in *GetCheckoutSessionReq, opts ...grpc.CallOption) (*GetCheckoutSessionResp, error)
 		ListPayinOrderLogs(ctx context.Context, in *ListPayinOrderLogsReq, opts ...grpc.CallOption) (*ListPayinOrderLogsResp, error)
 		CreateRefund(ctx context.Context, in *CreateRefundReq, opts ...grpc.CallOption) (*CreateRefundResp, error)
 		SyncPayinRefund(ctx context.Context, in *SyncPayinRefundReq, opts ...grpc.CallOption) (*SyncPayinRefundResp, error)
@@ -178,6 +188,21 @@ func (m *defaultPayin) SyncPayinOrder(ctx context.Context, in *SyncPayinOrderReq
 func (m *defaultPayin) ClosePayinOrder(ctx context.Context, in *ClosePayinOrderReq, opts ...grpc.CallOption) (*ClosePayinOrderResp, error) {
 	client := pb.NewPayinClient(m.cli.Conn())
 	return client.ClosePayinOrder(ctx, in, opts...)
+}
+
+func (m *defaultPayin) CapturePayinOrder(ctx context.Context, in *CapturePayinOrderReq, opts ...grpc.CallOption) (*CapturePayinOrderResp, error) {
+	client := pb.NewPayinClient(m.cli.Conn())
+	return client.CapturePayinOrder(ctx, in, opts...)
+}
+
+func (m *defaultPayin) VoidPayinOrder(ctx context.Context, in *VoidPayinOrderReq, opts ...grpc.CallOption) (*VoidPayinOrderResp, error) {
+	client := pb.NewPayinClient(m.cli.Conn())
+	return client.VoidPayinOrder(ctx, in, opts...)
+}
+
+func (m *defaultPayin) GetCheckoutSession(ctx context.Context, in *GetCheckoutSessionReq, opts ...grpc.CallOption) (*GetCheckoutSessionResp, error) {
+	client := pb.NewPayinClient(m.cli.Conn())
+	return client.GetCheckoutSession(ctx, in, opts...)
 }
 
 func (m *defaultPayin) ListPayinOrderLogs(ctx context.Context, in *ListPayinOrderLogsReq, opts ...grpc.CallOption) (*ListPayinOrderLogsResp, error) {

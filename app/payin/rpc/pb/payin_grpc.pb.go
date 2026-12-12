@@ -26,6 +26,9 @@ const (
 	Payin_HandleRefundCallback_FullMethodName         = "/payin.Payin/HandleRefundCallback"
 	Payin_SyncPayinOrder_FullMethodName               = "/payin.Payin/SyncPayinOrder"
 	Payin_ClosePayinOrder_FullMethodName              = "/payin.Payin/ClosePayinOrder"
+	Payin_CapturePayinOrder_FullMethodName            = "/payin.Payin/CapturePayinOrder"
+	Payin_VoidPayinOrder_FullMethodName               = "/payin.Payin/VoidPayinOrder"
+	Payin_GetCheckoutSession_FullMethodName           = "/payin.Payin/GetCheckoutSession"
 	Payin_ListPayinOrderLogs_FullMethodName           = "/payin.Payin/ListPayinOrderLogs"
 	Payin_CreateRefund_FullMethodName                 = "/payin.Payin/CreateRefund"
 	Payin_SyncPayinRefund_FullMethodName              = "/payin.Payin/SyncPayinRefund"
@@ -65,6 +68,9 @@ type PayinClient interface {
 	HandleRefundCallback(ctx context.Context, in *HandleRefundCallbackReq, opts ...grpc.CallOption) (*HandleRefundCallbackResp, error)
 	SyncPayinOrder(ctx context.Context, in *SyncPayinOrderReq, opts ...grpc.CallOption) (*SyncPayinOrderResp, error)
 	ClosePayinOrder(ctx context.Context, in *ClosePayinOrderReq, opts ...grpc.CallOption) (*ClosePayinOrderResp, error)
+	CapturePayinOrder(ctx context.Context, in *CapturePayinOrderReq, opts ...grpc.CallOption) (*CapturePayinOrderResp, error)
+	VoidPayinOrder(ctx context.Context, in *VoidPayinOrderReq, opts ...grpc.CallOption) (*VoidPayinOrderResp, error)
+	GetCheckoutSession(ctx context.Context, in *GetCheckoutSessionReq, opts ...grpc.CallOption) (*GetCheckoutSessionResp, error)
 	ListPayinOrderLogs(ctx context.Context, in *ListPayinOrderLogsReq, opts ...grpc.CallOption) (*ListPayinOrderLogsResp, error)
 	CreateRefund(ctx context.Context, in *CreateRefundReq, opts ...grpc.CallOption) (*CreateRefundResp, error)
 	SyncPayinRefund(ctx context.Context, in *SyncPayinRefundReq, opts ...grpc.CallOption) (*SyncPayinRefundResp, error)
@@ -169,6 +175,36 @@ func (c *payinClient) ClosePayinOrder(ctx context.Context, in *ClosePayinOrderRe
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ClosePayinOrderResp)
 	err := c.cc.Invoke(ctx, Payin_ClosePayinOrder_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *payinClient) CapturePayinOrder(ctx context.Context, in *CapturePayinOrderReq, opts ...grpc.CallOption) (*CapturePayinOrderResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CapturePayinOrderResp)
+	err := c.cc.Invoke(ctx, Payin_CapturePayinOrder_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *payinClient) VoidPayinOrder(ctx context.Context, in *VoidPayinOrderReq, opts ...grpc.CallOption) (*VoidPayinOrderResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(VoidPayinOrderResp)
+	err := c.cc.Invoke(ctx, Payin_VoidPayinOrder_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *payinClient) GetCheckoutSession(ctx context.Context, in *GetCheckoutSessionReq, opts ...grpc.CallOption) (*GetCheckoutSessionResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetCheckoutSessionResp)
+	err := c.cc.Invoke(ctx, Payin_GetCheckoutSession_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -446,6 +482,9 @@ type PayinServer interface {
 	HandleRefundCallback(context.Context, *HandleRefundCallbackReq) (*HandleRefundCallbackResp, error)
 	SyncPayinOrder(context.Context, *SyncPayinOrderReq) (*SyncPayinOrderResp, error)
 	ClosePayinOrder(context.Context, *ClosePayinOrderReq) (*ClosePayinOrderResp, error)
+	CapturePayinOrder(context.Context, *CapturePayinOrderReq) (*CapturePayinOrderResp, error)
+	VoidPayinOrder(context.Context, *VoidPayinOrderReq) (*VoidPayinOrderResp, error)
+	GetCheckoutSession(context.Context, *GetCheckoutSessionReq) (*GetCheckoutSessionResp, error)
 	ListPayinOrderLogs(context.Context, *ListPayinOrderLogsReq) (*ListPayinOrderLogsResp, error)
 	CreateRefund(context.Context, *CreateRefundReq) (*CreateRefundResp, error)
 	SyncPayinRefund(context.Context, *SyncPayinRefundReq) (*SyncPayinRefundResp, error)
@@ -506,6 +545,15 @@ func (UnimplementedPayinServer) SyncPayinOrder(context.Context, *SyncPayinOrderR
 }
 func (UnimplementedPayinServer) ClosePayinOrder(context.Context, *ClosePayinOrderReq) (*ClosePayinOrderResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method ClosePayinOrder not implemented")
+}
+func (UnimplementedPayinServer) CapturePayinOrder(context.Context, *CapturePayinOrderReq) (*CapturePayinOrderResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method CapturePayinOrder not implemented")
+}
+func (UnimplementedPayinServer) VoidPayinOrder(context.Context, *VoidPayinOrderReq) (*VoidPayinOrderResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method VoidPayinOrder not implemented")
+}
+func (UnimplementedPayinServer) GetCheckoutSession(context.Context, *GetCheckoutSessionReq) (*GetCheckoutSessionResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetCheckoutSession not implemented")
 }
 func (UnimplementedPayinServer) ListPayinOrderLogs(context.Context, *ListPayinOrderLogsReq) (*ListPayinOrderLogsResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListPayinOrderLogs not implemented")
@@ -728,6 +776,60 @@ func _Payin_ClosePayinOrder_Handler(srv interface{}, ctx context.Context, dec fu
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(PayinServer).ClosePayinOrder(ctx, req.(*ClosePayinOrderReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Payin_CapturePayinOrder_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CapturePayinOrderReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PayinServer).CapturePayinOrder(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Payin_CapturePayinOrder_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PayinServer).CapturePayinOrder(ctx, req.(*CapturePayinOrderReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Payin_VoidPayinOrder_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(VoidPayinOrderReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PayinServer).VoidPayinOrder(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Payin_VoidPayinOrder_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PayinServer).VoidPayinOrder(ctx, req.(*VoidPayinOrderReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Payin_GetCheckoutSession_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetCheckoutSessionReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PayinServer).GetCheckoutSession(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Payin_GetCheckoutSession_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PayinServer).GetCheckoutSession(ctx, req.(*GetCheckoutSessionReq))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -1234,6 +1336,18 @@ var Payin_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ClosePayinOrder",
 			Handler:    _Payin_ClosePayinOrder_Handler,
+		},
+		{
+			MethodName: "CapturePayinOrder",
+			Handler:    _Payin_CapturePayinOrder_Handler,
+		},
+		{
+			MethodName: "VoidPayinOrder",
+			Handler:    _Payin_VoidPayinOrder_Handler,
+		},
+		{
+			MethodName: "GetCheckoutSession",
+			Handler:    _Payin_GetCheckoutSession_Handler,
 		},
 		{
 			MethodName: "ListPayinOrderLogs",

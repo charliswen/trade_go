@@ -343,6 +343,16 @@ func (s *ChannelServer) QueryPayin(ctx context.Context, in *pb.QueryPayinReq) (*
 	return l.QueryPayin(in)
 }
 
+func (s *ChannelServer) CapturePayin(ctx context.Context, in *pb.CapturePayinReq) (*pb.CapturePayinResp, error) {
+	l := logic.NewCapturePayinLogic(ctx, s.svcCtx)
+	return l.CapturePayin(in)
+}
+
+func (s *ChannelServer) VoidPayin(ctx context.Context, in *pb.VoidPayinReq) (*pb.VoidPayinResp, error) {
+	l := logic.NewVoidPayinLogic(ctx, s.svcCtx)
+	return l.VoidPayin(in)
+}
+
 func (s *ChannelServer) CreateRefund(ctx context.Context, in *pb.CreateRefundReq) (*pb.CreateRefundResp, error) {
 	l := logic.NewCreateRefundLogic(ctx, s.svcCtx)
 	return l.CreateRefund(in)

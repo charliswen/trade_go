@@ -3,6 +3,7 @@ package handler
 import (
 	"encoding/json"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/zeromicro/go-zero/rest/pathvar"
@@ -47,21 +48,52 @@ func tradeRoutes(svcCtx *svc.ServiceContext) []RouteSpec {
 	return append(specs, accessRoutes(svcCtx)...)
 }
 
-// listPayinOrdersHandler 分页查询代收订单列表（GET /v1/payin/orders）。
+// listPayinOrdersHandler 分页查询代收订单列表（GET /v1/payin/orders），所有查询条件均独立传参。
 func listPayinOrdersHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
-		resp, err := svcCtx.PayinRpc.ListPayinOrders(r.Context(), &payinpb.ListPayinOrdersReq{
+		req := &payinpb.ListPayinOrdersReq{
 			Page:            parseInt64(q.Get("page"), 1),
 			PageSize:        parseInt64(q.Get("page_size"), 20),
 			MerchantId:      uint64(parseInt64(q.Get("merchant_id"), 0)),
-			ChannelCode:     q.Get("channel_code"),
-			Currency:        q.Get("currency"),
+			ChannelCode:     strings.TrimSpace(q.Get("channel_code")),
+			AccountCode:     strings.TrimSpace(q.Get("account_code")),
+			Currency:        strings.TrimSpace(q.Get("currency")),
 			Status:          int32(parseInt64(q.Get("status"), 0)),
-			OrderNo:         q.Get("order_no"),
-			MerchantOrderNo: q.Get("merchant_order_no"),
-			MethodCode:      q.Get("method_code"),
-		})
+			OrderNo:         strings.TrimSpace(q.Get("order_no")),
+			MerchantOrderNo: strings.TrimSpace(q.Get("merchant_order_no")),
+			ChannelOrderNo:  strings.TrimSpace(q.Get("channel_order_no")),
+			MethodCode:      strings.TrimSpace(q.Get("method_code")),
+			TradeMode:       int32(parseInt64(q.Get("trade_mode"), 0)),
+			CountryCode:     strings.TrimSpace(q.Get("country_code")),
+			MemberId:        strings.TrimSpace(q.Get("member_id")),
+			PayerName:       strings.TrimSpace(q.Get("payer_name")),
+			PayerEmail:      strings.TrimSpace(q.Get("payer_email")),
+			StartTime:       strings.TrimSpace(q.Get("start_time")),
+			EndTime:         strings.TrimSpace(q.Get("end_time")),
+		}
+		// 支持逗号分隔多状态组合筛选（如 statuses=2,3 表示支付中/预授权待请款）
+		if rawStatuses := strings.TrimSpace(q.Get("statuses")); rawStatuses != "" {
+			for _, part := range strings.Split(rawStatuses, ",") {
+				if v, err := strconv.Atoi(strings.TrimSpace(part)); err == nil && v > 0 {
+					req.Statuses = append(req.Statuses, int32(v))
+				}
+			}
+		}
+		// 回调状态与入账状态以 0 作为合法枚举值，仅在前端显式传参时启用过滤
+		if rawNotify := strings.TrimSpace(q.Get("notify_status")); rawNotify != "" {
+			if v, err := strconv.Atoi(rawNotify); err == nil {
+				req.HasNotifyStatus = true
+				req.NotifyStatus = int32(v)
+			}
+		}
+		if rawLedger := strings.TrimSpace(q.Get("ledger_status")); rawLedger != "" {
+			if v, err := strconv.Atoi(rawLedger); err == nil {
+				req.HasLedgerStatus = true
+				req.LedgerStatus = int32(v)
+			}
+		}
+		resp, err := svcCtx.PayinRpc.ListPayinOrders(r.Context(), req)
 		if err != nil {
 			errx.WriteError(w, r, errx.Internal("failed to list payin orders", err))
 			return
@@ -147,14 +179,25 @@ func closePayinOrderHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 func listPayinCreateFailsHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
-		resp, err := svcCtx.PayinRpc.ListPayinCreateFails(r.Context(), &payinpb.ListPayinCreateFailsReq{
+		req := &payinpb.ListPayinCreateFailsReq{
 			Page:            parseInt64(q.Get("page"), 1),
 			PageSize:        parseInt64(q.Get("page_size"), 20),
+			FailNo:          strings.TrimSpace(q.Get("fail_no")),
 			MerchantId:      uint64(parseInt64(q.Get("merchant_id"), 0)),
-			MerchantOrderNo: q.Get("merchant_order_no"),
-			ChannelCode:     q.Get("channel_code"),
+			MerchantOrderNo: strings.TrimSpace(q.Get("merchant_order_no")),
+			ChannelCode:     strings.TrimSpace(q.Get("channel_code")),
 			FailStage:       int32(parseInt64(q.Get("fail_stage"), 0)),
-		})
+			StdErrorCode:    strings.TrimSpace(q.Get("std_error_code")),
+			StartTime:       strings.TrimSpace(q.Get("start_time")),
+			EndTime:         strings.TrimSpace(q.Get("end_time")),
+		}
+		if rawHandle := strings.TrimSpace(q.Get("handle_status")); rawHandle != "" {
+			if v, err := strconv.Atoi(rawHandle); err == nil {
+				req.HasHandleStatus = true
+				req.HandleStatus = int32(v)
+			}
+		}
+		resp, err := svcCtx.PayinRpc.ListPayinCreateFails(r.Context(), req)
 		if err != nil {
 			errx.WriteError(w, r, errx.Internal("failed to list payin create fails", err))
 			return

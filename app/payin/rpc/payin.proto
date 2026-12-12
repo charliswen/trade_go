@@ -39,6 +39,14 @@ message PayinOrderInfo {
   int32 risk_score = 32;    // 风控综合评分（0-99）
   int32 risk_decision = 33; // 统一风控决策（0:未检/降级 1:放行 2:强3DS 3:人工复核 4:拦截）
   string risk_eval_no = 34; // 风控评估流水号
+  string disputed_amount = 35;    // 累计正式拒付金额
+  int32 trade_mode = 36;          // 交易模式（1:SALE直接扣款 2:AUTH_ONLY预授权）
+  string member_id = 37;          // 商户会员ID
+  string payer_name = 38;         // 付款人姓名
+  string payer_email = 39;        // 付款人邮箱
+  string client_ip = 40;          // 消费者客户端IP
+  string fee_rule_snapshot = 41;  // 收费规则快照
+  string agent_commission = 42;   // 代理商总分润快照
 }
 
 message CreatePayinOrderReq {
@@ -93,6 +101,20 @@ message ListPayinOrdersReq {
   string order_no = 7;
   string merchant_order_no = 8;
   string method_code = 9;
+  string channel_order_no = 10;  // 上游渠道订单号（独立精确查询）
+  string account_code = 11;      // 通道账户 / MID 编码
+  bool has_notify_status = 12;   // 是否启用回调状态过滤（区分 0=未通知 与 不限）
+  int32 notify_status = 13;      // 回调状态（0:未通知 1:通知中 2:通知成功 3:通知失败）
+  bool has_ledger_status = 14;   // 是否启用入账状态过滤（区分 0=未入账 与 不限）
+  int32 ledger_status = 15;      // 账务入账状态（0:未入账 1:已入账 2:已冲销）
+  int32 trade_mode = 16;         // 交易模式（1:SALE直接扣款 2:AUTH_ONLY预授权）
+  string country_code = 17;      // 交易国家码（ISO-2）
+  string member_id = 18;         // 商户会员 ID
+  string payer_name = 19;        // 付款人姓名
+  string payer_email = 20;       // 付款人邮箱
+  string start_time = 21;        // 下单开始时间（UTC/本地 RFC3339 或 YYYY-MM-DD HH:MM:SS）
+  string end_time = 22;          // 下单结束时间
+  repeated int32 statuses = 23;  // 可选多状态组合筛选（如支付中+预授权待请款）
 }
 
 message ListPayinOrdersResp {
@@ -272,6 +294,12 @@ message ListPayinCreateFailsReq {
   string merchant_order_no = 4;
   string channel_code = 5;
   int32 fail_stage = 6;
+  string fail_no = 7;            // 失败记录编号
+  string std_error_code = 8;     // 标准错误码
+  bool has_handle_status = 9;    // 是否启用跟进状态过滤（区分 0=待跟进 与 不限）
+  int32 handle_status = 10;      // 运营跟进状态（0:待跟进 1:处理中 2:已解决）
+  string start_time = 11;        // 发生开始时间
+  string end_time = 12;          // 发生结束时间
 }
 
 message ListPayinCreateFailsResp {

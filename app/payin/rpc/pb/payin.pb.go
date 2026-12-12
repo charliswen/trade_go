@@ -54,9 +54,17 @@ type PayinOrderInfo struct {
 	PaidAt           string                 `protobuf:"bytes,29,opt,name=paid_at,json=paidAt,proto3" json:"paid_at,omitempty"`
 	NotifyUrl        string                 `protobuf:"bytes,30,opt,name=notify_url,json=notifyUrl,proto3" json:"notify_url,omitempty"`
 	ReturnUrl        string                 `protobuf:"bytes,31,opt,name=return_url,json=returnUrl,proto3" json:"return_url,omitempty"`
-	RiskScore        int32                  `protobuf:"varint,32,opt,name=risk_score,json=riskScore,proto3" json:"risk_score,omitempty"`          // 风控综合评分（0-99）
-	RiskDecision     int32                  `protobuf:"varint,33,opt,name=risk_decision,json=riskDecision,proto3" json:"risk_decision,omitempty"` // 统一风控决策（0:未检/降级 1:放行 2:强3DS 3:人工复核 4:拦截）
-	RiskEvalNo       string                 `protobuf:"bytes,34,opt,name=risk_eval_no,json=riskEvalNo,proto3" json:"risk_eval_no,omitempty"`      // 风控评估流水号
+	RiskScore        int32                  `protobuf:"varint,32,opt,name=risk_score,json=riskScore,proto3" json:"risk_score,omitempty"`                    // 风控综合评分（0-99）
+	RiskDecision     int32                  `protobuf:"varint,33,opt,name=risk_decision,json=riskDecision,proto3" json:"risk_decision,omitempty"`           // 统一风控决策（0:未检/降级 1:放行 2:强3DS 3:人工复核 4:拦截）
+	RiskEvalNo       string                 `protobuf:"bytes,34,opt,name=risk_eval_no,json=riskEvalNo,proto3" json:"risk_eval_no,omitempty"`                // 风控评估流水号
+	DisputedAmount   string                 `protobuf:"bytes,35,opt,name=disputed_amount,json=disputedAmount,proto3" json:"disputed_amount,omitempty"`      // 累计正式拒付金额
+	TradeMode        int32                  `protobuf:"varint,36,opt,name=trade_mode,json=tradeMode,proto3" json:"trade_mode,omitempty"`                    // 交易模式（1:SALE直接扣款 2:AUTH_ONLY预授权）
+	MemberId         string                 `protobuf:"bytes,37,opt,name=member_id,json=memberId,proto3" json:"member_id,omitempty"`                        // 商户会员ID
+	PayerName        string                 `protobuf:"bytes,38,opt,name=payer_name,json=payerName,proto3" json:"payer_name,omitempty"`                     // 付款人姓名
+	PayerEmail       string                 `protobuf:"bytes,39,opt,name=payer_email,json=payerEmail,proto3" json:"payer_email,omitempty"`                  // 付款人邮箱
+	ClientIp         string                 `protobuf:"bytes,40,opt,name=client_ip,json=clientIp,proto3" json:"client_ip,omitempty"`                        // 消费者客户端IP
+	FeeRuleSnapshot  string                 `protobuf:"bytes,41,opt,name=fee_rule_snapshot,json=feeRuleSnapshot,proto3" json:"fee_rule_snapshot,omitempty"` // 收费规则快照
+	AgentCommission  string                 `protobuf:"bytes,42,opt,name=agent_commission,json=agentCommission,proto3" json:"agent_commission,omitempty"`   // 代理商总分润快照
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
 }
@@ -325,6 +333,62 @@ func (x *PayinOrderInfo) GetRiskDecision() int32 {
 func (x *PayinOrderInfo) GetRiskEvalNo() string {
 	if x != nil {
 		return x.RiskEvalNo
+	}
+	return ""
+}
+
+func (x *PayinOrderInfo) GetDisputedAmount() string {
+	if x != nil {
+		return x.DisputedAmount
+	}
+	return ""
+}
+
+func (x *PayinOrderInfo) GetTradeMode() int32 {
+	if x != nil {
+		return x.TradeMode
+	}
+	return 0
+}
+
+func (x *PayinOrderInfo) GetMemberId() string {
+	if x != nil {
+		return x.MemberId
+	}
+	return ""
+}
+
+func (x *PayinOrderInfo) GetPayerName() string {
+	if x != nil {
+		return x.PayerName
+	}
+	return ""
+}
+
+func (x *PayinOrderInfo) GetPayerEmail() string {
+	if x != nil {
+		return x.PayerEmail
+	}
+	return ""
+}
+
+func (x *PayinOrderInfo) GetClientIp() string {
+	if x != nil {
+		return x.ClientIp
+	}
+	return ""
+}
+
+func (x *PayinOrderInfo) GetFeeRuleSnapshot() string {
+	if x != nil {
+		return x.FeeRuleSnapshot
+	}
+	return ""
+}
+
+func (x *PayinOrderInfo) GetAgentCommission() string {
+	if x != nil {
+		return x.AgentCommission
 	}
 	return ""
 }
@@ -724,6 +788,20 @@ type ListPayinOrdersReq struct {
 	OrderNo         string                 `protobuf:"bytes,7,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"`
 	MerchantOrderNo string                 `protobuf:"bytes,8,opt,name=merchant_order_no,json=merchantOrderNo,proto3" json:"merchant_order_no,omitempty"`
 	MethodCode      string                 `protobuf:"bytes,9,opt,name=method_code,json=methodCode,proto3" json:"method_code,omitempty"`
+	ChannelOrderNo  string                 `protobuf:"bytes,10,opt,name=channel_order_no,json=channelOrderNo,proto3" json:"channel_order_no,omitempty"`     // 上游渠道订单号（独立精确查询）
+	AccountCode     string                 `protobuf:"bytes,11,opt,name=account_code,json=accountCode,proto3" json:"account_code,omitempty"`                // 通道账户 / MID 编码
+	HasNotifyStatus bool                   `protobuf:"varint,12,opt,name=has_notify_status,json=hasNotifyStatus,proto3" json:"has_notify_status,omitempty"` // 是否启用回调状态过滤（区分 0=未通知 与 不限）
+	NotifyStatus    int32                  `protobuf:"varint,13,opt,name=notify_status,json=notifyStatus,proto3" json:"notify_status,omitempty"`            // 回调状态（0:未通知 1:通知中 2:通知成功 3:通知失败）
+	HasLedgerStatus bool                   `protobuf:"varint,14,opt,name=has_ledger_status,json=hasLedgerStatus,proto3" json:"has_ledger_status,omitempty"` // 是否启用入账状态过滤（区分 0=未入账 与 不限）
+	LedgerStatus    int32                  `protobuf:"varint,15,opt,name=ledger_status,json=ledgerStatus,proto3" json:"ledger_status,omitempty"`            // 账务入账状态（0:未入账 1:已入账 2:已冲销）
+	TradeMode       int32                  `protobuf:"varint,16,opt,name=trade_mode,json=tradeMode,proto3" json:"trade_mode,omitempty"`                     // 交易模式（1:SALE直接扣款 2:AUTH_ONLY预授权）
+	CountryCode     string                 `protobuf:"bytes,17,opt,name=country_code,json=countryCode,proto3" json:"country_code,omitempty"`                // 交易国家码（ISO-2）
+	MemberId        string                 `protobuf:"bytes,18,opt,name=member_id,json=memberId,proto3" json:"member_id,omitempty"`                         // 商户会员 ID
+	PayerName       string                 `protobuf:"bytes,19,opt,name=payer_name,json=payerName,proto3" json:"payer_name,omitempty"`                      // 付款人姓名
+	PayerEmail      string                 `protobuf:"bytes,20,opt,name=payer_email,json=payerEmail,proto3" json:"payer_email,omitempty"`                   // 付款人邮箱
+	StartTime       string                 `protobuf:"bytes,21,opt,name=start_time,json=startTime,proto3" json:"start_time,omitempty"`                      // 下单开始时间（UTC/本地 RFC3339 或 YYYY-MM-DD HH:MM:SS）
+	EndTime         string                 `protobuf:"bytes,22,opt,name=end_time,json=endTime,proto3" json:"end_time,omitempty"`                            // 下单结束时间
+	Statuses        []int32                `protobuf:"varint,23,rep,packed,name=statuses,proto3" json:"statuses,omitempty"`                                 // 可选多状态组合筛选（如支付中+预授权待请款）
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
@@ -819,6 +897,104 @@ func (x *ListPayinOrdersReq) GetMethodCode() string {
 		return x.MethodCode
 	}
 	return ""
+}
+
+func (x *ListPayinOrdersReq) GetChannelOrderNo() string {
+	if x != nil {
+		return x.ChannelOrderNo
+	}
+	return ""
+}
+
+func (x *ListPayinOrdersReq) GetAccountCode() string {
+	if x != nil {
+		return x.AccountCode
+	}
+	return ""
+}
+
+func (x *ListPayinOrdersReq) GetHasNotifyStatus() bool {
+	if x != nil {
+		return x.HasNotifyStatus
+	}
+	return false
+}
+
+func (x *ListPayinOrdersReq) GetNotifyStatus() int32 {
+	if x != nil {
+		return x.NotifyStatus
+	}
+	return 0
+}
+
+func (x *ListPayinOrdersReq) GetHasLedgerStatus() bool {
+	if x != nil {
+		return x.HasLedgerStatus
+	}
+	return false
+}
+
+func (x *ListPayinOrdersReq) GetLedgerStatus() int32 {
+	if x != nil {
+		return x.LedgerStatus
+	}
+	return 0
+}
+
+func (x *ListPayinOrdersReq) GetTradeMode() int32 {
+	if x != nil {
+		return x.TradeMode
+	}
+	return 0
+}
+
+func (x *ListPayinOrdersReq) GetCountryCode() string {
+	if x != nil {
+		return x.CountryCode
+	}
+	return ""
+}
+
+func (x *ListPayinOrdersReq) GetMemberId() string {
+	if x != nil {
+		return x.MemberId
+	}
+	return ""
+}
+
+func (x *ListPayinOrdersReq) GetPayerName() string {
+	if x != nil {
+		return x.PayerName
+	}
+	return ""
+}
+
+func (x *ListPayinOrdersReq) GetPayerEmail() string {
+	if x != nil {
+		return x.PayerEmail
+	}
+	return ""
+}
+
+func (x *ListPayinOrdersReq) GetStartTime() string {
+	if x != nil {
+		return x.StartTime
+	}
+	return ""
+}
+
+func (x *ListPayinOrdersReq) GetEndTime() string {
+	if x != nil {
+		return x.EndTime
+	}
+	return ""
+}
+
+func (x *ListPayinOrdersReq) GetStatuses() []int32 {
+	if x != nil {
+		return x.Statuses
+	}
+	return nil
 }
 
 type ListPayinOrdersResp struct {
@@ -2405,6 +2581,12 @@ type ListPayinCreateFailsReq struct {
 	MerchantOrderNo string                 `protobuf:"bytes,4,opt,name=merchant_order_no,json=merchantOrderNo,proto3" json:"merchant_order_no,omitempty"`
 	ChannelCode     string                 `protobuf:"bytes,5,opt,name=channel_code,json=channelCode,proto3" json:"channel_code,omitempty"`
 	FailStage       int32                  `protobuf:"varint,6,opt,name=fail_stage,json=failStage,proto3" json:"fail_stage,omitempty"`
+	FailNo          string                 `protobuf:"bytes,7,opt,name=fail_no,json=failNo,proto3" json:"fail_no,omitempty"`                               // 失败记录编号
+	StdErrorCode    string                 `protobuf:"bytes,8,opt,name=std_error_code,json=stdErrorCode,proto3" json:"std_error_code,omitempty"`           // 标准错误码
+	HasHandleStatus bool                   `protobuf:"varint,9,opt,name=has_handle_status,json=hasHandleStatus,proto3" json:"has_handle_status,omitempty"` // 是否启用跟进状态过滤（区分 0=待跟进 与 不限）
+	HandleStatus    int32                  `protobuf:"varint,10,opt,name=handle_status,json=handleStatus,proto3" json:"handle_status,omitempty"`           // 运营跟进状态（0:待跟进 1:处理中 2:已解决）
+	StartTime       string                 `protobuf:"bytes,11,opt,name=start_time,json=startTime,proto3" json:"start_time,omitempty"`                     // 发生开始时间
+	EndTime         string                 `protobuf:"bytes,12,opt,name=end_time,json=endTime,proto3" json:"end_time,omitempty"`                           // 发生结束时间
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
@@ -2479,6 +2661,48 @@ func (x *ListPayinCreateFailsReq) GetFailStage() int32 {
 		return x.FailStage
 	}
 	return 0
+}
+
+func (x *ListPayinCreateFailsReq) GetFailNo() string {
+	if x != nil {
+		return x.FailNo
+	}
+	return ""
+}
+
+func (x *ListPayinCreateFailsReq) GetStdErrorCode() string {
+	if x != nil {
+		return x.StdErrorCode
+	}
+	return ""
+}
+
+func (x *ListPayinCreateFailsReq) GetHasHandleStatus() bool {
+	if x != nil {
+		return x.HasHandleStatus
+	}
+	return false
+}
+
+func (x *ListPayinCreateFailsReq) GetHandleStatus() int32 {
+	if x != nil {
+		return x.HandleStatus
+	}
+	return 0
+}
+
+func (x *ListPayinCreateFailsReq) GetStartTime() string {
+	if x != nil {
+		return x.StartTime
+	}
+	return ""
+}
+
+func (x *ListPayinCreateFailsReq) GetEndTime() string {
+	if x != nil {
+		return x.EndTime
+	}
+	return ""
 }
 
 type ListPayinCreateFailsResp struct {
@@ -7182,7 +7406,7 @@ var File_app_payin_rpc_payin_proto protoreflect.FileDescriptor
 
 const file_app_payin_rpc_payin_proto_rawDesc = "" +
 	"\n" +
-	"\x19app/payin/rpc/payin.proto\x12\x05payin\"\x8c\t\n" +
+	"\x19app/payin/rpc/payin.proto\x12\x05payin\"\xa5\v\n" +
 	"\x0ePayinOrderInfo\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x19\n" +
 	"\border_no\x18\x02 \x01(\tR\aorderNo\x12*\n" +
@@ -7227,7 +7451,18 @@ const file_app_payin_rpc_payin_proto_rawDesc = "" +
 	"risk_score\x18  \x01(\x05R\triskScore\x12#\n" +
 	"\rrisk_decision\x18! \x01(\x05R\friskDecision\x12 \n" +
 	"\frisk_eval_no\x18\" \x01(\tR\n" +
-	"riskEvalNo\"\x9f\x06\n" +
+	"riskEvalNo\x12'\n" +
+	"\x0fdisputed_amount\x18# \x01(\tR\x0edisputedAmount\x12\x1d\n" +
+	"\n" +
+	"trade_mode\x18$ \x01(\x05R\ttradeMode\x12\x1b\n" +
+	"\tmember_id\x18% \x01(\tR\bmemberId\x12\x1d\n" +
+	"\n" +
+	"payer_name\x18& \x01(\tR\tpayerName\x12\x1f\n" +
+	"\vpayer_email\x18' \x01(\tR\n" +
+	"payerEmail\x12\x1b\n" +
+	"\tclient_ip\x18( \x01(\tR\bclientIp\x12*\n" +
+	"\x11fee_rule_snapshot\x18) \x01(\tR\x0ffeeRuleSnapshot\x12)\n" +
+	"\x10agent_commission\x18* \x01(\tR\x0fagentCommission\"\x9f\x06\n" +
 	"\x13CreatePayinOrderReq\x12\x19\n" +
 	"\btrace_id\x18\x01 \x01(\tR\atraceId\x12\x1f\n" +
 	"\vmerchant_id\x18\x02 \x01(\x04R\n" +
@@ -7275,7 +7510,7 @@ const file_app_payin_rpc_payin_proto_rawDesc = "" +
 	"merchantId\x12*\n" +
 	"\x11merchant_order_no\x18\x03 \x01(\tR\x0fmerchantOrderNo\"@\n" +
 	"\x11GetPayinOrderResp\x12+\n" +
-	"\x05order\x18\x01 \x01(\v2\x15.payin.PayinOrderInfoR\x05order\"\xa5\x02\n" +
+	"\x05order\x18\x01 \x01(\v2\x15.payin.PayinOrderInfoR\x05order\"\x89\x06\n" +
 	"\x12ListPayinOrdersReq\x12\x12\n" +
 	"\x04page\x18\x01 \x01(\x03R\x04page\x12\x1b\n" +
 	"\tpage_size\x18\x02 \x01(\x03R\bpageSize\x12\x1f\n" +
@@ -7287,7 +7522,26 @@ const file_app_payin_rpc_payin_proto_rawDesc = "" +
 	"\border_no\x18\a \x01(\tR\aorderNo\x12*\n" +
 	"\x11merchant_order_no\x18\b \x01(\tR\x0fmerchantOrderNo\x12\x1f\n" +
 	"\vmethod_code\x18\t \x01(\tR\n" +
-	"methodCode\"X\n" +
+	"methodCode\x12(\n" +
+	"\x10channel_order_no\x18\n" +
+	" \x01(\tR\x0echannelOrderNo\x12!\n" +
+	"\faccount_code\x18\v \x01(\tR\vaccountCode\x12*\n" +
+	"\x11has_notify_status\x18\f \x01(\bR\x0fhasNotifyStatus\x12#\n" +
+	"\rnotify_status\x18\r \x01(\x05R\fnotifyStatus\x12*\n" +
+	"\x11has_ledger_status\x18\x0e \x01(\bR\x0fhasLedgerStatus\x12#\n" +
+	"\rledger_status\x18\x0f \x01(\x05R\fledgerStatus\x12\x1d\n" +
+	"\n" +
+	"trade_mode\x18\x10 \x01(\x05R\ttradeMode\x12!\n" +
+	"\fcountry_code\x18\x11 \x01(\tR\vcountryCode\x12\x1b\n" +
+	"\tmember_id\x18\x12 \x01(\tR\bmemberId\x12\x1d\n" +
+	"\n" +
+	"payer_name\x18\x13 \x01(\tR\tpayerName\x12\x1f\n" +
+	"\vpayer_email\x18\x14 \x01(\tR\n" +
+	"payerEmail\x12\x1d\n" +
+	"\n" +
+	"start_time\x18\x15 \x01(\tR\tstartTime\x12\x19\n" +
+	"\bend_time\x18\x16 \x01(\tR\aendTime\x12\x1a\n" +
+	"\bstatuses\x18\x17 \x03(\x05R\bstatuses\"X\n" +
 	"\x13ListPayinOrdersResp\x12\x14\n" +
 	"\x05total\x18\x01 \x01(\x03R\x05total\x12+\n" +
 	"\x05items\x18\x02 \x03(\v2\x15.payin.PayinOrderInfoR\x05items\"\xd7\x02\n" +
@@ -7450,7 +7704,7 @@ const file_app_payin_rpc_payin_proto_rawDesc = "" +
 	"failReason\x12#\n" +
 	"\rhandle_status\x18\x0f \x01(\x05R\fhandleStatus\x12\x1d\n" +
 	"\n" +
-	"created_at\x18\x10 \x01(\tR\tcreatedAt\"\xd9\x01\n" +
+	"created_at\x18\x10 \x01(\tR\tcreatedAt\"\xa3\x03\n" +
 	"\x17ListPayinCreateFailsReq\x12\x12\n" +
 	"\x04page\x18\x01 \x01(\x03R\x04page\x12\x1b\n" +
 	"\tpage_size\x18\x02 \x01(\x03R\bpageSize\x12\x1f\n" +
@@ -7459,7 +7713,15 @@ const file_app_payin_rpc_payin_proto_rawDesc = "" +
 	"\x11merchant_order_no\x18\x04 \x01(\tR\x0fmerchantOrderNo\x12!\n" +
 	"\fchannel_code\x18\x05 \x01(\tR\vchannelCode\x12\x1d\n" +
 	"\n" +
-	"fail_stage\x18\x06 \x01(\x05R\tfailStage\"b\n" +
+	"fail_stage\x18\x06 \x01(\x05R\tfailStage\x12\x17\n" +
+	"\afail_no\x18\a \x01(\tR\x06failNo\x12$\n" +
+	"\x0estd_error_code\x18\b \x01(\tR\fstdErrorCode\x12*\n" +
+	"\x11has_handle_status\x18\t \x01(\bR\x0fhasHandleStatus\x12#\n" +
+	"\rhandle_status\x18\n" +
+	" \x01(\x05R\fhandleStatus\x12\x1d\n" +
+	"\n" +
+	"start_time\x18\v \x01(\tR\tstartTime\x12\x19\n" +
+	"\bend_time\x18\f \x01(\tR\aendTime\"b\n" +
 	"\x18ListPayinCreateFailsResp\x12\x14\n" +
 	"\x05total\x18\x01 \x01(\x03R\x05total\x120\n" +
 	"\x05items\x18\x02 \x03(\v2\x1a.payin.PayinCreateFailInfoR\x05items\"\xf3\x03\n" +

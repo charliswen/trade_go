@@ -14,7 +14,7 @@ import (
 	"trade_go/app/payin/rpc/pb"
 )
 
-// ListPayinOrdersLogic 支持按商户、通道、币种、支付方式、状态、平台单号及商户单号分页检索代收订单。
+// ListPayinOrdersLogic 支持按独立单号、商户、渠道、产品、状态、回调、交易模式、消费者与时间区间分页检索代收订单。
 type ListPayinOrdersLogic struct {
 	ctx    context.Context
 	svcCtx *svc.ServiceContext
@@ -30,7 +30,7 @@ func NewListPayinOrdersLogic(ctx context.Context, svcCtx *svc.ServiceContext) *L
 	}
 }
 
-// ListPayinOrders 多维筛选分页查询 t_payin_order。
+// ListPayinOrders 多维独立条件分页查询 t_payin_order（严禁将多单号混用在同一参数内）。
 func (l *ListPayinOrdersLogic) ListPayinOrders(in *pb.ListPayinOrdersReq) (*pb.ListPayinOrdersResp, error) {
 	page, pageSize := normalizePage(in.Page, in.PageSize)
 
@@ -44,11 +44,26 @@ func (l *ListPayinOrdersLogic) ListPayinOrders(in *pb.ListPayinOrdersReq) (*pb.L
 		conds = append(conds, "`channel_code` = ?")
 		args = append(args, ch)
 	}
+	if acc := strings.TrimSpace(in.AccountCode); acc != "" {
+		conds = append(conds, "`account_code` = ?")
+		args = append(args, acc)
+	}
 	if cur := strings.ToUpper(strings.TrimSpace(in.Currency)); cur != "" {
 		conds = append(conds, "`currency` = ?")
 		args = append(args, cur)
 	}
-	if in.Status > 0 {
+	if len(in.Statuses) > 0 {
+		placeholders := make([]string, 0, len(in.Statuses))
+		for _, st := range in.Statuses {
+			if st > 0 {
+				placeholders = append(placeholders, "?")
+				args = append(args, st)
+			}
+		}
+		if len(placeholders) > 0 {
+			conds = append(conds, "`status` IN ("+strings.Join(placeholders, ",")+")")
+		}
+	} else if in.Status > 0 {
 		conds = append(conds, "`status` = ?")
 		args = append(args, in.Status)
 	}
@@ -60,10 +75,51 @@ func (l *ListPayinOrdersLogic) ListPayinOrders(in *pb.ListPayinOrdersReq) (*pb.L
 		conds = append(conds, "`merchant_order_no` = ?")
 		args = append(args, mOrderNo)
 	}
+	if chOrderNo := strings.TrimSpace(in.ChannelOrderNo); chOrderNo != "" {
+		conds = append(conds, "`channel_order_no` = ?")
+		args = append(args, chOrderNo)
+	}
 	if mc := strings.ToUpper(strings.TrimSpace(in.MethodCode)); mc != "" {
 		conds = append(conds, "`method_code` = ?")
 		args = append(args, mc)
 	}
+	if in.HasNotifyStatus {
+		conds = append(conds, "`notify_status` = ?")
+		args = append(args, in.NotifyStatus)
+	}
+	if in.HasLedgerStatus {
+		conds = append(conds, "`ledger_status` = ?")
+		args = append(args, in.LedgerStatus)
+	}
+	if in.TradeMode > 0 {
+		conds = append(conds, "`trade_mode` = ?")
+		args = append(args, in.TradeMode)
+	}
+	if cc := strings.ToUpper(strings.TrimSpace(in.CountryCode)); cc != "" {
+		conds = append(conds, "`country_code` = ?")
+		args = append(args, cc)
+	}
+	if memberID := strings.TrimSpace(in.MemberId); memberID != "" {
+		conds = append(conds, "`member_id` = ?")
+		args = append(args, memberID)
+	}
+	if payerName := strings.TrimSpace(in.PayerName); payerName != "" {
+		conds = append(conds, "`payer_name` = ?")
+		args = append(args, payerName)
+	}
+	if payerEmail := strings.TrimSpace(in.PayerEmail); payerEmail != "" {
+		conds = append(conds, "`payer_email` = ?")
+		args = append(args, payerEmail)
+	}
+	if st, ok := parseQueryTime(in.StartTime); ok {
+		conds = append(conds, "`created_at` >= ?")
+		args = append(args, st)
+	}
+	if et, ok := parseQueryTime(in.EndTime); ok {
+		conds = append(conds, "`created_at` <= ?")
+		args = append(args, et)
+	}
+
 	where := ""
 	if len(conds) > 0 {
 		where = "WHERE " + strings.Join(conds, " AND ")

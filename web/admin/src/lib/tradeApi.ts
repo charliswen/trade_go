@@ -19,6 +19,14 @@ export interface PayinOrderInfo {
   platform_profit?: string;
   settle_amount?: string;
   refunded_amount?: string;
+  disputed_amount?: string;
+  trade_mode?: number;
+  member_id?: string;
+  payer_name?: string;
+  payer_email?: string;
+  client_ip?: string;
+  fee_rule_snapshot?: string;
+  agent_commission?: string;
   channel_code?: string;
   account_code?: string;
   channel_order_no?: string;
@@ -373,17 +381,29 @@ export interface CreateDisputePayload {
 }
 
 export const tradeApi = {
-  // 代收订单
+  // 代收订单（所有查询条件均独立传参，严格服务端分页过滤）
   listPayinOrders: (params?: {
     page?: number;
     page_size?: number;
     merchant_id?: number;
     channel_code?: string;
+    account_code?: string;
     currency?: string;
     status?: number;
+    statuses?: string;
+    notify_status?: number;
+    ledger_status?: number;
+    trade_mode?: number;
+    country_code?: string;
     order_no?: string;
     merchant_order_no?: string;
+    channel_order_no?: string;
     method_code?: string;
+    member_id?: string;
+    payer_name?: string;
+    payer_email?: string;
+    start_time?: string;
+    end_time?: string;
   }) => http<{ total?: number; items?: PayinOrderInfo[] }>('/v1/payin/orders', { query: params }),
   getPayinOrder: (orderNo: string) =>
     http<{ order?: PayinOrderInfo }>(`/v1/payin/orders/${encodeURIComponent(orderNo)}`),
@@ -405,10 +425,15 @@ export const tradeApi = {
   listPayinCreateFails: (params?: {
     page?: number;
     page_size?: number;
+    fail_no?: string;
     merchant_id?: number;
     merchant_order_no?: string;
     channel_code?: string;
     fail_stage?: number;
+    std_error_code?: string;
+    handle_status?: number;
+    start_time?: string;
+    end_time?: string;
   }) =>
     http<{ total?: number; items?: PayinCreateFailInfo[] }>('/v1/payin/create-fails', {
       query: params,

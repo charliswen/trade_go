@@ -66,7 +66,37 @@ func orderToPB(o *model.TPayinOrder) *pb.PayinOrderInfo {
 		ReturnUrl:        o.ReturnUrl,
 		RiskScore:        int32(o.RiskScore),
 		RiskDecision:     int32(o.RiskDecision),
+		DisputedAmount:   o.DisputedAmount.String(),
+		TradeMode:        int32(o.TradeMode),
+		MemberId:         o.MemberId,
+		PayerName:        o.PayerName,
+		PayerEmail:       o.PayerEmail,
+		ClientIp:         o.ClientIp,
+		FeeRuleSnapshot:  o.FeeRuleSnapshot,
+		AgentCommission:  o.AgentCommission.String(),
 	}
+}
+
+// parseQueryTime 兼容 RFC3339、datetime-local 与标准 SQL 时间格式并统一归一化为 UTC。
+func parseQueryTime(raw string) (time.Time, bool) {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return time.Time{}, false
+	}
+	layouts := []string{
+		time.RFC3339Nano,
+		time.RFC3339,
+		"2006-01-02 15:04:05",
+		"2006-01-02T15:04:05",
+		"2006-01-02T15:04",
+		"2006-01-02",
+	}
+	for _, layout := range layouts {
+		if t, err := time.Parse(layout, s); err == nil {
+			return t.UTC(), true
+		}
+	}
+	return time.Time{}, false
 }
 
 func normalizePage(page, pageSize int64) (int64, int64) {

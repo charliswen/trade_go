@@ -31,12 +31,16 @@ func NewListPayinCreateFailsLogic(ctx context.Context, svcCtx *svc.ServiceContex
 	}
 }
 
-// ListPayinCreateFails 按商户、商户单号、通道、失败阶段分页查询 t_payin_create_fail。
+// ListPayinCreateFails 按独立失败编号、商户、商户单号、通道、阶段、错误码、跟进状态与时间区间分页查询 t_payin_create_fail。
 func (l *ListPayinCreateFailsLogic) ListPayinCreateFails(in *pb.ListPayinCreateFailsReq) (*pb.ListPayinCreateFailsResp, error) {
 	page, pageSize := normalizePage(in.Page, in.PageSize)
 
 	var conds []string
 	var args []any
+	if fn := strings.TrimSpace(in.FailNo); fn != "" {
+		conds = append(conds, "`fail_no` = ?")
+		args = append(args, fn)
+	}
 	if in.MerchantId > 0 {
 		conds = append(conds, "`merchant_id` = ?")
 		args = append(args, in.MerchantId)
@@ -52,6 +56,22 @@ func (l *ListPayinCreateFailsLogic) ListPayinCreateFails(in *pb.ListPayinCreateF
 	if in.FailStage > 0 {
 		conds = append(conds, "`fail_stage` = ?")
 		args = append(args, in.FailStage)
+	}
+	if ec := strings.TrimSpace(in.StdErrorCode); ec != "" {
+		conds = append(conds, "`std_error_code` = ?")
+		args = append(args, ec)
+	}
+	if in.HasHandleStatus {
+		conds = append(conds, "`handle_status` = ?")
+		args = append(args, in.HandleStatus)
+	}
+	if st, ok := parseQueryTime(in.StartTime); ok {
+		conds = append(conds, "`created_at` >= ?")
+		args = append(args, st)
+	}
+	if et, ok := parseQueryTime(in.EndTime); ok {
+		conds = append(conds, "`created_at` <= ?")
+		args = append(args, et)
 	}
 	where := ""
 	if len(conds) > 0 {

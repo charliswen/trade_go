@@ -10,12 +10,13 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	"trade_go/app/notify/dispatcher"
 	"trade_go/app/notify/model"
 	"trade_go/app/notify/rpc/internal/svc"
 	"trade_go/app/notify/rpc/pb"
 )
 
-// ListWebhookLogsLogic 负责分页查询某条通知任务或订单的历次 HTTP 投递明细日志。
+// ListWebhookLogsLogic 负责按业务域分页查询某条通知任务或订单的历次 HTTP 投递明细日志。
 type ListWebhookLogsLogic struct {
 	ctx    context.Context
 	svcCtx *svc.ServiceContext
@@ -31,9 +32,23 @@ func NewListWebhookLogsLogic(ctx context.Context, svcCtx *svc.ServiceContext) *L
 	}
 }
 
-// ListWebhookLogs 分页查询 t_notify_webhook_log。
+const webhookLogSelectCols = "`id`,`task_id`,`notify_no`,`order_no`,`merchant_id`,`attempt_no`,`trigger_type`,`operator_id`,`request_url`,`request_headers`,`http_status`,`response_body`,`is_success`,`error_msg`,`cost_ms`,`trace_id`,`created_at`"
+
+// ListWebhookLogs 支持按 biz_domain/biz_type/单号前缀直查代收或代付日志表，未指定域时安全联合查询两表。
 func (l *ListWebhookLogsLogic) ListWebhookLogs(in *pb.ListWebhookLogsReq) (*pb.ListWebhookLogsResp, error) {
 	page, pageSize := normalizePage(in.Page, in.PageSize)
+
+	domain := dispatcher.NormalizeBizDomain(in.BizDomain)
+	if domain == "" && in.BizType > 0 {
+		if d, ok := dispatcher.ResolveDomainByBizType(in.BizType); ok {
+			domain = d
+		} else {
+			return &pb.ListWebhookLogsResp{Total: 0}, nil
+		}
+	}
+	if domain == "" {
+		domain = dispatcher.InferDomainFromRef(in.NotifyNo, in.OrderNo)
+	}
 
 	var conds []string
 	var args []any
@@ -50,25 +65,55 @@ func (l *ListWebhookLogsLogic) ListWebhookLogs(in *pb.ListWebhookLogsReq) (*pb.L
 		where = "WHERE " + strings.Join(conds, " AND ")
 	}
 
-	var total int64
-	if err := l.svcCtx.DB.QueryRowCtx(l.ctx, &total, "SELECT COUNT(1) FROM `t_notify_webhook_log` "+where, args...); err != nil {
-		return nil, status.Errorf(codes.Internal, "count webhook logs: %v", err)
-	}
-	if total == 0 {
-		return &pb.ListWebhookLogsResp{Total: 0}, nil
-	}
-
-	query := fmt.Sprintf("SELECT `id`,`task_id`,`notify_no`,`order_no`,`merchant_id`,`attempt_no`,`trigger_type`,`operator_id`,`request_url`,`request_headers`,`http_status`,`response_body`,`is_success`,`error_msg`,`cost_ms`,`trace_id`,`created_at` FROM `t_notify_webhook_log` %s ORDER BY `id` DESC LIMIT ? OFFSET ?", where)
-	listArgs := append(append([]any{}, args...), pageSize, (page-1)*pageSize)
-	var rows []model.TNotifyWebhookLog
-	if err := l.svcCtx.DB.QueryRowsCtx(l.ctx, &rows, query, listArgs...); err != nil {
-		return nil, status.Errorf(codes.Internal, "list webhook logs: %v", err)
+	var (
+		total int64
+		rows  []model.TNotifyPayinLog // 两张日志表结构完全一致，共用扫描结构体
+	)
+	if domain == dispatcher.BizDomainPayin || domain == dispatcher.BizDomainPayout {
+		table := "`t_notify_payin_log`"
+		if domain == dispatcher.BizDomainPayout {
+			table = "`t_notify_payout_log`"
+		}
+		if err := l.svcCtx.DB.QueryRowCtx(l.ctx, &total, "SELECT COUNT(1) FROM "+table+" "+where, args...); err != nil {
+			return nil, status.Errorf(codes.Internal, "count %s webhook logs: %v", domain, err)
+		}
+		if total == 0 {
+			return &pb.ListWebhookLogsResp{Total: 0}, nil
+		}
+		query := fmt.Sprintf("SELECT %s FROM %s %s ORDER BY `id` DESC LIMIT ? OFFSET ?", webhookLogSelectCols, table, where)
+		listArgs := append(append([]any{}, args...), pageSize, (page-1)*pageSize)
+		if err := l.svcCtx.DB.QueryRowsCtx(l.ctx, &rows, query, listArgs...); err != nil {
+			return nil, status.Errorf(codes.Internal, "list %s webhook logs: %v", domain, err)
+		}
+	} else {
+		var cntPayin, cntPayout int64
+		if err := l.svcCtx.DB.QueryRowCtx(l.ctx, &cntPayin, "SELECT COUNT(1) FROM `t_notify_payin_log` "+where, args...); err != nil {
+			return nil, status.Errorf(codes.Internal, "count payin webhook logs: %v", err)
+		}
+		if err := l.svcCtx.DB.QueryRowCtx(l.ctx, &cntPayout, "SELECT COUNT(1) FROM `t_notify_payout_log` "+where, args...); err != nil {
+			return nil, status.Errorf(codes.Internal, "count payout webhook logs: %v", err)
+		}
+		total = cntPayin + cntPayout
+		if total == 0 {
+			return &pb.ListWebhookLogsResp{Total: 0}, nil
+		}
+		query := fmt.Sprintf(
+			"SELECT %s FROM (SELECT %s FROM `t_notify_payin_log` %s UNION ALL SELECT %s FROM `t_notify_payout_log` %s) AS l ORDER BY l.`created_at` DESC, l.`id` DESC LIMIT ? OFFSET ?",
+			webhookLogSelectCols, webhookLogSelectCols, where, webhookLogSelectCols, where,
+		)
+		listArgs := make([]any, 0, len(args)*2+2)
+		listArgs = append(listArgs, args...)
+		listArgs = append(listArgs, args...)
+		listArgs = append(listArgs, pageSize, (page-1)*pageSize)
+		if err := l.svcCtx.DB.QueryRowsCtx(l.ctx, &rows, query, listArgs...); err != nil {
+			return nil, status.Errorf(codes.Internal, "list combined webhook logs: %v", err)
+		}
 	}
 
 	items := make([]*pb.WebhookLogInfo, 0, len(rows))
 	for _, r := range rows {
 		items = append(items, &pb.WebhookLogInfo{
-			Id:           uint64(r.Id),
+			Id:           r.Id,
 			NotifyNo:     r.NotifyNo,
 			OrderNo:      r.OrderNo,
 			AttemptNo:    uint32(r.AttemptNo),

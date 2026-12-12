@@ -75,7 +75,9 @@ message ListWebhookTasksReq {
   uint64 merchant_id = 3;
   string order_no = 4;
   int32 status = 5;
-  string notify_no = 6; // 可选：按通知单号精确筛选
+  string notify_no = 6;   // 可选：按通知单号精确筛选
+  int32 biz_type = 7;     // 可选：按具体业务类型筛选（1:代收 2:代付 3:退款 4:预拒付 5:正式拒付）
+  string biz_domain = 8;  // 可选：按物理分表域筛选（"payin" / "payout" / 空串查全部）
 }
 
 message ListWebhookTasksResp {
@@ -103,6 +105,8 @@ message ListWebhookLogsReq {
   int64 page_size = 2;
   string notify_no = 3;
   string order_no = 4;
+  int32 biz_type = 5;     // 可选：按业务类型定位分表（1/3/4/5->代收域；2->代付域）
+  string biz_domain = 6;  // 可选：按物理分表域筛选（"payin" / "payout" / 空串自动识别或联合查）
 }
 
 message ListWebhookLogsResp {

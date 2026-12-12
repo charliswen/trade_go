@@ -35,6 +35,7 @@ func main() {
 	if c.Webhook.RetryIntervalSeconds > 0 {
 		interval := time.Duration(c.Webhook.RetryIntervalSeconds) * time.Second
 		batchSize := c.Webhook.RetryBatchSize
+		// 代收域与代付域分别独立调度阶梯重试，互不阻塞
 		go func() {
 			ticker := time.NewTicker(interval)
 			defer ticker.Stop()
@@ -43,7 +44,19 @@ func main() {
 				case <-retryCtx.Done():
 					return
 				case <-ticker.C:
-					logic.RunRetryBatch(retryCtx, svcCtx, batchSize)
+					logic.RunPayinRetryBatch(retryCtx, svcCtx, batchSize)
+				}
+			}
+		}()
+		go func() {
+			ticker := time.NewTicker(interval)
+			defer ticker.Stop()
+			for {
+				select {
+				case <-retryCtx.Done():
+					return
+				case <-ticker.C:
+					logic.RunPayoutRetryBatch(retryCtx, svcCtx, batchSize)
 				}
 			}
 		}()

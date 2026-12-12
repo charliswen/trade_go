@@ -632,7 +632,9 @@ type ListWebhookTasksReq struct {
 	MerchantId    uint64                 `protobuf:"varint,3,opt,name=merchant_id,json=merchantId,proto3" json:"merchant_id,omitempty"`
 	OrderNo       string                 `protobuf:"bytes,4,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"`
 	Status        int32                  `protobuf:"varint,5,opt,name=status,proto3" json:"status,omitempty"`
-	NotifyNo      string                 `protobuf:"bytes,6,opt,name=notify_no,json=notifyNo,proto3" json:"notify_no,omitempty"` // 可选：按通知单号精确筛选
+	NotifyNo      string                 `protobuf:"bytes,6,opt,name=notify_no,json=notifyNo,proto3" json:"notify_no,omitempty"`    // 可选：按通知单号精确筛选
+	BizType       int32                  `protobuf:"varint,7,opt,name=biz_type,json=bizType,proto3" json:"biz_type,omitempty"`      // 可选：按具体业务类型筛选（1:代收 2:代付 3:退款 4:预拒付 5:正式拒付）
+	BizDomain     string                 `protobuf:"bytes,8,opt,name=biz_domain,json=bizDomain,proto3" json:"biz_domain,omitempty"` // 可选：按物理分表域筛选（"payin" / "payout" / 空串查全部）
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -705,6 +707,20 @@ func (x *ListWebhookTasksReq) GetStatus() int32 {
 func (x *ListWebhookTasksReq) GetNotifyNo() string {
 	if x != nil {
 		return x.NotifyNo
+	}
+	return ""
+}
+
+func (x *ListWebhookTasksReq) GetBizType() int32 {
+	if x != nil {
+		return x.BizType
+	}
+	return 0
+}
+
+func (x *ListWebhookTasksReq) GetBizDomain() string {
+	if x != nil {
+		return x.BizDomain
 	}
 	return ""
 }
@@ -892,6 +908,8 @@ type ListWebhookLogsReq struct {
 	PageSize      int64                  `protobuf:"varint,2,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
 	NotifyNo      string                 `protobuf:"bytes,3,opt,name=notify_no,json=notifyNo,proto3" json:"notify_no,omitempty"`
 	OrderNo       string                 `protobuf:"bytes,4,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"`
+	BizType       int32                  `protobuf:"varint,5,opt,name=biz_type,json=bizType,proto3" json:"biz_type,omitempty"`      // 可选：按业务类型定位分表（1/3/4/5->代收域；2->代付域）
+	BizDomain     string                 `protobuf:"bytes,6,opt,name=biz_domain,json=bizDomain,proto3" json:"biz_domain,omitempty"` // 可选：按物理分表域筛选（"payin" / "payout" / 空串自动识别或联合查）
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -950,6 +968,20 @@ func (x *ListWebhookLogsReq) GetNotifyNo() string {
 func (x *ListWebhookLogsReq) GetOrderNo() string {
 	if x != nil {
 		return x.OrderNo
+	}
+	return ""
+}
+
+func (x *ListWebhookLogsReq) GetBizType() int32 {
+	if x != nil {
+		return x.BizType
+	}
+	return 0
+}
+
+func (x *ListWebhookLogsReq) GetBizDomain() string {
+	if x != nil {
+		return x.BizDomain
 	}
 	return ""
 }
@@ -1080,7 +1112,7 @@ const file_app_notify_rpc_notify_proto_rawDesc = "" +
 	"httpStatus\x12\x1d\n" +
 	"\n" +
 	"is_success\x18\x03 \x01(\bR\tisSuccess\x12#\n" +
-	"\rresponse_body\x18\x04 \x01(\tR\fresponseBody\"\xb7\x01\n" +
+	"\rresponse_body\x18\x04 \x01(\tR\fresponseBody\"\xf1\x01\n" +
 	"\x13ListWebhookTasksReq\x12\x12\n" +
 	"\x04page\x18\x01 \x01(\x03R\x04page\x12\x1b\n" +
 	"\tpage_size\x18\x02 \x01(\x03R\bpageSize\x12\x1f\n" +
@@ -1088,7 +1120,10 @@ const file_app_notify_rpc_notify_proto_rawDesc = "" +
 	"merchantId\x12\x19\n" +
 	"\border_no\x18\x04 \x01(\tR\aorderNo\x12\x16\n" +
 	"\x06status\x18\x05 \x01(\x05R\x06status\x12\x1b\n" +
-	"\tnotify_no\x18\x06 \x01(\tR\bnotifyNo\"[\n" +
+	"\tnotify_no\x18\x06 \x01(\tR\bnotifyNo\x12\x19\n" +
+	"\bbiz_type\x18\a \x01(\x05R\abizType\x12\x1d\n" +
+	"\n" +
+	"biz_domain\x18\b \x01(\tR\tbizDomain\"[\n" +
 	"\x14ListWebhookTasksResp\x12\x14\n" +
 	"\x05total\x18\x01 \x01(\x03R\x05total\x12-\n" +
 	"\x05items\x18\x02 \x03(\v2\x17.notify.WebhookTaskInfoR\x05items\"\xd4\x02\n" +
@@ -1108,12 +1143,15 @@ const file_app_notify_rpc_notify_proto_rawDesc = "" +
 	"\acost_ms\x18\n" +
 	" \x01(\rR\x06costMs\x12\x1d\n" +
 	"\n" +
-	"created_at\x18\v \x01(\tR\tcreatedAt\"}\n" +
+	"created_at\x18\v \x01(\tR\tcreatedAt\"\xb7\x01\n" +
 	"\x12ListWebhookLogsReq\x12\x12\n" +
 	"\x04page\x18\x01 \x01(\x03R\x04page\x12\x1b\n" +
 	"\tpage_size\x18\x02 \x01(\x03R\bpageSize\x12\x1b\n" +
 	"\tnotify_no\x18\x03 \x01(\tR\bnotifyNo\x12\x19\n" +
-	"\border_no\x18\x04 \x01(\tR\aorderNo\"Y\n" +
+	"\border_no\x18\x04 \x01(\tR\aorderNo\x12\x19\n" +
+	"\bbiz_type\x18\x05 \x01(\x05R\abizType\x12\x1d\n" +
+	"\n" +
+	"biz_domain\x18\x06 \x01(\tR\tbizDomain\"Y\n" +
 	"\x13ListWebhookLogsResp\x12\x14\n" +
 	"\x05total\x18\x01 \x01(\x03R\x05total\x12,\n" +
 	"\x05items\x18\x02 \x03(\v2\x16.notify.WebhookLogInfoR\x05items2\x81\x03\n" +

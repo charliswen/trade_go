@@ -96,7 +96,7 @@ func (l *SendMockCallbackLogic) SendMockCallback(in *pb.SendMockCallbackReq) (*p
 
 	_, err := l.svcCtx.MockLogModel.Insert(l.ctx, &model.TNotifyMockLog{
 		MockNo:         mockNo,
-		MerchantId:     int64(in.MerchantId),
+		MerchantId:     in.MerchantId,
 		BizType:        int64(in.BizType),
 		MockOrderNo:    mockOrderNo,
 		MockStatus:     mockStatus,
@@ -106,8 +106,8 @@ func (l *SendMockCallbackLogic) SendMockCallback(in *pb.SendMockCallbackReq) (*p
 		ResponseBody:   sql.NullString{String: res.ResponseBody, Valid: res.ResponseBody != ""},
 		IsSuccess:      isSucc,
 		ErrorMsg:       truncateStr(res.ErrorMsg, 500),
-		CostMs:         maxInt64(res.CostMs, 0),
-		OperatorId:     int64(in.OperatorId),
+		CostMs:         uint64(maxInt64(res.CostMs, 0)),
+		OperatorId:     in.OperatorId,
 		OperatorSource: int64(opSource),
 		ClientIp:       strings.TrimSpace(in.ClientIp),
 		Reason:         truncateStr(strings.TrimSpace(in.Reason), 250),

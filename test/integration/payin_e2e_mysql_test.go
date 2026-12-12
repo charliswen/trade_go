@@ -97,12 +97,12 @@ func TestPayinEndToEndFullChainWithMySQL(t *testing.T) {
 
 	var createdMerchantID uint64
 	cleanup := func() {
-		_, _ = dbNotify.Exec("DELETE FROM t_notify_webhook_log WHERE order_no LIKE 'PI%' OR order_no LIKE 'RF%'")
-		_, _ = dbNotify.Exec("DELETE FROM t_notify_webhook_task WHERE merchant_order_no LIKE 'MORD_E2E_%'")
+		_, _ = dbNotify.Exec("DELETE FROM t_notify_payin_log WHERE order_no LIKE 'PI%' OR order_no LIKE 'RF%'")
+		_, _ = dbNotify.Exec("DELETE FROM t_notify_payin_task WHERE merchant_order_no LIKE 'MORD_E2E_%'")
 		_, _ = dbNotify.Exec("DELETE FROM t_notify_mock_log WHERE mock_order_no LIKE 'MOCK_E2E_%'")
 		if createdMerchantID > 0 {
-			_, _ = dbNotify.Exec("DELETE FROM t_notify_webhook_task WHERE merchant_id = ?", createdMerchantID)
-			_, _ = dbNotify.Exec("DELETE FROM t_notify_webhook_log WHERE merchant_id = ?", createdMerchantID)
+			_, _ = dbNotify.Exec("DELETE FROM t_notify_payin_task WHERE merchant_id = ?", createdMerchantID)
+			_, _ = dbNotify.Exec("DELETE FROM t_notify_payin_log WHERE merchant_id = ?", createdMerchantID)
 			_, _ = dbNotify.Exec("DELETE FROM t_notify_mock_log WHERE merchant_id = ?", createdMerchantID)
 			_, _ = dbPayin.Exec("DELETE FROM t_payin_case_timeline WHERE merchant_id = ?", createdMerchantID)
 			_, _ = dbPayin.Exec("DELETE FROM t_payin_refund WHERE merchant_id = ?", createdMerchantID)

@@ -94,8 +94,10 @@ func TestFoundationServicesE2EWithMySQL(t *testing.T) {
 	cleanup := func() {
 		if createdMerchantID > 0 {
 			_, _ = dbNotify.Exec("DELETE FROM t_notify_mock_log WHERE merchant_id = ?", createdMerchantID)
-			_, _ = dbNotify.Exec("DELETE FROM t_notify_webhook_log WHERE merchant_id = ?", createdMerchantID)
-			_, _ = dbNotify.Exec("DELETE FROM t_notify_webhook_task WHERE merchant_id = ?", createdMerchantID)
+			_, _ = dbNotify.Exec("DELETE FROM t_notify_payin_log WHERE merchant_id = ?", createdMerchantID)
+			_, _ = dbNotify.Exec("DELETE FROM t_notify_payin_task WHERE merchant_id = ?", createdMerchantID)
+			_, _ = dbNotify.Exec("DELETE FROM t_notify_payout_log WHERE merchant_id = ?", createdMerchantID)
+			_, _ = dbNotify.Exec("DELETE FROM t_notify_payout_task WHERE merchant_id = ?", createdMerchantID)
 			cleanMerchantLedgerRows(dbLedger, createdMerchantID)
 			_, _ = dbLedger.Exec("DELETE FROM t_outbox_event WHERE event_key LIKE ?", "FND_FUND_"+runTag+"%")
 			_, _ = dbMerchant.Exec("DELETE FROM t_log_merchant_login WHERE merchant_id = ?", createdMerchantID)

@@ -31,10 +31,10 @@ var (
 type (
 	tNotifyMockLogModel interface {
 		Insert(ctx context.Context, data *TNotifyMockLog) (sql.Result, error)
-		FindOne(ctx context.Context, id int64) (*TNotifyMockLog, error)
+		FindOne(ctx context.Context, id uint64) (*TNotifyMockLog, error)
 		FindOneByMockNo(ctx context.Context, mockNo string) (*TNotifyMockLog, error)
 		Update(ctx context.Context, data *TNotifyMockLog) error
-		Delete(ctx context.Context, id int64) error
+		Delete(ctx context.Context, id uint64) error
 	}
 
 	defaultTNotifyMockLogModel struct {
@@ -43,9 +43,9 @@ type (
 	}
 
 	TNotifyMockLog struct {
-		Id             int64          `db:"id"`              // 记录ID
+		Id             uint64         `db:"id"`              // 记录ID
 		MockNo         string         `db:"mock_no"`         // 模拟回调唯一编号(如 MK+yyMMdd+序列)
-		MerchantId     int64          `db:"merchant_id"`     // 目标商户ID
+		MerchantId     uint64         `db:"merchant_id"`     // 目标商户ID
 		BizType        int64          `db:"biz_type"`        // 模拟业务类型(1:代收; 2:代付; 3:退款; 4:拒付)
 		MockOrderNo    string         `db:"mock_order_no"`   // 模拟/测试单号(仅作测试展示, 非真实入账依据)
 		MockStatus     string         `db:"mock_status"`     // 模拟通知状态(如 SUCCESS/FAILED/PARTIAL_SUCCESS)
@@ -55,8 +55,8 @@ type (
 		ResponseBody   sql.NullString `db:"response_body"`   // 目标返回内容摘要(截断脱敏)
 		IsSuccess      int64          `db:"is_success"`      // 是否收到目标确认(0:否; 1:是)
 		ErrorMsg       string         `db:"error_msg"`       // 错误信息
-		CostMs         int64          `db:"cost_ms"`         // 请求耗时(毫秒)
-		OperatorId     int64          `db:"operator_id"`     // 发起运营ID(或商户测试用户ID)
+		CostMs         uint64         `db:"cost_ms"`         // 请求耗时(毫秒)
+		OperatorId     uint64         `db:"operator_id"`     // 发起运营ID(或商户测试用户ID)
 		OperatorSource int64          `db:"operator_source"` // 发起来源(1:运营后台; 2:商户沙箱门户)
 		ClientIp       string         `db:"client_ip"`       // 发起人IP
 		Reason         string         `db:"reason"`          // 联调测试说明
@@ -71,7 +71,7 @@ func newTNotifyMockLogModel(conn sqlx.SqlConn, c cache.CacheConf, opts ...cache.
 	}
 }
 
-func (m *defaultTNotifyMockLogModel) Delete(ctx context.Context, id int64) error {
+func (m *defaultTNotifyMockLogModel) Delete(ctx context.Context, id uint64) error {
 	data, err := m.FindOne(ctx, id)
 	if err != nil {
 		return err
@@ -86,7 +86,7 @@ func (m *defaultTNotifyMockLogModel) Delete(ctx context.Context, id int64) error
 	return err
 }
 
-func (m *defaultTNotifyMockLogModel) FindOne(ctx context.Context, id int64) (*TNotifyMockLog, error) {
+func (m *defaultTNotifyMockLogModel) FindOne(ctx context.Context, id uint64) (*TNotifyMockLog, error) {
 	tNotifyMockLogIdKey := fmt.Sprintf("%s%v", cacheTNotifyMockLogIdPrefix, id)
 	var resp TNotifyMockLog
 	err := m.QueryRowCtx(ctx, &resp, tNotifyMockLogIdKey, func(ctx context.Context, conn sqlx.SqlConn, v any) error {

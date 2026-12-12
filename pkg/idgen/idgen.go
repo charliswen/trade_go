@@ -23,7 +23,9 @@ const (
 	PrefixCommissionStatement = "CS" // 代理/介绍人周期返佣结算单
 	PrefixRiskEval            = "RK" // 风控评估流水
 	PrefixRiskAlert           = "AL" // 运营预警事件
-	PrefixNotifyWebhook       = "NT" // 商户 Webhook 通知任务
+	PrefixNotifyWebhook       = "NT" // 商户 Webhook 通知任务（历史兼容前缀）
+	PrefixNotifyPayin         = "NI" // 代收域（代收/退款/预拒付/拒付）商户 Webhook 通知任务
+	PrefixNotifyPayout        = "NO" // 代付域（代付）商户 Webhook 通知任务
 	PrefixNotifyMock          = "MK" // 授权测试模拟回调
 	PrefixNotifyIM            = "IM" // IM 群消息投递
 	PrefixIMCommand           = "IC" // IM 群指令与审批流水

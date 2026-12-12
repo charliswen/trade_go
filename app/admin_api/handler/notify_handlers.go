@@ -31,7 +31,10 @@ func listWebhookTasksHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 			PageSize:   parseInt64(q.Get("page_size"), 20),
 			MerchantId: uint64(parseInt64(q.Get("merchant_id"), 0)),
 			OrderNo:    q.Get("order_no"),
+			NotifyNo:   q.Get("notify_no"),
 			Status:     int32(parseInt64(q.Get("status"), 0)),
+			BizType:    int32(parseInt64(q.Get("biz_type"), 0)),
+			BizDomain:  q.Get("biz_domain"),
 		})
 		if err != nil {
 			errx.WriteError(w, r, errx.Internal("failed to list webhook tasks", err))
@@ -46,10 +49,12 @@ func listWebhookLogsHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
 		resp, err := svcCtx.NotifyRpc.ListWebhookLogs(r.Context(), &notifypb.ListWebhookLogsReq{
-			Page:     parseInt64(q.Get("page"), 1),
-			PageSize: parseInt64(q.Get("page_size"), 20),
-			NotifyNo: q.Get("notify_no"),
-			OrderNo:  q.Get("order_no"),
+			Page:      parseInt64(q.Get("page"), 1),
+			PageSize:  parseInt64(q.Get("page_size"), 20),
+			NotifyNo:  q.Get("notify_no"),
+			OrderNo:   q.Get("order_no"),
+			BizType:   int32(parseInt64(q.Get("biz_type"), 0)),
+			BizDomain: q.Get("biz_domain"),
 		})
 		if err != nil {
 			errx.WriteError(w, r, errx.Internal("failed to list webhook logs", err))

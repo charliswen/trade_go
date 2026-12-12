@@ -31,10 +31,10 @@ var (
 type (
 	tOutboxEventModel interface {
 		Insert(ctx context.Context, data *TOutboxEvent) (sql.Result, error)
-		FindOne(ctx context.Context, id int64) (*TOutboxEvent, error)
+		FindOne(ctx context.Context, id uint64) (*TOutboxEvent, error)
 		FindOneByEventId(ctx context.Context, eventId string) (*TOutboxEvent, error)
 		Update(ctx context.Context, data *TOutboxEvent) error
-		Delete(ctx context.Context, id int64) error
+		Delete(ctx context.Context, id uint64) error
 	}
 
 	defaultTOutboxEventModel struct {
@@ -43,13 +43,13 @@ type (
 	}
 
 	TOutboxEvent struct {
-		Id          int64          `db:"id"`            // 主键ID
+		Id          uint64         `db:"id"`            // 主键ID
 		EventId     string         `db:"event_id"`      // 全局唯一事件ID
 		Topic       string         `db:"topic"`         // Kafka Topic
 		EventKey    string         `db:"event_key"`     // 分区路由Key(如notify_no/mock_no)
 		Payload     sql.NullString `db:"payload"`       // 事件消息体(JSON)
 		Status      int64          `db:"status"`        // 状态(1:待投递; 2:已投递; 3:死信)
-		RetryCount  int64          `db:"retry_count"`   // 已重试次数
+		RetryCount  uint64         `db:"retry_count"`   // 已重试次数
 		NextRetryAt time.Time      `db:"next_retry_at"` // 下次重试时间(UTC)
 		LastError   sql.NullString `db:"last_error"`    // 最近一次投递错误信息
 		CreatedAt   time.Time      `db:"created_at"`    // 创建时间(UTC)
@@ -64,7 +64,7 @@ func newTOutboxEventModel(conn sqlx.SqlConn, c cache.CacheConf, opts ...cache.Op
 	}
 }
 
-func (m *defaultTOutboxEventModel) Delete(ctx context.Context, id int64) error {
+func (m *defaultTOutboxEventModel) Delete(ctx context.Context, id uint64) error {
 	data, err := m.FindOne(ctx, id)
 	if err != nil {
 		return err
@@ -79,7 +79,7 @@ func (m *defaultTOutboxEventModel) Delete(ctx context.Context, id int64) error {
 	return err
 }
 
-func (m *defaultTOutboxEventModel) FindOne(ctx context.Context, id int64) (*TOutboxEvent, error) {
+func (m *defaultTOutboxEventModel) FindOne(ctx context.Context, id uint64) (*TOutboxEvent, error) {
 	tOutboxEventIdKey := fmt.Sprintf("%s%v", cacheTOutboxEventIdPrefix, id)
 	var resp TOutboxEvent
 	err := m.QueryRowCtx(ctx, &resp, tOutboxEventIdKey, func(ctx context.Context, conn sqlx.SqlConn, v any) error {

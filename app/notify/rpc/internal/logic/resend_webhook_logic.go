@@ -30,21 +30,21 @@ func NewResendWebhookLogic(ctx context.Context, svcCtx *svc.ServiceContext) *Res
 	}
 }
 
-// ResendWebhook 根据 notify_no 查找历史任务并立即执行一次人工补发，记录独立投递日志与补发次数。
+// ResendWebhook 根据 notify_no 自动路由到代收域或代付域任务表，立即执行一次人工补发并记录对应投递日志。
 func (l *ResendWebhookLogic) ResendWebhook(in *pb.ResendWebhookReq) (*pb.ResendWebhookResp, error) {
 	notifyNo := strings.TrimSpace(in.NotifyNo)
 	if notifyNo == "" {
 		return nil, status.Error(codes.InvalidArgument, "notify_no is required")
 	}
 
-	task, err := l.svcCtx.WebhookTaskModel.FindOneByNotifyNo(l.ctx, notifyNo)
+	task, err := findTaskByNotifyNo(l.ctx, l.svcCtx, notifyNo)
 	if err != nil {
 		if errors.Is(err, model.ErrNotFound) {
 			return nil, status.Errorf(codes.NotFound, "webhook task %q not found", notifyNo)
 		}
 		return nil, status.Errorf(codes.Internal, "query webhook task: %v", err)
 	}
-	if in.MerchantId > 0 && uint64(task.MerchantId) != in.MerchantId {
+	if in.MerchantId > 0 && task.MerchantId != in.MerchantId {
 		// 严格按商户归属隔离，不泄露他人通知任务存在性
 		return nil, status.Errorf(codes.NotFound, "webhook task %q not found", notifyNo)
 	}

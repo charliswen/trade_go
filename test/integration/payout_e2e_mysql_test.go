@@ -97,8 +97,8 @@ func TestPayoutEndToEndFullChainWithMySQL(t *testing.T) {
 	var createdMerchantID uint64
 	cleanup := func() {
 		if createdMerchantID > 0 {
-			_, _ = dbNotify.Exec("DELETE FROM t_notify_webhook_log WHERE merchant_id = ?", createdMerchantID)
-			_, _ = dbNotify.Exec("DELETE FROM t_notify_webhook_task WHERE merchant_id = ?", createdMerchantID)
+			_, _ = dbNotify.Exec("DELETE FROM t_notify_payout_log WHERE merchant_id = ?", createdMerchantID)
+			_, _ = dbNotify.Exec("DELETE FROM t_notify_payout_task WHERE merchant_id = ?", createdMerchantID)
 			_, _ = dbPayout.Exec("DELETE FROM t_payout_partial_refund WHERE merchant_id = ?", createdMerchantID)
 			_, _ = dbPayout.Exec("DELETE FROM t_payout_confirm WHERE merchant_id = ?", createdMerchantID)
 			_, _ = dbPayout.Exec("DELETE FROM t_payout_order_log WHERE merchant_id = ?", createdMerchantID)

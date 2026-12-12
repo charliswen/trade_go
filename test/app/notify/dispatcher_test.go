@@ -160,3 +160,50 @@ func TestNotifyDispatcherRSA2AndSSRFGuard(t *testing.T) {
 		t.Fatalf("expected zero HTTP calls for SSRF urls, got %d extra calls", called-prevCalled)
 	}
 }
+
+// TestResolveAndInferNotifyDomain 验证代收域与代付域物理分表路由规则：
+// 代收/退款/预拒付/正式拒付归入 payin，代付归入 payout，提现（biz_type=6）不支持异步回调。
+func TestResolveAndInferNotifyDomain(t *testing.T) {
+	payinTypes := []int32{
+		dispatcher.BizTypePayin,
+		dispatcher.BizTypeRefund,
+		dispatcher.BizTypePreDispute,
+		dispatcher.BizTypeDispute,
+	}
+	for _, bt := range payinTypes {
+		dom, ok := dispatcher.ResolveDomainByBizType(bt)
+		if !ok || dom != dispatcher.BizDomainPayin {
+			t.Fatalf("expected biz_type=%d -> payin, got (%q, %v)", bt, dom, ok)
+		}
+	}
+
+	if dom, ok := dispatcher.ResolveDomainByBizType(dispatcher.BizTypePayout); !ok || dom != dispatcher.BizDomainPayout {
+		t.Fatalf("expected biz_type=2 -> payout, got (%q, %v)", dom, ok)
+	}
+	for _, invalid := range []int32{0, 6, 99} {
+		if dom, ok := dispatcher.ResolveDomainByBizType(invalid); ok || dom != "" {
+			t.Fatalf("expected unsupported biz_type=%d rejected, got (%q, %v)", invalid, dom, ok)
+		}
+	}
+
+	cases := []struct {
+		notifyNo string
+		orderNo  string
+		want     string
+	}{
+		{"NI2612120001", "", dispatcher.BizDomainPayin},
+		{"NO2612120001", "", dispatcher.BizDomainPayout},
+		{"", "PI2612120001", dispatcher.BizDomainPayin},
+		{"", "RF2612120001", dispatcher.BizDomainPayin},
+		{"", "PD2612120001", dispatcher.BizDomainPayin},
+		{"", "CB2612120001", dispatcher.BizDomainPayin},
+		{"", "PO2612120001", dispatcher.BizDomainPayout},
+		{"NT2612120001", "", ""},
+		{"", "", ""},
+	}
+	for _, tc := range cases {
+		if got := dispatcher.InferDomainFromRef(tc.notifyNo, tc.orderNo); got != tc.want {
+			t.Fatalf("InferDomainFromRef(%q, %q) = %q, want %q", tc.notifyNo, tc.orderNo, got, tc.want)
+		}
+	}
+}

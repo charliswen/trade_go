@@ -11354,6 +11354,1338 @@ func (x *RunDueReservesResp) GetTotalReleasedAmount() string {
 	return ""
 }
 
+// 复式凭证主单与关联分录借贷平衡核验
+type LedgerJournalInfo struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            uint64                 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	JournalNo     string                 `protobuf:"bytes,2,opt,name=journal_no,json=journalNo,proto3" json:"journal_no,omitempty"`
+	BizType       string                 `protobuf:"bytes,3,opt,name=biz_type,json=bizType,proto3" json:"biz_type,omitempty"`
+	BizNo         string                 `protobuf:"bytes,4,opt,name=biz_no,json=bizNo,proto3" json:"biz_no,omitempty"`
+	SubSeq        uint32                 `protobuf:"varint,5,opt,name=sub_seq,json=subSeq,proto3" json:"sub_seq,omitempty"`
+	MerchantId    uint64                 `protobuf:"varint,6,opt,name=merchant_id,json=merchantId,proto3" json:"merchant_id,omitempty"`
+	Currency      string                 `protobuf:"bytes,7,opt,name=currency,proto3" json:"currency,omitempty"`
+	TotalAmount   string                 `protobuf:"bytes,8,opt,name=total_amount,json=totalAmount,proto3" json:"total_amount,omitempty"`
+	Status        int32                  `protobuf:"varint,9,opt,name=status,proto3" json:"status,omitempty"`
+	OperatorType  int32                  `protobuf:"varint,10,opt,name=operator_type,json=operatorType,proto3" json:"operator_type,omitempty"`
+	OperatorId    uint64                 `protobuf:"varint,11,opt,name=operator_id,json=operatorId,proto3" json:"operator_id,omitempty"`
+	Remark        string                 `protobuf:"bytes,12,opt,name=remark,proto3" json:"remark,omitempty"`
+	PostedAt      string                 `protobuf:"bytes,13,opt,name=posted_at,json=postedAt,proto3" json:"posted_at,omitempty"`
+	CreatedAt     string                 `protobuf:"bytes,14,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LedgerJournalInfo) Reset() {
+	*x = LedgerJournalInfo{}
+	mi := &file_app_ledger_rpc_ledger_proto_msgTypes[122]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LedgerJournalInfo) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LedgerJournalInfo) ProtoMessage() {}
+
+func (x *LedgerJournalInfo) ProtoReflect() protoreflect.Message {
+	mi := &file_app_ledger_rpc_ledger_proto_msgTypes[122]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LedgerJournalInfo.ProtoReflect.Descriptor instead.
+func (*LedgerJournalInfo) Descriptor() ([]byte, []int) {
+	return file_app_ledger_rpc_ledger_proto_rawDescGZIP(), []int{122}
+}
+
+func (x *LedgerJournalInfo) GetId() uint64 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+func (x *LedgerJournalInfo) GetJournalNo() string {
+	if x != nil {
+		return x.JournalNo
+	}
+	return ""
+}
+
+func (x *LedgerJournalInfo) GetBizType() string {
+	if x != nil {
+		return x.BizType
+	}
+	return ""
+}
+
+func (x *LedgerJournalInfo) GetBizNo() string {
+	if x != nil {
+		return x.BizNo
+	}
+	return ""
+}
+
+func (x *LedgerJournalInfo) GetSubSeq() uint32 {
+	if x != nil {
+		return x.SubSeq
+	}
+	return 0
+}
+
+func (x *LedgerJournalInfo) GetMerchantId() uint64 {
+	if x != nil {
+		return x.MerchantId
+	}
+	return 0
+}
+
+func (x *LedgerJournalInfo) GetCurrency() string {
+	if x != nil {
+		return x.Currency
+	}
+	return ""
+}
+
+func (x *LedgerJournalInfo) GetTotalAmount() string {
+	if x != nil {
+		return x.TotalAmount
+	}
+	return ""
+}
+
+func (x *LedgerJournalInfo) GetStatus() int32 {
+	if x != nil {
+		return x.Status
+	}
+	return 0
+}
+
+func (x *LedgerJournalInfo) GetOperatorType() int32 {
+	if x != nil {
+		return x.OperatorType
+	}
+	return 0
+}
+
+func (x *LedgerJournalInfo) GetOperatorId() uint64 {
+	if x != nil {
+		return x.OperatorId
+	}
+	return 0
+}
+
+func (x *LedgerJournalInfo) GetRemark() string {
+	if x != nil {
+		return x.Remark
+	}
+	return ""
+}
+
+func (x *LedgerJournalInfo) GetPostedAt() string {
+	if x != nil {
+		return x.PostedAt
+	}
+	return ""
+}
+
+func (x *LedgerJournalInfo) GetCreatedAt() string {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return ""
+}
+
+type GetLedgerJournalReq struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	JournalNo     string                 `protobuf:"bytes,1,opt,name=journal_no,json=journalNo,proto3" json:"journal_no,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetLedgerJournalReq) Reset() {
+	*x = GetLedgerJournalReq{}
+	mi := &file_app_ledger_rpc_ledger_proto_msgTypes[123]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetLedgerJournalReq) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetLedgerJournalReq) ProtoMessage() {}
+
+func (x *GetLedgerJournalReq) ProtoReflect() protoreflect.Message {
+	mi := &file_app_ledger_rpc_ledger_proto_msgTypes[123]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetLedgerJournalReq.ProtoReflect.Descriptor instead.
+func (*GetLedgerJournalReq) Descriptor() ([]byte, []int) {
+	return file_app_ledger_rpc_ledger_proto_rawDescGZIP(), []int{123}
+}
+
+func (x *GetLedgerJournalReq) GetJournalNo() string {
+	if x != nil {
+		return x.JournalNo
+	}
+	return ""
+}
+
+type GetLedgerJournalResp struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Journal       *LedgerJournalInfo     `protobuf:"bytes,1,opt,name=journal,proto3" json:"journal,omitempty"`
+	Entries       []*LedgerEntryInfo     `protobuf:"bytes,2,rep,name=entries,proto3" json:"entries,omitempty"`
+	Balanced      bool                   `protobuf:"varint,3,opt,name=balanced,proto3" json:"balanced,omitempty"`
+	CreditTotal   string                 `protobuf:"bytes,4,opt,name=credit_total,json=creditTotal,proto3" json:"credit_total,omitempty"`
+	DebitTotal    string                 `protobuf:"bytes,5,opt,name=debit_total,json=debitTotal,proto3" json:"debit_total,omitempty"`
+	NetCustodySum string                 `protobuf:"bytes,6,opt,name=net_custody_sum,json=netCustodySum,proto3" json:"net_custody_sum,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetLedgerJournalResp) Reset() {
+	*x = GetLedgerJournalResp{}
+	mi := &file_app_ledger_rpc_ledger_proto_msgTypes[124]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetLedgerJournalResp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetLedgerJournalResp) ProtoMessage() {}
+
+func (x *GetLedgerJournalResp) ProtoReflect() protoreflect.Message {
+	mi := &file_app_ledger_rpc_ledger_proto_msgTypes[124]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetLedgerJournalResp.ProtoReflect.Descriptor instead.
+func (*GetLedgerJournalResp) Descriptor() ([]byte, []int) {
+	return file_app_ledger_rpc_ledger_proto_rawDescGZIP(), []int{124}
+}
+
+func (x *GetLedgerJournalResp) GetJournal() *LedgerJournalInfo {
+	if x != nil {
+		return x.Journal
+	}
+	return nil
+}
+
+func (x *GetLedgerJournalResp) GetEntries() []*LedgerEntryInfo {
+	if x != nil {
+		return x.Entries
+	}
+	return nil
+}
+
+func (x *GetLedgerJournalResp) GetBalanced() bool {
+	if x != nil {
+		return x.Balanced
+	}
+	return false
+}
+
+func (x *GetLedgerJournalResp) GetCreditTotal() string {
+	if x != nil {
+		return x.CreditTotal
+	}
+	return ""
+}
+
+func (x *GetLedgerJournalResp) GetDebitTotal() string {
+	if x != nil {
+		return x.DebitTotal
+	}
+	return ""
+}
+
+func (x *GetLedgerJournalResp) GetNetCustodySum() string {
+	if x != nil {
+		return x.NetCustodySum
+	}
+	return ""
+}
+
+// 全平台多币种六池余额汇总与日终试算平衡核验
+type CurrencyTrialBalanceItem struct {
+	state                  protoimpl.MessageState `protogen:"open.v1"`
+	Currency               string                 `protobuf:"bytes,1,opt,name=currency,proto3" json:"currency,omitempty"`
+	AccountCount           uint64                 `protobuf:"varint,2,opt,name=account_count,json=accountCount,proto3" json:"account_count,omitempty"`
+	MerchantAvailable      string                 `protobuf:"bytes,3,opt,name=merchant_available,json=merchantAvailable,proto3" json:"merchant_available,omitempty"`
+	MerchantPending        string                 `protobuf:"bytes,4,opt,name=merchant_pending,json=merchantPending,proto3" json:"merchant_pending,omitempty"`
+	MerchantFrozen         string                 `protobuf:"bytes,5,opt,name=merchant_frozen,json=merchantFrozen,proto3" json:"merchant_frozen,omitempty"`
+	MerchantRollingReserve string                 `protobuf:"bytes,6,opt,name=merchant_rolling_reserve,json=merchantRollingReserve,proto3" json:"merchant_rolling_reserve,omitempty"`
+	MerchantFixedReserve   string                 `protobuf:"bytes,7,opt,name=merchant_fixed_reserve,json=merchantFixedReserve,proto3" json:"merchant_fixed_reserve,omitempty"`
+	MerchantAdvance        string                 `protobuf:"bytes,8,opt,name=merchant_advance,json=merchantAdvance,proto3" json:"merchant_advance,omitempty"`
+	PlatformClearing       string                 `protobuf:"bytes,9,opt,name=platform_clearing,json=platformClearing,proto3" json:"platform_clearing,omitempty"`
+	PlatformFee            string                 `protobuf:"bytes,10,opt,name=platform_fee,json=platformFee,proto3" json:"platform_fee,omitempty"`
+	PlatformAdvance        string                 `protobuf:"bytes,11,opt,name=platform_advance,json=platformAdvance,proto3" json:"platform_advance,omitempty"`
+	PlatformCommPayable    string                 `protobuf:"bytes,12,opt,name=platform_comm_payable,json=platformCommPayable,proto3" json:"platform_comm_payable,omitempty"`
+	NetCustodySum          string                 `protobuf:"bytes,13,opt,name=net_custody_sum,json=netCustodySum,proto3" json:"net_custody_sum,omitempty"` // 全部非预支池跨账户净和（恒为 0 表示账务绝对守恒）
+	Balanced               bool                   `protobuf:"varint,14,opt,name=balanced,proto3" json:"balanced,omitempty"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *CurrencyTrialBalanceItem) Reset() {
+	*x = CurrencyTrialBalanceItem{}
+	mi := &file_app_ledger_rpc_ledger_proto_msgTypes[125]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CurrencyTrialBalanceItem) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CurrencyTrialBalanceItem) ProtoMessage() {}
+
+func (x *CurrencyTrialBalanceItem) ProtoReflect() protoreflect.Message {
+	mi := &file_app_ledger_rpc_ledger_proto_msgTypes[125]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CurrencyTrialBalanceItem.ProtoReflect.Descriptor instead.
+func (*CurrencyTrialBalanceItem) Descriptor() ([]byte, []int) {
+	return file_app_ledger_rpc_ledger_proto_rawDescGZIP(), []int{125}
+}
+
+func (x *CurrencyTrialBalanceItem) GetCurrency() string {
+	if x != nil {
+		return x.Currency
+	}
+	return ""
+}
+
+func (x *CurrencyTrialBalanceItem) GetAccountCount() uint64 {
+	if x != nil {
+		return x.AccountCount
+	}
+	return 0
+}
+
+func (x *CurrencyTrialBalanceItem) GetMerchantAvailable() string {
+	if x != nil {
+		return x.MerchantAvailable
+	}
+	return ""
+}
+
+func (x *CurrencyTrialBalanceItem) GetMerchantPending() string {
+	if x != nil {
+		return x.MerchantPending
+	}
+	return ""
+}
+
+func (x *CurrencyTrialBalanceItem) GetMerchantFrozen() string {
+	if x != nil {
+		return x.MerchantFrozen
+	}
+	return ""
+}
+
+func (x *CurrencyTrialBalanceItem) GetMerchantRollingReserve() string {
+	if x != nil {
+		return x.MerchantRollingReserve
+	}
+	return ""
+}
+
+func (x *CurrencyTrialBalanceItem) GetMerchantFixedReserve() string {
+	if x != nil {
+		return x.MerchantFixedReserve
+	}
+	return ""
+}
+
+func (x *CurrencyTrialBalanceItem) GetMerchantAdvance() string {
+	if x != nil {
+		return x.MerchantAdvance
+	}
+	return ""
+}
+
+func (x *CurrencyTrialBalanceItem) GetPlatformClearing() string {
+	if x != nil {
+		return x.PlatformClearing
+	}
+	return ""
+}
+
+func (x *CurrencyTrialBalanceItem) GetPlatformFee() string {
+	if x != nil {
+		return x.PlatformFee
+	}
+	return ""
+}
+
+func (x *CurrencyTrialBalanceItem) GetPlatformAdvance() string {
+	if x != nil {
+		return x.PlatformAdvance
+	}
+	return ""
+}
+
+func (x *CurrencyTrialBalanceItem) GetPlatformCommPayable() string {
+	if x != nil {
+		return x.PlatformCommPayable
+	}
+	return ""
+}
+
+func (x *CurrencyTrialBalanceItem) GetNetCustodySum() string {
+	if x != nil {
+		return x.NetCustodySum
+	}
+	return ""
+}
+
+func (x *CurrencyTrialBalanceItem) GetBalanced() bool {
+	if x != nil {
+		return x.Balanced
+	}
+	return false
+}
+
+type CheckLedgerTrialBalanceReq struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Currency      string                 `protobuf:"bytes,1,opt,name=currency,proto3" json:"currency,omitempty"` // 可选：留空校验全币种
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CheckLedgerTrialBalanceReq) Reset() {
+	*x = CheckLedgerTrialBalanceReq{}
+	mi := &file_app_ledger_rpc_ledger_proto_msgTypes[126]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CheckLedgerTrialBalanceReq) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CheckLedgerTrialBalanceReq) ProtoMessage() {}
+
+func (x *CheckLedgerTrialBalanceReq) ProtoReflect() protoreflect.Message {
+	mi := &file_app_ledger_rpc_ledger_proto_msgTypes[126]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CheckLedgerTrialBalanceReq.ProtoReflect.Descriptor instead.
+func (*CheckLedgerTrialBalanceReq) Descriptor() ([]byte, []int) {
+	return file_app_ledger_rpc_ledger_proto_rawDescGZIP(), []int{126}
+}
+
+func (x *CheckLedgerTrialBalanceReq) GetCurrency() string {
+	if x != nil {
+		return x.Currency
+	}
+	return ""
+}
+
+type CheckLedgerTrialBalanceResp struct {
+	state         protoimpl.MessageState      `protogen:"open.v1"`
+	CheckedAt     string                      `protobuf:"bytes,1,opt,name=checked_at,json=checkedAt,proto3" json:"checked_at,omitempty"`
+	AllBalanced   bool                        `protobuf:"varint,2,opt,name=all_balanced,json=allBalanced,proto3" json:"all_balanced,omitempty"`
+	Items         []*CurrencyTrialBalanceItem `protobuf:"bytes,3,rep,name=items,proto3" json:"items,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CheckLedgerTrialBalanceResp) Reset() {
+	*x = CheckLedgerTrialBalanceResp{}
+	mi := &file_app_ledger_rpc_ledger_proto_msgTypes[127]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CheckLedgerTrialBalanceResp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CheckLedgerTrialBalanceResp) ProtoMessage() {}
+
+func (x *CheckLedgerTrialBalanceResp) ProtoReflect() protoreflect.Message {
+	mi := &file_app_ledger_rpc_ledger_proto_msgTypes[127]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CheckLedgerTrialBalanceResp.ProtoReflect.Descriptor instead.
+func (*CheckLedgerTrialBalanceResp) Descriptor() ([]byte, []int) {
+	return file_app_ledger_rpc_ledger_proto_rawDescGZIP(), []int{127}
+}
+
+func (x *CheckLedgerTrialBalanceResp) GetCheckedAt() string {
+	if x != nil {
+		return x.CheckedAt
+	}
+	return ""
+}
+
+func (x *CheckLedgerTrialBalanceResp) GetAllBalanced() bool {
+	if x != nil {
+		return x.AllBalanced
+	}
+	return false
+}
+
+func (x *CheckLedgerTrialBalanceResp) GetItems() []*CurrencyTrialBalanceItem {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+// 待结算批次行内人工操作（立即提前结算 / 暂停释放 / 恢复释放）
+type OperatePendingItemReq struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ItemNo        string                 `protobuf:"bytes,1,opt,name=item_no,json=itemNo,proto3" json:"item_no,omitempty"`
+	Action        string                 `protobuf:"bytes,2,opt,name=action,proto3" json:"action,omitempty"` // release_now | pause | resume
+	OperatorId    uint64                 `protobuf:"varint,3,opt,name=operator_id,json=operatorId,proto3" json:"operator_id,omitempty"`
+	Remark        string                 `protobuf:"bytes,4,opt,name=remark,proto3" json:"remark,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OperatePendingItemReq) Reset() {
+	*x = OperatePendingItemReq{}
+	mi := &file_app_ledger_rpc_ledger_proto_msgTypes[128]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OperatePendingItemReq) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OperatePendingItemReq) ProtoMessage() {}
+
+func (x *OperatePendingItemReq) ProtoReflect() protoreflect.Message {
+	mi := &file_app_ledger_rpc_ledger_proto_msgTypes[128]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OperatePendingItemReq.ProtoReflect.Descriptor instead.
+func (*OperatePendingItemReq) Descriptor() ([]byte, []int) {
+	return file_app_ledger_rpc_ledger_proto_rawDescGZIP(), []int{128}
+}
+
+func (x *OperatePendingItemReq) GetItemNo() string {
+	if x != nil {
+		return x.ItemNo
+	}
+	return ""
+}
+
+func (x *OperatePendingItemReq) GetAction() string {
+	if x != nil {
+		return x.Action
+	}
+	return ""
+}
+
+func (x *OperatePendingItemReq) GetOperatorId() uint64 {
+	if x != nil {
+		return x.OperatorId
+	}
+	return 0
+}
+
+func (x *OperatePendingItemReq) GetRemark() string {
+	if x != nil {
+		return x.Remark
+	}
+	return ""
+}
+
+type OperatePendingItemResp struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Item          *PendingItemInfo       `protobuf:"bytes,1,opt,name=item,proto3" json:"item,omitempty"`
+	JournalNo     string                 `protobuf:"bytes,2,opt,name=journal_no,json=journalNo,proto3" json:"journal_no,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OperatePendingItemResp) Reset() {
+	*x = OperatePendingItemResp{}
+	mi := &file_app_ledger_rpc_ledger_proto_msgTypes[129]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OperatePendingItemResp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OperatePendingItemResp) ProtoMessage() {}
+
+func (x *OperatePendingItemResp) ProtoReflect() protoreflect.Message {
+	mi := &file_app_ledger_rpc_ledger_proto_msgTypes[129]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OperatePendingItemResp.ProtoReflect.Descriptor instead.
+func (*OperatePendingItemResp) Descriptor() ([]byte, []int) {
+	return file_app_ledger_rpc_ledger_proto_rawDescGZIP(), []int{129}
+}
+
+func (x *OperatePendingItemResp) GetItem() *PendingItemInfo {
+	if x != nil {
+		return x.Item
+	}
+	return nil
+}
+
+func (x *OperatePendingItemResp) GetJournalNo() string {
+	if x != nil {
+		return x.JournalNo
+	}
+	return ""
+}
+
+// 保证金台账行内人工操作（立即释放 / 暂停释放 / 恢复释放）
+type OperateReserveRecordReq struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ReserveNo     string                 `protobuf:"bytes,1,opt,name=reserve_no,json=reserveNo,proto3" json:"reserve_no,omitempty"`
+	Action        string                 `protobuf:"bytes,2,opt,name=action,proto3" json:"action,omitempty"` // release_now | pause | resume
+	OperatorId    uint64                 `protobuf:"varint,3,opt,name=operator_id,json=operatorId,proto3" json:"operator_id,omitempty"`
+	Remark        string                 `protobuf:"bytes,4,opt,name=remark,proto3" json:"remark,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OperateReserveRecordReq) Reset() {
+	*x = OperateReserveRecordReq{}
+	mi := &file_app_ledger_rpc_ledger_proto_msgTypes[130]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OperateReserveRecordReq) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OperateReserveRecordReq) ProtoMessage() {}
+
+func (x *OperateReserveRecordReq) ProtoReflect() protoreflect.Message {
+	mi := &file_app_ledger_rpc_ledger_proto_msgTypes[130]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OperateReserveRecordReq.ProtoReflect.Descriptor instead.
+func (*OperateReserveRecordReq) Descriptor() ([]byte, []int) {
+	return file_app_ledger_rpc_ledger_proto_rawDescGZIP(), []int{130}
+}
+
+func (x *OperateReserveRecordReq) GetReserveNo() string {
+	if x != nil {
+		return x.ReserveNo
+	}
+	return ""
+}
+
+func (x *OperateReserveRecordReq) GetAction() string {
+	if x != nil {
+		return x.Action
+	}
+	return ""
+}
+
+func (x *OperateReserveRecordReq) GetOperatorId() uint64 {
+	if x != nil {
+		return x.OperatorId
+	}
+	return 0
+}
+
+func (x *OperateReserveRecordReq) GetRemark() string {
+	if x != nil {
+		return x.Remark
+	}
+	return ""
+}
+
+type OperateReserveRecordResp struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Record        *ReserveRecordInfo     `protobuf:"bytes,1,opt,name=record,proto3" json:"record,omitempty"`
+	JournalNo     string                 `protobuf:"bytes,2,opt,name=journal_no,json=journalNo,proto3" json:"journal_no,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OperateReserveRecordResp) Reset() {
+	*x = OperateReserveRecordResp{}
+	mi := &file_app_ledger_rpc_ledger_proto_msgTypes[131]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OperateReserveRecordResp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OperateReserveRecordResp) ProtoMessage() {}
+
+func (x *OperateReserveRecordResp) ProtoReflect() protoreflect.Message {
+	mi := &file_app_ledger_rpc_ledger_proto_msgTypes[131]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OperateReserveRecordResp.ProtoReflect.Descriptor instead.
+func (*OperateReserveRecordResp) Descriptor() ([]byte, []int) {
+	return file_app_ledger_rpc_ledger_proto_rawDescGZIP(), []int{131}
+}
+
+func (x *OperateReserveRecordResp) GetRecord() *ReserveRecordInfo {
+	if x != nil {
+		return x.Record
+	}
+	return nil
+}
+
+func (x *OperateReserveRecordResp) GetJournalNo() string {
+	if x != nil {
+		return x.JournalNo
+	}
+	return ""
+}
+
+// 待补扣欠款行内人工操作（立即追缴 / 核销作废）
+type OperatePendingDeductReq struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	DeductNo      string                 `protobuf:"bytes,1,opt,name=deduct_no,json=deductNo,proto3" json:"deduct_no,omitempty"`
+	Action        string                 `protobuf:"bytes,2,opt,name=action,proto3" json:"action,omitempty"` // collect_now | write_off
+	OperatorId    uint64                 `protobuf:"varint,3,opt,name=operator_id,json=operatorId,proto3" json:"operator_id,omitempty"`
+	Remark        string                 `protobuf:"bytes,4,opt,name=remark,proto3" json:"remark,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OperatePendingDeductReq) Reset() {
+	*x = OperatePendingDeductReq{}
+	mi := &file_app_ledger_rpc_ledger_proto_msgTypes[132]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OperatePendingDeductReq) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OperatePendingDeductReq) ProtoMessage() {}
+
+func (x *OperatePendingDeductReq) ProtoReflect() protoreflect.Message {
+	mi := &file_app_ledger_rpc_ledger_proto_msgTypes[132]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OperatePendingDeductReq.ProtoReflect.Descriptor instead.
+func (*OperatePendingDeductReq) Descriptor() ([]byte, []int) {
+	return file_app_ledger_rpc_ledger_proto_rawDescGZIP(), []int{132}
+}
+
+func (x *OperatePendingDeductReq) GetDeductNo() string {
+	if x != nil {
+		return x.DeductNo
+	}
+	return ""
+}
+
+func (x *OperatePendingDeductReq) GetAction() string {
+	if x != nil {
+		return x.Action
+	}
+	return ""
+}
+
+func (x *OperatePendingDeductReq) GetOperatorId() uint64 {
+	if x != nil {
+		return x.OperatorId
+	}
+	return 0
+}
+
+func (x *OperatePendingDeductReq) GetRemark() string {
+	if x != nil {
+		return x.Remark
+	}
+	return ""
+}
+
+type OperatePendingDeductResp struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	Record          *PendingDeductInfo     `protobuf:"bytes,1,opt,name=record,proto3" json:"record,omitempty"`
+	CollectedAmount string                 `protobuf:"bytes,2,opt,name=collected_amount,json=collectedAmount,proto3" json:"collected_amount,omitempty"`
+	JournalNo       string                 `protobuf:"bytes,3,opt,name=journal_no,json=journalNo,proto3" json:"journal_no,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *OperatePendingDeductResp) Reset() {
+	*x = OperatePendingDeductResp{}
+	mi := &file_app_ledger_rpc_ledger_proto_msgTypes[133]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OperatePendingDeductResp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OperatePendingDeductResp) ProtoMessage() {}
+
+func (x *OperatePendingDeductResp) ProtoReflect() protoreflect.Message {
+	mi := &file_app_ledger_rpc_ledger_proto_msgTypes[133]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OperatePendingDeductResp.ProtoReflect.Descriptor instead.
+func (*OperatePendingDeductResp) Descriptor() ([]byte, []int) {
+	return file_app_ledger_rpc_ledger_proto_rawDescGZIP(), []int{133}
+}
+
+func (x *OperatePendingDeductResp) GetRecord() *PendingDeductInfo {
+	if x != nil {
+		return x.Record
+	}
+	return nil
+}
+
+func (x *OperatePendingDeductResp) GetCollectedAmount() string {
+	if x != nil {
+		return x.CollectedAmount
+	}
+	return ""
+}
+
+func (x *OperatePendingDeductResp) GetJournalNo() string {
+	if x != nil {
+		return x.JournalNo
+	}
+	return ""
+}
+
+// 待补扣欠款定时/手动批量追缴
+type RunPendingDeductSweepReq struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Limit         int32                  `protobuf:"varint,1,opt,name=limit,proto3" json:"limit,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RunPendingDeductSweepReq) Reset() {
+	*x = RunPendingDeductSweepReq{}
+	mi := &file_app_ledger_rpc_ledger_proto_msgTypes[134]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RunPendingDeductSweepReq) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RunPendingDeductSweepReq) ProtoMessage() {}
+
+func (x *RunPendingDeductSweepReq) ProtoReflect() protoreflect.Message {
+	mi := &file_app_ledger_rpc_ledger_proto_msgTypes[134]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RunPendingDeductSweepReq.ProtoReflect.Descriptor instead.
+func (*RunPendingDeductSweepReq) Descriptor() ([]byte, []int) {
+	return file_app_ledger_rpc_ledger_proto_rawDescGZIP(), []int{134}
+}
+
+func (x *RunPendingDeductSweepReq) GetLimit() int32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+type RunPendingDeductSweepResp struct {
+	state                protoimpl.MessageState `protogen:"open.v1"`
+	ProcessedCount       uint32                 `protobuf:"varint,1,opt,name=processed_count,json=processedCount,proto3" json:"processed_count,omitempty"`
+	FailedCount          uint32                 `protobuf:"varint,2,opt,name=failed_count,json=failedCount,proto3" json:"failed_count,omitempty"`
+	TotalCollectedAmount string                 `protobuf:"bytes,3,opt,name=total_collected_amount,json=totalCollectedAmount,proto3" json:"total_collected_amount,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
+}
+
+func (x *RunPendingDeductSweepResp) Reset() {
+	*x = RunPendingDeductSweepResp{}
+	mi := &file_app_ledger_rpc_ledger_proto_msgTypes[135]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RunPendingDeductSweepResp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RunPendingDeductSweepResp) ProtoMessage() {}
+
+func (x *RunPendingDeductSweepResp) ProtoReflect() protoreflect.Message {
+	mi := &file_app_ledger_rpc_ledger_proto_msgTypes[135]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RunPendingDeductSweepResp.ProtoReflect.Descriptor instead.
+func (*RunPendingDeductSweepResp) Descriptor() ([]byte, []int) {
+	return file_app_ledger_rpc_ledger_proto_rawDescGZIP(), []int{135}
+}
+
+func (x *RunPendingDeductSweepResp) GetProcessedCount() uint32 {
+	if x != nil {
+		return x.ProcessedCount
+	}
+	return 0
+}
+
+func (x *RunPendingDeductSweepResp) GetFailedCount() uint32 {
+	if x != nil {
+		return x.FailedCount
+	}
+	return 0
+}
+
+func (x *RunPendingDeductSweepResp) GetTotalCollectedAmount() string {
+	if x != nil {
+		return x.TotalCollectedAmount
+	}
+	return ""
+}
+
+// 周期返佣自动出账单（支持日结/周结/双周结/月结 + grace_days 宽限期 + holiday_defer 节假日顺延）
+type RunDueCommissionStatementsReq struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AsOfDate      string                 `protobuf:"bytes,1,opt,name=as_of_date,json=asOfDate,proto3" json:"as_of_date,omitempty"` // 可选：基准日期 YYYY-MM-DD（留空默认当前 UTC 日）
+	Limit         int32                  `protobuf:"varint,2,opt,name=limit,proto3" json:"limit,omitempty"`                        // 单批最大扫描方案数（默认 100）
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RunDueCommissionStatementsReq) Reset() {
+	*x = RunDueCommissionStatementsReq{}
+	mi := &file_app_ledger_rpc_ledger_proto_msgTypes[136]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RunDueCommissionStatementsReq) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RunDueCommissionStatementsReq) ProtoMessage() {}
+
+func (x *RunDueCommissionStatementsReq) ProtoReflect() protoreflect.Message {
+	mi := &file_app_ledger_rpc_ledger_proto_msgTypes[136]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RunDueCommissionStatementsReq.ProtoReflect.Descriptor instead.
+func (*RunDueCommissionStatementsReq) Descriptor() ([]byte, []int) {
+	return file_app_ledger_rpc_ledger_proto_rawDescGZIP(), []int{136}
+}
+
+func (x *RunDueCommissionStatementsReq) GetAsOfDate() string {
+	if x != nil {
+		return x.AsOfDate
+	}
+	return ""
+}
+
+func (x *RunDueCommissionStatementsReq) GetLimit() int32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+type RunDueCommissionStatementsResp struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	GeneratedCount uint32                 `protobuf:"varint,1,opt,name=generated_count,json=generatedCount,proto3" json:"generated_count,omitempty"`
+	SkippedCount   uint32                 `protobuf:"varint,2,opt,name=skipped_count,json=skippedCount,proto3" json:"skipped_count,omitempty"`
+	FailedCount    uint32                 `protobuf:"varint,3,opt,name=failed_count,json=failedCount,proto3" json:"failed_count,omitempty"`
+	StatementNos   []string               `protobuf:"bytes,4,rep,name=statement_nos,json=statementNos,proto3" json:"statement_nos,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *RunDueCommissionStatementsResp) Reset() {
+	*x = RunDueCommissionStatementsResp{}
+	mi := &file_app_ledger_rpc_ledger_proto_msgTypes[137]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RunDueCommissionStatementsResp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RunDueCommissionStatementsResp) ProtoMessage() {}
+
+func (x *RunDueCommissionStatementsResp) ProtoReflect() protoreflect.Message {
+	mi := &file_app_ledger_rpc_ledger_proto_msgTypes[137]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RunDueCommissionStatementsResp.ProtoReflect.Descriptor instead.
+func (*RunDueCommissionStatementsResp) Descriptor() ([]byte, []int) {
+	return file_app_ledger_rpc_ledger_proto_rawDescGZIP(), []int{137}
+}
+
+func (x *RunDueCommissionStatementsResp) GetGeneratedCount() uint32 {
+	if x != nil {
+		return x.GeneratedCount
+	}
+	return 0
+}
+
+func (x *RunDueCommissionStatementsResp) GetSkippedCount() uint32 {
+	if x != nil {
+		return x.SkippedCount
+	}
+	return 0
+}
+
+func (x *RunDueCommissionStatementsResp) GetFailedCount() uint32 {
+	if x != nil {
+		return x.FailedCount
+	}
+	return 0
+}
+
+func (x *RunDueCommissionStatementsResp) GetStatementNos() []string {
+	if x != nil {
+		return x.StatementNos
+	}
+	return nil
+}
+
+// 节假日 T+N 工作日结算日交互试算器
+type BusinessDateStepInfo struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Date          string                 `protobuf:"bytes,1,opt,name=date,proto3" json:"date,omitempty"` // YYYY-MM-DD
+	IsWorkday     bool                   `protobuf:"varint,2,opt,name=is_workday,json=isWorkday,proto3" json:"is_workday,omitempty"`
+	Reason        string                 `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"` // 工作日 / 周末休市 / 法定节假日名称 / 调休工作日
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BusinessDateStepInfo) Reset() {
+	*x = BusinessDateStepInfo{}
+	mi := &file_app_ledger_rpc_ledger_proto_msgTypes[138]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BusinessDateStepInfo) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BusinessDateStepInfo) ProtoMessage() {}
+
+func (x *BusinessDateStepInfo) ProtoReflect() protoreflect.Message {
+	mi := &file_app_ledger_rpc_ledger_proto_msgTypes[138]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BusinessDateStepInfo.ProtoReflect.Descriptor instead.
+func (*BusinessDateStepInfo) Descriptor() ([]byte, []int) {
+	return file_app_ledger_rpc_ledger_proto_rawDescGZIP(), []int{138}
+}
+
+func (x *BusinessDateStepInfo) GetDate() string {
+	if x != nil {
+		return x.Date
+	}
+	return ""
+}
+
+func (x *BusinessDateStepInfo) GetIsWorkday() bool {
+	if x != nil {
+		return x.IsWorkday
+	}
+	return false
+}
+
+func (x *BusinessDateStepInfo) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+type SimulateBusinessDateReq struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	CountryCode   string                 `protobuf:"bytes,1,opt,name=country_code,json=countryCode,proto3" json:"country_code,omitempty"` // ISO-2 国家码（留空=通用国际）
+	BaseDate      string                 `protobuf:"bytes,2,opt,name=base_date,json=baseDate,proto3" json:"base_date,omitempty"`          // 交易基准日 YYYY-MM-DD（留空=今日 UTC）
+	Days          int32                  `protobuf:"varint,3,opt,name=days,proto3" json:"days,omitempty"`                                 // T+N 工作日数（0..90）
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SimulateBusinessDateReq) Reset() {
+	*x = SimulateBusinessDateReq{}
+	mi := &file_app_ledger_rpc_ledger_proto_msgTypes[139]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SimulateBusinessDateReq) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SimulateBusinessDateReq) ProtoMessage() {}
+
+func (x *SimulateBusinessDateReq) ProtoReflect() protoreflect.Message {
+	mi := &file_app_ledger_rpc_ledger_proto_msgTypes[139]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SimulateBusinessDateReq.ProtoReflect.Descriptor instead.
+func (*SimulateBusinessDateReq) Descriptor() ([]byte, []int) {
+	return file_app_ledger_rpc_ledger_proto_rawDescGZIP(), []int{139}
+}
+
+func (x *SimulateBusinessDateReq) GetCountryCode() string {
+	if x != nil {
+		return x.CountryCode
+	}
+	return ""
+}
+
+func (x *SimulateBusinessDateReq) GetBaseDate() string {
+	if x != nil {
+		return x.BaseDate
+	}
+	return ""
+}
+
+func (x *SimulateBusinessDateReq) GetDays() int32 {
+	if x != nil {
+		return x.Days
+	}
+	return 0
+}
+
+type SimulateBusinessDateResp struct {
+	state         protoimpl.MessageState  `protogen:"open.v1"`
+	CountryCode   string                  `protobuf:"bytes,1,opt,name=country_code,json=countryCode,proto3" json:"country_code,omitempty"`
+	BaseDate      string                  `protobuf:"bytes,2,opt,name=base_date,json=baseDate,proto3" json:"base_date,omitempty"`
+	Days          int32                   `protobuf:"varint,3,opt,name=days,proto3" json:"days,omitempty"`
+	SettleDate    string                  `protobuf:"bytes,4,opt,name=settle_date,json=settleDate,proto3" json:"settle_date,omitempty"`
+	SkippedDays   int32                   `protobuf:"varint,5,opt,name=skipped_days,json=skippedDays,proto3" json:"skipped_days,omitempty"`
+	Steps         []*BusinessDateStepInfo `protobuf:"bytes,6,rep,name=steps,proto3" json:"steps,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SimulateBusinessDateResp) Reset() {
+	*x = SimulateBusinessDateResp{}
+	mi := &file_app_ledger_rpc_ledger_proto_msgTypes[140]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SimulateBusinessDateResp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SimulateBusinessDateResp) ProtoMessage() {}
+
+func (x *SimulateBusinessDateResp) ProtoReflect() protoreflect.Message {
+	mi := &file_app_ledger_rpc_ledger_proto_msgTypes[140]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SimulateBusinessDateResp.ProtoReflect.Descriptor instead.
+func (*SimulateBusinessDateResp) Descriptor() ([]byte, []int) {
+	return file_app_ledger_rpc_ledger_proto_rawDescGZIP(), []int{140}
+}
+
+func (x *SimulateBusinessDateResp) GetCountryCode() string {
+	if x != nil {
+		return x.CountryCode
+	}
+	return ""
+}
+
+func (x *SimulateBusinessDateResp) GetBaseDate() string {
+	if x != nil {
+		return x.BaseDate
+	}
+	return ""
+}
+
+func (x *SimulateBusinessDateResp) GetDays() int32 {
+	if x != nil {
+		return x.Days
+	}
+	return 0
+}
+
+func (x *SimulateBusinessDateResp) GetSettleDate() string {
+	if x != nil {
+		return x.SettleDate
+	}
+	return ""
+}
+
+func (x *SimulateBusinessDateResp) GetSkippedDays() int32 {
+	if x != nil {
+		return x.SkippedDays
+	}
+	return 0
+}
+
+func (x *SimulateBusinessDateResp) GetSteps() []*BusinessDateStepInfo {
+	if x != nil {
+		return x.Steps
+	}
+	return nil
+}
+
 var File_app_ledger_rpc_ledger_proto protoreflect.FileDescriptor
 
 const file_app_ledger_rpc_ledger_proto_rawDesc = "" +
@@ -12573,7 +13905,125 @@ const file_app_ledger_rpc_ledger_proto_rawDesc = "" +
 	"\x12RunDueReservesResp\x12'\n" +
 	"\x0fprocessed_count\x18\x01 \x01(\rR\x0eprocessedCount\x12!\n" +
 	"\ffailed_count\x18\x02 \x01(\rR\vfailedCount\x122\n" +
-	"\x15total_released_amount\x18\x03 \x01(\tR\x13totalReleasedAmount2\x8e!\n" +
+	"\x15total_released_amount\x18\x03 \x01(\tR\x13totalReleasedAmount\"\x9f\x03\n" +
+	"\x11LedgerJournalInfo\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x1d\n" +
+	"\n" +
+	"journal_no\x18\x02 \x01(\tR\tjournalNo\x12\x19\n" +
+	"\bbiz_type\x18\x03 \x01(\tR\abizType\x12\x15\n" +
+	"\x06biz_no\x18\x04 \x01(\tR\x05bizNo\x12\x17\n" +
+	"\asub_seq\x18\x05 \x01(\rR\x06subSeq\x12\x1f\n" +
+	"\vmerchant_id\x18\x06 \x01(\x04R\n" +
+	"merchantId\x12\x1a\n" +
+	"\bcurrency\x18\a \x01(\tR\bcurrency\x12!\n" +
+	"\ftotal_amount\x18\b \x01(\tR\vtotalAmount\x12\x16\n" +
+	"\x06status\x18\t \x01(\x05R\x06status\x12#\n" +
+	"\roperator_type\x18\n" +
+	" \x01(\x05R\foperatorType\x12\x1f\n" +
+	"\voperator_id\x18\v \x01(\x04R\n" +
+	"operatorId\x12\x16\n" +
+	"\x06remark\x18\f \x01(\tR\x06remark\x12\x1b\n" +
+	"\tposted_at\x18\r \x01(\tR\bpostedAt\x12\x1d\n" +
+	"\n" +
+	"created_at\x18\x0e \x01(\tR\tcreatedAt\"4\n" +
+	"\x13GetLedgerJournalReq\x12\x1d\n" +
+	"\n" +
+	"journal_no\x18\x01 \x01(\tR\tjournalNo\"\x86\x02\n" +
+	"\x14GetLedgerJournalResp\x123\n" +
+	"\ajournal\x18\x01 \x01(\v2\x19.ledger.LedgerJournalInfoR\ajournal\x121\n" +
+	"\aentries\x18\x02 \x03(\v2\x17.ledger.LedgerEntryInfoR\aentries\x12\x1a\n" +
+	"\bbalanced\x18\x03 \x01(\bR\bbalanced\x12!\n" +
+	"\fcredit_total\x18\x04 \x01(\tR\vcreditTotal\x12\x1f\n" +
+	"\vdebit_total\x18\x05 \x01(\tR\n" +
+	"debitTotal\x12&\n" +
+	"\x0fnet_custody_sum\x18\x06 \x01(\tR\rnetCustodySum\"\xec\x04\n" +
+	"\x18CurrencyTrialBalanceItem\x12\x1a\n" +
+	"\bcurrency\x18\x01 \x01(\tR\bcurrency\x12#\n" +
+	"\raccount_count\x18\x02 \x01(\x04R\faccountCount\x12-\n" +
+	"\x12merchant_available\x18\x03 \x01(\tR\x11merchantAvailable\x12)\n" +
+	"\x10merchant_pending\x18\x04 \x01(\tR\x0fmerchantPending\x12'\n" +
+	"\x0fmerchant_frozen\x18\x05 \x01(\tR\x0emerchantFrozen\x128\n" +
+	"\x18merchant_rolling_reserve\x18\x06 \x01(\tR\x16merchantRollingReserve\x124\n" +
+	"\x16merchant_fixed_reserve\x18\a \x01(\tR\x14merchantFixedReserve\x12)\n" +
+	"\x10merchant_advance\x18\b \x01(\tR\x0fmerchantAdvance\x12+\n" +
+	"\x11platform_clearing\x18\t \x01(\tR\x10platformClearing\x12!\n" +
+	"\fplatform_fee\x18\n" +
+	" \x01(\tR\vplatformFee\x12)\n" +
+	"\x10platform_advance\x18\v \x01(\tR\x0fplatformAdvance\x122\n" +
+	"\x15platform_comm_payable\x18\f \x01(\tR\x13platformCommPayable\x12&\n" +
+	"\x0fnet_custody_sum\x18\r \x01(\tR\rnetCustodySum\x12\x1a\n" +
+	"\bbalanced\x18\x0e \x01(\bR\bbalanced\"8\n" +
+	"\x1aCheckLedgerTrialBalanceReq\x12\x1a\n" +
+	"\bcurrency\x18\x01 \x01(\tR\bcurrency\"\x97\x01\n" +
+	"\x1bCheckLedgerTrialBalanceResp\x12\x1d\n" +
+	"\n" +
+	"checked_at\x18\x01 \x01(\tR\tcheckedAt\x12!\n" +
+	"\fall_balanced\x18\x02 \x01(\bR\vallBalanced\x126\n" +
+	"\x05items\x18\x03 \x03(\v2 .ledger.CurrencyTrialBalanceItemR\x05items\"\x81\x01\n" +
+	"\x15OperatePendingItemReq\x12\x17\n" +
+	"\aitem_no\x18\x01 \x01(\tR\x06itemNo\x12\x16\n" +
+	"\x06action\x18\x02 \x01(\tR\x06action\x12\x1f\n" +
+	"\voperator_id\x18\x03 \x01(\x04R\n" +
+	"operatorId\x12\x16\n" +
+	"\x06remark\x18\x04 \x01(\tR\x06remark\"d\n" +
+	"\x16OperatePendingItemResp\x12+\n" +
+	"\x04item\x18\x01 \x01(\v2\x17.ledger.PendingItemInfoR\x04item\x12\x1d\n" +
+	"\n" +
+	"journal_no\x18\x02 \x01(\tR\tjournalNo\"\x89\x01\n" +
+	"\x17OperateReserveRecordReq\x12\x1d\n" +
+	"\n" +
+	"reserve_no\x18\x01 \x01(\tR\treserveNo\x12\x16\n" +
+	"\x06action\x18\x02 \x01(\tR\x06action\x12\x1f\n" +
+	"\voperator_id\x18\x03 \x01(\x04R\n" +
+	"operatorId\x12\x16\n" +
+	"\x06remark\x18\x04 \x01(\tR\x06remark\"l\n" +
+	"\x18OperateReserveRecordResp\x121\n" +
+	"\x06record\x18\x01 \x01(\v2\x19.ledger.ReserveRecordInfoR\x06record\x12\x1d\n" +
+	"\n" +
+	"journal_no\x18\x02 \x01(\tR\tjournalNo\"\x87\x01\n" +
+	"\x17OperatePendingDeductReq\x12\x1b\n" +
+	"\tdeduct_no\x18\x01 \x01(\tR\bdeductNo\x12\x16\n" +
+	"\x06action\x18\x02 \x01(\tR\x06action\x12\x1f\n" +
+	"\voperator_id\x18\x03 \x01(\x04R\n" +
+	"operatorId\x12\x16\n" +
+	"\x06remark\x18\x04 \x01(\tR\x06remark\"\x97\x01\n" +
+	"\x18OperatePendingDeductResp\x121\n" +
+	"\x06record\x18\x01 \x01(\v2\x19.ledger.PendingDeductInfoR\x06record\x12)\n" +
+	"\x10collected_amount\x18\x02 \x01(\tR\x0fcollectedAmount\x12\x1d\n" +
+	"\n" +
+	"journal_no\x18\x03 \x01(\tR\tjournalNo\"0\n" +
+	"\x18RunPendingDeductSweepReq\x12\x14\n" +
+	"\x05limit\x18\x01 \x01(\x05R\x05limit\"\x9d\x01\n" +
+	"\x19RunPendingDeductSweepResp\x12'\n" +
+	"\x0fprocessed_count\x18\x01 \x01(\rR\x0eprocessedCount\x12!\n" +
+	"\ffailed_count\x18\x02 \x01(\rR\vfailedCount\x124\n" +
+	"\x16total_collected_amount\x18\x03 \x01(\tR\x14totalCollectedAmount\"S\n" +
+	"\x1dRunDueCommissionStatementsReq\x12\x1c\n" +
+	"\n" +
+	"as_of_date\x18\x01 \x01(\tR\basOfDate\x12\x14\n" +
+	"\x05limit\x18\x02 \x01(\x05R\x05limit\"\xb6\x01\n" +
+	"\x1eRunDueCommissionStatementsResp\x12'\n" +
+	"\x0fgenerated_count\x18\x01 \x01(\rR\x0egeneratedCount\x12#\n" +
+	"\rskipped_count\x18\x02 \x01(\rR\fskippedCount\x12!\n" +
+	"\ffailed_count\x18\x03 \x01(\rR\vfailedCount\x12#\n" +
+	"\rstatement_nos\x18\x04 \x03(\tR\fstatementNos\"a\n" +
+	"\x14BusinessDateStepInfo\x12\x12\n" +
+	"\x04date\x18\x01 \x01(\tR\x04date\x12\x1d\n" +
+	"\n" +
+	"is_workday\x18\x02 \x01(\bR\tisWorkday\x12\x16\n" +
+	"\x06reason\x18\x03 \x01(\tR\x06reason\"m\n" +
+	"\x17SimulateBusinessDateReq\x12!\n" +
+	"\fcountry_code\x18\x01 \x01(\tR\vcountryCode\x12\x1b\n" +
+	"\tbase_date\x18\x02 \x01(\tR\bbaseDate\x12\x12\n" +
+	"\x04days\x18\x03 \x01(\x05R\x04days\"\xe6\x01\n" +
+	"\x18SimulateBusinessDateResp\x12!\n" +
+	"\fcountry_code\x18\x01 \x01(\tR\vcountryCode\x12\x1b\n" +
+	"\tbase_date\x18\x02 \x01(\tR\bbaseDate\x12\x12\n" +
+	"\x04days\x18\x03 \x01(\x05R\x04days\x12\x1f\n" +
+	"\vsettle_date\x18\x04 \x01(\tR\n" +
+	"settleDate\x12!\n" +
+	"\fskipped_days\x18\x05 \x01(\x05R\vskippedDays\x122\n" +
+	"\x05steps\x18\x06 \x03(\v2\x1c.ledger.BusinessDateStepInfoR\x05steps2\xf2&\n" +
 	"\x06Ledger\x12;\n" +
 	"\n" +
 	"GetAccount\x12\x15.ledger.GetAccountReq\x1a\x16.ledger.GetAccountResp\x12A\n" +
@@ -12584,7 +14034,15 @@ const file_app_ledger_rpc_ledger_proto_rawDesc = "" +
 	"\x10DeductForDispute\x12\x1b.ledger.DeductForDisputeReq\x1a\x1c.ledger.DeductForDisputeResp\x12Y\n" +
 	"\x14ReverseDisputeDeduct\x12\x1f.ledger.ReverseDisputeDeductReq\x1a .ledger.ReverseDisputeDeductResp\x12P\n" +
 	"\x11RunDueSettlements\x12\x1c.ledger.RunDueSettlementsReq\x1a\x1d.ledger.RunDueSettlementsResp\x12G\n" +
-	"\x0eRunDueReserves\x12\x19.ledger.RunDueReservesReq\x1a\x1a.ledger.RunDueReservesResp\x12P\n" +
+	"\x0eRunDueReserves\x12\x19.ledger.RunDueReservesReq\x1a\x1a.ledger.RunDueReservesResp\x12\\\n" +
+	"\x15RunPendingDeductSweep\x12 .ledger.RunPendingDeductSweepReq\x1a!.ledger.RunPendingDeductSweepResp\x12k\n" +
+	"\x1aRunDueCommissionStatements\x12%.ledger.RunDueCommissionStatementsReq\x1a&.ledger.RunDueCommissionStatementsResp\x12M\n" +
+	"\x10GetLedgerJournal\x12\x1b.ledger.GetLedgerJournalReq\x1a\x1c.ledger.GetLedgerJournalResp\x12b\n" +
+	"\x17CheckLedgerTrialBalance\x12\".ledger.CheckLedgerTrialBalanceReq\x1a#.ledger.CheckLedgerTrialBalanceResp\x12S\n" +
+	"\x12OperatePendingItem\x12\x1d.ledger.OperatePendingItemReq\x1a\x1e.ledger.OperatePendingItemResp\x12Y\n" +
+	"\x14OperateReserveRecord\x12\x1f.ledger.OperateReserveRecordReq\x1a .ledger.OperateReserveRecordResp\x12Y\n" +
+	"\x14OperatePendingDeduct\x12\x1f.ledger.OperatePendingDeductReq\x1a .ledger.OperatePendingDeductResp\x12Y\n" +
+	"\x14SimulateBusinessDate\x12\x1f.ledger.SimulateBusinessDateReq\x1a .ledger.SimulateBusinessDateResp\x12P\n" +
 	"\x11ListLedgerEntries\x12\x1c.ledger.ListLedgerEntriesReq\x1a\x1d.ledger.ListLedgerEntriesResp\x12e\n" +
 	"\x18ListCommissionStatements\x12#.ledger.ListCommissionStatementsReq\x1a$.ledger.ListCommissionStatementsResp\x12D\n" +
 	"\rEnsureAccount\x12\x18.ledger.EnsureAccountReq\x1a\x19.ledger.EnsureAccountResp\x12V\n" +
@@ -12640,7 +14098,7 @@ func file_app_ledger_rpc_ledger_proto_rawDescGZIP() []byte {
 	return file_app_ledger_rpc_ledger_proto_rawDescData
 }
 
-var file_app_ledger_rpc_ledger_proto_msgTypes = make([]protoimpl.MessageInfo, 122)
+var file_app_ledger_rpc_ledger_proto_msgTypes = make([]protoimpl.MessageInfo, 141)
 var file_app_ledger_rpc_ledger_proto_goTypes = []any{
 	(*AccountInfo)(nil),                     // 0: ledger.AccountInfo
 	(*GetAccountReq)(nil),                   // 1: ledger.GetAccountReq
@@ -12764,6 +14222,25 @@ var file_app_ledger_rpc_ledger_proto_goTypes = []any{
 	(*RunDueSettlementsResp)(nil),           // 119: ledger.RunDueSettlementsResp
 	(*RunDueReservesReq)(nil),               // 120: ledger.RunDueReservesReq
 	(*RunDueReservesResp)(nil),              // 121: ledger.RunDueReservesResp
+	(*LedgerJournalInfo)(nil),               // 122: ledger.LedgerJournalInfo
+	(*GetLedgerJournalReq)(nil),             // 123: ledger.GetLedgerJournalReq
+	(*GetLedgerJournalResp)(nil),            // 124: ledger.GetLedgerJournalResp
+	(*CurrencyTrialBalanceItem)(nil),        // 125: ledger.CurrencyTrialBalanceItem
+	(*CheckLedgerTrialBalanceReq)(nil),      // 126: ledger.CheckLedgerTrialBalanceReq
+	(*CheckLedgerTrialBalanceResp)(nil),     // 127: ledger.CheckLedgerTrialBalanceResp
+	(*OperatePendingItemReq)(nil),           // 128: ledger.OperatePendingItemReq
+	(*OperatePendingItemResp)(nil),          // 129: ledger.OperatePendingItemResp
+	(*OperateReserveRecordReq)(nil),         // 130: ledger.OperateReserveRecordReq
+	(*OperateReserveRecordResp)(nil),        // 131: ledger.OperateReserveRecordResp
+	(*OperatePendingDeductReq)(nil),         // 132: ledger.OperatePendingDeductReq
+	(*OperatePendingDeductResp)(nil),        // 133: ledger.OperatePendingDeductResp
+	(*RunPendingDeductSweepReq)(nil),        // 134: ledger.RunPendingDeductSweepReq
+	(*RunPendingDeductSweepResp)(nil),       // 135: ledger.RunPendingDeductSweepResp
+	(*RunDueCommissionStatementsReq)(nil),   // 136: ledger.RunDueCommissionStatementsReq
+	(*RunDueCommissionStatementsResp)(nil),  // 137: ledger.RunDueCommissionStatementsResp
+	(*BusinessDateStepInfo)(nil),            // 138: ledger.BusinessDateStepInfo
+	(*SimulateBusinessDateReq)(nil),         // 139: ledger.SimulateBusinessDateReq
+	(*SimulateBusinessDateResp)(nil),        // 140: ledger.SimulateBusinessDateResp
 }
 var file_app_ledger_rpc_ledger_proto_depIdxs = []int32{
 	0,   // 0: ledger.GetAccountResp.account:type_name -> ledger.AccountInfo
@@ -12813,113 +14290,136 @@ var file_app_ledger_rpc_ledger_proto_depIdxs = []int32{
 	108, // 44: ledger.HandleReconcileDiffResp.diff:type_name -> ledger.ReconcileDiffInfo
 	115, // 45: ledger.ImportHolidaysReq.items:type_name -> ledger.ImportHolidayItem
 	74,  // 46: ledger.ImportHolidaysResp.items:type_name -> ledger.HolidayInfo
-	1,   // 47: ledger.Ledger.GetAccount:input_type -> ledger.GetAccountReq
-	3,   // 48: ledger.Ledger.ListAccounts:input_type -> ledger.ListAccountsReq
-	5,   // 49: ledger.Ledger.CreditPayin:input_type -> ledger.CreditPayinReq
-	7,   // 50: ledger.Ledger.FreezeForPayout:input_type -> ledger.FreezeForPayoutReq
-	9,   // 51: ledger.Ledger.SettlePayout:input_type -> ledger.SettlePayoutReq
-	11,  // 52: ledger.Ledger.DeductForDispute:input_type -> ledger.DeductForDisputeReq
-	113, // 53: ledger.Ledger.ReverseDisputeDeduct:input_type -> ledger.ReverseDisputeDeductReq
-	118, // 54: ledger.Ledger.RunDueSettlements:input_type -> ledger.RunDueSettlementsReq
-	120, // 55: ledger.Ledger.RunDueReserves:input_type -> ledger.RunDueReservesReq
-	14,  // 56: ledger.Ledger.ListLedgerEntries:input_type -> ledger.ListLedgerEntriesReq
-	17,  // 57: ledger.Ledger.ListCommissionStatements:input_type -> ledger.ListCommissionStatementsReq
-	19,  // 58: ledger.Ledger.EnsureAccount:input_type -> ledger.EnsureAccountReq
-	21,  // 59: ledger.Ledger.UpdateAccountStatus:input_type -> ledger.UpdateAccountStatusReq
-	24,  // 60: ledger.Ledger.GetAccountPolicy:input_type -> ledger.GetAccountPolicyReq
-	26,  // 61: ledger.Ledger.UpsertAccountPolicy:input_type -> ledger.UpsertAccountPolicyReq
-	29,  // 62: ledger.Ledger.ListFreezeRecords:input_type -> ledger.ListFreezeRecordsReq
-	32,  // 63: ledger.Ledger.ListPendingItems:input_type -> ledger.ListPendingItemsReq
-	35,  // 64: ledger.Ledger.ListReserveRecords:input_type -> ledger.ListReserveRecordsReq
-	38,  // 65: ledger.Ledger.ListAdvanceRecords:input_type -> ledger.ListAdvanceRecordsReq
-	41,  // 66: ledger.Ledger.ListPendingDeducts:input_type -> ledger.ListPendingDeductsReq
-	44,  // 67: ledger.Ledger.CreateDepositOrder:input_type -> ledger.CreateDepositOrderReq
-	46,  // 68: ledger.Ledger.ListDepositOrders:input_type -> ledger.ListDepositOrdersReq
-	48,  // 69: ledger.Ledger.ReviewDepositOrder:input_type -> ledger.ReviewDepositOrderReq
-	51,  // 70: ledger.Ledger.CreateWithdrawOrder:input_type -> ledger.CreateWithdrawOrderReq
-	53,  // 71: ledger.Ledger.ListWithdrawOrders:input_type -> ledger.ListWithdrawOrdersReq
-	55,  // 72: ledger.Ledger.ReviewWithdrawOrder:input_type -> ledger.ReviewWithdrawOrderReq
-	57,  // 73: ledger.Ledger.CompleteWithdrawOrder:input_type -> ledger.CompleteWithdrawOrderReq
-	60,  // 74: ledger.Ledger.CreateAdjustOrder:input_type -> ledger.CreateAdjustOrderReq
-	62,  // 75: ledger.Ledger.ListAdjustOrders:input_type -> ledger.ListAdjustOrdersReq
-	64,  // 76: ledger.Ledger.ReviewAdjustOrder:input_type -> ledger.ReviewAdjustOrderReq
-	66,  // 77: ledger.Ledger.OperateFixedReserve:input_type -> ledger.OperateFixedReserveReq
-	68,  // 78: ledger.Ledger.GrantAdvance:input_type -> ledger.GrantAdvanceReq
-	70,  // 79: ledger.Ledger.OperateManualFreeze:input_type -> ledger.OperateManualFreezeReq
-	72,  // 80: ledger.Ledger.TransferMerchantBalance:input_type -> ledger.TransferMerchantBalanceReq
-	75,  // 81: ledger.Ledger.ListHolidays:input_type -> ledger.ListHolidaysReq
-	77,  // 82: ledger.Ledger.UpsertHoliday:input_type -> ledger.UpsertHolidayReq
-	79,  // 83: ledger.Ledger.DeleteHoliday:input_type -> ledger.DeleteHolidayReq
-	81,  // 84: ledger.Ledger.SyncHolidays:input_type -> ledger.SyncHolidaysReq
-	116, // 85: ledger.Ledger.ImportHolidays:input_type -> ledger.ImportHolidaysReq
-	84,  // 86: ledger.Ledger.ListCommissionRules:input_type -> ledger.ListCommissionRulesReq
-	86,  // 87: ledger.Ledger.UpsertCommissionRule:input_type -> ledger.UpsertCommissionRuleReq
-	89,  // 88: ledger.Ledger.ListCommissionPlans:input_type -> ledger.ListCommissionPlansReq
-	91,  // 89: ledger.Ledger.UpsertCommissionPlan:input_type -> ledger.UpsertCommissionPlanReq
-	94,  // 90: ledger.Ledger.ListCommissions:input_type -> ledger.ListCommissionsReq
-	96,  // 91: ledger.Ledger.GenerateCommissionStatement:input_type -> ledger.GenerateCommissionStatementReq
-	98,  // 92: ledger.Ledger.ReviewCommissionStatement:input_type -> ledger.ReviewCommissionStatementReq
-	100, // 93: ledger.Ledger.PayCommissionStatement:input_type -> ledger.PayCommissionStatementReq
-	103, // 94: ledger.Ledger.ListReconcileBatches:input_type -> ledger.ListReconcileBatchesReq
-	106, // 95: ledger.Ledger.CreateReconcileBatch:input_type -> ledger.CreateReconcileBatchReq
-	109, // 96: ledger.Ledger.ListReconcileDiffs:input_type -> ledger.ListReconcileDiffsReq
-	111, // 97: ledger.Ledger.HandleReconcileDiff:input_type -> ledger.HandleReconcileDiffReq
-	2,   // 98: ledger.Ledger.GetAccount:output_type -> ledger.GetAccountResp
-	4,   // 99: ledger.Ledger.ListAccounts:output_type -> ledger.ListAccountsResp
-	6,   // 100: ledger.Ledger.CreditPayin:output_type -> ledger.CreditPayinResp
-	8,   // 101: ledger.Ledger.FreezeForPayout:output_type -> ledger.FreezeForPayoutResp
-	10,  // 102: ledger.Ledger.SettlePayout:output_type -> ledger.SettlePayoutResp
-	12,  // 103: ledger.Ledger.DeductForDispute:output_type -> ledger.DeductForDisputeResp
-	114, // 104: ledger.Ledger.ReverseDisputeDeduct:output_type -> ledger.ReverseDisputeDeductResp
-	119, // 105: ledger.Ledger.RunDueSettlements:output_type -> ledger.RunDueSettlementsResp
-	121, // 106: ledger.Ledger.RunDueReserves:output_type -> ledger.RunDueReservesResp
-	15,  // 107: ledger.Ledger.ListLedgerEntries:output_type -> ledger.ListLedgerEntriesResp
-	18,  // 108: ledger.Ledger.ListCommissionStatements:output_type -> ledger.ListCommissionStatementsResp
-	20,  // 109: ledger.Ledger.EnsureAccount:output_type -> ledger.EnsureAccountResp
-	22,  // 110: ledger.Ledger.UpdateAccountStatus:output_type -> ledger.UpdateAccountStatusResp
-	25,  // 111: ledger.Ledger.GetAccountPolicy:output_type -> ledger.GetAccountPolicyResp
-	27,  // 112: ledger.Ledger.UpsertAccountPolicy:output_type -> ledger.UpsertAccountPolicyResp
-	30,  // 113: ledger.Ledger.ListFreezeRecords:output_type -> ledger.ListFreezeRecordsResp
-	33,  // 114: ledger.Ledger.ListPendingItems:output_type -> ledger.ListPendingItemsResp
-	36,  // 115: ledger.Ledger.ListReserveRecords:output_type -> ledger.ListReserveRecordsResp
-	39,  // 116: ledger.Ledger.ListAdvanceRecords:output_type -> ledger.ListAdvanceRecordsResp
-	42,  // 117: ledger.Ledger.ListPendingDeducts:output_type -> ledger.ListPendingDeductsResp
-	45,  // 118: ledger.Ledger.CreateDepositOrder:output_type -> ledger.CreateDepositOrderResp
-	47,  // 119: ledger.Ledger.ListDepositOrders:output_type -> ledger.ListDepositOrdersResp
-	49,  // 120: ledger.Ledger.ReviewDepositOrder:output_type -> ledger.ReviewDepositOrderResp
-	52,  // 121: ledger.Ledger.CreateWithdrawOrder:output_type -> ledger.CreateWithdrawOrderResp
-	54,  // 122: ledger.Ledger.ListWithdrawOrders:output_type -> ledger.ListWithdrawOrdersResp
-	56,  // 123: ledger.Ledger.ReviewWithdrawOrder:output_type -> ledger.ReviewWithdrawOrderResp
-	58,  // 124: ledger.Ledger.CompleteWithdrawOrder:output_type -> ledger.CompleteWithdrawOrderResp
-	61,  // 125: ledger.Ledger.CreateAdjustOrder:output_type -> ledger.CreateAdjustOrderResp
-	63,  // 126: ledger.Ledger.ListAdjustOrders:output_type -> ledger.ListAdjustOrdersResp
-	65,  // 127: ledger.Ledger.ReviewAdjustOrder:output_type -> ledger.ReviewAdjustOrderResp
-	67,  // 128: ledger.Ledger.OperateFixedReserve:output_type -> ledger.OperateFixedReserveResp
-	69,  // 129: ledger.Ledger.GrantAdvance:output_type -> ledger.GrantAdvanceResp
-	71,  // 130: ledger.Ledger.OperateManualFreeze:output_type -> ledger.OperateManualFreezeResp
-	73,  // 131: ledger.Ledger.TransferMerchantBalance:output_type -> ledger.TransferMerchantBalanceResp
-	76,  // 132: ledger.Ledger.ListHolidays:output_type -> ledger.ListHolidaysResp
-	78,  // 133: ledger.Ledger.UpsertHoliday:output_type -> ledger.UpsertHolidayResp
-	80,  // 134: ledger.Ledger.DeleteHoliday:output_type -> ledger.DeleteHolidayResp
-	82,  // 135: ledger.Ledger.SyncHolidays:output_type -> ledger.SyncHolidaysResp
-	117, // 136: ledger.Ledger.ImportHolidays:output_type -> ledger.ImportHolidaysResp
-	85,  // 137: ledger.Ledger.ListCommissionRules:output_type -> ledger.ListCommissionRulesResp
-	87,  // 138: ledger.Ledger.UpsertCommissionRule:output_type -> ledger.UpsertCommissionRuleResp
-	90,  // 139: ledger.Ledger.ListCommissionPlans:output_type -> ledger.ListCommissionPlansResp
-	92,  // 140: ledger.Ledger.UpsertCommissionPlan:output_type -> ledger.UpsertCommissionPlanResp
-	95,  // 141: ledger.Ledger.ListCommissions:output_type -> ledger.ListCommissionsResp
-	97,  // 142: ledger.Ledger.GenerateCommissionStatement:output_type -> ledger.GenerateCommissionStatementResp
-	99,  // 143: ledger.Ledger.ReviewCommissionStatement:output_type -> ledger.ReviewCommissionStatementResp
-	101, // 144: ledger.Ledger.PayCommissionStatement:output_type -> ledger.PayCommissionStatementResp
-	104, // 145: ledger.Ledger.ListReconcileBatches:output_type -> ledger.ListReconcileBatchesResp
-	107, // 146: ledger.Ledger.CreateReconcileBatch:output_type -> ledger.CreateReconcileBatchResp
-	110, // 147: ledger.Ledger.ListReconcileDiffs:output_type -> ledger.ListReconcileDiffsResp
-	112, // 148: ledger.Ledger.HandleReconcileDiff:output_type -> ledger.HandleReconcileDiffResp
-	98,  // [98:149] is the sub-list for method output_type
-	47,  // [47:98] is the sub-list for method input_type
-	47,  // [47:47] is the sub-list for extension type_name
-	47,  // [47:47] is the sub-list for extension extendee
-	0,   // [0:47] is the sub-list for field type_name
+	122, // 47: ledger.GetLedgerJournalResp.journal:type_name -> ledger.LedgerJournalInfo
+	13,  // 48: ledger.GetLedgerJournalResp.entries:type_name -> ledger.LedgerEntryInfo
+	125, // 49: ledger.CheckLedgerTrialBalanceResp.items:type_name -> ledger.CurrencyTrialBalanceItem
+	31,  // 50: ledger.OperatePendingItemResp.item:type_name -> ledger.PendingItemInfo
+	34,  // 51: ledger.OperateReserveRecordResp.record:type_name -> ledger.ReserveRecordInfo
+	40,  // 52: ledger.OperatePendingDeductResp.record:type_name -> ledger.PendingDeductInfo
+	138, // 53: ledger.SimulateBusinessDateResp.steps:type_name -> ledger.BusinessDateStepInfo
+	1,   // 54: ledger.Ledger.GetAccount:input_type -> ledger.GetAccountReq
+	3,   // 55: ledger.Ledger.ListAccounts:input_type -> ledger.ListAccountsReq
+	5,   // 56: ledger.Ledger.CreditPayin:input_type -> ledger.CreditPayinReq
+	7,   // 57: ledger.Ledger.FreezeForPayout:input_type -> ledger.FreezeForPayoutReq
+	9,   // 58: ledger.Ledger.SettlePayout:input_type -> ledger.SettlePayoutReq
+	11,  // 59: ledger.Ledger.DeductForDispute:input_type -> ledger.DeductForDisputeReq
+	113, // 60: ledger.Ledger.ReverseDisputeDeduct:input_type -> ledger.ReverseDisputeDeductReq
+	118, // 61: ledger.Ledger.RunDueSettlements:input_type -> ledger.RunDueSettlementsReq
+	120, // 62: ledger.Ledger.RunDueReserves:input_type -> ledger.RunDueReservesReq
+	134, // 63: ledger.Ledger.RunPendingDeductSweep:input_type -> ledger.RunPendingDeductSweepReq
+	136, // 64: ledger.Ledger.RunDueCommissionStatements:input_type -> ledger.RunDueCommissionStatementsReq
+	123, // 65: ledger.Ledger.GetLedgerJournal:input_type -> ledger.GetLedgerJournalReq
+	126, // 66: ledger.Ledger.CheckLedgerTrialBalance:input_type -> ledger.CheckLedgerTrialBalanceReq
+	128, // 67: ledger.Ledger.OperatePendingItem:input_type -> ledger.OperatePendingItemReq
+	130, // 68: ledger.Ledger.OperateReserveRecord:input_type -> ledger.OperateReserveRecordReq
+	132, // 69: ledger.Ledger.OperatePendingDeduct:input_type -> ledger.OperatePendingDeductReq
+	139, // 70: ledger.Ledger.SimulateBusinessDate:input_type -> ledger.SimulateBusinessDateReq
+	14,  // 71: ledger.Ledger.ListLedgerEntries:input_type -> ledger.ListLedgerEntriesReq
+	17,  // 72: ledger.Ledger.ListCommissionStatements:input_type -> ledger.ListCommissionStatementsReq
+	19,  // 73: ledger.Ledger.EnsureAccount:input_type -> ledger.EnsureAccountReq
+	21,  // 74: ledger.Ledger.UpdateAccountStatus:input_type -> ledger.UpdateAccountStatusReq
+	24,  // 75: ledger.Ledger.GetAccountPolicy:input_type -> ledger.GetAccountPolicyReq
+	26,  // 76: ledger.Ledger.UpsertAccountPolicy:input_type -> ledger.UpsertAccountPolicyReq
+	29,  // 77: ledger.Ledger.ListFreezeRecords:input_type -> ledger.ListFreezeRecordsReq
+	32,  // 78: ledger.Ledger.ListPendingItems:input_type -> ledger.ListPendingItemsReq
+	35,  // 79: ledger.Ledger.ListReserveRecords:input_type -> ledger.ListReserveRecordsReq
+	38,  // 80: ledger.Ledger.ListAdvanceRecords:input_type -> ledger.ListAdvanceRecordsReq
+	41,  // 81: ledger.Ledger.ListPendingDeducts:input_type -> ledger.ListPendingDeductsReq
+	44,  // 82: ledger.Ledger.CreateDepositOrder:input_type -> ledger.CreateDepositOrderReq
+	46,  // 83: ledger.Ledger.ListDepositOrders:input_type -> ledger.ListDepositOrdersReq
+	48,  // 84: ledger.Ledger.ReviewDepositOrder:input_type -> ledger.ReviewDepositOrderReq
+	51,  // 85: ledger.Ledger.CreateWithdrawOrder:input_type -> ledger.CreateWithdrawOrderReq
+	53,  // 86: ledger.Ledger.ListWithdrawOrders:input_type -> ledger.ListWithdrawOrdersReq
+	55,  // 87: ledger.Ledger.ReviewWithdrawOrder:input_type -> ledger.ReviewWithdrawOrderReq
+	57,  // 88: ledger.Ledger.CompleteWithdrawOrder:input_type -> ledger.CompleteWithdrawOrderReq
+	60,  // 89: ledger.Ledger.CreateAdjustOrder:input_type -> ledger.CreateAdjustOrderReq
+	62,  // 90: ledger.Ledger.ListAdjustOrders:input_type -> ledger.ListAdjustOrdersReq
+	64,  // 91: ledger.Ledger.ReviewAdjustOrder:input_type -> ledger.ReviewAdjustOrderReq
+	66,  // 92: ledger.Ledger.OperateFixedReserve:input_type -> ledger.OperateFixedReserveReq
+	68,  // 93: ledger.Ledger.GrantAdvance:input_type -> ledger.GrantAdvanceReq
+	70,  // 94: ledger.Ledger.OperateManualFreeze:input_type -> ledger.OperateManualFreezeReq
+	72,  // 95: ledger.Ledger.TransferMerchantBalance:input_type -> ledger.TransferMerchantBalanceReq
+	75,  // 96: ledger.Ledger.ListHolidays:input_type -> ledger.ListHolidaysReq
+	77,  // 97: ledger.Ledger.UpsertHoliday:input_type -> ledger.UpsertHolidayReq
+	79,  // 98: ledger.Ledger.DeleteHoliday:input_type -> ledger.DeleteHolidayReq
+	81,  // 99: ledger.Ledger.SyncHolidays:input_type -> ledger.SyncHolidaysReq
+	116, // 100: ledger.Ledger.ImportHolidays:input_type -> ledger.ImportHolidaysReq
+	84,  // 101: ledger.Ledger.ListCommissionRules:input_type -> ledger.ListCommissionRulesReq
+	86,  // 102: ledger.Ledger.UpsertCommissionRule:input_type -> ledger.UpsertCommissionRuleReq
+	89,  // 103: ledger.Ledger.ListCommissionPlans:input_type -> ledger.ListCommissionPlansReq
+	91,  // 104: ledger.Ledger.UpsertCommissionPlan:input_type -> ledger.UpsertCommissionPlanReq
+	94,  // 105: ledger.Ledger.ListCommissions:input_type -> ledger.ListCommissionsReq
+	96,  // 106: ledger.Ledger.GenerateCommissionStatement:input_type -> ledger.GenerateCommissionStatementReq
+	98,  // 107: ledger.Ledger.ReviewCommissionStatement:input_type -> ledger.ReviewCommissionStatementReq
+	100, // 108: ledger.Ledger.PayCommissionStatement:input_type -> ledger.PayCommissionStatementReq
+	103, // 109: ledger.Ledger.ListReconcileBatches:input_type -> ledger.ListReconcileBatchesReq
+	106, // 110: ledger.Ledger.CreateReconcileBatch:input_type -> ledger.CreateReconcileBatchReq
+	109, // 111: ledger.Ledger.ListReconcileDiffs:input_type -> ledger.ListReconcileDiffsReq
+	111, // 112: ledger.Ledger.HandleReconcileDiff:input_type -> ledger.HandleReconcileDiffReq
+	2,   // 113: ledger.Ledger.GetAccount:output_type -> ledger.GetAccountResp
+	4,   // 114: ledger.Ledger.ListAccounts:output_type -> ledger.ListAccountsResp
+	6,   // 115: ledger.Ledger.CreditPayin:output_type -> ledger.CreditPayinResp
+	8,   // 116: ledger.Ledger.FreezeForPayout:output_type -> ledger.FreezeForPayoutResp
+	10,  // 117: ledger.Ledger.SettlePayout:output_type -> ledger.SettlePayoutResp
+	12,  // 118: ledger.Ledger.DeductForDispute:output_type -> ledger.DeductForDisputeResp
+	114, // 119: ledger.Ledger.ReverseDisputeDeduct:output_type -> ledger.ReverseDisputeDeductResp
+	119, // 120: ledger.Ledger.RunDueSettlements:output_type -> ledger.RunDueSettlementsResp
+	121, // 121: ledger.Ledger.RunDueReserves:output_type -> ledger.RunDueReservesResp
+	135, // 122: ledger.Ledger.RunPendingDeductSweep:output_type -> ledger.RunPendingDeductSweepResp
+	137, // 123: ledger.Ledger.RunDueCommissionStatements:output_type -> ledger.RunDueCommissionStatementsResp
+	124, // 124: ledger.Ledger.GetLedgerJournal:output_type -> ledger.GetLedgerJournalResp
+	127, // 125: ledger.Ledger.CheckLedgerTrialBalance:output_type -> ledger.CheckLedgerTrialBalanceResp
+	129, // 126: ledger.Ledger.OperatePendingItem:output_type -> ledger.OperatePendingItemResp
+	131, // 127: ledger.Ledger.OperateReserveRecord:output_type -> ledger.OperateReserveRecordResp
+	133, // 128: ledger.Ledger.OperatePendingDeduct:output_type -> ledger.OperatePendingDeductResp
+	140, // 129: ledger.Ledger.SimulateBusinessDate:output_type -> ledger.SimulateBusinessDateResp
+	15,  // 130: ledger.Ledger.ListLedgerEntries:output_type -> ledger.ListLedgerEntriesResp
+	18,  // 131: ledger.Ledger.ListCommissionStatements:output_type -> ledger.ListCommissionStatementsResp
+	20,  // 132: ledger.Ledger.EnsureAccount:output_type -> ledger.EnsureAccountResp
+	22,  // 133: ledger.Ledger.UpdateAccountStatus:output_type -> ledger.UpdateAccountStatusResp
+	25,  // 134: ledger.Ledger.GetAccountPolicy:output_type -> ledger.GetAccountPolicyResp
+	27,  // 135: ledger.Ledger.UpsertAccountPolicy:output_type -> ledger.UpsertAccountPolicyResp
+	30,  // 136: ledger.Ledger.ListFreezeRecords:output_type -> ledger.ListFreezeRecordsResp
+	33,  // 137: ledger.Ledger.ListPendingItems:output_type -> ledger.ListPendingItemsResp
+	36,  // 138: ledger.Ledger.ListReserveRecords:output_type -> ledger.ListReserveRecordsResp
+	39,  // 139: ledger.Ledger.ListAdvanceRecords:output_type -> ledger.ListAdvanceRecordsResp
+	42,  // 140: ledger.Ledger.ListPendingDeducts:output_type -> ledger.ListPendingDeductsResp
+	45,  // 141: ledger.Ledger.CreateDepositOrder:output_type -> ledger.CreateDepositOrderResp
+	47,  // 142: ledger.Ledger.ListDepositOrders:output_type -> ledger.ListDepositOrdersResp
+	49,  // 143: ledger.Ledger.ReviewDepositOrder:output_type -> ledger.ReviewDepositOrderResp
+	52,  // 144: ledger.Ledger.CreateWithdrawOrder:output_type -> ledger.CreateWithdrawOrderResp
+	54,  // 145: ledger.Ledger.ListWithdrawOrders:output_type -> ledger.ListWithdrawOrdersResp
+	56,  // 146: ledger.Ledger.ReviewWithdrawOrder:output_type -> ledger.ReviewWithdrawOrderResp
+	58,  // 147: ledger.Ledger.CompleteWithdrawOrder:output_type -> ledger.CompleteWithdrawOrderResp
+	61,  // 148: ledger.Ledger.CreateAdjustOrder:output_type -> ledger.CreateAdjustOrderResp
+	63,  // 149: ledger.Ledger.ListAdjustOrders:output_type -> ledger.ListAdjustOrdersResp
+	65,  // 150: ledger.Ledger.ReviewAdjustOrder:output_type -> ledger.ReviewAdjustOrderResp
+	67,  // 151: ledger.Ledger.OperateFixedReserve:output_type -> ledger.OperateFixedReserveResp
+	69,  // 152: ledger.Ledger.GrantAdvance:output_type -> ledger.GrantAdvanceResp
+	71,  // 153: ledger.Ledger.OperateManualFreeze:output_type -> ledger.OperateManualFreezeResp
+	73,  // 154: ledger.Ledger.TransferMerchantBalance:output_type -> ledger.TransferMerchantBalanceResp
+	76,  // 155: ledger.Ledger.ListHolidays:output_type -> ledger.ListHolidaysResp
+	78,  // 156: ledger.Ledger.UpsertHoliday:output_type -> ledger.UpsertHolidayResp
+	80,  // 157: ledger.Ledger.DeleteHoliday:output_type -> ledger.DeleteHolidayResp
+	82,  // 158: ledger.Ledger.SyncHolidays:output_type -> ledger.SyncHolidaysResp
+	117, // 159: ledger.Ledger.ImportHolidays:output_type -> ledger.ImportHolidaysResp
+	85,  // 160: ledger.Ledger.ListCommissionRules:output_type -> ledger.ListCommissionRulesResp
+	87,  // 161: ledger.Ledger.UpsertCommissionRule:output_type -> ledger.UpsertCommissionRuleResp
+	90,  // 162: ledger.Ledger.ListCommissionPlans:output_type -> ledger.ListCommissionPlansResp
+	92,  // 163: ledger.Ledger.UpsertCommissionPlan:output_type -> ledger.UpsertCommissionPlanResp
+	95,  // 164: ledger.Ledger.ListCommissions:output_type -> ledger.ListCommissionsResp
+	97,  // 165: ledger.Ledger.GenerateCommissionStatement:output_type -> ledger.GenerateCommissionStatementResp
+	99,  // 166: ledger.Ledger.ReviewCommissionStatement:output_type -> ledger.ReviewCommissionStatementResp
+	101, // 167: ledger.Ledger.PayCommissionStatement:output_type -> ledger.PayCommissionStatementResp
+	104, // 168: ledger.Ledger.ListReconcileBatches:output_type -> ledger.ListReconcileBatchesResp
+	107, // 169: ledger.Ledger.CreateReconcileBatch:output_type -> ledger.CreateReconcileBatchResp
+	110, // 170: ledger.Ledger.ListReconcileDiffs:output_type -> ledger.ListReconcileDiffsResp
+	112, // 171: ledger.Ledger.HandleReconcileDiff:output_type -> ledger.HandleReconcileDiffResp
+	113, // [113:172] is the sub-list for method output_type
+	54,  // [54:113] is the sub-list for method input_type
+	54,  // [54:54] is the sub-list for extension type_name
+	54,  // [54:54] is the sub-list for extension extendee
+	0,   // [0:54] is the sub-list for field type_name
 }
 
 func init() { file_app_ledger_rpc_ledger_proto_init() }
@@ -12933,7 +14433,7 @@ func file_app_ledger_rpc_ledger_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_app_ledger_rpc_ledger_proto_rawDesc), len(file_app_ledger_rpc_ledger_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   122,
+			NumMessages:   141,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

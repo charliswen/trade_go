@@ -125,9 +125,10 @@ func (l *RunDueReservesLogic) releaseOneRollingReserve(reserveNo string) (decima
 			return err
 		}
 		cKey := accountKey{OwnerType: kernel.OwnerPlatform, OwnerID: 0, SubType: kernel.SubTypePlatformClearing, Currency: row.Currency}
+		fKey := accountKey{OwnerType: kernel.OwnerPlatform, OwnerID: 0, SubType: kernel.SubTypePlatformFee, Currency: row.Currency}
 		aKey := accountKey{OwnerType: kernel.OwnerPlatform, OwnerID: 0, SubType: kernel.SubTypePlatformAdvance, Currency: row.Currency}
 
-		accounts, err := ensureAndLockAccountsTx(ctx, session, []accountKey{mKey, cKey, aKey})
+		accounts, err := ensureAndLockAccountsTx(ctx, session, []accountKey{mKey, cKey, fKey, aKey})
 		if err != nil {
 			return err
 		}
@@ -158,6 +159,7 @@ func (l *RunDueReservesLogic) releaseOneRollingReserve(reserveNo string) (decima
 				ReleaseAmount:   row.RemainAmount,
 				MerchantAccount: merchantAcc,
 				ClearingAccount: accounts[cKey],
+				FeeAccount:      accounts[fKey],
 				AdvanceAccount:  accounts[aKey],
 				Policy:          policy,
 				PendingDeducts:  pendingDeducts,

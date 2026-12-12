@@ -1248,6 +1248,151 @@ message RunDueReservesResp {
   string total_released_amount = 3;
 }
 
+// 复式凭证主单与关联分录借贷平衡核验
+message LedgerJournalInfo {
+  uint64 id = 1;
+  string journal_no = 2;
+  string biz_type = 3;
+  string biz_no = 4;
+  uint32 sub_seq = 5;
+  uint64 merchant_id = 6;
+  string currency = 7;
+  string total_amount = 8;
+  int32 status = 9;
+  int32 operator_type = 10;
+  uint64 operator_id = 11;
+  string remark = 12;
+  string posted_at = 13;
+  string created_at = 14;
+}
+
+message GetLedgerJournalReq {
+  string journal_no = 1;
+}
+
+message GetLedgerJournalResp {
+  LedgerJournalInfo journal = 1;
+  repeated LedgerEntryInfo entries = 2;
+  bool balanced = 3;
+  string credit_total = 4;
+  string debit_total = 5;
+  string net_custody_sum = 6;
+}
+
+// 全平台多币种六池余额汇总与日终试算平衡核验
+message CurrencyTrialBalanceItem {
+  string currency = 1;
+  uint64 account_count = 2;
+  string merchant_available = 3;
+  string merchant_pending = 4;
+  string merchant_frozen = 5;
+  string merchant_rolling_reserve = 6;
+  string merchant_fixed_reserve = 7;
+  string merchant_advance = 8;
+  string platform_clearing = 9;
+  string platform_fee = 10;
+  string platform_advance = 11;
+  string platform_comm_payable = 12;
+  string net_custody_sum = 13; // 全部非预支池跨账户净和（恒为 0 表示账务绝对守恒）
+  bool balanced = 14;
+}
+
+message CheckLedgerTrialBalanceReq {
+  string currency = 1; // 可选：留空校验全币种
+}
+
+message CheckLedgerTrialBalanceResp {
+  string checked_at = 1;
+  bool all_balanced = 2;
+  repeated CurrencyTrialBalanceItem items = 3;
+}
+
+// 待结算批次行内人工操作（立即提前结算 / 暂停释放 / 恢复释放）
+message OperatePendingItemReq {
+  string item_no = 1;
+  string action = 2; // release_now | pause | resume
+  uint64 operator_id = 3;
+  string remark = 4;
+}
+
+message OperatePendingItemResp {
+  PendingItemInfo item = 1;
+  string journal_no = 2;
+}
+
+// 保证金台账行内人工操作（立即释放 / 暂停释放 / 恢复释放）
+message OperateReserveRecordReq {
+  string reserve_no = 1;
+  string action = 2; // release_now | pause | resume
+  uint64 operator_id = 3;
+  string remark = 4;
+}
+
+message OperateReserveRecordResp {
+  ReserveRecordInfo record = 1;
+  string journal_no = 2;
+}
+
+// 待补扣欠款行内人工操作（立即追缴 / 核销作废）
+message OperatePendingDeductReq {
+  string deduct_no = 1;
+  string action = 2; // collect_now | write_off
+  uint64 operator_id = 3;
+  string remark = 4;
+}
+
+message OperatePendingDeductResp {
+  PendingDeductInfo record = 1;
+  string collected_amount = 2;
+  string journal_no = 3;
+}
+
+// 待补扣欠款定时/手动批量追缴
+message RunPendingDeductSweepReq {
+  int32 limit = 1;
+}
+
+message RunPendingDeductSweepResp {
+  uint32 processed_count = 1;
+  uint32 failed_count = 2;
+  string total_collected_amount = 3;
+}
+
+// 周期返佣自动出账单（支持日结/周结/双周结/月结 + grace_days 宽限期 + holiday_defer 节假日顺延）
+message RunDueCommissionStatementsReq {
+  string as_of_date = 1; // 可选：基准日期 YYYY-MM-DD（留空默认当前 UTC 日）
+  int32 limit = 2;       // 单批最大扫描方案数（默认 100）
+}
+
+message RunDueCommissionStatementsResp {
+  uint32 generated_count = 1;
+  uint32 skipped_count = 2;
+  uint32 failed_count = 3;
+  repeated string statement_nos = 4;
+}
+
+// 节假日 T+N 工作日结算日交互试算器
+message BusinessDateStepInfo {
+  string date = 1;       // YYYY-MM-DD
+  bool is_workday = 2;
+  string reason = 3;     // 工作日 / 周末休市 / 法定节假日名称 / 调休工作日
+}
+
+message SimulateBusinessDateReq {
+  string country_code = 1; // ISO-2 国家码（留空=通用国际）
+  string base_date = 2;    // 交易基准日 YYYY-MM-DD（留空=今日 UTC）
+  int32 days = 3;          // T+N 工作日数（0..90）
+}
+
+message SimulateBusinessDateResp {
+  string country_code = 1;
+  string base_date = 2;
+  int32 days = 3;
+  string settle_date = 4;
+  int32 skipped_days = 5;
+  repeated BusinessDateStepInfo steps = 6;
+}
+
 service Ledger {
   rpc GetAccount(GetAccountReq) returns (GetAccountResp);
   rpc ListAccounts(ListAccountsReq) returns (ListAccountsResp);
@@ -1258,6 +1403,14 @@ service Ledger {
   rpc ReverseDisputeDeduct(ReverseDisputeDeductReq) returns (ReverseDisputeDeductResp);
   rpc RunDueSettlements(RunDueSettlementsReq) returns (RunDueSettlementsResp);
   rpc RunDueReserves(RunDueReservesReq) returns (RunDueReservesResp);
+  rpc RunPendingDeductSweep(RunPendingDeductSweepReq) returns (RunPendingDeductSweepResp);
+  rpc RunDueCommissionStatements(RunDueCommissionStatementsReq) returns (RunDueCommissionStatementsResp);
+  rpc GetLedgerJournal(GetLedgerJournalReq) returns (GetLedgerJournalResp);
+  rpc CheckLedgerTrialBalance(CheckLedgerTrialBalanceReq) returns (CheckLedgerTrialBalanceResp);
+  rpc OperatePendingItem(OperatePendingItemReq) returns (OperatePendingItemResp);
+  rpc OperateReserveRecord(OperateReserveRecordReq) returns (OperateReserveRecordResp);
+  rpc OperatePendingDeduct(OperatePendingDeductReq) returns (OperatePendingDeductResp);
+  rpc SimulateBusinessDate(SimulateBusinessDateReq) returns (SimulateBusinessDateResp);
   rpc ListLedgerEntries(ListLedgerEntriesReq) returns (ListLedgerEntriesResp);
   rpc ListCommissionStatements(ListCommissionStatementsReq) returns (ListCommissionStatementsResp);
 

@@ -68,6 +68,46 @@ func (s *LedgerServer) RunDueReserves(ctx context.Context, in *pb.RunDueReserves
 	return l.RunDueReserves(in)
 }
 
+func (s *LedgerServer) RunPendingDeductSweep(ctx context.Context, in *pb.RunPendingDeductSweepReq) (*pb.RunPendingDeductSweepResp, error) {
+	l := logic.NewRunPendingDeductSweepLogic(ctx, s.svcCtx)
+	return l.RunPendingDeductSweep(in)
+}
+
+func (s *LedgerServer) RunDueCommissionStatements(ctx context.Context, in *pb.RunDueCommissionStatementsReq) (*pb.RunDueCommissionStatementsResp, error) {
+	l := logic.NewRunDueCommissionStatementsLogic(ctx, s.svcCtx)
+	return l.RunDueCommissionStatements(in)
+}
+
+func (s *LedgerServer) GetLedgerJournal(ctx context.Context, in *pb.GetLedgerJournalReq) (*pb.GetLedgerJournalResp, error) {
+	l := logic.NewGetLedgerJournalLogic(ctx, s.svcCtx)
+	return l.GetLedgerJournal(in)
+}
+
+func (s *LedgerServer) CheckLedgerTrialBalance(ctx context.Context, in *pb.CheckLedgerTrialBalanceReq) (*pb.CheckLedgerTrialBalanceResp, error) {
+	l := logic.NewCheckLedgerTrialBalanceLogic(ctx, s.svcCtx)
+	return l.CheckLedgerTrialBalance(in)
+}
+
+func (s *LedgerServer) OperatePendingItem(ctx context.Context, in *pb.OperatePendingItemReq) (*pb.OperatePendingItemResp, error) {
+	l := logic.NewOperatePendingItemLogic(ctx, s.svcCtx)
+	return l.OperatePendingItem(in)
+}
+
+func (s *LedgerServer) OperateReserveRecord(ctx context.Context, in *pb.OperateReserveRecordReq) (*pb.OperateReserveRecordResp, error) {
+	l := logic.NewOperateReserveRecordLogic(ctx, s.svcCtx)
+	return l.OperateReserveRecord(in)
+}
+
+func (s *LedgerServer) OperatePendingDeduct(ctx context.Context, in *pb.OperatePendingDeductReq) (*pb.OperatePendingDeductResp, error) {
+	l := logic.NewOperatePendingDeductLogic(ctx, s.svcCtx)
+	return l.OperatePendingDeduct(in)
+}
+
+func (s *LedgerServer) SimulateBusinessDate(ctx context.Context, in *pb.SimulateBusinessDateReq) (*pb.SimulateBusinessDateResp, error) {
+	l := logic.NewSimulateBusinessDateLogic(ctx, s.svcCtx)
+	return l.SimulateBusinessDate(in)
+}
+
 func (s *LedgerServer) ListLedgerEntries(ctx context.Context, in *pb.ListLedgerEntriesReq) (*pb.ListLedgerEntriesResp, error) {
 	l := logic.NewListLedgerEntriesLogic(ctx, s.svcCtx)
 	return l.ListLedgerEntries(in)

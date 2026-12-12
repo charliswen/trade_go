@@ -242,7 +242,7 @@ func PlanPayinCredit(in PayinCreditInput) (*PayinCreditPlan, error) {
 				return nil, err
 			}
 		}
-		wf, err := applyCreditWaterfall(book, BizPayinCredit, in.OrderNo, in.MerchantAccount.ID, in.ClearingAccount.ID, in.AdvanceAccount.ID, netCredit, in.Policy, in.PendingDeducts, in.OpenAdvances)
+		wf, err := applyCreditWaterfall(book, BizPayinCredit, in.OrderNo, in.MerchantAccount.ID, in.ClearingAccount.ID, in.FeeAccount.ID, in.AdvanceAccount.ID, netCredit, in.Policy, in.PendingDeducts, in.OpenAdvances)
 		if err != nil {
 			return nil, err
 		}
@@ -267,7 +267,7 @@ func PlanPayinCredit(in PayinCreditInput) (*PayinCreditPlan, error) {
 func applyCreditWaterfall(
 	book *ledgerBook,
 	bizType, bizNo string,
-	merchantID, clearingID, advanceID int64,
+	merchantID, clearingID, feeID, advanceID int64,
 	incomingAvailable decimal.Decimal,
 	policy PolicySnapshot,
 	pendingDeducts []PendingDeductSnapshot,
@@ -279,7 +279,7 @@ func applyCreditWaterfall(
 		return out, nil
 	}
 
-	// 瀑布第 1 级：待补扣队列 FIFO（退款/拒付历史欠费优先补扣）
+	// 瀑布第 1 级：待补扣队列 FIFO（退款/拒付历史欠费优先补扣；费用类贷记 PLATFORM_FEE，本金类贷记 PLATFORM_CLEARING）
 	for _, item := range pendingDeducts {
 		if remaining.LessThanOrEqual(decimal.Zero) {
 			break
@@ -291,7 +291,13 @@ func applyCreditWaterfall(
 		if err := book.post(merchantID, PoolAvailable, DirDebit, bizType, bizNo, take, "自动补扣待扣单:"+item.DeductNo); err != nil {
 			return nil, err
 		}
-		if err := book.post(clearingID, PoolAvailable, DirCredit, bizType, bizNo, take, "收回商户待补扣欠款:"+item.DeductNo); err != nil {
+		targetPlatformID := clearingID
+		creditRemark := "收回商户待补扣本金欠款:" + item.DeductNo
+		if IsFeePendingDeductSource(item.SourceType) && feeID > 0 {
+			targetPlatformID = feeID
+			creditRemark = "收回商户待补扣费用欠款:" + item.DeductNo
+		}
+		if err := book.post(targetPlatformID, PoolAvailable, DirCredit, bizType, bizNo, take, creditRemark); err != nil {
 			return nil, err
 		}
 		newRem := money.RoundAmount(item.RemainAmount.Sub(take))
@@ -370,14 +376,14 @@ func PlanDepositCreditWithWaterfall(in DepositWaterfallInput) (*WaterfallCreditP
 		return nil, fmt.Errorf("%w: account status=%d", ErrAccountRestricted, in.MerchantAccount.Status)
 	}
 
-	book := newLedgerBook(in.MerchantAccount, in.ClearingAccount, in.AdvanceAccount)
+	book := newLedgerBook(in.MerchantAccount, in.ClearingAccount, in.FeeAccount, in.AdvanceAccount)
 	if err := book.post(in.ClearingAccount.ID, PoolAvailable, DirDebit, BizDepositCredit, in.DepositNo, amt, "内充收款入清算往来"); err != nil {
 		return nil, err
 	}
 	if err := book.post(in.MerchantAccount.ID, PoolAvailable, DirCredit, BizDepositCredit, in.DepositNo, amt, "商户内充审核入可用余额"); err != nil {
 		return nil, err
 	}
-	wf, err := applyCreditWaterfall(book, BizDepositCredit, in.DepositNo, in.MerchantAccount.ID, in.ClearingAccount.ID, in.AdvanceAccount.ID, amt, in.Policy, in.PendingDeducts, in.OpenAdvances)
+	wf, err := applyCreditWaterfall(book, BizDepositCredit, in.DepositNo, in.MerchantAccount.ID, in.ClearingAccount.ID, in.FeeAccount.ID, in.AdvanceAccount.ID, amt, in.Policy, in.PendingDeducts, in.OpenAdvances)
 	if err != nil {
 		return nil, err
 	}
@@ -414,14 +420,14 @@ func PlanPoolReleaseWithWaterfall(in PoolReleaseInput) (*WaterfallCreditPlan, er
 		creditRemark = "滚动保证金到期入可用余额"
 	}
 
-	book := newLedgerBook(in.MerchantAccount, in.ClearingAccount, in.AdvanceAccount)
+	book := newLedgerBook(in.MerchantAccount, in.ClearingAccount, in.FeeAccount, in.AdvanceAccount)
 	if err := book.post(in.MerchantAccount.ID, in.SourcePool, DirDebit, in.BizType, in.BizNo, amt, debitRemark); err != nil {
 		return nil, err
 	}
 	if err := book.post(in.MerchantAccount.ID, PoolAvailable, DirCredit, in.BizType, in.BizNo, amt, creditRemark); err != nil {
 		return nil, err
 	}
-	wf, err := applyCreditWaterfall(book, in.BizType, in.BizNo, in.MerchantAccount.ID, in.ClearingAccount.ID, in.AdvanceAccount.ID, amt, in.Policy, in.PendingDeducts, in.OpenAdvances)
+	wf, err := applyCreditWaterfall(book, in.BizType, in.BizNo, in.MerchantAccount.ID, in.ClearingAccount.ID, in.FeeAccount.ID, in.AdvanceAccount.ID, amt, in.Policy, in.PendingDeducts, in.OpenAdvances)
 	if err != nil {
 		return nil, err
 	}
@@ -432,6 +438,44 @@ func PlanPoolReleaseWithWaterfall(in PoolReleaseInput) (*WaterfallCreditPlan, er
 	wf.Entries = book.entries
 	wf.AfterMerchant = *book.accounts[in.MerchantAccount.ID]
 	return wf, nil
+}
+
+// PlanPendingDeductCollect 计算从商户可用余额主动追缴单笔待补扣欠款的复式分录计划：
+// 按来源类型将费用类欠款贷记入 PLATFORM_FEE、本金类欠款贷记入 PLATFORM_CLEARING。
+func PlanPendingDeductCollect(in PendingDeductCollectInput) (*PendingDeductCollectPlan, error) {
+	amt := money.RoundAmount(in.CollectAmount)
+	if amt.LessThanOrEqual(decimal.Zero) {
+		return nil, fmt.Errorf("%w: collect_amount=%s", ErrInvalidAmount, in.CollectAmount)
+	}
+	if in.MerchantAccount.Status == AccountStatusFreezeAll || in.MerchantAccount.Status == AccountStatusClosed {
+		return nil, fmt.Errorf("%w: account status=%d", ErrAccountRestricted, in.MerchantAccount.Status)
+	}
+	if in.MerchantAccount.AvailableBalance.LessThan(amt) {
+		return nil, ErrInsufficientBalance
+	}
+
+	book := newLedgerBook(in.MerchantAccount, in.ClearingAccount, in.FeeAccount)
+	if err := book.post(in.MerchantAccount.ID, PoolAvailable, DirDebit, BizPendingDeductCollect, in.DeductNo, amt, "追缴商户待补扣欠款:"+in.DeductNo); err != nil {
+		return nil, err
+	}
+	targetID := in.ClearingAccount.ID
+	creditRemark := "追缴待补扣本金入清算户:" + in.DeductNo
+	if IsFeePendingDeductSource(in.SourceType) && in.FeeAccount.ID > 0 {
+		targetID = in.FeeAccount.ID
+		creditRemark = "追缴待补扣费用入平台费户:" + in.DeductNo
+	}
+	if err := book.post(targetID, PoolAvailable, DirCredit, BizPendingDeductCollect, in.DeductNo, amt, creditRemark); err != nil {
+		return nil, err
+	}
+	if err := VerifyBalanced(book.entries); err != nil {
+		return nil, err
+	}
+	return &PendingDeductCollectPlan{
+		CollectedAmount: amt,
+		Deltas:          book.deltas,
+		Entries:         book.entries,
+		AfterMerchant:   *book.accounts[in.MerchantAccount.ID],
+	}, nil
 }
 
 // PlanDisputeReverse 计算正式拒付胜诉或撤销后向商户退还已扣本金的复式分录计划（PLATFORM_CLEARING -> 商户可用池）。

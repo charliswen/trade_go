@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { formatDateTime } from '@trade/shared';
-import { RefreshCw, RotateCcw } from 'lucide-react';
+import { Pause, Play, RefreshCw, RotateCcw, Unlock, Zap } from 'lucide-react';
 import {
   adminApi,
   type AdvanceRecordInfo,
@@ -65,6 +65,108 @@ export function LedgerSubTablesPanel({
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [busyKey, setBusyKey] = useState('');
+
+  const handleOperatePendingItem = async (itemNo: string, action: 'release_now' | 'pause' | 'resume') => {
+    setBusyKey(`pi:${itemNo}`);
+    setError('');
+    setNotice('');
+    try {
+      const res = await adminApi.operateFinancePendingItem(itemNo, { action });
+      setNotice(
+        action === 'release_now'
+          ? `待结算批次 ${itemNo} 已提前释放至可用余额${res.journal_no ? `（凭证：${res.journal_no}）` : ''}`
+          : action === 'pause'
+            ? `待结算批次 ${itemNo} 已暂停自动释放`
+            : `待结算批次 ${itemNo} 已恢复自动释放`,
+      );
+      await loadData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '操作待结算批次失败');
+    } finally {
+      setBusyKey('');
+    }
+  };
+
+  const handleOperateReserve = async (reserveNo: string, action: 'release_now' | 'pause' | 'resume') => {
+    setBusyKey(`rs:${reserveNo}`);
+    setError('');
+    setNotice('');
+    try {
+      const res = await adminApi.operateFinanceReserveRecord(reserveNo, { action });
+      setNotice(
+        action === 'release_now'
+          ? `滚动保证金 ${reserveNo} 已提前释放至可用余额${res.journal_no ? `（凭证：${res.journal_no}）` : ''}`
+          : action === 'pause'
+            ? `滚动保证金 ${reserveNo} 已暂停自动释放`
+            : `滚动保证金 ${reserveNo} 已恢复自动释放`,
+      );
+      await loadData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '操作滚动保证金失败');
+    } finally {
+      setBusyKey('');
+    }
+  };
+
+  const handleOperatePendingDeduct = async (deductNo: string, action: 'collect_now' | 'write_off') => {
+    setBusyKey(`pd:${deductNo}`);
+    setError('');
+    setNotice('');
+    try {
+      const res = await adminApi.operateFinancePendingDeduct(deductNo, { action });
+      setNotice(
+        action === 'collect_now'
+          ? `待补扣单 ${deductNo} 已追缴 ${formatMoneyCell(res.collected_amount)}${res.journal_no ? `（凭证：${res.journal_no}）` : ''}`
+          : `待补扣单 ${deductNo} 已核销作废`,
+      );
+      await loadData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '操作待补扣欠款失败');
+    } finally {
+      setBusyKey('');
+    }
+  };
+
+  const handleSweepPendingDeducts = async () => {
+    setBusyKey('sweep');
+    setError('');
+    setNotice('');
+    try {
+      const res = await adminApi.runFinancePendingDeductSweep(100);
+      setNotice(
+        `批量追缴完成：处理 ${res.processed_count ?? 0} 笔，累计追回 ${formatMoneyCell(res.total_collected_amount)}（失败 ${res.failed_count ?? 0} 笔）。`,
+      );
+      await loadData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '批量追缴待补扣欠款失败');
+    } finally {
+      setBusyKey('');
+    }
+  };
+
+  const handleInlineUnfreeze = async (row: FreezeRecordInfo) => {
+    setBusyKey(`fz:${row.freeze_no}`);
+    setError('');
+    setNotice('');
+    try {
+      const res = await adminApi.operateFinanceManualFreeze({
+        idempotency_key: `UNFREEZE:${row.freeze_no}:${Date.now()}`,
+        account_id: row.account_id,
+        action: 2,
+        amount: row.remain_amount,
+        freeze_no: row.freeze_no,
+        reason: '台账行内快捷解冻',
+      });
+      setNotice(`人工冻结单 ${row.freeze_no} 已解冻（凭证：${res.journal_no ?? '已记账'}）`);
+      await loadData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '行内解冻失败');
+    } finally {
+      setBusyKey('');
+    }
+  };
 
   useEffect(() => {
     setAccountId(initialAccountId ? String(initialAccountId) : '');
@@ -238,6 +340,7 @@ export function LedgerSubTablesPanel({
               <option value={2}>2 - 拒付冻结</option>
               <option value={3}>3 - 退款冻结</option>
               <option value={4}>4 - 风控/人工冻结</option>
+              <option value={5}>5 - 提现冻结</option>
             </Select>
           )}
           {subTab === 'reserves' && (
@@ -269,31 +372,32 @@ export function LedgerSubTablesPanel({
               ))}
             </Select>
           )}
-          {(subTab === 'pending-items' || subTab === 'advances') && (
-            <Input
-              type="number"
-              min={0}
-              value={status || ''}
-              onChange={(e) => {
-                setStatus(Number(e.target.value) || 0);
-                setPage(1);
-              }}
-              placeholder="状态码 (0=全部)"
-            />
-          )}
 
-          {subTab !== 'pending-items' && subTab !== 'advances' && (
-            <Input
-              type="number"
-              min={0}
-              value={status || ''}
-              onChange={(e) => {
-                setStatus(Number(e.target.value) || 0);
-                setPage(1);
-              }}
-              placeholder="状态码 (0=全部)"
-            />
-          )}
+          {/* 语义化状态下拉（按当前子台账动态切换枚举，取代原始数字输入框） */}
+          <Select
+            value={status}
+            onChange={(e) => {
+              setStatus(Number(e.target.value) || 0);
+              setPage(1);
+            }}
+          >
+            <option value={0}>全部状态</option>
+            {Object.entries(
+              subTab === 'freezes'
+                ? FREEZE_STATUS_META
+                : subTab === 'pending-items'
+                  ? PENDING_ITEM_STATUS_META
+                  : subTab === 'reserves'
+                    ? RESERVE_STATUS_META
+                    : subTab === 'advances'
+                      ? ADVANCE_STATUS_META
+                      : PENDING_DEDUCT_STATUS_META,
+            ).map(([k, meta]) => (
+              <option key={k} value={k}>
+                {k} - {meta.label}
+              </option>
+            ))}
+          </Select>
 
           <div className="flex items-center gap-2">
             <Input
@@ -304,6 +408,18 @@ export function LedgerSubTablesPanel({
               }}
               placeholder="关联业务单号"
             />
+            {subTab === 'pending-deducts' && (
+              <Button
+                type="button"
+                size="sm"
+                disabled={busyKey === 'sweep'}
+                onClick={() => void handleSweepPendingDeducts()}
+                title="自动扫描有可用余额商户并批量追缴待补扣欠款"
+              >
+                <Zap className="h-3.5 w-3.5" />
+                批量追缴
+              </Button>
+            )}
             <Button
               type="button"
               variant="ghost"
@@ -335,6 +451,7 @@ export function LedgerSubTablesPanel({
         </div>
       </Card>
 
+      {notice && <Alert tone="green">{notice}</Alert>}
       {error && <Alert tone="red">{error}</Alert>}
 
       <Card className="overflow-hidden">
@@ -350,12 +467,13 @@ export function LedgerSubTablesPanel({
                   <th className="py-2.5 px-3.5 font-medium text-right">冻结 / 已解 / 已扣 / 剩余</th>
                   <th className="py-2.5 px-3.5 font-medium">状态</th>
                   <th className="py-2.5 px-3.5 font-medium">原因与时间</th>
+                  <th className="py-2.5 px-3.5 font-medium text-right">操作</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {freezes.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="py-12 text-center text-slate-400">
+                    <td colSpan={8} className="py-12 text-center text-slate-400">
                       {loading ? '加载中...' : '暂无冻结记录'}
                     </td>
                   </tr>
@@ -364,6 +482,8 @@ export function LedgerSubTablesPanel({
                     const ft = FREEZE_TYPE_META[row.freeze_type];
                     const st = FREEZE_STATUS_META[row.status];
                     const ot = OWNER_TYPE_META[row.owner_type];
+                    const canManualUnfreeze =
+                      row.freeze_type === 4 && (row.status === 1 || row.status === 2) && Number(row.remain_amount) > 0;
                     return (
                       <tr key={row.id} className="hover:bg-slate-50/70">
                         <td className="py-2.5 px-3.5 font-mono text-slate-900">{row.freeze_no}</td>
@@ -395,6 +515,22 @@ export function LedgerSubTablesPanel({
                             {formatDateTime(row.created_at)}
                           </div>
                         </td>
+                        <td className="py-2.5 px-3.5 text-right">
+                          {canManualUnfreeze ? (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="secondary"
+                              disabled={busyKey === `fz:${row.freeze_no}`}
+                              onClick={() => void handleInlineUnfreeze(row)}
+                            >
+                              <Unlock className="h-3 w-3" />
+                              解冻
+                            </Button>
+                          ) : (
+                            <span className="text-apple-ink-muted-48">—</span>
+                          )}
+                        </td>
                       </tr>
                     );
                   })
@@ -413,18 +549,20 @@ export function LedgerSubTablesPanel({
                   <th className="py-2.5 px-3.5 font-medium text-right">待结金额 / 已结金额</th>
                   <th className="py-2.5 px-3.5 font-medium">预计释放时间</th>
                   <th className="py-2.5 px-3.5 font-medium">状态</th>
+                  <th className="py-2.5 px-3.5 font-medium text-right">操作</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {pendingItems.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="py-12 text-center text-slate-400">
+                    <td colSpan={7} className="py-12 text-center text-slate-400">
                       {loading ? '加载中...' : '暂无待结算批次'}
                     </td>
                   </tr>
                 ) : (
                   pendingItems.map((row) => {
                     const st = PENDING_ITEM_STATUS_META[row.status];
+                    const busy = busyKey === `pi:${row.item_no}`;
                     return (
                       <tr key={row.id} className="hover:bg-slate-50/70">
                         <td className="py-2.5 px-3.5 font-mono text-slate-900">{row.item_no}</td>
@@ -447,6 +585,47 @@ export function LedgerSubTablesPanel({
                         <td className="py-2.5 px-3.5">
                           <Badge tone={st?.tone ?? 'slate'}>{st?.label ?? `状态${row.status}`}</Badge>
                         </td>
+                        <td className="py-2.5 px-3.5 text-right">
+                          {row.status === 1 || row.status === 4 ? (
+                            <div className="inline-flex items-center gap-1.5">
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="secondary"
+                                disabled={busy}
+                                onClick={() => void handleOperatePendingItem(row.item_no, 'release_now')}
+                              >
+                                <Zap className="h-3 w-3" />
+                                立即结算
+                              </Button>
+                              {row.status === 1 ? (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="ghost"
+                                  disabled={busy}
+                                  onClick={() => void handleOperatePendingItem(row.item_no, 'pause')}
+                                >
+                                  <Pause className="h-3 w-3" />
+                                  暂停
+                                </Button>
+                              ) : (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="ghost"
+                                  disabled={busy}
+                                  onClick={() => void handleOperatePendingItem(row.item_no, 'resume')}
+                                >
+                                  <Play className="h-3 w-3" />
+                                  恢复
+                                </Button>
+                              )}
+                            </div>
+                          ) : (
+                            <span className="text-apple-ink-muted-48">—</span>
+                          )}
+                        </td>
                       </tr>
                     );
                   })
@@ -465,12 +644,13 @@ export function LedgerSubTablesPanel({
                   <th className="py-2.5 px-3.5 font-medium text-right">总额 / 剩余</th>
                   <th className="py-2.5 px-3.5 font-medium">状态</th>
                   <th className="py-2.5 px-3.5 font-medium">创建时间</th>
+                  <th className="py-2.5 px-3.5 font-medium text-right">操作</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {reserves.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="py-12 text-center text-slate-400">
+                    <td colSpan={7} className="py-12 text-center text-slate-400">
                       {loading ? '加载中...' : '暂无保证金台账'}
                     </td>
                   </tr>
@@ -478,6 +658,9 @@ export function LedgerSubTablesPanel({
                   reserves.map((row) => {
                     const rt = RESERVE_TYPE_META[row.reserve_type];
                     const st = RESERVE_STATUS_META[row.status];
+                    const canOperateRolling =
+                      row.reserve_type === 1 && (row.status === 1 || row.status === 2 || row.status === 5) && Number(row.remain_amount) > 0;
+                    const busy = busyKey === `rs:${row.reserve_no}`;
                     return (
                       <tr key={row.id} className="hover:bg-slate-50/70">
                         <td className="py-2.5 px-3.5 font-mono">
@@ -510,6 +693,47 @@ export function LedgerSubTablesPanel({
                         </td>
                         <td className="py-2.5 px-3.5 font-mono text-slate-500">
                           {formatDateTime(row.created_at)}
+                        </td>
+                        <td className="py-2.5 px-3.5 text-right">
+                          {canOperateRolling ? (
+                            <div className="inline-flex items-center gap-1.5">
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="secondary"
+                                disabled={busy}
+                                onClick={() => void handleOperateReserve(row.reserve_no, 'release_now')}
+                              >
+                                <Zap className="h-3 w-3" />
+                                立即释放
+                              </Button>
+                              {row.status === 5 ? (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="ghost"
+                                  disabled={busy}
+                                  onClick={() => void handleOperateReserve(row.reserve_no, 'resume')}
+                                >
+                                  <Play className="h-3 w-3" />
+                                  恢复
+                                </Button>
+                              ) : (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="ghost"
+                                  disabled={busy}
+                                  onClick={() => void handleOperateReserve(row.reserve_no, 'pause')}
+                                >
+                                  <Pause className="h-3 w-3" />
+                                  暂停
+                                </Button>
+                              )}
+                            </div>
+                          ) : (
+                            <span className="text-apple-ink-muted-48">—</span>
+                          )}
                         </td>
                       </tr>
                     );
@@ -591,18 +815,20 @@ export function LedgerSubTablesPanel({
                   <th className="py-2.5 px-3.5 font-medium text-right">应扣 / 已扣 / 待扣</th>
                   <th className="py-2.5 px-3.5 font-medium">状态</th>
                   <th className="py-2.5 px-3.5 font-medium">创建时间</th>
+                  <th className="py-2.5 px-3.5 font-medium text-right">操作</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {pendingDeducts.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="py-12 text-center text-slate-400">
+                    <td colSpan={7} className="py-12 text-center text-slate-400">
                       {loading ? '加载中...' : '暂无待补扣记录'}
                     </td>
                   </tr>
                 ) : (
                   pendingDeducts.map((row) => {
                     const st = PENDING_DEDUCT_STATUS_META[row.status];
+                    const busy = busyKey === `pd:${row.deduct_no}`;
                     return (
                       <tr key={row.id} className="hover:bg-slate-50/70">
                         <td className="py-2.5 px-3.5 font-mono text-slate-900">{row.deduct_no}</td>
@@ -630,6 +856,33 @@ export function LedgerSubTablesPanel({
                         </td>
                         <td className="py-2.5 px-3.5 font-mono text-slate-500">
                           {formatDateTime(row.created_at)}
+                        </td>
+                        <td className="py-2.5 px-3.5 text-right">
+                          {row.status === 1 || row.status === 3 ? (
+                            <div className="inline-flex items-center gap-1.5">
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="secondary"
+                                disabled={busy}
+                                onClick={() => void handleOperatePendingDeduct(row.deduct_no, 'collect_now')}
+                              >
+                                <Zap className="h-3 w-3" />
+                                追缴
+                              </Button>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                disabled={busy}
+                                onClick={() => void handleOperatePendingDeduct(row.deduct_no, 'write_off')}
+                              >
+                                核销
+                              </Button>
+                            </div>
+                          ) : (
+                            <span className="text-apple-ink-muted-48">—</span>
+                          )}
                         </td>
                       </tr>
                     );

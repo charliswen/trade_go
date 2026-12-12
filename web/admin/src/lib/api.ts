@@ -1648,6 +1648,70 @@ export interface ImportHolidaysResp {
   items?: HolidayInfo[];
 }
 
+export interface LedgerJournalInfo {
+  id: number;
+  journal_no: string;
+  biz_type: string;
+  biz_no: string;
+  sub_seq: number;
+  merchant_id: number;
+  currency: string;
+  total_amount: string;
+  status: number;
+  operator_type: number;
+  operator_id: number;
+  remark?: string;
+  posted_at?: string;
+  created_at?: string;
+}
+
+export interface GetLedgerJournalResp {
+  journal?: LedgerJournalInfo;
+  entries?: LedgerEntryInfo[];
+  balanced?: boolean;
+  credit_total?: string;
+  debit_total?: string;
+  net_custody_sum?: string;
+}
+
+export interface CurrencyTrialBalanceItem {
+  currency: string;
+  account_count: number;
+  merchant_available: string;
+  merchant_pending: string;
+  merchant_frozen: string;
+  merchant_rolling_reserve: string;
+  merchant_fixed_reserve: string;
+  merchant_advance: string;
+  platform_clearing: string;
+  platform_fee: string;
+  platform_advance: string;
+  platform_comm_payable: string;
+  net_custody_sum: string;
+  balanced: boolean;
+}
+
+export interface CheckLedgerTrialBalanceResp {
+  checked_at?: string;
+  all_balanced?: boolean;
+  items?: CurrencyTrialBalanceItem[];
+}
+
+export interface BusinessDateStepInfo {
+  date: string;
+  is_workday: boolean;
+  reason: string;
+}
+
+export interface SimulateBusinessDateResp {
+  country_code?: string;
+  base_date?: string;
+  days?: number;
+  settle_date?: string;
+  skipped_days?: number;
+  steps?: BusinessDateStepInfo[];
+}
+
 export interface CommissionRuleInfo {
   id: number;
   rule_code: string;
@@ -2281,6 +2345,47 @@ export const adminApi = {
     http<SyncHolidaysResp>('/v1/finance/holidays/sync', { method: 'POST', body }),
   importFinanceHolidays: (body: ImportHolidaysReq) =>
     http<ImportHolidaysResp>('/v1/finance/holidays/import', { method: 'POST', body }),
+  simulateFinanceBusinessDate: (params: { country_code?: string; base_date?: string; days: number }) =>
+    http<SimulateBusinessDateResp>('/v1/finance/holidays/simulate', { query: params }),
+  getFinanceJournal: (journalNo: string) =>
+    http<GetLedgerJournalResp>(`/v1/finance/journals/${encodeURIComponent(journalNo)}`),
+  checkFinanceTrialBalance: (currency?: string) =>
+    http<CheckLedgerTrialBalanceResp>('/v1/finance/trial-balance', {
+      query: currency ? { currency } : undefined,
+    }),
+  operateFinancePendingItem: (itemNo: string, body: { action: 'release_now' | 'pause' | 'resume'; remark?: string }) =>
+    http<{ item?: PendingItemInfo; journal_no?: string }>(
+      `/v1/finance/pending-items/${encodeURIComponent(itemNo)}/operate`,
+      { method: 'POST', body },
+    ),
+  operateFinanceReserveRecord: (
+    reserveNo: string,
+    body: { action: 'release_now' | 'pause' | 'resume'; remark?: string },
+  ) =>
+    http<{ record?: ReserveRecordInfo; journal_no?: string }>(
+      `/v1/finance/reserves/${encodeURIComponent(reserveNo)}/operate`,
+      { method: 'POST', body },
+    ),
+  operateFinancePendingDeduct: (
+    deductNo: string,
+    body: { action: 'collect_now' | 'write_off'; remark?: string },
+  ) =>
+    http<{ record?: PendingDeductInfo; collected_amount?: string; journal_no?: string }>(
+      `/v1/finance/pending-deducts/${encodeURIComponent(deductNo)}/operate`,
+      { method: 'POST', body },
+    ),
+  runFinancePendingDeductSweep: (limit?: number) =>
+    http<{ processed_count?: number; failed_count?: number; total_collected_amount?: string }>(
+      '/v1/finance/pending-deducts/sweep',
+      { method: 'POST', body: { limit: limit ?? 100 } },
+    ),
+  runFinanceDueCommissionStatements: (body?: { as_of_date?: string; limit?: number }) =>
+    http<{
+      generated_count?: number;
+      skipped_count?: number;
+      failed_count?: number;
+      statement_nos?: string[];
+    }>('/v1/finance/commission-statements/run-due', { method: 'POST', body: body ?? {} }),
 
   listFinanceCommissionRules: (params?: {
     page?: number;

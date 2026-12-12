@@ -436,10 +436,11 @@ func loadWaterfallSnapshotsTx(ctx context.Context, session sqlx.Session, account
 	var deductRows []struct {
 		ID           int64           `db:"id"`
 		DeductNo     string          `db:"deduct_no"`
+		SourceType   int64           `db:"source_type"`
 		RemainAmount decimal.Decimal `db:"remain_amount"`
 	}
 	if err := session.QueryRowsCtx(ctx, &deductRows,
-		`SELECT id, deduct_no, remain_amount
+		`SELECT id, deduct_no, source_type, remain_amount
 		   FROM t_ledger_pending_deduct
 		  WHERE account_id = ? AND status IN (1, 3) AND remain_amount > 0
 		  ORDER BY created_at ASC, id ASC
@@ -450,7 +451,7 @@ func loadWaterfallSnapshotsTx(ctx context.Context, session sqlx.Session, account
 	pendingDeducts := make([]kernel.PendingDeductSnapshot, 0, len(deductRows))
 	for _, r := range deductRows {
 		pendingDeducts = append(pendingDeducts, kernel.PendingDeductSnapshot{
-			ID: r.ID, DeductNo: r.DeductNo, RemainAmount: r.RemainAmount,
+			ID: r.ID, DeductNo: r.DeductNo, SourceType: r.SourceType, RemainAmount: r.RemainAmount,
 		})
 	}
 

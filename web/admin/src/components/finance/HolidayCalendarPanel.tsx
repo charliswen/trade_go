@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { formatDateTime } from '@trade/shared';
 import {
+  Calculator,
   Calendar,
   FileUp,
   Pencil,
@@ -14,6 +15,7 @@ import {
   type AdminProfile,
   type HolidayInfo,
   type ImportHolidayItem,
+  type SimulateBusinessDateResp,
 } from '@/lib/api';
 import {
   Alert,
@@ -323,6 +325,35 @@ export function HolidayCalendarPanel({ profile }: { profile: AdminProfile | null
     }
   };
 
+  // T+N 工作日结算日试算器
+  const [simCountry, setSimCountry] = useState('BR');
+  const [simBaseDate, setSimBaseDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [simDays, setSimDays] = useState('2');
+  const [simLoading, setSimLoading] = useState(false);
+  const [simResult, setSimResult] = useState<SimulateBusinessDateResp | null>(null);
+
+  const handleSimulate = async () => {
+    const n = Number(simDays);
+    if (!Number.isInteger(n) || n < 0 || n > 90) {
+      setError('T+N 工作日数须为 0 ~ 90 的整数');
+      return;
+    }
+    setSimLoading(true);
+    setError('');
+    try {
+      const res = await adminApi.simulateFinanceBusinessDate({
+        country_code: simCountry.trim().toUpperCase() || undefined,
+        base_date: simBaseDate || undefined,
+        days: n,
+      });
+      setSimResult(res);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'T+N 工作日试算失败');
+    } finally {
+      setSimLoading(false);
+    }
+  };
+
   return (
     <div className="space-y-4">
       <Card className="p-4">
@@ -408,6 +439,88 @@ export function HolidayCalendarPanel({ profile }: { profile: AdminProfile | null
 
       {importSuccessMsg && <Alert tone="green">{importSuccessMsg}</Alert>}
       {error && <Alert tone="red">{error}</Alert>}
+
+      {/* T+N 工作日结算日交互试算器 */}
+      <Card className="p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="inline-flex items-center gap-2 text-xs font-semibold text-apple-ink">
+            <Calculator className="h-4 w-4 text-apple-primary" />
+            T+N 工作日结算日试算器
+          </div>
+          <span className="text-xs text-apple-ink-muted-48">
+            按当前已导入的法定节假日与调休工作日实时推演实际释放日
+          </span>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+          <div>
+            <Label htmlFor="sim-country" className="mb-1">
+              国家 / 地区日历
+            </Label>
+            <CountrySelect
+              value={simCountry}
+              emptyLabel="通用国际日历"
+              extraCodes={items.map((r) => r.country_code)}
+              onChange={(v) => setSimCountry(v)}
+            />
+          </div>
+          <div>
+            <Label htmlFor="sim-base-date" className="mb-1">
+              交易基准日 (UTC)
+            </Label>
+            <Input
+              id="sim-base-date"
+              type="date"
+              value={simBaseDate}
+              onChange={(e) => setSimBaseDate(e.target.value)}
+            />
+          </div>
+          <div>
+            <Label htmlFor="sim-days" className="mb-1">
+              结算周期 T+N (工作日)
+            </Label>
+            <Input
+              id="sim-days"
+              type="number"
+              min={0}
+              max={90}
+              value={simDays}
+              onChange={(e) => setSimDays(e.target.value)}
+            />
+          </div>
+          <div>
+            <Button
+              type="button"
+              size="sm"
+              className="w-full"
+              disabled={simLoading}
+              onClick={() => void handleSimulate()}
+            >
+              <Calculator className="h-3.5 w-3.5" />
+              {simLoading ? '试算中…' : '立即试算'}
+            </Button>
+          </div>
+        </div>
+        {simResult && (
+          <div className="rounded-apple-md border border-apple-hairline bg-apple-surface-pearl p-3 space-y-2 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="font-mono text-apple-ink">
+                基准日 <strong>{simResult.base_date}</strong> + T+{simResult.days} 工作日 → 预计结算日{' '}
+                <strong className="text-apple-primary">{simResult.settle_date}</strong>
+              </div>
+              <Badge tone="indigo">顺延跳过 {simResult.skipped_days ?? 0} 天</Badge>
+            </div>
+            {(simResult.steps?.length ?? 0) > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {(simResult.steps ?? []).map((st) => (
+                  <Badge key={st.date} tone={st.is_workday ? 'green' : 'amber'}>
+                    {st.date} · {st.reason}
+                  </Badge>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </Card>
 
       <Card className="overflow-hidden">
         <div className="overflow-x-auto">

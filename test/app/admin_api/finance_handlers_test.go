@@ -459,6 +459,62 @@ func (s *stubLedgerRPC) HandleReconcileDiff(_ context.Context, in *ledgerpb.Hand
 	return &ledgerpb.HandleReconcileDiffResp{Diff: &ledgerpb.ReconcileDiffInfo{DiffNo: in.DiffNo}}, nil
 }
 
+func (s *stubLedgerRPC) GetLedgerJournal(_ context.Context, in *ledgerpb.GetLedgerJournalReq, _ ...grpc.CallOption) (*ledgerpb.GetLedgerJournalResp, error) {
+	if s.err != nil {
+		return nil, s.err
+	}
+	return &ledgerpb.GetLedgerJournalResp{Journal: &ledgerpb.LedgerJournalInfo{JournalNo: in.JournalNo}, Balanced: true}, nil
+}
+
+func (s *stubLedgerRPC) CheckLedgerTrialBalance(_ context.Context, _ *ledgerpb.CheckLedgerTrialBalanceReq, _ ...grpc.CallOption) (*ledgerpb.CheckLedgerTrialBalanceResp, error) {
+	if s.err != nil {
+		return nil, s.err
+	}
+	return &ledgerpb.CheckLedgerTrialBalanceResp{AllBalanced: true}, nil
+}
+
+func (s *stubLedgerRPC) OperatePendingItem(_ context.Context, in *ledgerpb.OperatePendingItemReq, _ ...grpc.CallOption) (*ledgerpb.OperatePendingItemResp, error) {
+	if s.err != nil {
+		return nil, s.err
+	}
+	return &ledgerpb.OperatePendingItemResp{Item: &ledgerpb.PendingItemInfo{ItemNo: in.ItemNo}, JournalNo: "JN-PI-1"}, nil
+}
+
+func (s *stubLedgerRPC) OperateReserveRecord(_ context.Context, in *ledgerpb.OperateReserveRecordReq, _ ...grpc.CallOption) (*ledgerpb.OperateReserveRecordResp, error) {
+	if s.err != nil {
+		return nil, s.err
+	}
+	return &ledgerpb.OperateReserveRecordResp{Record: &ledgerpb.ReserveRecordInfo{ReserveNo: in.ReserveNo}, JournalNo: "JN-RS-1"}, nil
+}
+
+func (s *stubLedgerRPC) OperatePendingDeduct(_ context.Context, in *ledgerpb.OperatePendingDeductReq, _ ...grpc.CallOption) (*ledgerpb.OperatePendingDeductResp, error) {
+	if s.err != nil {
+		return nil, s.err
+	}
+	return &ledgerpb.OperatePendingDeductResp{Record: &ledgerpb.PendingDeductInfo{DeductNo: in.DeductNo}, CollectedAmount: "50.000000", JournalNo: "JN-PD-1"}, nil
+}
+
+func (s *stubLedgerRPC) RunPendingDeductSweep(_ context.Context, _ *ledgerpb.RunPendingDeductSweepReq, _ ...grpc.CallOption) (*ledgerpb.RunPendingDeductSweepResp, error) {
+	if s.err != nil {
+		return nil, s.err
+	}
+	return &ledgerpb.RunPendingDeductSweepResp{ProcessedCount: 2, TotalCollectedAmount: "100.000000"}, nil
+}
+
+func (s *stubLedgerRPC) RunDueCommissionStatements(_ context.Context, _ *ledgerpb.RunDueCommissionStatementsReq, _ ...grpc.CallOption) (*ledgerpb.RunDueCommissionStatementsResp, error) {
+	if s.err != nil {
+		return nil, s.err
+	}
+	return &ledgerpb.RunDueCommissionStatementsResp{GeneratedCount: 1, StatementNos: []string{"CS001"}}, nil
+}
+
+func (s *stubLedgerRPC) SimulateBusinessDate(_ context.Context, in *ledgerpb.SimulateBusinessDateReq, _ ...grpc.CallOption) (*ledgerpb.SimulateBusinessDateResp, error) {
+	if s.err != nil {
+		return nil, s.err
+	}
+	return &ledgerpb.SimulateBusinessDateResp{CountryCode: in.CountryCode, BaseDate: in.BaseDate, Days: in.Days, SettleDate: "2026-12-15"}, nil
+}
+
 // buildFinanceTestRouter 挂载全量 admin_api 路由及 AuthPerm 权限中间件，真实复现路由匹配与鉴权拦截。
 func buildFinanceTestRouter(t *testing.T, stub *stubLedgerRPC) http.Handler {
 	t.Helper()
@@ -909,5 +965,41 @@ func TestFinance3CSettlementCommissionAndReconcile(t *testing.T) {
 	stub.err = nil
 	if rec := performFinanceReq(rt, viewOnly, http.MethodPost, "/v1/finance/reconcile/batches", `{"channel_code":"PAYBR"}`); rec.Code != http.StatusForbidden {
 		t.Fatalf("viewOnly should get 403 on POST reconcile batches, got %d", rec.Code)
+	}
+}
+
+// TestFinanceP1BRoutesAndPermissions 验证 P1-B 新增 8 个财务路由的鉴权与参数透传。
+func TestFinanceP1BRoutesAndPermissions(t *testing.T) {
+	stub := &stubLedgerRPC{}
+	rt := buildFinanceTestRouter(t, stub)
+	admin := superFinanceAdmin(6001)
+	viewOnly := permFinanceAdmin(6003, perm.FinanceView)
+
+	if rec := performFinanceReq(rt, viewOnly, http.MethodGet, "/v1/finance/journals/JN001", ""); rec.Code != http.StatusOK {
+		t.Fatalf("GET journal failed: code=%d body=%s", rec.Code, rec.Body.String())
+	}
+	if rec := performFinanceReq(rt, viewOnly, http.MethodGet, "/v1/finance/trial-balance?currency=USD", ""); rec.Code != http.StatusOK {
+		t.Fatalf("GET trial-balance failed: code=%d body=%s", rec.Code, rec.Body.String())
+	}
+	if rec := performFinanceReq(rt, viewOnly, http.MethodGet, "/v1/finance/holidays/simulate?country_code=BR&base_date=2026-12-12&days=2", ""); rec.Code != http.StatusOK {
+		t.Fatalf("GET holidays/simulate failed: code=%d body=%s", rec.Code, rec.Body.String())
+	}
+	if rec := performFinanceReq(rt, viewOnly, http.MethodPost, "/v1/finance/pending-items/PI001/operate", `{"action":"release_now"}`); rec.Code != http.StatusForbidden {
+		t.Fatalf("viewOnly should get 403 on pending-items operate, got %d", rec.Code)
+	}
+	if rec := performFinanceReq(rt, admin, http.MethodPost, "/v1/finance/pending-items/PI001/operate", `{"action":"release_now"}`); rec.Code != http.StatusOK {
+		t.Fatalf("POST pending-items operate failed: code=%d body=%s", rec.Code, rec.Body.String())
+	}
+	if rec := performFinanceReq(rt, admin, http.MethodPost, "/v1/finance/reserves/RR001/operate", `{"action":"pause"}`); rec.Code != http.StatusOK {
+		t.Fatalf("POST reserves operate failed: code=%d body=%s", rec.Code, rec.Body.String())
+	}
+	if rec := performFinanceReq(rt, admin, http.MethodPost, "/v1/finance/pending-deducts/PD001/operate", `{"action":"collect_now"}`); rec.Code != http.StatusOK {
+		t.Fatalf("POST pending-deducts operate failed: code=%d body=%s", rec.Code, rec.Body.String())
+	}
+	if rec := performFinanceReq(rt, admin, http.MethodPost, "/v1/finance/pending-deducts/sweep", `{"limit":50}`); rec.Code != http.StatusOK {
+		t.Fatalf("POST pending-deducts sweep failed: code=%d body=%s", rec.Code, rec.Body.String())
+	}
+	if rec := performFinanceReq(rt, admin, http.MethodPost, "/v1/finance/commission-statements/run-due", `{"as_of_date":"2026-12-12"}`); rec.Code != http.StatusOK {
+		t.Fatalf("POST commission-statements run-due failed: code=%d body=%s", rec.Code, rec.Body.String())
 	}
 }

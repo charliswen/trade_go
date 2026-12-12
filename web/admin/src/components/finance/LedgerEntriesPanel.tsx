@@ -1,8 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { formatDateTime } from '@trade/shared';
-import { RefreshCw, RotateCcw, Search } from 'lucide-react';
-import { adminApi, type LedgerEntryInfo } from '@/lib/api';
-import { Alert, Badge, Button, Card, Input, PaginationBar, Select } from '@/components/ui';
+import { CheckCircle2, FileCheck2, RefreshCw, RotateCcw, Scale, Search, XCircle } from 'lucide-react';
+import {
+  adminApi,
+  type CheckLedgerTrialBalanceResp,
+  type GetLedgerJournalResp,
+  type LedgerEntryInfo,
+} from '@/lib/api';
+import { Alert, Badge, Button, Card, Input, Modal, PaginationBar, Select } from '@/components/ui';
 import { OWNER_TYPE_META, POOL_TYPE_META, formatMoneyCell } from './constants';
 
 export function LedgerEntriesPanel({
@@ -31,6 +36,46 @@ export function LedgerEntriesPanel({
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+
+  // 复式凭证借贷平衡核验弹窗
+  const [journalOpen, setJournalOpen] = useState(false);
+  const [journalLoading, setJournalLoading] = useState(false);
+  const [journalDetail, setJournalDetail] = useState<GetLedgerJournalResp | null>(null);
+
+  // 全平台多币种六池总账试算平衡弹窗
+  const [trialOpen, setTrialOpen] = useState(false);
+  const [trialLoading, setTrialLoading] = useState(false);
+  const [trialData, setTrialData] = useState<CheckLedgerTrialBalanceResp | null>(null);
+
+  const openJournalModal = async (journalNo: string) => {
+    setJournalOpen(true);
+    setJournalLoading(true);
+    setJournalDetail(null);
+    try {
+      const res = await adminApi.getFinanceJournal(journalNo);
+      setJournalDetail(res);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '加载复式凭证详情失败');
+      setJournalOpen(false);
+    } finally {
+      setJournalLoading(false);
+    }
+  };
+
+  const openTrialBalance = async () => {
+    setTrialOpen(true);
+    setTrialLoading(true);
+    setTrialData(null);
+    try {
+      const res = await adminApi.checkFinanceTrialBalance(currency || undefined);
+      setTrialData(res);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '执行总账试算平衡失败');
+      setTrialOpen(false);
+    } finally {
+      setTrialLoading(false);
+    }
+  };
 
   useEffect(() => {
     setAccountId(initialAccountId ? String(initialAccountId) : '');
@@ -156,6 +201,16 @@ export function LedgerEntriesPanel({
               type="button"
               variant="secondary"
               size="sm"
+              onClick={() => void openTrialBalance()}
+              title="全平台总账试算平衡核验"
+            >
+              <Scale className="h-3.5 w-3.5" />
+              试算平衡
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
               onClick={() => void loadEntries()}
               disabled={loading}
               title="刷新"
@@ -204,8 +259,16 @@ export function LedgerEntriesPanel({
                   return (
                     <tr key={row.id} className="hover:bg-slate-50/70">
                       <td className="py-2.5 px-3.5 font-mono">
-                        <div className="text-slate-900 font-medium">{row.entry_no}</div>
-                        <div className="text-[11px] text-slate-400">{row.journal_no}</div>
+                        <div className="text-apple-ink font-medium">{row.entry_no}</div>
+                        <button
+                          type="button"
+                          onClick={() => void openJournalModal(row.journal_no)}
+                          className="inline-flex items-center gap-1 text-xs text-apple-primary hover:underline cursor-pointer"
+                          title="点击查看整张复式凭证与借贷平衡校验"
+                        >
+                          <FileCheck2 className="h-3 w-3" />
+                          {row.journal_no}
+                        </button>
                       </td>
                       <td className="py-2.5 px-3.5">
                         <div className="flex items-center gap-1.5">
@@ -261,6 +324,183 @@ export function LedgerEntriesPanel({
           }}
         />
       </Card>
+
+      {/* 复式记账凭证借贷平衡核验弹窗 */}
+      <Modal
+        open={journalOpen}
+        onClose={() => setJournalOpen(false)}
+        title="复式记账凭证核验"
+        subtitle={journalDetail?.journal?.journal_no}
+        footer={
+          <Button type="button" size="sm" variant="secondary" onClick={() => setJournalOpen(false)}>
+            关闭
+          </Button>
+        }
+      >
+        {journalLoading ? (
+          <div className="py-10 text-center text-xs text-apple-ink-muted-48">
+            正在加载复式凭证与分录校验…
+          </div>
+        ) : journalDetail?.journal ? (
+          <div className="space-y-4 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-apple-md border border-apple-hairline bg-apple-surface-pearl px-3.5 py-2.5">
+              <div className="space-y-0.5">
+                <div className="font-mono font-semibold text-apple-ink">
+                  {journalDetail.journal.biz_type} · {journalDetail.journal.biz_no}
+                </div>
+                <div className="text-apple-ink-muted-48">
+                  币种 {journalDetail.journal.currency} · 记账时间{' '}
+                  {formatDateTime(journalDetail.journal.posted_at || journalDetail.journal.created_at)}
+                </div>
+              </div>
+              <Badge tone={journalDetail.balanced ? 'green' : 'red'}>
+                {journalDetail.balanced ? (
+                  <span className="inline-flex items-center gap-1">
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    借贷守恒平衡（净和 0）
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1">
+                    <XCircle className="h-3.5 w-3.5" />
+                    凭证异常（净和 {journalDetail.net_custody_sum}）
+                  </span>
+                )}
+              </Badge>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2.5 font-mono">
+              <div className="rounded-apple-md border border-apple-divider-soft bg-apple-canvas px-3 py-2">
+                <div className="text-apple-ink-muted-48">增加方合计 (+)</div>
+                <div className="mt-0.5 font-semibold text-emerald-700">
+                  +{formatMoneyCell(journalDetail.credit_total)}
+                </div>
+              </div>
+              <div className="rounded-apple-md border border-apple-divider-soft bg-apple-canvas px-3 py-2">
+                <div className="text-apple-ink-muted-48">减少方合计 (-)</div>
+                <div className="mt-0.5 font-semibold text-rose-700">
+                  -{formatMoneyCell(journalDetail.debit_total)}
+                </div>
+              </div>
+              <div className="rounded-apple-md border border-apple-divider-soft bg-apple-canvas px-3 py-2">
+                <div className="text-apple-ink-muted-48">托管清算净和</div>
+                <div className="mt-0.5 font-semibold text-apple-ink">
+                  {formatMoneyCell(journalDetail.net_custody_sum)}
+                </div>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto rounded-apple-md border border-apple-hairline">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead className="bg-apple-surface-pearl text-apple-ink-muted-48 border-b border-apple-hairline">
+                  <tr>
+                    <th className="py-2 px-3 font-medium">账户归属</th>
+                    <th className="py-2 px-3 font-medium">资金池</th>
+                    <th className="py-2 px-3 font-medium text-right">变动额</th>
+                    <th className="py-2 px-3 font-medium text-right">变动前 → 变动后</th>
+                    <th className="py-2 px-3 font-medium">说明</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-apple-divider-soft">
+                  {(journalDetail.entries ?? []).map((e) => {
+                    const om = OWNER_TYPE_META[e.owner_type];
+                    const pm = POOL_TYPE_META[e.pool_type];
+                    const isCredit = e.direction === 1;
+                    return (
+                      <tr key={e.id}>
+                        <td className="py-2 px-3 font-mono">
+                          #{e.account_id} · {om?.label ?? '主体'} {e.owner_id}
+                        </td>
+                        <td className="py-2 px-3">
+                          <Badge tone={pm?.tone ?? 'slate'}>{pm?.label ?? `池${e.pool_type}`}</Badge>
+                        </td>
+                        <td className="py-2 px-3 text-right font-mono font-semibold">
+                          <span className={isCredit ? 'text-emerald-700' : 'text-rose-700'}>
+                            {isCredit ? '+' : '-'}
+                            {formatMoneyCell(e.amount)}
+                          </span>
+                        </td>
+                        <td className="py-2 px-3 text-right font-mono text-apple-ink-muted-80">
+                          {formatMoneyCell(e.balance_before)} → {formatMoneyCell(e.balance_after)}
+                        </td>
+                        <td className="py-2 px-3 text-apple-ink-muted-80">{e.remark || '-'}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        ) : null}
+      </Modal>
+
+      {/* 全平台多币种六池总账试算平衡弹窗 */}
+      <Modal
+        open={trialOpen}
+        onClose={() => setTrialOpen(false)}
+        title="全平台总账试算平衡报告"
+        subtitle={trialData?.checked_at ? `核验时间：${formatDateTime(trialData.checked_at)}` : undefined}
+        footer={
+          <Button type="button" size="sm" variant="secondary" onClick={() => setTrialOpen(false)}>
+            关闭
+          </Button>
+        }
+      >
+        {trialLoading ? (
+          <div className="py-10 text-center text-xs text-apple-ink-muted-48">
+            正在汇总全平台账户六池余额并执行试算平衡…
+          </div>
+        ) : trialData ? (
+          <div className="space-y-3 text-xs">
+            <Alert tone={trialData.all_balanced ? 'green' : 'red'}>
+              {trialData.all_balanced
+                ? '全平台所有币种复式总账试算平衡通过（非预支托管/清算净和严格为 0）。'
+                : '检测到部分币种总账试算净和不为 0，请立即排查近期调账与异常分录！'}
+            </Alert>
+            <div className="overflow-x-auto rounded-apple-md border border-apple-hairline">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead className="bg-apple-surface-pearl text-apple-ink-muted-48 border-b border-apple-hairline">
+                  <tr>
+                    <th className="py-2 px-3 font-medium">币种</th>
+                    <th className="py-2 px-3 font-medium text-right">商户可用 / 待结 / 冻结</th>
+                    <th className="py-2 px-3 font-medium text-right">滚保 / 定额保</th>
+                    <th className="py-2 px-3 font-medium text-right">平台清算 / 费户</th>
+                    <th className="py-2 px-3 font-medium text-right">全局净和</th>
+                    <th className="py-2 px-3 font-medium">结果</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-apple-divider-soft font-mono">
+                  {(trialData.items ?? []).map((it) => (
+                    <tr key={it.currency}>
+                      <td className="py-2 px-3 font-semibold text-apple-ink">
+                        {it.currency} ({it.account_count})
+                      </td>
+                      <td className="py-2 px-3 text-right">
+                        {formatMoneyCell(it.merchant_available)} / {formatMoneyCell(it.merchant_pending)} /{' '}
+                        {formatMoneyCell(it.merchant_frozen)}
+                      </td>
+                      <td className="py-2 px-3 text-right">
+                        {formatMoneyCell(it.merchant_rolling_reserve)} /{' '}
+                        {formatMoneyCell(it.merchant_fixed_reserve)}
+                      </td>
+                      <td className="py-2 px-3 text-right">
+                        {formatMoneyCell(it.platform_clearing)} / {formatMoneyCell(it.platform_fee)}
+                      </td>
+                      <td className="py-2 px-3 text-right font-semibold">
+                        {formatMoneyCell(it.net_custody_sum)}
+                      </td>
+                      <td className="py-2 px-3">
+                        <Badge tone={it.balanced ? 'green' : 'red'}>
+                          {it.balanced ? '平衡' : '异常'}
+                        </Badge>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        ) : null}
+      </Modal>
     </div>
   );
 }

@@ -26,12 +26,18 @@ func financeRoutes(svcCtx *svc.ServiceContext) []RouteSpec {
 		{Method: http.MethodGet, Path: "/v1/finance/accounts/:id/policy", Auth: AuthPerm, Perms: []string{perm.FinanceView}, Handler: getFinanceAccountPolicyHandler(svcCtx)},
 		{Method: http.MethodPut, Path: "/v1/finance/accounts/:id/policy", Auth: AuthPerm, Perms: []string{perm.FinancePolicyEdit}, Handler: upsertFinanceAccountPolicyHandler(svcCtx)},
 		{Method: http.MethodGet, Path: "/v1/finance/entries", Auth: AuthPerm, Perms: []string{perm.FinanceView}, Handler: listLedgerEntriesHandler(svcCtx)},
+		{Method: http.MethodGet, Path: "/v1/finance/journals/:journal_no", Auth: AuthPerm, Perms: []string{perm.FinanceView}, Handler: getFinanceJournalHandler(svcCtx)},
+		{Method: http.MethodGet, Path: "/v1/finance/trial-balance", Auth: AuthPerm, Perms: []string{perm.FinanceView}, Handler: checkFinanceTrialBalanceHandler(svcCtx)},
 		{Method: http.MethodGet, Path: "/v1/finance/commission-statements", Auth: AuthPerm, Perms: []string{perm.FinanceView}, Handler: listCommissionStatementsHandler(svcCtx)},
 		{Method: http.MethodGet, Path: "/v1/finance/freezes", Auth: AuthPerm, Perms: []string{perm.FinanceView}, Handler: listFinanceFreezesHandler(svcCtx)},
 		{Method: http.MethodGet, Path: "/v1/finance/pending-items", Auth: AuthPerm, Perms: []string{perm.FinanceView}, Handler: listFinancePendingItemsHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/finance/pending-items/:item_no/operate", Auth: AuthPerm, Perms: []string{perm.FinanceReserveManage}, Handler: operateFinancePendingItemHandler(svcCtx)},
 		{Method: http.MethodGet, Path: "/v1/finance/reserves", Auth: AuthPerm, Perms: []string{perm.FinanceView}, Handler: listFinanceReservesHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/finance/reserves/:reserve_no/operate", Auth: AuthPerm, Perms: []string{perm.FinanceReserveManage}, Handler: operateFinanceReserveRecordHandler(svcCtx)},
 		{Method: http.MethodGet, Path: "/v1/finance/advances", Auth: AuthPerm, Perms: []string{perm.FinanceView}, Handler: listFinanceAdvancesHandler(svcCtx)},
 		{Method: http.MethodGet, Path: "/v1/finance/pending-deducts", Auth: AuthPerm, Perms: []string{perm.FinanceView}, Handler: listFinancePendingDeductsHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/finance/pending-deducts/:deduct_no/operate", Auth: AuthPerm, Perms: []string{perm.FinanceAdjustCreate}, Handler: operateFinancePendingDeductHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/finance/pending-deducts/sweep", Auth: AuthPerm, Perms: []string{perm.FinanceAdjustCreate}, Handler: runFinancePendingDeductSweepHandler(svcCtx)},
 
 		// 3B: 内充、提现、人工调账（Maker-Checker）及专项资金运营
 		{Method: http.MethodGet, Path: "/v1/finance/deposits", Auth: AuthPerm, Perms: []string{perm.FinanceView}, Handler: listFinanceDepositsHandler(svcCtx)},
@@ -51,6 +57,7 @@ func financeRoutes(svcCtx *svc.ServiceContext) []RouteSpec {
 
 		// 3C: 节假日日历、返佣规则/方案/结算单与三方对账
 		{Method: http.MethodGet, Path: "/v1/finance/holidays", Auth: AuthPerm, Perms: []string{perm.FinanceView}, Handler: listFinanceHolidaysHandler(svcCtx)},
+		{Method: http.MethodGet, Path: "/v1/finance/holidays/simulate", Auth: AuthPerm, Perms: []string{perm.FinanceView}, Handler: simulateFinanceBusinessDateHandler(svcCtx)},
 		{Method: http.MethodPost, Path: "/v1/finance/holidays", Auth: AuthPerm, Perms: []string{perm.FinancePolicyEdit}, Handler: upsertFinanceHolidayHandler(svcCtx)},
 		{Method: http.MethodPost, Path: "/v1/finance/holidays/import", Auth: AuthPerm, Perms: []string{perm.FinancePolicyEdit}, Handler: importFinanceHolidaysHandler(svcCtx)},
 		{Method: http.MethodPost, Path: "/v1/finance/holidays/sync", Auth: AuthPerm, Perms: []string{perm.FinancePolicyEdit}, Handler: syncFinanceHolidaysHandler(svcCtx)},
@@ -61,6 +68,7 @@ func financeRoutes(svcCtx *svc.ServiceContext) []RouteSpec {
 		{Method: http.MethodPost, Path: "/v1/finance/commission-plans", Auth: AuthPerm, Perms: []string{perm.FinanceCommissionManage}, Handler: upsertFinanceCommissionPlanHandler(svcCtx)},
 		{Method: http.MethodGet, Path: "/v1/finance/commissions", Auth: AuthPerm, Perms: []string{perm.FinanceView}, Handler: listFinanceCommissionsHandler(svcCtx)},
 		{Method: http.MethodPost, Path: "/v1/finance/commission-statements/generate", Auth: AuthPerm, Perms: []string{perm.FinanceCommissionManage}, Handler: generateFinanceCommissionStatementHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/v1/finance/commission-statements/run-due", Auth: AuthPerm, Perms: []string{perm.FinanceCommissionManage}, Handler: runFinanceDueCommissionStatementsHandler(svcCtx)},
 		{Method: http.MethodPost, Path: "/v1/finance/commission-statements/:statement_no/review", Auth: AuthPerm, Perms: []string{perm.FinanceCommissionApprove}, Handler: reviewFinanceCommissionStatementHandler(svcCtx)},
 		{Method: http.MethodPost, Path: "/v1/finance/commission-statements/:statement_no/pay", Auth: AuthPerm, Perms: []string{perm.FinanceCommissionApprove}, Handler: payFinanceCommissionStatementHandler(svcCtx)},
 		{Method: http.MethodGet, Path: "/v1/finance/reconcile/batches", Auth: AuthPerm, Perms: []string{perm.FinanceView}, Handler: listFinanceReconcileBatchesHandler(svcCtx)},

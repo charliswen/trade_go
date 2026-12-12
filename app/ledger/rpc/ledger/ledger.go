@@ -18,6 +18,9 @@ type (
 	AccountPolicyInfo               = pb.AccountPolicyInfo
 	AdjustOrderInfo                 = pb.AdjustOrderInfo
 	AdvanceRecordInfo               = pb.AdvanceRecordInfo
+	BusinessDateStepInfo            = pb.BusinessDateStepInfo
+	CheckLedgerTrialBalanceReq      = pb.CheckLedgerTrialBalanceReq
+	CheckLedgerTrialBalanceResp     = pb.CheckLedgerTrialBalanceResp
 	CommissionPlanInfo              = pb.CommissionPlanInfo
 	CommissionRecordInfo            = pb.CommissionRecordInfo
 	CommissionRuleInfo              = pb.CommissionRuleInfo
@@ -35,6 +38,7 @@ type (
 	CreateWithdrawOrderResp         = pb.CreateWithdrawOrderResp
 	CreditPayinReq                  = pb.CreditPayinReq
 	CreditPayinResp                 = pb.CreditPayinResp
+	CurrencyTrialBalanceItem        = pb.CurrencyTrialBalanceItem
 	DeductForDisputeReq             = pb.DeductForDisputeReq
 	DeductForDisputeResp            = pb.DeductForDisputeResp
 	DeleteHolidayReq                = pb.DeleteHolidayReq
@@ -51,6 +55,8 @@ type (
 	GetAccountPolicyResp            = pb.GetAccountPolicyResp
 	GetAccountReq                   = pb.GetAccountReq
 	GetAccountResp                  = pb.GetAccountResp
+	GetLedgerJournalReq             = pb.GetLedgerJournalReq
+	GetLedgerJournalResp            = pb.GetLedgerJournalResp
 	GrantAdvanceReq                 = pb.GrantAdvanceReq
 	GrantAdvanceResp                = pb.GrantAdvanceResp
 	HandleReconcileDiffReq          = pb.HandleReconcileDiffReq
@@ -60,6 +66,7 @@ type (
 	ImportHolidaysReq               = pb.ImportHolidaysReq
 	ImportHolidaysResp              = pb.ImportHolidaysResp
 	LedgerEntryInfo                 = pb.LedgerEntryInfo
+	LedgerJournalInfo               = pb.LedgerJournalInfo
 	ListAccountsReq                 = pb.ListAccountsReq
 	ListAccountsResp                = pb.ListAccountsResp
 	ListAdjustOrdersReq             = pb.ListAdjustOrdersReq
@@ -98,6 +105,12 @@ type (
 	OperateFixedReserveResp         = pb.OperateFixedReserveResp
 	OperateManualFreezeReq          = pb.OperateManualFreezeReq
 	OperateManualFreezeResp         = pb.OperateManualFreezeResp
+	OperatePendingDeductReq         = pb.OperatePendingDeductReq
+	OperatePendingDeductResp        = pb.OperatePendingDeductResp
+	OperatePendingItemReq           = pb.OperatePendingItemReq
+	OperatePendingItemResp          = pb.OperatePendingItemResp
+	OperateReserveRecordReq         = pb.OperateReserveRecordReq
+	OperateReserveRecordResp        = pb.OperateReserveRecordResp
 	PayCommissionStatementReq       = pb.PayCommissionStatementReq
 	PayCommissionStatementResp      = pb.PayCommissionStatementResp
 	PendingDeductInfo               = pb.PendingDeductInfo
@@ -115,12 +128,18 @@ type (
 	ReviewDepositOrderResp          = pb.ReviewDepositOrderResp
 	ReviewWithdrawOrderReq          = pb.ReviewWithdrawOrderReq
 	ReviewWithdrawOrderResp         = pb.ReviewWithdrawOrderResp
+	RunDueCommissionStatementsReq   = pb.RunDueCommissionStatementsReq
+	RunDueCommissionStatementsResp  = pb.RunDueCommissionStatementsResp
 	RunDueReservesReq               = pb.RunDueReservesReq
 	RunDueReservesResp              = pb.RunDueReservesResp
 	RunDueSettlementsReq            = pb.RunDueSettlementsReq
 	RunDueSettlementsResp           = pb.RunDueSettlementsResp
+	RunPendingDeductSweepReq        = pb.RunPendingDeductSweepReq
+	RunPendingDeductSweepResp       = pb.RunPendingDeductSweepResp
 	SettlePayoutReq                 = pb.SettlePayoutReq
 	SettlePayoutResp                = pb.SettlePayoutResp
+	SimulateBusinessDateReq         = pb.SimulateBusinessDateReq
+	SimulateBusinessDateResp        = pb.SimulateBusinessDateResp
 	SyncHolidaysReq                 = pb.SyncHolidaysReq
 	SyncHolidaysResp                = pb.SyncHolidaysResp
 	TransferMerchantBalanceReq      = pb.TransferMerchantBalanceReq
@@ -147,6 +166,14 @@ type (
 		ReverseDisputeDeduct(ctx context.Context, in *ReverseDisputeDeductReq, opts ...grpc.CallOption) (*ReverseDisputeDeductResp, error)
 		RunDueSettlements(ctx context.Context, in *RunDueSettlementsReq, opts ...grpc.CallOption) (*RunDueSettlementsResp, error)
 		RunDueReserves(ctx context.Context, in *RunDueReservesReq, opts ...grpc.CallOption) (*RunDueReservesResp, error)
+		RunPendingDeductSweep(ctx context.Context, in *RunPendingDeductSweepReq, opts ...grpc.CallOption) (*RunPendingDeductSweepResp, error)
+		RunDueCommissionStatements(ctx context.Context, in *RunDueCommissionStatementsReq, opts ...grpc.CallOption) (*RunDueCommissionStatementsResp, error)
+		GetLedgerJournal(ctx context.Context, in *GetLedgerJournalReq, opts ...grpc.CallOption) (*GetLedgerJournalResp, error)
+		CheckLedgerTrialBalance(ctx context.Context, in *CheckLedgerTrialBalanceReq, opts ...grpc.CallOption) (*CheckLedgerTrialBalanceResp, error)
+		OperatePendingItem(ctx context.Context, in *OperatePendingItemReq, opts ...grpc.CallOption) (*OperatePendingItemResp, error)
+		OperateReserveRecord(ctx context.Context, in *OperateReserveRecordReq, opts ...grpc.CallOption) (*OperateReserveRecordResp, error)
+		OperatePendingDeduct(ctx context.Context, in *OperatePendingDeductReq, opts ...grpc.CallOption) (*OperatePendingDeductResp, error)
+		SimulateBusinessDate(ctx context.Context, in *SimulateBusinessDateReq, opts ...grpc.CallOption) (*SimulateBusinessDateResp, error)
 		ListLedgerEntries(ctx context.Context, in *ListLedgerEntriesReq, opts ...grpc.CallOption) (*ListLedgerEntriesResp, error)
 		ListCommissionStatements(ctx context.Context, in *ListCommissionStatementsReq, opts ...grpc.CallOption) (*ListCommissionStatementsResp, error)
 		// 3A: 账户管理、结算策略与 5 类台账查询
@@ -248,6 +275,46 @@ func (m *defaultLedger) RunDueSettlements(ctx context.Context, in *RunDueSettlem
 func (m *defaultLedger) RunDueReserves(ctx context.Context, in *RunDueReservesReq, opts ...grpc.CallOption) (*RunDueReservesResp, error) {
 	client := pb.NewLedgerClient(m.cli.Conn())
 	return client.RunDueReserves(ctx, in, opts...)
+}
+
+func (m *defaultLedger) RunPendingDeductSweep(ctx context.Context, in *RunPendingDeductSweepReq, opts ...grpc.CallOption) (*RunPendingDeductSweepResp, error) {
+	client := pb.NewLedgerClient(m.cli.Conn())
+	return client.RunPendingDeductSweep(ctx, in, opts...)
+}
+
+func (m *defaultLedger) RunDueCommissionStatements(ctx context.Context, in *RunDueCommissionStatementsReq, opts ...grpc.CallOption) (*RunDueCommissionStatementsResp, error) {
+	client := pb.NewLedgerClient(m.cli.Conn())
+	return client.RunDueCommissionStatements(ctx, in, opts...)
+}
+
+func (m *defaultLedger) GetLedgerJournal(ctx context.Context, in *GetLedgerJournalReq, opts ...grpc.CallOption) (*GetLedgerJournalResp, error) {
+	client := pb.NewLedgerClient(m.cli.Conn())
+	return client.GetLedgerJournal(ctx, in, opts...)
+}
+
+func (m *defaultLedger) CheckLedgerTrialBalance(ctx context.Context, in *CheckLedgerTrialBalanceReq, opts ...grpc.CallOption) (*CheckLedgerTrialBalanceResp, error) {
+	client := pb.NewLedgerClient(m.cli.Conn())
+	return client.CheckLedgerTrialBalance(ctx, in, opts...)
+}
+
+func (m *defaultLedger) OperatePendingItem(ctx context.Context, in *OperatePendingItemReq, opts ...grpc.CallOption) (*OperatePendingItemResp, error) {
+	client := pb.NewLedgerClient(m.cli.Conn())
+	return client.OperatePendingItem(ctx, in, opts...)
+}
+
+func (m *defaultLedger) OperateReserveRecord(ctx context.Context, in *OperateReserveRecordReq, opts ...grpc.CallOption) (*OperateReserveRecordResp, error) {
+	client := pb.NewLedgerClient(m.cli.Conn())
+	return client.OperateReserveRecord(ctx, in, opts...)
+}
+
+func (m *defaultLedger) OperatePendingDeduct(ctx context.Context, in *OperatePendingDeductReq, opts ...grpc.CallOption) (*OperatePendingDeductResp, error) {
+	client := pb.NewLedgerClient(m.cli.Conn())
+	return client.OperatePendingDeduct(ctx, in, opts...)
+}
+
+func (m *defaultLedger) SimulateBusinessDate(ctx context.Context, in *SimulateBusinessDateReq, opts ...grpc.CallOption) (*SimulateBusinessDateResp, error) {
+	client := pb.NewLedgerClient(m.cli.Conn())
+	return client.SimulateBusinessDate(ctx, in, opts...)
 }
 
 func (m *defaultLedger) ListLedgerEntries(ctx context.Context, in *ListLedgerEntriesReq, opts ...grpc.CallOption) (*ListLedgerEntriesResp, error) {

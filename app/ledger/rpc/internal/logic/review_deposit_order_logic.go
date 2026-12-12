@@ -96,13 +96,15 @@ func (l *ReviewDepositOrderLogic) ReviewDepositOrder(in *pb.ReviewDepositOrderRe
 		if in.Action == 1 {
 			mKey := accountKey{OwnerType: kernel.OwnerMerchant, OwnerID: order.MerchantId, SubType: kernel.SubTypeMain, Currency: order.TargetCurrency}
 			cKey := accountKey{OwnerType: kernel.OwnerPlatform, OwnerID: 0, SubType: kernel.SubTypePlatformClearing, Currency: order.TargetCurrency}
+			fKey := accountKey{OwnerType: kernel.OwnerPlatform, OwnerID: 0, SubType: kernel.SubTypePlatformFee, Currency: order.TargetCurrency}
 			aKey := accountKey{OwnerType: kernel.OwnerPlatform, OwnerID: 0, SubType: kernel.SubTypePlatformAdvance, Currency: order.TargetCurrency}
-			accounts, err := ensureAndLockAccountsTx(ctx, session, []accountKey{mKey, cKey, aKey})
+			accounts, err := ensureAndLockAccountsTx(ctx, session, []accountKey{mKey, cKey, fKey, aKey})
 			if err != nil {
 				return err
 			}
 			merchantAcc := accounts[mKey]
 			clearingAcc := accounts[cKey]
+			feeAcc := accounts[fKey]
 			advanceAcc := accounts[aKey]
 
 			journalNo, duplicate, err := insertOpsJournalIdempotentTx(
@@ -129,6 +131,7 @@ func (l *ReviewDepositOrderLogic) ReviewDepositOrder(in *pb.ReviewDepositOrderRe
 					CreditAmount:    order.CreditAmount,
 					MerchantAccount: merchantAcc,
 					ClearingAccount: clearingAcc,
+					FeeAccount:      feeAcc,
 					AdvanceAccount:  advanceAcc,
 					Policy:          policy,
 					PendingDeducts:  pendingDeducts,

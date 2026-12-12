@@ -73,9 +73,16 @@ const (
 	BizAdvanceGrant        = "ADVANCE_GRANT"     // 人工预支发放
 	BizManualFreeze        = "MANUAL_FREEZE"     // 人工/风控余额冻结
 	BizManualUnfreeze      = "MANUAL_UNFREEZE"   // 人工/风控余额解冻
-	BizMerchantTransfer    = "MERCHANT_TRANSFER" // 商户间同币种余额互转
-	BizCommissionPayout    = "COMMISSION_PAYOUT" // 返佣周期结算单发放至托管可用余额
+	BizMerchantTransfer     = "MERCHANT_TRANSFER"     // 商户间同币种余额互转
+	BizCommissionPayout     = "COMMISSION_PAYOUT"     // 返佣周期结算单发放至托管可用余额
+	BizPendingDeductCollect = "PENDING_DEDUCT_COLLECT" // 待补扣欠款手动/定时追缴
 )
+
+// IsFeePendingDeductSource 判断待补扣来源是否属于平台费用收入类（2:退款费; 3:预拒付费; 5:拒付费; 6:退款转争议补扣费）。
+// 费用类欠款回款必须贷记 PLATFORM_FEE，本金类（1:退款本金; 4:拒付本金; 7:其他）贷记 PLATFORM_CLEARING。
+func IsFeePendingDeductSource(sourceType int64) bool {
+	return sourceType == 2 || sourceType == 3 || sourceType == 5 || sourceType == 6
+}
 
 // 返佣受益人类型常量（对应 t_ledger_commission_rule / plan / statement.beneficiary_type）。
 const (
@@ -243,6 +250,7 @@ func DefaultPolicy() PolicySnapshot {
 type PendingDeductSnapshot struct {
 	ID           int64
 	DeductNo     string
+	SourceType   int64
 	RemainAmount decimal.Decimal
 }
 
@@ -392,6 +400,7 @@ type DepositWaterfallInput struct {
 	CreditAmount    decimal.Decimal
 	MerchantAccount AccountState
 	ClearingAccount AccountState
+	FeeAccount      AccountState
 	AdvanceAccount  AccountState
 	Policy          PolicySnapshot
 	PendingDeducts  []PendingDeductSnapshot
@@ -418,10 +427,29 @@ type PoolReleaseInput struct {
 	ReleaseAmount   decimal.Decimal
 	MerchantAccount AccountState
 	ClearingAccount AccountState
+	FeeAccount      AccountState
 	AdvanceAccount  AccountState
 	Policy          PolicySnapshot
 	PendingDeducts  []PendingDeductSnapshot
 	OpenAdvances    []AdvanceSnapshot
+}
+
+// PendingDeductCollectInput 封装从商户可用余额主动追缴单笔待补扣欠款的输入。
+type PendingDeductCollectInput struct {
+	DeductNo        string
+	SourceType      int64
+	CollectAmount   decimal.Decimal
+	MerchantAccount AccountState
+	ClearingAccount AccountState
+	FeeAccount      AccountState
+}
+
+// PendingDeductCollectPlan 返回单笔待补扣追缴的复式分录计划。
+type PendingDeductCollectPlan struct {
+	CollectedAmount decimal.Decimal
+	Deltas          map[int64]*AccountDelta
+	Entries         []EntryLeg
+	AfterMerchant   AccountState
 }
 
 // DisputeReverseInput 封装正式拒付胜诉/撤销反向退还商户本金的输入。

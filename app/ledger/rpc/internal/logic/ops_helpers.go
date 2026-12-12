@@ -16,6 +16,7 @@ import (
 
 	"trade_go/app/ledger/kernel"
 	"trade_go/app/ledger/model"
+	"trade_go/app/ledger/rpc/internal/svc"
 	"trade_go/app/ledger/rpc/pb"
 	"trade_go/pkg/dbx"
 	"trade_go/pkg/idgen"
@@ -538,6 +539,16 @@ func appendTrimmedFilter(cond sq.And, col, raw string) sq.And {
 		return append(cond, sq.Eq{col: v})
 	}
 	return cond
+}
+
+// evictAccountCache 在事务提交后按账户 ID 主动淘汰账户行缓存，确保后续查询立即读到最新六池余额。
+func evictAccountCache(ctx context.Context, svcCtx *svc.ServiceContext, accountID uint64) {
+	if svcCtx == nil || svcCtx.AccountModel == nil || svcCtx.DB == nil || accountID == 0 {
+		return
+	}
+	if acc, err := findLiveAccountByID(ctx, svcCtx.DB, accountID); err == nil && acc != nil {
+		_ = svcCtx.AccountModel.EvictCache(ctx, acc)
+	}
 }
 
 var _ = fmt.Sprintf

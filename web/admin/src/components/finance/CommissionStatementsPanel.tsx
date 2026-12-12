@@ -119,6 +119,8 @@ export function CommissionStatementsPanel({
   const [pRemark, setPRemark] = useState('');
   const [paying, setPaying] = useState(false);
   const [payErr, setPayErr] = useState('');
+  const [runningDue, setRunningDue] = useState(false);
+  const [runDueMsg, setRunDueMsg] = useState('');
 
   const loadStatements = useCallback(async () => {
     setSLoading(true);
@@ -169,6 +171,23 @@ export function CommissionStatementsPanel({
     if (subTab === 'statements') void loadStatements();
     else void loadCommissions();
   }, [subTab, loadStatements, loadCommissions]);
+
+  const handleRunDueStatements = async () => {
+    setRunningDue(true);
+    setRunDueMsg('');
+    setSError('');
+    try {
+      const res = await adminApi.runFinanceDueCommissionStatements({ limit: 100 });
+      setRunDueMsg(
+        `周期返佣扫描完成：新生成 ${res.generated_count ?? 0} 张结算单，跳过 ${res.skipped_count ?? 0} 项，失败 ${res.failed_count ?? 0} 项。`,
+      );
+      await loadStatements();
+    } catch (err) {
+      setSError(err instanceof Error ? err.message : '触发周期返佣自动出单失败');
+    } finally {
+      setRunningDue(false);
+    }
+  };
 
   const handleGenerate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -291,32 +310,46 @@ export function CommissionStatementsPanel({
         </div>
 
         {canManage && subTab === 'statements' && (
-          <Button
-            type="button"
-            size="sm"
-            onClick={() => {
-              const now = new Date();
-              const weekAgo = new Date(now.getTime() - 7 * 86400 * 1000);
-              setGenForm({
-                beneficiary_type: 1,
-                beneficiary_id: beneficiaryCandidates[0]?.id ? String(beneficiaryCandidates[0].id) : '',
-                currency: currencies[0] || 'BRL',
-                period_key: `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`,
-                period_start_at: weekAgo.toISOString().slice(0, 16),
-                period_end_at: now.toISOString().slice(0, 16),
-                carry_over_in_amount: '',
-                manual_adjust_amount: '',
-                remark: '',
-              });
-              setGenErr('');
-              setGenOpen(true);
-            }}
-          >
-            <Plus className="h-3.5 w-3.5" />
-            汇总生成结算单
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              disabled={runningDue}
+              onClick={() => void handleRunDueStatements()}
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${runningDue ? 'animate-spin' : ''}`} />
+              {runningDue ? '出单扫描中…' : '触发到期自动出单'}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => {
+                const now = new Date();
+                const weekAgo = new Date(now.getTime() - 7 * 86400 * 1000);
+                setGenForm({
+                  beneficiary_type: 1,
+                  beneficiary_id: beneficiaryCandidates[0]?.id ? String(beneficiaryCandidates[0].id) : '',
+                  currency: currencies[0] || 'BRL',
+                  period_key: `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`,
+                  period_start_at: weekAgo.toISOString().slice(0, 16),
+                  period_end_at: now.toISOString().slice(0, 16),
+                  carry_over_in_amount: '',
+                  manual_adjust_amount: '',
+                  remark: '',
+                });
+                setGenErr('');
+                setGenOpen(true);
+              }}
+            >
+              <Plus className="h-3.5 w-3.5" />
+              汇总生成结算单
+            </Button>
+          </div>
         )}
       </div>
+
+      {runDueMsg && <Alert tone="green">{runDueMsg}</Alert>}
 
       {subTab === 'statements' && (
         <div className="space-y-4">

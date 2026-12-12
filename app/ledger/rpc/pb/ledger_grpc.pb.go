@@ -28,6 +28,14 @@ const (
 	Ledger_ReverseDisputeDeduct_FullMethodName        = "/ledger.Ledger/ReverseDisputeDeduct"
 	Ledger_RunDueSettlements_FullMethodName           = "/ledger.Ledger/RunDueSettlements"
 	Ledger_RunDueReserves_FullMethodName              = "/ledger.Ledger/RunDueReserves"
+	Ledger_RunPendingDeductSweep_FullMethodName       = "/ledger.Ledger/RunPendingDeductSweep"
+	Ledger_RunDueCommissionStatements_FullMethodName  = "/ledger.Ledger/RunDueCommissionStatements"
+	Ledger_GetLedgerJournal_FullMethodName            = "/ledger.Ledger/GetLedgerJournal"
+	Ledger_CheckLedgerTrialBalance_FullMethodName     = "/ledger.Ledger/CheckLedgerTrialBalance"
+	Ledger_OperatePendingItem_FullMethodName          = "/ledger.Ledger/OperatePendingItem"
+	Ledger_OperateReserveRecord_FullMethodName        = "/ledger.Ledger/OperateReserveRecord"
+	Ledger_OperatePendingDeduct_FullMethodName        = "/ledger.Ledger/OperatePendingDeduct"
+	Ledger_SimulateBusinessDate_FullMethodName        = "/ledger.Ledger/SimulateBusinessDate"
 	Ledger_ListLedgerEntries_FullMethodName           = "/ledger.Ledger/ListLedgerEntries"
 	Ledger_ListCommissionStatements_FullMethodName    = "/ledger.Ledger/ListCommissionStatements"
 	Ledger_EnsureAccount_FullMethodName               = "/ledger.Ledger/EnsureAccount"
@@ -85,6 +93,14 @@ type LedgerClient interface {
 	ReverseDisputeDeduct(ctx context.Context, in *ReverseDisputeDeductReq, opts ...grpc.CallOption) (*ReverseDisputeDeductResp, error)
 	RunDueSettlements(ctx context.Context, in *RunDueSettlementsReq, opts ...grpc.CallOption) (*RunDueSettlementsResp, error)
 	RunDueReserves(ctx context.Context, in *RunDueReservesReq, opts ...grpc.CallOption) (*RunDueReservesResp, error)
+	RunPendingDeductSweep(ctx context.Context, in *RunPendingDeductSweepReq, opts ...grpc.CallOption) (*RunPendingDeductSweepResp, error)
+	RunDueCommissionStatements(ctx context.Context, in *RunDueCommissionStatementsReq, opts ...grpc.CallOption) (*RunDueCommissionStatementsResp, error)
+	GetLedgerJournal(ctx context.Context, in *GetLedgerJournalReq, opts ...grpc.CallOption) (*GetLedgerJournalResp, error)
+	CheckLedgerTrialBalance(ctx context.Context, in *CheckLedgerTrialBalanceReq, opts ...grpc.CallOption) (*CheckLedgerTrialBalanceResp, error)
+	OperatePendingItem(ctx context.Context, in *OperatePendingItemReq, opts ...grpc.CallOption) (*OperatePendingItemResp, error)
+	OperateReserveRecord(ctx context.Context, in *OperateReserveRecordReq, opts ...grpc.CallOption) (*OperateReserveRecordResp, error)
+	OperatePendingDeduct(ctx context.Context, in *OperatePendingDeductReq, opts ...grpc.CallOption) (*OperatePendingDeductResp, error)
+	SimulateBusinessDate(ctx context.Context, in *SimulateBusinessDateReq, opts ...grpc.CallOption) (*SimulateBusinessDateResp, error)
 	ListLedgerEntries(ctx context.Context, in *ListLedgerEntriesReq, opts ...grpc.CallOption) (*ListLedgerEntriesResp, error)
 	ListCommissionStatements(ctx context.Context, in *ListCommissionStatementsReq, opts ...grpc.CallOption) (*ListCommissionStatementsResp, error)
 	// 3A: 账户管理、结算策略与 5 类台账查询
@@ -224,6 +240,86 @@ func (c *ledgerClient) RunDueReserves(ctx context.Context, in *RunDueReservesReq
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(RunDueReservesResp)
 	err := c.cc.Invoke(ctx, Ledger_RunDueReserves_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *ledgerClient) RunPendingDeductSweep(ctx context.Context, in *RunPendingDeductSweepReq, opts ...grpc.CallOption) (*RunPendingDeductSweepResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RunPendingDeductSweepResp)
+	err := c.cc.Invoke(ctx, Ledger_RunPendingDeductSweep_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *ledgerClient) RunDueCommissionStatements(ctx context.Context, in *RunDueCommissionStatementsReq, opts ...grpc.CallOption) (*RunDueCommissionStatementsResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RunDueCommissionStatementsResp)
+	err := c.cc.Invoke(ctx, Ledger_RunDueCommissionStatements_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *ledgerClient) GetLedgerJournal(ctx context.Context, in *GetLedgerJournalReq, opts ...grpc.CallOption) (*GetLedgerJournalResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetLedgerJournalResp)
+	err := c.cc.Invoke(ctx, Ledger_GetLedgerJournal_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *ledgerClient) CheckLedgerTrialBalance(ctx context.Context, in *CheckLedgerTrialBalanceReq, opts ...grpc.CallOption) (*CheckLedgerTrialBalanceResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CheckLedgerTrialBalanceResp)
+	err := c.cc.Invoke(ctx, Ledger_CheckLedgerTrialBalance_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *ledgerClient) OperatePendingItem(ctx context.Context, in *OperatePendingItemReq, opts ...grpc.CallOption) (*OperatePendingItemResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(OperatePendingItemResp)
+	err := c.cc.Invoke(ctx, Ledger_OperatePendingItem_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *ledgerClient) OperateReserveRecord(ctx context.Context, in *OperateReserveRecordReq, opts ...grpc.CallOption) (*OperateReserveRecordResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(OperateReserveRecordResp)
+	err := c.cc.Invoke(ctx, Ledger_OperateReserveRecord_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *ledgerClient) OperatePendingDeduct(ctx context.Context, in *OperatePendingDeductReq, opts ...grpc.CallOption) (*OperatePendingDeductResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(OperatePendingDeductResp)
+	err := c.cc.Invoke(ctx, Ledger_OperatePendingDeduct_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *ledgerClient) SimulateBusinessDate(ctx context.Context, in *SimulateBusinessDateReq, opts ...grpc.CallOption) (*SimulateBusinessDateResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SimulateBusinessDateResp)
+	err := c.cc.Invoke(ctx, Ledger_SimulateBusinessDate_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -663,6 +759,14 @@ type LedgerServer interface {
 	ReverseDisputeDeduct(context.Context, *ReverseDisputeDeductReq) (*ReverseDisputeDeductResp, error)
 	RunDueSettlements(context.Context, *RunDueSettlementsReq) (*RunDueSettlementsResp, error)
 	RunDueReserves(context.Context, *RunDueReservesReq) (*RunDueReservesResp, error)
+	RunPendingDeductSweep(context.Context, *RunPendingDeductSweepReq) (*RunPendingDeductSweepResp, error)
+	RunDueCommissionStatements(context.Context, *RunDueCommissionStatementsReq) (*RunDueCommissionStatementsResp, error)
+	GetLedgerJournal(context.Context, *GetLedgerJournalReq) (*GetLedgerJournalResp, error)
+	CheckLedgerTrialBalance(context.Context, *CheckLedgerTrialBalanceReq) (*CheckLedgerTrialBalanceResp, error)
+	OperatePendingItem(context.Context, *OperatePendingItemReq) (*OperatePendingItemResp, error)
+	OperateReserveRecord(context.Context, *OperateReserveRecordReq) (*OperateReserveRecordResp, error)
+	OperatePendingDeduct(context.Context, *OperatePendingDeductReq) (*OperatePendingDeductResp, error)
+	SimulateBusinessDate(context.Context, *SimulateBusinessDateReq) (*SimulateBusinessDateResp, error)
 	ListLedgerEntries(context.Context, *ListLedgerEntriesReq) (*ListLedgerEntriesResp, error)
 	ListCommissionStatements(context.Context, *ListCommissionStatementsReq) (*ListCommissionStatementsResp, error)
 	// 3A: 账户管理、结算策略与 5 类台账查询
@@ -744,6 +848,30 @@ func (UnimplementedLedgerServer) RunDueSettlements(context.Context, *RunDueSettl
 }
 func (UnimplementedLedgerServer) RunDueReserves(context.Context, *RunDueReservesReq) (*RunDueReservesResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method RunDueReserves not implemented")
+}
+func (UnimplementedLedgerServer) RunPendingDeductSweep(context.Context, *RunPendingDeductSweepReq) (*RunPendingDeductSweepResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method RunPendingDeductSweep not implemented")
+}
+func (UnimplementedLedgerServer) RunDueCommissionStatements(context.Context, *RunDueCommissionStatementsReq) (*RunDueCommissionStatementsResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method RunDueCommissionStatements not implemented")
+}
+func (UnimplementedLedgerServer) GetLedgerJournal(context.Context, *GetLedgerJournalReq) (*GetLedgerJournalResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetLedgerJournal not implemented")
+}
+func (UnimplementedLedgerServer) CheckLedgerTrialBalance(context.Context, *CheckLedgerTrialBalanceReq) (*CheckLedgerTrialBalanceResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method CheckLedgerTrialBalance not implemented")
+}
+func (UnimplementedLedgerServer) OperatePendingItem(context.Context, *OperatePendingItemReq) (*OperatePendingItemResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method OperatePendingItem not implemented")
+}
+func (UnimplementedLedgerServer) OperateReserveRecord(context.Context, *OperateReserveRecordReq) (*OperateReserveRecordResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method OperateReserveRecord not implemented")
+}
+func (UnimplementedLedgerServer) OperatePendingDeduct(context.Context, *OperatePendingDeductReq) (*OperatePendingDeductResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method OperatePendingDeduct not implemented")
+}
+func (UnimplementedLedgerServer) SimulateBusinessDate(context.Context, *SimulateBusinessDateReq) (*SimulateBusinessDateResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method SimulateBusinessDate not implemented")
 }
 func (UnimplementedLedgerServer) ListLedgerEntries(context.Context, *ListLedgerEntriesReq) (*ListLedgerEntriesResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListLedgerEntries not implemented")
@@ -1050,6 +1178,150 @@ func _Ledger_RunDueReserves_Handler(srv interface{}, ctx context.Context, dec fu
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(LedgerServer).RunDueReserves(ctx, req.(*RunDueReservesReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Ledger_RunPendingDeductSweep_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RunPendingDeductSweepReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LedgerServer).RunPendingDeductSweep(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Ledger_RunPendingDeductSweep_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LedgerServer).RunPendingDeductSweep(ctx, req.(*RunPendingDeductSweepReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Ledger_RunDueCommissionStatements_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RunDueCommissionStatementsReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LedgerServer).RunDueCommissionStatements(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Ledger_RunDueCommissionStatements_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LedgerServer).RunDueCommissionStatements(ctx, req.(*RunDueCommissionStatementsReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Ledger_GetLedgerJournal_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetLedgerJournalReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LedgerServer).GetLedgerJournal(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Ledger_GetLedgerJournal_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LedgerServer).GetLedgerJournal(ctx, req.(*GetLedgerJournalReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Ledger_CheckLedgerTrialBalance_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CheckLedgerTrialBalanceReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LedgerServer).CheckLedgerTrialBalance(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Ledger_CheckLedgerTrialBalance_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LedgerServer).CheckLedgerTrialBalance(ctx, req.(*CheckLedgerTrialBalanceReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Ledger_OperatePendingItem_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(OperatePendingItemReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LedgerServer).OperatePendingItem(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Ledger_OperatePendingItem_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LedgerServer).OperatePendingItem(ctx, req.(*OperatePendingItemReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Ledger_OperateReserveRecord_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(OperateReserveRecordReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LedgerServer).OperateReserveRecord(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Ledger_OperateReserveRecord_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LedgerServer).OperateReserveRecord(ctx, req.(*OperateReserveRecordReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Ledger_OperatePendingDeduct_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(OperatePendingDeductReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LedgerServer).OperatePendingDeduct(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Ledger_OperatePendingDeduct_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LedgerServer).OperatePendingDeduct(ctx, req.(*OperatePendingDeductReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Ledger_SimulateBusinessDate_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SimulateBusinessDateReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LedgerServer).SimulateBusinessDate(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Ledger_SimulateBusinessDate_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LedgerServer).SimulateBusinessDate(ctx, req.(*SimulateBusinessDateReq))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -1852,6 +2124,38 @@ var Ledger_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "RunDueReserves",
 			Handler:    _Ledger_RunDueReserves_Handler,
+		},
+		{
+			MethodName: "RunPendingDeductSweep",
+			Handler:    _Ledger_RunPendingDeductSweep_Handler,
+		},
+		{
+			MethodName: "RunDueCommissionStatements",
+			Handler:    _Ledger_RunDueCommissionStatements_Handler,
+		},
+		{
+			MethodName: "GetLedgerJournal",
+			Handler:    _Ledger_GetLedgerJournal_Handler,
+		},
+		{
+			MethodName: "CheckLedgerTrialBalance",
+			Handler:    _Ledger_CheckLedgerTrialBalance_Handler,
+		},
+		{
+			MethodName: "OperatePendingItem",
+			Handler:    _Ledger_OperatePendingItem_Handler,
+		},
+		{
+			MethodName: "OperateReserveRecord",
+			Handler:    _Ledger_OperateReserveRecord_Handler,
+		},
+		{
+			MethodName: "OperatePendingDeduct",
+			Handler:    _Ledger_OperatePendingDeduct_Handler,
+		},
+		{
+			MethodName: "SimulateBusinessDate",
+			Handler:    _Ledger_SimulateBusinessDate_Handler,
 		},
 		{
 			MethodName: "ListLedgerEntries",

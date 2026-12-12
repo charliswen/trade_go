@@ -117,12 +117,14 @@ message ListPayinOrdersReq {
   int32 ledger_status = 15;      // 账务入账状态（0:未入账 1:已入账 2:已冲销）
   int32 trade_mode = 16;         // 交易模式（1:SALE直接扣款 2:AUTH_ONLY预授权）
   string country_code = 17;      // 交易国家码（ISO-2）
-  string member_id = 18;         // 商户会员 ID
+  string member_id = 18;         // 商户用户编号（独立精确查询）
   string payer_name = 19;        // 付款人姓名
   string payer_email = 20;       // 付款人邮箱
   string start_time = 21;        // 下单开始时间（UTC/本地 RFC3339 或 YYYY-MM-DD HH:MM:SS）
   string end_time = 22;          // 下单结束时间
   repeated int32 statuses = 23;  // 可选多状态组合筛选（如支付中+预授权待请款）
+  string client_ip = 24;         // 付款人客户端 IP（独立精确查询）
+  string platform_user_no = 25;  // 平台统一用户编号（EU...，独立精确查询）
 }
 
 message ListPayinOrdersResp {

@@ -345,7 +345,9 @@ CREATE TABLE IF NOT EXISTS `t_payin_order` (
   KEY `idx_channel_status_created` (`channel_code`,`status`,`created_at`),
   KEY `idx_method_currency_created` (`method_code`,`currency`,`created_at`),
   KEY `idx_member_created` (`merchant_id`,`member_id`,`created_at`),
+  KEY `idx_member_id` (`member_id`),
   KEY `idx_platform_user_no` (`platform_user_no`),
+  KEY `idx_client_ip_created` (`client_ip`,`created_at`),
   KEY `idx_created_at` (`created_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='代收主订单表';
 

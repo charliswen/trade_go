@@ -103,6 +103,14 @@ func (l *ListPayinOrdersLogic) ListPayinOrders(in *pb.ListPayinOrdersReq) (*pb.L
 		conds = append(conds, "`member_id` = ?")
 		args = append(args, memberID)
 	}
+	if platformUserNo := strings.TrimSpace(in.PlatformUserNo); platformUserNo != "" {
+		conds = append(conds, "`platform_user_no` = ?")
+		args = append(args, platformUserNo)
+	}
+	if clientIP := strings.TrimSpace(in.ClientIp); clientIP != "" {
+		conds = append(conds, "`client_ip` = ?")
+		args = append(args, clientIP)
+	}
 	if payerName := strings.TrimSpace(in.PayerName); payerName != "" {
 		conds = append(conds, "`payer_name` = ?")
 		args = append(args, payerName)

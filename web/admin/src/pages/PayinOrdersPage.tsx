@@ -106,6 +106,8 @@ export function PayinOrdersPage() {
   const [ledgerStatusFilter, setLedgerStatusFilter] = useState('');
   const [countryCodeFilter, setCountryCodeFilter] = useState('');
   const [memberIdFilter, setMemberIdFilter] = useState('');
+  const [platformUserNoFilter, setPlatformUserNoFilter] = useState('');
+  const [clientIpFilter, setClientIpFilter] = useState('');
   const [payerNameFilter, setPayerNameFilter] = useState('');
   const [payerEmailFilter, setPayerEmailFilter] = useState('');
   const [quickRange, setQuickRange] = useState<QuickTimeRange>('all');
@@ -170,10 +172,22 @@ export function PayinOrdersPage() {
 
   const extraFilterCount = useMemo(
     () =>
-      [countryCodeFilter, memberIdFilter, payerNameFilter, payerEmailFilter].filter(
-        (v) => v.trim() !== '',
-      ).length,
-    [countryCodeFilter, memberIdFilter, payerNameFilter, payerEmailFilter],
+      [
+        platformUserNoFilter,
+        countryCodeFilter,
+        payerNameFilter,
+        payerEmailFilter,
+        tradeModeFilter,
+        ledgerStatusFilter,
+      ].filter((v) => v.trim() !== '').length,
+    [
+      platformUserNoFilter,
+      countryCodeFilter,
+      payerNameFilter,
+      payerEmailFilter,
+      tradeModeFilter,
+      ledgerStatusFilter,
+    ],
   );
 
   const loadOrders = useCallback(async () => {
@@ -198,6 +212,8 @@ export function PayinOrdersPage() {
         trade_mode: tradeModeFilter ? Number(tradeModeFilter) : undefined,
         country_code: countryCodeFilter.trim().toUpperCase() || undefined,
         member_id: memberIdFilter.trim() || undefined,
+        platform_user_no: platformUserNoFilter.trim() || undefined,
+        client_ip: clientIpFilter.trim() || undefined,
         payer_name: payerNameFilter.trim() || undefined,
         payer_email: payerEmailFilter.trim() || undefined,
         start_time: toServerTimeParam(startAt),
@@ -227,6 +243,8 @@ export function PayinOrdersPage() {
     tradeModeFilter,
     countryCodeFilter,
     memberIdFilter,
+    platformUserNoFilter,
+    clientIpFilter,
     payerNameFilter,
     payerEmailFilter,
     startAt,
@@ -379,6 +397,9 @@ export function PayinOrdersPage() {
         '商户单号',
         '上游单号',
         '商户号',
+        '商户用户编号',
+        '平台用户编号',
+        '付款人IP',
         '支付方式',
         '通道',
         'MID',
@@ -398,6 +419,9 @@ export function PayinOrdersPage() {
         o.merchant_order_no || '',
         o.channel_order_no || '',
         o.merchant_no || o.merchant_id || '',
+        o.member_id || '',
+        o.platform_user_no || '',
+        o.client_ip || '',
         o.method_code || '',
         o.channel_code || '',
         o.account_code || '',
@@ -430,6 +454,8 @@ export function PayinOrdersPage() {
     setLedgerStatusFilter('');
     setCountryCodeFilter('');
     setMemberIdFilter('');
+    setPlatformUserNoFilter('');
+    setClientIpFilter('');
     setPayerNameFilter('');
     setPayerEmailFilter('');
     setQuickRange('all');
@@ -769,6 +795,34 @@ export function PayinOrdersPage() {
               </div>
 
               <div>
+                <Label htmlFor="q-member-id" className="mb-1">
+                  商户用户编号
+                </Label>
+                <Input
+                  id="q-member-id"
+                  className="h-9 text-xs font-mono"
+                  value={memberIdFilter}
+                  onChange={(e) => setMemberIdFilter(e.target.value)}
+                  onKeyDown={onOrderEnter}
+                  placeholder="精确输入商户用户编号 (member_id)"
+                />
+              </div>
+
+              <div>
+                <Label htmlFor="q-client-ip" className="mb-1">
+                  付款人 IP
+                </Label>
+                <Input
+                  id="q-client-ip"
+                  className="h-9 text-xs font-mono"
+                  value={clientIpFilter}
+                  onChange={(e) => setClientIpFilter(e.target.value)}
+                  onKeyDown={onOrderEnter}
+                  placeholder="精确输入付款人 IP，如 203.0.113.10"
+                />
+              </div>
+
+              <div>
                 <Label htmlFor="q-channel" className="mb-1">
                   上游通道
                 </Label>
@@ -892,52 +946,25 @@ export function PayinOrdersPage() {
                   ))}
                 </Select>
               </div>
-
-              <div>
-                <Label htmlFor="q-trade-mode" className="mb-1">
-                  交易模式
-                </Label>
-                <Select
-                  id="q-trade-mode"
-                  className="h-9 text-xs"
-                  value={tradeModeFilter}
-                  onChange={(e) => {
-                    setTradeModeFilter(e.target.value);
-                    setOrderPage(1);
-                  }}
-                >
-                  <option value="">全部模式</option>
-                  <option value="1">1 · SALE 直接扣款</option>
-                  <option value="2">2 · AUTH_ONLY 预授权</option>
-                </Select>
-              </div>
-
-              <div>
-                <Label htmlFor="q-ledger-status" className="mb-1">
-                  账务入账状态
-                </Label>
-                <Select
-                  id="q-ledger-status"
-                  className="h-9 text-xs"
-                  value={ledgerStatusFilter}
-                  onChange={(e) => {
-                    setLedgerStatusFilter(e.target.value);
-                    setOrderPage(1);
-                  }}
-                >
-                  <option value="">全部入账状态</option>
-                  {Object.entries(LEDGER_STATUS_MAP).map(([k, v]) => (
-                    <option key={k} value={k}>
-                      {v.label}
-                    </option>
-                  ))}
-                </Select>
-              </div>
             </div>
 
-            {/* 可展开的高级独立条件（国家 / 会员 ID / 付款人姓名 / 付款人邮箱） */}
+            {/* 可展开的高级独立条件（平台用户编号 / 国家 / 付款人姓名 / 付款人邮箱 / 交易模式 / 入账状态） */}
             {showMoreFilters && (
               <div className="pt-3 border-t border-apple-divider-soft grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div>
+                  <Label htmlFor="q-platform-user-no" className="mb-1">
+                    平台用户编号
+                  </Label>
+                  <Input
+                    id="q-platform-user-no"
+                    className="h-9 text-xs font-mono"
+                    value={platformUserNoFilter}
+                    onChange={(e) => setPlatformUserNoFilter(e.target.value)}
+                    onKeyDown={onOrderEnter}
+                    placeholder="精确输入平台用户号 (EU...)"
+                  />
+                </div>
+
                 <div>
                   <Label htmlFor="q-country" className="mb-1">
                     交易国家码 (ISO-2)
@@ -950,20 +977,6 @@ export function PayinOrdersPage() {
                     onChange={(e) => setCountryCodeFilter(e.target.value)}
                     onKeyDown={onOrderEnter}
                     placeholder="如 US / BR / GB"
-                  />
-                </div>
-
-                <div>
-                  <Label htmlFor="q-member-id" className="mb-1">
-                    商户会员 ID
-                  </Label>
-                  <Input
-                    id="q-member-id"
-                    className="h-9 text-xs font-mono"
-                    value={memberIdFilter}
-                    onChange={(e) => setMemberIdFilter(e.target.value)}
-                    onKeyDown={onOrderEnter}
-                    placeholder="输入会员 ID（风控/拒付检索）"
                   />
                 </div>
 
@@ -993,6 +1006,47 @@ export function PayinOrdersPage() {
                     onKeyDown={onOrderEnter}
                     placeholder="输入付款人邮箱"
                   />
+                </div>
+
+                <div>
+                  <Label htmlFor="q-trade-mode" className="mb-1">
+                    交易模式
+                  </Label>
+                  <Select
+                    id="q-trade-mode"
+                    className="h-9 text-xs"
+                    value={tradeModeFilter}
+                    onChange={(e) => {
+                      setTradeModeFilter(e.target.value);
+                      setOrderPage(1);
+                    }}
+                  >
+                    <option value="">全部模式</option>
+                    <option value="1">1 · SALE 直接扣款</option>
+                    <option value="2">2 · AUTH_ONLY 预授权</option>
+                  </Select>
+                </div>
+
+                <div>
+                  <Label htmlFor="q-ledger-status" className="mb-1">
+                    账务入账状态
+                  </Label>
+                  <Select
+                    id="q-ledger-status"
+                    className="h-9 text-xs"
+                    value={ledgerStatusFilter}
+                    onChange={(e) => {
+                      setLedgerStatusFilter(e.target.value);
+                      setOrderPage(1);
+                    }}
+                  >
+                    <option value="">全部入账状态</option>
+                    {Object.entries(LEDGER_STATUS_MAP).map(([k, v]) => (
+                      <option key={k} value={k}>
+                        {v.label}
+                      </option>
+                    ))}
+                  </Select>
                 </div>
               </div>
             )}
@@ -1635,11 +1689,16 @@ export function PayinOrdersPage() {
                 </div>
               </div>
               <div className="rounded-apple-md border border-apple-divider-soft bg-apple-canvas px-3 py-2">
-                <div className="text-apple-ink-muted-48">付款人 / 会员 ID</div>
+                <div className="text-apple-ink-muted-48">付款人 / 商户用户编号</div>
                 <div className="mt-0.5 text-apple-ink break-all">
                   {detailOrder.payer_name || '—'}
                   {detailOrder.member_id ? ` (${detailOrder.member_id})` : ''}
                 </div>
+                {detailOrder.platform_user_no && (
+                  <div className="font-mono text-apple-ink-muted-48 truncate">
+                    平台号：{detailOrder.platform_user_no}
+                  </div>
+                )}
                 {detailOrder.payer_email && (
                   <div className="font-mono text-apple-ink-muted-48 truncate">
                     {detailOrder.payer_email}

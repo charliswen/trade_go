@@ -860,12 +860,14 @@ type ListPayinOrdersReq struct {
 	LedgerStatus    int32                  `protobuf:"varint,15,opt,name=ledger_status,json=ledgerStatus,proto3" json:"ledger_status,omitempty"`            // 账务入账状态（0:未入账 1:已入账 2:已冲销）
 	TradeMode       int32                  `protobuf:"varint,16,opt,name=trade_mode,json=tradeMode,proto3" json:"trade_mode,omitempty"`                     // 交易模式（1:SALE直接扣款 2:AUTH_ONLY预授权）
 	CountryCode     string                 `protobuf:"bytes,17,opt,name=country_code,json=countryCode,proto3" json:"country_code,omitempty"`                // 交易国家码（ISO-2）
-	MemberId        string                 `protobuf:"bytes,18,opt,name=member_id,json=memberId,proto3" json:"member_id,omitempty"`                         // 商户会员 ID
+	MemberId        string                 `protobuf:"bytes,18,opt,name=member_id,json=memberId,proto3" json:"member_id,omitempty"`                         // 商户用户编号（独立精确查询）
 	PayerName       string                 `protobuf:"bytes,19,opt,name=payer_name,json=payerName,proto3" json:"payer_name,omitempty"`                      // 付款人姓名
 	PayerEmail      string                 `protobuf:"bytes,20,opt,name=payer_email,json=payerEmail,proto3" json:"payer_email,omitempty"`                   // 付款人邮箱
 	StartTime       string                 `protobuf:"bytes,21,opt,name=start_time,json=startTime,proto3" json:"start_time,omitempty"`                      // 下单开始时间（UTC/本地 RFC3339 或 YYYY-MM-DD HH:MM:SS）
 	EndTime         string                 `protobuf:"bytes,22,opt,name=end_time,json=endTime,proto3" json:"end_time,omitempty"`                            // 下单结束时间
 	Statuses        []int32                `protobuf:"varint,23,rep,packed,name=statuses,proto3" json:"statuses,omitempty"`                                 // 可选多状态组合筛选（如支付中+预授权待请款）
+	ClientIp        string                 `protobuf:"bytes,24,opt,name=client_ip,json=clientIp,proto3" json:"client_ip,omitempty"`                         // 付款人客户端 IP（独立精确查询）
+	PlatformUserNo  string                 `protobuf:"bytes,25,opt,name=platform_user_no,json=platformUserNo,proto3" json:"platform_user_no,omitempty"`     // 平台统一用户编号（EU...，独立精确查询）
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
@@ -1059,6 +1061,20 @@ func (x *ListPayinOrdersReq) GetStatuses() []int32 {
 		return x.Statuses
 	}
 	return nil
+}
+
+func (x *ListPayinOrdersReq) GetClientIp() string {
+	if x != nil {
+		return x.ClientIp
+	}
+	return ""
+}
+
+func (x *ListPayinOrdersReq) GetPlatformUserNo() string {
+	if x != nil {
+		return x.PlatformUserNo
+	}
+	return ""
 }
 
 type ListPayinOrdersResp struct {
@@ -7584,7 +7600,7 @@ const file_app_payin_rpc_payin_proto_rawDesc = "" +
 	"merchantId\x12*\n" +
 	"\x11merchant_order_no\x18\x03 \x01(\tR\x0fmerchantOrderNo\"@\n" +
 	"\x11GetPayinOrderResp\x12+\n" +
-	"\x05order\x18\x01 \x01(\v2\x15.payin.PayinOrderInfoR\x05order\"\x89\x06\n" +
+	"\x05order\x18\x01 \x01(\v2\x15.payin.PayinOrderInfoR\x05order\"\xd0\x06\n" +
 	"\x12ListPayinOrdersReq\x12\x12\n" +
 	"\x04page\x18\x01 \x01(\x03R\x04page\x12\x1b\n" +
 	"\tpage_size\x18\x02 \x01(\x03R\bpageSize\x12\x1f\n" +
@@ -7615,7 +7631,9 @@ const file_app_payin_rpc_payin_proto_rawDesc = "" +
 	"\n" +
 	"start_time\x18\x15 \x01(\tR\tstartTime\x12\x19\n" +
 	"\bend_time\x18\x16 \x01(\tR\aendTime\x12\x1a\n" +
-	"\bstatuses\x18\x17 \x03(\x05R\bstatuses\"X\n" +
+	"\bstatuses\x18\x17 \x03(\x05R\bstatuses\x12\x1b\n" +
+	"\tclient_ip\x18\x18 \x01(\tR\bclientIp\x12(\n" +
+	"\x10platform_user_no\x18\x19 \x01(\tR\x0eplatformUserNo\"X\n" +
 	"\x13ListPayinOrdersResp\x12\x14\n" +
 	"\x05total\x18\x01 \x01(\x03R\x05total\x12+\n" +
 	"\x05items\x18\x02 \x03(\v2\x15.payin.PayinOrderInfoR\x05items\"\xd7\x02\n" +

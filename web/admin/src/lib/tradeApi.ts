@@ -22,6 +22,7 @@ export interface PayinOrderInfo {
   disputed_amount?: string;
   trade_mode?: number;
   member_id?: string;
+  platform_user_no?: string;
   payer_name?: string;
   payer_email?: string;
   client_ip?: string;
@@ -400,6 +401,8 @@ export const tradeApi = {
     channel_order_no?: string;
     method_code?: string;
     member_id?: string;
+    platform_user_no?: string;
+    client_ip?: string;
     payer_name?: string;
     payer_email?: string;
     start_time?: string;

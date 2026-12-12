@@ -275,6 +275,8 @@ func listPayinOrdersHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 			OrderNo:         strings.TrimSpace(q.Get("order_no")),
 			MerchantOrderNo: strings.TrimSpace(q.Get("merchant_order_no")),
 			MethodCode:      strings.TrimSpace(q.Get("method_code")),
+			MemberId:        strings.TrimSpace(q.Get("member_id")),
+			ClientIp:        strings.TrimSpace(q.Get("client_ip")),
 		})
 		if err != nil {
 			writeRPCError(w, r, "failed to list payin orders", err)

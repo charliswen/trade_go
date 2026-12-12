@@ -67,6 +67,8 @@ func listPayinOrdersHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 			TradeMode:       int32(parseInt64(q.Get("trade_mode"), 0)),
 			CountryCode:     strings.TrimSpace(q.Get("country_code")),
 			MemberId:        strings.TrimSpace(q.Get("member_id")),
+			PlatformUserNo:  strings.TrimSpace(q.Get("platform_user_no")),
+			ClientIp:        strings.TrimSpace(q.Get("client_ip")),
 			PayerName:       strings.TrimSpace(q.Get("payer_name")),
 			PayerEmail:      strings.TrimSpace(q.Get("payer_email")),
 			StartTime:       strings.TrimSpace(q.Get("start_time")),

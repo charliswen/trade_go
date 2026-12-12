@@ -2,8 +2,11 @@ package logic
 
 import (
 	"context"
+	"database/sql"
 	"errors"
+	"fmt"
 	"strings"
+	"time"
 
 	"github.com/zeromicro/go-zero/core/logx"
 	"google.golang.org/grpc/codes"
@@ -17,7 +20,7 @@ import (
 )
 
 // CancelPayoutOrderLogic 负责安全取消代付订单并解冻商户资金：
-//   - 尚未派发上游（PENDING_CONFIRM / QUEUED）：直接取消并解冻；
+//   - 尚未派发上游（PENDING_CONFIRM / QUEUED）：若存在待审批二次确认单则同步关闭，随后取消并解冻；
 //   - 已派发上游（PROCESSING / UNCLAIMED）：必须先调用 channel-rpc.CancelPayout 获得上游明确 Cancelled=true 后才可取消与解冻，
 //     绝不允许绕过上游确认直接解冻退钱！
 type CancelPayoutOrderLogic struct {
@@ -62,6 +65,44 @@ func (l *CancelPayoutOrderLogic) CancelPayoutOrder(in *pb.CancelPayoutOrderReq) 
 	}
 
 	reason := firstNonEmpty(strings.TrimSpace(in.Reason), "payout canceled by operator")
+
+	// 若订单尚处于待二次确认（PENDING_CONFIRM），必须先 CAS 关闭关联的 t_payout_confirm 确认单，
+	// 防止并发审批放行或残留悬空待确认单。
+	if cur == statemachine.OrderStatusPendingConfirm && l.svcCtx.ConfirmModel != nil {
+		if cf, cfErr := l.svcCtx.ConfirmModel.FindOneByOrderNo(l.ctx, order.OrderNo); cfErr == nil && cf != nil && int32(cf.Status) == statemachine.ConfirmStatusPending {
+			now := time.Now().UTC().Truncate(time.Second)
+			closedCF := *cf
+			closedCF.Status = int64(statemachine.ConfirmStatusRejected)
+			closedCF.ConfirmChannel = 1
+			closedCF.ConfirmedBy = fmt.Sprintf("operator:%d", in.OperatorId)
+			closedCF.ConfirmedAt = sql.NullTime{Time: now, Valid: true}
+			closedCF.RejectReason = truncateStr("order canceled: "+reason, 500)
+			won, casErr := l.svcCtx.ConfirmModel.UpdateStatusCAS(l.ctx, &closedCF, int64(statemachine.ConfirmStatusPending))
+			if casErr != nil {
+				return nil, status.Errorf(codes.Internal, "close pending confirm record: %v", casErr)
+			}
+			if !won {
+				// 并发下已被审批通过或拒绝，重查最新订单状态重新判断，绝不绕过上游撤单校验
+				latest, findErr := l.svcCtx.OrderModel.FindOneByOrderNo(l.ctx, orderNo)
+				if findErr != nil {
+					return nil, status.Errorf(codes.Internal, "reload payout order after confirm race: %v", findErr)
+				}
+				order = latest
+				cur = int32(order.Status)
+				if cur == statemachine.OrderStatusCanceled {
+					return &pb.CancelPayoutOrderResp{
+						Canceled:        false,
+						CurrentStatus:   cur,
+						LedgerJournalNo: order.LedgerJournalNo,
+					}, nil
+				}
+				if statemachine.IsOrderTerminal(cur) {
+					return nil, status.Errorf(codes.FailedPrecondition, "cannot cancel terminal payout order in status %d", cur)
+				}
+			}
+		}
+	}
+
 	var chLogID uint64
 	if cur == statemachine.OrderStatusProcessing || cur == statemachine.OrderStatusUnclaimed {
 		cResp, cErr := l.svcCtx.ChannelRpc.CancelPayout(l.ctx, &chpb.CancelPayoutReq{

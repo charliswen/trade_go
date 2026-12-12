@@ -1,6 +1,7 @@
 package adminapi_test
 
 import (
+	"bytes"
 	"context"
 	"net/http"
 	"net/http/httptest"
@@ -9,11 +10,15 @@ import (
 
 	"github.com/zeromicro/go-zero/rest/router"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	"trade_go/app/admin_api/handler"
 	"trade_go/app/admin_api/svc"
 	"trade_go/app/payin/rpc/payin"
 	payinpb "trade_go/app/payin/rpc/pb"
+	"trade_go/app/payout/rpc/payout"
+	payoutpb "trade_go/app/payout/rpc/pb"
 	"trade_go/pkg/adminauth"
 	"trade_go/pkg/health"
 )
@@ -81,5 +86,97 @@ func TestPayinOrdersListFiltersForwarding(t *testing.T) {
 	}
 	if stub.lastListReq.ClientIp != "203.0.113.10" {
 		t.Fatalf("expected client_ip=203.0.113.10, got %q", stub.lastListReq.ClientIp)
+	}
+}
+
+type stubTradePayoutRPC struct {
+	payout.Payout
+	err                    error
+	lastApproveConfirmReq  *payoutpb.ApproveConfirmReq
+	lastPartialRefundReq   *payoutpb.ProcessPartialRefundReq
+}
+
+func (s *stubTradePayoutRPC) ApproveConfirm(_ context.Context, in *payoutpb.ApproveConfirmReq, _ ...grpc.CallOption) (*payoutpb.ApproveConfirmResp, error) {
+	s.lastApproveConfirmReq = in
+	if s.err != nil {
+		return nil, s.err
+	}
+	return &payoutpb.ApproveConfirmResp{ConfirmStatus: 2, OrderStatus: 2}, nil
+}
+
+func (s *stubTradePayoutRPC) ProcessPartialRefund(_ context.Context, in *payoutpb.ProcessPartialRefundReq, _ ...grpc.CallOption) (*payoutpb.ProcessPartialRefundResp, error) {
+	s.lastPartialRefundReq = in
+	if s.err != nil {
+		return nil, s.err
+	}
+	return &payoutpb.ProcessPartialRefundResp{RefundNo: "PR001", Status: 2, RefundedAmount: "35.00"}, nil
+}
+
+// TestPayoutConfirmApproverSpoofingBlockedAndPartialRefundMapping 验证：
+// 1. POST /v1/payout/confirms/approve 必须无条件以管理员登录名覆盖客户端传入的 confirmed_by，彻底堵死白名单绕过；
+// 2. POST /v1/payout/partial-refunds/process 正确注入操作员 ID、透传 action 并将 gRPC 权限错误映射为 403。
+func TestPayoutConfirmApproverSpoofingBlockedAndPartialRefundMapping(t *testing.T) {
+	stub := &stubTradePayoutRPC{}
+	svcCtx := &svc.ServiceContext{
+		HealthProbe: health.NewProbe("trade-admin-api-test", time.Second),
+		PayoutRpc:   stub,
+	}
+	rt := router.NewRouter()
+	for _, sp := range handler.BuildRouteSpecs(svcCtx) {
+		if err := rt.Handle(sp.Method, sp.Path, sp.Handler); err != nil {
+			t.Fatalf("handle %s %s: %v", sp.Method, sp.Path, err)
+		}
+	}
+
+	adminCtx := &adminauth.AdminContext{
+		BizDomain: "acquiring",
+		AccountID: 7002,
+		LoginName: "ops_bob",
+		IsSuper:   true,
+	}
+
+	// 1. 客户端恶意伪造 confirmed_by = "ops_superadmin"，服务端必须强制覆写为真实登录名 "ops_bob"
+	req := httptest.NewRequest(
+		http.MethodPost,
+		"/v1/payout/confirms/approve",
+		bytes.NewBufferString(`{"confirm_no":"CF001","order_no":"PO001","approved":true,"confirmed_by":"ops_superadmin"}`),
+	)
+	rec := httptest.NewRecorder()
+	rt.ServeHTTP(rec, req.WithContext(adminauth.WithAdminContext(req.Context(), adminCtx)))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200 OK, got %d body=%s", rec.Code, rec.Body.String())
+	}
+	if stub.lastApproveConfirmReq == nil {
+		t.Fatal("expected ApproveConfirm to be called")
+	}
+	if stub.lastApproveConfirmReq.ConfirmedBy != "ops_bob" {
+		t.Fatalf("spoofed confirmed_by was not overwritten! got %q want ops_bob", stub.lastApproveConfirmReq.ConfirmedBy)
+	}
+	if stub.lastApproveConfirmReq.OperatorId != 7002 || stub.lastApproveConfirmReq.SourceChannel != 1 {
+		t.Fatalf("expected operator_id=7002 source_channel=1, got %+v", stub.lastApproveConfirmReq)
+	}
+
+	// 2. 部分退回双人复核透传 action 并正确映射 PermissionDenied -> 403
+	req2 := httptest.NewRequest(
+		http.MethodPost,
+		"/v1/payout/partial-refunds/process",
+		bytes.NewBufferString(`{"order_no":"PO001","refund_no":"PR001","action":"approve","upstream_verify_note":"RET-001"}`),
+	)
+	rec2 := httptest.NewRecorder()
+	rt.ServeHTTP(rec2, req2.WithContext(adminauth.WithAdminContext(req2.Context(), adminCtx)))
+	if rec2.Code != http.StatusOK || stub.lastPartialRefundReq == nil || stub.lastPartialRefundReq.Action != "approve" || stub.lastPartialRefundReq.OperatorId != 7002 {
+		t.Fatalf("partial refund process failed: code=%d req=%+v", rec2.Code, stub.lastPartialRefundReq)
+	}
+
+	stub.err = status.Error(codes.PermissionDenied, "maker-checker violation")
+	req3 := httptest.NewRequest(
+		http.MethodPost,
+		"/v1/payout/partial-refunds/process",
+		bytes.NewBufferString(`{"order_no":"PO001","refund_no":"PR001","action":"approve"}`),
+	)
+	rec3 := httptest.NewRecorder()
+	rt.ServeHTTP(rec3, req3.WithContext(adminauth.WithAdminContext(req3.Context(), adminCtx)))
+	if rec3.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 Forbidden for maker-checker violation, got %d body=%s", rec3.Code, rec3.Body.String())
 	}
 }

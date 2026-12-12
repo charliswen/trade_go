@@ -321,6 +321,49 @@ func RunPayoutCompensationBatch(ctx context.Context, svcCtx *svc.ServiceContext,
 			}
 		}
 	}
+
+	// 4. 卡单自愈：扫描停留在 QUEUED(2) 超过 60 秒且已冻结资金的代付单（如 ApproveConfirm 放行后进程宕机未派发），
+	//    杜绝资金永久冻结在 QUEUED 状态。
+	if svcCtx.ChannelRpc != nil {
+		var queuedIDs []int64
+		if err := svcCtx.DB.QueryRowsCtx(ctx, &queuedIDs,
+			"SELECT `id` FROM `t_payout_order` WHERE `status` = ? AND `freeze_no` <> '' AND `updated_at` <= UTC_TIMESTAMP() - INTERVAL 60 SECOND ORDER BY `id` ASC LIMIT ?",
+			statemachine.OrderStatusQueued, batchSize,
+		); err == nil {
+			for _, id := range queuedIDs {
+				if ctx.Err() != nil {
+					return
+				}
+				order, err := svcCtx.OrderModel.FindOne(ctx, id)
+				if err != nil || order == nil || int32(order.Status) != statemachine.OrderStatusQueued {
+					continue
+				}
+				callCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+				if isCardPayout(order.MethodCode, order.PayeeType, order.PayeeAccount) && isMaskedAccount(order.PayeeAccount) {
+					// 卡出款严禁落明文 PAN：若在同步派发前宕机，数据库无明文卡号可重发，安全置 FAILED 并解冻资金供商户重试
+					_, _, fErr := applyPayoutTransition(callCtx, svcCtx, order, payoutTransitionInput{
+						TraceID:        "comp-payout-queued-" + order.OrderNo,
+						EventType:      statemachine.EventCronSync,
+						OperatorType:   1,
+						StandardStatus: "FINAL_FAIL",
+						StdErrorCode:   "CARD_DISPATCH_INTERRUPTED",
+						FailReason:     "card payout interrupted before upstream dispatch; funds unfrozen safely",
+					})
+					if fErr != nil {
+						logx.Errorf("payout compensation unfreeze interrupted card order failed order_no=%s: %v", order.OrderNo, fErr)
+					} else {
+						settled++
+					}
+					cancel()
+					continue
+				}
+				if dErr := dispatchPayoutToChannel(callCtx, svcCtx, order, nil, "comp-payout-queued-"+order.OrderNo, 0, nil); dErr != nil {
+					logx.Errorf("payout compensation redispatch queued order failed order_no=%s: %v", order.OrderNo, dErr)
+				}
+				cancel()
+			}
+		}
+	}
 	return settled, notified, timedOut
 }
 

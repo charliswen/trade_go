@@ -7,8 +7,9 @@ import (
 
 // sensitiveKeys 命中任意子串的键名在日志/报文留痕前必须强制替换为 [REDACTED]。
 var sensitiveKeys = []string{
-	"password", "passwd", "pwd", "secret", "token", "cvv", "cvc",
-	"pan", "card_number", "card_no", "private_key", "totp", "ga",
+	"password", "passwd", "pwd", "secret", "token", "cvv", "cvv2", "cvc", "cid",
+	"pan", "card_number", "card_no", "card_valid", "card_expiry", "expiry", "exp_date",
+	"private_key", "totp", "ga",
 	"authorization", "cookie", "api_key", "apikey", "access_key",
 }
 

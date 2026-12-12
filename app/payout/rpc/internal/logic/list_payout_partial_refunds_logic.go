@@ -84,6 +84,8 @@ func (l *ListPayoutPartialRefundsLogic) ListPayoutPartialRefunds(in *pb.ListPayo
 			LedgerJournalNo:    r.LedgerJournalNo,
 			UpstreamVerifyNote: r.UpstreamVerifyNote,
 			CreatedAt:          r.CreatedAt.UTC().Format(time.RFC3339),
+			OperatorId:         uint64(r.OperatorId),
+			ReviewerId:         uint64(r.ReviewerId),
 		})
 	}
 	return &pb.ListPayoutPartialRefundsResp{Total: total, Items: items}, nil

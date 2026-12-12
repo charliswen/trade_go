@@ -188,7 +188,7 @@ message CancelPayoutOrderResp {
   string ledger_journal_no = 3;
 }
 
-// 运营审批并执行代付部分成功未出款差额的人工退回（二段式解冻退还商户余额）。
+// 运营审批并执行代付部分成功未出款差额的人工退回（两段双人复核 Maker-Checker：submit 提交核实 -> approve 复核放行 / reject 驳回重审）。
 message ProcessPartialRefundReq {
   string trace_id = 1;
   string order_no = 2;
@@ -197,6 +197,7 @@ message ProcessPartialRefundReq {
   string upstream_verify_note = 5;
   uint64 operator_id = 6;
   string remark = 7;
+  string action = 8; // submit(初审核实提交) / approve(双人复核放行) / reject(驳回重审)；留空时按当前工单状态自动流转
 }
 
 message ProcessPartialRefundResp {
@@ -280,6 +281,8 @@ message PayoutPartialRefundInfo {
   string ledger_journal_no = 13;
   string upstream_verify_note = 14;
   string created_at = 15;
+  uint64 operator_id = 16; // 初审提交人ID（Maker）
+  uint64 reviewer_id = 17; // 复核放行人ID（Checker）
 }
 
 message ListPayoutPartialRefundsReq {

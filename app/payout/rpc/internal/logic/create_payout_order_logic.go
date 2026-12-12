@@ -57,6 +57,7 @@ func (l *CreatePayoutOrderLogic) CreatePayoutOrder(in *pb.CreatePayoutOrderReq) 
 	currency := strings.ToUpper(strings.TrimSpace(in.Currency))
 	accountNo := strings.TrimSpace(in.AccountNo)
 	accountName := strings.TrimSpace(in.AccountName)
+	rawExtraParam := strings.TrimSpace(in.ExtraParam)
 
 	if in.MerchantId == 0 && strings.TrimSpace(in.MerchantNo) == "" {
 		return nil, status.Error(codes.InvalidArgument, "merchant_id or merchant_no is required")
@@ -64,6 +65,12 @@ func (l *CreatePayoutOrderLogic) CreatePayoutOrder(in *pb.CreatePayoutOrderReq) 
 	if merchantOrderNo == "" || methodCode == "" || currency == "" || accountNo == "" {
 		return nil, status.Error(codes.InvalidArgument, "merchant_order_no, method_code, currency and account_no are required")
 	}
+	// PCI DSS Req 3.5.1：识别卡出款或 Luhn 合法卡号，明文仅保留在本次请求的局部内存中用于直传上游，
+	// 落库、防重索引、日志与 Outbox 严禁持久化任何明文 PAN 或 card_valid。
+	isCard := isCardPayout(methodCode, in.PayeeType, accountNo)
+	accountHash := hashPayeeAccount(accountNo, isCard)
+	storedPayeeAccount := maskPayeeAccountForStorage(accountNo, isCard)
+	storedExtraParam := sanitizeExtraParamForStorage(rawExtraParam)
 	applyAmt, err := money.Parse(in.ApplyAmount)
 	if err != nil || !applyAmt.IsPositive() {
 		recordCreateFail(l.ctx, l.svcCtx, &model.TPayoutCreateFail{
@@ -180,7 +187,7 @@ func (l *CreatePayoutOrderLogic) CreatePayoutOrder(in *pb.CreatePayoutOrderReq) 
 			deductMode = statemachine.DeductModeInternal
 		}
 		if policy.DupCheckIntervalSec > 0 {
-			if dupErr := l.checkDuplicatePayee(merchantID, accountNo, applyAmt, currency, policy.DupCheckIntervalSec); dupErr != nil {
+			if dupErr := l.checkDuplicatePayee(merchantID, accountNo, accountHash, isCard, applyAmt, currency, policy.DupCheckIntervalSec); dupErr != nil {
 				recordCreateFail(l.ctx, l.svcCtx, &model.TPayoutCreateFail{
 					MerchantId:      int64(merchantID),
 					MerchantNo:      merchantNo,
@@ -291,7 +298,7 @@ func (l *CreatePayoutOrderLogic) CreatePayoutOrder(in *pb.CreatePayoutOrderReq) 
 			DeviceId:        strings.TrimSpace(in.DeviceId),
 			MemberId:        memberID,
 			BankCode:        strings.TrimSpace(in.BankCode),
-			BankAccountHash: hashOptionalPII(accountNo),
+			BankAccountHash: accountHash,
 			PayeeNameHash:   hashOptionalPII(accountName),
 			EmailHash:       hashOptionalPII(in.PayeeEmail),
 			PhoneHash:       hashOptionalPII(in.PayeePhone),
@@ -374,6 +381,26 @@ func (l *CreatePayoutOrderLogic) CreatePayoutOrder(in *pb.CreatePayoutOrderReq) 
 				}
 			}
 		}
+	}
+
+	// PCI DSS 零明文 PAN 持久化护栏：卡出款严禁将明文 PAN 持久化以等待异步人工审批，
+	// 若命中大额/突发/风控挂起条件，在冻结资金前即快速拒绝，杜绝资金挂起与合规违规。
+	if isCard && requireConfirm {
+		reason := "card payout cannot be held for delayed manual confirmation under PCI DSS zero-PAN persistence policy"
+		recordCreateFail(l.ctx, l.svcCtx, &model.TPayoutCreateFail{
+			MerchantId:      int64(merchantID),
+			MerchantNo:      merchantNo,
+			MerchantOrderNo: merchantOrderNo,
+			OrderNo:         orderNo,
+			MethodCode:      methodCode,
+			Currency:        currency,
+			Amount:          applyAmt,
+			HasValidAmount:  1,
+			FailStage:       int64(statemachine.FailStageRiskReject),
+			StdErrorCode:    "CARD_CONFIRM_UNSUPPORTED",
+			FailReason:      reason,
+		})
+		return nil, status.Error(codes.FailedPrecondition, reason)
 	}
 
 	// 6. 智能选路（含代付高水位消水优先）：提前确认有可用代付通道再执行账务冻结
@@ -512,7 +539,7 @@ func (l *CreatePayoutOrderLogic) CreatePayoutOrder(in *pb.CreatePayoutOrderReq) 
 		BankBranch:          strings.TrimSpace(in.BankBranch),
 		SwiftBic:            strings.TrimSpace(in.SwiftBic),
 		RoutingNo:           strings.TrimSpace(in.RoutingNo),
-		PayeeAccount:        accountNo,
+		PayeeAccount:        storedPayeeAccount,
 		PayeeName:           accountName,
 		PayeePhone:          resolvedProfile.Phone,
 		PayeeEmail:          resolvedProfile.Email,
@@ -526,7 +553,7 @@ func (l *CreatePayoutOrderLogic) CreatePayoutOrder(in *pb.CreatePayoutOrderReq) 
 		PartialRefundMode:   int64(partialMode),
 		PartialRefundStatus: int64(statemachine.PartialRefundStatusNone),
 		NotifyStatus:        int64(statemachine.NotifyStatusNone),
-		ExtraParam:          truncateStr(strings.TrimSpace(in.ExtraParam), 500),
+		ExtraParam:          storedExtraParam,
 		Remark:              truncateStr(strings.TrimSpace(in.Remark), 500),
 	}
 
@@ -563,6 +590,9 @@ func (l *CreatePayoutOrderLogic) CreatePayoutOrder(in *pb.CreatePayoutOrderReq) 
 	}
 	if uErr := l.svcCtx.OrderModel.UpdateUserIdentity(l.ctx, order, memberID, platformUserNo); uErr != nil {
 		l.Errorf("payout update user identity failed order_no=%s platform_user_no=%s err=%v", order.OrderNo, platformUserNo, uErr)
+	}
+	if hErr := l.svcCtx.OrderModel.UpdatePayeeAccountHash(l.ctx, order, accountHash); hErr != nil {
+		l.Errorf("payout update payee_account_hash failed order_no=%s err=%v", order.OrderNo, hErr)
 	}
 
 	appendOrderLog(l.ctx, l.svcCtx, &model.TPayoutOrderLog{
@@ -627,11 +657,13 @@ func (l *CreatePayoutOrderLogic) CreatePayoutOrder(in *pb.CreatePayoutOrderReq) 
 		}, nil
 	}
 
-	// 11. 正常派发上游代付（支持明确终态失败时安全级联切换备通道，并透传平台统一用户编号与标准化资料）
+	// 11. 正常派发上游代付（支持明确终态失败时安全级联切换备通道，并仅在内存态透传卡号与扩展参数，绝不落库明文 PAN）
 	userCtx := &payoutUserContext{
 		MemberID:       memberID,
 		PlatformUserNo: platformUserNo,
 		Profile:        resolvedProfile,
+		RawAccountNo:   accountNo,
+		RawExtraJSON:   rawExtraParam,
 	}
 	if err := dispatchPayoutToChannel(l.ctx, l.svcCtx, order, routeResp.Candidates, strings.TrimSpace(in.TraceId), in.T1UnixMs, userCtx); err != nil {
 		return nil, err
@@ -786,15 +818,25 @@ func (l *CreatePayoutOrderLogic) findMerchantPolicy(merchantID, appID uint64, cu
 	return nil
 }
 
-func (l *CreatePayoutOrderLogic) checkDuplicatePayee(merchantID uint64, accountNo string, amt decimal.Decimal, currency string, intervalSec int64) error {
+func (l *CreatePayoutOrderLogic) checkDuplicatePayee(merchantID uint64, accountNo, accountHash string, isCard bool, amt decimal.Decimal, currency string, intervalSec int64) error {
 	since := time.Now().UTC().Add(-time.Duration(intervalSec) * time.Second)
 	var cnt int64
-	err := l.svcCtx.DB.QueryRowCtx(l.ctx, &cnt,
-		"SELECT COUNT(1) FROM `t_payout_order` WHERE `merchant_id` = ? AND `payee_account` = ? AND `currency` = ? AND `apply_amount` = ? AND `status` NOT IN (6, 7) AND `created_at` >= ?",
-		merchantID, accountNo, currency, amt, since,
-	)
+	var err error
+	if isCard {
+		// 卡出款严禁按明文卡号查库，仅使用 SHA-256 摘要索引防重
+		err = l.svcCtx.DB.QueryRowCtx(l.ctx, &cnt,
+			"SELECT COUNT(1) FROM `t_payout_order` WHERE `merchant_id` = ? AND `payee_account_hash` = ? AND `currency` = ? AND `apply_amount` = ? AND `status` NOT IN (6, 7) AND `created_at` >= ?",
+			merchantID, accountHash, currency, amt, since,
+		)
+	} else {
+		// 非卡出款优先走摘要索引，并兼容未回填摘要的历史行
+		err = l.svcCtx.DB.QueryRowCtx(l.ctx, &cnt,
+			"SELECT COUNT(1) FROM `t_payout_order` WHERE `merchant_id` = ? AND (`payee_account_hash` = ? OR (`payee_account_hash` = '' AND `payee_account` = ?)) AND `currency` = ? AND `apply_amount` = ? AND `status` NOT IN (6, 7) AND `created_at` >= ?",
+			merchantID, accountHash, accountNo, currency, amt, since,
+		)
+	}
 	if err == nil && cnt > 0 {
-		return status.Errorf(codes.FailedPrecondition, "duplicate payout to same payee %s within %ds", accountNo, intervalSec)
+		return status.Errorf(codes.FailedPrecondition, "duplicate payout to same payee %s within %ds", maskPayeeAccountForLog(accountNo, isCard), intervalSec)
 	}
 	return nil
 }

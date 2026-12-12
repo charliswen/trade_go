@@ -17,6 +17,8 @@ type (
 		tPayoutConfirmModel
 		// UpdateStatusCAS 仅当数据库当前 status == expectedStatus 时更新审批状态、审批人、渠道与原因，并淘汰三组行缓存。
 		UpdateStatusCAS(ctx context.Context, data *TPayoutConfirm, expectedStatus int64) (bool, error)
+		// EvictCache 淘汰二次确认单的三组行缓存（id / confirm_no / order_no）。
+		EvictCache(ctx context.Context, data *TPayoutConfirm) error
 	}
 
 	customTPayoutConfirmModel struct {
@@ -64,4 +66,12 @@ func (m *customTPayoutConfirmModel) UpdateStatusCAS(ctx context.Context, data *T
 		return false, err
 	}
 	return affected == 1, nil
+}
+
+// EvictCache 主动淘汰二次确认单的三组行缓存，供本地事务更新后保持缓存一致。
+func (m *customTPayoutConfirmModel) EvictCache(ctx context.Context, data *TPayoutConfirm) error {
+	if data == nil {
+		return nil
+	}
+	return m.DelCacheCtx(ctx, m.cacheKeys(data)...)
 }

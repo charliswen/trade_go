@@ -23,6 +23,7 @@ import (
 	"trade_go/app/payout/rpc/internal/svc"
 	"trade_go/app/payout/rpc/pb"
 	"trade_go/app/payout/statemachine"
+	"trade_go/pkg/mask"
 	"trade_go/pkg/money"
 	"trade_go/pkg/outbox"
 	"trade_go/pkg/userprofile"
@@ -214,7 +215,8 @@ func recordCreateFail(ctx context.Context, svcCtx *svc.ServiceContext, rec *mode
 	if rec.IdempotentKey == "" {
 		rec.IdempotentKey = fmt.Sprintf("%d:%s:%d", rec.MerchantId, rec.MerchantOrderNo, rec.FailStage)
 	}
-	rec.FailReason = truncateStr(rec.FailReason, 500)
+	// PCI DSS 兜底清洗：严禁明文卡号混入失败原因落库或进入 Outbox
+	rec.FailReason = truncateStr(mask.SanitizeTextPAN(rec.FailReason), 500)
 	if _, err := svcCtx.CreateFailModel.Insert(ctx, rec); err != nil {
 		logx.WithContext(ctx).Infof("record t_payout_create_fail skipped key=%s: %v", rec.IdempotentKey, err)
 		return
@@ -238,11 +240,14 @@ func recordCreateFail(ctx context.Context, svcCtx *svc.ServiceContext, rec *mode
 	})
 }
 
-// payoutUserContext 承载代付派发上游所需的平台统一用户编号、商户用户编号及标准化收款人资料。
+// payoutUserContext 承载代付派发上游所需的平台统一用户编号、商户用户编号、标准化收款人资料，
+// 以及仅存在于内存中的敏感转发字段（RawAccountNo / RawExtraJSON，用于卡出款零明文落库直传上游）。
 type payoutUserContext struct {
 	MemberID       string
 	PlatformUserNo string
 	Profile        userprofile.Profile
+	RawAccountNo   string // 仅内存态透传（卡出款明文 PAN，绝不落库/不记日志）
+	RawExtraJSON   string // 仅内存态透传（含 card_valid 等敏感字段，绝不落库）
 }
 
 // resolveDispatchUserContext 在异步/审批放行派发等未携带内存上下文的场景下，从订单表与商户用户档案恢复完整用户上下文。
@@ -385,21 +390,21 @@ func dispatchPayoutToChannel(ctx context.Context, svcCtx *svc.ServiceContext, or
 			Currency:    order.Currency,
 			MinorUnit:   cand.MinorUnit,
 			Amount:      order.PayeeReceiveAmount.String(),
-			BankCode:    order.BankCode,
-			AccountNo:   order.PayeeAccount,
-			AccountName: order.PayeeName,
-			NotifyUrl:   "",
-			T1UnixMs:    t1UnixMs,
-			ProductId:   cand.ProductId,
-			ProductCode: cand.ProductCode,
-			PayeeType:   order.PayeeType,
-			BankName:    order.BankName,
-			BankBranch:  order.BankBranch,
-			SwiftBic:    order.SwiftBic,
-			RoutingNo:   order.RoutingNo,
+			BankCode:        order.BankCode,
+			AccountNo:       firstNonEmpty(resolvedUser.RawAccountNo, order.PayeeAccount),
+			AccountName:     order.PayeeName,
+			NotifyUrl:       "",
+			T1UnixMs:        t1UnixMs,
+			ProductId:       cand.ProductId,
+			ProductCode:     cand.ProductCode,
+			PayeeType:       order.PayeeType,
+			BankName:        order.BankName,
+			BankBranch:      order.BankBranch,
+			SwiftBic:        order.SwiftBic,
+			RoutingNo:       order.RoutingNo,
 			PayeePhone:      firstNonEmpty(resolvedUser.Profile.Phone, order.PayeePhone),
 			PayeeEmail:      firstNonEmpty(resolvedUser.Profile.Email, order.PayeeEmail),
-			ExtraJson:       order.ExtraParam,
+			ExtraJson:       firstNonEmpty(resolvedUser.RawExtraJSON, order.ExtraParam),
 			PlatformUserNo:  resolvedUser.PlatformUserNo,
 			MerchantUserId:  resolvedUser.MemberID,
 			PayeeFirstName:  resolvedUser.Profile.FirstName,
@@ -438,7 +443,11 @@ func dispatchPayoutToChannel(ctx context.Context, svcCtx *svc.ServiceContext, or
 			}
 			succAmt := strings.TrimSpace(chResp.SuccessAmount)
 			if succAmt == "" && std == "SUCCESS" {
-				succAmt = order.ApplyAmount.String()
+				if order.PayeeReceiveAmount.IsPositive() {
+					succAmt = order.PayeeReceiveAmount.String()
+				} else {
+					succAmt = order.ApplyAmount.String()
+				}
 			}
 			_, _, err := applyPayoutTransition(ctx, svcCtx, order, payoutTransitionInput{
 				TraceID:        traceID,
@@ -618,15 +627,19 @@ func applyPayoutTransition(ctx context.Context, svcCtx *svc.ServiceContext, orde
 		}
 
 		now := time.Now().UTC()
+		expectedPayeeAmt := order.PayeeReceiveAmount
+		if !expectedPayeeAmt.IsPositive() {
+			expectedPayeeAmt = order.ApplyAmount
+		}
 		switch targetStatus {
 		case statemachine.OrderStatusSuccess:
-			updated.SuccessAmount = order.ApplyAmount
+			updated.SuccessAmount = expectedPayeeAmt
 			updated.FailedAmount = decimal.Zero
 			updated.PendingRefundAmount = decimal.Zero
 			updated.CompletedAt = sql.NullTime{Time: now, Valid: true}
 		case statemachine.OrderStatusFailed, statemachine.OrderStatusCanceled:
 			updated.SuccessAmount = decimal.Zero
-			updated.FailedAmount = order.ApplyAmount
+			updated.FailedAmount = expectedPayeeAmt
 			updated.PendingRefundAmount = decimal.Zero
 			updated.CompletedAt = sql.NullTime{Time: now, Valid: true}
 		case statemachine.OrderStatusPartialSuccess:

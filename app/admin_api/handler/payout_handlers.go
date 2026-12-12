@@ -21,7 +21,7 @@ func getPayoutOrderHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 		orderNo := strings.TrimSpace(pathvar.Vars(r)["order_no"])
 		resp, err := svcCtx.PayoutRpc.GetPayoutOrder(r.Context(), &payoutpb.GetPayoutOrderReq{OrderNo: orderNo})
 		if err != nil {
-			errx.WriteError(w, r, errx.Internal("failed to get payout order", err))
+			writeTradeRPCError(w, r, "failed to get payout order", err)
 			return
 		}
 		writeJSON(w, http.StatusOK, resp)
@@ -39,7 +39,7 @@ func listPayoutOrderLogsHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 			PageSize: parseInt64(q.Get("page_size"), 50),
 		})
 		if err != nil {
-			errx.WriteError(w, r, errx.Internal("failed to list payout order logs", err))
+			writeTradeRPCError(w, r, "failed to list payout order logs", err)
 			return
 		}
 		writeJSON(w, http.StatusOK, resp)
@@ -100,7 +100,7 @@ func listPayoutConfirmsHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 			Status:     int32(parseInt64(q.Get("status"), 0)),
 		})
 		if err != nil {
-			errx.WriteError(w, r, errx.Internal("failed to list payout confirms", err))
+			writeTradeRPCError(w, r, "failed to list payout confirms", err)
 			return
 		}
 		writeJSON(w, http.StatusOK, resp)
@@ -108,9 +108,14 @@ func listPayoutConfirmsHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 }
 
 // approvePayoutConfirmHandler 运营审批通过或拒绝代付二次确认单（POST /v1/payout/confirms/approve）。
+// 安全红线：ConfirmedBy 强制由网关鉴权后的管理员登录名覆盖，禁止客户端伪造审批人绕过 allowed_approvers 白名单。
 func approvePayoutConfirmHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ac, _ := adminauth.FromContext(r.Context())
+		if ac == nil || ac.AccountID == 0 {
+			errx.WriteError(w, r, errx.Unauthenticated("missing admin operator context"))
+			return
+		}
 		var req payoutpb.ApproveConfirmReq
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 			errx.WriteError(w, r, errx.BadRequest("invalid approve confirm body"))
@@ -119,7 +124,9 @@ func approvePayoutConfirmHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 		req.TraceId = trace.FromContext(r.Context())
 		req.OperatorId = ac.AccountID
 		req.SourceChannel = 1 // 1: 运营后台
-		if strings.TrimSpace(req.ConfirmedBy) == "" && ac != nil && ac.AccountID > 0 {
+		// 无条件覆盖 ConfirmedBy，杜绝请求体伪造审批人名绕过白名单
+		req.ConfirmedBy = strings.TrimSpace(ac.LoginName)
+		if req.ConfirmedBy == "" {
 			req.ConfirmedBy = "admin:" + strconv.FormatUint(ac.AccountID, 10)
 		}
 		resp, err := svcCtx.PayoutRpc.ApproveConfirm(r.Context(), &req)
@@ -143,7 +150,7 @@ func listPayoutPartialRefundsHandler(svcCtx *svc.ServiceContext) http.HandlerFun
 			Status:     int32(parseInt64(q.Get("status"), 0)),
 		})
 		if err != nil {
-			errx.WriteError(w, r, errx.Internal("failed to list payout partial refunds", err))
+			writeTradeRPCError(w, r, "failed to list payout partial refunds", err)
 			return
 		}
 		writeJSON(w, http.StatusOK, resp)
@@ -163,7 +170,7 @@ func processPayoutPartialRefundHandler(svcCtx *svc.ServiceContext) http.HandlerF
 		req.OperatorId = ac.AccountID
 		resp, err := svcCtx.PayoutRpc.ProcessPartialRefund(r.Context(), &req)
 		if err != nil {
-			errx.WriteError(w, r, errx.Internal("failed to process payout partial refund", err))
+			writeTradeRPCError(w, r, "failed to process payout partial refund", err)
 			return
 		}
 		writeJSON(w, http.StatusOK, resp)
@@ -182,7 +189,7 @@ func listPayoutCreateFailsHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 			FailStage:       int32(parseInt64(q.Get("fail_stage"), 0)),
 		})
 		if err != nil {
-			errx.WriteError(w, r, errx.Internal("failed to list payout create fails", err))
+			writeTradeRPCError(w, r, "failed to list payout create fails", err)
 			return
 		}
 		writeJSON(w, http.StatusOK, resp)

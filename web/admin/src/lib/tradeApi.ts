@@ -177,6 +177,8 @@ export interface PayoutPartialRefundInfo {
   ledger_journal_no?: string;
   upstream_verify_note?: string;
   created_at?: string;
+  operator_id?: number;
+  reviewer_id?: number;
 }
 
 export interface PayoutCreateFailInfo {
@@ -503,6 +505,7 @@ export const tradeApi = {
     refund_amount?: string;
     upstream_verify_note?: string;
     remark?: string;
+    action?: 'submit' | 'approve' | 'reject';
   }) =>
     http<{ refund_no?: string; status?: number; refunded_amount?: string; ledger_journal_no?: string }>(
       '/v1/payout/partial-refunds/process',

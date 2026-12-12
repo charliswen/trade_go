@@ -55,9 +55,37 @@ func TestPayoutStateMachineAndMoneyMath(t *testing.T) {
 		t.Fatalf("partial split mismatch: ps=%+v err=%v", ps, err)
 	}
 
-	// 4. 非法部分成功（success >= apply 或 success <= 0）必须拒绝
+	// 4. 内扣部分成功：apply=100, fee=5, actualDeduct=100, payeeReceive=95, success=60
+	//    -> failed=35, deductAmt=65（清算本金60+手续费5）, remainToRef=35（零资损守恒：60+5+35=100）
+	inPS, err := statemachine.ComputePartialSplit(
+		statemachine.DeductModeInternal,
+		decimal.RequireFromString("100"), decimal.RequireFromString("5"),
+		decimal.RequireFromString("100"), decimal.RequireFromString("60"),
+	)
+	if err != nil || !inPS.FailedAmount.Equal(decimal.RequireFromString("35")) ||
+		!inPS.DeductAmount.Equal(decimal.RequireFromString("65")) ||
+		!inPS.RemainingToRef.Equal(decimal.RequireFromString("35")) {
+		t.Fatalf("internal partial split mismatch: ps=%+v err=%v", inPS, err)
+	}
+
+	// 5. 内扣极小额部分成功（success < fee）：apply=100, fee=5, success=2 -> failed=93, deductAmt=7, remainToRef=93
+	inSmallPS, err := statemachine.ComputePartialSplit(
+		statemachine.DeductModeInternal,
+		decimal.RequireFromString("100"), decimal.RequireFromString("5"),
+		decimal.RequireFromString("100"), decimal.RequireFromString("2"),
+	)
+	if err != nil || !inSmallPS.FailedAmount.Equal(decimal.RequireFromString("93")) ||
+		!inSmallPS.DeductAmount.Equal(decimal.RequireFromString("7")) ||
+		!inSmallPS.RemainingToRef.Equal(decimal.RequireFromString("93")) {
+		t.Fatalf("internal small partial split mismatch: ps=%+v err=%v", inSmallPS, err)
+	}
+
+	// 6. 非法部分成功（外扣 success >= apply、内扣 success >= payee_receive 或 success <= 0）必须拒绝
 	if _, err := statemachine.ComputePartialSplit(statemachine.DeductModeExternal, decimal.RequireFromString("100"), decimal.Zero, decimal.RequireFromString("100"), decimal.RequireFromString("100")); err == nil {
-		t.Fatal("expected partial split with success == apply to fail")
+		t.Fatal("expected external partial split with success == apply to fail")
+	}
+	if _, err := statemachine.ComputePartialSplit(statemachine.DeductModeInternal, decimal.RequireFromString("100"), decimal.RequireFromString("5"), decimal.RequireFromString("100"), decimal.RequireFromString("95")); err == nil {
+		t.Fatal("expected internal partial split with success == payee_receive(95) to fail")
 	}
 }
 

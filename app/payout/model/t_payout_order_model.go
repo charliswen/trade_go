@@ -23,10 +23,14 @@ type (
 		RecordPartialRefundCAS(ctx context.Context, order *TPayoutOrder, refundDelta decimal.Decimal, finalRefundStatus int64) (bool, error)
 		// UpdateUserIdentity 写入代付订单关联的商户用户编号（或收款账号兜底号）与平台统一用户编号并淘汰行缓存。
 		UpdateUserIdentity(ctx context.Context, order *TPayoutOrder, memberID, platformUserNo string) error
+		// UpdatePayeeAccountHash 写入收款账号 SHA-256 摘要供防重与风控索引，杜绝明文卡号索引。
+		UpdatePayeeAccountHash(ctx context.Context, order *TPayoutOrder, accountHash string) error
 		// FindUserIdentityByOrderNo 按平台代付单号查询关联的 member_id 与 platform_user_no。
 		FindUserIdentityByOrderNo(ctx context.Context, orderNo string) (memberID, platformUserNo string, err error)
 		// FindUserIdentityMapByOrderNos 批量按平台代付单号查询关联的 member_id 与 platform_user_no。
 		FindUserIdentityMapByOrderNos(ctx context.Context, orderNos []string) (map[string][2]string, error)
+		// EvictCache 淘汰代付主订单的三组行缓存（id / order_no / merchant_id+merchant_order_no）。
+		EvictCache(ctx context.Context, order *TPayoutOrder) error
 	}
 
 	customTPayoutOrderModel struct {
@@ -124,6 +128,18 @@ func (m *customTPayoutOrderModel) UpdateUserIdentity(ctx context.Context, order 
 	return err
 }
 
+// UpdatePayeeAccountHash 写入收款账号 SHA-256 摘要并淘汰行缓存（PCI 零明文 PAN 索引防重）。
+func (m *customTPayoutOrderModel) UpdatePayeeAccountHash(ctx context.Context, order *TPayoutOrder, accountHash string) error {
+	if order == nil || order.Id == 0 || accountHash == "" {
+		return nil
+	}
+	query := fmt.Sprintf("UPDATE %s SET `payee_account_hash` = ? WHERE `id` = ?", m.table)
+	_, err := m.ExecCtx(ctx, func(ctx context.Context, conn sqlx.SqlConn) (sql.Result, error) {
+		return conn.ExecCtx(ctx, query, accountHash, order.Id)
+	}, m.cacheKeys(order)...)
+	return err
+}
+
 // FindUserIdentityByOrderNo 按平台代付单号查询 member_id 与 platform_user_no（旧记录返回空串）。
 func (m *customTPayoutOrderModel) FindUserIdentityByOrderNo(ctx context.Context, orderNo string) (string, string, error) {
 	var row payoutUserIdentityRow
@@ -159,4 +175,12 @@ func (m *customTPayoutOrderModel) FindUserIdentityMapByOrderNos(ctx context.Cont
 		out[r.OrderNo] = [2]string{r.MemberId, r.PlatformUserNo}
 	}
 	return out, nil
+}
+
+// EvictCache 主动淘汰代付主订单三组行缓存，供事务 SQL 更新后使用。
+func (m *customTPayoutOrderModel) EvictCache(ctx context.Context, order *TPayoutOrder) error {
+	if order == nil {
+		return nil
+	}
+	return m.DelCacheCtx(ctx, m.cacheKeys(order)...)
 }

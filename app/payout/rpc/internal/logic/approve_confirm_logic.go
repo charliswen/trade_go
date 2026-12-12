@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/zeromicro/go-zero/core/logx"
+	"github.com/zeromicro/go-zero/core/stores/sqlx"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
@@ -39,6 +40,15 @@ func (l *ApproveConfirmLogic) ApproveConfirm(in *pb.ApproveConfirmReq) (*pb.Appr
 	orderNo := strings.TrimSpace(in.OrderNo)
 	if confirmNo == "" && orderNo == "" {
 		return nil, status.Error(codes.InvalidArgument, "confirm_no or order_no is required")
+	}
+
+	srcCh := int64(in.SourceChannel)
+	if srcCh <= 0 {
+		srcCh = 1
+	}
+	// PCI DSS [P0-0] 红线：生产模式（pro）严禁通过 Telegram/Lark 等公网 IM 审批放行资金，仅允许运营后台（source_channel=1）操作
+	if strings.EqualFold(strings.TrimSpace(l.svcCtx.Config.Mode), "pro") && srcCh != 1 {
+		return nil, status.Error(codes.PermissionDenied, "non-admin confirmation channel is disabled in pro mode (PCI DSS policy)")
 	}
 
 	var (
@@ -77,10 +87,6 @@ func (l *ApproveConfirmLogic) ApproveConfirm(in *pb.ApproveConfirmReq) (*pb.Appr
 	}
 
 	now := time.Now().UTC().Truncate(time.Second)
-	srcCh := int64(in.SourceChannel)
-	if srcCh <= 0 {
-		srcCh = 1
-	}
 
 	// 2. 超时校验：已超过 expire_at 时禁止人工放行出款，原子转入 TIMEOUT 并解冻退回商户资金
 	if statemachine.IsConfirmExpired(cf.ExpireAt.Time, cf.ExpireAt.Valid, now) {
@@ -136,12 +142,50 @@ func (l *ApproveConfirmLogic) ApproveConfirm(in *pb.ApproveConfirmReq) (*pb.Appr
 	cf.ConfirmedAt = sql.NullTime{Time: now, Valid: true}
 
 	if in.Approved {
-		cf.Status = int64(statemachine.ConfirmStatusApproved)
-		won, err := l.svcCtx.ConfirmModel.UpdateStatusCAS(l.ctx, cf, int64(statemachine.ConfirmStatusPending))
-		if err != nil {
-			return nil, status.Errorf(codes.Internal, "approve confirm record: %v", err)
+		// 卡出款在 PCI 零明文落库策略下仅存储 6+4 脱敏号，无法延迟异步派发；若遇到已脱敏的历史/异常单，拒绝放行并安全取消解冻
+		if isCardPayout(order.MethodCode, order.PayeeType, order.PayeeAccount) && isMaskedAccount(order.PayeeAccount) {
+			return nil, status.Error(codes.FailedPrecondition, "card payout with masked PAN cannot be dispatched asynchronously; please cancel order and retry")
 		}
-		if !won {
+
+		// 在单一本地事务内原子推进 t_payout_confirm(PENDING->APPROVED) 与 t_payout_order(PENDING_CONFIRM->QUEUED)，
+		// 杜绝确认单已通过但订单仍滞留 PENDING_CONFIRM 的分裂状态。
+		var wonBoth bool
+		txErr := l.svcCtx.DB.TransactCtx(l.ctx, func(ctx context.Context, session sqlx.Session) error {
+			resCF, err := session.ExecCtx(ctx,
+				"UPDATE `t_payout_confirm` SET `status`=?, `confirm_channel`=?, `confirmed_by`=?, `confirmed_at`=?, `reject_reason`=? WHERE `id`=? AND `status`=?",
+				int64(statemachine.ConfirmStatusApproved), srcCh, confirmedBy, sql.NullTime{Time: now, Valid: true}, "", cf.Id, int64(statemachine.ConfirmStatusPending),
+			)
+			if err != nil {
+				return err
+			}
+			affCF, _ := resCF.RowsAffected()
+			if affCF != 1 {
+				return nil
+			}
+			resOrd, err := session.ExecCtx(ctx,
+				"UPDATE `t_payout_order` SET `status`=? WHERE `id`=? AND `status`=?",
+				int64(statemachine.OrderStatusQueued), order.Id, int64(statemachine.OrderStatusPendingConfirm),
+			)
+			if err != nil {
+				return err
+			}
+			affOrd, _ := resOrd.RowsAffected()
+			if affOrd != 1 {
+				return status.Error(codes.FailedPrecondition, "payout order is no longer in PENDING_CONFIRM status")
+			}
+			wonBoth = true
+			return nil
+		})
+		if txErr != nil {
+			if _, ok := status.FromError(txErr); ok {
+				return nil, txErr
+			}
+			return nil, status.Errorf(codes.Internal, "approve confirm transaction failed: %v", txErr)
+		}
+		_ = l.svcCtx.ConfirmModel.EvictCache(l.ctx, cf)
+		_ = l.svcCtx.OrderModel.EvictCache(l.ctx, order)
+
+		if !wonBoth {
 			if latestCF, rErr := l.svcCtx.ConfirmModel.FindOne(l.ctx, cf.Id); rErr == nil && latestCF != nil {
 				cf = latestCF
 			}
@@ -153,30 +197,24 @@ func (l *ApproveConfirmLogic) ApproveConfirm(in *pb.ApproveConfirmReq) (*pb.Appr
 				OrderStatus:   int32(order.Status),
 			}, nil
 		}
-		updated := *order
-		updated.Status = int64(statemachine.OrderStatusQueued)
-		ok, err := l.svcCtx.OrderModel.UpdateStatusCAS(l.ctx, &updated, int64(statemachine.OrderStatusPendingConfirm))
-		if err != nil {
-			return nil, status.Errorf(codes.Internal, "transition order to queued: %v", err)
-		}
-		if ok {
-			*order = updated
-			appendOrderLog(l.ctx, l.svcCtx, &model.TPayoutOrderLog{
-				OrderNo:      order.OrderNo,
-				MerchantId:   order.MerchantId,
-				EventType:    int64(statemachine.EventConfirmReview),
-				FromStatus:   int64(statemachine.OrderStatusPendingConfirm),
-				ToStatus:     int64(statemachine.OrderStatusQueued),
-				ChannelCode:  order.ChannelCode,
-				OperatorType: 3,
-				OperatorId:   int64(in.OperatorId),
-				TraceId:      strings.TrimSpace(in.TraceId),
-				ResultCode:   "APPROVED",
-				Remark:       firstNonEmpty(strings.TrimSpace(in.Remark), "confirm approved by "+cf.ConfirmedBy),
-			})
-			if err := dispatchPayoutToChannel(l.ctx, l.svcCtx, order, nil, strings.TrimSpace(in.TraceId), 0, nil); err != nil {
-				return nil, err
-			}
+
+		cf.Status = int64(statemachine.ConfirmStatusApproved)
+		order.Status = int64(statemachine.OrderStatusQueued)
+		appendOrderLog(l.ctx, l.svcCtx, &model.TPayoutOrderLog{
+			OrderNo:      order.OrderNo,
+			MerchantId:   order.MerchantId,
+			EventType:    int64(statemachine.EventConfirmReview),
+			FromStatus:   int64(statemachine.OrderStatusPendingConfirm),
+			ToStatus:     int64(statemachine.OrderStatusQueued),
+			ChannelCode:  order.ChannelCode,
+			OperatorType: 3,
+			OperatorId:   int64(in.OperatorId),
+			TraceId:      strings.TrimSpace(in.TraceId),
+			ResultCode:   "APPROVED",
+			Remark:       firstNonEmpty(strings.TrimSpace(in.Remark), "confirm approved by "+cf.ConfirmedBy),
+		})
+		if err := dispatchPayoutToChannel(l.ctx, l.svcCtx, order, nil, strings.TrimSpace(in.TraceId), 0, nil); err != nil {
+			return nil, err
 		}
 		return &pb.ApproveConfirmResp{
 			ConfirmStatus: int32(cf.Status),

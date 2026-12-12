@@ -211,33 +211,38 @@ func ComputeDeductPlan(deductMode int32, applyAmt, feeAmt decimal.Decimal) (Dedu
 // PartialSplit 描述代付部分成功时的金额守恒拆分与账务实扣/待退金额。
 type PartialSplit struct {
 	SuccessAmount  decimal.Decimal // 上游实际出款成功金额
-	FailedAmount   decimal.Decimal // 未成功差额（严格满足 apply - success）
-	DeductAmount   decimal.Decimal // 本次向 ledger 实扣金额（含手续费）
-	RemainingToRef decimal.Decimal // 冻结池中剩余可退还给商户的差额（= actual_deduct - deduct_amount）
+	FailedAmount   decimal.Decimal // 未成功差额（严格满足 payee_receive - success）
+	DeductAmount   decimal.Decimal // 本次向 ledger 实扣金额（严格等于 success + fee，确保清算户足额回笼 success、手续费户入账 fee）
+	RemainingToRef decimal.Decimal // 冻结池中剩余可退还给商户的差额（= actual_deduct - deduct_amount = failed_amount）
 }
 
-// ComputePartialSplit 校验部分成功金额守恒（0 < success < apply）并计算账务实扣与剩余待退金额。
+// ComputePartialSplit 校验部分成功金额守恒（0 < success < payee_receive）并计算账务实扣与剩余待退金额。
+// 无论外扣（actual_deduct=apply+fee, payee_receive=apply）还是内扣（actual_deduct=apply, payee_receive=apply-fee）：
+//   - failed_amount = payee_receive - success_amount
+//   - deduct_amount = success_amount + fee_amount（ledger 按 principal=deduct-fee=success 入清算户、fee 入平台手续费户）
+//   - remaining_to_ref = actual_deduct - deduct_amount = failed_amount（杜绝内扣部分成功每笔净亏手续费的资损）
 func ComputePartialSplit(deductMode int32, applyAmt, feeAmt, actualDeduct, successAmt decimal.Decimal) (PartialSplit, error) {
-	if !applyAmt.IsPositive() || !successAmt.IsPositive() || !successAmt.LessThan(applyAmt) {
-		return PartialSplit{}, fmt.Errorf("partial payout requires 0 < success_amount (%s) < apply_amount (%s)", successAmt.String(), applyAmt.String())
+	if !applyAmt.IsPositive() || feeAmt.IsNegative() {
+		return PartialSplit{}, fmt.Errorf("invalid partial payout base amounts: apply=%s fee=%s", applyAmt.String(), feeAmt.String())
 	}
 	applyAmt = money.RoundAmount(applyAmt)
 	successAmt = money.RoundAmount(successAmt)
 	feeAmt = money.RoundAmount(feeAmt)
 	actualDeduct = money.RoundAmount(actualDeduct)
-	failedAmt := money.RoundAmount(applyAmt.Sub(successAmt))
 
-	var deductAmt decimal.Decimal
+	payeeReceive := applyAmt
 	if deductMode == DeductModeInternal {
-		// 内扣模式下冻结总额为 applyAmt；实扣为 successAmt（若小于 feeAmt 则至少覆盖 feeAmt，且不超过 actualDeduct）
-		deductAmt = successAmt
-		if deductAmt.LessThan(feeAmt) {
-			deductAmt = feeAmt
-		}
-	} else {
-		// 外扣模式下冻结总额为 applyAmt + feeAmt；实扣 = successAmt + feeAmt，剩余待退严格等于 failedAmt
-		deductAmt = money.RoundAmount(successAmt.Add(feeAmt))
+		payeeReceive = money.RoundAmount(applyAmt.Sub(feeAmt))
 	}
+	if !payeeReceive.IsPositive() {
+		return PartialSplit{}, fmt.Errorf("partial payout requires positive payee_receive_amount (apply=%s fee=%s)", applyAmt.String(), feeAmt.String())
+	}
+	if !successAmt.IsPositive() || !successAmt.LessThan(payeeReceive) {
+		return PartialSplit{}, fmt.Errorf("partial payout requires 0 < success_amount (%s) < payee_receive_amount (%s)", successAmt.String(), payeeReceive.String())
+	}
+
+	failedAmt := money.RoundAmount(payeeReceive.Sub(successAmt))
+	deductAmt := money.RoundAmount(successAmt.Add(feeAmt))
 	if deductAmt.GreaterThan(actualDeduct) {
 		deductAmt = actualDeduct
 	}

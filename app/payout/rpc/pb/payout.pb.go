@@ -1673,7 +1673,7 @@ func (x *CancelPayoutOrderResp) GetLedgerJournalNo() string {
 	return ""
 }
 
-// 运营审批并执行代付部分成功未出款差额的人工退回（二段式解冻退还商户余额）。
+// 运营审批并执行代付部分成功未出款差额的人工退回（两段双人复核 Maker-Checker：submit 提交核实 -> approve 复核放行 / reject 驳回重审）。
 type ProcessPartialRefundReq struct {
 	state              protoimpl.MessageState `protogen:"open.v1"`
 	TraceId            string                 `protobuf:"bytes,1,opt,name=trace_id,json=traceId,proto3" json:"trace_id,omitempty"`
@@ -1683,6 +1683,7 @@ type ProcessPartialRefundReq struct {
 	UpstreamVerifyNote string                 `protobuf:"bytes,5,opt,name=upstream_verify_note,json=upstreamVerifyNote,proto3" json:"upstream_verify_note,omitempty"`
 	OperatorId         uint64                 `protobuf:"varint,6,opt,name=operator_id,json=operatorId,proto3" json:"operator_id,omitempty"`
 	Remark             string                 `protobuf:"bytes,7,opt,name=remark,proto3" json:"remark,omitempty"`
+	Action             string                 `protobuf:"bytes,8,opt,name=action,proto3" json:"action,omitempty"` // submit(初审核实提交) / approve(双人复核放行) / reject(驳回重审)；留空时按当前工单状态自动流转
 	unknownFields      protoimpl.UnknownFields
 	sizeCache          protoimpl.SizeCache
 }
@@ -1762,6 +1763,13 @@ func (x *ProcessPartialRefundReq) GetOperatorId() uint64 {
 func (x *ProcessPartialRefundReq) GetRemark() string {
 	if x != nil {
 		return x.Remark
+	}
+	return ""
+}
+
+func (x *ProcessPartialRefundReq) GetAction() string {
+	if x != nil {
+		return x.Action
 	}
 	return ""
 }
@@ -2387,6 +2395,8 @@ type PayoutPartialRefundInfo struct {
 	LedgerJournalNo    string                 `protobuf:"bytes,13,opt,name=ledger_journal_no,json=ledgerJournalNo,proto3" json:"ledger_journal_no,omitempty"`
 	UpstreamVerifyNote string                 `protobuf:"bytes,14,opt,name=upstream_verify_note,json=upstreamVerifyNote,proto3" json:"upstream_verify_note,omitempty"`
 	CreatedAt          string                 `protobuf:"bytes,15,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	OperatorId         uint64                 `protobuf:"varint,16,opt,name=operator_id,json=operatorId,proto3" json:"operator_id,omitempty"` // 初审提交人ID（Maker）
+	ReviewerId         uint64                 `protobuf:"varint,17,opt,name=reviewer_id,json=reviewerId,proto3" json:"reviewer_id,omitempty"` // 复核放行人ID（Checker）
 	unknownFields      protoimpl.UnknownFields
 	sizeCache          protoimpl.SizeCache
 }
@@ -2524,6 +2534,20 @@ func (x *PayoutPartialRefundInfo) GetCreatedAt() string {
 		return x.CreatedAt
 	}
 	return ""
+}
+
+func (x *PayoutPartialRefundInfo) GetOperatorId() uint64 {
+	if x != nil {
+		return x.OperatorId
+	}
+	return 0
+}
+
+func (x *PayoutPartialRefundInfo) GetReviewerId() uint64 {
+	if x != nil {
+		return x.ReviewerId
+	}
+	return 0
 }
 
 type ListPayoutPartialRefundsReq struct {
@@ -6347,7 +6371,7 @@ const file_app_payout_rpc_payout_proto_rawDesc = "" +
 	"\x15CancelPayoutOrderResp\x12\x1a\n" +
 	"\bcanceled\x18\x01 \x01(\bR\bcanceled\x12%\n" +
 	"\x0ecurrent_status\x18\x02 \x01(\x05R\rcurrentStatus\x12*\n" +
-	"\x11ledger_journal_no\x18\x03 \x01(\tR\x0fledgerJournalNo\"\xfc\x01\n" +
+	"\x11ledger_journal_no\x18\x03 \x01(\tR\x0fledgerJournalNo\"\x94\x02\n" +
 	"\x17ProcessPartialRefundReq\x12\x19\n" +
 	"\btrace_id\x18\x01 \x01(\tR\atraceId\x12\x19\n" +
 	"\border_no\x18\x02 \x01(\tR\aorderNo\x12\x1b\n" +
@@ -6356,7 +6380,8 @@ const file_app_payout_rpc_payout_proto_rawDesc = "" +
 	"\x14upstream_verify_note\x18\x05 \x01(\tR\x12upstreamVerifyNote\x12\x1f\n" +
 	"\voperator_id\x18\x06 \x01(\x04R\n" +
 	"operatorId\x12\x16\n" +
-	"\x06remark\x18\a \x01(\tR\x06remark\"\xa4\x01\n" +
+	"\x06remark\x18\a \x01(\tR\x06remark\x12\x16\n" +
+	"\x06action\x18\b \x01(\tR\x06action\"\xa4\x01\n" +
 	"\x18ProcessPartialRefundResp\x12\x1b\n" +
 	"\trefund_no\x18\x01 \x01(\tR\brefundNo\x12\x16\n" +
 	"\x06status\x18\x02 \x01(\x05R\x06status\x12'\n" +
@@ -6420,7 +6445,7 @@ const file_app_payout_rpc_payout_proto_rawDesc = "" +
 	"\x06status\x18\x05 \x01(\x05R\x06status\"_\n" +
 	"\x16ListPayoutConfirmsResp\x12\x14\n" +
 	"\x05total\x18\x01 \x01(\x03R\x05total\x12/\n" +
-	"\x05items\x18\x02 \x03(\v2\x19.payout.PayoutConfirmInfoR\x05items\"\x8b\x04\n" +
+	"\x05items\x18\x02 \x03(\v2\x19.payout.PayoutConfirmInfoR\x05items\"\xcd\x04\n" +
 	"\x17PayoutPartialRefundInfo\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x1b\n" +
 	"\trefund_no\x18\x02 \x01(\tR\brefundNo\x12\x19\n" +
@@ -6440,7 +6465,11 @@ const file_app_payout_rpc_payout_proto_rawDesc = "" +
 	"\x11ledger_journal_no\x18\r \x01(\tR\x0fledgerJournalNo\x120\n" +
 	"\x14upstream_verify_note\x18\x0e \x01(\tR\x12upstreamVerifyNote\x12\x1d\n" +
 	"\n" +
-	"created_at\x18\x0f \x01(\tR\tcreatedAt\"\xa2\x01\n" +
+	"created_at\x18\x0f \x01(\tR\tcreatedAt\x12\x1f\n" +
+	"\voperator_id\x18\x10 \x01(\x04R\n" +
+	"operatorId\x12\x1f\n" +
+	"\vreviewer_id\x18\x11 \x01(\x04R\n" +
+	"reviewerId\"\xa2\x01\n" +
 	"\x1bListPayoutPartialRefundsReq\x12\x12\n" +
 	"\x04page\x18\x01 \x01(\x03R\x04page\x12\x1b\n" +
 	"\tpage_size\x18\x02 \x01(\x03R\bpageSize\x12\x1f\n" +

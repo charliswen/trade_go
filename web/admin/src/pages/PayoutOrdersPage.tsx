@@ -59,6 +59,26 @@ import {
 
 type SubTab = 'orders' | 'confirms' | 'partials' | 'fails';
 
+/** PCI DSS & 敏感账号脱敏展示（卡号严格 6+4，其余收款账号隐藏中间位，防止列表与 CSV 导出泄露明文） */
+function maskPayeeAccount(raw?: string): string {
+  const s = (raw ?? '').trim();
+  if (!s) return '';
+  if (s.includes('*')) return s;
+  const at = s.indexOf('@');
+  if (at > 0) {
+    const local = s.slice(0, at);
+    const domain = s.slice(at);
+    return `${local.slice(0, Math.min(2, local.length))}***${domain}`;
+  }
+  const compact = s.replace(/[\s-]/g, '');
+  if (/^\d{13,19}$/.test(compact)) {
+    return `${compact.slice(0, 6)}${'*'.repeat(Math.max(4, compact.length - 10))}${compact.slice(-4)}`;
+  }
+  if (s.length <= 4) return '*'.repeat(s.length);
+  if (s.length <= 8) return `****${s.slice(-4)}`;
+  return `${s.slice(0, 4)}****${s.slice(-4)}`;
+}
+
 export function PayoutOrdersPage() {
   const navigate = useNavigate();
   const [subTab, setSubTab] = useState<SubTab>('orders');
@@ -126,8 +146,9 @@ export function PayoutOrdersPage() {
   const [confirmRemark, setConfirmRemark] = useState('');
   const [confirmSubmitting, setConfirmSubmitting] = useState(false);
 
-  // 部分成功退回弹窗
+  // 部分成功退回弹窗（双人复核 Maker-Checker：submit 初审提交 -> approve 复核放行 / reject 驳回重审）
   const [partialTarget, setPartialTarget] = useState<PayoutPartialRefundInfo | null>(null);
+  const [partialAction, setPartialAction] = useState<'submit' | 'approve' | 'reject'>('submit');
   const [partialAmount, setPartialAmount] = useState('');
   const [partialVerifyNote, setPartialVerifyNote] = useState('');
   const [partialRemark, setPartialRemark] = useState('');
@@ -363,21 +384,35 @@ export function PayoutOrdersPage() {
   };
 
   const handlePartialSubmit = async () => {
-    if (!partialTarget || !partialVerifyNote.trim()) return;
+    if (!partialTarget) return;
+    if (partialAction === 'submit' && partialVerifyNote.trim().length < 4) return;
     setPartialSubmitting(true);
     setNotice(null);
     try {
       const res = await tradeApi.processPayoutPartialRefund({
         order_no: partialTarget.order_no,
         refund_no: partialTarget.refund_no,
-        refund_amount: partialAmount.trim() || undefined,
-        upstream_verify_note: partialVerifyNote.trim(),
+        action: partialAction,
+        refund_amount: partialAction === 'submit' ? partialAmount.trim() || undefined : undefined,
+        upstream_verify_note: partialVerifyNote.trim() || undefined,
         remark: partialRemark.trim() || undefined,
       });
-      setNotice({
-        tone: 'green',
-        text: `部分成功差额已核实退回商户（凭证：${res.ledger_journal_no || res.refund_no || '已记账'}）`,
-      });
+      if (partialAction === 'submit') {
+        setNotice({
+          tone: 'green',
+          text: `退回申请 ${res.refund_no || partialTarget.refund_no} 已提交核实，等待另一位财务/运营复核放行。`,
+        });
+      } else if (partialAction === 'reject') {
+        setNotice({
+          tone: 'amber',
+          text: `退回申请 ${res.refund_no || partialTarget.refund_no} 已驳回至待处理，请重新核实上游回单。`,
+        });
+      } else {
+        setNotice({
+          tone: 'green',
+          text: `部分成功差额已复核退回商户（凭证：${res.ledger_journal_no || res.refund_no || '已记账'}）`,
+        });
+      }
       setPartialTarget(null);
       setPartialAmount('');
       setPartialVerifyNote('');
@@ -423,7 +458,7 @@ export function PayoutOrdersPage() {
         o.merchant_fee || '0',
         o.platform_profit || '0',
         o.payee_name || '',
-        o.payee_account || '',
+        maskPayeeAccount(o.payee_account),
         getStatusMeta(PAYOUT_STATUS_MAP, o.status).label,
         formatUtcTime(o.created_at),
       ]),
@@ -891,7 +926,7 @@ export function PayoutOrdersPage() {
                           <td className="px-4 py-3 align-top">
                             <div className="font-medium text-apple-ink">{o.payee_name || '—'}</div>
                             <div className="font-mono text-apple-ink-muted-80 mt-0.5">
-                              {o.payee_account || '—'}
+                              {maskPayeeAccount(o.payee_account) || '—'}
                             </div>
                             {o.bank_code && (
                               <div className="font-mono text-apple-ink-muted-48">银行：{o.bank_code}</div>
@@ -1210,13 +1245,44 @@ export function PayoutOrdersPage() {
                                 size="sm"
                                 onClick={() => {
                                   setPartialTarget(p);
+                                  setPartialAction('submit');
                                   setPartialAmount(p.refund_amount || p.failed_amount || '');
                                   setPartialVerifyNote(p.upstream_verify_note || '');
                                   setPartialRemark('');
                                 }}
                               >
-                                核实并退回
+                                初审核实提交
                               </Button>
+                            ) : p.status === 2 ? (
+                              <div className="inline-flex items-center gap-1.5">
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  onClick={() => {
+                                    setPartialTarget(p);
+                                    setPartialAction('approve');
+                                    setPartialAmount(p.refund_amount || '');
+                                    setPartialVerifyNote(p.upstream_verify_note || '');
+                                    setPartialRemark('');
+                                  }}
+                                >
+                                  复核放行
+                                </Button>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="secondary"
+                                  onClick={() => {
+                                    setPartialTarget(p);
+                                    setPartialAction('reject');
+                                    setPartialAmount(p.refund_amount || '');
+                                    setPartialVerifyNote(p.upstream_verify_note || '');
+                                    setPartialRemark('');
+                                  }}
+                                >
+                                  驳回
+                                </Button>
+                              </div>
                             ) : (
                               <span className="text-apple-ink-muted-48">已处理</span>
                             )}
@@ -1504,7 +1570,7 @@ export function PayoutOrdersPage() {
               <div className="rounded-apple-md border border-apple-divider-soft bg-apple-canvas px-3 py-2">
                 <div className="text-apple-ink-muted-48">收款账号 / 银行</div>
                 <div className="mt-0.5 font-mono text-apple-ink break-all">
-                  {detailOrder.payee_account || '—'}
+                  {maskPayeeAccount(detailOrder.payee_account) || '—'}
                   {detailOrder.bank_code ? ` (${detailOrder.bank_code})` : ''}
                 </div>
               </div>
@@ -1671,11 +1737,17 @@ export function PayoutOrdersPage() {
         </div>
       </Modal>
 
-      {/* 部分成功核实退回弹窗 */}
+      {/* 部分成功双人复核退回弹窗 */}
       <Modal
         open={Boolean(partialTarget)}
         onClose={() => setPartialTarget(null)}
-        title="核实上游回单并退回差额"
+        title={
+          partialAction === 'submit'
+            ? '初审核实上游回单（第 1 步）'
+            : partialAction === 'approve'
+              ? '财务双人复核并放行退回（第 2 步）'
+              : '驳回部分退回申请'
+        }
         subtitle={partialTarget ? `退回单 ${partialTarget.refund_no} · 原单 ${partialTarget.order_no}` : ''}
         size="md"
         footer={
@@ -1685,26 +1757,47 @@ export function PayoutOrdersPage() {
             </Button>
             <Button
               type="button"
-              disabled={partialSubmitting || !partialVerifyNote.trim()}
+              variant={partialAction === 'reject' ? 'danger' : 'primary'}
+              disabled={
+                partialSubmitting ||
+                (partialAction === 'submit' && partialVerifyNote.trim().length < 4)
+              }
               onClick={() => void handlePartialSubmit()}
             >
-              {partialSubmitting ? '退回入账中…' : '确认退回商户余额'}
+              {partialSubmitting
+                ? '处理中…'
+                : partialAction === 'submit'
+                  ? '提交待复核'
+                  : partialAction === 'approve'
+                    ? '复核放行并退回余额'
+                    : '确认驳回重审'}
             </Button>
           </>
         }
       >
         <div className="space-y-3">
-          <Alert tone="indigo">
-            退回金额不得超过未成功差额 {partialTarget ? formatMoney(partialTarget.failed_amount, partialTarget.currency) : ''}。
-          </Alert>
+          {partialAction === 'submit' ? (
+            <Alert tone="indigo">
+              单次可填部分金额以支持分次退回，且不得超过未成功差额{' '}
+              {partialTarget ? formatMoney(partialTarget.failed_amount, partialTarget.currency) : ''}。提交后需由另一位复核人放行入账。
+            </Alert>
+          ) : (
+            <Alert tone="amber">
+              双人复核红线：复核放行人不可与初审提交人（操作员 #{partialTarget?.operator_id ?? '—'}）为同一账号。本次锁定退回金额：
+              {partialTarget ? formatMoney(partialTarget.refund_amount, partialTarget.currency) : ''}。
+            </Alert>
+          )}
           <div>
-            <Label htmlFor="partial-amount">本次退回金额（留空默认退全额差额）</Label>
+            <Label htmlFor="partial-amount">
+              {partialAction === 'submit' ? '本次退回金额（留空默认退全额剩余差额）' : '本次锁定退回金额'}
+            </Label>
             <Input
               id="partial-amount"
               className="mt-1.5 font-mono"
+              disabled={partialAction !== 'submit'}
               value={partialAmount}
               onChange={(e) => setPartialAmount(e.target.value)}
-              placeholder={partialTarget?.failed_amount || '0.00'}
+              placeholder={partialTarget?.refund_amount || partialTarget?.failed_amount || '0.00'}
             />
           </div>
           <div>
@@ -1712,9 +1805,10 @@ export function PayoutOrdersPage() {
             <Input
               id="partial-verify"
               className="mt-1.5"
+              disabled={partialAction !== 'submit'}
               value={partialVerifyNote}
               onChange={(e) => setPartialVerifyNote(e.target.value)}
-              placeholder="例如：银行退汇回单号 BANK-RET-20261211-001"
+              placeholder="例如：银行退汇回单号 BANK-RET-20261211-001（至少 4 字符）"
             />
           </div>
           <div>
@@ -1725,7 +1819,7 @@ export function PayoutOrdersPage() {
               className="mt-1.5"
               value={partialRemark}
               onChange={(e) => setPartialRemark(e.target.value)}
-              placeholder="可选：财务复核说明"
+              placeholder={partialAction === 'reject' ? '请填写驳回原因' : '可选：核实或复核说明'}
             />
           </div>
         </div>
